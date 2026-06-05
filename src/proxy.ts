@@ -3,7 +3,8 @@ import { createServerClient } from "@supabase/ssr";
 
 // Refresh Supabase auth cookies on every request so server components
 // always see a valid session. Required by @supabase/ssr.
-export async function middleware(request: NextRequest) {
+// (Next.js 15 renamed `middleware` → `proxy`.)
+export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
