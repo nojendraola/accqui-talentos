@@ -1,26 +1,94 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ============================================================
+   ACCQUI BRAND TOKENS — two scopes
+   ============================================================
+   We run two visual identities in the same app:
+   - Mission   (public-facing: /join, /portal) — warm, manifesto, paper
+   - Navy/Gold (internal:     /admin)          — premium, considered, tech
+   Switch by adding `data-brand="mission"` or `data-brand="admin"`
+   to a wrapper. The defaults below match the Mission palette.
+============================================================ */
+
+:root,
+[data-brand="mission"] {
+  /* Mission — Patagonia-style activist (matches accqui.com) */
+  --brand-paper: #F4EFE2;
+  --brand-paper-2: #E8E0CC;
+  --brand-cream: #FBF8EF;
+  --brand-ink: #1C160E;
+  --brand-gray: #5C5343;
+  --brand-forest: #2D4A2B;
+  --brand-ochre: #C49A4C;
+  --brand-rust: #A8472C;
+
+  --bg: var(--brand-paper);
+  --fg: var(--brand-ink);
+  --muted: var(--brand-gray);
+  --accent: var(--brand-rust);
+  --accent-2: var(--brand-ochre);
+  --border: rgba(28, 22, 14, 0.12);
+
+  --font-display: "DM Serif Display", Georgia, serif;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+}
+
+[data-brand="admin"] {
+  /* Navy / Cream / Gold — premium TalentOS workspace */
+  --brand-navy: #0C2348;
+  --brand-navy-2: #122B57;
+  --brand-cream-admin: #F5F1EA;
+  --brand-gold: #C9A55A;
+  --brand-ink-admin: #0F172A;
+  --brand-gray-admin: #6B7280;
+
+  --bg: var(--brand-cream-admin);
+  --fg: var(--brand-ink-admin);
+  --muted: var(--brand-gray-admin);
+  --accent: var(--brand-navy);
+  --accent-2: var(--brand-gold);
+  --border: rgba(12, 35, 72, 0.12);
+
+  --font-display: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-card: 24px;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
+  --color-border: var(--border);
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html { scroll-behavior: smooth; }
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  html { scroll-behavior: auto; }
 }

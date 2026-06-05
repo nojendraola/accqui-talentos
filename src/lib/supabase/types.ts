@@ -1,0 +1,463 @@
+// AUTO-GENERATED from the Accqui_hiring Supabase project.
+// Regenerate with: supabase gen types typescript --project-id kslhjgbvivxtgbeikpsr > src/lib/supabase/types.ts
+// (or via the Supabase MCP tool generate_typescript_types).
+// Do not hand-edit.
+
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  __InternalSupabase: {
+    PostgrestVersion: "14.5"
+  }
+  public: {
+    Tables: {
+      ambassadors: {
+        Row: {
+          active: boolean
+          email: string
+          events_hosted: number
+          full_name: string
+          id: string
+          joined_at: string
+          referrals_count: number
+          university: string
+          user_id: string | null
+        }
+        Insert: {
+          active?: boolean
+          email: string
+          events_hosted?: number
+          full_name: string
+          id?: string
+          joined_at?: string
+          referrals_count?: number
+          university: string
+          user_id?: string | null
+        }
+        Update: Partial<Database["public"]["Tables"]["ambassadors"]["Insert"]>
+        Relationships: []
+      }
+      applicants: {
+        Row: {
+          availability: string | null
+          city: string | null
+          consent_beta: boolean
+          consent_community: boolean
+          consent_research: boolean
+          created_at: string
+          draft: boolean
+          email: string
+          full_name: string
+          github_url: string | null
+          id: string
+          linkedin_url: string | null
+          phone: string | null
+          portfolio_url: string | null
+          referrer: string | null
+          role_interest: string | null
+          source: string | null
+          status: Database["public"]["Enums"]["application_status"]
+          submitted_at: string | null
+          twitter_url: string | null
+          university: string | null
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          availability?: string | null
+          city?: string | null
+          consent_beta?: boolean
+          consent_community?: boolean
+          consent_research?: boolean
+          created_at?: string
+          draft?: boolean
+          email: string
+          full_name: string
+          github_url?: string | null
+          id?: string
+          linkedin_url?: string | null
+          phone?: string | null
+          portfolio_url?: string | null
+          referrer?: string | null
+          role_interest?: string | null
+          source?: string | null
+          status?: Database["public"]["Enums"]["application_status"]
+          submitted_at?: string | null
+          twitter_url?: string | null
+          university?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: Partial<Database["public"]["Tables"]["applicants"]["Insert"]>
+        Relationships: []
+      }
+      audit_logs: {
+        Row: {
+          action: string
+          actor_email: string | null
+          actor_id: string | null
+          after: Json | null
+          before: Json | null
+          context: Json | null
+          created_at: string
+          entity_id: string | null
+          entity_type: string
+          id: string
+        }
+        Insert: {
+          action: string
+          actor_email?: string | null
+          actor_id?: string | null
+          after?: Json | null
+          before?: Json | null
+          context?: Json | null
+          created_at?: string
+          entity_id?: string | null
+          entity_type: string
+          id?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["audit_logs"]["Insert"]>
+        Relationships: []
+      }
+      beta_testers: {
+        Row: {
+          bugs_found: number
+          email: string
+          feedback_count: number
+          full_name: string | null
+          id: string
+          joined_at: string
+          last_active: string | null
+          level: Database["public"]["Enums"]["beta_tester_level"]
+          suggestions: number
+          user_id: string | null
+        }
+        Insert: {
+          bugs_found?: number
+          email: string
+          feedback_count?: number
+          full_name?: string | null
+          id?: string
+          joined_at?: string
+          last_active?: string | null
+          level?: Database["public"]["Enums"]["beta_tester_level"]
+          suggestions?: number
+          user_id?: string | null
+        }
+        Update: Partial<Database["public"]["Tables"]["beta_testers"]["Insert"]>
+        Relationships: []
+      }
+      candidate_answers: {
+        Row: {
+          answer: string | null
+          applicant_id: string
+          created_at: string
+          id: string
+          metadata: Json | null
+          question_key: string
+          step: number
+          updated_at: string
+        }
+        Insert: {
+          answer?: string | null
+          applicant_id: string
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          question_key: string
+          step: number
+          updated_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["candidate_answers"]["Insert"]>
+        Relationships: []
+      }
+      candidate_scores: {
+        Row: {
+          applicant_id: string
+          communication: number | null
+          completion_tokens: number | null
+          created_at: string
+          creativity: number | null
+          curiosity: number | null
+          execution: number | null
+          id: string
+          mission_alignment: number | null
+          model: string | null
+          ownership: number | null
+          prompt_tokens: number | null
+          recommended_role: string | null
+          reliability: number | null
+          risks: string[] | null
+          strengths: string[] | null
+          suggested_questions: string[] | null
+          summary: string | null
+          total_score: number | null
+          weaknesses: string[] | null
+        }
+        Insert: {
+          applicant_id: string
+          communication?: number | null
+          completion_tokens?: number | null
+          created_at?: string
+          creativity?: number | null
+          curiosity?: number | null
+          execution?: number | null
+          id?: string
+          mission_alignment?: number | null
+          model?: string | null
+          ownership?: number | null
+          prompt_tokens?: number | null
+          recommended_role?: string | null
+          reliability?: number | null
+          risks?: string[] | null
+          strengths?: string[] | null
+          suggested_questions?: string[] | null
+          summary?: string | null
+          total_score?: number | null
+          weaknesses?: string[] | null
+        }
+        Update: Partial<Database["public"]["Tables"]["candidate_scores"]["Insert"]>
+        Relationships: []
+      }
+      contributors: {
+        Row: {
+          active: boolean
+          applicant_id: string | null
+          availability: string | null
+          deadlines_met: number
+          email: string
+          full_name: string
+          id: string
+          joined_at: string
+          projects_count: number
+          skills: string[] | null
+          user_id: string | null
+        }
+        Insert: {
+          active?: boolean
+          applicant_id?: string | null
+          availability?: string | null
+          deadlines_met?: number
+          email: string
+          full_name: string
+          id?: string
+          joined_at?: string
+          projects_count?: number
+          skills?: string[] | null
+          user_id?: string | null
+        }
+        Update: Partial<Database["public"]["Tables"]["contributors"]["Insert"]>
+        Relationships: []
+      }
+      feature_requests: {
+        Row: {
+          applicant_id: string | null
+          created_at: string
+          description: string | null
+          id: string
+          status: string
+          title: string
+          user_id: string | null
+          votes: number
+        }
+        Insert: {
+          applicant_id?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          status?: string
+          title: string
+          user_id?: string | null
+          votes?: number
+        }
+        Update: Partial<Database["public"]["Tables"]["feature_requests"]["Insert"]>
+        Relationships: []
+      }
+      interviews: {
+        Row: {
+          applicant_id: string
+          approved_at: string | null
+          approved_by: string | null
+          cal_booking_id: string | null
+          created_at: string
+          duration_minutes: number | null
+          id: string
+          meeting_url: string | null
+          notes: string | null
+          outcome: Database["public"]["Enums"]["interview_outcome"]
+          scheduled_at: string | null
+          scorecard: Json | null
+          updated_at: string
+        }
+        Insert: {
+          applicant_id: string
+          approved_at?: string | null
+          approved_by?: string | null
+          cal_booking_id?: string | null
+          created_at?: string
+          duration_minutes?: number | null
+          id?: string
+          meeting_url?: string | null
+          notes?: string | null
+          outcome?: Database["public"]["Enums"]["interview_outcome"]
+          scheduled_at?: string | null
+          scorecard?: Json | null
+          updated_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["interviews"]["Insert"]>
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          body: string | null
+          created_at: string
+          id: string
+          kind: string
+          read_at: string | null
+          title: string
+          url: string | null
+          user_id: string
+        }
+        Insert: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          read_at?: string | null
+          title: string
+          url?: string | null
+          user_id: string
+        }
+        Update: Partial<Database["public"]["Tables"]["notifications"]["Insert"]>
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          city: string | null
+          created_at: string
+          email: string
+          full_name: string | null
+          id: string
+          role: Database["public"]["Enums"]["user_role"]
+          university: string | null
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          city?: string | null
+          created_at?: string
+          email: string
+          full_name?: string | null
+          id: string
+          role?: Database["public"]["Enums"]["user_role"]
+          university?: string | null
+          updated_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["profiles"]["Insert"]>
+        Relationships: []
+      }
+      research_responses: {
+        Row: {
+          answer: string
+          applicant_id: string | null
+          category: Database["public"]["Enums"]["research_category"]
+          consent: boolean
+          created_at: string
+          id: string
+          metadata: Json | null
+          question_key: string
+        }
+        Insert: {
+          answer: string
+          applicant_id?: string | null
+          category: Database["public"]["Enums"]["research_category"]
+          consent?: boolean
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          question_key: string
+        }
+        Update: Partial<Database["public"]["Tables"]["research_responses"]["Insert"]>
+        Relationships: []
+      }
+      uploads: {
+        Row: {
+          applicant_id: string | null
+          bucket: string
+          created_at: string
+          filename: string
+          id: string
+          kind: Database["public"]["Enums"]["upload_kind"]
+          mime_type: string | null
+          path: string
+          size_bytes: number | null
+          user_id: string | null
+        }
+        Insert: {
+          applicant_id?: string | null
+          bucket: string
+          created_at?: string
+          filename: string
+          id?: string
+          kind: Database["public"]["Enums"]["upload_kind"]
+          mime_type?: string | null
+          path: string
+          size_bytes?: number | null
+          user_id?: string | null
+        }
+        Update: Partial<Database["public"]["Tables"]["uploads"]["Insert"]>
+        Relationships: []
+      }
+      waitlist: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          referrer: string | null
+          source: string
+          user_agent: string | null
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          referrer?: string | null
+          source?: string
+          user_agent?: string | null
+        }
+        Update: Partial<Database["public"]["Tables"]["waitlist"]["Insert"]>
+        Relationships: []
+      }
+    }
+    Views: Record<string, never>
+    Functions: {
+      is_admin: { Args: Record<string, never>; Returns: boolean }
+    }
+    Enums: {
+      application_status:
+        | "new" | "ai_reviewed" | "manual_review" | "shortlisted"
+        | "interview_invited" | "interview_booked" | "interview_complete"
+        | "task_sent" | "offer" | "accepted" | "waitlisted" | "rejected" | "withdrawn"
+      beta_tester_level: "bronze" | "silver" | "gold" | "founding_tester"
+      interview_outcome:
+        | "pending" | "passed" | "failed" | "no_show" | "rescheduled" | "cancelled"
+      research_category:
+        | "deposit_disputes" | "maintenance_issues" | "scam_listings"
+        | "guarantor_problems" | "property_condition" | "bills_utilities"
+        | "move_in_problems" | "move_out_problems" | "agent_communication"
+        | "landlord_communication" | "other"
+      upload_kind: "cv" | "portfolio" | "audio" | "video" | "evidence" | "other"
+      user_role:
+        | "super_admin" | "admin" | "applicant" | "contributor" | "ambassador"
+        | "beta_tester" | "community_member"
+    }
+    CompositeTypes: Record<string, never>
+  }
+}

@@ -1,36 +1,97 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Accqui TalentOS
 
-## Getting Started
+The internal operating system for everyone building Accqui with us — applicants,
+contributors, beta testers, ambassadors, and the community.
 
-First, run the development server:
+Spec: `Accqui_TalentOS_PRD_v1` + Volumes 1–6 (in iCloud).
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Stack
+
+- **Next.js 15** (App Router, TypeScript, React 19, Turbopack)
+- **Tailwind v4** (config-less, CSS variables in `globals.css`)
+- **Supabase** (`Accqui_hiring` project: auth, Postgres, Storage)
+- **Anthropic Claude** — AI review engine (Phase 1E)
+- **Resend** — transactional email (Phase 1B onwards)
+- **Cal.com** — interview scheduling (Phase 1F)
+- **Vercel** — hosting
+
+## Two visual identities
+
+Switch via `data-brand` on a wrapper element. Defaults to `mission`.
+
+| Brand | Used by | Palette | Type |
+|---|---|---|---|
+| `mission` | `/join`, `/portal` (public) | Paper · Ink · Ochre · Rust | DM Serif Display + Inter |
+| `admin` | `/admin` (internal) | Navy · Cream · Gold | Inter |
+
+All tokens defined in `src/app/globals.css`.
+
+## Build roadmap
+
+```
+ 0  Foundations              ✅ DONE (this commit)
+1A  Database schema          ✅ DONE
+1B  Public Join + applicant portal
+1C  Admin dashboard + pipeline
+1D  AI review engine (Claude)
+1E  Interview system (Cal.com)
+ 2  Community + Beta + Research
+3+  Contributors, Ambassadors, Intelligence dashboards
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Setup
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```sh
+# 1. Install
+npm install
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+# 2. Fill in .env.local — at minimum:
+#    SUPABASE_SERVICE_ROLE_KEY (for admin server actions)
+#    Other keys (Anthropic, Resend, Cal.com) added as we wire each phase.
 
-## Learn More
+# 3. Dev server
+npm run dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+App runs at <http://localhost:3000>.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Database
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Schema lives in the `Accqui_hiring` Supabase project (ID `kslhjgbvivxtgbeikpsr`).
 
-## Deploy on Vercel
+Tables:
+- `profiles` · `applicants` · `candidate_answers` · `uploads` · `candidate_scores`
+- `interviews` · `beta_testers` · `contributors` · `ambassadors`
+- `research_responses` · `feature_requests` · `notifications` · `audit_logs`
+- `waitlist` (kept from marketing-site signups)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+All tables have RLS enabled. Anon can INSERT into `applicants`, `candidate_answers`,
+`uploads`, `beta_testers`, `research_responses`, `feature_requests`, `waitlist`.
+Admins read everything via the `is_admin()` SECURITY DEFINER function.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Regenerate TypeScript types with the Supabase MCP tool (or `supabase gen types`)
+and overwrite `src/lib/supabase/types.ts`.
+
+## Project layout
+
+```
+src/
+  app/                 Next.js App Router (routes live here)
+    layout.tsx         Root layout, fonts, mission brand by default
+    page.tsx           / — placeholder landing
+    globals.css        Brand tokens (mission + admin)
+  lib/
+    supabase/
+      client.ts        Browser client (anon key)
+      server.ts        Server Component client (anon key + cookies)
+      admin.ts         Server-only admin client (service-role, bypasses RLS)
+      types.ts         Auto-generated Database type
+  middleware.ts        Refreshes Supabase auth cookies on every request
+```
+
+## Notes for future contributors
+
+- Next.js 15 ≠ Next.js 14. See `AGENTS.md` for the warning.
+- `cookies()` and `headers()` are async in Next 15.
+- Always use the right Supabase client: `client` (browser), `server`
+  (RSC/route handlers), `admin` (only when bypassing RLS).
