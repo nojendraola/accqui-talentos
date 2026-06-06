@@ -314,6 +314,7 @@ export default function Home() {
               <Link href="/join/apply">Apply for a role</Link>
               <Link href="/beta">Beta programme</Link>
               <Link href="/feedback">Feature requests</Link>
+              <Link href="/community">Community</Link>
               <Link href="/portal">Application portal</Link>
             </div>
             <div>

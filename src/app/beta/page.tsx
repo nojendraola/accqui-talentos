@@ -15,6 +15,7 @@ import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
 import { JoinForm } from "@/components/beta/JoinForm";
+import { BugReportForm } from "@/components/beta/BugReportForm";
 
 export const metadata: Metadata = {
   title: "Beta testers",
@@ -317,29 +318,32 @@ export default async function BetaPage() {
         })}
       </div>
 
-      {/* ── Bug reporting: intentionally deferred ───────────────────────── */}
-      {/*
-        Bug reports + feature voting are deferred. The bug-reports table can't
-        be created right now (Supabase MCP is down — no new tables/columns per
-        the build contract). Rather than ship a broken form, we set expectations
-        in copy. The orchestrator can wire this up once the table exists.
-      */}
-      <div
-        className="border-2 border-dashed p-7 md:p-8"
-        style={{ borderColor: "var(--brand-gray)", background: "var(--brand-paper)" }}
+      {/* ── Bug reporting ───────────────────────────────────────────────── */}
+      <section
+        className="border-2 p-8 md:p-10"
+        style={{ borderColor: "var(--brand-ink)", background: "var(--brand-cream)" }}
+        aria-labelledby="bug-report-heading"
       >
         <div
-          className="text-[11px] font-bold uppercase tracking-[0.22em] mb-3"
-          style={{ color: "var(--brand-gray)" }}
+          className="text-[11px] font-bold uppercase tracking-[0.22em] mb-5 flex items-center gap-3"
+          style={{ color: "var(--brand-rust)" }}
         >
-          A quick note on bug reports
+          <span aria-hidden className="inline-block w-12 h-[2px]" style={{ background: "var(--brand-rust)" }} />
+          Report a bug
         </div>
-        <p className="text-base leading-relaxed" style={{ color: "var(--brand-gray)" }}>
-          Bug reporting opens with the first beta build — there&apos;s nothing to
-          report against just yet. Get on the list now and you&apos;ll have the
-          tools, and the build, the day they&apos;re ready.
+        <h2
+          id="bug-report-heading"
+          className="text-3xl md:text-4xl mb-4 leading-[1.05]"
+          style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
+        >
+          Found something broken?
+        </h2>
+        <p className="text-base leading-relaxed mb-8" style={{ color: "var(--brand-gray)" }}>
+          Tell us exactly what went wrong. A clear report gets a fast fix — and
+          every bug you find earns you credit towards your tester level.
         </p>
-      </div>
+        <BugReportForm />
+      </section>
 
       <p className="mt-12 text-sm leading-relaxed" style={{ color: "var(--brand-gray)" }}>
         Questions about the programme? Write to us at{" "}

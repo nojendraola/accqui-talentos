@@ -12,6 +12,8 @@ const LINKS = [
   { href: "/admin/interviews", label: "Interviews" },
   { href: "/admin/contributors", label: "Contributors" },
   { href: "/admin/ambassadors", label: "Ambassadors" },
+  { href: "/admin/community", label: "Community" },
+  { href: "/admin/bugs", label: "Bug reports" },
   { href: "/admin/research", label: "Research" },
   { href: "/admin/settings", label: "Settings" },
 ];

@@ -503,6 +503,106 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["waitlist"]["Insert"]>
         Relationships: []
       }
+      community_posts: {
+        Row: {
+          id: string
+          author_id: string | null
+          kind: Database["public"]["Enums"]["community_post_kind"]
+          title: string
+          body: string | null
+          pinned: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          author_id?: string | null
+          kind?: Database["public"]["Enums"]["community_post_kind"]
+          title: string
+          body?: string | null
+          pinned?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["community_posts"]["Insert"]>
+        Relationships: []
+      }
+      community_comments: {
+        Row: {
+          id: string
+          post_id: string
+          author_id: string | null
+          body: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          post_id: string
+          author_id?: string | null
+          body: string
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["community_comments"]["Insert"]>
+        Relationships: [
+          {
+            foreignKeyName: "community_comments_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "community_posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      community_events: {
+        Row: {
+          id: string
+          title: string
+          description: string | null
+          starts_at: string | null
+          location: string | null
+          url: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          title: string
+          description?: string | null
+          starts_at?: string | null
+          location?: string | null
+          url?: string | null
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["community_events"]["Insert"]>
+        Relationships: []
+      }
+      bug_reports: {
+        Row: {
+          id: string
+          reporter_id: string | null
+          email: string | null
+          title: string
+          description: string | null
+          severity: Database["public"]["Enums"]["bug_severity"]
+          status: Database["public"]["Enums"]["bug_status"]
+          url: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          reporter_id?: string | null
+          email?: string | null
+          title: string
+          description?: string | null
+          severity?: Database["public"]["Enums"]["bug_severity"]
+          status?: Database["public"]["Enums"]["bug_status"]
+          url?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["bug_reports"]["Insert"]>
+        Relationships: []
+      }
     }
     Views: Record<string, never>
     Functions: {
@@ -514,6 +614,9 @@ export type Database = {
         | "interview_invited" | "interview_booked" | "interview_complete"
         | "task_sent" | "offer" | "accepted" | "waitlisted" | "rejected" | "withdrawn"
       beta_tester_level: "bronze" | "silver" | "gold" | "founding_tester"
+      community_post_kind: "announcement" | "discussion"
+      bug_severity: "low" | "medium" | "high" | "critical"
+      bug_status: "new" | "triaged" | "in_progress" | "fixed" | "wont_fix"
       interview_outcome:
         | "pending" | "passed" | "failed" | "no_show" | "rescheduled" | "cancelled"
       research_category:
