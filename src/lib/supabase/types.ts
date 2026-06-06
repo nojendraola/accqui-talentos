@@ -1,6 +1,6 @@
-// AUTO-GENERATED from the Accqui_hiring Supabase project.
-// Regenerate with: supabase gen types typescript --project-id kslhjgbvivxtgbeikpsr > src/lib/supabase/types.ts
-// (or via the Supabase MCP tool generate_typescript_types).
+// AUTO-GENERATED from the Accqui_hiring Supabase project (post phase_1b).
+// Regenerate via the Supabase MCP generate_typescript_types tool or
+// `supabase gen types typescript --project-id kslhjgbvivxtgbeikpsr`.
 // Do not hand-edit.
 
 export type Json =
@@ -51,16 +51,22 @@ export type Database = {
           consent_community: boolean
           consent_research: boolean
           created_at: string
+          data_deletion_requested_at: string | null
+          data_export_requested_at: string | null
+          data_retention_until: string | null
           draft: boolean
           email: string
           full_name: string
+          gdpr_consent_at: string | null
+          gdpr_consent_ip: unknown | null
           github_url: string | null
           id: string
           linkedin_url: string | null
           phone: string | null
           portfolio_url: string | null
           referrer: string | null
-          role_interest: string | null
+          role_interests: string[]
+          role_other: string | null
           source: string | null
           status: Database["public"]["Enums"]["application_status"]
           submitted_at: string | null
@@ -76,16 +82,22 @@ export type Database = {
           consent_community?: boolean
           consent_research?: boolean
           created_at?: string
+          data_deletion_requested_at?: string | null
+          data_export_requested_at?: string | null
+          data_retention_until?: string | null
           draft?: boolean
           email: string
           full_name: string
+          gdpr_consent_at?: string | null
+          gdpr_consent_ip?: unknown | null
           github_url?: string | null
           id?: string
           linkedin_url?: string | null
           phone?: string | null
           portfolio_url?: string | null
           referrer?: string | null
-          role_interest?: string | null
+          role_interests?: string[]
+          role_other?: string | null
           source?: string | null
           status?: Database["public"]["Enums"]["application_status"]
           submitted_at?: string | null
@@ -175,7 +187,15 @@ export type Database = {
           updated_at?: string
         }
         Update: Partial<Database["public"]["Tables"]["candidate_answers"]["Insert"]>
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "candidate_answers_applicant_id_fkey"
+            columns: ["applicant_id"]
+            isOneToOne: false
+            referencedRelation: "applicants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       candidate_scores: {
         Row: {
@@ -223,7 +243,15 @@ export type Database = {
           weaknesses?: string[] | null
         }
         Update: Partial<Database["public"]["Tables"]["candidate_scores"]["Insert"]>
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "candidate_scores_applicant_id_fkey"
+            columns: ["applicant_id"]
+            isOneToOne: false
+            referencedRelation: "applicants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       contributors: {
         Row: {
@@ -253,7 +281,15 @@ export type Database = {
           user_id?: string | null
         }
         Update: Partial<Database["public"]["Tables"]["contributors"]["Insert"]>
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "contributors_applicant_id_fkey"
+            columns: ["applicant_id"]
+            isOneToOne: false
+            referencedRelation: "applicants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       feature_requests: {
         Row: {
@@ -277,7 +313,15 @@ export type Database = {
           votes?: number
         }
         Update: Partial<Database["public"]["Tables"]["feature_requests"]["Insert"]>
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "feature_requests_applicant_id_fkey"
+            columns: ["applicant_id"]
+            isOneToOne: false
+            referencedRelation: "applicants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       interviews: {
         Row: {
@@ -311,7 +355,15 @@ export type Database = {
           updated_at?: string
         }
         Update: Partial<Database["public"]["Tables"]["interviews"]["Insert"]>
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "interviews_applicant_id_fkey"
+            columns: ["applicant_id"]
+            isOneToOne: false
+            referencedRelation: "applicants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       notifications: {
         Row: {
@@ -385,7 +437,15 @@ export type Database = {
           question_key: string
         }
         Update: Partial<Database["public"]["Tables"]["research_responses"]["Insert"]>
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "research_responses_applicant_id_fkey"
+            columns: ["applicant_id"]
+            isOneToOne: false
+            referencedRelation: "applicants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       uploads: {
         Row: {
@@ -413,7 +473,15 @@ export type Database = {
           user_id?: string | null
         }
         Update: Partial<Database["public"]["Tables"]["uploads"]["Insert"]>
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "uploads_applicant_id_fkey"
+            columns: ["applicant_id"]
+            isOneToOne: false
+            referencedRelation: "applicants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       waitlist: {
         Row: {
