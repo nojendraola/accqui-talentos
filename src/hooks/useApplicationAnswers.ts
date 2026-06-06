@@ -1,42 +1,32 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { supabaseBrowser } from "@/lib/supabase/client";
+import { getAnswers, saveAnswers } from "@/app/join/apply/draft-actions";
 import type { AnswerMap, SaveStatus } from "@/components/join/types";
 
 // Loads + autosaves Steps 2–6 answers for a draft applicant.
-// Answers live in candidate_answers, keyed by (applicant_id, question_key),
-// upserted with a 600ms debounce. `step` is recorded for analytics.
+// All DB access goes through server actions (service-role, server-side);
+// the browser never writes to candidate_answers directly. Saves are
+// debounced 600ms and batched.
 
 export function useApplicationAnswers(applicantId: string | null) {
-  const supabase = useRef(supabaseBrowser());
   const [answers, setAnswers] = useState<AnswerMap>({});
   const [saving, setSaving] = useState<SaveStatus>("idle");
 
-  // question_key -> step, so we can persist the step column. Populated as
-  // setAnswer is called; defaults to 0 if unknown.
+  // question_key -> step, so we persist the step column.
   const stepOf = useRef<Record<string, number>>({});
   const pending = useRef<Record<string, string>>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Load existing answers once we know the applicant id. All setState calls
-  // live inside the async callback (not the synchronous effect body) so we
-  // only update React state in response to the external fetch completing.
+  // Load existing answers when the applicant id appears. setState lives in
+  // the async callback, not the synchronous effect body.
   useEffect(() => {
     if (!applicantId) return;
     let cancelled = false;
     (async () => {
-      const { data } = await supabase.current
-        .from("candidate_answers")
-        .select("question_key,answer,step")
-        .eq("applicant_id", applicantId);
-      if (cancelled || !data) return;
-      const map: AnswerMap = {};
-      for (const row of data) {
-        map[row.question_key] = row.answer ?? "";
-        stepOf.current[row.question_key] = row.step ?? 0;
-      }
-      setAnswers(map);
+      const loaded = await getAnswers(applicantId);
+      if (cancelled) return;
+      if (Object.keys(loaded).length > 0) setAnswers(loaded);
     })();
     return () => {
       cancelled = true;
@@ -51,21 +41,16 @@ export function useApplicationAnswers(applicantId: string | null) {
     if (keys.length === 0) return;
 
     setSaving("saving");
-    try {
-      const rows = keys.map((key) => ({
-        applicant_id: applicantId,
-        question_key: key,
-        answer: toSave[key],
-        step: stepOf.current[key] ?? 0,
-      }));
-      const { error } = await supabase.current
-        .from("candidate_answers")
-        .upsert(rows, { onConflict: "applicant_id,question_key" });
-      if (error) throw error;
+    const rows = keys.map((key) => ({
+      question_key: key,
+      answer: toSave[key],
+      step: stepOf.current[key] ?? 0,
+    }));
+    const res = await saveAnswers(applicantId, rows);
+    if (res.ok) {
       setSaving("saved");
       setTimeout(() => setSaving((s) => (s === "saved" ? "idle" : s)), 1500);
-    } catch (err) {
-      console.error("answer autosave error:", err);
+    } else {
       setSaving("error");
     }
   }, [applicantId]);
@@ -81,7 +66,6 @@ export function useApplicationAnswers(applicantId: string | null) {
     [flush],
   );
 
-  // Flush any pending save immediately (call before advancing a step).
   const flushNow = useCallback(async () => {
     if (timer.current) clearTimeout(timer.current);
     await flush();

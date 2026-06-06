@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { StepProgress } from "./StepProgress";
 import { Step1BasicInfo, type BasicInfoData } from "./Step1BasicInfo";
@@ -10,9 +10,9 @@ import { Step4Renting } from "./Step4Renting";
 import { Step5MoveIn } from "./Step5MoveIn";
 import { Step6Community } from "./Step6Community";
 import { TOTAL_STEPS } from "./steps";
-import { supabaseBrowser } from "@/lib/supabase/client";
 import { useApplicationAnswers } from "@/hooks/useApplicationAnswers";
 import { submitApplication } from "@/app/join/apply/actions";
+import { saveDraft, getDraft } from "@/app/join/apply/draft-actions";
 import type { StepProps } from "./types";
 
 // Local-storage key for the in-flight draft applicant id (so the user can
@@ -31,7 +31,6 @@ export function ApplicationWizard() {
   const [bootstrapped, setBootstrapped] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const supabase = useRef(supabaseBrowser());
 
   // Steps 2–6 answers (candidate_answers, key/value, autosaved).
   const { answers, setAnswer, saving: answersSaving, flushNow } =
@@ -44,28 +43,23 @@ export function ApplicationWizard() {
       const existingId =
         typeof window !== "undefined" ? localStorage.getItem(LS_KEY) : null;
       if (existingId) {
-        const { data } = await supabase.current
-          .from("applicants")
-          .select(
-            "full_name,email,phone,city,university,role_interests,role_other,linkedin_url,portfolio_url,github_url,twitter_url,availability,draft",
-          )
-          .eq("id", existingId)
-          .maybeSingle();
-        if (!cancelled && data && data.draft) {
+        const draft = await getDraft(existingId);
+        if (!cancelled && draft && draft.basics) {
+          const b = draft.basics;
           setApplicantId(existingId);
           setInitial({
-            full_name: data.full_name ?? "",
-            email: data.email ?? "",
-            phone: data.phone ?? "",
-            city: data.city ?? "",
-            university: data.university ?? "",
-            role_interests: data.role_interests ?? [],
-            role_other: data.role_other ?? "",
-            linkedin_url: data.linkedin_url ?? "",
-            portfolio_url: data.portfolio_url ?? "",
-            github_url: data.github_url ?? "",
-            twitter_url: data.twitter_url ?? "",
-            availability: data.availability ?? "",
+            full_name: b.full_name ?? "",
+            email: b.email ?? "",
+            phone: b.phone ?? "",
+            city: b.city ?? "",
+            university: b.university ?? "",
+            role_interests: b.role_interests ?? [],
+            role_other: b.role_other ?? "",
+            linkedin_url: b.linkedin_url ?? "",
+            portfolio_url: b.portfolio_url ?? "",
+            github_url: b.github_url ?? "",
+            twitter_url: b.twitter_url ?? "",
+            availability: b.availability ?? "",
           });
         } else if (!cancelled) {
           localStorage.removeItem(LS_KEY);
@@ -79,56 +73,38 @@ export function ApplicationWizard() {
     };
   }, []);
 
-  // ---------- Step 1 autosave (writes to applicants columns) ----------
+  // ---------- Step 1 autosave (via server action, service-role) ----------
   const saveStep1 = useCallback(
     async (data: BasicInfoData) => {
       if (!data.email || !data.full_name) return;
       setSaving("saving");
-      try {
-        const payload = {
-          full_name: data.full_name,
-          email: data.email,
-          phone: data.phone || null,
-          city: data.city || null,
-          university: data.university || null,
-          role_interests: data.role_interests,
-          role_other: data.role_other || null,
-          linkedin_url: data.linkedin_url || null,
-          portfolio_url: data.portfolio_url || null,
-          github_url: data.github_url || null,
-          twitter_url: data.twitter_url || null,
-          availability: data.availability || null,
-        };
+      const res = await saveDraft(applicantId, {
+        full_name: data.full_name,
+        email: data.email,
+        phone: data.phone,
+        city: data.city,
+        university: data.university,
+        role_interests: data.role_interests,
+        role_other: data.role_other,
+        linkedin_url: data.linkedin_url,
+        portfolio_url: data.portfolio_url,
+        github_url: data.github_url,
+        twitter_url: data.twitter_url,
+        availability: data.availability,
+        source:
+          typeof window !== "undefined"
+            ? document.referrer || "direct"
+            : null,
+      });
+      if (res.ok) {
         if (!applicantId) {
-          const { data: created, error } = await supabase.current
-            .from("applicants")
-            .insert({
-              ...payload,
-              draft: true,
-              source:
-                typeof window !== "undefined"
-                  ? document.referrer || "direct"
-                  : null,
-            })
-            .select("id")
-            .single();
-          if (error) throw error;
-          if (created?.id) {
-            setApplicantId(created.id);
-            if (typeof window !== "undefined")
-              localStorage.setItem(LS_KEY, created.id);
-          }
-        } else {
-          const { error } = await supabase.current
-            .from("applicants")
-            .update(payload)
-            .eq("id", applicantId);
-          if (error) throw error;
+          setApplicantId(res.id);
+          if (typeof window !== "undefined") localStorage.setItem(LS_KEY, res.id);
         }
         setSaving("saved");
         setTimeout(() => setSaving((s) => (s === "saved" ? "idle" : s)), 1500);
-      } catch (err) {
-        console.error("step 1 autosave error:", err);
+      } else {
+        console.error("step 1 save error:", res.error);
         setSaving("error");
       }
     },
