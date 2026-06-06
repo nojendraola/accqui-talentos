@@ -10,6 +10,7 @@ import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
 import { SignInForm } from "@/components/portal/SignInForm";
+import { NotificationBell } from "@/components/NotificationBell";
 
 export const metadata: Metadata = {
   title: "Your application",
@@ -248,16 +249,19 @@ export default async function PortalPage() {
               : "Your application."}
           </h1>
         </div>
-        {/* Sign-out posts to a route handler that clears the session cookies. */}
-        <form action="/auth/signout" method="post">
-          <button
-            type="submit"
-            className="px-5 py-3 text-[11px] font-bold uppercase tracking-[0.16em] border-2 transition-colors hover:bg-[var(--brand-ink)] hover:text-[var(--brand-cream)]"
-            style={{ borderColor: "var(--brand-ink)", color: "var(--brand-ink)" }}
-          >
-            Sign out
-          </button>
-        </form>
+        <div className="flex items-center gap-3">
+          <NotificationBell />
+          {/* Sign-out posts to a route handler that clears the session cookies. */}
+          <form action="/auth/signout" method="post">
+            <button
+              type="submit"
+              className="px-5 py-3 text-[11px] font-bold uppercase tracking-[0.16em] border-2 transition-colors hover:bg-[var(--brand-ink)] hover:text-[var(--brand-cream)]"
+              style={{ borderColor: "var(--brand-ink)", color: "var(--brand-ink)" }}
+            >
+              Sign out
+            </button>
+          </form>
+        </div>
       </div>
 
       {!application ? (

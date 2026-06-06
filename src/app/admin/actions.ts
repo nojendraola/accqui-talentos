@@ -9,6 +9,18 @@ import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isApplicationStatus, type ApplicationStatus } from "@/lib/admin/status";
+import { createNotification } from "@/lib/notifications";
+
+// Friendly notification copy per status (only the ones worth pinging about).
+const STATUS_NOTIFICATION: Partial<Record<ApplicationStatus, string>> = {
+  shortlisted: "Good news — you've been shortlisted.",
+  interview_invited: "We'd like to interview you. Details inside.",
+  interview_booked: "Your interview is booked.",
+  offer: "There's an offer waiting for you.",
+  accepted: "Welcome aboard — you're in.",
+  waitlisted: "An update on your application.",
+  rejected: "An update on your application.",
+};
 
 type AdminContext = {
   userId: string;
@@ -48,10 +60,10 @@ export async function updateApplicantStatus(
 
   const db = supabaseAdmin();
 
-  // Read the current value for the audit trail.
+  // Read the current value for the audit trail (+ email to notify).
   const { data: current, error: readErr } = await db
     .from("applicants")
-    .select("status")
+    .select("status, email")
     .eq("id", applicantId)
     .maybeSingle();
   if (readErr) throw new Error(readErr.message);
@@ -75,6 +87,24 @@ export async function updateApplicantStatus(
     before: { status: before },
     after: { status },
   });
+
+  // Notify the applicant in-app — only if they have a portal account
+  // (a profiles row matching their email) and this status is worth pinging.
+  const message = STATUS_NOTIFICATION[status];
+  if (message && current.email) {
+    const { data: profile } = await db
+      .from("profiles")
+      .select("id")
+      .eq("email", current.email.toLowerCase())
+      .maybeSingle();
+    if (profile) {
+      await createNotification(profile.id, {
+        kind: "status",
+        title: message,
+        url: "/portal",
+      });
+    }
+  }
 
   revalidatePath(`/admin/applications/${applicantId}`);
   revalidatePath("/admin/applications");

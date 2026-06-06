@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { AdminNav } from "@/components/admin/AdminNav";
+import { NotificationBell } from "@/components/NotificationBell";
 
 export const metadata: Metadata = {
   title: { default: "Admin", template: "%s · Admin · Accqui TalentOS" },
@@ -84,7 +85,10 @@ export default async function AdminLayout({
 
       {/* Content area */}
       <div className="flex-1 md:pl-64">
-        <main className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:py-12">
+        <header className="flex items-center justify-end gap-3 px-5 pt-6 md:px-10">
+          <NotificationBell tone="admin" />
+        </header>
+        <main className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:pb-12 md:pt-6">
           {children}
         </main>
       </div>

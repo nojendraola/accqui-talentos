@@ -1,0 +1,198 @@
+"use server";
+
+// GDPR self-service server actions.
+//
+// Both actions re-verify the caller is signed in via their session cookie —
+// they never trust client-supplied identity. Writes use supabaseAdmin()
+// because the RLS policies for these columns require privileged access, but
+// we only act on rows that match the verified user's email, so the scope is
+// tight. An audit_logs row is written for every GDPR action so the founder
+// has a durable record.
+
+import { supabaseServer } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import type { Database } from "@/lib/supabase/types";
+
+type AuditInsert = Database["public"]["Tables"]["audit_logs"]["Insert"];
+
+// ── helpers ───────────────────────────────────────────────────────────────────
+
+async function getVerifiedUser() {
+  const supabase = await supabaseServer();
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+  if (error || !user || !user.email) return null;
+  return user;
+}
+
+async function writeAuditLog(entry: AuditInsert) {
+  const admin = supabaseAdmin();
+  // Audit failures are non-fatal — we log to console so the error surfaces
+  // in Vercel logs without breaking the user-facing action.
+  const { error } = await admin.from("audit_logs").insert(entry);
+  if (error) console.error("audit_logs insert failed:", error);
+}
+
+// ── exportMyData ─────────────────────────────────────────────────────────────
+
+/**
+ * Gathers everything Accqui holds for the signed-in user and returns it as a
+ * JSON string. Uploads metadata (not file bytes) is included so the user can
+ * see what files we hold and request removal. Sets data_export_requested_at
+ * on every matching applicant row and writes an audit log.
+ */
+export async function exportMyData(): Promise<
+  { ok: true; json: string } | { ok: false; error: string }
+> {
+  const user = await getVerifiedUser();
+  if (!user || !user.email) {
+    return { ok: false, error: "You must be signed in to export your data." };
+  }
+
+  const email = user.email.toLowerCase();
+  const admin = supabaseAdmin();
+
+  try {
+    // 1. Fetch profile and applicants (matched on user_id OR email to cover
+    //    rows created before sign-in, which have no user_id yet).
+    const orFilter = `user_id.eq.${user.id},email.eq.${email}`;
+
+    const [profileResult, applicantsResult] = await Promise.all([
+      admin.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+      admin.from("applicants").select("*").or(orFilter),
+    ]);
+
+    const applicantRows = applicantsResult.data ?? [];
+    const applicantIds = applicantRows.map((a) => a.id);
+
+    // 2. Fetch related rows only if we have applicant IDs to avoid the
+    //    PostgREST error that arises from an empty `.in()` filter.
+    const [answersResult, researchResult, uploadsResult] = await Promise.all([
+      applicantIds.length
+        ? admin.from("candidate_answers").select("*").in("applicant_id", applicantIds)
+        : Promise.resolve({ data: [] as Database["public"]["Tables"]["candidate_answers"]["Row"][] }),
+      applicantIds.length
+        ? admin.from("research_responses").select("*").in("applicant_id", applicantIds)
+        : Promise.resolve({ data: [] as Database["public"]["Tables"]["research_responses"]["Row"][] }),
+      // Uploads can match on either user_id or applicant_id.
+      applicantIds.length
+        ? admin
+            .from("uploads")
+            .select("id, kind, bucket, filename, mime_type, size_bytes, created_at, applicant_id")
+            .or(`user_id.eq.${user.id},applicant_id.in.(${applicantIds.join(",")})`)
+        : admin
+            .from("uploads")
+            .select("id, kind, bucket, filename, mime_type, size_bytes, created_at, applicant_id")
+            .eq("user_id", user.id),
+    ]);
+
+    const payload = {
+      exported_at: new Date().toISOString(),
+      user: { id: user.id, email: user.email },
+      profile: profileResult.data ?? null,
+      applications: applicantRows,
+      candidate_answers: answersResult.data ?? [],
+      research_responses: researchResult.data ?? [],
+      // File bytes are NOT included — only metadata. To obtain a copy of a
+      // file, please write to hello@accqui.com with the filename listed here.
+      uploads_metadata: uploadsResult.data ?? [],
+    };
+
+    const jsonString = JSON.stringify(payload, null, 2);
+
+    // Mark all matching applicant rows as exported.
+    if (applicantIds.length) {
+      const now = new Date().toISOString();
+      await admin
+        .from("applicants")
+        .update({ data_export_requested_at: now })
+        .in("id", applicantIds);
+    }
+
+    // Audit log.
+    await writeAuditLog({
+      action: "gdpr.export",
+      actor_id: user.id,
+      actor_email: email,
+      entity_type: "applicant",
+      entity_id: applicantIds[0] ?? null,
+      context: { applicant_count: applicantIds.length },
+    });
+
+    return { ok: true, json: jsonString };
+  } catch (err) {
+    console.error("exportMyData error:", err);
+    return {
+      ok: false,
+      error:
+        "Something went wrong gathering your data. Please try again or write to hello@accqui.com.",
+    };
+  }
+}
+
+// ── requestDeletion ───────────────────────────────────────────────────────────
+
+/**
+ * Flags the signed-in user's applicant rows for deletion by setting
+ * data_deletion_requested_at = now(). The founder actions these within 30 days
+ * per the GDPR policy. We do not hard-delete here — that step is human-reviewed
+ * to ensure any contractual obligations are satisfied first. An audit log is
+ * written so there is a durable record of the request.
+ */
+export async function requestDeletion(): Promise<
+  { ok: true } | { ok: false; error: string }
+> {
+  const user = await getVerifiedUser();
+  if (!user || !user.email) {
+    return { ok: false, error: "You must be signed in to request deletion." };
+  }
+
+  const email = user.email.toLowerCase();
+  const admin = supabaseAdmin();
+
+  try {
+    // Find all applicant rows for this user.
+    const { data: applicantRows, error: readErr } = await admin
+      .from("applicants")
+      .select("id")
+      .or(`user_id.eq.${user.id},email.eq.${email}`);
+
+    if (readErr) throw readErr;
+
+    const applicantIds = (applicantRows ?? []).map((a) => a.id);
+
+    if (applicantIds.length) {
+      const now = new Date().toISOString();
+      const { error: updateErr } = await admin
+        .from("applicants")
+        .update({ data_deletion_requested_at: now })
+        .in("id", applicantIds);
+      if (updateErr) throw updateErr;
+    }
+
+    // Audit log — written even if no applicant rows exist, so the founder
+    // knows the request came in.
+    await writeAuditLog({
+      action: "gdpr.deletion_requested",
+      actor_id: user.id,
+      actor_email: email,
+      entity_type: "applicant",
+      entity_id: applicantIds[0] ?? null,
+      context: {
+        applicant_count: applicantIds.length,
+        note: "Soft-flag only. Founder to hard-delete within 30 days per GDPR policy.",
+      },
+    });
+
+    return { ok: true };
+  } catch (err) {
+    console.error("requestDeletion error:", err);
+    return {
+      ok: false,
+      error:
+        "Something went wrong submitting your request. Please try again or write to hello@accqui.com.",
+    };
+  }
+}

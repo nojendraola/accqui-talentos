@@ -10,6 +10,8 @@ const LINKS = [
   { href: "/admin/intelligence", label: "Intelligence" },
   { href: "/admin/applications", label: "Applications" },
   { href: "/admin/interviews", label: "Interviews" },
+  { href: "/admin/contributors", label: "Contributors" },
+  { href: "/admin/ambassadors", label: "Ambassadors" },
   { href: "/admin/research", label: "Research" },
   { href: "/admin/settings", label: "Settings" },
 ];
