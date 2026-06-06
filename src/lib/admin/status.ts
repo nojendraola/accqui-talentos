@@ -82,6 +82,43 @@ export function humaniseQuestionKey(key: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+// ── Interview outcomes ──────────────────────────────────────────────────────
+// Mirrors the interview_outcome enum. Single source of truth for the admin
+// interview controls and any outcome filtering.
+export type InterviewOutcome = Database["public"]["Enums"]["interview_outcome"];
+
+export const INTERVIEW_OUTCOMES: InterviewOutcome[] = [
+  "pending",
+  "passed",
+  "failed",
+  "no_show",
+  "rescheduled",
+  "cancelled",
+];
+
+export function isInterviewOutcome(value: string): value is InterviewOutcome {
+  return (INTERVIEW_OUTCOMES as string[]).includes(value);
+}
+
+export const INTERVIEW_OUTCOME_LABELS: Record<InterviewOutcome, string> = {
+  pending: "Pending",
+  passed: "Passed",
+  failed: "Didn't progress",
+  no_show: "No show",
+  rescheduled: "Rescheduled",
+  cancelled: "Cancelled",
+};
+
+// Soft tints for outcome pills, in the same calm admin palette as STATUS_BADGE.
+export const INTERVIEW_OUTCOME_BADGE: Record<InterviewOutcome, BadgeStyle> = {
+  pending: { bg: "#FBF6E9", fg: "#7A5B12", ring: "#EAD9A8" },
+  passed: { bg: "#EAF7EF", fg: "#1E6B40", ring: "#BFE6CD" },
+  failed: { bg: "#FBEDED", fg: "#8A2C2C", ring: "#EFC9C9" },
+  no_show: { bg: "#F1F2F4", fg: "#5C6470", ring: "#D7DBE1" },
+  rescheduled: { bg: "#E9F4FB", fg: "#1F5A7A", ring: "#BFE0EE" },
+  cancelled: { bg: "#F1F2F4", fg: "#5C6470", ring: "#D7DBE1" },
+};
+
 // Sub-score fields on candidate_scores, in display order, with labels.
 export const SCORE_DIMENSIONS: { key: keyof CandidateScoreRow; label: string }[] = [
   { key: "mission_alignment", label: "Mission alignment" },

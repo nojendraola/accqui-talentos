@@ -312,8 +312,9 @@ export default function Home() {
             <div>
               <h5>Join us</h5>
               <Link href="/join/apply">Apply for a role</Link>
+              <Link href="/beta">Beta programme</Link>
+              <Link href="/feedback">Feature requests</Link>
               <Link href="/portal">Application portal</Link>
-              <Link href="/privacy">Privacy</Link>
             </div>
             <div>
               <h5>Company</h5>

@@ -125,6 +125,24 @@ anonymous MVP, upload via a server action using `supabaseAdmin()` (service role)
 that writes to `applicant-uploads/<applicantId>/<filename>` — note this in a
 comment so the orchestrator can reconcile the bucket policy.
 
+## Write pattern (IMPORTANT — updated)
+
+The Supabase MCP is currently unavailable, so **no new tables/columns/enums
+can be created** — build ONLY on the existing schema listed above.
+
+For any write to an RLS-protected table from a public/anonymous context,
+follow the established pattern: **write via a server action using
+`supabaseAdmin()` (service role), with server-side validation**, rather than
+writing from the browser with the anon client. See
+`src/app/join/apply/draft-actions.ts` for the reference implementation
+(validate inputs, scope to allowed rows, return `{ ok, error? }`). Browser
+code calls the server action. This is more secure and avoids needing new
+anon RLS policies (which we can't add right now anyway).
+
+Admin reads use `supabaseServer()` (RLS admin policies via is_admin() allow
+admins to read everything). Admin writes use a server action that re-verifies
+admin role before using `supabaseAdmin()`.
+
 ## Style of code
 
 - TypeScript strict. No `any` unless unavoidable (justify with a comment).
