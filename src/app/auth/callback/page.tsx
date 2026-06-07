@@ -1,6 +1,10 @@
 // Auth callback page — renders an instant branded "Signing you in…" screen
 // so users see accqui.com content immediately instead of a blank tab.
 //
+// Now uses the Play design system (paper / ink / blue) to match the rest of
+// the public + auth surface. Previously rendered in Navy/Gold (admin palette)
+// which felt jarring during the most-frequent auth transition.
+//
 // Flow:
 //   1. Supabase email link → /auth/callback?code=…&next=/portal
 //   2. This page renders branded HTML *synchronously* (no DB call needed).
@@ -8,10 +12,8 @@
 //      forward the full query string to /auth/callback/verify, which does
 //      the real Supabase code exchange and final redirect.
 //
-// Why not use a route handler directly?
-//   A route handler returns a blank 307 — the browser shows an empty tab
-//   during the Supabase code-exchange round-trip (~300-600ms). This page
-//   masks that latency with an immediate branded render.
+// The fallback <a href> at the bottom is for users with JS disabled or where
+// the immediate redirect fails — keeps them un-stranded.
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -38,64 +40,118 @@ export default async function AuthCallbackPage({
   const verifyUrl = `/auth/callback/verify?${qs.toString()}`;
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 20,
-        background: "#0c1f2e",
-        color: "#f5f0e8",
-      }}
-    >
-      {/* Brand mark */}
-      <div
+    <div className="dsgn-play">
+      <main
         style={{
-          fontSize: 22,
-          fontWeight: 800,
-          letterSpacing: "-0.02em",
+          minHeight: "100vh",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 20,
+          background: "var(--paper)",
+          color: "var(--ink)",
+          padding: "32px 20px",
         }}
       >
-        accqui
-        <span style={{ color: "#c9a84c" }}>.</span>
-      </div>
+        {/* Brand mark — icon + wordmark lockup, on-brand with the rest of
+            the public + auth surface. */}
+        <div
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 10,
+            marginBottom: 8,
+          }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/icon.svg"
+            alt=""
+            aria-hidden
+            width={32}
+            height={32}
+            style={{ display: "block", borderRadius: 7 }}
+          />
+          <span
+            style={{
+              fontSize: 22,
+              fontWeight: 800,
+              letterSpacing: "-0.02em",
+              color: "var(--ink)",
+            }}
+          >
+            accqui
+            <span style={{ color: "var(--blue)" }}>.</span>
+          </span>
+        </div>
 
-      {/* Pulsing dot */}
-      <span
-        aria-hidden="true"
-        style={{
-          display: "block",
-          width: 8,
-          height: 8,
-          borderRadius: "50%",
-          background: "#c9a84c",
-          animation: "pulse 1.2s ease-in-out infinite",
-        }}
-      />
+        {/* Pulsing dot — Play blue */}
+        <span
+          aria-hidden="true"
+          className="play-bootstrap-dot"
+          style={{
+            display: "block",
+            width: 8,
+            height: 8,
+            borderRadius: "50%",
+            background: "var(--blue)",
+          }}
+        />
 
-      <p
-        style={{
-          fontSize: 14,
-          opacity: 0.6,
-          letterSpacing: "0.01em",
-        }}
-      >
-        Signing you in…
-      </p>
+        <p
+          role="status"
+          aria-live="polite"
+          style={{
+            fontSize: 14,
+            color: "var(--muted)",
+            letterSpacing: "0.01em",
+            margin: 0,
+          }}
+        >
+          Signing you in…
+        </p>
 
-      {/* Inline keyframes — needed for the pulse animation */}
-      {/* eslint-disable-next-line react/no-unknown-property */}
-      <style>{`@keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}`}</style>
+        {/* No-JS / failed-redirect fallback — keeps users un-stranded.
+            Only visible if the inline script doesn't fire within ~3s. */}
+        <noscript>
+          <a
+            href={verifyUrl}
+            style={{
+              fontSize: 13,
+              color: "var(--blue)",
+              textDecoration: "underline",
+              textUnderlineOffset: 4,
+              fontWeight: 700,
+            }}
+          >
+            Continue manually →
+          </a>
+        </noscript>
+        <a
+          href="/"
+          style={{
+            position: "fixed",
+            bottom: 28,
+            fontSize: 12,
+            color: "var(--muted)",
+            opacity: 0.7,
+            letterSpacing: "0.04em",
+            textDecoration: "underline",
+            textUnderlineOffset: 4,
+          }}
+        >
+          Go to home
+        </a>
 
-      {/* JS redirect — fires immediately after parse, before React hydrates.
-          window.location.replace avoids adding to history (like a 302). */}
-      <script
-        dangerouslySetInnerHTML={{
-          __html: `window.location.replace(${JSON.stringify(verifyUrl)})`,
-        }}
-      />
+        {/* JS redirect — fires immediately after parse, before React hydrates.
+            window.location.replace avoids adding to history (like a 302). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.location.replace(${JSON.stringify(verifyUrl)})`,
+          }}
+        />
+      </main>
     </div>
   );
 }

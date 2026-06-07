@@ -10,6 +10,7 @@ import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { SubmitForm } from "@/components/feedback/SubmitForm";
 import { VoteButton } from "@/components/feedback/VoteButton";
+import { PublicNav } from "@/components/marketing/PublicNav";
 import { buildMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildMetadata({
@@ -106,6 +107,7 @@ export default async function FeedbackPage() {
   return (
     <div className="dsgn-play">
       <a href="#main" className="play-skip">Skip to content</a>
+      <PublicNav />
       <main id="main" className="play-thread">
         <div className="play-thread__container">
 

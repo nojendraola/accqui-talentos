@@ -13,6 +13,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { buildMetadata } from "@/lib/seo";
 import type { Database, Json } from "@/lib/supabase/types";
@@ -57,41 +58,11 @@ export default async function FeedbackPage() {
   } = await supabase.auth.getUser();
 
   // ── Signed out ────────────────────────────────────────────────────────────
+  // Phase 1 audit fix: was an inline signed-out card with a CTA pointing to
+  // /portal (2-hop bounce through the redirect). Now redirects server-side
+  // straight to sign-in with ?next= preserved.
   if (!user) {
-    return (
-      <div className="dsgn-play">
-        <a href="#main" className="play-skip">Skip to content</a>
-        <main id="main" className="play-portal">
-          <div className="play-portal__container">
-            <div className="play-portal__topbar">
-              <span className="play-portal__brand">
-                accqui<span className="play-portal__brand-dot">.</span>
-                <span className="play-portal__brand-sub">Your interview feedback</span>
-              </span>
-            </div>
-
-            <div className="play-portal__signin">
-              <span className="play-portal__signin-kicker">Interview feedback</span>
-              <h1 className="play-portal__signin-h1">
-                Your feedback,
-                <br />
-                waiting for you.
-              </h1>
-              <p className="play-portal__signin-lede">
-                You&apos;ll need to sign in to read your interview feedback. Head back
-                to the portal and enter the email you applied with — we&apos;ll send
-                you a magic link straight away.
-              </p>
-              <div className="play-portal__actions" style={{ justifyContent: "center" }}>
-                <Link href="/portal" className="play-portal__btn play-portal__btn--primary">
-                  Go to your portal →
-                </Link>
-              </div>
-            </div>
-          </div>
-        </main>
-      </div>
-    );
+    redirect("/auth/signin?next=/portal/feedback");
   }
 
   // ── Signed in: find this person's applicant rows ──────────────────────────

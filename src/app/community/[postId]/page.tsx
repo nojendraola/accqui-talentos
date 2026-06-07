@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { CommentForm } from "@/components/community/CommentForm";
+import { PublicNav } from "@/components/marketing/PublicNav";
 import { buildMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -66,6 +67,7 @@ export default async function CommunityPostPage({
         <a href="#main" className="play-skip">
           Skip to content
         </a>
+        <PublicNav />
         <main id="main" className="play-thread">
           <div className="play-thread__container">
             <div className="play-card play-card--muted">
@@ -145,6 +147,7 @@ export default async function CommunityPostPage({
       <a href="#main" className="play-skip">
         Skip to content
       </a>
+      <PublicNav signInLabel="Portal" signInHref="/portal" />
       <main id="main" className="play-thread">
         <div className="play-thread__container">
 

@@ -241,6 +241,34 @@ export function ApplicationWizard() {
       <VoiceConsentProvider>
         <div className="dsgn-play">
           <a href="#main" className="play-skip">Skip to content</a>
+          {/* Brand mark — home-link escape hatch for users who land mid-funnel.
+              Sits above StepProgress so it doesn't disturb the wizard's own
+              chrome; height collapses to ~36px so it doesn't push the
+              progress bar down meaningfully. */}
+          <div className="play-stepshell__brand-row">
+            <a
+              href="/"
+              className="play-stepshell__brand"
+              aria-label="Accqui — home (your progress will be saved)"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/icon.svg"
+                alt=""
+                aria-hidden
+                width={22}
+                height={22}
+                style={{ display: "block", borderRadius: 5 }}
+              />
+              <span>accqui</span>
+            </a>
+            <a
+              href="/auth/signin?next=/portal"
+              className="play-stepshell__brand-signin"
+            >
+              Sign in
+            </a>
+          </div>
           <StepProgress
             currentStep={step}
             onJump={(target) => {

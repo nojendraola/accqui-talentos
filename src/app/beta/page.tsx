@@ -17,6 +17,7 @@ import { buildMetadata } from "@/lib/seo";
 import type { Database } from "@/lib/supabase/types";
 import { JoinForm } from "@/components/beta/JoinForm";
 import { BugReportForm } from "@/components/beta/BugReportForm";
+import { PublicNav } from "@/components/marketing/PublicNav";
 
 export const metadata: Metadata = buildMetadata({
   title: "Beta testers",
@@ -113,6 +114,7 @@ export default async function BetaPage() {
   return (
     <div className="dsgn-play">
       <a href="#main" className="play-skip">Skip to content</a>
+      <PublicNav />
       <main id="main" className="play-join">
         <div className="play-join__hero">
 

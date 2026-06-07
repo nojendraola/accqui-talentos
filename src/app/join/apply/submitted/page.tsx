@@ -11,6 +11,7 @@ export const revalidate = 86400;
 import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
 import { PlayConfetti } from "@/components/ui/play/PlayConfetti";
+import { PublicNav } from "@/components/marketing/PublicNav";
 
 export const metadata: Metadata = buildMetadata({
   title: "You're in",
@@ -22,6 +23,7 @@ export default function SubmittedPage() {
   return (
     <div className="dsgn-play">
       <a href="#main" className="play-skip">Skip to content</a>
+      <PublicNav />
       <main id="main" className="play-join">
         <div
           className="play-join__hero"

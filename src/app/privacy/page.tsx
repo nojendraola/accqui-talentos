@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { RETENTION_POLICY } from "@/lib/constants/uploads";
 import { buildMetadata } from "@/lib/seo";
+import { PublicNav } from "@/components/marketing/PublicNav";
 
 // Privacy copy rarely changes — revalidate once a day.
 export const revalidate = 86400;
@@ -16,6 +17,7 @@ export default function PrivacyPage() {
   return (
     <div className="dsgn-play">
       <a href="#main" className="play-skip">Skip to content</a>
+      <PublicNav />
       <main id="main">
         <article className="play-prose">
           <header className="play-prose__header">

@@ -24,9 +24,11 @@ export function AuthShell({ kicker, title, lede, children, footer }: AuthShellPr
         <div className="play-auth__container">
           <header className="play-auth__topbar">
             <Logo variant="lockup" size="md" href="/" ariaLabel="Accqui — back to home" />
-            <Link href="/portal" className="play-auth__topbar-link">
-              The portal &rarr;
-            </Link>
+            {/* Top-right link removed in Phase 1: the previous "The portal →"
+                link bounced signed-out visitors back to /auth/signin (circular).
+                The Logo lockup on the left serves the home-escape role. The
+                footer slot under the card surfaces the "create account /
+                sign in instead" link contextually per page. */}
           </header>
 
           <div className="play-auth__card">

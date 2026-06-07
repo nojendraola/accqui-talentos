@@ -104,10 +104,41 @@
   color: var(--blue);
 }
 
+/* Nav right-side cluster: sign-in text link + primary CTA */
+.dsgn-play .play-nav__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+.dsgn-play .play-nav__signin {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 8px 12px;
+  border-radius: 999px;
+  transition: color 0.15s ease, background 0.15s ease;
+  letter-spacing: -0.01em;
+}
+.dsgn-play .play-nav__signin:hover {
+  color: var(--blue);
+  background: rgba(45, 91, 255, 0.08);
+}
+.dsgn-play .play-nav__signin:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
 /* Nav CTA — uses shared .play-btn.play-btn-primary */
 .dsgn-play .play-nav__cta {
   font-size: 0.85rem;
   padding: 10px 22px;
+}
+/* On very narrow phones, hide the sign-in TEXT but keep the CTA + brand
+   visible. We'll surface sign-in via the PublicNav pattern on other pages
+   anyway; the homepage nav's sign-in is a secondary entry point. */
+@media (max-width: 480px) {
+  .dsgn-play .play-nav__signin { display: none; }
 }
 
 /* ══════════════════════════════════════════════════════════════

@@ -8,6 +8,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { DataRights } from "@/components/portal/DataRights";
@@ -38,57 +39,13 @@ export default async function DataRightsPage() {
   } = await supabase.auth.getUser();
 
   // ── Signed out ─────────────────────────────────────────────────────────────
+  // Phase 1 audit fix: previously this rendered an inline signed-out card
+  // with a link to /portal (which redirects back to /auth/signin?next=/portal
+  // — a 2-hop bounce that loses the original destination). Now we redirect
+  // server-side straight to the sign-in page with ?next= preserved, mirroring
+  // the pattern in /portal/page.tsx.
   if (!user) {
-    return (
-      <div className="dsgn-play">
-        <a href="#main" className="play-skip">Skip to content</a>
-        <main id="main" className="play-portal">
-          <div className="play-portal__container">
-
-            <div className="play-portal__topbar">
-              <span className="play-portal__brand">
-                accqui<span className="play-portal__brand-dot">.</span>
-                <span className="play-portal__brand-sub">Your data</span>
-              </span>
-            </div>
-
-            <div className="play-portal__hero">
-              <div className="play-portal__greeting">Data rights</div>
-              <h1 className="play-portal__h1">
-                Your data, your call.
-              </h1>
-            </div>
-
-            <div className="play-card" style={{ maxWidth: 560 }}>
-              <p style={{ fontSize: "17px", lineHeight: 1.6, color: "var(--muted)", marginBottom: "24px" }}>
-                To manage your data — download it, request deletion, or correct
-                something — you&apos;ll need to sign in first. We use this to make sure
-                we&apos;re only showing you your own information.
-              </p>
-              <div className="play-portal__actions">
-                <Link
-                  href="/portal"
-                  className="play-portal__btn play-portal__btn--primary"
-                >
-                  Sign in to your portal →
-                </Link>
-              </div>
-              <p style={{ marginTop: "20px", fontSize: "14px", lineHeight: 1.55, color: "var(--muted)" }}>
-                No account yet?{" "}
-                <a
-                  href="mailto:hello@accqui.com"
-                  style={{ color: "var(--blue)", textDecoration: "underline", textUnderlineOffset: "3px", fontWeight: 600 }}
-                >
-                  Write to us
-                </a>{" "}
-                and we&apos;ll handle your request directly.
-              </p>
-            </div>
-
-          </div>
-        </main>
-      </div>
-    );
+    redirect("/auth/signin?next=/portal/data");
   }
 
   // ── Signed in: read applicant state ──────────────────────────────────────

@@ -337,13 +337,25 @@ function PlayNav() {
           ))}
         </ul>
 
-        {/* Primary CTA — magnetic */}
-        <MagneticLink
-          href={NAV.cta.href}
-          className="play-btn play-btn-primary play-nav__cta"
-        >
-          {NAV.cta.label}
-        </MagneticLink>
+        {/* Right side: secondary Sign-in link + primary magnetic CTA. The
+            sign-in link is a quiet text-style link so the primary CTA still
+            dominates, but returning applicants now have a clear entry to
+            their portal that doesn't compete visually with "Apply to join". */}
+        <div className="play-nav__actions">
+          <Link
+            href={NAV.signIn.href}
+            className="play-nav__signin"
+            aria-label="Sign in to your portal"
+          >
+            {NAV.signIn.label}
+          </Link>
+          <MagneticLink
+            href={NAV.cta.href}
+            className="play-btn play-btn-primary play-nav__cta"
+          >
+            {NAV.cta.label}
+          </MagneticLink>
+        </div>
       </div>
     </motion.nav>
   );

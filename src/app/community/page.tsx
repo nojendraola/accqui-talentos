@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { NewDiscussionForm } from "@/components/community/NewDiscussionForm";
+import { PublicNav } from "@/components/marketing/PublicNav";
 import { buildMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildMetadata({
@@ -51,6 +52,7 @@ export default async function CommunityPage() {
     return (
       <div className="dsgn-play">
         <a href="#main" className="play-skip">Skip to content</a>
+        <PublicNav />
         <main id="main" className="play-thread">
           <div className="play-thread__container">
 
@@ -123,6 +125,7 @@ export default async function CommunityPage() {
   return (
     <div className="dsgn-play">
       <a href="#main" className="play-skip">Skip to content</a>
+      <PublicNav signInLabel="Portal" signInHref="/portal" />
       <main id="main" className="play-thread">
         <div className="play-thread__container">
 

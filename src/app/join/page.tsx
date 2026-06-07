@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
+import { PublicNav } from "@/components/marketing/PublicNav";
 
 // Pure marketing copy — ISR every hour is more than fresh enough.
 export const revalidate = 3600;
@@ -16,6 +17,7 @@ export default function JoinLandingPage() {
   return (
     <div className="dsgn-play">
       <a href="#main" className="play-skip">Skip to content</a>
+      <PublicNav />
       <main id="main" className="play-join">
 
         {/* HERO */}
@@ -34,8 +36,11 @@ export default function JoinLandingPage() {
             <Link href="/join/apply" className="play-btn play-btn-primary">
               Start your application →
             </Link>
-            <Link href="/portal" className="play-btn play-btn-ghost">
-              Resume an application
+            {/* Direct to /auth/signin (with ?next=) so users land on the
+                sign-in form without the invisible /portal → /auth/signin
+                redirect bounce. */}
+            <Link href="/auth/signin?next=/portal" className="play-btn play-btn-ghost">
+              Sign in to your portal
             </Link>
           </div>
         </div>

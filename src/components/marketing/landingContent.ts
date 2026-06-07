@@ -9,6 +9,8 @@ export const NAV = {
     { label: "Tools", href: "#product" },
     { label: "How", href: "#how" },
   ],
+  // Returning applicants — entry to /portal via /auth/signin.
+  signIn: { label: "Sign in", href: "/auth/signin" },
   cta: { label: "Apply to join", href: "/join/apply" },
 };
 
