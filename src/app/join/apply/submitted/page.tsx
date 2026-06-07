@@ -30,6 +30,28 @@ export default function SubmittedPage() {
           {/* Celebratory burst — DOM-only, GPU-composited, reduced-motion safe */}
           <PlayConfetti count={36} />
 
+          {/* Wide brand lockup — premium "press release" moment for the
+              candidate's biggest interaction. Sits above the sealed stamp
+              so the page reads: brand → seal → headline → body. */}
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "center",
+              marginBottom: "28px",
+              position: "relative",
+              zIndex: 2,
+            }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo-wide-720.png"
+              alt="Accqui"
+              width={320}
+              height={160}
+              style={{ display: "block", maxWidth: "min(320px, 70vw)", height: "auto" }}
+            />
+          </div>
+
           {/* Sealed stamp — visual punctuation that "your application is on the record" */}
           <div
             style={{

@@ -25,30 +25,38 @@ const PLAY_INK = "#111111";
 const PLAY_BLUE = "#2D5BFF";
 const PLAY_MUTED = "#6B675F";
 
-// Public URL to the brand mark. We use the 192px PNG (not the SVG) because
-// the major email clients (Outlook, Gmail, Apple Mail) historically render
-// raster much more reliably than SVG. Hosted at accqui.com so it's cached at
-// the edge + carries our domain reputation (helps deliverability).
-const BRAND_LOGO_URL = "https://accqui.com/icon-192.png";
+// Public URLs to the brand assets. We use raster PNGs (not SVG) because the
+// major email clients (Outlook, Gmail, Apple Mail) historically render raster
+// much more reliably than SVG. Hosted on accqui.com so the assets are CDN-
+// warm + carry our domain reputation (helps deliverability vs hot-linking
+// from external CDNs).
+//
+// Wide horizontal lockup (icon + wordmark) for the email hero — bigger brand
+// arrival than the previous tiny 44×44 mark. Served at 2× display size so it
+// stays crisp on Retina inboxes.
+const BRAND_LOCKUP_URL = "https://accqui.com/logo-wide-1200.png";
 
 /**
- * Render the standard email header lockup: rounded square logo + Accqui
- * wordmark + eyebrow tag. Used by every transactional email so the brand
- * arrival is consistent across the inbox.
+ * Render the standard email header lockup: wide horizontal Accqui mark
+ * centred above the body, with a small eyebrow tag beneath. Used by every
+ * transactional email so the brand arrival is consistent across the inbox.
+ *
+ * The lockup is rendered at 240px wide (480px on Retina via the natural
+ * 2x downscale of the 1200px source PNG) and centre-aligned — feels like
+ * a real piece of correspondence, not a templated notification.
  */
 function emailHeader(eyebrow: string, accentColor: string = PLAY_BLUE): string {
   return `
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 32px;">
       <tr>
-        <td valign="middle" style="padding-right:12px;">
-          <img src="${BRAND_LOGO_URL}" alt="Accqui" width="44" height="44" style="display:block;border-radius:10px;border:0;outline:none;text-decoration:none;" />
+        <td align="center" style="padding:0 0 16px;">
+          <img src="${BRAND_LOCKUP_URL}" alt="Accqui" width="240" style="display:block;max-width:240px;height:auto;border:0;outline:none;text-decoration:none;" />
         </td>
-        <td valign="middle">
-          <div style="font-size:11px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:${accentColor};line-height:1;">
+      </tr>
+      <tr>
+        <td align="center">
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.22em;text-transform:uppercase;color:${accentColor};line-height:1;">
             ${eyebrow}
-          </div>
-          <div style="font-size:18px;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};line-height:1.1;margin-top:4px;">
-            accqui<span style="color:${PLAY_BLUE};">.</span>
           </div>
         </td>
       </tr>

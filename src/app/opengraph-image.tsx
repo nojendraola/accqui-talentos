@@ -25,38 +25,27 @@ export default function OG() {
           fontFamily: "system-ui, -apple-system, sans-serif",
         }}
       >
-        {/* Lockup — real PNG icon + wordmark + tagline.
-            next/og's edge runtime fetches the URL at render-time; we serve
-            from the same domain so it's CDN-warm and adds no measurable
-            latency to OG generation. */}
-        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+        {/* Lockup — wide horizontal logo (icon + wordmark as a single image)
+            plus a tagline. The wide lockup is the brand's authoritative
+            "press" treatment; using it here makes social shares feel like
+            posters rather than app screenshots. next/og's edge runtime
+            fetches the URL at render time; same-domain so it's CDN-warm. */}
+        <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="https://accqui.com/icon-192.png"
+            src="https://accqui.com/logo-wide-960.png"
             alt="Accqui"
-            width={56}
-            height={56}
-            style={{ borderRadius: 12, display: "block" }}
+            width={280}
+            height={140}
+            style={{ display: "block" }}
           />
           <span
             style={{
-              fontSize: 32,
-              fontWeight: 800,
-              letterSpacing: -1,
-              color: "#111",
-            }}
-          >
-            accqui
-          </span>
-          <span style={{ fontSize: 32, color: "#2D5BFF" }}>.</span>
-          <span
-            style={{
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: 700,
               letterSpacing: 3,
               textTransform: "uppercase",
               color: "#6B675F",
-              marginLeft: 16,
             }}
           >
             Coming · Leeds · 2026

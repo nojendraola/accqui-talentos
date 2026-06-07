@@ -435,12 +435,20 @@ function FooterSection() {
   return (
     <footer className="cm-footer">
       <div className="cm-footer__top">
-        {/* Brand + blurb */}
+        {/* Brand + blurb — using the wide horizontal lockup as the footer's
+            signature. Bigger, more confident brand statement than the small
+            icon + text combo it replaces. Constrained max-width keeps it
+            readable on narrow viewports. */}
         <div className="cm-footer__brand-col">
-          <div className="cm-footer__wordmark" style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
+          <div className="cm-footer__wordmark" style={{ display: "block", marginBottom: 16 }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icon.svg" alt="" aria-hidden width={36} height={36} style={{ display: "block", borderRadius: 8 }} />
-            <span>{FOOTER.brand}</span>
+            <img
+              src="/logo-wide-480.png"
+              alt={FOOTER.brand}
+              width={200}
+              height={100}
+              style={{ display: "block", maxWidth: 200, height: "auto" }}
+            />
           </div>
           <p className="cm-footer__blurb">{FOOTER.blurb}</p>
         </div>
