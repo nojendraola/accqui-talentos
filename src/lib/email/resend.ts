@@ -17,6 +17,14 @@ const PAPER = "#F4EFE2";
 const INK = "#1C160E";
 const RUST = "#A8472C";
 
+// Play palette used by magic-link emails (we route around Supabase SMTP for
+// these — Supabase's default SMTP is rate-limited + spam-flagged, and the
+// user's Resend setup with accqui.com is the right reliable path).
+const PLAY_PAPER = "#F7F6F3";
+const PLAY_INK = "#111111";
+const PLAY_BLUE = "#2D5BFF";
+const PLAY_MUTED = "#6B675F";
+
 /**
  * Confirm to an applicant that we've received their application.
  * Never throws on a missing key — callers may still want the submit to
@@ -183,6 +191,86 @@ export async function sendInterviewInvite(
     text,
     html,
   });
+  if (error) {
+    throw new Error(`Resend failed: ${error.message ?? String(error)}`);
+  }
+}
+
+/**
+ * Send a sign-in magic link email via Resend, bypassing Supabase's default SMTP.
+ * The `linkUrl` is the action_link returned by supabase.auth.admin.generateLink.
+ *
+ * Why bypass Supabase SMTP: it's rate-limited (4/hr on free tier), the
+ * default from-address is `noreply@mail.app.supabase.io` (spam-flagged), and
+ * we already have Resend wired with the verified accqui.com domain. Sending
+ * from `hello@accqui.com` via Resend is reliable and on-brand.
+ *
+ * Env-gated: if RESEND_API_KEY is missing, throws so the caller surfaces a
+ * clear error (unlike the other senders which no-op — for magic links we
+ * MUST fail loudly because the user is actively waiting for the email).
+ */
+export async function sendMagicLink(
+  to: string,
+  linkUrl: string,
+): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    throw new Error("RESEND_API_KEY is not set");
+  }
+
+  const from = process.env.RESEND_FROM_EMAIL || "hello@accqui.com";
+  const subject = "Your Accqui sign-in link";
+
+  const text = [
+    "Hi,",
+    "",
+    "Click the link below to sign in to your Accqui application portal:",
+    "",
+    linkUrl,
+    "",
+    "The link is good for a single use — if it expires, just request another from /portal.",
+    "If you didn't ask for this, you can safely ignore this email.",
+    "",
+    "— Accqui",
+  ].join("\n");
+
+  const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+
+      <p style="margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:${PLAY_BLUE};">
+        Accqui &middot; sign in
+      </p>
+
+      <h1 style="margin:0 0 24px;font-size:28px;line-height:1.15;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        Here's your sign-in link.
+      </h1>
+
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Click the button below to sign in. The link is good for one use.
+      </p>
+
+      <p style="margin:0 0 28px;">
+        <a href="${linkUrl}" style="display:inline-block;background:${PLAY_INK};color:${PLAY_PAPER};text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
+          Sign in to Accqui &rarr;
+        </a>
+      </p>
+
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        Or paste this link into your browser:<br>
+        <a href="${linkUrl}" style="color:${PLAY_BLUE};word-break:break-all;text-decoration:underline;">${linkUrl}</a>
+      </p>
+
+      <hr style="border:none;height:1px;background:rgba(17,17,17,0.12);margin:28px 0;">
+
+      <p style="margin:0;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">
+        If you didn't ask for this link, you can safely ignore this email &mdash; nobody can sign in without it.
+      </p>
+    </div>
+  </div>`;
+
+  const resend = new Resend(apiKey);
+  const { error } = await resend.emails.send({ from, to, subject, text, html });
   if (error) {
     throw new Error(`Resend failed: ${error.message ?? String(error)}`);
   }

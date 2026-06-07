@@ -1,12 +1,18 @@
 "use client";
 
 // Magic-link sign-in for the applicant portal.
-// We never ask for a password — the applicant enters the email they applied
-// with and we post them a one-time link back to /auth/callback.
-import { useState } from "react";
-import { supabaseBrowser } from "@/lib/supabase/client";
+//
+// Calls the server action `sendPortalMagicLink` which:
+//   1. mints the magic-link URL via the service-role admin API
+//   2. emails it via our verified Resend setup (from hello@accqui.com)
+//
+// This routes AROUND Supabase's default SMTP, which is rate-limited and
+// often spam-flagged. The candidate experience is the same — they enter
+// their email, see a "check your inbox" confirmation, click the link in
+// the email, and land back on /portal signed in.
 
-const supabase = supabaseBrowser();
+import { useState } from "react";
+import { sendPortalMagicLink } from "@/app/portal/signin-actions";
 
 type Status = "idle" | "sending" | "sent" | "error";
 
@@ -28,18 +34,13 @@ export function SignInForm() {
     setStatus("sending");
     setErrorMessage(null);
 
-    const { error } = await supabase.auth.signInWithOtp({
-      email: cleanEmail,
-      options: {
-        // After the applicant clicks the link, land them back on the portal.
-        emailRedirectTo: `${location.origin}/auth/callback?next=/portal`,
-      },
-    });
+    const result = await sendPortalMagicLink(cleanEmail, "/portal");
 
-    if (error) {
+    if (!result.ok) {
       setStatus("error");
       setErrorMessage(
-        "We couldn't send the link just then. Give it another moment and try again.",
+        result.message ||
+          "We couldn't send the link just then. Give it another moment and try again.",
       );
       return;
     }
