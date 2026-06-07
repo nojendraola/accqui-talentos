@@ -11,11 +11,15 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getBookingUrl } from "@/lib/cal/client";
 import { ROLE_LABELS } from "@/lib/constants/roles";
 import { InterviewConsentForm } from "@/components/book/InterviewConsentForm";
+import { buildMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildMetadata({
   title: "Book your conversation",
-  robots: { index: false, follow: false },
-};
+  description:
+    "Pick a time that suits you for your Accqui interview. An honest chat, not an interrogation.",
+  path: "/book",
+  noindex: true,
+});
 
 const dateTimeFmt = new Intl.DateTimeFormat("en-GB", {
   weekday: "long",

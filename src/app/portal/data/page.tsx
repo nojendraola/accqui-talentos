@@ -11,12 +11,14 @@ import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { DataRights } from "@/components/portal/DataRights";
+import { buildMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildMetadata({
   title: "Your data rights",
   description:
     "Download all the data Accqui holds about you, request deletion, or get in touch about corrections.",
-};
+  path: "/portal/data",
+});
 
 function formatDate(iso: string | null): string | null {
   if (!iso) return null;

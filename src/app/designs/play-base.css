@@ -110,6 +110,19 @@
 }
 
 /* ------------------------------------------------------------
+   Touch devices: neutralise transform-based hover effects to
+   prevent the "sticky hover" artefact (a hover state staying
+   active after a tap). Colour-only :hover rules still fire on
+   first tap, which is desired feedback; this rule only cancels
+   the transform animations that visually persist.
+------------------------------------------------------------ */
+@media (hover: none) {
+  .dsgn-play *:hover {
+    transform: none !important;
+  }
+}
+
+/* ------------------------------------------------------------
    A11y: global focus indicator. Only 2/15 interactive elements
    had focus styles before — this gives every focusable thing a
    clear ring without overriding ones already declared.

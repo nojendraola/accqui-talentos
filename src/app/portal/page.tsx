@@ -11,12 +11,14 @@ import { supabaseServer } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
 import { SignInForm } from "@/components/portal/SignInForm";
 import { NotificationBell } from "@/components/NotificationBell";
+import { buildMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildMetadata({
   title: "Your application",
   description:
     "Sign in to view your application status, the role you applied for, and any interview details.",
-};
+  path: "/portal",
+});
 
 type ApplicationStatus = Database["public"]["Enums"]["application_status"];
 

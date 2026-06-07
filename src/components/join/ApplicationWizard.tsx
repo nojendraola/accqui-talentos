@@ -128,24 +128,52 @@ export function ApplicationWizard() {
     }
   }, [applicantId, submitting, flushNow, router]);
 
+  // Pre-bootstrap SSR view: must include <main> + a real <h1> so crawlers
+  // and screen readers see the landmarks BEFORE client hydration restores
+  // the live wizard. Visually it's a calm "Loading…" — the h1 is sr-only
+  // so it doesn't disrupt the spinner aesthetic.
   if (!bootstrapped) {
     return (
       <div className="dsgn-play">
-        <div
+        <a href="#main" className="play-skip">Skip to content</a>
+        <main
+          id="main"
           style={{
             minHeight: "100vh",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            fontSize: 12,
-            fontWeight: 700,
-            letterSpacing: "0.18em",
-            textTransform: "uppercase",
-            color: "var(--muted)",
+            padding: "20px",
           }}
         >
-          Loading…
-        </div>
+          <h1
+            style={{
+              position: "absolute",
+              width: 1,
+              height: 1,
+              padding: 0,
+              margin: -1,
+              overflow: "hidden",
+              clip: "rect(0,0,0,0)",
+              whiteSpace: "nowrap",
+              border: 0,
+            }}
+          >
+            Apply to join Accqui
+          </h1>
+          <p
+            aria-live="polite"
+            style={{
+              fontSize: 12,
+              fontWeight: 700,
+              letterSpacing: "0.18em",
+              textTransform: "uppercase",
+              color: "var(--muted)",
+            }}
+          >
+            Loading…
+          </p>
+        </main>
       </div>
     );
   }

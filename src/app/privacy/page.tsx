@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 import { RETENTION_POLICY } from "@/lib/constants/uploads";
+import { buildMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildMetadata({
   title: "Privacy notice",
-};
+  description:
+    "How Accqui collects, uses, and protects your data. Your rights, our processors, and how to get in touch.",
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (

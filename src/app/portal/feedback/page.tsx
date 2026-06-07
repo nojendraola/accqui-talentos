@@ -14,17 +14,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
+import { buildMetadata } from "@/lib/seo";
 import type { Database, Json } from "@/lib/supabase/types";
 import {
   FeedbackView,
   type FeedbackReportSafe,
 } from "@/components/portal/FeedbackView";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildMetadata({
   title: "Your interview feedback",
   description:
     "Read the personalised feedback from your Accqui interview — what went well, where to grow, and what comes next.",
-};
+  path: "/portal/feedback",
+});
 
 // Force dynamic: this page reads cookies/session and must never be statically
 // cached. Next 15 infers this automatically when cookies() is awaited inside

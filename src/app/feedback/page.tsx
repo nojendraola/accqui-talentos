@@ -10,12 +10,14 @@ import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { SubmitForm } from "@/components/feedback/SubmitForm";
 import { VoteButton } from "@/components/feedback/VoteButton";
+import { buildMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildMetadata({
   title: "What should we build? — Accqui",
   description:
     "Tell us what would make renting easier. Suggest a feature, vote on the ideas that matter to you, and watch what we ship. A public board for the tools tenants actually want.",
-};
+  path: "/feedback",
+});
 
 // Reads can vary with the session and we want votes to feel live, so opt out
 // of static caching for this route.

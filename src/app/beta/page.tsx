@@ -13,15 +13,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
+import { buildMetadata } from "@/lib/seo";
 import type { Database } from "@/lib/supabase/types";
 import { JoinForm } from "@/components/beta/JoinForm";
 import { BugReportForm } from "@/components/beta/BugReportForm";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildMetadata({
   title: "Beta testers",
   description:
     "Test what we ship before anyone else. Report bugs, send feedback, vote on features — and earn your way from Bronze to Founding Tester.",
-};
+  path: "/beta",
+});
 
 type BetaLevel = Database["public"]["Enums"]["beta_tester_level"];
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { CommentForm } from "@/components/community/CommentForm";
+import { buildMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -18,12 +19,18 @@ export async function generateMetadata({
   const supabase = await supabaseServer();
   const { data } = await supabase
     .from("community_posts")
-    .select("title")
+    .select("title, body")
     .eq("id", postId)
     .maybeSingle();
-  return {
-    title: data?.title ? `${data.title} — Community` : "Discussion",
-  };
+  const title = data?.title ? `${data.title} — Community` : "Discussion";
+  const description = data?.body
+    ? data.body.slice(0, 160).replace(/\s+/g, " ").trim()
+    : "An Accqui community discussion.";
+  return buildMetadata({
+    title,
+    description,
+    path: `/community/${postId}`,
+  });
 }
 
 function formatDate(value: string | null): string {

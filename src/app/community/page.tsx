@@ -5,12 +5,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { NewDiscussionForm } from "@/components/community/NewDiscussionForm";
+import { buildMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildMetadata({
   title: "Community — Accqui TalentOS",
   description:
     "The Accqui community: announcements, member discussions, and upcoming events.",
-};
+  path: "/community",
+});
 
 export const dynamic = "force-dynamic";
 

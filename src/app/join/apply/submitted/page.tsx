@@ -3,11 +3,13 @@
 // submitApplication() resolves ok.
 import Link from "next/link";
 import type { Metadata } from "next";
+import { buildMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildMetadata({
   title: "You're in",
   description: "Your application has been received.",
-};
+  path: "/join/apply/submitted",
+});
 
 export default function SubmittedPage() {
   return (

@@ -1,11 +1,13 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { buildMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildMetadata({
   title: "Join the movement",
   description:
     "Apply, contribute, beta-test, or join the Accqui community. Five minutes to join — a lifetime of better renting.",
-};
+  path: "/join",
+});
 
 export default function JoinLandingPage() {
   return (

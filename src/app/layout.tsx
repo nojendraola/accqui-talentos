@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, DM_Serif_Display } from "next/font/google";
 import { CookieBanner } from "@/components/CookieBanner";
+import { organizationLD, websiteLD, jsonLd } from "@/lib/seo";
 import "./globals.css";
 
 // Play design system — loaded once at the root so every page that opens
@@ -66,6 +67,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // Edge-to-edge on iPhones with a notch / dynamic island.
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#111111" },
     { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
@@ -77,7 +80,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html
-      lang="en"
+      lang="en-GB"
       className={`${inter.variable} ${dmSerif.variable} h-full antialiased`}
       data-brand="mission"
     >
@@ -99,6 +102,17 @@ export default function RootLayout({
         </noscript>
         {children}
         <CookieBanner />
+        {/* JSON-LD structured data: Organization + WebSite. Rendered server-
+            side, never re-renders on the client — no hydration risk.
+            Helps Google Knowledge Panel + rich-snippet eligibility. */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLd(organizationLD()) }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLd(websiteLD()) }}
+        />
       </body>
     </html>
   );
