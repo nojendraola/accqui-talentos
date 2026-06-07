@@ -19,6 +19,7 @@
 // For array answers (multi-select), use MultiSelectField which serialises
 // to a JSON string via the readArray/writeArray helpers in types.ts.
 
+import { useEffect } from "react";
 import { readArray, writeArray } from "./types";
 import type { SaveStatus } from "./types";
 
@@ -216,10 +217,10 @@ export function MultiSelectField({
 
 export function SaveIndicator({ status }: { status: SaveStatus }) {
   const TEXT: Record<SaveStatus, string> = {
-    idle: "Ready",
-    saving: "Saving…",
-    saved: "Saved",
-    error: "Save failed",
+    idle: "ready",
+    saving: "saving…",
+    saved: "saved ✓",
+    error: "save failed",
   };
   return (
     <span
@@ -257,21 +258,30 @@ export function StepShell({
   canGoBack?: boolean;
   children: React.ReactNode;
 }) {
+  // Cmd+Enter (or Ctrl+Enter) advances the step
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        e.preventDefault();
+        onNext();
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onNext]);
+
   return (
     <form
       className="play-stepshell"
+      aria-label={`Step ${stepNumber} of ${totalSteps}`}
       onSubmit={(e) => {
         e.preventDefault();
         onNext();
       }}
     >
       <header className="play-stepshell__header">
-        <div className="play-stepshell__meta">
-          <span className="play-stepshell__step">
-            Step {stepNumber} of {totalSteps}
-          </span>
-          <SaveIndicator status={saving} />
-        </div>
+        {/* SaveIndicator lives in a corner — subtle, not next to "Step X of Y" */}
+        <SaveIndicator status={saving} />
         <h1 className="play-stepshell__title">{title}</h1>
         {subtitle && <p className="play-stepshell__subtitle">{subtitle}</p>}
       </header>
@@ -290,9 +300,14 @@ export function StepShell({
         ) : (
           <span />
         )}
-        <button type="submit" className="play-stepshell__next">
-          {nextLabel}
-        </button>
+        <span className="play-stepshell__next-wrap">
+          <button type="submit" className="play-stepshell__next">
+            {nextLabel}
+          </button>
+          <span className="play-stepshell__kbd-hint" aria-hidden="true">
+            ↵
+          </span>
+        </span>
       </div>
     </form>
   );

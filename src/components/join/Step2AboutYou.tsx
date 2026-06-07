@@ -6,9 +6,74 @@
 // answer map is the source of truth; we keep only transient validation errors.
 
 import { useState } from "react";
+import { motion, AnimatePresence, easeOut } from "motion/react";
 import type { StepProps } from "./types";
 import { StepShell, Field, YesNoField } from "./fields";
 import { VoiceAnswerInput } from "./VoiceAnswerInput";
+
+// Reduced-motion media query guard for AnimatePresence children.
+const FADE_SLIDE = {
+  initial: { opacity: 0, y: -8 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -8 },
+  transition: { duration: 0.25, ease: easeOut },
+};
+
+// Eyebrow marker used above each sub-section.
+function SectionEyebrow({ index, label }: { index: string; label: string }) {
+  return (
+    <p
+      style={{
+        fontSize: "11px",
+        fontWeight: 800,
+        textTransform: "uppercase",
+        letterSpacing: "0.22em",
+        color: "var(--brand-rust, var(--coral))",
+        margin: "0 0 18px",
+        userSelect: "none",
+      }}
+    >
+      {index} · {label}
+    </p>
+  );
+}
+
+// Wrapper that adds generous breathing room between sub-sections.
+function SubSection({
+  index,
+  label,
+  children,
+}: {
+  index: string;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 28,
+      }}
+    >
+      <SectionEyebrow index={index} label={label} />
+      {children}
+    </div>
+  );
+}
+
+// Spacer between sub-sections.
+function Divider() {
+  return (
+    <hr
+      style={{
+        border: "none",
+        borderTop: "1px solid var(--line)",
+        margin: "20px 0 16px",
+      }}
+    />
+  );
+}
 
 export function Step2AboutYou(props: StepProps) {
   const { answers, setAnswer } = props;
@@ -45,84 +110,101 @@ export function Step2AboutYou(props: StepProps) {
       onBack={props.onBack}
       onNext={handleNext}
     >
-      <Field
-        label="Tell us about a time you led something."
-        helper="A team, a project, a society, a group chat that got organised — anything. What did you do, what happened?"
-        error={errors.about_leadership}
-        required
-      >
-        <VoiceAnswerInput
-          value={answers.about_leadership ?? ""}
-          onChange={(v) => update("about_leadership", v)}
-          rows={5}
-          applicantId={props.applicantId}
-          questionKey="about_leadership"
-          step={2}
-        />
-      </Field>
-
-      <Field
-        label="Why Accqui? Why now?"
-        helper="Be honest. We read every answer."
-        error={errors.about_motivation}
-        required
-      >
-        <VoiceAnswerInput
-          value={answers.about_motivation ?? ""}
-          onChange={(v) => update("about_motivation", v)}
-          rows={5}
-          applicantId={props.applicantId}
-          questionKey="about_motivation"
-          step={2}
-        />
-      </Field>
-
-      <Field
-        label="What have you made or done that you're proud of?"
-        error={errors.about_proud}
-        required
-      >
-        <VoiceAnswerInput
-          value={answers.about_proud ?? ""}
-          onChange={(v) => update("about_proud", v)}
-          rows={5}
-          applicantId={props.applicantId}
-          questionKey="about_proud"
-          step={2}
-        />
-      </Field>
-
-      <Field label="Describe a hard problem you solved, and how you cracked it.">
-        <VoiceAnswerInput
-          value={answers.about_hard_problem ?? ""}
-          onChange={(v) => update("about_hard_problem", v)}
-          rows={5}
-          applicantId={props.applicantId}
-          questionKey="about_hard_problem"
-          step={2}
-        />
-      </Field>
-
-      <Field label="Have you worked at, or started, a startup before?">
-        <YesNoField
-          value={answers.about_startup ?? ""}
-          onChange={(v) => update("about_startup", v)}
-        />
-      </Field>
-
-      {/* Conditional follow-up — only shown when they've said yes. */}
-      {startedAtStartup && (
-        <Field label="Tell us about it.">
+      {/* ── 01 · Your story ─────────────────────────────── */}
+      <SubSection index="01" label="Your story">
+        <Field
+          label="Tell us about a time you led something."
+          helper="A team, a project, a society, a group chat that got organised — anything. What did you do, what happened?"
+          error={errors.about_leadership}
+          required
+        >
           <VoiceAnswerInput
-            value={answers.about_startup_detail ?? ""}
-            onChange={(v) => update("about_startup_detail", v)}
-            rows={5}
+            value={answers.about_leadership ?? ""}
+            onChange={(v) => update("about_leadership", v)}
+            rows={6}
             applicantId={props.applicantId}
-            questionKey="about_startup_detail"
+            questionKey="about_leadership"
             step={2}
           />
         </Field>
-      )}
+
+        <Field
+          label="What have you made or done that you're proud of?"
+          error={errors.about_proud}
+          required
+        >
+          <VoiceAnswerInput
+            value={answers.about_proud ?? ""}
+            onChange={(v) => update("about_proud", v)}
+            rows={6}
+            applicantId={props.applicantId}
+            questionKey="about_proud"
+            step={2}
+          />
+        </Field>
+
+        <Field label="Describe a hard problem you solved, and how you cracked it.">
+          <VoiceAnswerInput
+            value={answers.about_hard_problem ?? ""}
+            onChange={(v) => update("about_hard_problem", v)}
+            rows={6}
+            applicantId={props.applicantId}
+            questionKey="about_hard_problem"
+            step={2}
+          />
+        </Field>
+      </SubSection>
+
+      <Divider />
+
+      {/* ── 02 · Why here ───────────────────────────────── */}
+      <SubSection index="02" label="Why here">
+        <Field
+          label="Why Accqui? Why now?"
+          helper="Be honest. We read every answer."
+          error={errors.about_motivation}
+          required
+        >
+          <VoiceAnswerInput
+            value={answers.about_motivation ?? ""}
+            onChange={(v) => update("about_motivation", v)}
+            rows={6}
+            applicantId={props.applicantId}
+            questionKey="about_motivation"
+            step={2}
+          />
+        </Field>
+      </SubSection>
+
+      <Divider />
+
+      {/* ── 03 · Background ─────────────────────────────── */}
+      <SubSection index="03" label="Background">
+        <Field label="Have you worked at, or started, a startup before?">
+          <YesNoField
+            value={answers.about_startup ?? ""}
+            onChange={(v) => update("about_startup", v)}
+          />
+        </Field>
+
+        {/* Conditional follow-up — revealed with fade+slide when "yes" is selected. */}
+        <AnimatePresence>
+          {startedAtStartup && (
+            <motion.div {...FADE_SLIDE}>
+              <Field label="Tell us about it.">
+                <VoiceAnswerInput
+                  value={answers.about_startup_detail ?? ""}
+                  onChange={(v) => update("about_startup_detail", v)}
+                  rows={6}
+                  applicantId={props.applicantId}
+                  questionKey="about_startup_detail"
+                  step={2}
+                />
+              </Field>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </SubSection>
     </StepShell>
   );
 }

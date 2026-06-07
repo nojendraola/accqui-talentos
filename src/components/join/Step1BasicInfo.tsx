@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { RoleSelector } from "./RoleSelector";
+import { normalizeUrl, type Platform } from "@/lib/url-normalize";
 
 export interface BasicInfoData {
   full_name: string;
@@ -44,7 +45,11 @@ export function Step1BasicInfo({
     availability: initial.availability ?? "",
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [urlOk, setUrlOk] = useState<Record<string, boolean>>({});
+  const [optionalOpen, setOptionalOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const isFirst = useRef(true);
+  const firstInputRef = useRef<HTMLInputElement>(null);
 
   // Debounced autosave: emit onChange after the user stops typing
   useEffect(() => {
@@ -56,9 +61,29 @@ export function Step1BasicInfo({
     return () => clearTimeout(t);
   }, [data, onChange]);
 
+  // Autofocus the first field on mount
+  useEffect(() => {
+    firstInputRef.current?.focus();
+  }, []);
+
   function update<K extends keyof BasicInfoData>(key: K, value: BasicInfoData[K]) {
     setData((d) => ({ ...d, [key]: value }));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: "" }));
+  }
+
+  function handleUrlBlur(key: keyof BasicInfoData, platform: Platform) {
+    const raw = data[key] as string;
+    if (!raw.trim()) return;
+    const result = normalizeUrl(raw, platform);
+    if (result.error) {
+      setErrors((e) => ({ ...e, [key]: result.error! }));
+      setUrlOk((u) => ({ ...u, [key]: false }));
+    } else if (result.url) {
+      // Auto-fix the field value and show success tick
+      setData((d) => ({ ...d, [key]: result.url! }));
+      setErrors((e) => ({ ...e, [key]: "" }));
+      setUrlOk((u) => ({ ...u, [key]: true }));
+    }
   }
 
   function validate(): boolean {
@@ -74,32 +99,33 @@ export function Step1BasicInfo({
     return Object.keys(next).length === 0;
   }
 
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (validate()) {
+      setSubmitting(true);
+      onValidSubmit(data);
+    }
+  }
+
   return (
-    <form
-      className="play-stepshell"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (validate()) onValidSubmit(data);
-      }}
-    >
+    <form className="play-stepshell" onSubmit={handleSubmit}>
       <header className="play-stepshell__header">
         <div className="play-stepshell__meta">
-          <span className="play-stepshell__step">
-            Step 1 of 6
-          </span>
+          <span className="play-stepshell__step">Step 1 of 6</span>
           <SaveIndicator status={saving} />
         </div>
-        <h1 className="play-stepshell__title">
-          Tell us who you are.
-        </h1>
+        <h1 className="play-stepshell__title">Tell us who you are.</h1>
         <p className="play-stepshell__subtitle">
           The basics. Two minutes. Auto-saved as you go.
         </p>
       </header>
 
-      <div className="play-stepshell__body">
+      <div className="play-stepshell__body play-stepshell__body--spacious">
+
+        {/* ── Required group ── */}
         <Field label="Full name" error={errors.full_name} required>
           <input
+            ref={firstInputRef}
             type="text"
             value={data.full_name}
             onChange={(e) => update("full_name", e.target.value)}
@@ -109,7 +135,12 @@ export function Step1BasicInfo({
           />
         </Field>
 
-        <Field label="Email" error={errors.email} required helper="We'll send your application confirmation here.">
+        <Field
+          label="Email"
+          error={errors.email}
+          helper="We'll email a confirmation — that's it, no marketing."
+          required
+        >
           <input
             type="email"
             value={data.email}
@@ -119,52 +150,6 @@ export function Step1BasicInfo({
             className="play-input"
           />
         </Field>
-
-        <Field label="Phone" helper="Optional. We only text about scheduling.">
-          <input
-            type="tel"
-            value={data.phone}
-            onChange={(e) => update("phone", e.target.value)}
-            autoComplete="tel"
-            className="play-input"
-          />
-        </Field>
-
-        <div className="grid md:grid-cols-2 gap-6">
-          <Field label="City">
-            <input
-              type="text"
-              value={data.city}
-              onChange={(e) => update("city", e.target.value)}
-              autoComplete="address-level2"
-              placeholder="Leeds, London, Bristol…"
-              className="play-input"
-            />
-          </Field>
-          <Field label="University" helper="Or last place you studied. Type the full name.">
-            <input
-              type="text"
-              value={data.university}
-              onChange={(e) => update("university", e.target.value)}
-              placeholder="University of Leeds"
-              list="uni-suggest"
-              className="play-input"
-            />
-            {/* Suggestions are non-binding — free text is the source of truth */}
-            <datalist id="uni-suggest">
-              <option value="University of Leeds" />
-              <option value="Leeds Beckett University" />
-              <option value="University of Manchester" />
-              <option value="University College London" />
-              <option value="Imperial College London" />
-              <option value="University of Cambridge" />
-              <option value="University of Oxford" />
-              <option value="University of Edinburgh" />
-              <option value="University of Bristol" />
-              <option value="University of Warwick" />
-            </datalist>
-          </Field>
-        </div>
 
         <Field label="What role(s) interest you?" error={errors.role_interests} required>
           <RoleSelector
@@ -180,70 +165,181 @@ export function Step1BasicInfo({
           )}
         </Field>
 
-        <Field label="Availability" helper="Full-time? Part-time? Hours per week? Start date?">
-          <textarea
-            value={data.availability}
-            onChange={(e) => update("availability", e.target.value)}
-            rows={2}
-            placeholder="e.g. 15 hrs/week from September, full-time from January"
-            className="play-textarea"
-          />
-        </Field>
+        {/* ── Progressive disclosure: optional fields ── */}
+        <div className="play-disclosure">
+          <button
+            type="button"
+            className="play-disclosure__toggle"
+            aria-expanded={optionalOpen}
+            onClick={() => setOptionalOpen((v) => !v)}
+          >
+            <span className="play-disclosure__icon" aria-hidden="true">
+              {optionalOpen ? "−" : "+"}
+            </span>
+            <span>Add more about you</span>
+            {!optionalOpen && (
+              <span className="play-disclosure__hint">
+                phone, city, university, links, availability
+              </span>
+            )}
+          </button>
 
-        <fieldset className="play-fieldset">
-          <legend className="play-fieldset__legend">
-            Links · all optional
-          </legend>
-          <Field label="LinkedIn">
-            <input
-              type="url"
-              value={data.linkedin_url}
-              onChange={(e) => update("linkedin_url", e.target.value)}
-              placeholder="https://linkedin.com/in/…"
-              className="play-input"
-            />
-          </Field>
-          <Field label="Portfolio / personal site">
-            <input
-              type="url"
-              value={data.portfolio_url}
-              onChange={(e) => update("portfolio_url", e.target.value)}
-              placeholder="https://…"
-              className="play-input"
-            />
-          </Field>
-          <div className="grid md:grid-cols-2 gap-6">
-            <Field label="GitHub">
-              <input
-                type="url"
-                value={data.github_url}
-                onChange={(e) => update("github_url", e.target.value)}
-                placeholder="https://github.com/…"
-                className="play-input"
-              />
-            </Field>
-            <Field label="X / Twitter">
-              <input
-                type="url"
-                value={data.twitter_url}
-                onChange={(e) => update("twitter_url", e.target.value)}
-                placeholder="https://x.com/…"
-                className="play-input"
-              />
-            </Field>
-          </div>
-        </fieldset>
+          {optionalOpen && (
+            <div className="play-disclosure__body">
+
+              <Field label="Availability" helper="Full-time, part-time, hours per week, start date — whatever fits.">
+                <textarea
+                  value={data.availability}
+                  onChange={(e) => update("availability", e.target.value)}
+                  rows={2}
+                  placeholder="e.g. 15 hrs/week from September, full-time from January"
+                  className="play-textarea"
+                />
+              </Field>
+
+              <Field label="Phone" helper="Optional — we only ever text about scheduling.">
+                <input
+                  type="tel"
+                  value={data.phone}
+                  onChange={(e) => update("phone", e.target.value)}
+                  autoComplete="tel"
+                  className="play-input"
+                />
+              </Field>
+
+              <div className="grid md:grid-cols-2 gap-6">
+                <Field label="City">
+                  <input
+                    type="text"
+                    value={data.city}
+                    onChange={(e) => update("city", e.target.value)}
+                    autoComplete="address-level2"
+                    placeholder="Leeds, London, Bristol…"
+                    className="play-input"
+                  />
+                </Field>
+                <Field label="University" helper="Or the last place you studied.">
+                  <input
+                    type="text"
+                    value={data.university}
+                    onChange={(e) => update("university", e.target.value)}
+                    placeholder="University of Leeds"
+                    list="uni-suggest"
+                    className="play-input"
+                  />
+                  <datalist id="uni-suggest">
+                    <option value="University of Leeds" />
+                    <option value="Leeds Beckett University" />
+                    <option value="University of Manchester" />
+                    <option value="University College London" />
+                    <option value="Imperial College London" />
+                    <option value="University of Cambridge" />
+                    <option value="University of Oxford" />
+                    <option value="University of Edinburgh" />
+                    <option value="University of Bristol" />
+                    <option value="University of Warwick" />
+                  </datalist>
+                </Field>
+              </div>
+
+              <fieldset className="play-fieldset">
+                <legend className="play-fieldset__legend">Links · all optional</legend>
+
+                <UrlField
+                  label="LinkedIn"
+                  value={data.linkedin_url}
+                  onChange={(v) => update("linkedin_url", v)}
+                  onBlur={() => handleUrlBlur("linkedin_url", "linkedin")}
+                  error={errors.linkedin_url}
+                  ok={urlOk.linkedin_url}
+                  placeholder="linkedin.com/in/you  or  @yourhandle"
+                />
+
+                <UrlField
+                  label="Portfolio / personal site"
+                  value={data.portfolio_url}
+                  onChange={(v) => update("portfolio_url", v)}
+                  onBlur={() => handleUrlBlur("portfolio_url", "portfolio")}
+                  error={errors.portfolio_url}
+                  ok={urlOk.portfolio_url}
+                  placeholder="yoursite.com"
+                />
+
+                <div className="grid md:grid-cols-2 gap-6">
+                  <UrlField
+                    label="GitHub"
+                    value={data.github_url}
+                    onChange={(v) => update("github_url", v)}
+                    onBlur={() => handleUrlBlur("github_url", "github")}
+                    error={errors.github_url}
+                    ok={urlOk.github_url}
+                    placeholder="github.com/you  or  @yourhandle"
+                  />
+                  <UrlField
+                    label="X / Twitter"
+                    value={data.twitter_url}
+                    onChange={(v) => update("twitter_url", v)}
+                    onBlur={() => handleUrlBlur("twitter_url", "x")}
+                    error={errors.twitter_url}
+                    ok={urlOk.twitter_url}
+                    placeholder="x.com/you  or  @yourhandle"
+                  />
+                </div>
+              </fieldset>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="play-stepshell__nav">
-        <p className="play-stepshell__step">
-          Step 1 of 6 · Auto-saved
-        </p>
-        <button type="submit" className="play-stepshell__next">
-          Continue →
+        <p className="play-stepshell__step">Step 1 of 6 · Auto-saved</p>
+        <button
+          type="submit"
+          className={`play-stepshell__next${submitting ? " play-stepshell__next--loading" : ""}`}
+          disabled={submitting}
+        >
+          {submitting ? "Saving…" : "Continue →"}
         </button>
       </div>
     </form>
+  );
+}
+
+// ── Sub-components ────────────────────────────────────────────────────────────
+
+function UrlField({
+  label,
+  value,
+  onChange,
+  onBlur,
+  error,
+  ok,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  onBlur: () => void;
+  error?: string;
+  ok?: boolean;
+  placeholder?: string;
+}) {
+  return (
+    <Field label={label} error={error}>
+      <div className="play-url-wrap">
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onBlur={onBlur}
+          placeholder={placeholder}
+          className={`play-input${error ? " play-input--error" : ""}`}
+        />
+        {ok && !error && (
+          <span className="play-url-ok" aria-label="Link looks good">✓</span>
+        )}
+      </div>
+    </Field>
   );
 }
 
@@ -264,12 +360,14 @@ function Field({
     <label className="play-field">
       <span className="play-field__label">
         {label}
-        {required && <span className="play-field__required" aria-hidden="true">*</span>}
+        {required && (
+          <span className="play-field__required" aria-hidden="true">
+            *
+          </span>
+        )}
       </span>
       {children}
-      {helper && !error && (
-        <p className="play-field__helper">{helper}</p>
-      )}
+      {helper && !error && <p className="play-field__helper">{helper}</p>}
       {error && (
         <p className="play-field__error" role="alert">
           {error}
@@ -279,7 +377,11 @@ function Field({
   );
 }
 
-function SaveIndicator({ status }: { status: "idle" | "saving" | "saved" | "error" }) {
+function SaveIndicator({
+  status,
+}: {
+  status: "idle" | "saving" | "saved" | "error";
+}) {
   return (
     <span
       className={`play-saveindicator play-saveindicator--${status}`}

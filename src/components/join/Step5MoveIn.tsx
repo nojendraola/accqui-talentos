@@ -7,6 +7,7 @@
 // definitions (never hardcoding prompt text).
 
 import { useState } from "react";
+import { motion, AnimatePresence, easeOut } from "motion/react";
 import type { StepProps } from "./types";
 import {
   Field,
@@ -32,6 +33,14 @@ const SECTIONS: QuestionSection[] = [
   DEPOSIT_PROTECTION,
   PRODUCT_DISCOVERY,
 ];
+
+// Reduced-motion guard for conditional follow-up reveals.
+const FADE_SLIDE = {
+  initial: { opacity: 0, y: -8 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -8 },
+  transition: { duration: 0.25, ease: easeOut },
+};
 
 export function Step5MoveIn(props: StepProps) {
   const { answers, setAnswer, onNext, onBack, saving } = props;
@@ -111,6 +120,32 @@ export function Step5MoveIn(props: StepProps) {
     return Object.keys(next).length === 0;
   }
 
+  // Section-specific logic for yes/no-gated follow-ups.
+  // property_matched_listing: reveal issues_after_moving when "no".
+  const propertyMismatched = answers["property_matched_listing"] === "no";
+  // took_photos_videos: reveal capture_tool / storage_location / needed_later / easy_to_find when "yes".
+  const tookPhotos = answers["took_photos_videos"] === "yes";
+  // unfair_deduction: reveal deduction_reason / had_evidence / challenge_successful when "yes".
+  const hadUnfairDeduction = answers["unfair_deduction"] === "yes";
+
+  // VIEWING_EXPERIENCE questions:
+  //   0: viewing_info_wanted (textarea)
+  //   1: property_matched_listing (yes-no)
+  //   2: issues_after_moving (textarea, optional — conditional on "no")
+  //
+  // MOVE_IN_EVIDENCE questions:
+  //   0: took_photos_videos (yes-no)
+  //   1: capture_tool (single-select, optional)
+  //   2: storage_location (text, optional)
+  //   3: needed_later (yes-no, optional)
+  //   4: easy_to_find (yes-no, optional)
+  //
+  // DEPOSIT_PROTECTION questions:
+  //   0: unfair_deduction (yes-no)
+  //   1: deduction_reason (textarea, optional)
+  //   2: had_evidence (yes-no, optional)
+  //   3: challenge_successful (yes-no, optional)
+
   return (
     <StepShell
       stepNumber={5}
@@ -124,37 +159,117 @@ export function Step5MoveIn(props: StepProps) {
       }}
       nextLabel="Continue →"
     >
-      {SECTIONS.map((section, i) => (
-        <section
-          key={section.id}
-          className={
-            i > 0 ? "space-y-8 border-t border-[var(--brand-ink)]/20 pt-12" : "space-y-8"
-          }
-        >
-          <div>
-            {/* uppercase tracked rust eyebrow */}
-            <span
-              className="block text-xs font-bold uppercase tracking-[0.22em] mb-2"
-              style={{ color: "var(--brand-rust)" }}
-            >
-              Section {i + 1}
-            </span>
-            {/* DM-Serif subheading: the canonical section title */}
-            <h2
-              className="text-3xl md:text-4xl leading-tight"
-              style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-            >
-              {section.title}
-            </h2>
-            {section.description && (
-              <p className="mt-2 text-base" style={{ color: "var(--brand-gray)" }}>
-                {section.description}
-              </p>
+      {SECTIONS.map((section, sectionIndex) => {
+        const isViewing    = section.id === "viewing-experience";
+        const isMoveIn     = section.id === "move-in-evidence";
+        const isDeposit    = section.id === "deposit-protection";
+        const isDiscovery  = section.id === "product-discovery";
+
+        const eyebrowIndex = String(sectionIndex + 1).padStart(2, "0");
+
+        return (
+          <section
+            key={section.id}
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 28,
+            }}
+          >
+            {/* Divider above every section except the first */}
+            {sectionIndex > 0 && (
+              <hr
+                style={{
+                  border: "none",
+                  borderTop: "1px solid var(--line)",
+                  margin: "4px 0 4px",
+                }}
+              />
             )}
-          </div>
-          {section.questions.map(renderQuestion)}
-        </section>
-      ))}
+
+            {/* Section eyebrow + heading */}
+            <div>
+              <p
+                style={{
+                  fontSize: "11px",
+                  fontWeight: 800,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.22em",
+                  color: "var(--brand-rust, var(--coral))",
+                  margin: "0 0 10px",
+                  userSelect: "none",
+                }}
+              >
+                {eyebrowIndex} · {section.title}
+              </p>
+              {section.description && (
+                <p
+                  style={{
+                    fontSize: "15px",
+                    lineHeight: 1.55,
+                    color: "var(--muted)",
+                    margin: 0,
+                  }}
+                >
+                  {section.description}
+                </p>
+              )}
+            </div>
+
+            {/* — Viewing Experience — */}
+            {isViewing && (
+              <>
+                {renderQuestion(section.questions[0])}
+                {renderQuestion(section.questions[1])}
+                <AnimatePresence>
+                  {propertyMismatched && (
+                    <motion.div {...FADE_SLIDE}>
+                      {renderQuestion(section.questions[2])}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </>
+            )}
+
+            {/* — Move-In Evidence — */}
+            {isMoveIn && (
+              <>
+                {renderQuestion(section.questions[0])}
+                <AnimatePresence>
+                  {tookPhotos && (
+                    <motion.div
+                      {...FADE_SLIDE}
+                      style={{ display: "flex", flexDirection: "column", gap: 28 }}
+                    >
+                      {section.questions.slice(1).map(renderQuestion)}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </>
+            )}
+
+            {/* — Deposit Protection — */}
+            {isDeposit && (
+              <>
+                {renderQuestion(section.questions[0])}
+                <AnimatePresence>
+                  {hadUnfairDeduction && (
+                    <motion.div
+                      {...FADE_SLIDE}
+                      style={{ display: "flex", flexDirection: "column", gap: 28 }}
+                    >
+                      {section.questions.slice(1).map(renderQuestion)}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </>
+            )}
+
+            {/* — Product Discovery (and any future section without conditional logic) — */}
+            {isDiscovery && section.questions.map(renderQuestion)}
+          </section>
+        );
+      })}
     </StepShell>
   );
 }

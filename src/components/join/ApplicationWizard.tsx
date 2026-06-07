@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion, MotionConfig, useReducedMotion } from "motion/react";
 import { StepProgress } from "./StepProgress";
 import { Step1BasicInfo, type BasicInfoData } from "./Step1BasicInfo";
 import { Step2AboutYou } from "./Step2AboutYou";
@@ -23,15 +24,80 @@ const LS_KEY = "accqui_talentos_draft_applicant_id";
 
 type SaveStatus = "idle" | "saving" | "saved" | "error";
 
+// Bootstrap loading screen — pulsing dot + delayed message for slow
+// connections (only visible after 800ms so fast loads are seamless).
+function BootstrapScreen() {
+  const [showMessage, setShowMessage] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setShowMessage(true), 800);
+    return () => clearTimeout(t);
+  }, []);
+
+  return (
+    <div className="dsgn-play">
+      <a href="#main" className="play-skip">Skip to content</a>
+      <main
+        id="main"
+        style={{
+          minHeight: "100vh",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 20,
+          padding: "20px",
+        }}
+      >
+        <h1
+          style={{
+            position: "absolute",
+            width: 1,
+            height: 1,
+            padding: 0,
+            margin: -1,
+            overflow: "hidden",
+            clip: "rect(0,0,0,0)",
+            whiteSpace: "nowrap",
+            border: 0,
+          }}
+        >
+          Apply to join Accqui
+        </h1>
+
+        {/* Pulsing dot */}
+        <span className="play-bootstrap-dot" aria-hidden="true" />
+
+        {/* Message only appears on slow connections */}
+        <motion.p
+          aria-live="polite"
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: showMessage ? 1 : 0, y: showMessage ? 0 : 4 }}
+          transition={{ duration: 0.4, ease: "easeOut" }}
+          style={{
+            fontSize: 13,
+            color: "var(--muted)",
+            letterSpacing: "0.01em",
+          }}
+        >
+          Setting up your form…
+        </motion.p>
+      </main>
+    </div>
+  );
+}
+
 export function ApplicationWizard() {
   const router = useRouter();
   const [step, setStep] = useState(1);
+  const [prevStep, setPrevStep] = useState(1);
   const [applicantId, setApplicantId] = useState<string | null>(null);
   const [initial, setInitial] = useState<Partial<BasicInfoData>>({});
   const [saving, setSaving] = useState<SaveStatus>("idle");
   const [bootstrapped, setBootstrapped] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const reducedMotion = useReducedMotion();
 
   // Steps 2–6 answers (candidate_answers, key/value, autosaved).
   const { answers, setAnswer, saving: answersSaving, flushNow } =
@@ -128,55 +194,30 @@ export function ApplicationWizard() {
     }
   }, [applicantId, submitting, flushNow, router]);
 
-  // Pre-bootstrap SSR view: must include <main> + a real <h1> so crawlers
-  // and screen readers see the landmarks BEFORE client hydration restores
-  // the live wizard. Visually it's a calm "Loading…" — the h1 is sr-only
-  // so it doesn't disrupt the spinner aesthetic.
+
+  // Pre-bootstrap SSR view
   if (!bootstrapped) {
-    return (
-      <div className="dsgn-play">
-        <a href="#main" className="play-skip">Skip to content</a>
-        <main
-          id="main"
-          style={{
-            minHeight: "100vh",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "20px",
-          }}
-        >
-          <h1
-            style={{
-              position: "absolute",
-              width: 1,
-              height: 1,
-              padding: 0,
-              margin: -1,
-              overflow: "hidden",
-              clip: "rect(0,0,0,0)",
-              whiteSpace: "nowrap",
-              border: 0,
-            }}
-          >
-            Apply to join Accqui
-          </h1>
-          <p
-            aria-live="polite"
-            style={{
-              fontSize: 12,
-              fontWeight: 700,
-              letterSpacing: "0.18em",
-              textTransform: "uppercase",
-              color: "var(--muted)",
-            }}
-          >
-            Loading…
-          </p>
-        </main>
-      </div>
-    );
+    return <BootstrapScreen />;
   }
+
+  // Slide direction: new step > old step → slide in from right; backward → from left.
+  const direction = step >= prevStep ? 1 : -1;
+
+  // Step-slide animation variants (disabled for prefers-reduced-motion).
+  const stepVariants = {
+    enter: (dir: number) => ({
+      opacity: 0,
+      x: reducedMotion ? 0 : dir * 40,
+    }),
+    visible: {
+      opacity: 1,
+      x: 0,
+    },
+    exit: (dir: number) => ({
+      opacity: 0,
+      x: reducedMotion ? 0 : dir * -40,
+    }),
+  };
 
   // Shared props for Steps 2–6. setAnswer records the current step number.
   const stepProps = (n: number): StepProps => ({
@@ -185,82 +226,106 @@ export function ApplicationWizard() {
     setAnswer: (key, value) => setAnswer(key, value, n),
     onNext: async () => {
       await flushNow();
+      setPrevStep(n);
       setStep(n + 1);
     },
-    onBack: () => setStep(n - 1),
+    onBack: () => {
+      setPrevStep(n);
+      setStep(n - 1);
+    },
     saving: answersSaving,
   });
 
   return (
-    <VoiceConsentProvider>
-      <div className="dsgn-play">
-        <a href="#main" className="play-skip">Skip to content</a>
-        <StepProgress
-          currentStep={step}
-          onJump={(target) => target < step && setStep(target)}
-        />
+    <MotionConfig reducedMotion="user">
+      <VoiceConsentProvider>
+        <div className="dsgn-play">
+          <a href="#main" className="play-skip">Skip to content</a>
+          <StepProgress
+            currentStep={step}
+            onJump={(target) => {
+              if (target < step) {
+                setPrevStep(step);
+                setStep(target);
+              }
+            }}
+          />
 
-        <main id="main">
-          {step === 1 && (
-            <Step1BasicInfo
-              initial={initial}
-              onChange={saveStep1}
-              onValidSubmit={(data) => {
-                saveStep1(data).then(() => setStep(2));
-              }}
-              saving={saving}
-            />
-          )}
-          {step === 2 && <Step2AboutYou {...stepProps(2)} />}
-          {step === 3 && <Step3Built {...stepProps(3)} />}
-          {step === 4 && <Step4Renting {...stepProps(4)} />}
-          {step === 5 && <Step5MoveIn {...stepProps(5)} />}
-          {step === 6 && (
-            <Step6Community
-              {...stepProps(6)}
-              // Step 6's onNext is the final submit, not an advance.
-              onNext={handleSubmit}
-            />
-          )}
-
-          {submitError && (
-            <div className="play-stepshell">
-              <p
-                style={{
-                  fontSize: 14,
-                  fontWeight: 600,
-                  padding: "16px 20px",
-                  borderRadius: 14,
-                  border: "1.5px solid var(--coral)",
-                  background: "rgba(255, 77, 109, 0.06)",
-                  color: "var(--coral)",
-                }}
-                role="alert"
+          <main id="main">
+            <AnimatePresence mode="wait" custom={direction}>
+              <motion.div
+                key={step}
+                custom={direction}
+                variants={stepVariants}
+                initial="enter"
+                animate="visible"
+                exit="exit"
+                transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
               >
-                {submitError}
-              </p>
-            </div>
-          )}
-          {submitting && (
-            <div className="play-stepshell">
-              <p
-                style={{
-                  fontSize: 12,
-                  fontWeight: 700,
-                  letterSpacing: "0.18em",
-                  textTransform: "uppercase",
-                  color: "var(--muted)",
-                }}
-              >
-                Submitting your application…
-              </p>
-            </div>
-          )}
+                {step === 1 && (
+                  <Step1BasicInfo
+                    initial={initial}
+                    onChange={saveStep1}
+                    onValidSubmit={(data) => {
+                      setPrevStep(1);
+                      saveStep1(data).then(() => setStep(2));
+                    }}
+                    saving={saving}
+                  />
+                )}
+                {step === 2 && <Step2AboutYou {...stepProps(2)} />}
+                {step === 3 && <Step3Built {...stepProps(3)} />}
+                {step === 4 && <Step4Renting {...stepProps(4)} />}
+                {step === 5 && <Step5MoveIn {...stepProps(5)} />}
+                {step === 6 && (
+                  <Step6Community
+                    {...stepProps(6)}
+                    // Step 6's onNext is the final submit, not an advance.
+                    onNext={handleSubmit}
+                  />
+                )}
+              </motion.div>
+            </AnimatePresence>
 
-          {/* Total steps reference for any external display */}
-          <span className="sr-only">{TOTAL_STEPS} steps</span>
-        </main>
-      </div>
-    </VoiceConsentProvider>
+            {submitError && (
+              <div className="play-stepshell">
+                <p
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 600,
+                    padding: "16px 20px",
+                    borderRadius: 14,
+                    border: "1.5px solid var(--coral)",
+                    background: "rgba(255, 77, 109, 0.06)",
+                    color: "var(--coral)",
+                  }}
+                  role="alert"
+                >
+                  {submitError}
+                </p>
+              </div>
+            )}
+            {submitting && (
+              <div className="play-stepshell">
+                <p
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 700,
+                    letterSpacing: "0.18em",
+                    textTransform: "uppercase",
+                    color: "var(--muted)",
+                  }}
+                >
+                  Submitting your application…
+                </p>
+              </div>
+            )}
+
+            {/* Total steps reference for any external display */}
+            <span className="sr-only">{TOTAL_STEPS} steps</span>
+          </main>
+        </div>
+      </VoiceConsentProvider>
+    </MotionConfig>
   );
 }

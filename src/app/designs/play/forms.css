@@ -124,32 +124,180 @@
   text-transform: lowercase;
 }
 
-/* --- Save indicator ------------------------------------------------------- */
+/* --- Save indicator — Notion-style subtle corner indicator --------------- */
 .dsgn-play .play-saveindicator {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  /* Sits in the top-right of the header flex column — aligned to end */
+  align-self: flex-end;
+  margin-bottom: 2px;
+  transition: opacity 0.3s;
 }
 .dsgn-play .play-saveindicator__dot {
-  width: 8px; height: 8px; border-radius: 999px;
+  width: 5px; height: 5px; border-radius: 999px; flex-shrink: 0;
 }
-.dsgn-play .play-saveindicator--idle   { color: var(--muted); }
+.dsgn-play .play-saveindicator--idle   { color: var(--muted); opacity: 0.55; }
 .dsgn-play .play-saveindicator--idle   .play-saveindicator__dot { background: var(--muted); }
-.dsgn-play .play-saveindicator--saving { color: var(--blue); }
-.dsgn-play .play-saveindicator--saving .play-saveindicator__dot { background: var(--blue); animation: play-pulse 1.2s ease-in-out infinite; }
-.dsgn-play .play-saveindicator--saved  { color: #1f7a3a; }
+.dsgn-play .play-saveindicator--saving { color: var(--blue); opacity: 1; }
+.dsgn-play .play-saveindicator--saving .play-saveindicator__dot { background: var(--blue); animation: play-pulse 1.4s ease-in-out infinite; }
+.dsgn-play .play-saveindicator--saved  { color: #1f7a3a; opacity: 1; }
 .dsgn-play .play-saveindicator--saved  .play-saveindicator__dot { background: #1f7a3a; }
-.dsgn-play .play-saveindicator--error  { color: var(--coral); }
+.dsgn-play .play-saveindicator--error  { color: var(--coral); opacity: 1; }
 .dsgn-play .play-saveindicator--error  .play-saveindicator__dot { background: var(--coral); }
-@keyframes play-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes play-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
 @keyframes play-upload-indeterminate {
   0%   { transform: translateX(-100%); }
   60%  { transform: translateX(167%); }
   100% { transform: translateX(167%); }
+}
+
+/* --- Bootstrap loading dot ----------------------------------------------- */
+.dsgn-play .play-bootstrap-dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--blue, #2d5bff);
+  animation: play-pulse 1.4s ease-in-out infinite;
+}
+
+/* --- Step Progress Bar ---------------------------------------------------- */
+/* The full nav container — sticky at very top, no border, minimal height */
+.dsgn-play .play-progress {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--paper);
+}
+
+/* 2px track that spans 100% width at the very top */
+.dsgn-play .play-progress__track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--line, rgba(17,17,17,0.1));
+  overflow: hidden;
+}
+.dsgn-play .play-progress__fill {
+  height: 100%;
+  background: var(--blue);
+  border-radius: 0 2px 2px 0;
+  /* width is animated via motion/react inline style */
+  will-change: width;
+}
+
+/* Row below the track — step breadcrumb + position */
+.dsgn-play .play-progress__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+/* Ordered list of steps — desktop shows breadcrumb trail of completed ones */
+.dsgn-play .play-progress__steps {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.dsgn-play .play-progress__item {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  white-space: nowrap;
+}
+.dsgn-play .play-progress__item--completed {
+  /* Completed items shown on desktop only */
+  display: none;
+}
+@media (min-width: 640px) {
+  .dsgn-play .play-progress__item--completed {
+    display: flex;
+  }
+}
+.dsgn-play .play-progress__step-btn {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: color 0.15s, background 0.15s;
+  line-height: 1;
+}
+.dsgn-play .play-progress__step-btn:hover {
+  color: var(--ink);
+  background: var(--paper-2, #f5f4f0);
+}
+.dsgn-play .play-progress__sep {
+  font-size: 11px;
+  color: var(--line);
+  margin: 0 3px;
+  user-select: none;
+}
+.dsgn-play .play-progress__item--active {
+  /* Only the current name on mobile */
+}
+.dsgn-play .play-progress__current-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 26ch;
+}
+
+/* Right side: position indicator */
+.dsgn-play .play-progress__position {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+/* Show mobile pill only on small screens */
+.dsgn-play .play-progress__pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--paper-2, #f5f4f0);
+  border-radius: 999px;
+  padding: 2px 8px;
+  letter-spacing: 0.04em;
+}
+.dsgn-play .play-progress__position-text {
+  display: none;
+}
+@media (min-width: 640px) {
+  .dsgn-play .play-progress__pill {
+    display: none;
+  }
+  .dsgn-play .play-progress__position-text {
+    display: inline;
+  }
+}
+.dsgn-play .play-progress__position-name {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 /* --- StepShell (form wrapper) -------------------------------------------- */
@@ -159,43 +307,22 @@
   padding: clamp(40px, 8vw, 96px) clamp(20px, 5vw, 40px) 80px;
   display: flex;
   flex-direction: column;
-  gap: 40px;
+  /* Spacious gap between header → body → nav */
+  gap: 56px;
 }
 .dsgn-play .play-stepshell__header {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.dsgn-play .play-stepshell__meta {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 8px;
-}
-.dsgn-play .play-stepshell__step {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.18em;
-  color: var(--blue);
-}
-.dsgn-play .play-stepshell__step::before {
-  content: "";
-  width: 22px;
-  height: 3px;
-  border-radius: 3px;
-  background: var(--blue);
-}
+/* SaveIndicator aligns to top-right via flex align-self:flex-end */
 .dsgn-play .play-stepshell__title {
-  font-size: clamp(32px, 5.4vw, 56px);
-  line-height: 1.02;
-  letter-spacing: -0.03em;
+  font-size: clamp(36px, 6vw, 60px);
+  line-height: 1.01;
+  letter-spacing: -0.035em;
   font-weight: 800;
   color: var(--ink);
-  margin: 4px 0 0;
+  margin: 0;
 }
 .dsgn-play .play-stepshell__subtitle {
   font-size: 17px;
@@ -217,6 +344,34 @@
   border-top: 1px solid var(--line);
   gap: 12px;
 }
+
+/* Continue button wrapper — holds the button + ↵ hint together */
+.dsgn-play .play-stepshell__next-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.dsgn-play .play-stepshell__kbd-hint {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--paper-2, #f5f4f0);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 2px 6px;
+  letter-spacing: 0;
+  line-height: 1.4;
+  user-select: none;
+  /* Hidden on mobile — too cramped */
+  display: none;
+}
+@media (min-width: 640px) {
+  .dsgn-play .play-stepshell__kbd-hint {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
 .dsgn-play .play-stepshell__back,
 .dsgn-play .play-stepshell__next {
   display: inline-flex;
@@ -230,7 +385,8 @@
   border-radius: 999px;
   cursor: pointer;
   border: 1.5px solid transparent;
-  transition: background 0.18s, color 0.18s, border-color 0.18s, transform 0.15s;
+  transition: background 0.18s, color 0.18s, border-color 0.18s,
+              transform 0.18s, box-shadow 0.18s;
 }
 .dsgn-play .play-stepshell__back {
   background: transparent;
@@ -246,12 +402,39 @@
   color: var(--paper);
   border-color: var(--ink);
 }
-.dsgn-play .play-stepshell__next:hover {
+.dsgn-play .play-stepshell__next:not(:disabled):hover {
   background: var(--blue);
   border-color: var(--blue);
+  transform: scale(1.02);
+  box-shadow: 0 4px 18px rgba(45, 91, 255, 0.22);
+}
+.dsgn-play .play-stepshell__next:not(:disabled):active {
+  transform: scale(1);
+  box-shadow: none;
 }
 .dsgn-play .play-stepshell__next--quiet { /* used when there's no next action (e.g. spacer) */
   visibility: hidden;
+}
+
+/* --- Sticky mobile footer nav -------------------------------------------- */
+@media (max-width: 640px) {
+  .dsgn-play .play-stepshell__nav {
+    position: sticky;
+    bottom: 0;
+    background: var(--paper);
+    /* Tiny top fade so content reads under it */
+    box-shadow: 0 -1px 0 var(--line), 0 -16px 24px var(--paper);
+    padding-bottom: 20px;
+    padding-top: 16px;
+    margin-bottom: -80px; /* counter the shell bottom padding */
+    z-index: 10;
+  }
+}
+
+/* --- Continue button loading state --------------------------------------- */
+.dsgn-play .play-stepshell__next--loading {
+  opacity: 0.72;
+  cursor: wait;
 }
 
 /* --- Fieldset / Card containers (for groups of fields) ------------------- */
@@ -305,18 +488,121 @@
   border-color: var(--coral);
 }
 
+/* --- Spacious body variant (Step 1) -------------------------------------- */
+.dsgn-play .play-stepshell__body--spacious {
+  gap: 40px;
+}
+
+/* --- URL input wrapper (relative container for the ✓ tick) --------------- */
+.dsgn-play .play-url-wrap {
+  position: relative;
+}
+.dsgn-play .play-url-ok {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 15px;
+  font-weight: 700;
+  color: #1f7a3a;
+  pointer-events: none;
+  animation: play-ok-pop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes play-ok-pop {
+  from { opacity: 0; transform: translateY(-50%) scale(0.6); }
+  to   { opacity: 1; transform: translateY(-50%) scale(1); }
+}
+
+/* --- Progressive-disclosure toggle --------------------------------------- */
+.dsgn-play .play-disclosure {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.dsgn-play .play-disclosure__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  background: transparent;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 20px;
+  cursor: pointer;
+  transition: border-color 0.18s, background 0.18s, color 0.18s;
+  text-align: left;
+  width: 100%;
+}
+.dsgn-play .play-disclosure__toggle:hover {
+  border-color: var(--ink);
+  background: var(--paper-2, #f5f4f0);
+}
+.dsgn-play .play-disclosure__toggle[aria-expanded="true"] {
+  border-color: var(--blue);
+  color: var(--blue);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-color: transparent;
+}
+.dsgn-play .play-disclosure__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--line);
+  font-size: 16px;
+  font-weight: 900;
+  flex-shrink: 0;
+  transition: background 0.18s;
+}
+.dsgn-play .play-disclosure__toggle:hover .play-disclosure__icon,
+.dsgn-play .play-disclosure__toggle[aria-expanded="true"] .play-disclosure__icon {
+  background: var(--blue);
+  color: var(--paper);
+}
+.dsgn-play .play-disclosure__hint {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-left: auto;
+}
+.dsgn-play .play-disclosure__body {
+  border: 1.5px solid var(--blue);
+  border-top: none;
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 14px;
+  padding: clamp(20px, 4vw, 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  animation: play-reveal 0.25s ease both;
+}
+@keyframes play-reveal {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
 /* --- Mobile tightening --------------------------------------------------- */
 @media (max-width: 640px) {
   .dsgn-play .play-stepshell {
     padding-top: 32px;
-    padding-bottom: 56px;
-    gap: 32px;
+    padding-bottom: 120px; /* room for sticky footer nav */
+    gap: 40px;
   }
   .dsgn-play .play-stepshell__nav {
-    flex-direction: column-reverse;
-    align-items: stretch;
+    flex-direction: row; /* keep back + continue side by side on sticky bar */
   }
-  .dsgn-play .play-stepshell__back,
+  .dsgn-play .play-stepshell__back {
+    flex: 0 0 auto;
+  }
+  .dsgn-play .play-stepshell__next-wrap {
+    flex: 1;
+  }
   .dsgn-play .play-stepshell__next {
     width: 100%;
     justify-content: center;
@@ -324,5 +610,16 @@
   .dsgn-play .play-input,
   .dsgn-play .play-textarea {
     border-radius: 12px;
+  }
+}
+
+/* --- Reduced-motion overrides (belt-and-suspenders for CSS animations) --- */
+@media (prefers-reduced-motion: reduce) {
+  .dsgn-play .play-progress__fill,
+  .dsgn-play .play-bootstrap-dot,
+  .dsgn-play .play-saveindicator__dot,
+  .dsgn-play .play-disclosure__body {
+    animation: none !important;
+    transition: none !important;
   }
 }
