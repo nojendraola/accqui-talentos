@@ -2,23 +2,24 @@
 
 // Custom magic-link sign-in for /portal.
 //
-// Why we built our own instead of using supabase.auth.signInWithOtp from the
-// browser: Supabase's default SMTP is rate-limited (4 emails/hour on free
-// tier) and spam-flagged (default from-address is `noreply@mail.app.supabase.io`).
-// The user reported magic links never arriving. This action uses the service-
-// role admin API to MINT the magic link, then sends it via our verified
-// Resend setup from hello@accqui.com — reliable, branded, no rate limits.
+// We MINT the magic-link URL via the service-role admin API and SEND it via
+// our Resend setup from hello@accqui.com — reliable + branded + no rate limits
+// (Supabase's default SMTP is rate-limited and often spam-flagged).
+//
+// IMPORTANT detail discovered the hard way: the @supabase/supabase-js SDK's
+// `auth.admin.generateLink({ options: { redirectTo } })` shape silently drops
+// the redirect — the API expects `redirect_to` at the ROOT of the body, not
+// inside `options`. So we call the REST endpoint directly to guarantee it.
 //
 // Security:
-//   • Uses supabaseAdmin (service-role) — bypasses RLS, so anyone could ask
-//     for a magic link for any email. That's the standard magic-link UX:
-//     enter your email, get a link if the email is real, nobody can sign in
-//     who doesn't already have inbox access.
-//   • Email is validated server-side before any DB call.
-//   • No throw on "user doesn't exist" — we behave identically whether the
-//     email is registered or not, preventing user-enumeration.
+//   • Uses service-role — bypasses RLS, so anyone could ask for a magic link
+//     for any email. That's the standard magic-link UX: enter your email,
+//     get a link if you have inbox access. Real cost is sending an
+//     unsolicited email; rate-limit (smtp_max_frequency=60s) protects us.
+//   • Email is validated server-side before any API call.
+//   • Returns the same friendly message whether the email exists or not, to
+//     prevent user-enumeration.
 
-import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sendMagicLink } from "@/lib/email/resend";
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -36,36 +37,51 @@ export async function sendPortalMagicLink(
   const clean = (email ?? "").trim().toLowerCase();
 
   if (!clean || !EMAIL_RE.test(clean) || clean.length > 254) {
+    return { ok: false, message: "Please enter a valid email address." };
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceKey) {
     return {
       ok: false,
-      message: "Please enter a valid email address.",
+      message:
+        "Sign-in isn't configured on this server. Please try again in a moment.",
     };
   }
 
-  // Build the redirect URL from the site origin. Falls back to the production
-  // origin when NEXT_PUBLIC_SITE_URL is unset (e.g. during a Netlify build).
   const origin =
     process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
     "https://accqui.com";
   const safePath = redirectPath.startsWith("/") ? redirectPath : `/${redirectPath}`;
+  // After Supabase verifies the token it redirects to this URL. /auth/callback
+  // exchanges the ?code=… for a session cookie (PKCE flow) and forwards to
+  // `next`. If Supabase falls back to an implicit-flow #hash redirect instead,
+  // our globally-mounted HashSessionHandler recovers + honours `?next=`.
   const redirectTo = `${origin}/auth/callback?next=${encodeURIComponent(safePath)}`;
 
   try {
-    const supabase = supabaseAdmin();
-
-    // Mint the magic link. Supabase auto-creates the auth.users row if it
-    // doesn't exist — that's how OTP sign-in usually works.
-    const { data, error } = await supabase.auth.admin.generateLink({
-      type: "magiclink",
-      email: clean,
-      options: {
-        redirectTo,
+    // Direct REST call — JS SDK puts redirectTo inside `options` which the
+    // /admin/generate_link API silently drops (only honours `redirect_to` at
+    // the root). This way we GUARANTEE the link redirects to what we asked.
+    const resp = await fetch(`${supabaseUrl}/auth/v1/admin/generate_link`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
       },
+      body: JSON.stringify({
+        type: "magiclink",
+        email: clean,
+        redirect_to: redirectTo,
+      }),
     });
 
-    if (error) {
-      console.error("[signin] generateLink error:", error.message);
-      // Still return a friendly success-shaped message to avoid user enumeration.
+    if (!resp.ok) {
+      const errBody = await resp.text();
+      console.error("[signin] generate_link HTTP", resp.status, errBody.slice(0, 200));
+      // Friendly message regardless — avoid user enumeration.
       return {
         ok: true,
         message:
@@ -73,11 +89,10 @@ export async function sendPortalMagicLink(
       };
     }
 
-    // The link Supabase generates always points at its own /auth/v1/verify
-    // endpoint, which then redirects to our redirectTo on success.
-    const linkUrl = data?.properties?.action_link;
-    if (!linkUrl) {
-      console.error("[signin] generateLink returned no action_link");
+    const data = (await resp.json()) as { action_link?: string };
+    const actionLink = data?.action_link;
+    if (!actionLink) {
+      console.error("[signin] generate_link returned no action_link");
       return {
         ok: false,
         message:
@@ -85,13 +100,10 @@ export async function sendPortalMagicLink(
       };
     }
 
-    // Send via Resend (our reliable path, not Supabase's default SMTP).
-    await sendMagicLink(clean, linkUrl);
+    // Send via Resend (our reliable path).
+    await sendMagicLink(clean, actionLink);
 
-    return {
-      ok: true,
-      message: "Sign-in link sent. Check your inbox.",
-    };
+    return { ok: true, message: "Sign-in link sent. Check your inbox." };
   } catch (err) {
     console.error("[signin] unexpected error:", err);
     return {

@@ -1,23 +1,22 @@
 "use client";
 
-// Recovers a Supabase session from a URL hash and writes it into cookies.
+// Recovers a Supabase session from a URL hash + honours a `?next=` param.
 //
 // Supabase sometimes returns auth tokens in the URL fragment (#access_token=…)
 // instead of as a ?code= query param. This happens with the "implicit flow"
 // — typically when the requested `redirect_to` isn't on Supabase's allowlist
-// and it falls back to the Site URL.
+// and it falls back to Site URL.
 //
-// Server components can't read URL fragments (only the client can), so the
-// /auth/callback route handler misses these and our /portal page sees the
-// user as anonymous despite having a perfectly valid token in the hash.
+// Server components can't read URL fragments (client-only), so the
+// /auth/callback route handler misses these. This component:
+//   1. parses #access_token + #refresh_token from window.location.hash
+//   2. calls supabase.auth.setSession to persist into cookies
+//   3. clears the noisy hash + ?error=auth from the URL
+//   4. if the URL has ?next=… (e.g. /admin/applications), pushes there
+//   5. else router.refresh()es so the server re-renders signed in
 //
-// This component runs on the client, detects that pattern, calls
-// supabase.auth.setSession to persist the session into cookies, clears the
-// hash from the URL (so it doesn't end up bookmarked), and refreshes the
-// page so the server re-renders with the active session.
-//
-// Drop it anywhere a stranded hash might land. Currently mounted on /portal,
-// but safe to add elsewhere — it's a no-op when there's no token in the hash.
+// Mounted GLOBALLY in the root layout so every page self-heals. No-op when
+// there's no token in the hash.
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -27,7 +26,6 @@ export function HashSessionHandler() {
   const router = useRouter();
 
   useEffect(() => {
-    // SSR-guard (paranoid — "use client" handles this, but harmless)
     if (typeof window === "undefined") return;
 
     const hash = window.location.hash;
@@ -41,7 +39,6 @@ export function HashSessionHandler() {
 
     const supabase = supabaseBrowser();
 
-    // setSession writes the session to localStorage + cookies (via @supabase/ssr).
     supabase.auth
       .setSession({ access_token, refresh_token })
       .then(({ error }) => {
@@ -49,13 +46,23 @@ export function HashSessionHandler() {
           console.error("[HashSessionHandler] setSession failed:", error.message);
           return;
         }
-        // Clear the hash + any noisy error query param so the URL is clean.
-        // Then refresh so the SERVER component re-renders signed in.
+
+        // Clean the URL: remove hash + ?error=auth query.
         const url = new URL(window.location.href);
         url.hash = "";
         url.searchParams.delete("error");
-        window.history.replaceState({}, "", url.pathname + url.search);
-        router.refresh();
+
+        // Honour ?next=<path> when present — lets a magic-link land
+        // directly on /admin/applications (etc.) instead of just /portal.
+        const next = url.searchParams.get("next");
+        if (next && next.startsWith("/") && !next.startsWith("//")) {
+          url.searchParams.delete("next");
+          window.history.replaceState({}, "", url.pathname + url.search);
+          router.push(next);
+        } else {
+          window.history.replaceState({}, "", url.pathname + url.search);
+          router.refresh();
+        }
       })
       .catch((err) => {
         console.error("[HashSessionHandler] setSession threw:", err);
