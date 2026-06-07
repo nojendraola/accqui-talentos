@@ -28,9 +28,9 @@ function FilterChip({
   return (
     <Link
       href={href}
-      aria-current={active ? "true" : undefined}
+      aria-current={active ? "page" : undefined}
       className={[
-        "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+        "rounded-full min-h-[2.25rem] flex items-center px-3 py-1.5 text-xs font-medium transition-colors",
         active
           ? "bg-[var(--brand-navy)] text-[var(--brand-cream-admin)]"
           : "border border-[var(--border)] bg-white text-[var(--brand-gray-admin)] hover:border-[var(--brand-navy)]/30 hover:text-[var(--brand-navy)]",

@@ -94,13 +94,15 @@ export default async function SettingsPage() {
             type="email"
             disabled
             placeholder="teammate@accqui.com"
-            className="w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--brand-cream-admin)]/50 px-3 py-2 text-sm text-[var(--brand-gray-admin)] placeholder:text-[var(--brand-gray-admin)]/60 sm:max-w-xs"
+            className="w-full cursor-not-allowed rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--brand-cream-admin)]/50 px-3 py-2 text-sm text-[var(--brand-gray-admin)] opacity-60 placeholder:text-[var(--brand-gray-admin)]/60 sm:max-w-xs"
             aria-label="Invitee email (coming soon)"
           />
           <button
             type="button"
             disabled
-            className="cursor-not-allowed rounded-[var(--radius-md)] bg-[var(--brand-navy)]/40 px-4 py-2 text-sm font-medium text-white"
+            aria-disabled="true"
+            title="Inviting teammates is coming soon"
+            className="cursor-not-allowed rounded-[var(--radius-md)] bg-[var(--brand-navy)]/30 px-4 py-2 text-sm font-medium text-white/50 opacity-60 transition-opacity"
           >
             Send invite
           </button>

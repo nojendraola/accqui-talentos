@@ -117,7 +117,7 @@ export function DecisionDropdown({
           type="button"
           onClick={handleSave}
           disabled={isPending || !decision}
-          className="rounded-[var(--radius-md)] bg-[var(--brand-navy)] px-4 py-2 text-sm font-medium text-[var(--brand-cream-admin)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+          className="cursor-pointer rounded-[var(--radius-md)] bg-[var(--brand-navy)] px-4 py-2 text-sm font-medium text-[var(--brand-cream-admin)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
         >
           {isPending ? "Saving…" : "Save decision"}
         </button>

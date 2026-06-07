@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { RETENTION_POLICY } from "@/lib/constants/uploads";
 import { buildMetadata } from "@/lib/seo";
 
+// Privacy copy rarely changes — revalidate once a day.
+export const revalidate = 86400;
+
 export const metadata: Metadata = buildMetadata({
   title: "Privacy notice",
   description:

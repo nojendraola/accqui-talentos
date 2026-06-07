@@ -280,7 +280,7 @@ export function TranscriptInput({
             type="button"
             onClick={handleImportNotion}
             disabled={anyBusy || !notionUrl.trim()}
-            className="rounded-[var(--radius-md)] border border-[var(--brand-gold)]/60 bg-[var(--brand-gold)]/10 px-4 py-2 text-sm font-medium text-[var(--brand-navy)] transition-colors hover:bg-[var(--brand-gold)]/20 disabled:cursor-not-allowed disabled:opacity-60"
+            className="cursor-pointer rounded-[var(--radius-md)] border border-[var(--brand-gold)]/60 bg-[var(--brand-gold)]/10 px-4 py-2 text-sm font-medium text-[var(--brand-navy)] transition-colors hover:bg-[var(--brand-gold)]/20 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isImporting ? "Importing…" : "Import from Notion"}
           </button>
@@ -296,7 +296,7 @@ export function TranscriptInput({
           type="button"
           onClick={handleSaveTranscript}
           disabled={anyBusy || !transcript.trim()}
-          className="rounded-[var(--radius-md)] border border-[var(--brand-gold)]/60 bg-[var(--brand-gold)]/10 px-4 py-2 text-sm font-medium text-[var(--brand-navy)] transition-colors hover:bg-[var(--brand-gold)]/20 disabled:cursor-not-allowed disabled:opacity-60"
+          className="cursor-pointer rounded-[var(--radius-md)] border border-[var(--brand-gold)]/60 bg-[var(--brand-gold)]/10 px-4 py-2 text-sm font-medium text-[var(--brand-navy)] transition-colors hover:bg-[var(--brand-gold)]/20 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isSaving || isUploading ? "Saving…" : "Save transcript"}
         </button>
@@ -305,7 +305,7 @@ export function TranscriptInput({
           type="button"
           onClick={handleGenerateSummary}
           disabled={anyBusy || !transcript.trim()}
-          className="rounded-[var(--radius-md)] bg-[var(--brand-navy)] px-4 py-2 text-sm font-medium text-[var(--brand-cream-admin)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+          className="cursor-pointer rounded-[var(--radius-md)] bg-[var(--brand-navy)] px-4 py-2 text-sm font-medium text-[var(--brand-cream-admin)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
         >
           {isSummarising ? "Generating…" : "Generate AI summary"}
         </button>

@@ -2,6 +2,9 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
 
+// Pure marketing copy — ISR every hour is more than fresh enough.
+export const revalidate = 3600;
+
 export const metadata: Metadata = buildMetadata({
   title: "Join the movement",
   description:

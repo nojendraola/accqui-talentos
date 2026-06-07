@@ -5,6 +5,9 @@
 // at peak intent. Pure Server Component for SEO (the burst is CSS-only).
 // The wizard pushes here once submitApplication() resolves ok.
 import Link from "next/link";
+
+// Pure static content — revalidate once per day.
+export const revalidate = 86400;
 import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
 import { PlayConfetti } from "@/components/ui/play/PlayConfetti";

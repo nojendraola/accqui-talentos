@@ -20,13 +20,13 @@ const labelBase =
   "block text-xs font-medium uppercase tracking-[0.08em] text-[var(--brand-gray-admin)] mb-1.5";
 
 const btnPrimary =
-  "inline-flex items-center rounded-[8px] bg-[var(--brand-navy)] px-4 py-2.5 text-xs font-semibold text-[var(--brand-cream-admin)] transition-colors hover:bg-[var(--brand-navy)]/90 disabled:opacity-50 disabled:cursor-not-allowed";
+  "inline-flex cursor-pointer items-center rounded-[8px] bg-[var(--brand-navy)] px-4 py-2.5 text-xs font-semibold text-[var(--brand-cream-admin)] transition-colors hover:bg-[var(--brand-navy)]/90 disabled:opacity-50 disabled:cursor-not-allowed";
 
 const btnDanger =
-  "inline-flex items-center rounded-[8px] border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-50";
+  "inline-flex cursor-pointer items-center rounded-[8px] border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed";
 
 const btnGhost =
-  "inline-flex items-center rounded-[8px] border border-[var(--border)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--brand-gray-admin)] transition-colors hover:border-[var(--brand-navy)]/30 hover:text-[var(--brand-navy)] disabled:opacity-50";
+  "inline-flex cursor-pointer items-center rounded-[8px] border border-[var(--border)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--brand-gray-admin)] transition-colors hover:border-[var(--brand-navy)]/30 hover:text-[var(--brand-navy)] disabled:opacity-50 disabled:cursor-not-allowed";
 
 // ── AnnouncementComposer ───────────────────────────────────────────────────
 export function AnnouncementComposer() {
@@ -54,6 +54,8 @@ export function AnnouncementComposer() {
       setPinnedState(false);
       setSuccess(true);
       router.refresh();
+      // Auto-clear success message after 4 s so it doesn't linger.
+      setTimeout(() => setSuccess(false), 4000);
     });
   }
 
@@ -163,6 +165,8 @@ export function EventComposer() {
       setUrl("");
       setSuccess(true);
       router.refresh();
+      // Auto-clear success message after 4 s.
+      setTimeout(() => setSuccess(false), 4000);
     });
   }
 

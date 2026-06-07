@@ -74,7 +74,7 @@ export function NotesEditor({
           type="button"
           onClick={onSave}
           disabled={pending || !dirty}
-          className="rounded-[var(--radius-md)] bg-[var(--brand-navy)] px-4 py-2 text-sm font-medium text-[var(--brand-cream-admin)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+          className="cursor-pointer rounded-[var(--radius-md)] bg-[var(--brand-navy)] px-4 py-2 text-sm font-medium text-[var(--brand-cream-admin)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
         >
           {pending ? "Saving…" : "Save note"}
         </button>

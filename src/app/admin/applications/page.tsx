@@ -114,7 +114,7 @@ export default async function ApplicationsPage({
                 return (
                   <tr
                     key={row.id}
-                    className="group transition-colors hover:bg-[var(--brand-cream-admin)]/60"
+                    className="group cursor-pointer transition-colors hover:bg-[var(--brand-cream-admin)]/60"
                   >
                     <td className="px-6 py-3.5">
                       <Link
@@ -130,24 +130,52 @@ export default async function ApplicationsPage({
                       </Link>
                     </td>
                     <td className="hidden px-4 py-3.5 text-[var(--brand-gray-admin)] md:table-cell">
-                      {roleSummary(row.role_interests)}
+                      <Link
+                        href={`/admin/applications/${row.id}`}
+                        className="block"
+                        tabIndex={-1}
+                        aria-hidden="true"
+                      >
+                        {roleSummary(row.role_interests)}
+                      </Link>
                     </td>
                     <td className="px-4 py-3.5">
-                      <StatusBadge status={row.status as ApplicationStatus} />
+                      <Link
+                        href={`/admin/applications/${row.id}`}
+                        className="block"
+                        tabIndex={-1}
+                        aria-hidden="true"
+                      >
+                        <StatusBadge status={row.status as ApplicationStatus} />
+                      </Link>
                     </td>
                     <td className="hidden px-4 py-3.5 text-right tabular-nums sm:table-cell">
-                      {score != null ? (
-                        <span className="font-medium text-[var(--brand-navy)]">
-                          {score}
-                        </span>
-                      ) : (
-                        <span className="text-[var(--brand-gray-admin)]">—</span>
-                      )}
+                      <Link
+                        href={`/admin/applications/${row.id}`}
+                        className="block"
+                        tabIndex={-1}
+                        aria-hidden="true"
+                      >
+                        {score != null ? (
+                          <span className="font-medium text-[var(--brand-navy)]">
+                            {score}
+                          </span>
+                        ) : (
+                          <span className="text-[var(--brand-gray-admin)]">—</span>
+                        )}
+                      </Link>
                     </td>
                     <td className="hidden px-6 py-3.5 text-right text-xs text-[var(--brand-gray-admin)] lg:table-cell">
-                      {row.submitted_at
-                        ? dateFmt.format(new Date(row.submitted_at))
-                        : "—"}
+                      <Link
+                        href={`/admin/applications/${row.id}`}
+                        className="block"
+                        tabIndex={-1}
+                        aria-hidden="true"
+                      >
+                        {row.submitted_at
+                          ? dateFmt.format(new Date(row.submitted_at))
+                          : "—"}
+                      </Link>
                     </td>
                   </tr>
                 );
@@ -172,9 +200,9 @@ function FilterChip({
   return (
     <Link
       href={href}
-      aria-current={active ? "true" : undefined}
+      aria-current={active ? "page" : undefined}
       className={[
-        "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+        "rounded-full min-h-[2.25rem] flex items-center px-3 py-1.5 text-xs font-medium transition-colors",
         active
           ? "bg-[var(--brand-navy)] text-[var(--brand-cream-admin)]"
           : "border border-[var(--border)] bg-white text-[var(--brand-gray-admin)] hover:border-[var(--brand-navy)]/30 hover:text-[var(--brand-navy)]",

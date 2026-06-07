@@ -185,7 +185,7 @@ export default async function CandidateProfilePage({
       <div>
         <Link
           href="/admin/applications"
-          className="text-xs font-medium text-[var(--brand-gray-admin)] hover:text-[var(--brand-navy)]"
+          className="text-xs font-medium text-[var(--brand-gray-admin)] transition-colors hover:text-[var(--brand-navy)]"
         >
           ← Applications
         </Link>
@@ -193,7 +193,7 @@ export default async function CandidateProfilePage({
           {applicant.full_name || "Unnamed candidate"}
         </h1>
         <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
-          {applicant.email}
+          {applicant.email || "No email recorded"}
           {applicant.submitted_at
             ? ` · submitted ${dateFmt.format(new Date(applicant.submitted_at))}`
             : " · draft"}

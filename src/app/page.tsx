@@ -5,6 +5,10 @@ import { buildMetadata } from "@/lib/seo";
 // All Play CSS modules are loaded once in the root layout. This page only
 // needs to render the homepage composition.
 
+// Revalidate every hour — the homepage is pure static marketing copy.
+// Next.js ISR will serve cached HTML and regenerate in the background.
+export const revalidate = 3600;
+
 export const metadata: Metadata = buildMetadata({
   title: "Accqui — Renting in Britain is broken. We're fixing it.",
   description:

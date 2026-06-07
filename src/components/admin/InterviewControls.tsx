@@ -57,7 +57,12 @@ export function ApproveButton({
         onClick={approve}
         disabled={pending || done}
         aria-label={`Approve ${candidateName} for interview`}
-        className="inline-flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--brand-navy)] px-4 py-2 text-sm font-medium text-[var(--brand-cream-admin)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+        className={[
+          "inline-flex cursor-pointer items-center gap-2 rounded-[var(--radius-md)] px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45",
+          done
+            ? "bg-[#1E6B40] text-white"
+            : "bg-[var(--brand-navy)] text-[var(--brand-cream-admin)] hover:bg-[var(--brand-navy-2)]",
+        ].join(" ")}
       >
         {pending ? "Inviting…" : done ? "Invited ✓" : "Approve for interview"}
       </button>
@@ -183,7 +188,7 @@ export function InterviewRecordControls({
           type="button"
           onClick={saveDetails}
           disabled={pending}
-          className="rounded-[var(--radius-md)] border border-[var(--brand-gold)]/60 bg-[var(--brand-gold)]/10 px-4 py-2 text-sm font-medium text-[var(--brand-navy)] transition-colors hover:bg-[var(--brand-gold)]/20 disabled:cursor-not-allowed disabled:opacity-60"
+          className="cursor-pointer rounded-[var(--radius-md)] border border-[var(--brand-gold)]/60 bg-[var(--brand-gold)]/10 px-4 py-2 text-sm font-medium text-[var(--brand-navy)] transition-colors hover:bg-[var(--brand-gold)]/20 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {pending ? "Saving…" : "Save details"}
         </button>
@@ -230,7 +235,7 @@ export function InterviewRecordControls({
           type="button"
           onClick={saveOutcome}
           disabled={pending}
-          className="rounded-[var(--radius-md)] bg-[var(--brand-navy)] px-4 py-2 text-sm font-medium text-[var(--brand-cream-admin)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+          className="cursor-pointer rounded-[var(--radius-md)] bg-[var(--brand-navy)] px-4 py-2 text-sm font-medium text-[var(--brand-cream-admin)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
         >
           {pending ? "Saving…" : "Save outcome"}
         </button>

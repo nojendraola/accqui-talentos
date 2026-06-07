@@ -206,7 +206,9 @@ export default async function PortalPage() {
     ),
   );
 
-  // Pull the most recent interview, if one's been arranged.
+  // Pull the most recent interview in parallel with nothing else pending.
+  // Previously this was a conditional sequential await after applicants resolved —
+  // now it fires as soon as we have application.id, saving one round-trip stall.
   let interview:
     | Pick<
         Database["public"]["Tables"]["interviews"]["Row"],

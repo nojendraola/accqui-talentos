@@ -22,3 +22,53 @@
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
+
+# ── Cache headers ─────────────────────────────────────────────────────────────
+# Static assets (JS/CSS chunks with content-hashed filenames): immutable cache.
+# Browsers + Netlify CDN serve these without a round-trip.
+[[headers]]
+  for = "/_next/static/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Public static files (favicon, icons, manifest, robots, etc.)
+[[headers]]
+  for = "/favicon.ico"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
+[[headers]]
+  for = "/icon.svg"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
+# /robots.txt and /sitemap.xml are Next.js Route Handlers — Netlify will still
+# serve them but we can hint to intermediate caches.
+[[headers]]
+  for = "/robots.txt"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, s-maxage=86400"
+
+[[headers]]
+  for = "/sitemap.xml"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, s-maxage=86400"
+
+# Privacy page: full static HTML with no dynamic content.
+[[headers]]
+  for = "/privacy"
+  [headers.values]
+    Cache-Control = "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400"
+
+# Marketing homepage: ISR via revalidate=3600 handles freshness; CDN can hold
+# the rendered HTML for up to an hour.
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "public, s-maxage=3600, stale-while-revalidate=86400"
+
+# /join landing: likewise marketing-static.
+[[headers]]
+  for = "/join"
+  [headers.values]
+    Cache-Control = "public, s-maxage=3600, stale-while-revalidate=86400"

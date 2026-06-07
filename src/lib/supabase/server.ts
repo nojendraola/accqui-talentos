@@ -3,14 +3,19 @@
 // For privileged operations that need to bypass RLS, use `supabaseAdmin()` instead.
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import type { Database } from "./types";
 
 /**
- * Build the SSR Supabase client. Throws a clear message when either env var
- * is missing, rather than letting the SDK crash opaquely later. Matches the
- * guard pattern already used by `supabaseAdmin()`.
+ * Build the SSR Supabase client, memoised with React.cache so multiple calls
+ * within the same server-render pass reuse the same instance (avoiding
+ * redundant `await cookies()` + `createServerClient` overhead). Each request
+ * still gets a fresh client — React.cache is per-render, not global.
+ *
+ * Throws a clear message when either env var is missing, rather than letting
+ * the SDK crash opaquely later.
  */
-export async function supabaseServer() {
+export const supabaseServer = cache(async () => {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url) throw new Error("NEXT_PUBLIC_SUPABASE_URL is not set");
@@ -34,4 +39,4 @@ export async function supabaseServer() {
       },
     },
   });
-}
+});

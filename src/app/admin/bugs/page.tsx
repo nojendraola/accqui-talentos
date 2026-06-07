@@ -91,9 +91,9 @@ function FilterChip({
   return (
     <Link
       href={href}
-      aria-current={active ? "true" : undefined}
+      aria-current={active ? "page" : undefined}
       className={[
-        "rounded-full px-3 py-1.5 text-xs font-medium transition-colors",
+        "rounded-full min-h-[2.25rem] flex items-center px-3 py-1.5 text-xs font-medium transition-colors",
         active
           ? "bg-[var(--brand-navy)] text-[var(--brand-cream-admin)]"
           : "border border-[var(--border)] bg-white text-[var(--brand-gray-admin)] hover:border-[var(--brand-navy)]/30 hover:text-[var(--brand-navy)]",
@@ -204,12 +204,12 @@ export default async function BugsPage({
             <Link
               key={s}
               href={statusHref(isActive ? null : s)}
-              aria-current={isActive ? "true" : undefined}
+              aria-current={isActive ? "page" : undefined}
               className={[
                 "rounded-[var(--radius-card)] border p-3 text-center transition-colors",
                 isActive
                   ? "border-[var(--brand-navy)] bg-[var(--brand-cream-admin)] shadow-sm"
-                  : "border-[var(--border)] bg-white hover:border-[var(--brand-navy)]/30",
+                  : "border-[var(--border)] bg-white hover:border-[var(--brand-navy)]/30 hover:bg-[var(--brand-cream-admin)]/40",
               ].join(" ")}
             >
               <div

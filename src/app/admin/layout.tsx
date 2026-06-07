@@ -4,6 +4,7 @@
 // to the public root. Wraps the tree in data-brand="admin" so the Navy/Gold
 // tokens from globals.css apply.
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { AdminNav } from "@/components/admin/AdminNav";
@@ -74,7 +75,7 @@ export default async function AdminLayout({
             <form action="/auth/signout" method="post">
               <button
                 type="submit"
-                className="w-full rounded-[var(--radius-md)] border border-white/15 px-3 py-2 text-left text-sm text-white/80 transition-colors hover:border-[var(--brand-gold)]/50 hover:text-white"
+                className="w-full cursor-pointer rounded-[var(--radius-md)] border border-white/15 px-3 py-2 text-left text-sm text-white/80 transition-colors hover:border-[var(--brand-gold)]/50 hover:bg-white/5 hover:text-white"
               >
                 Sign out
               </button>
@@ -83,8 +84,41 @@ export default async function AdminLayout({
         </div>
       </aside>
 
+      {/* Mobile top bar — visible only below md breakpoint */}
+      <div className="fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-3 border-b border-[var(--brand-navy)]/10 bg-[var(--brand-navy)] px-4 py-3 md:hidden">
+        <div className="flex items-center gap-2">
+          <span
+            aria-hidden
+            className="inline-block h-5 w-5 rounded-[6px] bg-[var(--brand-gold)]"
+          />
+          <span className="text-sm font-semibold text-white">
+            Accqui Admin
+          </span>
+        </div>
+        <nav className="flex items-center gap-1" aria-label="Admin mobile">
+          <Link
+            href="/admin"
+            className="rounded-[var(--radius-md)] px-2.5 py-1.5 text-xs text-white/70 hover:bg-white/10 hover:text-white"
+          >
+            Home
+          </Link>
+          <Link
+            href="/admin/applications"
+            className="rounded-[var(--radius-md)] px-2.5 py-1.5 text-xs text-white/70 hover:bg-white/10 hover:text-white"
+          >
+            Apps
+          </Link>
+          <Link
+            href="/admin/interviews"
+            className="rounded-[var(--radius-md)] px-2.5 py-1.5 text-xs text-white/70 hover:bg-white/10 hover:text-white"
+          >
+            Interviews
+          </Link>
+        </nav>
+      </div>
+
       {/* Content area */}
-      <div className="flex-1 md:pl-64">
+      <div className="flex-1 pt-[52px] md:pl-64 md:pt-0">
         <header className="flex items-center justify-end gap-3 px-5 pt-6 md:px-10">
           <NotificationBell tone="admin" />
         </header>

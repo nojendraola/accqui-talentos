@@ -85,6 +85,14 @@ export default function RootLayout({
       className={`${inter.variable} ${dmSerif.variable} h-full antialiased`}
       data-brand="mission"
     >
+      <head>
+        {/* Preconnect to Supabase: cuts ~50-200ms off the first auth/DB
+            request by establishing the TCP + TLS handshake before JS runs.
+            Only the client-facing Supabase host is relevant here (Resend +
+            Cal.com are server-only and won't benefit). */}
+        <link rel="preconnect" href="https://kslhjgbvivxtgbeikpsr.supabase.co" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://kslhjgbvivxtgbeikpsr.supabase.co" />
+      </head>
       <body className="min-h-full flex flex-col">
         {/* No-JS fallback: Framer Motion sets initial={{opacity:0}} inline on
             every reveal — without JS those styles never animate back, leaving
