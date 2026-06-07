@@ -184,8 +184,15 @@
 .dsgn-play .play-join__role--coral .play-join__role-dot { background: var(--coral); }
 .dsgn-play .play-join__role--lime  .play-join__role-dot { background: var(--lime); }
 
-/* --- Mobile ------------------------------------------------------------- */
-@media (max-width: 800px) {
+/* --- Responsive ---------------------------------------------------------
+   Phase 4 audit fix: previous single breakpoint at 800px misaligned with
+   the rest of the design system (640/768 tablet/phone). Now uses the
+   cascading 768 → 640 system: role grid steps 3 → 2 → 1, paths grid
+   steps 2 → 1 at the phone breakpoint. */
+@media (max-width: 768px) {
+  .dsgn-play .play-join__role-grid  { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) {
   .dsgn-play .play-join__paths-grid { grid-template-columns: 1fr; }
   .dsgn-play .play-join__role-grid  { grid-template-columns: 1fr; }
 }

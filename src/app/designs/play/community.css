@@ -343,8 +343,28 @@
     min-width: 48px;
     min-height: 64px;
   }
+  /* Phase 4 audit fix: long chip labels were stacking into multi-row
+     filters at ≤640px. Below 480px we switch to a horizontally
+     scrollable chip track (common iOS pattern, prevents multi-row
+     overflow when there are many filters). */
   .dsgn-play .play-thread__filters {
     flex-wrap: wrap;
     overflow-x: visible;
+  }
+}
+@media (max-width: 480px) {
+  .dsgn-play .play-thread__filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    /* Hide scrollbar visually but keep it functional (still scrollable). */
+    scrollbar-width: none;
+    padding-bottom: 4px; /* room for the scrollbar gutter on platforms that show it */
+  }
+  .dsgn-play .play-thread__filters::-webkit-scrollbar {
+    display: none;
+  }
+  .dsgn-play .play-thread__filters > * {
+    flex-shrink: 0;
   }
 }

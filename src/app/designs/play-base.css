@@ -241,13 +241,19 @@
   margin: 4px 0 0;
 }
 
-/* CookieBanner — floating bottom-left card, calm and dismissable */
+/* CookieBanner — floating bottom-left card, calm and dismissable.
+   Phase 4 audit fix: fixed max-width:380px could overflow a 360px viewport
+   on small phones (Pixel/iPhone SE). max-width now caps at viewport-minus-
+   gutters, and `right` mirrors `left` so the banner can centre on tiny
+   screens rather than getting clipped on the right edge. */
 .dsgn-play .play-cookies {
   position: fixed;
   left: clamp(12px, 3vw, 24px);
+  right: clamp(12px, 3vw, 24px);
   bottom: clamp(12px, 3vw, 24px);
   z-index: 9000;
   max-width: 380px;
+  margin-right: auto;
   background: var(--card);
   color: var(--ink);
   border: 1px solid var(--line);

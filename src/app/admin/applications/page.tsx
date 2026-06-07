@@ -94,7 +94,11 @@ export default async function ApplicationsPage({
             No applications match this filter yet.
           </p>
         ) : (
-          <table className="w-full border-collapse text-sm">
+          /* Phase 4 audit fix: wrap the table in overflow-x-auto so it
+             scrolls horizontally on narrow admin mobile widths instead of
+             being clipped by the parent's overflow-hidden. */
+          <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm min-w-[640px]">
             <thead>
               <tr className="border-b border-[var(--border)] text-left text-xs uppercase tracking-[0.08em] text-[var(--brand-gray-admin)]">
                 <th className="px-6 py-3 font-medium">Candidate</th>
@@ -182,6 +186,7 @@ export default async function ApplicationsPage({
               })}
             </tbody>
           </table>
+          </div>
         )}
       </section>
     </div>

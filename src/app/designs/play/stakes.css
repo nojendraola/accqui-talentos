@@ -283,7 +283,20 @@
 
 /* ── Responsive ──────────────────────────────────────────── */
 
-@media (max-width: 900px) {
+/* Phase 4 audit fix: added a 2-column intermediate breakpoint for the
+   641-899px tablet-portrait range. Was skipping straight from 3-col to
+   1-col with a 260px no-mans-land in between. */
+@media (max-width: 900px) and (min-width: 641px) {
+  .dsgn-play .play-stakes .stakes-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  /* Third stat spans both columns so it stays visually balanced. */
+  .dsgn-play .play-stakes .stakes-stat:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
   .dsgn-play .play-stakes .stakes-stats {
     grid-template-columns: 1fr;
     gap: 16px;
@@ -311,7 +324,7 @@
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 480px) {
   .dsgn-play .play-stakes .stakes-stat {
     flex-direction: column;
     align-items: flex-start;

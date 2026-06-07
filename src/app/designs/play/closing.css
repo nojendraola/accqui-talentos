@@ -202,7 +202,9 @@
 
 .dsgn-play .play-closing .cm-founder__layout {
   display: grid;
-  grid-template-columns: 320px 1fr;
+  /* Phase 4 audit fix: was fixed 320px which overflowed between 768-1024px.
+     Now scales with viewport so the portrait stays proportionate. */
+  grid-template-columns: min(320px, 38%) 1fr;
   gap: clamp(48px, 8vw, 96px);
   align-items: center;
   margin-top: 36px;

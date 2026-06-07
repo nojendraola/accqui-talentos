@@ -288,8 +288,9 @@
   text-align: center;
 }
 
-/* Mobile */
-@media (max-width: 720px) {
+/* Mobile — Phase 4 audit fix: was max-width:720px, misaligned with the
+   system-wide tablet breakpoint of 768px. */
+@media (max-width: 768px) {
   .dsgn-play .play-portal__grid { grid-template-columns: 1fr; }
   .dsgn-play .play-portal__brand-sub { display: none; }
 }
