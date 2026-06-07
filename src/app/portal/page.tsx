@@ -11,6 +11,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
 import { SignInForm } from "@/components/portal/SignInForm";
 import { NotificationBell } from "@/components/NotificationBell";
+import { HashSessionHandler } from "@/components/portal/HashSessionHandler";
 import { buildMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildMetadata({
@@ -132,6 +133,11 @@ export default async function PortalPage() {
   if (!user) {
     return (
       <div className="dsgn-play">
+        {/* If a Supabase token landed in the URL hash (implicit-flow fallback),
+            this client component recovers the session into cookies + refreshes.
+            Mounted in BOTH signed-out and signed-in branches so it catches any
+            arrival regardless of which render path SSR chose. */}
+        <HashSessionHandler />
         <a href="#main" className="play-skip">Skip to content</a>
         <main id="main" className="play-portal">
           <div className="play-portal__container">
@@ -224,6 +230,9 @@ export default async function PortalPage() {
 
   return (
     <div className="dsgn-play">
+      {/* Recover any session that arrived in the URL hash (Supabase implicit-
+          flow fallback when redirect_to wasn't allowlisted). Self-heals + reloads. */}
+      <HashSessionHandler />
       <a href="#main" className="play-skip">Skip to content</a>
       <main id="main" className="play-portal">
         <div className="play-portal__container">
