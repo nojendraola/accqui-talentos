@@ -11,7 +11,8 @@
 
 import { useState } from "react";
 import type { StepProps } from "./types";
-import { Field, StepShell, YesNoField, TextAreaField } from "./fields";
+import { Field, StepShell, YesNoField } from "./fields";
+import { VoiceAnswerInput } from "./VoiceAnswerInput";
 import { MediaCapture } from "./MediaCapture";
 
 const CONSENTS: { key: string; prompt: string }[] = [
@@ -77,10 +78,13 @@ export function Step6Community(props: StepProps) {
         label="Anything else you'd like us to know?"
         helper="Optional. A sentence, a story, a question — whatever you'd like to add."
       >
-        <TextAreaField
+        <VoiceAnswerInput
           value={answers["intro_note"] ?? ""}
           onChange={(v) => setAnswer("intro_note", v)}
           placeholder="Totally optional…"
+          applicantId={applicantId}
+          questionKey="intro_note"
+          step={6}
         />
       </Field>
 

@@ -9,6 +9,7 @@ import { Step3Built } from "./Step3Built";
 import { Step4Renting } from "./Step4Renting";
 import { Step5MoveIn } from "./Step5MoveIn";
 import { Step6Community } from "./Step6Community";
+import { VoiceConsentProvider } from "./VoiceConsentContext";
 import { TOTAL_STEPS } from "./steps";
 import { useApplicationAnswers } from "@/hooks/useApplicationAnswers";
 import { submitApplication } from "@/app/join/apply/actions";
@@ -154,7 +155,7 @@ export function ApplicationWizard() {
   });
 
   return (
-    <>
+    <VoiceConsentProvider>
       <StepProgress
         currentStep={step}
         onJump={(target) => target < step && setStep(target)}
@@ -209,6 +210,6 @@ export function ApplicationWizard() {
 
       {/* Total steps reference for any external display */}
       <span className="sr-only">{TOTAL_STEPS} steps</span>
-    </>
+    </VoiceConsentProvider>
   );
 }

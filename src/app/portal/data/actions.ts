@@ -69,7 +69,13 @@ export async function exportMyData(): Promise<
 
     // 2. Fetch related rows only if we have applicant IDs to avoid the
     //    PostgREST error that arises from an empty `.in()` filter.
-    const [answersResult, researchResult, uploadsResult] = await Promise.all([
+    const [
+      answersResult,
+      researchResult,
+      uploadsResult,
+      audioResult,
+      feedbackResult,
+    ] = await Promise.all([
       applicantIds.length
         ? admin.from("candidate_answers").select("*").in("applicant_id", applicantIds)
         : Promise.resolve({ data: [] as Database["public"]["Tables"]["candidate_answers"]["Row"][] }),
@@ -86,6 +92,48 @@ export async function exportMyData(): Promise<
             .from("uploads")
             .select("id, kind, bucket, filename, mime_type, size_bytes, created_at, applicant_id")
             .eq("user_id", user.id),
+      // Audio submissions — metadata only (no audio bytes). Guard empty .in()
+      // the same way as the other queries above.
+      applicantIds.length
+        ? admin
+            .from("candidate_audio_submissions")
+            .select(
+              "id, applicant_id, question_id, provider, duration_seconds, transcript, consent_given, audio_storage_consent_given, created_at, deleted_at",
+            )
+            .in("applicant_id", applicantIds)
+        : Promise.resolve({
+            data: [] as Database["public"]["Tables"]["candidate_audio_submissions"]["Row"][],
+          }),
+      // Interview feedback — candidate-safe fields only; only include reports
+      // that have been sent (feedback_status = 'sent') so the candidate never
+      // sees a draft or an internally-blocked piece of feedback.
+      applicantIds.length
+        ? admin
+            .from("candidate_feedback_reports")
+            .select(
+              "id, interview_id, role_applied_for, thank_you_message, what_went_well, strengths, improvement_areas, role_specific_feedback, communication_feedback, suggested_next_steps, recommended_learning_areas, future_fit_note, encouragement, sent_at",
+            )
+            .in("applicant_id", applicantIds)
+            .eq("feedback_status", "sent")
+        : Promise.resolve({
+            data: [] as Pick<
+              Database["public"]["Tables"]["candidate_feedback_reports"]["Row"],
+              | "id"
+              | "interview_id"
+              | "role_applied_for"
+              | "thank_you_message"
+              | "what_went_well"
+              | "strengths"
+              | "improvement_areas"
+              | "role_specific_feedback"
+              | "communication_feedback"
+              | "suggested_next_steps"
+              | "recommended_learning_areas"
+              | "future_fit_note"
+              | "encouragement"
+              | "sent_at"
+            >[],
+          }),
     ]);
 
     const payload = {
@@ -98,6 +146,12 @@ export async function exportMyData(): Promise<
       // File bytes are NOT included — only metadata. To obtain a copy of a
       // file, please write to hello@accqui.com with the filename listed here.
       uploads_metadata: uploadsResult.data ?? [],
+      // Audio submission metadata — transcripts included but audio bytes are
+      // not stored server-side unless audio_storage_consent_given is true.
+      audio_submissions: audioResult.data ?? [],
+      // Feedback reports — only those that have been approved and sent.
+      // Internal notes, AI scores, and admin-only fields are excluded.
+      interview_feedback: feedbackResult.data ?? [],
     };
 
     const jsonString = JSON.stringify(payload, null, 2);

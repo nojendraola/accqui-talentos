@@ -12,11 +12,11 @@ import {
   Field,
   StepShell,
   TextInput,
-  TextAreaField,
   YesNoField,
   SingleSelectField,
   MultiSelectField,
 } from "./fields";
+import { VoiceAnswerInput } from "./VoiceAnswerInput";
 import {
   VIEWING_EXPERIENCE,
   MOVE_IN_EVIDENCE,
@@ -52,7 +52,15 @@ export function Step5MoveIn(props: StepProps) {
     let control: React.ReactNode;
     switch (question.type) {
       case "textarea":
-        control = <TextAreaField value={value} onChange={set} />;
+        control = (
+          <VoiceAnswerInput
+            value={value}
+            onChange={set}
+            applicantId={props.applicantId}
+            questionKey={question.key}
+            step={5}
+          />
+        );
         break;
       case "text":
         control = <TextInput value={value} onChange={set} />;

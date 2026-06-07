@@ -77,6 +77,54 @@ export default function PrivacyPage() {
           </p>
         </Section>
 
+        <Section title="Voice answers">
+          <p>
+            Some browsers let you speak your application answers rather than
+            type them. If you use this feature, your audio is sent to your
+            browser&apos;s built-in speech service (provided by your browser
+            or operating system) to convert it to text — we do not send the
+            audio to our servers, and we don&apos;t store it unless you
+            separately tell us you&apos;re happy for us to.
+          </p>
+          <p>
+            The final text you save is what we hold, not the audio. You can
+            always edit the transcript before saving, or just type instead —
+            voice is entirely optional.
+          </p>
+        </Section>
+
+        <Section title="Interview recordings and transcripts">
+          <p>
+            We only record or transcribe your interview if you give explicit
+            permission on your booking page. If you do consent:
+          </p>
+          <ul className="list-disc pl-6 space-y-2">
+            <li>
+              <strong>Recording</strong> — a copy of the call is stored
+              securely so the team can revisit it while making a decision.
+            </li>
+            <li>
+              <strong>Transcript</strong> — we may convert the recording to
+              text. The transcript is used internally to help the team review
+              your interview fairly, with consistent notes for every candidate.
+            </li>
+            <li>
+              <strong>Feedback</strong> — if you&apos;re not selected and
+              you&apos;ve also consented to feedback processing, we may use
+              your transcript and interviewer notes to write you a thoughtful,
+              personalised piece of feedback. A super-admin reviews and approves
+              this before it is ever sent to you.
+            </li>
+          </ul>
+          <p>
+            You can change any of these preferences at any time by emailing{" "}
+            <a href="mailto:hello@accqui.com" className="underline">
+              hello@accqui.com
+            </a>
+            .
+          </p>
+        </Section>
+
         <Section title="Who we share it with">
           <p>
             We do not sell your data. We share it only with the third-party
@@ -88,6 +136,10 @@ export default function PrivacyPage() {
             <li>Resend (transactional email)</li>
             <li>Cal.com (interview scheduling)</li>
             <li>Anthropic (AI review — only application content, not contact details)</li>
+            <li>
+              Notion (interview meeting notes and, where you have consented,
+              interview transcripts — used internally by the hiring team only)
+            </li>
           </ul>
         </Section>
 

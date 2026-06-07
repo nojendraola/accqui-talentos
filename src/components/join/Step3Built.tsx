@@ -7,7 +7,8 @@
 
 import { useState } from "react";
 import type { StepProps } from "./types";
-import { StepShell, Field, TextAreaField } from "./fields";
+import { StepShell, Field } from "./fields";
+import { VoiceAnswerInput } from "./VoiceAnswerInput";
 import { UploadField } from "./UploadField";
 
 export function Step3Built(props: StepProps) {
@@ -44,10 +45,13 @@ export function Step3Built(props: StepProps) {
         error={errors.built_what}
         required
       >
-        <TextAreaField
+        <VoiceAnswerInput
           value={answers.built_what ?? ""}
           onChange={(v) => update("built_what", v)}
           rows={6}
+          applicantId={props.applicantId}
+          questionKey="built_what"
+          step={3}
         />
       </Field>
 
@@ -55,18 +59,24 @@ export function Step3Built(props: StepProps) {
         label="Links to it? Drop them here."
         helper="GitHub, Behance, a live URL, a Google Doc — whatever shows it best."
       >
-        <TextAreaField
+        <VoiceAnswerInput
           value={answers.built_links ?? ""}
           onChange={(v) => update("built_links", v)}
           rows={3}
+          applicantId={props.applicantId}
+          questionKey="built_links"
+          step={3}
         />
       </Field>
 
       <Field label="Clubs, societies, side projects, communities you've been part of?">
-        <TextAreaField
+        <VoiceAnswerInput
           value={answers.built_involvement ?? ""}
           onChange={(v) => update("built_involvement", v)}
           rows={4}
+          applicantId={props.applicantId}
+          questionKey="built_involvement"
+          step={3}
         />
       </Field>
 

@@ -14,6 +14,7 @@ import type { Metadata } from "next";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getBookingUrl } from "@/lib/cal/client";
 import { ROLE_LABELS } from "@/lib/constants/roles";
+import { InterviewConsentForm } from "@/components/book/InterviewConsentForm";
 
 export const metadata: Metadata = {
   title: "Book your conversation",
@@ -52,6 +53,9 @@ export default async function BookInterviewPage({
         scheduled_at: string | null;
         meeting_url: string | null;
         applicant_id: string;
+        interview_recording_consent: boolean;
+        interview_transcript_consent: boolean;
+        feedback_processing_consent: boolean;
       }
     | null = null;
   let applicant: { full_name: string; role_interests: string[] } | null = null;
@@ -60,7 +64,9 @@ export default async function BookInterviewPage({
     const db = supabaseAdmin();
     const { data: iv } = await db
       .from("interviews")
-      .select("scheduled_at, meeting_url, applicant_id")
+      .select(
+        "scheduled_at, meeting_url, applicant_id, interview_recording_consent, interview_transcript_consent, feedback_processing_consent",
+      )
       .eq("id", interviewId)
       .maybeSingle();
     if (iv) {
@@ -199,6 +205,15 @@ export default async function BookInterviewPage({
         If none of the times work, just reply to our email and we&apos;ll find
         something that does.
       </p>
+
+      {/* Consent panel — mounted after the booking CTA so it doesn't distract
+          from the primary action, but is clearly visible on the same page. */}
+      <InterviewConsentForm
+        interviewId={interviewId}
+        initialRecording={interview.interview_recording_consent}
+        initialTranscript={interview.interview_transcript_consent}
+        initialFeedbackProcessing={interview.feedback_processing_consent}
+      />
 
       <Signature />
     </Surface>

@@ -187,3 +187,132 @@ export async function sendInterviewInvite(
     throw new Error(`Resend failed: ${error.message ?? String(error)}`);
   }
 }
+
+export interface FeedbackEmailSections {
+  strengths: string[];
+  improvementAreas: string[];
+  suggestedNextSteps: string[];
+  /** Absolute URL to the candidate's portal feedback page. */
+  portalUrl: string;
+}
+
+/** Minimal HTML escaping for user/AI-authored strings embedded in an email. */
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/**
+ * Send admin-APPROVED interview feedback to a candidate who was not selected.
+ * Only ever called from the super-admin "send" route, AFTER the safety check
+ * has passed and a human has approved the content. Env-gated no-op like the
+ * other senders. Template follows the product spec (warm, constructive, honest).
+ */
+export async function sendCandidateInterviewFeedback(
+  to: string,
+  fullName: string,
+  roleAppliedFor: string,
+  sections: FeedbackEmailSections,
+): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    console.warn(
+      "[email] RESEND_API_KEY not set — skipping candidate-feedback email (no-op in dev).",
+    );
+    return;
+  }
+
+  const from = process.env.RESEND_FROM_EMAIL || "hello@accqui.com";
+  const firstName = (fullName || "").trim().split(/\s+/)[0] || "there";
+  const role = roleAppliedFor?.trim() || "the role";
+
+  const subject = "Thank you for interviewing with Accqui";
+
+  const bullets = (items: string[]): string =>
+    items.length > 0
+      ? items.map((i) => `• ${i}`).join("\n")
+      : "• (no specific points were noted)";
+
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    `Thank you again for taking the time to interview with Accqui for ${role}.`,
+    "",
+    "After careful review, we won't be moving forward on this occasion.",
+    "",
+    "We really appreciate the time and effort you put into the process, so we wanted to share some feedback that may be useful for you.",
+    "",
+    "What stood out:",
+    bullets(sections.strengths),
+    "",
+    "Areas to keep building:",
+    bullets(sections.improvementAreas),
+    "",
+    "Suggested next steps:",
+    bullets(sections.suggestedNextSteps),
+    "",
+    `You can also view your feedback inside your Accqui candidate portal: ${sections.portalUrl}`,
+    "",
+    "We'd be happy to keep you in mind for future opportunities where there may be a stronger fit.",
+    "",
+    "Thank you again,",
+    "The Accqui team",
+  ].join("\n");
+
+  const htmlList = (items: string[]): string =>
+    items.length > 0
+      ? `<ul style="margin:0 0 18px;padding-left:20px;">${items
+          .map(
+            (i) =>
+              `<li style="margin:0 0 6px;font-size:16px;line-height:1.6;color:${INK};">${escapeHtml(
+                i,
+              )}</li>`,
+          )
+          .join("")}</ul>`
+      : `<p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${INK};">(no specific points were noted)</p>`;
+
+  const html = `
+  <div style="margin:0;padding:0;background:${PAPER};">
+    <div style="max-width:560px;margin:0 auto;padding:40px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${INK};">
+      <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:${RUST};">
+        Accqui · TalentOS
+      </p>
+      <h1 style="margin:0 0 24px;font-size:28px;line-height:1.15;font-weight:700;color:${INK};">
+        Thank you for interviewing with us.
+      </h1>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">Hi ${firstName},</p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">
+        Thank you again for taking the time to interview with Accqui for ${escapeHtml(role)}.
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">
+        After careful review, we won't be moving forward on this occasion. We really appreciate the time and effort you put in, so we wanted to share some feedback that may be useful for you.
+      </p>
+      <p style="margin:0 0 8px;font-size:13px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${RUST};">What stood out</p>
+      ${htmlList(sections.strengths)}
+      <p style="margin:0 0 8px;font-size:13px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${RUST};">Areas to keep building</p>
+      ${htmlList(sections.improvementAreas)}
+      <p style="margin:0 0 8px;font-size:13px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${RUST};">Suggested next steps</p>
+      ${htmlList(sections.suggestedNextSteps)}
+      <p style="margin:0 0 28px;">
+        <a href="${sections.portalUrl}" style="display:inline-block;background:${INK};color:${PAPER};text-decoration:none;font-size:16px;font-weight:600;padding:14px 28px;">
+          View your feedback &rarr;
+        </a>
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">
+        We'd be happy to keep you in mind for future opportunities where there may be a stronger fit.
+      </p>
+      <p style="margin:0;font-size:16px;line-height:1.6;color:${RUST};font-weight:600;">
+        &mdash; The Accqui team
+      </p>
+    </div>
+  </div>`;
+
+  const resend = new Resend(apiKey);
+  const { error } = await resend.emails.send({ from, to, subject, text, html });
+  if (error) {
+    throw new Error(`Resend failed: ${error.message ?? String(error)}`);
+  }
+}

@@ -169,27 +169,85 @@ export type Database = {
         Row: {
           answer: string | null
           applicant_id: string
+          audio_file_id: string | null
+          audio_storage_consent_given: boolean
+          audio_storage_consent_at: string | null
           created_at: string
+          edited_after_transcription: boolean
           id: string
+          input_method: string
           metadata: Json | null
+          original_transcript: string | null
           question_key: string
           step: number
+          transcript_confidence: number | null
           updated_at: string
+          voice_consent_given: boolean
+          voice_consent_at: string | null
+          voice_provider: string | null
         }
         Insert: {
           answer?: string | null
           applicant_id: string
+          audio_file_id?: string | null
+          audio_storage_consent_given?: boolean
+          audio_storage_consent_at?: string | null
           created_at?: string
+          edited_after_transcription?: boolean
           id?: string
+          input_method?: string
           metadata?: Json | null
+          original_transcript?: string | null
           question_key: string
           step: number
+          transcript_confidence?: number | null
           updated_at?: string
+          voice_consent_given?: boolean
+          voice_consent_at?: string | null
+          voice_provider?: string | null
         }
         Update: Partial<Database["public"]["Tables"]["candidate_answers"]["Insert"]>
         Relationships: [
           {
             foreignKeyName: "candidate_answers_applicant_id_fkey"
+            columns: ["applicant_id"]
+            isOneToOne: false
+            referencedRelation: "applicants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      candidate_audio_submissions: {
+        Row: {
+          applicant_id: string
+          audio_storage_consent_given: boolean
+          consent_given: boolean
+          created_at: string
+          deleted_at: string | null
+          duration_seconds: number | null
+          id: string
+          provider: string | null
+          question_id: string
+          storage_path: string | null
+          transcript: string | null
+        }
+        Insert: {
+          applicant_id: string
+          audio_storage_consent_given?: boolean
+          consent_given?: boolean
+          created_at?: string
+          deleted_at?: string | null
+          duration_seconds?: number | null
+          id?: string
+          provider?: string | null
+          question_id: string
+          storage_path?: string | null
+          transcript?: string | null
+        }
+        Update: Partial<Database["public"]["Tables"]["candidate_audio_submissions"]["Insert"]>
+        Relationships: [
+          {
+            foreignKeyName: "candidate_audio_submissions_applicant_id_fkey"
             columns: ["applicant_id"]
             isOneToOne: false
             referencedRelation: "applicants"
@@ -325,39 +383,219 @@ export type Database = {
       }
       interviews: {
         Row: {
+          ai_interview_score: number | null
+          ai_recommended_next_step: string | null
+          ai_risk_flags: Json | null
+          ai_strengths: Json | null
+          ai_suggested_follow_up_questions: Json | null
+          ai_summary: string | null
+          ai_weaknesses: Json | null
           applicant_id: string
           approved_at: string | null
           approved_by: string | null
           cal_booking_id: string | null
+          consent_timestamp: string | null
           created_at: string
           duration_minutes: number | null
+          feedback_generated: boolean
+          feedback_processing_consent: boolean
+          feedback_report_id: string | null
+          feedback_sent: boolean
           id: string
+          interview_recording_consent: boolean
+          interview_transcript_consent: boolean
+          interviewer_notes: string | null
           meeting_url: string | null
           notes: string | null
+          notion_source_url: string | null
           outcome: Database["public"]["Enums"]["interview_outcome"]
+          reviewed_at: string | null
+          reviewed_by: string | null
           scheduled_at: string | null
           scorecard: Json | null
+          transcript_file_id: string | null
+          transcript_source: string | null
+          transcript_text: string | null
           updated_at: string
         }
         Insert: {
+          ai_interview_score?: number | null
+          ai_recommended_next_step?: string | null
+          ai_risk_flags?: Json | null
+          ai_strengths?: Json | null
+          ai_suggested_follow_up_questions?: Json | null
+          ai_summary?: string | null
+          ai_weaknesses?: Json | null
           applicant_id: string
           approved_at?: string | null
           approved_by?: string | null
           cal_booking_id?: string | null
+          consent_timestamp?: string | null
           created_at?: string
           duration_minutes?: number | null
+          feedback_generated?: boolean
+          feedback_processing_consent?: boolean
+          feedback_report_id?: string | null
+          feedback_sent?: boolean
           id?: string
+          interview_recording_consent?: boolean
+          interview_transcript_consent?: boolean
+          interviewer_notes?: string | null
           meeting_url?: string | null
           notes?: string | null
+          notion_source_url?: string | null
           outcome?: Database["public"]["Enums"]["interview_outcome"]
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           scheduled_at?: string | null
           scorecard?: Json | null
+          transcript_file_id?: string | null
+          transcript_source?: string | null
+          transcript_text?: string | null
           updated_at?: string
         }
         Update: Partial<Database["public"]["Tables"]["interviews"]["Insert"]>
         Relationships: [
           {
             foreignKeyName: "interviews_applicant_id_fkey"
+            columns: ["applicant_id"]
+            isOneToOne: false
+            referencedRelation: "applicants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      interview_scorecards: {
+        Row: {
+          applicant_id: string
+          communication_score: number | null
+          created_at: string
+          created_by: string | null
+          id: string
+          interview_id: string
+          mission_fit_score: number | null
+          notes: string | null
+          overall_score: number | null
+          ownership_score: number | null
+          problem_solving_score: number | null
+          recommendation: string | null
+          reliability_score: number | null
+          role_fit_score: number | null
+          updated_at: string
+        }
+        Insert: {
+          applicant_id: string
+          communication_score?: number | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          interview_id: string
+          mission_fit_score?: number | null
+          notes?: string | null
+          overall_score?: number | null
+          ownership_score?: number | null
+          problem_solving_score?: number | null
+          recommendation?: string | null
+          reliability_score?: number | null
+          role_fit_score?: number | null
+          updated_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["interview_scorecards"]["Insert"]>
+        Relationships: [
+          {
+            foreignKeyName: "interview_scorecards_interview_id_fkey"
+            columns: ["interview_id"]
+            isOneToOne: false
+            referencedRelation: "interviews"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "interview_scorecards_applicant_id_fkey"
+            columns: ["applicant_id"]
+            isOneToOne: false
+            referencedRelation: "applicants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      candidate_feedback_reports: {
+        Row: {
+          applicant_id: string
+          approved_at: string | null
+          approved_by: string | null
+          communication_feedback: string | null
+          created_at: string
+          edited_at: string | null
+          edited_by: string | null
+          email_version: string | null
+          encouragement: string | null
+          feedback_status: string
+          feedback_summary: string | null
+          flagged_phrases: Json | null
+          future_fit_note: string | null
+          generated_at: string | null
+          generated_by_ai: boolean
+          id: string
+          improvement_areas: Json | null
+          interview_id: string
+          recommended_learning_areas: Json | null
+          recommended_resources: Json | null
+          role_applied_for: string | null
+          role_specific_feedback: string | null
+          safety_issues: Json | null
+          safety_status: string
+          sent_at: string | null
+          sent_by: string | null
+          strengths: Json | null
+          suggested_next_steps: Json | null
+          thank_you_message: string | null
+          updated_at: string
+          what_went_well: Json | null
+        }
+        Insert: {
+          applicant_id: string
+          approved_at?: string | null
+          approved_by?: string | null
+          communication_feedback?: string | null
+          created_at?: string
+          edited_at?: string | null
+          edited_by?: string | null
+          email_version?: string | null
+          encouragement?: string | null
+          feedback_status?: string
+          feedback_summary?: string | null
+          flagged_phrases?: Json | null
+          future_fit_note?: string | null
+          generated_at?: string | null
+          generated_by_ai?: boolean
+          id?: string
+          improvement_areas?: Json | null
+          interview_id: string
+          recommended_learning_areas?: Json | null
+          recommended_resources?: Json | null
+          role_applied_for?: string | null
+          role_specific_feedback?: string | null
+          safety_issues?: Json | null
+          safety_status?: string
+          sent_at?: string | null
+          sent_by?: string | null
+          strengths?: Json | null
+          suggested_next_steps?: Json | null
+          thank_you_message?: string | null
+          updated_at?: string
+          what_went_well?: Json | null
+        }
+        Update: Partial<Database["public"]["Tables"]["candidate_feedback_reports"]["Insert"]>
+        Relationships: [
+          {
+            foreignKeyName: "candidate_feedback_reports_interview_id_fkey"
+            columns: ["interview_id"]
+            isOneToOne: false
+            referencedRelation: "interviews"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "candidate_feedback_reports_applicant_id_fkey"
             columns: ["applicant_id"]
             isOneToOne: false
             referencedRelation: "applicants"

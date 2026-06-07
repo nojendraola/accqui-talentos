@@ -7,7 +7,8 @@
 
 import { useState } from "react";
 import type { StepProps } from "./types";
-import { StepShell, Field, TextAreaField, YesNoField } from "./fields";
+import { StepShell, Field, YesNoField } from "./fields";
+import { VoiceAnswerInput } from "./VoiceAnswerInput";
 
 export function Step2AboutYou(props: StepProps) {
   const { answers, setAnswer } = props;
@@ -50,10 +51,13 @@ export function Step2AboutYou(props: StepProps) {
         error={errors.about_leadership}
         required
       >
-        <TextAreaField
+        <VoiceAnswerInput
           value={answers.about_leadership ?? ""}
           onChange={(v) => update("about_leadership", v)}
           rows={5}
+          applicantId={props.applicantId}
+          questionKey="about_leadership"
+          step={2}
         />
       </Field>
 
@@ -63,10 +67,13 @@ export function Step2AboutYou(props: StepProps) {
         error={errors.about_motivation}
         required
       >
-        <TextAreaField
+        <VoiceAnswerInput
           value={answers.about_motivation ?? ""}
           onChange={(v) => update("about_motivation", v)}
           rows={5}
+          applicantId={props.applicantId}
+          questionKey="about_motivation"
+          step={2}
         />
       </Field>
 
@@ -75,18 +82,24 @@ export function Step2AboutYou(props: StepProps) {
         error={errors.about_proud}
         required
       >
-        <TextAreaField
+        <VoiceAnswerInput
           value={answers.about_proud ?? ""}
           onChange={(v) => update("about_proud", v)}
           rows={5}
+          applicantId={props.applicantId}
+          questionKey="about_proud"
+          step={2}
         />
       </Field>
 
       <Field label="Describe a hard problem you solved, and how you cracked it.">
-        <TextAreaField
+        <VoiceAnswerInput
           value={answers.about_hard_problem ?? ""}
           onChange={(v) => update("about_hard_problem", v)}
           rows={5}
+          applicantId={props.applicantId}
+          questionKey="about_hard_problem"
+          step={2}
         />
       </Field>
 
@@ -100,10 +113,13 @@ export function Step2AboutYou(props: StepProps) {
       {/* Conditional follow-up — only shown when they've said yes. */}
       {startedAtStartup && (
         <Field label="Tell us about it.">
-          <TextAreaField
+          <VoiceAnswerInput
             value={answers.about_startup_detail ?? ""}
             onChange={(v) => update("about_startup_detail", v)}
             rows={5}
+            applicantId={props.applicantId}
+            questionKey="about_startup_detail"
+            step={2}
           />
         </Field>
       )}

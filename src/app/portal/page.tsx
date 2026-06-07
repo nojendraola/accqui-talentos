@@ -388,6 +388,41 @@ export default async function PortalPage() {
         </div>
       )}
 
+      {/* Feedback link — only shown when the applicant has a row, so there's
+          context for why this link might be relevant. Shown regardless of
+          whether feedback exists yet; the feedback page handles the empty state. */}
+      {application && (
+        <div className="mt-8">
+          <Link
+            href="/portal/feedback"
+            className="flex items-center justify-between gap-4 px-8 py-6 border-2 transition-colors group hover:bg-[var(--brand-ink)]"
+            style={{ borderColor: "var(--brand-ink)", background: "var(--brand-paper)" }}
+          >
+            <div>
+              <div
+                className="text-[11px] font-bold uppercase tracking-[0.22em] mb-1 group-hover:text-[var(--brand-ochre)]"
+                style={{ color: "var(--brand-rust)" }}
+              >
+                Interview feedback
+              </div>
+              <div
+                className="text-lg group-hover:text-[var(--brand-cream)]"
+                style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
+              >
+                View your interview feedback
+              </div>
+            </div>
+            <span
+              aria-hidden
+              className="text-xl font-light group-hover:text-[var(--brand-cream)]"
+              style={{ color: "var(--brand-ink)" }}
+            >
+              →
+            </span>
+          </Link>
+        </div>
+      )}
+
       <p className="mt-12 text-sm leading-relaxed" style={{ color: "var(--brand-gray)" }}>
         We&apos;ll email you whenever something changes — there&apos;s nothing you need
         to check here. Questions? Write to us at{" "}

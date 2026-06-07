@@ -11,11 +11,11 @@ import {
   Field,
   StepShell,
   TextInput,
-  TextAreaField,
   YesNoField,
   SingleSelectField,
   MultiSelectField,
 } from "./fields";
+import { VoiceAnswerInput } from "./VoiceAnswerInput";
 import { RENTING_EXPERIENCE, type Question } from "@/lib/constants/research-questions";
 
 export function Step4Renting(props: StepProps) {
@@ -37,7 +37,15 @@ export function Step4Renting(props: StepProps) {
     let control: React.ReactNode;
     switch (question.type) {
       case "textarea":
-        control = <TextAreaField value={value} onChange={set} />;
+        control = (
+          <VoiceAnswerInput
+            value={value}
+            onChange={set}
+            applicantId={props.applicantId}
+            questionKey={question.key}
+            step={4}
+          />
+        );
         break;
       case "text":
         control = <TextInput value={value} onChange={set} />;

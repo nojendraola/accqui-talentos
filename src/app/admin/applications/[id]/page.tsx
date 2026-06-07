@@ -17,6 +17,7 @@ import {
   humaniseQuestionKey,
   type ApplicationStatus,
 } from "@/lib/admin/status";
+import { InterviewWorkspace } from "@/components/admin/interview/InterviewWorkspace";
 
 export const metadata: Metadata = { title: "Candidate" };
 
@@ -70,9 +71,12 @@ export default async function CandidateProfilePage({
         .eq("applicant_id", id)
         .order("created_at", { ascending: true }),
       supabase.from("candidate_scores").select("*").eq("applicant_id", id).maybeSingle(),
+      // Select all interview columns needed for the workspace.
+      // New columns were added in migration 0003_voice_interview_feedback.
+      // The select string must be a string literal so Supabase can infer the type.
       supabase
         .from("interviews")
-        .select("scheduled_at, duration_minutes, meeting_url, outcome, notes")
+        .select("id, scheduled_at, duration_minutes, meeting_url, outcome, notes, transcript_text, transcript_source, transcript_file_id, notion_source_url, ai_summary, ai_strengths, ai_weaknesses, ai_risk_flags, ai_recommended_next_step, ai_suggested_follow_up_questions, ai_interview_score, interviewer_notes, reviewed_by, reviewed_at, interview_recording_consent, interview_transcript_consent, feedback_processing_consent, consent_timestamp, feedback_generated, feedback_sent, feedback_report_id, approved_at, approved_by, cal_booking_id, scorecard, updated_at, created_at, applicant_id")
         .eq("applicant_id", id)
         .order("created_at", { ascending: false })
         .maybeSingle(),
@@ -91,6 +95,51 @@ export default async function CandidateProfilePage({
   const uploads = uploadsRes.data ?? [];
   const score = scoreRes.data;
   const interview = interviewRes.data;
+
+  // Identify the current viewer's role so we can gate super-admin actions
+  // (approve + send feedback) in the UI. This runs in the same server render so
+  // no round-trip is added — the supabase client is already initialised above.
+  const {
+    data: { user: currentUser },
+  } = await supabase.auth.getUser();
+  const profileRes = currentUser?.id
+    ? await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", currentUser.id)
+        .maybeSingle()
+    : { data: null };
+  const isSuperAdmin = profileRes.data?.role === "super_admin";
+
+  // If there is an interview row, load the latest scorecard AND the latest
+  // candidate_feedback_reports row for it. Both are sequential (depend on
+  // interview.id) but are single indexed lookups.
+  const [scorecardRes, feedbackReportRes] = interview?.id
+    ? await Promise.all([
+        supabase
+          .from("interview_scorecards")
+          .select("*")
+          .eq("interview_id", interview.id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from("candidate_feedback_reports")
+          .select("*")
+          .eq("interview_id", interview.id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ])
+    : [{ data: null }, { data: null }];
+
+  const scorecard = scorecardRes.data ?? null;
+  const feedbackReport = feedbackReportRes.data ?? null;
+
+  // Feedback eligibility: candidate's application status must be "rejected".
+  // Consent: interview.feedback_processing_consent must be explicitly true.
+  const feedbackEligible = applicant.status === "rejected";
+  const feedbackConsent = interview?.feedback_processing_consent === true;
 
   // Latest founder note (after = { note }).
   const noteAfter = noteRes.data?.after as { note?: string } | null;
@@ -354,6 +403,7 @@ export default async function CandidateProfilePage({
           {/* Interview */}
           {interview && (
             <Card title="Interview">
+              {/* Existing read-only details — preserved */}
               <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
                 <Detail
                   label="Scheduled"
@@ -397,6 +447,18 @@ export default async function CandidateProfilePage({
                   {interview.notes}
                 </p>
               )}
+
+              {/* Interview workspace — transcript, AI summary, scorecard, decision */}
+              <InterviewWorkspace
+                interviewId={interview.id}
+                applicantId={id}
+                interview={interview}
+                scorecard={scorecard}
+                feedbackReport={feedbackReport}
+                isSuperAdmin={isSuperAdmin}
+                feedbackEligible={feedbackEligible}
+                feedbackConsent={feedbackConsent}
+              />
             </Card>
           )}
         </div>

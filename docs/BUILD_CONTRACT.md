@@ -156,3 +156,134 @@ admin role before using `supabaseAdmin()`.
 When done, briefly list every file you created/edited and any integration notes
 the orchestrator needs (e.g. "ApplicationWizard must import Step2AboutYou and
 render it for step===2").
+
+---
+
+# ADDENDUM — Voice + Interview Intelligence + Candidate Feedback (this wave)
+
+This wave adds: voice‑to‑text on application answers, interview transcripts +
+AI summaries + scorecards, an admin‑approved candidate‑feedback engine with a
+safety gate, a portal feedback view, a Notion transcript import, and an
+interview‑intelligence dashboard. The points below SUPERSEDE the older notes
+where they conflict.
+
+## Schema is NOW migrated (supersedes "no new tables")
+
+`supabase/migrations/0003_voice_interview_feedback.sql` is written and
+`src/lib/supabase/types.ts` is **already hand‑synced** to match. You MAY use the
+new tables/columns below. **Do NOT write further migrations or edit types.ts.**
+If you need a column that doesn't exist, STOP and tell the orchestrator.
+
+- `candidate_answers` new cols: `input_method` ('typed'|'voice'|'mixed', default
+  'typed'), `transcript_confidence`, `voice_provider`, `audio_file_id`,
+  `edited_after_transcription`, `original_transcript`, `voice_consent_given`,
+  `voice_consent_at`, `audio_storage_consent_given`, `audio_storage_consent_at`.
+  `answer` stays the canonical saved text.
+- `interviews` new cols: `transcript_text`, `transcript_source`
+  ('manual_paste'|'file_upload'|'notion'|'meeting_integration'),
+  `transcript_file_id`, `notion_source_url`, `ai_summary`, `ai_strengths`(jsonb),
+  `ai_weaknesses`(jsonb), `ai_risk_flags`(jsonb), `ai_recommended_next_step`,
+  `ai_suggested_follow_up_questions`(jsonb), `ai_interview_score`,
+  `interviewer_notes`, `reviewed_by`, `reviewed_at`,
+  `interview_recording_consent`, `interview_transcript_consent`,
+  `feedback_processing_consent`, `consent_timestamp`, `feedback_generated`,
+  `feedback_sent`, `feedback_report_id`.
+- New tables (see types.ts for exact shapes): `candidate_audio_submissions`,
+  `interview_scorecards`, `candidate_feedback_reports`.
+- New PRIVATE buckets: `candidate-audio`, `candidate-interview-transcripts`,
+  `candidate-interview-files`.
+
+## Roles (binary in DB → spec's 4 tiers)
+
+DB `profiles.role` is `admin` | `super_admin` (+ non‑admin roles). Map: Founder &
+Super Admin → `super_admin`; Admin & Hiring Admin → `admin`.
+
+Use the shared guard module **`@/lib/admin/guards`** (provided by orchestrator):
+```ts
+import { authorizeAdmin, authorizeSuperAdmin } from "@/lib/admin/guards";
+// In a route handler:
+const auth = await authorizeAdmin();           // admin OR super_admin
+if (!auth.ok) return Response.json({ error: auth.error }, { status: auth.status });
+const { userId, email, role } = auth.ctx;
+```
+- generate summary / edit feedback / save transcript / scorecard / decision → `authorizeAdmin`.
+- **feedback APPROVE and SEND → `authorizeSuperAdmin` ONLY.**
+
+## Shared libs (provided by the orchestrator — import, don't recreate)
+
+```ts
+// @/lib/audit
+logAudit({ action, entityType, entityId?, actorId?, actorEmail?,
+           applicantId?, interviewId?, metadata? }): Promise<void>  // best-effort
+
+// @/lib/ai/interview-summary  (INTERNAL/admin only — never shown to candidates)
+interface InterviewSummaryResult { summary; strengths[]; weaknesses[];
+  risk_flags[]; recommended_next_step; suggested_follow_up_questions[]; score /*0-100*/ }
+summariseInterview(input): Promise<{ result; model; promptTokens; completionTokens }>
+
+// @/lib/ai/candidate-feedback  (CANDIDATE-facing — safe, constructive)
+interface CandidateFeedbackResult { feedback_summary; thank_you_message;
+  what_went_well[]; strengths[]; improvement_areas[]; role_specific_feedback;
+  communication_feedback; suggested_next_steps[]; recommended_learning_areas[];
+  recommended_resources[]; future_fit_note; encouragement; email_version }
+generateCandidateFeedback(input): Promise<{ result; model; promptTokens; completionTokens }>
+
+// @/lib/ai/feedback-safety  (the guardrail — must pass before send)
+interface SafetyResult { safe: boolean; issues[]; flagged_phrases[]; suggested_rewrites[] }
+validateCandidateFeedback(text): Promise<SafetyResult>
+
+// @/lib/voice/voiceTranscriptionService  (client-safe orchestrator + providers)
+// @/lib/transcripts/transcriptImportService  (server: manual | file | notion)
+
+// @/lib/email/resend  (env-gated no-op without RESEND_API_KEY)
+sendCandidateInterviewFeedback(to, fullName, roleAppliedFor, sections): Promise<void>
+```
+
+## Zod is now installed (zod@4) — REQUIRED for new API routes
+
+Validate every new route's JSON/FormData input with zod:
+```ts
+import { z } from "zod";
+const Body = z.object({ interviewId: z.string().uuid(), transcript: z.string().min(1) });
+const parsed = Body.safeParse(await req.json());
+if (!parsed.success) return Response.json({ error: "Invalid input." }, { status: 400 });
+```
+
+## New env vars (all optional; browser‑speech needs none)
+
+`WISPR_API_KEY`, `WISPR_API_URL`, `VOICE_TRANSCRIPTION_PROVIDER` (default
+`browser`), `VOICE_MAX_DURATION_SECONDS` (300), `VOICE_AUDIO_STORAGE_ENABLED`
+(`false`), `NOTION_API_KEY` (transcript import). Read via `process.env.*` on the
+server only. NEVER expose a secret to a client component.
+
+## Audit action names to emit (spec 5.4)
+
+Voice: `voice.consent_given`, `voice.transcription_requested`,
+`voice.transcription_completed`, `voice.transcription_failed`,
+`voice.answer_saved`, `voice.audio_deleted`.
+Interview: `interview.transcript_saved`, `interview.ai_summary_generated`,
+`interview.scorecard_saved`, `interview.decision_changed`.
+Feedback: `feedback.generated`, `feedback.edited`, `feedback.safety_checked`,
+`feedback.approved`, `feedback.sent`, `feedback.blocked_by_safety`,
+`feedback.viewed_by_candidate`.
+
+## NON‑NEGOTIABLES (enforce server‑side, not just UI)
+
+1. AI is **advisory only** — it never sets a final hiring decision, never
+   auto‑accepts/rejects, and the internal summary is **never** shown to candidates.
+2. Candidate feedback is **never auto‑sent**. A super_admin must APPROVE then
+   SEND, and `safety_status` must be `'passed'` before send is allowed.
+3. Voice is **optional** — typing is always available; never block on voice.
+   Candidate can always edit the transcript before it saves.
+4. Candidates never see: internal AI summaries, scorecards, admin/interviewer
+   notes, risk flags, internal scores, or other‑candidate comparisons.
+5. Secrets stay server‑side. Provider abstractions hide API keys behind routes.
+
+## React lint: `react-hooks/set-state-in-effect` is ON and strict
+
+NEVER call a `setState` directly in a `useEffect` body. Drive state from event
+handlers; for external state use `useSyncExternalStore` (see
+`src/components/CookieBanner.tsx`); for async work use an async IIFE inside the
+effect that sets state in a callback (see `src/components/NotificationBell.tsx`).
+`VoiceAnswerInput` must follow this — recording timers go in handlers with
+cleanup, not raw effects.
