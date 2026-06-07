@@ -13,8 +13,12 @@ import { VoteButton } from "@/components/feedback/VoteButton";
 import { PublicNav } from "@/components/marketing/PublicNav";
 import { buildMetadata } from "@/lib/seo";
 
+// Phase 6 audit fix: title was "What should we build? — Accqui" which
+// combined with the root template gave "What should we build? — Accqui
+// · Accqui TalentOS" (brand appeared twice). The template handles the
+// brand suffix.
 export const metadata: Metadata = buildMetadata({
-  title: "What should we build? — Accqui",
+  title: "What should we build?",
   description:
     "Tell us what would make renting easier. Suggest a feature, vote on the ideas that matter to you, and watch what we ship. A public board for the tools tenants actually want.",
   path: "/feedback",

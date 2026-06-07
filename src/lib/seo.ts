@@ -9,11 +9,13 @@
 
 import type { Metadata } from "next";
 
-/** Resolve the site origin from env, defaulting to the production domain. */
+/** Resolve the site origin from env, defaulting to the production domain.
+ *  Phase 6 audit fix: production fallback changed to accqui.com (was
+ *  join.accqui.com which is not the canonical production host). */
 export function siteOrigin(): string {
   return (
     process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
-    "https://join.accqui.com"
+    "https://accqui.com"
   );
 }
 

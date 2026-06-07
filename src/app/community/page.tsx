@@ -8,8 +8,12 @@ import { NewDiscussionForm } from "@/components/community/NewDiscussionForm";
 import { PublicNav } from "@/components/marketing/PublicNav";
 import { buildMetadata } from "@/lib/seo";
 
+// Phase 6 audit fix: title was "Community — Accqui TalentOS" which the
+// root template appended " · Accqui TalentOS" to, producing
+// "Community — Accqui TalentOS · Accqui TalentOS" (brand twice). The
+// template adds the brand suffix; the page just needs the page name.
 export const metadata: Metadata = buildMetadata({
-  title: "Community — Accqui TalentOS",
+  title: "Community",
   description:
     "The Accqui community: announcements, member discussions, and upcoming events.",
   path: "/community",

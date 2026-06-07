@@ -9,12 +9,22 @@ import { buildMetadata } from "@/lib/seo";
 // Next.js ISR will serve cached HTML and regenerate in the background.
 export const revalidate = 3600;
 
-export const metadata: Metadata = buildMetadata({
-  title: "Accqui — Renting in Britain is broken. We're fixing it.",
-  description:
-    "A movement, a method, and a tool — for the eleven million UK tenants who deserve better. Document your move-in, draft the letters that work, keep your tenancy on the record. Coming to Leeds, 2026.",
-  path: "/",
-});
+// Phase 6 audit fix: homepage title bypasses the root layout's
+// "%s · Accqui TalentOS" template so the SERP shows the raw marketing
+// headline as the page title (best for click-through). Made explicit
+// via { absolute: ... } so future maintainers don't accidentally
+// "fix" it back to the template.
+export const metadata: Metadata = {
+  ...buildMetadata({
+    title: "Accqui — Renting in Britain is broken. We're fixing it.",
+    description:
+      "A movement, a method, and a tool — for the eleven million UK tenants who deserve better. Document your move-in, draft the letters that work, keep your tenancy on the record. Coming to Leeds, 2026.",
+    path: "/",
+  }),
+  title: {
+    absolute: "Accqui — Renting in Britain is broken. We're fixing it.",
+  },
+};
 
 export default function Home() {
   return <DesignPlay />;

@@ -44,8 +44,10 @@ export const metadata: Metadata = {
   },
   description:
     "Apply, contribute, beta-test, or join the community. The internal operating system for everyone building Accqui with us.",
+  // Phase 6 audit fix: production fallback changed to accqui.com (was the
+  // legacy join.accqui.com subdomain which isn't the canonical host).
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://join.accqui.com",
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://accqui.com",
   ),
   openGraph: {
     title: "Accqui TalentOS — Join the movement",
