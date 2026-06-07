@@ -7,9 +7,9 @@
 // own rows — RLS is the real boundary, the email/user_id match is belt-and-braces.
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
-import { SignInForm } from "@/components/portal/SignInForm";
 import { NotificationBell } from "@/components/NotificationBell";
 import { HashSessionHandler } from "@/components/portal/HashSessionHandler";
 import { buildMetadata } from "@/lib/seo";
@@ -130,51 +130,12 @@ export default async function PortalPage() {
   } = await supabase.auth.getUser();
 
   // ── Signed out ─────────────────────────────────────────────────────────
+  // Centralised at /auth/signin — that page has the full magic-link +
+  // password + sign-up surface. ?next=/portal bounces them straight back
+  // here once signed in. HashSessionHandler is mounted globally in the
+  // root layout, so any stray #access_token in the URL self-heals first.
   if (!user) {
-    return (
-      <div className="dsgn-play">
-        {/* If a Supabase token landed in the URL hash (implicit-flow fallback),
-            this client component recovers the session into cookies + refreshes.
-            Mounted in BOTH signed-out and signed-in branches so it catches any
-            arrival regardless of which render path SSR chose. */}
-        <HashSessionHandler />
-        <a href="#main" className="play-skip">Skip to content</a>
-        <main id="main" className="play-portal">
-          <div className="play-portal__container">
-            <div className="play-portal__topbar">
-              <span className="play-portal__brand">
-                accqui<span className="play-portal__brand-dot">.</span>
-                <span className="play-portal__brand-sub">Your application</span>
-              </span>
-            </div>
-
-            <div className="play-portal__signin">
-              <span className="play-portal__signin-kicker">The portal</span>
-              <h1 className="play-portal__signin-h1">
-                Your application,
-                <br />
-                on the record.
-              </h1>
-              <p className="play-portal__signin-lede">
-                Enter the email you applied with. We&apos;ll send you a magic link — no
-                password. Open it and you&apos;ll see exactly where your application stands.
-              </p>
-
-              <div className="play-portal__signin-form">
-                <SignInForm />
-              </div>
-
-              <p className="play-portal__signin-status">
-                Haven&apos;t applied yet?{" "}
-                <Link href="/join/apply">
-                  Start an application →
-                </Link>
-              </p>
-            </div>
-          </div>
-        </main>
-      </div>
-    );
+    redirect("/auth/signin?next=/portal");
   }
 
   // ── Signed in: find this applicant's row(s) ────────────────────────────

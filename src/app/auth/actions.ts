@@ -1,0 +1,320 @@
+"use server";
+
+// Auth server actions for the applicant portal.
+//
+// All auth lives behind these server actions — never call supabase.auth.*
+// from the browser. This guarantees:
+//   - service-role / admin endpoints stay server-side
+//   - password handling happens on the server, never echoed to client
+//   - we route all magic-link emails through Resend (not Supabase's default
+//     SMTP — Resend is rate-limited and not spam-flagged on accqui.com)
+//
+// Security & user-enumeration:
+//   - Email validation server-side
+//   - Sign-in failures return the same friendly message whether the email
+//     exists or not (prevents account enumeration)
+//   - Password length floor 8 (Supabase project setting is 6 — we go further
+//     defensively)
+//   - Generic message on rate-limit / API errors
+
+import { redirect } from "next/navigation";
+import { supabaseServer } from "@/lib/supabase/server";
+import { sendMagicLink, sendPasswordResetLink } from "@/lib/email/resend";
+
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const PASSWORD_MIN = 8;
+const PASSWORD_MAX = 200;
+
+export interface ActionResult {
+  ok: boolean;
+  /** User-facing message (generic on failure, to avoid enumeration). */
+  message: string;
+  /** Set when we successfully signed the user in and a redirect should happen client-side. */
+  redirectTo?: string;
+}
+
+function validateEmail(raw: string | undefined): string | null {
+  const e = (raw ?? "").trim().toLowerCase();
+  if (!e || !EMAIL_RE.test(e) || e.length > 254) return null;
+  return e;
+}
+
+function validatePassword(raw: string | undefined): string | null {
+  const p = (raw ?? "").trim();
+  if (p.length < PASSWORD_MIN || p.length > PASSWORD_MAX) return null;
+  return p;
+}
+
+function safeNext(raw: string | undefined | null): string {
+  if (!raw || typeof raw !== "string") return "/portal";
+  if (!raw.startsWith("/") || raw.startsWith("//")) return "/portal";
+  return raw;
+}
+
+function getOrigin(): string {
+  return (
+    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
+    "https://accqui.com"
+  );
+}
+
+// ─── MAGIC LINK ─────────────────────────────────────────────────────────────
+// Mints a magic link via the service-role admin API + sends via Resend.
+// Routes around Supabase's default SMTP (rate-limited, spam-flagged).
+
+export async function sendMagicLinkAction(
+  rawEmail: string,
+  rawNext?: string,
+): Promise<ActionResult> {
+  const email = validateEmail(rawEmail);
+  if (!email) return { ok: false, message: "Please enter a valid email address." };
+
+  const next = safeNext(rawNext);
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceKey) {
+    return { ok: false, message: "Sign-in isn't configured. Please try again." };
+  }
+
+  const redirectTo = `${getOrigin()}/auth/callback?next=${encodeURIComponent(next)}`;
+
+  try {
+    const resp = await fetch(`${supabaseUrl}/auth/v1/admin/generate_link`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+      body: JSON.stringify({
+        type: "magiclink",
+        email,
+        redirect_to: redirectTo,
+      }),
+    });
+
+    if (!resp.ok) {
+      const txt = await resp.text();
+      console.error("[auth] magic-link generate failed:", resp.status, txt.slice(0, 200));
+      // Friendly message regardless to avoid enumeration.
+      return {
+        ok: true,
+        message: "If that email is registered, a sign-in link is on its way.",
+      };
+    }
+
+    const data = (await resp.json()) as { action_link?: string };
+    const actionLink = data?.action_link;
+    if (!actionLink) {
+      return { ok: false, message: "We couldn't generate your link. Please try again." };
+    }
+
+    await sendMagicLink(email, actionLink);
+    return { ok: true, message: "Sign-in link sent. Check your inbox." };
+  } catch (err) {
+    console.error("[auth] magic-link error:", err);
+    return { ok: false, message: "Something went wrong. Please try again in a moment." };
+  }
+}
+
+// ─── PASSWORD SIGN-IN ───────────────────────────────────────────────────────
+
+export async function signInWithPasswordAction(
+  rawEmail: string,
+  rawPassword: string,
+  rawNext?: string,
+): Promise<ActionResult> {
+  const email = validateEmail(rawEmail);
+  const password = validatePassword(rawPassword);
+  if (!email || !password) {
+    return {
+      ok: false,
+      // Same message for both bad email + bad password — no field-specific leak.
+      message: "Email or password is incorrect.",
+    };
+  }
+
+  const next = safeNext(rawNext);
+  const supabase = await supabaseServer();
+
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) {
+    console.warn("[auth] sign-in failed:", error.message);
+    return { ok: false, message: "Email or password is incorrect." };
+  }
+
+  return { ok: true, message: "Signed in.", redirectTo: next };
+}
+
+// ─── SIGN UP ────────────────────────────────────────────────────────────────
+// Creates an auth user + sends Supabase's confirmation email (which now goes
+// via Resend SMTP since we wired it in the auth config). User must confirm
+// their email before they can sign in.
+
+export async function signUpAction(
+  rawEmail: string,
+  rawPassword: string,
+  rawFullName: string | undefined,
+  rawNext?: string,
+): Promise<ActionResult> {
+  const email = validateEmail(rawEmail);
+  const password = validatePassword(rawPassword);
+  if (!email) return { ok: false, message: "Please enter a valid email address." };
+  if (!password) {
+    return {
+      ok: false,
+      message: `Pick a password between ${PASSWORD_MIN} and ${PASSWORD_MAX} characters.`,
+    };
+  }
+
+  const fullName = (rawFullName ?? "").trim().slice(0, 200) || null;
+  const next = safeNext(rawNext);
+  const supabase = await supabaseServer();
+
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      data: fullName ? { full_name: fullName } : undefined,
+      emailRedirectTo: `${getOrigin()}/auth/callback?next=${encodeURIComponent(next)}`,
+    },
+  });
+
+  if (error) {
+    // Supabase returns "User already registered" — we don't want to leak that.
+    if (/already.*registered/i.test(error.message)) {
+      return {
+        ok: true,
+        // Same shape as a successful signup: redirect them to sign-in
+        // (where they can recover via magic link or password reset).
+        message:
+          "If that email isn't already in use, a confirmation link is on its way.",
+      };
+    }
+    if (/password/i.test(error.message)) {
+      return { ok: false, message: error.message };
+    }
+    console.error("[auth] signup error:", error.message);
+    return { ok: false, message: "We couldn't create your account. Please try again." };
+  }
+
+  // If email confirmation is required (mailer_autoconfirm=false on the project)
+  // the user.session will be null and they need to click the email link.
+  if (!data.session) {
+    return {
+      ok: true,
+      message:
+        "Account created. Check your inbox for a confirmation link to finish signing in.",
+    };
+  }
+
+  // If autoconfirm is on, they're signed in immediately.
+  return { ok: true, message: "Account created.", redirectTo: next };
+}
+
+// ─── PASSWORD RESET (request) ───────────────────────────────────────────────
+// Mints a recovery link via admin API + sends via Resend (matches our
+// magic-link path for branding + reliability).
+
+export async function requestPasswordResetAction(
+  rawEmail: string,
+): Promise<ActionResult> {
+  const email = validateEmail(rawEmail);
+  if (!email) return { ok: false, message: "Please enter a valid email address." };
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceKey) {
+    return { ok: false, message: "Password reset isn't configured. Please try again." };
+  }
+
+  const redirectTo = `${getOrigin()}/auth/reset`;
+
+  try {
+    const resp = await fetch(`${supabaseUrl}/auth/v1/admin/generate_link`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+      body: JSON.stringify({
+        type: "recovery",
+        email,
+        redirect_to: redirectTo,
+      }),
+    });
+
+    if (!resp.ok) {
+      const txt = await resp.text();
+      console.error("[auth] recovery generate failed:", resp.status, txt.slice(0, 200));
+      // Friendly + enumeration-safe.
+      return {
+        ok: true,
+        message:
+          "If that email is registered, a password-reset link is on its way.",
+      };
+    }
+
+    const data = (await resp.json()) as { action_link?: string };
+    const link = data?.action_link;
+    if (!link) {
+      return { ok: false, message: "We couldn't generate your reset link. Please try again." };
+    }
+
+    await sendPasswordResetLink(email, link);
+    return {
+      ok: true,
+      message:
+        "If that email is registered, a password-reset link is on its way.",
+    };
+  } catch (err) {
+    console.error("[auth] recovery error:", err);
+    return { ok: false, message: "Something went wrong. Please try again." };
+  }
+}
+
+// ─── PASSWORD RESET (apply new password) ────────────────────────────────────
+// Caller must be on a recovery session (i.e. just clicked the recovery link
+// and HashSessionHandler / callback established their session).
+
+export async function updatePasswordAction(
+  rawPassword: string,
+): Promise<ActionResult> {
+  const password = validatePassword(rawPassword);
+  if (!password) {
+    return {
+      ok: false,
+      message: `Pick a password between ${PASSWORD_MIN} and ${PASSWORD_MAX} characters.`,
+    };
+  }
+
+  const supabase = await supabaseServer();
+
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return {
+      ok: false,
+      message:
+        "Your reset link has expired. Please request a new one.",
+    };
+  }
+
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    console.error("[auth] updateUser error:", error.message);
+    return { ok: false, message: "We couldn't update your password. Please try again." };
+  }
+
+  return { ok: true, message: "Password updated. You're signed in.", redirectTo: "/portal" };
+}
+
+// ─── SIGN OUT ───────────────────────────────────────────────────────────────
+// Server action variant (the /auth/signout POST route still works for forms).
+
+export async function signOutAction(): Promise<void> {
+  const supabase = await supabaseServer();
+  await supabase.auth.signOut();
+  redirect("/");
+}
