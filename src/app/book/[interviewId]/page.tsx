@@ -12,6 +12,7 @@ import { getBookingUrl } from "@/lib/cal/client";
 import { ROLE_LABELS } from "@/lib/constants/roles";
 import { InterviewConsentForm } from "@/components/book/InterviewConsentForm";
 import { buildMetadata } from "@/lib/seo";
+import { PlayMagneticLink } from "@/components/ui/play/PlayMagneticLink";
 
 export const metadata: Metadata = buildMetadata({
   title: "Book your conversation",
@@ -171,17 +172,18 @@ export default async function BookInterviewPage({
           )}
 
           {/* Booking call-to-action / fallback. We always offer it — handy if the
-              candidate needs to rebook even after a time is set. */}
+              candidate needs to rebook even after a time is set.
+              Uses PlayMagneticLink to match the homepage's interaction tier:
+              shortlisted candidates deserve the same polish that sold them. */}
           <div className="play-join__cta-row">
             {bookingUrl ? (
-              <a
+              <PlayMagneticLink
                 href={bookingUrl}
                 target="_blank"
-                rel="noreferrer noopener"
                 className="play-btn play-btn-primary"
               >
                 {alreadyBooked ? "Pick a different time →" : "Pick a time that suits you →"}
-              </a>
+              </PlayMagneticLink>
             ) : (
               // No Cal link configured yet — graceful fallback.
               <div className="play-card play-card--muted">

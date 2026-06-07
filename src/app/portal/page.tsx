@@ -310,6 +310,61 @@ export default async function PortalPage() {
                 </div>
               </div>
 
+              {/* "What happens next" — shown only when the application is
+                  submitted AND no interview is arranged yet. This is the
+                  "waiting" window where reassurance matters most; once an
+                  interview lands, the interview card supersedes it. */}
+              {!application.draft && !interview && (
+                <div
+                  className="play-card"
+                  style={{ marginBottom: "18px" }}
+                  aria-label="What happens next"
+                >
+                  <p className="play-eyebrow" style={{ marginBottom: "16px" }}>
+                    What happens next
+                  </p>
+                  <ol className="play-timeline">
+                    <li className="play-timeline__item">
+                      <span className="play-timeline__num" aria-hidden="true">1</span>
+                      <div>
+                        <h3 className="play-timeline__title">
+                          You&apos;ve sent it
+                        </h3>
+                        <p className="play-timeline__body">
+                          Your application landed safely. We&apos;ve confirmed it in your inbox too.
+                        </p>
+                        <p className="play-timeline__when">Done</p>
+                      </div>
+                    </li>
+                    <li className="play-timeline__item">
+                      <span className="play-timeline__num" aria-hidden="true">2</span>
+                      <div>
+                        <h3 className="play-timeline__title">
+                          We read it ourselves
+                        </h3>
+                        <p className="play-timeline__body">
+                          Every application is read by us — properly, not a keyword scan. It takes a little time to do yours justice.
+                        </p>
+                        <p className="play-timeline__when">Usually within a week</p>
+                      </div>
+                    </li>
+                    <li className="play-timeline__item">
+                      <span className="play-timeline__num" aria-hidden="true">3</span>
+                      <div>
+                        <h3 className="play-timeline__title">
+                          We&apos;ll come back to you
+                        </h3>
+                        <p className="play-timeline__body">
+                          Either to set up a chat, or with a thoughtful no.
+                          Either way, you&apos;ll hear from a real person.
+                        </p>
+                        <p className="play-timeline__when">By email</p>
+                      </div>
+                    </li>
+                  </ol>
+                </div>
+              )}
+
               {/* Cards grid — roles + interview */}
               <div className="play-portal__grid">
                 {/* Role(s) card */}
