@@ -66,6 +66,10 @@ export function SignUpForm() {
           <strong>{status.email}</strong>. Open it to verify your email and
           finish signing in. The link is good for one use.
         </p>
+        <p className="play-auth__success-body" style={{ fontSize: 13, color: "var(--muted)" }}>
+          Tip: once your email is confirmed you can also sign in with a magic
+          link (no password needed) from the sign-in page.
+        </p>
         <button
           type="button"
           onClick={() => setStatus({ kind: "idle" })}

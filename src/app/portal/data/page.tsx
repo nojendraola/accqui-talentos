@@ -12,6 +12,7 @@ import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { DataRights } from "@/components/portal/DataRights";
+import { PortalTopBar } from "@/components/portal/PortalTopBar";
 import { buildMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildMetadata({
@@ -93,16 +94,11 @@ export default async function DataRightsPage() {
       <main id="main" className="play-portal">
         <div className="play-portal__container">
 
-          {/* Top bar */}
-          <div className="play-portal__topbar">
-            <span className="play-portal__brand">
-              accqui<span className="play-portal__brand-dot">.</span>
-              <span className="play-portal__brand-sub">Your data</span>
-            </span>
-            <Link href="/portal" className="play-portal__btn">
-              ← Back to portal
-            </Link>
-          </div>
+          {/* Phase 2 audit fix: shared PortalTopBar replaces the inline
+              topbar so every portal sub-page has a clickable brand link AND
+              a sign-out button (previously only /portal had sign-out). */}
+          <PortalTopBar contextLabel="Your data" showBackToPortal />
+
 
           {/* Hero */}
           <div className="play-portal__hero">

@@ -21,6 +21,7 @@ import {
   FeedbackView,
   type FeedbackReportSafe,
 } from "@/components/portal/FeedbackView";
+import { PortalTopBar } from "@/components/portal/PortalTopBar";
 
 export const metadata: Metadata = buildMetadata({
   title: "Your interview feedback",
@@ -160,16 +161,9 @@ export default async function FeedbackPage() {
       <main id="main" className="play-portal">
         <div className="play-portal__container">
 
-          {/* ── Top bar ──────────────────────────────────────────────────── */}
-          <div className="play-portal__topbar">
-            <span className="play-portal__brand">
-              accqui<span className="play-portal__brand-dot">.</span>
-              <span className="play-portal__brand-sub">Your interview feedback</span>
-            </span>
-            <Link href="/portal" className="play-portal__btn">
-              ← Back to portal
-            </Link>
-          </div>
+          {/* Phase 2 audit fix: shared PortalTopBar gives every portal
+              sub-page a sign-out button + clickable brand link. */}
+          <PortalTopBar contextLabel="Your interview feedback" showBackToPortal />
 
           {/* ── Hero ─────────────────────────────────────────────────────── */}
           <div className="play-portal__hero">

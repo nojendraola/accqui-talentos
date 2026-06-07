@@ -368,6 +368,15 @@ export default async function InterviewIntelligencePage() {
 
   return (
     <div className="space-y-10">
+      {/* Back to parent (audit fix — Phase 2). Matches the pattern used on
+          /admin/applications/[id]:186-191 for visual consistency. */}
+      <Link
+        href="/admin/interviews"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--brand-gray-admin)] transition-colors hover:text-[var(--brand-navy)]"
+      >
+        <span aria-hidden>←</span> Interviews
+      </Link>
+
       {/* Page header */}
       <header>
         <p className="text-xs font-medium uppercase tracking-[0.18em] text-[var(--brand-gold)]">

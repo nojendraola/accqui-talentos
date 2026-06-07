@@ -30,6 +30,9 @@ export function SignInForm() {
   const [password, setPassword] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [, startTransition] = useTransition();
+  // Hoisted above the magic_sent branch so the Resend button can disable
+  // itself while a resend is in flight.
+  const sending = status.kind === "sending";
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -70,21 +73,45 @@ export function SignInForm() {
         <div className="play-auth__success-title">Check your inbox.</div>
         <p className="play-auth__success-body">
           We&apos;ve sent a sign-in link to <strong>{status.email}</strong>. Open
-          it on this device and you&apos;ll come straight back signed in. The
-          link is good for one use.
+          it on this device and you&apos;ll come straight back signed in.
         </p>
-        <button
-          type="button"
-          onClick={() => setStatus({ kind: "idle" })}
-          className="play-auth__textlink"
-        >
-          Use a different email
-        </button>
+        <p className="play-auth__success-body" style={{ fontSize: 13, color: "var(--muted)" }}>
+          The link is good for one use and expires in an hour.
+        </p>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 18, alignItems: "center", marginTop: 4 }}>
+          {/* Resend: re-trigger the magic-link action with the same email.
+              Goes back to "sending" while in flight, then back to "magic_sent"
+              once Resend has fired the new email. */}
+          <button
+            type="button"
+            disabled={sending}
+            onClick={() => {
+              setStatus({ kind: "sending" });
+              startTransition(async () => {
+                const r = await sendMagicLinkAction(status.email, next);
+                if (!r.ok) {
+                  setStatus({ kind: "error", message: r.message });
+                  return;
+                }
+                setStatus({ kind: "magic_sent", email: status.email });
+              });
+            }}
+            className="play-auth__textlink"
+          >
+            {sending ? "Resending…" : "Resend the link"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatus({ kind: "idle" })}
+            className="play-auth__textlink"
+            style={{ color: "var(--muted)" }}
+          >
+            Use a different email
+          </button>
+        </div>
       </div>
     );
   }
-
-  const sending = status.kind === "sending";
 
   return (
     <form onSubmit={onSubmit} noValidate>

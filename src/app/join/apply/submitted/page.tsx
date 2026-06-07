@@ -154,13 +154,39 @@ export default function SubmittedPage() {
             className="play-join__cta-row"
             style={{ justifyContent: "center", marginTop: "40px", position: "relative", zIndex: 2 }}
           >
-            <Link href="/portal" className="play-btn play-btn-primary">
+            {/* Phase 2 audit fix: route the "Track your application" CTA
+                directly to the sign-in form (with ?next=/portal preserved)
+                so users don't bounce through the /portal redirect. The
+                wording is explicit that they should use the same email they
+                applied with — addresses the sign-in vs sign-up confusion
+                surfaced in the audit. */}
+            <Link href="/auth/signin?next=/portal" className="play-btn play-btn-primary">
               Track your application →
             </Link>
             <Link href="/" className="play-btn play-btn-ghost">
               Back to home
             </Link>
           </div>
+
+          {/* Explicit sign-in vs sign-up disambiguation. Many applicants
+              don't yet have a password — magic link works straight away
+              with the email they applied with. */}
+          <p
+            style={{
+              marginTop: 18,
+              fontSize: 13.5,
+              lineHeight: 1.55,
+              color: "var(--muted)",
+              maxWidth: 420,
+              marginLeft: "auto",
+              marginRight: "auto",
+              position: "relative",
+              zIndex: 2,
+            }}
+          >
+            Use the same email you just applied with — we&apos;ll send you a
+            magic link, no password needed.
+          </p>
 
           <p
             className="play-join__standfirst"

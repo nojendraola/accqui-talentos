@@ -32,7 +32,21 @@ export default async function SignUpPage({
     <AuthShell
       kicker="New here?"
       title={<>Create your <span className="play-auth__h1-accent">accqui</span> account.</>}
-      lede="Takes about 30 seconds. We'll send you an email to confirm."
+      lede={
+        <>
+          Takes about 30 seconds. We&apos;ll send you an email to confirm.
+          {" "}
+          <strong style={{ color: "var(--ink)", fontWeight: 600 }}>
+            Already applied for a role?
+          </strong>{" "}
+          <Link
+            href={`/auth/signin${safeNext !== "/portal" ? `?next=${encodeURIComponent(safeNext)}` : ""}`}
+            className="play-auth__textlink play-auth__textlink--inline"
+          >
+            Sign in instead →
+          </Link>
+        </>
+      }
       footer={
         <span>
           Already have one?{" "}

@@ -7,6 +7,7 @@
 // minimum: the candidate's first name, the role(s) they applied for, and any
 // already-booked time / meeting link. No status, scores, or notes.
 import type { Metadata } from "next";
+import Link from "next/link";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getBookingUrl } from "@/lib/cal/client";
 import { ROLE_LABELS } from "@/lib/constants/roles";
@@ -99,6 +100,13 @@ export default async function BookInterviewPage({
               it still won&apos;t work, just reply to that email and we&apos;ll sort
               it out together.
             </p>
+            {/* Phase 2 audit fix: not-found state had no exit. Adding a
+                back-to-home link so users with a broken link aren't stranded. */}
+            <div className="play-join__cta-row" style={{ justifyContent: "center", marginTop: "32px" }}>
+              <Link href="/" className="play-btn play-btn-ghost">
+                ← Back to Accqui
+              </Link>
+            </div>
             <Signature />
           </div>
         </main>

@@ -8,6 +8,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { AdminNav } from "@/components/admin/AdminNav";
+import { AdminMobileNav } from "@/components/admin/AdminMobileNav";
 import { NotificationBell } from "@/components/NotificationBell";
 
 export const metadata: Metadata = {
@@ -47,9 +48,13 @@ export default async function AdminLayout({
       {/* Fixed sidebar */}
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col p-4 md:flex">
         <div className="flex h-full flex-col rounded-[var(--radius-card)] bg-[var(--brand-navy)] text-[var(--brand-cream-admin)] shadow-sm">
-          {/* Brand — real logo replacing the gold placeholder square. */}
+          {/* Brand — clickable home-link escape back to the public site. */}
           <div className="px-6 pt-6 pb-5">
-            <div className="flex items-center gap-2.5">
+            <Link
+              href="/"
+              aria-label="Accqui — public site"
+              className="flex items-center gap-2.5 rounded-md transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] focus-visible:outline-offset-2"
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/icon.svg"
@@ -60,7 +65,7 @@ export default async function AdminLayout({
               <span className="text-sm font-semibold tracking-tight">
                 Accqui TalentOS
               </span>
-            </div>
+            </Link>
             <p className="mt-1 text-[11px] uppercase tracking-[0.18em] text-[var(--brand-gold)]/80">
               Admin
             </p>
@@ -87,9 +92,16 @@ export default async function AdminLayout({
         </div>
       </aside>
 
-      {/* Mobile top bar — visible only below md breakpoint */}
+      {/* Mobile top bar — visible only below md breakpoint.
+          Brand on the left links back to admin home; hamburger on the right
+          opens a sheet exposing ALL 11 admin destinations (vs the previous
+          flat 3-link row that only showed Home/Apps/Interviews). */}
       <div className="fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-3 border-b border-[var(--brand-navy)]/10 bg-[var(--brand-navy)] px-4 py-3 md:hidden">
-        <div className="flex items-center gap-2">
+        <Link
+          href="/admin"
+          aria-label="Admin dashboard"
+          className="flex items-center gap-2 rounded-md transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] focus-visible:outline-offset-2"
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/icon.svg"
@@ -100,27 +112,8 @@ export default async function AdminLayout({
           <span className="text-sm font-semibold text-white">
             Accqui Admin
           </span>
-        </div>
-        <nav className="flex items-center gap-1" aria-label="Admin mobile">
-          <Link
-            href="/admin"
-            className="rounded-[var(--radius-md)] px-2.5 py-1.5 text-xs text-white/70 hover:bg-white/10 hover:text-white"
-          >
-            Home
-          </Link>
-          <Link
-            href="/admin/applications"
-            className="rounded-[var(--radius-md)] px-2.5 py-1.5 text-xs text-white/70 hover:bg-white/10 hover:text-white"
-          >
-            Apps
-          </Link>
-          <Link
-            href="/admin/interviews"
-            className="rounded-[var(--radius-md)] px-2.5 py-1.5 text-xs text-white/70 hover:bg-white/10 hover:text-white"
-          >
-            Interviews
-          </Link>
-        </nav>
+        </Link>
+        <AdminMobileNav />
       </div>
 
       {/* Content area */}
