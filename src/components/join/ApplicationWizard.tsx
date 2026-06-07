@@ -130,10 +130,19 @@ export function ApplicationWizard() {
 
   if (!bootstrapped) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="dsgn-play">
         <div
-          className="text-xs font-bold uppercase tracking-[0.22em]"
-          style={{ color: "var(--brand-gray)" }}
+          style={{
+            minHeight: "100vh",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: 12,
+            fontWeight: 700,
+            letterSpacing: "0.18em",
+            textTransform: "uppercase",
+            color: "var(--muted)",
+          }}
         >
           Loading…
         </div>
@@ -156,60 +165,74 @@ export function ApplicationWizard() {
 
   return (
     <VoiceConsentProvider>
-      <StepProgress
-        currentStep={step}
-        onJump={(target) => target < step && setStep(target)}
-      />
-
-      {step === 1 && (
-        <Step1BasicInfo
-          initial={initial}
-          onChange={saveStep1}
-          onValidSubmit={(data) => {
-            saveStep1(data).then(() => setStep(2));
-          }}
-          saving={saving}
+      <div className="dsgn-play">
+        <a href="#main" className="play-skip">Skip to content</a>
+        <StepProgress
+          currentStep={step}
+          onJump={(target) => target < step && setStep(target)}
         />
-      )}
-      {step === 2 && <Step2AboutYou {...stepProps(2)} />}
-      {step === 3 && <Step3Built {...stepProps(3)} />}
-      {step === 4 && <Step4Renting {...stepProps(4)} />}
-      {step === 5 && <Step5MoveIn {...stepProps(5)} />}
-      {step === 6 && (
-        <Step6Community
-          {...stepProps(6)}
-          // Step 6's onNext is the final submit, not an advance.
-          onNext={handleSubmit}
-        />
-      )}
 
-      {submitError && (
-        <div className="max-w-3xl mx-auto px-6 pb-12">
-          <p
-            className="text-sm font-medium border-2 px-4 py-3"
-            style={{
-              color: "var(--brand-rust)",
-              borderColor: "var(--brand-rust)",
-            }}
-            role="alert"
-          >
-            {submitError}
-          </p>
-        </div>
-      )}
-      {submitting && (
-        <div className="max-w-3xl mx-auto px-6 pb-12">
-          <p
-            className="text-xs font-bold uppercase tracking-[0.22em]"
-            style={{ color: "var(--brand-gray)" }}
-          >
-            Submitting your application…
-          </p>
-        </div>
-      )}
+        <main id="main">
+          {step === 1 && (
+            <Step1BasicInfo
+              initial={initial}
+              onChange={saveStep1}
+              onValidSubmit={(data) => {
+                saveStep1(data).then(() => setStep(2));
+              }}
+              saving={saving}
+            />
+          )}
+          {step === 2 && <Step2AboutYou {...stepProps(2)} />}
+          {step === 3 && <Step3Built {...stepProps(3)} />}
+          {step === 4 && <Step4Renting {...stepProps(4)} />}
+          {step === 5 && <Step5MoveIn {...stepProps(5)} />}
+          {step === 6 && (
+            <Step6Community
+              {...stepProps(6)}
+              // Step 6's onNext is the final submit, not an advance.
+              onNext={handleSubmit}
+            />
+          )}
 
-      {/* Total steps reference for any external display */}
-      <span className="sr-only">{TOTAL_STEPS} steps</span>
+          {submitError && (
+            <div className="play-stepshell">
+              <p
+                style={{
+                  fontSize: 14,
+                  fontWeight: 600,
+                  padding: "16px 20px",
+                  borderRadius: 14,
+                  border: "1.5px solid var(--coral)",
+                  background: "rgba(255, 77, 109, 0.06)",
+                  color: "var(--coral)",
+                }}
+                role="alert"
+              >
+                {submitError}
+              </p>
+            </div>
+          )}
+          {submitting && (
+            <div className="play-stepshell">
+              <p
+                style={{
+                  fontSize: 12,
+                  fontWeight: 700,
+                  letterSpacing: "0.18em",
+                  textTransform: "uppercase",
+                  color: "var(--muted)",
+                }}
+              >
+                Submitting your application…
+              </p>
+            </div>
+          )}
+
+          {/* Total steps reference for any external display */}
+          <span className="sr-only">{TOTAL_STEPS} steps</span>
+        </main>
+      </div>
     </VoiceConsentProvider>
   );
 }

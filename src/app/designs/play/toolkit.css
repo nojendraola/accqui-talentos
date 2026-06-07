@@ -1,0 +1,306 @@
+/* ============================================================
+   PLAY — Toolkit section
+   All rules scoped under .dsgn-play .play-toolkit
+   ============================================================ */
+
+/* ── Section header ───────────────────────────────────────── */
+
+.dsgn-play .play-toolkit {
+  /* Sits on a very faint paper-2 tint to lift it off the page */
+  background: var(--paper-2, #efece6);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.dsgn-play .play-toolkit .tk-header {
+  margin-bottom: 64px;
+}
+
+.dsgn-play .play-toolkit .tk-eyebrow {
+  /* Inherits .play-eyebrow — no overrides needed */
+}
+
+.dsgn-play .play-toolkit .tk-h2 {
+  margin-top: 12px;
+  max-width: 640px;
+  /* Inherits .play-h2 */
+}
+
+/* ── Grid ─────────────────────────────────────────────────── */
+
+.dsgn-play .play-toolkit .tk-grid {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 28px;
+}
+
+.dsgn-play .play-toolkit .tk-grid__item {
+  /* min-height so short cards look intentional */
+  min-height: 0;
+}
+
+/* ── Card outer — holds the motion.div with perspective ────── */
+
+.dsgn-play .play-toolkit .tk-card-outer {
+  /* Perspective lives on the motion.div via transformPerspective;
+     outer just needs height: 100% so cards fill the grid cell */
+  height: 100%;
+}
+
+/* ── Card ─────────────────────────────────────────────────── */
+
+.dsgn-play .play-toolkit .tk-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--card, #fff);
+  border-radius: 20px;
+  border: 2px solid var(--line);
+  overflow: hidden;
+  cursor: default;
+  position: relative;
+
+  /* Resting shadow */
+  box-shadow:
+    0 2px 8px rgba(17, 17, 17, 0.06),
+    0 8px 28px rgba(17, 17, 17, 0.07);
+
+  /* Smooth shadow/scale transition on hover (complements the spring) */
+  transition: box-shadow 0.28s ease;
+
+  will-change: transform;
+}
+
+.dsgn-play .play-toolkit .tk-card:hover {
+  box-shadow:
+    0 8px 28px rgba(17, 17, 17, 0.1),
+    0 24px 64px rgba(17, 17, 17, 0.14);
+}
+
+/* ── Colour-pop accent bar at the top ─────────────────────── */
+
+.dsgn-play .play-toolkit .tk-card__accent-bar {
+  height: 5px;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+/* ── Image wrapper ────────────────────────────────────────── */
+
+.dsgn-play .play-toolkit .tk-card__img-wrap {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.dsgn-play .play-toolkit .tk-card__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Subtle scale on hover — driven via CSS, card handles the 3D */
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dsgn-play .play-toolkit .tk-card:hover .tk-card__img {
+  transform: scale(1.06);
+}
+
+/* Gradient overlay so white stage badge is readable */
+.dsgn-play .play-toolkit .tk-card__img-gradient {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 45%,
+    rgba(17, 17, 17, 0.42) 100%
+  );
+  pointer-events: none;
+}
+
+/* ── Scenario quote overlay ───────────────────────────────── */
+/*
+   Hidden by default; slides up from the bottom on :hover.
+   Using translate + opacity so no layout reflow.
+*/
+
+.dsgn-play .play-toolkit .tk-card__scenario-overlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 20px 20px 16px;
+  z-index: 2;
+
+  /* Start position: pushed down below the fold */
+  transform: translateY(110%);
+  opacity: 0;
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s ease;
+}
+
+.dsgn-play .play-toolkit .tk-card:hover .tk-card__scenario-overlay {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.dsgn-play .play-toolkit .tk-card__scenario-text {
+  display: block;
+  font-size: 0.9rem;
+  font-style: italic;
+  font-weight: 600;
+  color: #fff;
+  line-height: 1.5;
+  /* Slight text shadow for legibility over the photo */
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+/* ── Body ─────────────────────────────────────────────────── */
+
+.dsgn-play .play-toolkit .tk-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px 24px 28px;
+  flex: 1;
+}
+
+/* ── Big playful number ───────────────────────────────────── */
+
+.dsgn-play .play-toolkit .tk-card__num {
+  font-size: 3.2rem;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  /* Color set inline from accent */
+  opacity: 0.85;
+  margin-bottom: 2px;
+  transition: opacity 0.2s ease;
+}
+
+.dsgn-play .play-toolkit .tk-card:hover .tk-card__num {
+  opacity: 1;
+}
+
+/* ── Two-line title ───────────────────────────────────────── */
+
+.dsgn-play .play-toolkit .tk-card__title {
+  font-size: clamp(1.15rem, 1.6vw, 1.45rem);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  margin: 0;
+}
+
+.dsgn-play .play-toolkit .tk-card__title-line1 {
+  /* Plain weight for line 1 — differentiated from line 2 */
+  color: var(--ink);
+}
+
+.dsgn-play .play-toolkit .tk-card__title-line2 {
+  /* Second line picks up ink colour — design can intensify if desired */
+  color: var(--ink);
+}
+
+/* ── Body copy ────────────────────────────────────────────── */
+
+.dsgn-play .play-toolkit .tk-card__desc {
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: var(--muted);
+  margin: 0;
+  flex: 1;
+}
+
+/* ── Stage badge ──────────────────────────────────────────── */
+
+.dsgn-play .play-toolkit .tk-card__stage {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 5px 13px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  /* background, color, box-shadow set inline from accent */
+  margin-top: 4px;
+  transition: transform 0.2s ease;
+}
+
+.dsgn-play .play-toolkit .tk-card:hover .tk-card__stage {
+  transform: translateY(-2px);
+}
+
+/* ── Responsive: 3 → 2 → 1 columns ──────────────────────── */
+
+@media (max-width: 1024px) {
+  .dsgn-play .play-toolkit .tk-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 24px;
+  }
+
+  .dsgn-play .play-toolkit .tk-card__num {
+    font-size: 2.6rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .dsgn-play .play-toolkit .tk-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .dsgn-play .play-toolkit .tk-header {
+    margin-bottom: 40px;
+  }
+
+  .dsgn-play .play-toolkit .tk-card__num {
+    font-size: 2.2rem;
+  }
+}
+
+/*
+  BUG A FIX: Scenario overlay on touch devices at ALL widths (not just <=640px).
+  A tablet at 768px with a coarse pointer (iPad, etc.) has no hover capability —
+  the overlay was permanently hidden for those users because the original fix only
+  targeted the narrow mobile breakpoint.
+  @media (hover: none) matches any primary pointer that cannot hover — coarse or fine.
+*/
+@media (hover: none) {
+  .dsgn-play .play-toolkit .tk-card__scenario-overlay {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* ── Reduced motion: remove tilt + slide transitions ─────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .dsgn-play .play-toolkit .tk-card {
+    will-change: auto;
+    transition: box-shadow 0.15s ease;
+  }
+
+  .dsgn-play .play-toolkit .tk-card__img {
+    transition: none;
+  }
+
+  .dsgn-play .play-toolkit .tk-card__scenario-overlay {
+    /* Always visible — no slide */
+    transform: translateY(0);
+    opacity: 1;
+    transition: none;
+  }
+
+  .dsgn-play .play-toolkit .tk-card__stage {
+    transition: none;
+  }
+}

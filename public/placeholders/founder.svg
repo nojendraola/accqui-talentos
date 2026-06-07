@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 900" width="900" height="900">
+  <defs>
+    <radialGradient id="bg" cx="45%" cy="40%" r="65%">
+      <stop offset="0%" stop-color="#E9C6A8"/>
+      <stop offset="55%" stop-color="#F7F6F3"/>
+      <stop offset="100%" stop-color="#9CB59C" stop-opacity="0.4"/>
+    </radialGradient>
+    <radialGradient id="warm" cx="30%" cy="30%" r="60%">
+      <stop offset="0%" stop-color="#E9C6A8" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </radialGradient>
+    <radialGradient id="blue" cx="75%" cy="70%" r="40%">
+      <stop offset="0%" stop-color="#2D5BFF" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </radialGradient>
+    <clipPath id="circle-crop">
+      <circle cx="450" cy="450" r="450"/>
+    </clipPath>
+  </defs>
+  <rect width="900" height="900" fill="url(#bg)"/>
+  <rect width="900" height="900" fill="url(#warm)"/>
+  <rect width="900" height="900" fill="url(#blue)"/>
+  <!-- Subtle geometric accent lines -->
+  <circle cx="450" cy="450" r="320" fill="none" stroke="#E9C6A8" stroke-width="1.5" opacity="0.3"/>
+  <circle cx="450" cy="450" r="380" fill="none" stroke="#9CB59C" stroke-width="1" opacity="0.2"/>
+  <!-- Large stylised "O" monogram -->
+  <text
+    x="450"
+    y="520"
+    font-family="Georgia, serif"
+    font-size="380"
+    font-weight="400"
+    text-anchor="middle"
+    fill="#111"
+    opacity="0.08"
+    letter-spacing="-10"
+  >O</text>
+  <!-- Foreground polished monogram -->
+  <text
+    x="450"
+    y="540"
+    font-family="Georgia, serif"
+    font-size="300"
+    font-weight="700"
+    text-anchor="middle"
+    fill="#2D5BFF"
+    opacity="0.18"
+    letter-spacing="-8"
+  >O</text>
+  <!-- Inner elegant "O" -->
+  <text
+    x="450"
+    y="520"
+    font-family="Georgia, serif"
+    font-size="340"
+    font-weight="400"
+    text-anchor="middle"
+    fill="none"
+    stroke="#2D5BFF"
+    stroke-width="3"
+    opacity="0.22"
+  >O</text>
+  <!-- Coral dot accent -->
+  <circle cx="672" cy="236" r="24" fill="#FF4D6D" opacity="0.25"/>
+  <!-- Lime accent -->
+  <rect x="100" y="720" width="80" height="8" rx="4" fill="#C6F24E" opacity="0.4"/>
+  <!-- Ink detail line at bottom -->
+  <rect x="200" y="820" width="500" height="2" rx="1" fill="#111" opacity="0.08"/>
+</svg>

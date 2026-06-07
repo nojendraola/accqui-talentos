@@ -1,0 +1,122 @@
+/* ============================================================
+   Play — shared base. Palette + chrome the personalised sections
+   inherit. Everything scoped under .dsgn-play.
+============================================================ */
+
+.dsgn-play {
+  --paper: #f7f6f3;
+  --paper-2: #efece6;
+  --ink: #111111;
+  --blue: #2d5bff;
+  --coral: #ff4d6d;
+  --lime: #c6f24e;
+  --muted: #6b675f;
+  --line: rgba(17, 17, 17, 0.12);
+  --card: #ffffff;
+  position: relative;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+.dsgn-play * { box-sizing: border-box; }
+.dsgn-play a { color: inherit; text-decoration: none; }
+
+/* shared chrome the section components reuse */
+.dsgn-play .play-eyebrow {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.18em;
+  color: var(--blue); margin-bottom: 18px;
+}
+.dsgn-play .play-eyebrow::before { content: ""; width: 26px; height: 3px; background: var(--blue); border-radius: 3px; }
+.dsgn-play .play-h2 {
+  font-size: clamp(34px, 6vw, 78px); line-height: 0.98; letter-spacing: -0.035em; font-weight: 800; margin: 0;
+}
+.dsgn-play .play-section { max-width: 1280px; margin: 0 auto; padding: clamp(72px, 11vw, 150px) clamp(20px, 5vw, 72px); }
+.dsgn-play .play-btn {
+  display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700;
+  padding: 15px 28px; border-radius: 999px; cursor: pointer; border: 2px solid var(--ink);
+  transition: transform 0.2s, background 0.2s, color 0.2s, border-color 0.2s;
+}
+.dsgn-play .play-btn-primary { background: var(--ink); color: var(--paper); }
+.dsgn-play .play-btn-primary:hover { background: var(--blue); border-color: var(--blue); }
+.dsgn-play .play-btn-ghost { background: transparent; color: var(--ink); }
+.dsgn-play .play-btn-ghost:hover { background: var(--ink); color: var(--paper); }
+.dsgn-play .play-btn--sm { padding: 10px 18px; font-size: 13px; }
+
+/* PlayCard primitive — soft rounded surfaces (status panels, fieldsets, etc.) */
+.dsgn-play .play-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: clamp(20px, 4vw, 32px);
+}
+.dsgn-play .play-card--muted  { background: var(--paper-2); }
+.dsgn-play .play-card--dashed { border-style: dashed; background: transparent; }
+
+/* PlayBadge primitive — kicker/status pills */
+.dsgn-play .play-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  line-height: 1;
+}
+.dsgn-play .play-badge__dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; }
+.dsgn-play .play-badge--blue  { background: rgba(45, 91, 255, 0.10);  color: var(--blue); }
+.dsgn-play .play-badge--coral { background: rgba(255, 77, 109, 0.10); color: var(--coral); }
+.dsgn-play .play-badge--lime  { background: rgba(198, 242, 78, 0.50); color: #5c6f1c; }
+.dsgn-play .play-badge--ink   { background: var(--ink); color: var(--paper); }
+.dsgn-play .play-badge--muted { background: var(--paper-2); color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dsgn-play *, .dsgn-play *::before, .dsgn-play *::after {
+    animation-duration: 0.01ms !important; transition-duration: 0.01ms !important;
+  }
+}
+
+/* ------------------------------------------------------------
+   A11y: global focus indicator. Only 2/15 interactive elements
+   had focus styles before — this gives every focusable thing a
+   clear ring without overriding ones already declared.
+------------------------------------------------------------ */
+.dsgn-play a:focus-visible,
+.dsgn-play button:focus-visible,
+.dsgn-play input:focus-visible,
+.dsgn-play textarea:focus-visible,
+.dsgn-play [role="button"]:focus-visible,
+.dsgn-play [tabindex="0"]:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+/* Skip-to-content — visually hidden until focused. Lets keyboard
+   users bypass the nav directly to the content. */
+.dsgn-play .play-skip {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%) translateY(-160%);
+  z-index: 10000;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 12px 22px;
+  font-weight: 700;
+  font-size: 14px;
+  border-radius: 999px;
+  text-decoration: none;
+  transition: transform 0.2s ease;
+}
+.dsgn-play .play-skip:focus,
+.dsgn-play .play-skip:focus-visible {
+  transform: translateX(-50%) translateY(0);
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}

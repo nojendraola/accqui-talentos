@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#F7F6F3"/>
+      <stop offset="55%" stop-color="#E9C6A8" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#9CB59C" stop-opacity="0.3"/>
+    </linearGradient>
+    <radialGradient id="light" cx="50%" cy="0%" r="60%">
+      <stop offset="0%" stop-color="#fff" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </radialGradient>
+    <radialGradient id="warmspot" cx="25%" cy="60%" r="45%">
+      <stop offset="0%" stop-color="#E9C6A8" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#bg)"/>
+  <rect width="1600" height="1000" fill="url(#light)"/>
+  <rect width="1600" height="1000" fill="url(#warmspot)"/>
+  <!-- Floor -->
+  <rect x="0" y="700" width="1600" height="300" fill="#E9C6A8" opacity="0.22"/>
+  <rect x="0" y="698" width="1600" height="3" fill="#111" opacity="0.06"/>
+  <!-- Floor planks -->
+  <line x1="0" y1="740" x2="1600" y2="740" stroke="#111" stroke-width="1" opacity="0.04"/>
+  <line x1="0" y1="780" x2="1600" y2="780" stroke="#111" stroke-width="1" opacity="0.04"/>
+  <line x1="0" y1="820" x2="1600" y2="820" stroke="#111" stroke-width="1" opacity="0.04"/>
+  <line x1="0" y1="860" x2="1600" y2="860" stroke="#111" stroke-width="1" opacity="0.04"/>
+  <line x1="320" y1="698" x2="320" y2="1000" stroke="#111" stroke-width="1" opacity="0.03"/>
+  <line x1="640" y1="698" x2="640" y2="1000" stroke="#111" stroke-width="1" opacity="0.03"/>
+  <line x1="960" y1="698" x2="960" y2="1000" stroke="#111" stroke-width="1" opacity="0.03"/>
+  <line x1="1280" y1="698" x2="1280" y2="1000" stroke="#111" stroke-width="1" opacity="0.03"/>
+  <!-- Walls -->
+  <rect x="0" y="0" width="1600" height="700" fill="none"/>
+  <!-- Back wall line -->
+  <rect x="80" y="280" width="1440" height="2" rx="1" fill="#111" opacity="0.06"/>
+  <!-- Left wall -->
+  <rect x="80" y="280" width="2" height="420" rx="1" fill="#111" opacity="0.06"/>
+  <!-- Right wall -->
+  <rect x="1518" y="280" width="2" height="420" rx="1" fill="#111" opacity="0.06"/>
+  <!-- Large window left -->
+  <rect x="160" y="320" width="340" height="320" rx="4" fill="#2D5BFF" opacity="0.07"/>
+  <rect x="160" y="320" width="340" height="320" rx="4" fill="none" stroke="#111" stroke-width="2" opacity="0.1"/>
+  <line x1="330" y1="320" x2="330" y2="640" stroke="#111" stroke-width="1.5" opacity="0.1"/>
+  <line x1="160" y1="480" x2="500" y2="480" stroke="#111" stroke-width="1.5" opacity="0.1"/>
+  <!-- Light beam from window -->
+  <polygon points="160,640 500,640 600,700 60,700" fill="#fff" opacity="0.08"/>
+  <!-- Sofa suggestion -->
+  <rect x="520" y="580" width="560" height="120" rx="12" fill="#9CB59C" opacity="0.35"/>
+  <rect x="520" y="560" width="560" height="28" rx="8" fill="#9CB59C" opacity="0.45"/>
+  <rect x="520" y="560" width="28" height="140" rx="8" fill="#9CB59C" opacity="0.4"/>
+  <rect x="1052" y="560" width="28" height="140" rx="8" fill="#9CB59C" opacity="0.4"/>
+  <!-- Cushions -->
+  <rect x="560" y="576" width="120" height="80" rx="8" fill="#F7F6F3" opacity="0.6"/>
+  <rect x="700" y="576" width="120" height="80" rx="8" fill="#E9C6A8" opacity="0.5"/>
+  <rect x="840" y="576" width="120" height="80" rx="8" fill="#F7F6F3" opacity="0.6"/>
+  <rect x="980" y="576" width="80" height="80" rx="8" fill="#E9C6A8" opacity="0.5"/>
+  <!-- Coffee table -->
+  <rect x="620" y="680" width="360" height="20" rx="4" fill="#E9C6A8" opacity="0.6"/>
+  <rect x="650" y="680" width="8" height="18" fill="#E9C6A8" opacity="0.8"/>
+  <rect x="960" y="680" width="8" height="18" fill="#E9C6A8" opacity="0.8"/>
+  <!-- Plant -->
+  <rect x="1180" y="540" width="60" height="160" rx="4" fill="#9CB59C" opacity="0.2"/>
+  <ellipse cx="1210" cy="540" rx="50" ry="80" fill="#9CB59C" opacity="0.3"/>
+  <!-- Right window -->
+  <rect x="1100" y="320" width="340" height="280" rx="4" fill="#2D5BFF" opacity="0.06"/>
+  <rect x="1100" y="320" width="340" height="280" rx="4" fill="none" stroke="#111" stroke-width="2" opacity="0.08"/>
+  <line x1="1270" y1="320" x2="1270" y2="600" stroke="#111" stroke-width="1.5" opacity="0.08"/>
+  <line x1="1100" y1="460" x2="1440" y2="460" stroke="#111" stroke-width="1.5" opacity="0.08"/>
+  <!-- Subtle ceiling light -->
+  <ellipse cx="800" cy="120" rx="60" ry="20" fill="#fff" opacity="0.5"/>
+  <rect x="794" y="120" width="12" height="100" fill="#E9C6A8" opacity="0.3"/>
+</svg>

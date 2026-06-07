@@ -1,0 +1,295 @@
+/* ============================================================
+   Play — portal.css
+   /portal (signed-in + signed-out) styling. Scoped under
+   .dsgn-play. The candidate's home — must feel calm, premium,
+   reassuring.
+============================================================ */
+
+.dsgn-play .play-portal {
+  position: relative;
+  min-height: 100vh;
+  padding: clamp(40px, 6vw, 72px) clamp(20px, 5vw, 56px) clamp(56px, 8vw, 96px);
+}
+.dsgn-play .play-portal__container {
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+/* --- Top bar (wordmark left, notification bell right) ------------------- */
+.dsgn-play .play-portal__topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: clamp(32px, 5vw, 48px);
+}
+.dsgn-play .play-portal__brand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-weight: 800;
+  font-size: 20px;
+  letter-spacing: -0.025em;
+  text-transform: lowercase;
+  color: var(--ink);
+}
+.dsgn-play .play-portal__brand-dot { color: var(--blue); }
+.dsgn-play .play-portal__brand-sub {
+  margin-left: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* --- Sign-in screen ----------------------------------------------------- */
+.dsgn-play .play-portal__signin {
+  max-width: 480px;
+  margin: 0 auto;
+  text-align: center;
+  padding: clamp(48px, 8vw, 80px) 0;
+}
+.dsgn-play .play-portal__signin-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(45, 91, 255, 0.10);
+  color: var(--blue);
+  margin-bottom: 24px;
+}
+.dsgn-play .play-portal__signin-h1 {
+  font-size: clamp(34px, 5vw, 52px);
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+  margin: 0 0 16px;
+  color: var(--ink);
+}
+.dsgn-play .play-portal__signin-lede {
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--muted);
+  margin: 0 0 32px;
+}
+.dsgn-play .play-portal__signin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+}
+.dsgn-play .play-portal__signin-status {
+  margin: 18px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+  min-height: 1.5em;
+}
+.dsgn-play .play-portal__signin-status--ok    { color: #1f7a3a; }
+.dsgn-play .play-portal__signin-status--error { color: var(--coral); }
+
+/* --- Status panel (signed-in candidate's home) -------------------------- */
+.dsgn-play .play-portal__hero {
+  margin-bottom: 28px;
+}
+.dsgn-play .play-portal__greeting {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--blue);
+  margin-bottom: 12px;
+}
+.dsgn-play .play-portal__h1 {
+  font-size: clamp(34px, 5vw, 52px);
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+  margin: 0;
+  color: var(--ink);
+}
+
+/* Status card — the headline reassurance card */
+.dsgn-play .play-portal__status {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: clamp(24px, 4vw, 36px);
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.dsgn-play .play-portal__status-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.dsgn-play .play-portal__status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.dsgn-play .play-portal__status-pill::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+}
+.dsgn-play .play-portal__status-pill--received   { background: rgba(45, 91, 255, 0.12);  color: var(--blue); }
+.dsgn-play .play-portal__status-pill--progress   { background: rgba(198, 242, 78, 0.45); color: #5c6f1c; }
+.dsgn-play .play-portal__status-pill--good       { background: rgba(31, 122, 58, 0.14);  color: #1f7a3a; }
+.dsgn-play .play-portal__status-pill--rest       { background: rgba(255, 77, 109, 0.10); color: var(--coral); }
+.dsgn-play .play-portal__status-headline {
+  font-size: clamp(22px, 3vw, 30px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+  margin: 0;
+  color: var(--ink);
+}
+.dsgn-play .play-portal__status-body {
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--muted);
+  margin: 0;
+}
+.dsgn-play .play-portal__status-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+.dsgn-play .play-portal__status-meta strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* Cards grid (roles applied for, interview booked, etc.) */
+.dsgn-play .play-portal__grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.dsgn-play .play-portal__card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dsgn-play .play-portal__card-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--blue);
+}
+.dsgn-play .play-portal__card-value {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  line-height: 1.3;
+}
+.dsgn-play .play-portal__card-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 0;
+}
+.dsgn-play .play-portal__card-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--paper-2);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Action buttons row */
+.dsgn-play .play-portal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+.dsgn-play .play-portal__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 22px;
+  min-height: 46px;
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 700;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  text-decoration: none;
+  transition: border-color 0.18s, background 0.18s, color 0.18s, transform 0.15s;
+}
+.dsgn-play .play-portal__btn:hover {
+  border-color: var(--ink);
+}
+.dsgn-play .play-portal__btn--primary {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.dsgn-play .play-portal__btn--primary:hover {
+  background: var(--blue);
+  border-color: var(--blue);
+}
+
+/* Footer link row */
+.dsgn-play .play-portal__foot {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.dsgn-play .play-portal__foot a:hover { color: var(--blue); }
+
+/* Empty / no application state */
+.dsgn-play .play-portal__empty {
+  background: var(--card);
+  border: 1px dashed var(--line);
+  border-radius: 24px;
+  padding: clamp(28px, 5vw, 48px);
+  text-align: center;
+}
+
+/* Mobile */
+@media (max-width: 720px) {
+  .dsgn-play .play-portal__grid { grid-template-columns: 1fr; }
+  .dsgn-play .play-portal__brand-sub { display: none; }
+}

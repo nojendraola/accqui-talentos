@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1100" width="1600" height="1100">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F0F0EE"/>
+      <stop offset="50%" stop-color="#D8D6D2"/>
+      <stop offset="100%" stop-color="#B8B6B2"/>
+    </linearGradient>
+    <radialGradient id="light" cx="35%" cy="35%" r="55%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="1100" fill="url(#bg)"/>
+  <rect width="1600" height="1100" fill="url(#light)"/>
+  <!-- Same room silhouette but desaturated -->
+  <rect x="120" y="680" width="1360" height="4" rx="2" fill="#111" opacity="0.08"/>
+  <rect x="120" y="300" width="4" height="384" rx="2" fill="#111" opacity="0.07"/>
+  <rect x="1476" y="300" width="4" height="384" rx="2" fill="#111" opacity="0.07"/>
+  <!-- Window -->
+  <rect x="600" y="340" width="400" height="280" rx="6" fill="#fff" opacity="0.3"/>
+  <line x1="800" y1="340" x2="800" y2="620" stroke="#111" stroke-width="1.5" opacity="0.1"/>
+  <line x1="600" y1="480" x2="1000" y2="480" stroke="#111" stroke-width="1.5" opacity="0.1"/>
+  <rect x="600" y="340" width="400" height="280" rx="6" fill="none" stroke="#111" stroke-width="1.5" opacity="0.08"/>
+  <!-- Sofa -->
+  <rect x="400" y="580" width="800" height="100" rx="10" fill="#C0BEBC" opacity="0.5"/>
+  <rect x="400" y="560" width="800" height="26" rx="8" fill="#C0BEBC" opacity="0.6"/>
+  <!-- Floor accent -->
+  <rect x="200" y="800" width="800" height="80" rx="6" fill="#C0BEBC" opacity="0.25"/>
+  <!-- Dark accent circles mono -->
+  <circle cx="240" cy="420" r="48" fill="#111" opacity="0.04"/>
+  <circle cx="1380" cy="520" r="64" fill="#111" opacity="0.04"/>
+</svg>

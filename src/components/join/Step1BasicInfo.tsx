@@ -76,174 +76,170 @@ export function Step1BasicInfo({
 
   return (
     <form
-      className="max-w-3xl mx-auto px-6 py-12 md:py-20 space-y-12"
+      className="play-stepshell"
       onSubmit={(e) => {
         e.preventDefault();
         if (validate()) onValidSubmit(data);
       }}
     >
-      <header>
-        <div className="flex items-center gap-3 mb-4">
-          <span className="text-xs font-bold uppercase tracking-[0.22em]" style={{ color: "var(--brand-rust)" }}>
+      <header className="play-stepshell__header">
+        <div className="play-stepshell__meta">
+          <span className="play-stepshell__step">
             Step 1 of 6
           </span>
           <SaveIndicator status={saving} />
         </div>
-        <h1
-          className="text-5xl md:text-6xl leading-[0.95] tracking-tight mb-3"
-          style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-        >
+        <h1 className="play-stepshell__title">
           Tell us who you are.
         </h1>
-        <p className="text-lg" style={{ color: "var(--brand-gray)" }}>
+        <p className="play-stepshell__subtitle">
           The basics. Two minutes. Auto-saved as you go.
         </p>
       </header>
 
-      <Field label="Full name" error={errors.full_name} required>
-        <input
-          type="text"
-          value={data.full_name}
-          onChange={(e) => update("full_name", e.target.value)}
-          autoComplete="name"
-          required
-          className="w-full px-4 py-3 text-base border-2 border-[var(--brand-ink)] bg-[var(--brand-cream)] focus:outline-none focus:border-[var(--brand-rust)]"
-        />
-      </Field>
-
-      <Field label="Email" error={errors.email} required helper="We'll send your application confirmation here.">
-        <input
-          type="email"
-          value={data.email}
-          onChange={(e) => update("email", e.target.value)}
-          autoComplete="email"
-          required
-          className="w-full px-4 py-3 text-base border-2 border-[var(--brand-ink)] bg-[var(--brand-cream)] focus:outline-none focus:border-[var(--brand-rust)]"
-        />
-      </Field>
-
-      <Field label="Phone" helper="Optional. We only text about scheduling.">
-        <input
-          type="tel"
-          value={data.phone}
-          onChange={(e) => update("phone", e.target.value)}
-          autoComplete="tel"
-          className="w-full px-4 py-3 text-base border-2 border-[var(--brand-ink)] bg-[var(--brand-cream)] focus:outline-none focus:border-[var(--brand-rust)]"
-        />
-      </Field>
-
-      <div className="grid md:grid-cols-2 gap-6">
-        <Field label="City">
+      <div className="play-stepshell__body">
+        <Field label="Full name" error={errors.full_name} required>
           <input
             type="text"
-            value={data.city}
-            onChange={(e) => update("city", e.target.value)}
-            autoComplete="address-level2"
-            placeholder="Leeds, London, Bristol…"
-            className="w-full px-4 py-3 text-base border-2 border-[var(--brand-ink)] bg-[var(--brand-cream)] focus:outline-none focus:border-[var(--brand-rust)]"
+            value={data.full_name}
+            onChange={(e) => update("full_name", e.target.value)}
+            autoComplete="name"
+            required
+            className="play-input"
           />
         </Field>
-        <Field label="University" helper="Or last place you studied. Type the full name.">
-          <input
-            type="text"
-            value={data.university}
-            onChange={(e) => update("university", e.target.value)}
-            placeholder="University of Leeds"
-            list="uni-suggest"
-            className="w-full px-4 py-3 text-base border-2 border-[var(--brand-ink)] bg-[var(--brand-cream)] focus:outline-none focus:border-[var(--brand-rust)]"
-          />
-          {/* Suggestions are non-binding — free text is the source of truth */}
-          <datalist id="uni-suggest">
-            <option value="University of Leeds" />
-            <option value="Leeds Beckett University" />
-            <option value="University of Manchester" />
-            <option value="University College London" />
-            <option value="Imperial College London" />
-            <option value="University of Cambridge" />
-            <option value="University of Oxford" />
-            <option value="University of Edinburgh" />
-            <option value="University of Bristol" />
-            <option value="University of Warwick" />
-          </datalist>
-        </Field>
-      </div>
 
-      <Field label="What role(s) interest you?" error={errors.role_interests} required>
-        <RoleSelector
-          value={data.role_interests}
-          onChange={(next) => update("role_interests", next)}
-          otherValue={data.role_other}
-          onOtherChange={(next) => update("role_other", next)}
-        />
-        {errors.role_other && (
-          <p className="mt-2 text-sm" style={{ color: "var(--brand-rust)" }}>
-            {errors.role_other}
-          </p>
-        )}
-      </Field>
-
-      <Field label="Availability" helper="Full-time? Part-time? Hours per week? Start date?">
-        <textarea
-          value={data.availability}
-          onChange={(e) => update("availability", e.target.value)}
-          rows={2}
-          placeholder="e.g. 15 hrs/week from September, full-time from January"
-          className="w-full px-4 py-3 text-base border-2 border-[var(--brand-ink)] bg-[var(--brand-cream)] focus:outline-none focus:border-[var(--brand-rust)] resize-none"
-        />
-      </Field>
-
-      <fieldset className="border-t border-[var(--brand-ink)]/20 pt-8 space-y-6">
-        <legend className="text-xs font-bold uppercase tracking-[0.22em] mb-4" style={{ color: "var(--brand-rust)" }}>
-          Links · all optional
-        </legend>
-        <Field label="LinkedIn">
+        <Field label="Email" error={errors.email} required helper="We'll send your application confirmation here.">
           <input
-            type="url"
-            value={data.linkedin_url}
-            onChange={(e) => update("linkedin_url", e.target.value)}
-            placeholder="https://linkedin.com/in/…"
-            className="w-full px-4 py-3 text-base border-2 border-[var(--brand-ink)] bg-[var(--brand-cream)] focus:outline-none focus:border-[var(--brand-rust)]"
+            type="email"
+            value={data.email}
+            onChange={(e) => update("email", e.target.value)}
+            autoComplete="email"
+            required
+            className="play-input"
           />
         </Field>
-        <Field label="Portfolio / personal site">
+
+        <Field label="Phone" helper="Optional. We only text about scheduling.">
           <input
-            type="url"
-            value={data.portfolio_url}
-            onChange={(e) => update("portfolio_url", e.target.value)}
-            placeholder="https://…"
-            className="w-full px-4 py-3 text-base border-2 border-[var(--brand-ink)] bg-[var(--brand-cream)] focus:outline-none focus:border-[var(--brand-rust)]"
+            type="tel"
+            value={data.phone}
+            onChange={(e) => update("phone", e.target.value)}
+            autoComplete="tel"
+            className="play-input"
           />
         </Field>
+
         <div className="grid md:grid-cols-2 gap-6">
-          <Field label="GitHub">
+          <Field label="City">
             <input
-              type="url"
-              value={data.github_url}
-              onChange={(e) => update("github_url", e.target.value)}
-              placeholder="https://github.com/…"
-              className="w-full px-4 py-3 text-base border-2 border-[var(--brand-ink)] bg-[var(--brand-cream)] focus:outline-none focus:border-[var(--brand-rust)]"
+              type="text"
+              value={data.city}
+              onChange={(e) => update("city", e.target.value)}
+              autoComplete="address-level2"
+              placeholder="Leeds, London, Bristol…"
+              className="play-input"
             />
           </Field>
-          <Field label="X / Twitter">
+          <Field label="University" helper="Or last place you studied. Type the full name.">
             <input
-              type="url"
-              value={data.twitter_url}
-              onChange={(e) => update("twitter_url", e.target.value)}
-              placeholder="https://x.com/…"
-              className="w-full px-4 py-3 text-base border-2 border-[var(--brand-ink)] bg-[var(--brand-cream)] focus:outline-none focus:border-[var(--brand-rust)]"
+              type="text"
+              value={data.university}
+              onChange={(e) => update("university", e.target.value)}
+              placeholder="University of Leeds"
+              list="uni-suggest"
+              className="play-input"
             />
+            {/* Suggestions are non-binding — free text is the source of truth */}
+            <datalist id="uni-suggest">
+              <option value="University of Leeds" />
+              <option value="Leeds Beckett University" />
+              <option value="University of Manchester" />
+              <option value="University College London" />
+              <option value="Imperial College London" />
+              <option value="University of Cambridge" />
+              <option value="University of Oxford" />
+              <option value="University of Edinburgh" />
+              <option value="University of Bristol" />
+              <option value="University of Warwick" />
+            </datalist>
           </Field>
         </div>
-      </fieldset>
 
-      <div className="flex items-center justify-between border-t-[3px] border-[var(--brand-ink)] pt-8">
-        <p className="text-xs font-bold uppercase tracking-[0.16em]" style={{ color: "var(--brand-gray)" }}>
+        <Field label="What role(s) interest you?" error={errors.role_interests} required>
+          <RoleSelector
+            value={data.role_interests}
+            onChange={(next) => update("role_interests", next)}
+            otherValue={data.role_other}
+            onOtherChange={(next) => update("role_other", next)}
+          />
+          {errors.role_other && (
+            <p className="play-field__error" role="alert">
+              {errors.role_other}
+            </p>
+          )}
+        </Field>
+
+        <Field label="Availability" helper="Full-time? Part-time? Hours per week? Start date?">
+          <textarea
+            value={data.availability}
+            onChange={(e) => update("availability", e.target.value)}
+            rows={2}
+            placeholder="e.g. 15 hrs/week from September, full-time from January"
+            className="play-textarea"
+          />
+        </Field>
+
+        <fieldset className="play-fieldset">
+          <legend className="play-fieldset__legend">
+            Links · all optional
+          </legend>
+          <Field label="LinkedIn">
+            <input
+              type="url"
+              value={data.linkedin_url}
+              onChange={(e) => update("linkedin_url", e.target.value)}
+              placeholder="https://linkedin.com/in/…"
+              className="play-input"
+            />
+          </Field>
+          <Field label="Portfolio / personal site">
+            <input
+              type="url"
+              value={data.portfolio_url}
+              onChange={(e) => update("portfolio_url", e.target.value)}
+              placeholder="https://…"
+              className="play-input"
+            />
+          </Field>
+          <div className="grid md:grid-cols-2 gap-6">
+            <Field label="GitHub">
+              <input
+                type="url"
+                value={data.github_url}
+                onChange={(e) => update("github_url", e.target.value)}
+                placeholder="https://github.com/…"
+                className="play-input"
+              />
+            </Field>
+            <Field label="X / Twitter">
+              <input
+                type="url"
+                value={data.twitter_url}
+                onChange={(e) => update("twitter_url", e.target.value)}
+                placeholder="https://x.com/…"
+                className="play-input"
+              />
+            </Field>
+          </div>
+        </fieldset>
+      </div>
+
+      <div className="play-stepshell__nav">
+        <p className="play-stepshell__step">
           Step 1 of 6 · Auto-saved
         </p>
-        <button
-          type="submit"
-          className="px-8 py-4 text-xs font-bold uppercase tracking-[0.16em] bg-[var(--brand-ink)] text-[var(--brand-cream)] hover:bg-[var(--brand-rust)] transition-colors"
-        >
+        <button type="submit" className="play-stepshell__next">
           Continue →
         </button>
       </div>
@@ -265,19 +261,17 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="block">
-      <span className="block text-xs font-bold uppercase tracking-[0.16em] mb-2" style={{ color: "var(--brand-ink)" }}>
+    <label className="play-field">
+      <span className="play-field__label">
         {label}
-        {required && <span className="ml-1" style={{ color: "var(--brand-rust)" }}>*</span>}
+        {required && <span className="play-field__required" aria-hidden="true">*</span>}
       </span>
       {children}
       {helper && !error && (
-        <p className="mt-2 text-sm" style={{ color: "var(--brand-gray)" }}>
-          {helper}
-        </p>
+        <p className="play-field__helper">{helper}</p>
       )}
       {error && (
-        <p className="mt-2 text-sm font-medium" style={{ color: "var(--brand-rust)" }}>
+        <p className="play-field__error" role="alert">
           {error}
         </p>
       )}
@@ -286,17 +280,16 @@ function Field({
 }
 
 function SaveIndicator({ status }: { status: "idle" | "saving" | "saved" | "error" }) {
-  const map = {
-    idle: { dot: "var(--brand-gray)", text: "Ready" },
-    saving: { dot: "var(--brand-ochre)", text: "Saving…" },
-    saved: { dot: "#2D7A3D", text: "Saved" },
-    error: { dot: "var(--brand-rust)", text: "Save failed" },
-  } as const;
-  const s = map[status];
   return (
-    <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em]" style={{ color: s.dot }}>
-      <span className="w-2 h-2 rounded-full" style={{ background: s.dot }} />
-      {s.text}
+    <span
+      className={`play-saveindicator play-saveindicator--${status}`}
+      aria-live="polite"
+    >
+      <span className="play-saveindicator__dot" aria-hidden="true" />
+      {status === "idle" && "Ready"}
+      {status === "saving" && "Saving…"}
+      {status === "saved" && "Saved"}
+      {status === "error" && "Save failed"}
     </span>
   );
 }

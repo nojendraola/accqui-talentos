@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1400" width="1000" height="1400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0%" stop-color="#F7F6F3"/>
+      <stop offset="50%" stop-color="#E9C6A8" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#9CB59C" stop-opacity="0.3"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="40%" r="50%">
+      <stop offset="0%" stop-color="#fff" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </radialGradient>
+  </defs>
+  <rect width="1000" height="1400" fill="url(#bg)"/>
+  <rect width="1000" height="1400" fill="url(#glow)"/>
+  <!-- Floor -->
+  <rect x="0" y="1100" width="1000" height="300" fill="#E9C6A8" opacity="0.22"/>
+  <rect x="0" y="1098" width="1000" height="3" fill="#111" opacity="0.07"/>
+  <!-- Wall -->
+  <rect x="80" y="200" width="840" height="900" fill="#F7F6F3" opacity="0.5"/>
+  <rect x="80" y="200" width="840" height="2" fill="#111" opacity="0.07"/>
+  <rect x="80" y="200" width="2" height="900" fill="#111" opacity="0.07"/>
+  <rect x="918" y="200" width="2" height="900" fill="#111" opacity="0.07"/>
+  <!-- Door frame -->
+  <rect x="280" y="340" width="440" height="762" rx="6" fill="#E9C6A8" opacity="0.35"/>
+  <rect x="280" y="340" width="440" height="762" rx="6" fill="none" stroke="#111" stroke-width="3" opacity="0.12"/>
+  <!-- Door panel inner -->
+  <rect x="302" y="362" width="396" height="718" rx="4" fill="#fff" opacity="0.55"/>
+  <!-- Door panels (4) -->
+  <rect x="322" y="382" width="356" height="170" rx="4" fill="none" stroke="#111" stroke-width="1.5" opacity="0.1"/>
+  <rect x="322" y="382" width="170" height="170" rx="4" fill="#E9C6A8" opacity="0.2"/>
+  <rect x="508" y="382" width="170" height="170" rx="4" fill="#E9C6A8" opacity="0.2"/>
+  <rect x="322" y="568" width="170" height="170" rx="4" fill="#E9C6A8" opacity="0.15"/>
+  <rect x="508" y="568" width="170" height="170" rx="4" fill="#E9C6A8" opacity="0.15"/>
+  <!-- Door knob -->
+  <circle cx="680" cy="760" r="16" fill="#E9C6A8" opacity="0.9"/>
+  <circle cx="680" cy="760" r="10" fill="#E9C6A8" opacity="1"/>
+  <rect x="286" y="752" width="8" height="16" rx="4" fill="#111" opacity="0.12"/>
+  <!-- Transom window above door -->
+  <rect x="280" y="300" width="440" height="44" rx="4" fill="#2D5BFF" opacity="0.08"/>
+  <rect x="280" y="300" width="440" height="44" rx="4" fill="none" stroke="#111" stroke-width="2" opacity="0.1"/>
+  <line x1="500" y1="300" x2="500" y2="344" stroke="#111" stroke-width="1.5" opacity="0.1"/>
+  <!-- Door step / threshold -->
+  <rect x="240" y="1098" width="520" height="20" rx="4" fill="#E9C6A8" opacity="0.6"/>
+  <!-- Floor mat -->
+  <rect x="310" y="1118" width="380" height="80" rx="6" fill="#9CB59C" opacity="0.3"/>
+  <!-- Wall sconces -->
+  <rect x="176" y="500" width="24" height="60" rx="8" fill="#E9C6A8" opacity="0.6"/>
+  <ellipse cx="188" cy="500" rx="24" ry="16" fill="#fff" opacity="0.5"/>
+  <rect x="800" y="500" width="24" height="60" rx="8" fill="#E9C6A8" opacity="0.6"/>
+  <ellipse cx="812" cy="500" rx="24" ry="16" fill="#fff" opacity="0.5"/>
+  <!-- Blue accent glow through door -->
+  <rect x="302" y="362" width="396" height="718" rx="4" fill="#2D5BFF" opacity="0.03"/>
+</svg>

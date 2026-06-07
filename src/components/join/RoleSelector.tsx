@@ -35,30 +35,50 @@ export function RoleSelector({
   const showOther = selected.has("other");
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-baseline justify-between gap-3 flex-wrap">
-        <div
-          className="text-xs font-bold uppercase tracking-[0.14em]"
-          style={{ color: "var(--brand-gray)" }}
+    <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
+        <span
+          style={{
+            fontSize: "11px",
+            fontWeight: 800,
+            textTransform: "uppercase",
+            letterSpacing: "0.14em",
+            color: "var(--muted)",
+          }}
         >
           Pick up to {MAX_ROLE_SELECTIONS}
-        </div>
-        <div
-          className="text-xs font-bold uppercase tracking-[0.14em]"
-          style={{ color: warn ? "var(--brand-rust)" : "var(--brand-gray)" }}
+        </span>
+        <span
+          style={{
+            fontSize: "11px",
+            fontWeight: 800,
+            textTransform: "uppercase",
+            letterSpacing: "0.14em",
+            color: warn ? "var(--coral)" : "var(--muted)",
+          }}
         >
           {warn ?? `${value.length} of ${MAX_ROLE_SELECTIONS} selected`}
-        </div>
+        </span>
       </div>
       {ROLE_CATEGORIES.map((cat) => (
-        <fieldset key={cat.id} className="space-y-2">
+        <fieldset key={cat.id} style={{ border: "none", padding: 0, margin: 0 }}>
           <legend
-            className="text-xs font-bold uppercase tracking-[0.18em] mb-3 pb-2 border-b border-[var(--brand-ink)]/20 w-full"
-            style={{ color: "var(--brand-rust)" }}
+            style={{
+              fontSize: "11px",
+              fontWeight: 800,
+              textTransform: "uppercase",
+              letterSpacing: "0.18em",
+              color: "var(--blue)",
+              marginBottom: "12px",
+              paddingBottom: "8px",
+              borderBottom: "1px solid var(--line)",
+              width: "100%",
+              display: "block",
+            }}
           >
             {cat.label}
           </legend>
-          <div className="flex flex-wrap gap-2">
+          <div className="play-chip-group">
             {cat.roles.map((role) => {
               const isSelected = selected.has(role.id);
               return (
@@ -67,12 +87,13 @@ export function RoleSelector({
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => toggle(role.id)}
-                  className={`px-4 py-2.5 text-sm font-medium border-2 transition-colors ${
-                    isSelected
-                      ? "bg-[var(--brand-ink)] text-[var(--brand-cream)] border-[var(--brand-ink)]"
-                      : "bg-transparent border-[var(--brand-ink)] text-[var(--brand-ink)] hover:bg-[var(--brand-ochre)]/40"
-                  }`}
+                  className="play-chip"
                 >
+                  {isSelected && (
+                    <span className="play-chip__tick" aria-hidden="true">
+                      ✓
+                    </span>
+                  )}
                   {role.label}
                 </button>
               );
@@ -81,16 +102,14 @@ export function RoleSelector({
         </fieldset>
       ))}
       {showOther && (
-        <label className="block">
-          <span className="text-xs font-bold uppercase tracking-[0.14em] block mb-2">
-            Please specify
-          </span>
+        <label className="play-field">
+          <span className="play-field__label">Please specify</span>
           <input
             type="text"
             value={otherValue}
             onChange={(e) => onOtherChange(e.target.value)}
             placeholder="e.g. Founding PM"
-            className="w-full px-4 py-3 text-base border-2 border-[var(--brand-ink)] bg-[var(--brand-cream)] focus:outline-none focus:border-[var(--brand-rust)]"
+            className="play-input"
           />
         </label>
       )}

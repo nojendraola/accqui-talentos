@@ -128,12 +128,7 @@ export function UploadField(props: {
 
   return (
     <div className="block">
-      <span
-        className="block text-xs font-bold uppercase tracking-[0.16em] mb-2"
-        style={{ color: "var(--brand-ink)" }}
-      >
-        {props.label}
-      </span>
+      <span className="play-field__label">{props.label}</span>
 
       {/* Labelled, visually-hidden file input for accessibility. The styled
           dropzone is the <label>, so clicking or keyboard-activating it opens
@@ -150,25 +145,24 @@ export function UploadField(props: {
 
       <label
         htmlFor={inputId}
-        className={`flex flex-col items-center justify-center gap-2 w-full px-6 py-8 text-center border-2 border-dashed cursor-pointer transition-colors ${
-          uploading
-            ? "border-[var(--brand-ochre)] bg-[var(--brand-paper-2)] cursor-wait"
-            : state.phase === "done"
-              ? "border-[var(--brand-forest)] bg-[var(--brand-cream)]"
-              : state.phase === "error"
-                ? "border-[var(--brand-rust)] bg-[var(--brand-cream)]"
-                : "border-[var(--brand-ink)] bg-[var(--brand-cream)] hover:bg-[var(--brand-ochre)]/30"
-        }`}
+        className={`play-card${state.phase === "idle" || state.phase === "error" ? " play-card--dashed" : ""} flex flex-col items-center justify-center gap-3 w-full text-center cursor-pointer transition-colors`}
+        style={{
+          padding: "28px 24px",
+          borderRadius: "22px",
+          minHeight: "140px",
+          ...(state.phase === "error" ? { borderColor: "var(--coral)" } : {}),
+          ...(uploading ? { cursor: "wait", opacity: 0.7 } : {}),
+        }}
       >
         {state.phase === "idle" && (
           <>
             <span className="text-2xl" aria-hidden="true">
               ↑
             </span>
-            <span className="text-sm font-bold uppercase tracking-[0.1em]" style={{ color: "var(--brand-ink)" }}>
+            <span className="play-btn play-btn-ghost" style={{ pointerEvents: "none" }}>
               Choose a file
             </span>
-            <span className="text-xs" style={{ color: "var(--brand-gray)" }}>
+            <span style={{ fontSize: "13.5px", color: "var(--muted)" }}>
               or drag it here
             </span>
           </>
@@ -178,10 +172,33 @@ export function UploadField(props: {
           <>
             {/* Indeterminate spinner — the storage SDK doesn't surface progress. */}
             <span
-              className="w-6 h-6 border-2 border-[var(--brand-ochre)] border-t-transparent rounded-full animate-spin"
+              className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin"
+              style={{ borderColor: "var(--blue)", borderTopColor: "transparent" }}
               aria-hidden="true"
             />
-            <span className="text-sm font-bold uppercase tracking-[0.1em]" style={{ color: "var(--brand-gray)" }}>
+            {/* Progress track */}
+            <div
+              style={{
+                width: "100%",
+                maxWidth: "240px",
+                height: "4px",
+                borderRadius: "999px",
+                background: "var(--paper-2)",
+                overflow: "hidden",
+              }}
+              aria-hidden="true"
+            >
+              <div
+                style={{
+                  height: "100%",
+                  borderRadius: "999px",
+                  background: "var(--blue)",
+                  width: "60%",
+                  animation: "play-upload-indeterminate 1.4s ease-in-out infinite",
+                }}
+              />
+            </div>
+            <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.1em" }}>
               Uploading…
             </span>
           </>
@@ -189,13 +206,13 @@ export function UploadField(props: {
 
         {state.phase === "done" && (
           <>
-            <span className="text-2xl" style={{ color: "var(--brand-forest)" }} aria-hidden="true">
+            <span className="text-2xl" style={{ color: "var(--blue)" }} aria-hidden="true">
               ✓
             </span>
-            <span className="text-sm font-bold" style={{ color: "var(--brand-ink)" }}>
+            <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--ink)" }}>
               {state.filename}
             </span>
-            <span className="text-xs font-bold uppercase tracking-[0.1em]" style={{ color: "var(--brand-gray)" }}>
+            <span style={{ fontSize: "12px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--muted)" }}>
               Uploaded · tap to replace
             </span>
           </>
@@ -203,13 +220,13 @@ export function UploadField(props: {
 
         {state.phase === "error" && (
           <>
-            <span className="text-2xl" style={{ color: "var(--brand-rust)" }} aria-hidden="true">
+            <span className="text-2xl" style={{ color: "var(--coral)" }} aria-hidden="true">
               !
             </span>
-            <span className="text-sm font-medium" style={{ color: "var(--brand-rust)" }}>
+            <span className="play-field__error" style={{ margin: 0 }}>
               {state.message}
             </span>
-            <span className="text-xs font-bold uppercase tracking-[0.1em]" style={{ color: "var(--brand-gray)" }}>
+            <span style={{ fontSize: "12px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--muted)" }}>
               Tap to try again
             </span>
           </>
@@ -217,9 +234,7 @@ export function UploadField(props: {
       </label>
 
       {props.helper && state.phase !== "error" && (
-        <p className="mt-2 text-sm" style={{ color: "var(--brand-gray)" }}>
-          {props.helper}
-        </p>
+        <p className="play-field__helper">{props.helper}</p>
       )}
     </div>
   );

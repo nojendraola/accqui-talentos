@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1000" width="1400" height="1000">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#F7F6F3"/>
+      <stop offset="50%" stop-color="#E9C6A8" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#C6F24E" stop-opacity="0.15"/>
+    </linearGradient>
+    <radialGradient id="warmspot" cx="35%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#E9C6A8" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </radialGradient>
+  </defs>
+  <rect width="1400" height="1000" fill="url(#bg)"/>
+  <rect width="1400" height="1000" fill="url(#warmspot)"/>
+  <!-- Floor -->
+  <rect x="0" y="720" width="1400" height="280" fill="#E9C6A8" opacity="0.2"/>
+  <rect x="0" y="718" width="1400" height="3" fill="#111" opacity="0.06"/>
+  <!-- Moving boxes stack -->
+  <!-- Box 1 (large, back) -->
+  <rect x="480" y="480" width="320" height="240" rx="8" fill="#E9C6A8" opacity="0.8"/>
+  <rect x="480" y="480" width="320" height="240" rx="8" fill="none" stroke="#111" stroke-width="1.5" opacity="0.15"/>
+  <!-- Box flaps -->
+  <path d="M480,480 L540,440 L740,440 L800,480" fill="#E9C6A8" opacity="0.65" stroke="#111" stroke-width="1.5" opacity="0.12"/>
+  <!-- Box tape -->
+  <rect x="480" y="580" width="320" height="8" fill="#2D5BFF" opacity="0.25"/>
+  <rect x="620" y="480" width="8" height="240" fill="#2D5BFF" opacity="0.25"/>
+  <!-- Box label -->
+  <rect x="520" y="520" width="120" height="16" rx="4" fill="#111" opacity="0.12"/>
+  <rect x="520" y="543" width="80" height="10" rx="3" fill="#111" opacity="0.08"/>
+  <!-- Box 2 (medium, left) -->
+  <rect x="220" y="560" width="240" height="160" rx="6" fill="#9CB59C" opacity="0.55"/>
+  <rect x="220" y="560" width="240" height="160" rx="6" fill="none" stroke="#111" stroke-width="1.5" opacity="0.1"/>
+  <rect x="220" y="626" width="240" height="6" fill="#FF4D6D" opacity="0.2"/>
+  <rect x="330" y="560" width="6" height="160" fill="#FF4D6D" opacity="0.2"/>
+  <path d="M220,560 L260,530 L440,530 L460,560" fill="#9CB59C" opacity="0.45" stroke="#111" stroke-width="1.5" opacity="0.1"/>
+  <!-- Box 3 (small, right) -->
+  <rect x="820" y="600" width="180" height="120" rx="6" fill="#2D5BFF" opacity="0.18"/>
+  <rect x="820" y="600" width="180" height="120" rx="6" fill="none" stroke="#111" stroke-width="1.5" opacity="0.1"/>
+  <rect x="820" y="652" width="180" height="6" fill="#2D5BFF" opacity="0.3"/>
+  <path d="M820,600 L852,572 L968,572 L1000,600" fill="#2D5BFF" opacity="0.14" stroke="#111" stroke-width="1.5" opacity="0.1"/>
+  <!-- Box 4 (small, stacked on box 2) -->
+  <rect x="260" y="440" width="160" height="120" rx="6" fill="#C6F24E" opacity="0.35"/>
+  <rect x="260" y="440" width="160" height="120" rx="6" fill="none" stroke="#111" stroke-width="1.5" opacity="0.1"/>
+  <rect x="260" y="490" width="160" height="6" fill="#9CB59C" opacity="0.35"/>
+  <path d="M260,440 L288,416 L392,416 L420,440" fill="#C6F24E" opacity="0.25" stroke="#111" stroke-width="1.5" opacity="0.08"/>
+  <!-- Plant -->
+  <ellipse cx="1120" cy="580" rx="60" ry="90" fill="#9CB59C" opacity="0.35"/>
+  <rect x="1100" y="640" width="40" height="80" rx="6" fill="#9CB59C" opacity="0.25"/>
+  <!-- Floor shadow/base -->
+  <ellipse cx="700" cy="900" rx="460" ry="32" fill="#111" opacity="0.05"/>
+</svg>

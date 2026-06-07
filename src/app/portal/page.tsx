@@ -95,18 +95,6 @@ const STATUS_LABELS: Record<
   },
 };
 
-function toneColour(tone: StatusTone): string {
-  switch (tone) {
-    case "good":
-      return "var(--brand-forest)";
-    case "rest":
-      return "var(--brand-gray)";
-    case "received":
-    case "progress":
-    default:
-      return "var(--brand-rust)";
-  }
-}
 
 function formatDate(value: string | null): string | null {
   if (!value) return null;
@@ -141,40 +129,43 @@ export default async function PortalPage() {
   // ── Signed out ─────────────────────────────────────────────────────────
   if (!user) {
     return (
-      <main className="flex-1 px-6 py-24 md:py-32 max-w-2xl mx-auto w-full">
-        <div className="inline-block text-[11px] font-bold uppercase tracking-[0.22em] px-4 py-2 mb-8"
-          style={{ background: "var(--brand-rust)", color: "var(--brand-cream)" }}
-        >
-          The portal
-        </div>
-        <h1
-          className="text-5xl md:text-7xl leading-[0.95] tracking-tight mb-8"
-          style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-        >
-          Your application,
-          <br />
-          <span className="italic" style={{ color: "var(--brand-rust)" }}>
-            on the record.
-          </span>
-        </h1>
-        <p className="text-lg leading-relaxed mb-10" style={{ color: "var(--brand-ink)" }}>
-          Enter the email you applied with. We&apos;ll send you a magic link — no
-          password. Open it and you&apos;ll see exactly where your application stands.
-        </p>
+      <div className="dsgn-play">
+        <a href="#main" className="play-skip">Skip to content</a>
+        <main id="main" className="play-portal">
+          <div className="play-portal__container">
+            <div className="play-portal__topbar">
+              <span className="play-portal__brand">
+                accqui<span className="play-portal__brand-dot">.</span>
+                <span className="play-portal__brand-sub">Your application</span>
+              </span>
+            </div>
 
-        <SignInForm />
+            <div className="play-portal__signin">
+              <span className="play-portal__signin-kicker">The portal</span>
+              <h1 className="play-portal__signin-h1">
+                Your application,
+                <br />
+                on the record.
+              </h1>
+              <p className="play-portal__signin-lede">
+                Enter the email you applied with. We&apos;ll send you a magic link — no
+                password. Open it and you&apos;ll see exactly where your application stands.
+              </p>
 
-        <p className="mt-12 text-sm" style={{ color: "var(--brand-gray)" }}>
-          Haven&apos;t applied yet?{" "}
-          <Link
-            href="/join/apply"
-            className="underline underline-offset-4 font-semibold"
-            style={{ color: "var(--brand-ink)" }}
-          >
-            Start an application →
-          </Link>
-        </p>
-      </main>
+              <div className="play-portal__signin-form">
+                <SignInForm />
+              </div>
+
+              <p className="play-portal__signin-status">
+                Haven&apos;t applied yet?{" "}
+                <Link href="/join/apply">
+                  Start an application →
+                </Link>
+              </p>
+            </div>
+          </div>
+        </main>
+      </div>
     );
   }
 
@@ -226,211 +217,173 @@ export default async function PortalPage() {
   }
 
   const status = application ? STATUS_LABELS[application.status] : null;
-  const accent = status ? toneColour(status.tone) : "var(--brand-rust)";
   const submittedOn = formatDate(application?.submitted_at ?? null);
   const interviewWhen = formatDateTime(interview?.scheduled_at ?? null);
 
   return (
-    <main className="flex-1 px-6 py-20 md:py-28 max-w-3xl mx-auto w-full">
-      <div className="flex items-start justify-between gap-4 mb-12 flex-wrap">
-        <div>
-          <div
-            className="text-[11px] font-bold uppercase tracking-[0.22em] mb-3"
-            style={{ color: "var(--brand-gray)" }}
-          >
-            Signed in as {user.email}
-          </div>
-          <h1
-            className="text-4xl md:text-6xl leading-[0.95] tracking-tight"
-            style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-          >
-            {application?.full_name
-              ? `Hello, ${application.full_name.split(" ")[0]}.`
-              : "Your application."}
-          </h1>
-        </div>
-        <div className="flex items-center gap-3">
-          <NotificationBell />
-          {/* Sign-out posts to a route handler that clears the session cookies. */}
-          <form action="/auth/signout" method="post">
-            <button
-              type="submit"
-              className="px-5 py-3 text-[11px] font-bold uppercase tracking-[0.16em] border-2 transition-colors hover:bg-[var(--brand-ink)] hover:text-[var(--brand-cream)]"
-              style={{ borderColor: "var(--brand-ink)", color: "var(--brand-ink)" }}
-            >
-              Sign out
-            </button>
-          </form>
-        </div>
-      </div>
+    <div className="dsgn-play">
+      <a href="#main" className="play-skip">Skip to content</a>
+      <main id="main" className="play-portal">
+        <div className="play-portal__container">
 
-      {!application ? (
-        // ── Empty state ────────────────────────────────────────────────
-        <div className="border-2 p-8 md:p-10" style={{ borderColor: "var(--brand-ink)", background: "var(--brand-cream)" }}>
-          <h2
-            className="text-2xl md:text-3xl mb-4"
-            style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-          >
-            We can&apos;t find an application for this email yet.
-          </h2>
-          <p className="text-base leading-relaxed mb-8" style={{ color: "var(--brand-gray)" }}>
-            If you applied with a different address, sign out and try that one.
-            Otherwise, we&apos;d love to hear from you — it only takes a few minutes.
-          </p>
-          <Link
-            href="/join/apply"
-            className="inline-flex items-center px-7 py-4 text-xs font-bold uppercase tracking-[0.16em] transition-colors hover:bg-[var(--brand-rust)]"
-            style={{ background: "var(--brand-ink)", color: "var(--brand-cream)" }}
-          >
-            Start an application →
-          </Link>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-px" style={{ background: "var(--brand-ink)", border: "2px solid var(--brand-ink)" }}>
-          {/* Status */}
-          <section className="p-8 md:p-10" style={{ background: "var(--brand-cream)" }}>
-            <div
-              className="text-[11px] font-bold uppercase tracking-[0.22em] mb-5 flex items-center gap-3"
-              style={{ color: accent }}
-            >
-              <span aria-hidden className="inline-block w-12 h-[2px]" style={{ background: accent }} />
-              Where things stand
-            </div>
-            <div
-              className="text-3xl md:text-5xl mb-4 leading-[1.02]"
-              style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-            >
-              {status?.label}
-            </div>
-            <p className="text-lg leading-relaxed" style={{ color: "var(--brand-gray)" }}>
-              {status?.description}
-            </p>
-            {application.draft && (
-              <p className="mt-5 text-sm" style={{ color: "var(--brand-rust)" }}>
-                This application is still a draft.{" "}
-                <Link href="/join/apply" className="underline underline-offset-4 font-semibold">
-                  Pick up where you left off →
-                </Link>
-              </p>
-            )}
-          </section>
-
-          {/* Details: role(s) + submitted date */}
-          <section className="p-8 md:p-10 grid sm:grid-cols-2 gap-8" style={{ background: "var(--brand-paper)" }}>
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-[0.22em] mb-3" style={{ color: "var(--brand-gray)" }}>
-                {roles.length > 1 ? "Roles you applied for" : "Role you applied for"}
-              </div>
-              {roles.length > 0 ? (
-                <ul className="flex flex-col gap-1">
-                  {roles.map((role) => (
-                    <li
-                      key={role}
-                      className="text-xl"
-                      style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-                    >
-                      {role}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="text-xl" style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}>
-                  General application
-                </div>
-              )}
-            </div>
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-[0.22em] mb-3" style={{ color: "var(--brand-gray)" }}>
-                {submittedOn ? "Submitted" : "Started"}
-              </div>
-              <div className="text-xl" style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}>
-                {submittedOn ?? formatDate(application.created_at) ?? "—"}
-              </div>
-            </div>
-          </section>
-
-          {/* Interview, if arranged */}
-          {interview && (interviewWhen || interview.meeting_url) && (
-            <section className="p-8 md:p-10" style={{ background: "var(--brand-ink)", color: "var(--brand-cream)" }}>
-              <div
-                className="text-[11px] font-bold uppercase tracking-[0.22em] mb-5 flex items-center gap-3"
-                style={{ color: "var(--brand-ochre)" }}
-              >
-                <span aria-hidden className="inline-block w-12 h-[2px]" style={{ background: "var(--brand-ochre)" }} />
-                Your interview
-              </div>
-              {interviewWhen && (
-                <div
-                  className="text-2xl md:text-3xl mb-2"
-                  style={{ fontFamily: "var(--font-dm-serif)" }}
-                >
-                  {interviewWhen}
-                </div>
-              )}
-              {interview.duration_minutes && (
-                <p className="text-sm mb-5" style={{ color: "rgba(251, 248, 239, 0.7)" }}>
-                  About {interview.duration_minutes} minutes. No need to prepare anything in particular.
-                </p>
-              )}
-              {interview.meeting_url && (
-                <a
-                  href={interview.meeting_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center px-7 py-4 text-xs font-bold uppercase tracking-[0.16em] transition-colors"
-                  style={{ background: "var(--brand-cream)", color: "var(--brand-ink)" }}
-                >
-                  Join the call →
-                </a>
-              )}
-            </section>
-          )}
-        </div>
-      )}
-
-      {/* Feedback link — only shown when the applicant has a row, so there's
-          context for why this link might be relevant. Shown regardless of
-          whether feedback exists yet; the feedback page handles the empty state. */}
-      {application && (
-        <div className="mt-8">
-          <Link
-            href="/portal/feedback"
-            className="flex items-center justify-between gap-4 px-8 py-6 border-2 transition-colors group hover:bg-[var(--brand-ink)]"
-            style={{ borderColor: "var(--brand-ink)", background: "var(--brand-paper)" }}
-          >
-            <div>
-              <div
-                className="text-[11px] font-bold uppercase tracking-[0.22em] mb-1 group-hover:text-[var(--brand-ochre)]"
-                style={{ color: "var(--brand-rust)" }}
-              >
-                Interview feedback
-              </div>
-              <div
-                className="text-lg group-hover:text-[var(--brand-cream)]"
-                style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-              >
-                View your interview feedback
-              </div>
-            </div>
-            <span
-              aria-hidden
-              className="text-xl font-light group-hover:text-[var(--brand-cream)]"
-              style={{ color: "var(--brand-ink)" }}
-            >
-              →
+          {/* Top bar */}
+          <div className="play-portal__topbar">
+            <span className="play-portal__brand">
+              accqui<span className="play-portal__brand-dot">.</span>
+              <span className="play-portal__brand-sub">Your application</span>
             </span>
-          </Link>
-        </div>
-      )}
+            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+              <NotificationBell />
+              {/* Sign-out posts to a route handler that clears the session cookies. */}
+              <form action="/auth/signout" method="post">
+                <button
+                  type="submit"
+                  className="play-portal__btn"
+                >
+                  Sign out
+                </button>
+              </form>
+            </div>
+          </div>
 
-      <p className="mt-12 text-sm leading-relaxed" style={{ color: "var(--brand-gray)" }}>
-        We&apos;ll email you whenever something changes — there&apos;s nothing you need
-        to check here. Questions? Write to us at{" "}
-        <a href="mailto:hello@accqui.com" className="underline underline-offset-4 font-semibold" style={{ color: "var(--brand-ink)" }}>
-          hello@accqui.com
-        </a>
-        .
-      </p>
-    </main>
+          {/* Hero */}
+          <div className="play-portal__hero">
+            <div className="play-portal__greeting">
+              Signed in as {user.email}
+            </div>
+            <h1 className="play-portal__h1">
+              {application?.full_name
+                ? `Hello, ${application.full_name.split(" ")[0]}.`
+                : "Your application."}
+            </h1>
+          </div>
+
+          {!application ? (
+            // ── Empty state ────────────────────────────────────────────────
+            <div className="play-portal__empty">
+              <h2 style={{ fontSize: "clamp(22px, 3vw, 28px)", fontWeight: 800, marginBottom: "12px", color: "var(--ink)" }}>
+                We can&apos;t find an application for this email yet.
+              </h2>
+              <p className="play-portal__status-body" style={{ marginBottom: "24px" }}>
+                If you applied with a different address, sign out and try that one.
+                Otherwise, we&apos;d love to hear from you — it only takes a few minutes.
+              </p>
+              <div className="play-portal__actions">
+                <Link
+                  href="/join/apply"
+                  className="play-portal__btn play-portal__btn--primary"
+                >
+                  Start an application →
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Status card */}
+              <div className="play-portal__status">
+                <div className="play-portal__status-row">
+                  <span className={`play-portal__status-pill play-portal__status-pill--${status?.tone ?? "received"}`}>
+                    {status?.label}
+                  </span>
+                </div>
+                <h2 className="play-portal__status-headline">
+                  {status?.label}
+                </h2>
+                <p className="play-portal__status-body">
+                  {status?.description}
+                </p>
+                {application.draft && (
+                  <p className="play-portal__status-body" style={{ color: "var(--coral)" }}>
+                    This application is still a draft.{" "}
+                    <Link href="/join/apply" style={{ textDecoration: "underline", textUnderlineOffset: "4px", fontWeight: 600 }}>
+                      Pick up where you left off →
+                    </Link>
+                  </p>
+                )}
+                <div className="play-portal__status-meta">
+                  <span>
+                    {submittedOn ? "Submitted" : "Started"}{" "}
+                    <strong>{submittedOn ?? formatDate(application.created_at) ?? "—"}</strong>
+                  </span>
+                </div>
+              </div>
+
+              {/* Cards grid — roles + interview */}
+              <div className="play-portal__grid">
+                {/* Role(s) card */}
+                <div className="play-portal__card">
+                  <div className="play-portal__card-label">
+                    {roles.length > 1 ? "Roles you applied for" : "Role you applied for"}
+                  </div>
+                  {roles.length > 0 ? (
+                    <ul className="play-portal__card-list" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+                      {roles.map((role) => (
+                        <li key={role} className="play-portal__card-chip">
+                          {role}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="play-portal__card-value">General application</div>
+                  )}
+                </div>
+
+                {/* Interview card — shown only when arranged */}
+                {interview && (interviewWhen || interview.meeting_url) && (
+                  <div className="play-portal__card">
+                    <div className="play-portal__card-label">Your interview</div>
+                    {interviewWhen && (
+                      <div className="play-portal__card-value">{interviewWhen}</div>
+                    )}
+                    {interview.duration_minutes && (
+                      <p className="play-portal__status-body" style={{ fontSize: "13px" }}>
+                        About {interview.duration_minutes} minutes. No need to prepare anything in particular.
+                      </p>
+                    )}
+                    {interview.meeting_url && (
+                      <div className="play-portal__actions">
+                        <a
+                          href={interview.meeting_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="play-portal__btn play-portal__btn--primary"
+                        >
+                          Join the call →
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Feedback link — only shown when the applicant has a row, so there's
+                  context for why this link might be relevant. Shown regardless of
+                  whether feedback exists yet; the feedback page handles the empty state. */}
+              <div className="play-portal__actions">
+                <Link
+                  href="/portal/feedback"
+                  className="play-portal__btn"
+                >
+                  View your interview feedback →
+                </Link>
+              </div>
+            </>
+          )}
+
+          {/* Footer */}
+          <div className="play-portal__foot">
+            <span>
+              We&apos;ll email you whenever something changes — there&apos;s nothing you need
+              to check here. Questions? Write to us at{" "}
+              <a href="mailto:hello@accqui.com">
+                hello@accqui.com
+              </a>
+              .
+            </span>
+          </div>
+
+        </div>
+      </main>
+    </div>
   );
 }

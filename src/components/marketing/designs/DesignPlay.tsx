@@ -1,0 +1,35 @@
+"use client";
+
+// DesignPlay — Accqui's homepage. Interactive + playful, personalised to the
+// product (the move-in documentation tool), the renting-injustice story, and
+// the brand voice. Composed from seven self-contained interactive sections.
+// HeroPlay mounts the CursorGlow + sticky nav.
+
+import { HeroPlay } from "../play/HeroPlay";
+import { TheStakes } from "../play/TheStakes";
+import { MoveInStudio } from "../play/MoveInStudio";
+import { Toolkit } from "../play/Toolkit";
+import { LettersLab } from "../play/LettersLab";
+import { VoicesWall } from "../play/VoicesWall";
+import { ClosingMovement } from "../play/ClosingMovement";
+
+export function DesignPlay() {
+  return (
+    <div className="dsgn-play">
+      {/* Skip-to-content for keyboard / screen-reader users. */}
+      <a href="#main" className="play-skip">
+        Skip to content
+      </a>
+      <HeroPlay />
+      {/* Everything below the nav lives inside a semantic <main> landmark. */}
+      <main id="main">
+        <TheStakes />
+        <MoveInStudio />
+        <Toolkit />
+        <LettersLab />
+        <VoicesWall />
+        <ClosingMovement />
+      </main>
+    </div>
+  );
+}

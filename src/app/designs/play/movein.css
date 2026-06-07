@@ -1,0 +1,728 @@
+/* ============================================================
+   MoveInStudio — Interactive move-in documentation demo
+   ALL rules scoped under .dsgn-play .play-movein
+   Palette via play-base.css vars:
+     --paper, --ink, --blue #2D5BFF, --coral #FF4D6D,
+     --lime #C6F24E, --muted, --line, --card
+============================================================ */
+
+/* ── Section shell ──────────────────────────────────────────── */
+.dsgn-play .play-movein {
+  background: var(--ink);
+  color: var(--paper);
+  padding: clamp(72px, 10vw, 140px) clamp(20px, 5vw, 72px);
+  overflow: hidden;
+  position: relative;
+}
+
+/* Subtle grid texture in background */
+.dsgn-play .play-movein::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(247, 246, 243, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(247, 246, 243, 0.03) 1px, transparent 1px);
+  background-size: 48px 48px;
+  pointer-events: none;
+}
+
+/* ── Layout wrapper ─────────────────────────────────────────── */
+.dsgn-play .play-movein__inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1.45fr;
+  gap: clamp(48px, 6vw, 96px);
+  align-items: start;
+  position: relative;
+}
+
+/* ── Left column: copy + bullets + progress ─────────────────── */
+.dsgn-play .play-movein__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  position: sticky;
+  top: 80px;
+}
+
+/* Eyebrow — overrides base for this dark section */
+.dsgn-play .play-movein .play-eyebrow {
+  color: var(--lime);
+}
+.dsgn-play .play-movein .play-eyebrow::before {
+  background: var(--lime);
+}
+
+/* Heading — inherits .play-h2 sizing, overrides colour */
+.dsgn-play .play-movein .play-h2 {
+  color: var(--paper);
+}
+
+.dsgn-play .play-movein__body {
+  font-size: clamp(0.95rem, 1.5vw, 1.1rem);
+  line-height: 1.75;
+  color: rgba(247, 246, 243, 0.7);
+  max-width: 480px;
+}
+
+/* ── Ticked bullet list ─────────────────────────────────────── */
+.dsgn-play .play-movein__bullets {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+}
+
+.dsgn-play .play-movein__bullet {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: rgba(247, 246, 243, 0.82);
+  line-height: 1.5;
+}
+
+.dsgn-play .play-movein__bullet-tick {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(198, 242, 78, 0.15);
+  border: 1.5px solid rgba(198, 242, 78, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65rem;
+  color: var(--lime);
+  font-weight: 900;
+}
+
+/* ── Progress ring + count ──────────────────────────────────── */
+.dsgn-play .play-movein__progress {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 18px 22px;
+  width: fit-content;
+}
+
+.dsgn-play .play-movein__ring-wrap {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+}
+
+.dsgn-play .play-movein__ring-svg {
+  width: 64px;
+  height: 64px;
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+
+.dsgn-play .play-movein__ring-bg {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-width: 5;
+}
+
+.dsgn-play .play-movein__ring-fill {
+  fill: none;
+  stroke: var(--lime);
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dsgn-play .play-movein__ring-count {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: var(--paper);
+  letter-spacing: -0.02em;
+}
+
+.dsgn-play .play-movein__progress-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dsgn-play .play-movein__progress-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgba(247, 246, 243, 0.65);
+  line-height: 1.4;
+}
+
+.dsgn-play .play-movein__progress-label strong {
+  color: var(--lime);
+  font-weight: 800;
+  font-size: 1rem;
+}
+
+.dsgn-play .play-movein__progress-sub {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(247, 246, 243, 0.35);
+}
+
+/* ── Celebration state ──────────────────────────────────────── */
+.dsgn-play .play-movein__sealed {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 24px;
+  background: rgba(198, 242, 78, 0.08);
+  border: 1.5px solid rgba(198, 242, 78, 0.3);
+  border-radius: 14px;
+  width: fit-content;
+}
+
+.dsgn-play .play-movein__sealed-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--lime);
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dsgn-play .play-movein__sealed-body {
+  font-size: 0.8rem;
+  color: rgba(247, 246, 243, 0.6);
+  line-height: 1.5;
+}
+
+/* Stamp "seal" element */
+.dsgn-play .play-movein__stamp {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+}
+
+.dsgn-play .play-movein__stamp-circle {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 3px solid var(--lime);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  position: relative;
+  z-index: 1;
+}
+
+/* Reset button */
+.dsgn-play .play-movein__reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: rgba(247, 246, 243, 0.45);
+  background: none;
+  border: 1px solid rgba(247, 246, 243, 0.15);
+  border-radius: 999px;
+  /* Minimum 44×44 touch target */
+  min-height: 44px;
+  padding: 7px 16px;
+  cursor: pointer;
+  transition: color 0.18s ease, border-color 0.18s ease;
+  align-self: flex-start;
+}
+.dsgn-play .play-movein__reset:hover {
+  color: rgba(247, 246, 243, 0.8);
+  border-color: rgba(247, 246, 243, 0.35);
+}
+.dsgn-play .play-movein__reset:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 3px;
+}
+
+/* ── Right column ───────────────────────────────────────────── */
+.dsgn-play .play-movein__right {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* ── Room photo frame ───────────────────────────────────────── */
+.dsgn-play .play-movein__room-frame {
+  position: relative;
+  border-radius: 20px;
+  overflow: visible;
+}
+
+/* Camera-style border around the photo.
+   overflow: visible allows hotspot labels that sit just below the image edge
+   to remain visible. The bezel clip is handled by the inner img + bg colour. */
+.dsgn-play .play-movein__room-bezel {
+  position: relative;
+  border-radius: 18px;
+  overflow: visible;
+  box-shadow:
+    0 0 0 3px rgba(255, 255, 255, 0.08),
+    0 0 0 6px rgba(255, 255, 255, 0.04),
+    0 24px 80px rgba(0, 0, 0, 0.55);
+  aspect-ratio: 16 / 10;
+  background: #000;
+}
+
+/* Clip just the photo and overlays, not the hotspot labels */
+.dsgn-play .play-movein__room-bezel > *:not(.play-movein__hotspot) {
+  border-radius: inherit;
+}
+
+/* Viewfinder corner brackets */
+.dsgn-play .play-movein__vf-corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  z-index: 6;
+  pointer-events: none;
+}
+.dsgn-play .play-movein__vf-corner::before,
+.dsgn-play .play-movein__vf-corner::after {
+  content: "";
+  position: absolute;
+  background: var(--lime);
+  border-radius: 1px;
+}
+.dsgn-play .play-movein__vf-corner--tl { top: 10px; left: 10px; }
+.dsgn-play .play-movein__vf-corner--tl::before { top: 0; left: 0; width: 2px; height: 100%; }
+.dsgn-play .play-movein__vf-corner--tl::after  { top: 0; left: 0; width: 100%; height: 2px; }
+.dsgn-play .play-movein__vf-corner--tr { top: 10px; right: 10px; }
+.dsgn-play .play-movein__vf-corner--tr::before { top: 0; right: 0; width: 2px; height: 100%; }
+.dsgn-play .play-movein__vf-corner--tr::after  { top: 0; right: 0; width: 100%; height: 2px; }
+.dsgn-play .play-movein__vf-corner--bl { bottom: 10px; left: 10px; }
+.dsgn-play .play-movein__vf-corner--bl::before { bottom: 0; left: 0; width: 2px; height: 100%; }
+.dsgn-play .play-movein__vf-corner--bl::after  { bottom: 0; left: 0; width: 100%; height: 2px; }
+.dsgn-play .play-movein__vf-corner--br { bottom: 10px; right: 10px; }
+.dsgn-play .play-movein__vf-corner--br::before { bottom: 0; right: 0; width: 2px; height: 100%; }
+.dsgn-play .play-movein__vf-corner--br::after  { bottom: 0; right: 0; width: 100%; height: 2px; }
+
+.dsgn-play .play-movein__room-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: 18px;
+}
+
+/* Instruction pill */
+.dsgn-play .play-movein__hint {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(17, 17, 17, 0.82);
+  color: rgba(247, 246, 243, 0.9);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 7px 16px;
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.dsgn-play .play-movein__hint-pulse {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lime);
+  flex-shrink: 0;
+}
+
+/* Caption overlay */
+.dsgn-play .play-movein__caption {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+  background: rgba(17, 17, 17, 0.6);
+  padding: 4px 10px;
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+  z-index: 6;
+  pointer-events: none;
+}
+
+/* ── Hotspot buttons ────────────────────────────────────────── */
+.dsgn-play .play-movein__hotspot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  /* 44×44 minimum touch target per WCAG 2.5.5 */
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 5;
+  overflow: visible;
+  background: rgba(45, 91, 255, 0.92);
+  box-shadow: 0 4px 18px rgba(45, 91, 255, 0.55), 0 0 0 0 rgba(45, 91, 255, 0.4);
+  transition: box-shadow 0.2s ease;
+  /* Clamp positions so no hotspot escapes the image area at any aspect ratio.
+     The left/top inline-style % values come from HOTSPOTS data. This clamp
+     guards against extreme values while still honouring the design coords. */
+  min-width: 44px;
+  min-height: 44px;
+}
+.dsgn-play .play-movein__hotspot:hover:not(:disabled) {
+  box-shadow: 0 6px 28px rgba(45, 91, 255, 0.75), 0 0 0 8px rgba(45, 91, 255, 0.12);
+}
+.dsgn-play .play-movein__hotspot:focus-visible {
+  outline: 3px solid var(--lime);
+  outline-offset: 4px;
+}
+.dsgn-play .play-movein__hotspot--done {
+  background: rgba(198, 242, 78, 0.96);
+  border-color: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 4px 18px rgba(198, 242, 78, 0.5);
+}
+.dsgn-play .play-movein__hotspot--done:hover:not(:disabled) {
+  box-shadow: 0 6px 28px rgba(198, 242, 78, 0.7), 0 0 0 8px rgba(198, 242, 78, 0.12);
+}
+
+.dsgn-play .play-movein__hotspot-icon {
+  font-size: 1rem;
+  font-weight: 900;
+  line-height: 1;
+  color: #fff;
+  pointer-events: none;
+  user-select: none;
+}
+.dsgn-play .play-movein__hotspot--done .play-movein__hotspot-icon {
+  color: var(--ink);
+}
+
+/* Label chip — minimum 12px font, never below 0.75rem */
+.dsgn-play .play-movein__hotspot-label {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(17, 17, 17, 0.85);
+  color: rgba(247, 246, 243, 0.95);
+  font-size: 0.75rem; /* 12px at 16px root — minimum legible */
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  /* Ensure label never gets cut by parent stacking context */
+  z-index: 8;
+}
+
+/* Ripple */
+.dsgn-play .play-movein__ripple {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 3;
+  background: rgba(198, 242, 78, 0.5);
+}
+
+/* ── Record card panel ──────────────────────────────────────── */
+.dsgn-play .play-movein__record {
+  background: var(--card);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.35);
+}
+
+.dsgn-play .play-movein__record-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  background: var(--ink);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.dsgn-play .play-movein__record-title {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lime);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dsgn-play .play-movein__record-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lime);
+  flex-shrink: 0;
+}
+
+.dsgn-play .play-movein__record-meta {
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: rgba(247, 246, 243, 0.35);
+}
+
+.dsgn-play .play-movein__record-body {
+  padding: 0;
+  min-height: 80px;
+}
+
+.dsgn-play .play-movein__record-empty {
+  padding: 24px 18px;
+  font-size: 0.8rem;
+  color: rgba(17, 17, 17, 0.3);
+  font-style: italic;
+  text-align: center;
+  border-bottom: 1px solid rgba(17, 17, 17, 0.06);
+}
+
+/* ── Individual captured item row ───────────────────────────── */
+.dsgn-play .play-movein__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+  border-bottom: 1px solid rgba(17, 17, 17, 0.06);
+  background: var(--card);
+}
+
+.dsgn-play .play-movein__item-thumb {
+  width: 40px;
+  height: 30px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(17, 17, 17, 0.08);
+}
+
+.dsgn-play .play-movein__item-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.dsgn-play .play-movein__item-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(45, 91, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  flex-shrink: 0;
+}
+
+.dsgn-play .play-movein__item-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.dsgn-play .play-movein__item-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dsgn-play .play-movein__item-ts {
+  font-size: 0.68rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  margin-top: 1px;
+}
+
+.dsgn-play .play-movein__item-check {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(198, 242, 78, 0.2);
+  border: 1.5px solid rgba(198, 242, 78, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65rem;
+  color: #4a7c00;
+  font-weight: 900;
+}
+
+/* ── Record footer with sealed state ───────────────────────── */
+.dsgn-play .play-movein__record-footer {
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(17, 17, 17, 0.03);
+  border-top: 1px solid rgba(17, 17, 17, 0.07);
+}
+
+.dsgn-play .play-movein__record-footer-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+}
+
+.dsgn-play .play-movein__record-footer-count strong {
+  color: var(--blue);
+}
+
+.dsgn-play .play-movein__record-status {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+.dsgn-play .play-movein__record-status--pending {
+  background: rgba(17, 17, 17, 0.06);
+  color: var(--muted);
+}
+.dsgn-play .play-movein__record-status--sealed {
+  background: rgba(198, 242, 78, 0.18);
+  color: #4a7c00;
+  border: 1px solid rgba(198, 242, 78, 0.4);
+}
+
+/* ── Confetti particles ─────────────────────────────────────── */
+.dsgn-play .play-movein__confetti-wrap {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 20px;
+  z-index: 10;
+}
+
+.dsgn-play .play-movein__confetti-particle {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  /* will-change: transform enables GPU compositing so confetti is off the main thread */
+  will-change: transform, opacity;
+}
+
+/* ── Responsive ─────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .dsgn-play .play-movein__inner {
+    grid-template-columns: 1fr;
+    gap: 40px;
+  }
+
+  .dsgn-play .play-movein__copy {
+    position: static;
+  }
+}
+
+@media (max-width: 600px) {
+  .dsgn-play .play-movein {
+    padding: 60px 20px;
+  }
+
+  /* Aspect ratio change to 4:3 is fine — hotspot % coords remain valid.
+     The bezel is overflow:visible so labels don't get clipped on small screens. */
+  .dsgn-play .play-movein__room-bezel {
+    aspect-ratio: 4 / 3;
+  }
+
+  /* Keep hotspots at 44×44 — WCAG 2.5.5 minimum touch target */
+  .dsgn-play .play-movein__hotspot {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Minimum 12px (0.75rem) — never go smaller */
+  .dsgn-play .play-movein__hotspot-label {
+    font-size: 0.75rem;
+  }
+
+  .dsgn-play .play-movein__progress {
+    width: 100%;
+  }
+
+  /* Keep record card readable at 360px */
+  .dsgn-play .play-movein__item-name {
+    font-size: 0.78rem;
+  }
+
+  .dsgn-play .play-movein__record-header {
+    padding: 12px 14px;
+  }
+
+  .dsgn-play .play-movein__item {
+    padding: 9px 12px;
+    gap: 8px;
+  }
+}
+
+/* ── Reduced motion ─────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .dsgn-play .play-movein__ring-fill {
+    transition: none !important;
+  }
+  /* Hide confetti particles via CSS as a safety net (JS also guards this) */
+  .dsgn-play .play-movein__confetti-particle {
+    display: none !important;
+  }
+  /* Suppress ripple animation — JS skips rendering it, CSS covers the edge case */
+  .dsgn-play .play-movein__ripple {
+    display: none !important;
+  }
+  .dsgn-play .play-movein__hint-pulse {
+    animation: none !important;
+  }
+  /* Remove will-change when motion is disabled — avoids wasted compositing layers */
+  .dsgn-play .play-movein__confetti-particle {
+    will-change: auto;
+  }
+}

@@ -1,8 +1,20 @@
 "use client";
 
-// Shared field primitives for the application form, in the Mission style.
-// Every step (2–6) composes these. Consistent prop API:
-//   value: string, onChange: (next: string) => void, error?, helper?, required?
+// Shared field primitives for the application form — Play design system.
+// Every Step (1–6) composes these. Public API is byte-identical to the
+// previous Mission version (same component names, same props) so the Step
+// components inherit the new look without changes.
+//
+// Render contract:
+//   Field({ label, helper?, error?, required?, children })
+//   TextInput({ value, onChange, placeholder?, type?, ...rest })
+//   TextAreaField({ value, onChange, placeholder?, rows? })
+//   YesNoField({ value, onChange })
+//   SingleSelectField({ value, onChange, choices })
+//   MultiSelectField({ value, onChange, choices, max? })
+//   SaveIndicator({ status })
+//   StepShell({ stepNumber, totalSteps, title, subtitle?, saving,
+//               onBack, onNext, nextLabel?, canGoBack?, children })
 //
 // For array answers (multi-select), use MultiSelectField which serialises
 // to a JSON string via the readArray/writeArray helpers in types.ts.
@@ -24,26 +36,19 @@ export function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="block">
-      <span
-        className="block text-xs font-bold uppercase tracking-[0.16em] mb-2"
-        style={{ color: "var(--brand-ink)" }}
-      >
+    <label className="play-field">
+      <span className="play-field__label">
         {label}
         {required && (
-          <span className="ml-1" style={{ color: "var(--brand-rust)" }}>
+          <span className="play-field__required" aria-hidden="true">
             *
           </span>
         )}
       </span>
       {children}
-      {helper && !error && (
-        <p className="mt-2 text-sm" style={{ color: "var(--brand-gray)" }}>
-          {helper}
-        </p>
-      )}
+      {helper && !error && <p className="play-field__helper">{helper}</p>}
       {error && (
-        <p className="mt-2 text-sm font-medium" style={{ color: "var(--brand-rust)" }}>
+        <p className="play-field__error" role="alert">
           {error}
         </p>
       )}
@@ -51,28 +56,30 @@ export function Field({
   );
 }
 
-const inputClass =
-  "w-full px-4 py-3 text-base border-2 border-[var(--brand-ink)] bg-[var(--brand-cream)] focus:outline-none focus:border-[var(--brand-rust)]";
-
 export function TextInput({
   value,
   onChange,
   placeholder,
   type = "text",
+  className = "",
   ...rest
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
   type?: string;
-} & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type">) {
+  className?: string;
+} & Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  "value" | "onChange" | "type" | "className"
+>) {
   return (
     <input
       type={type}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className={inputClass}
+      className={`play-input ${className}`.trim()}
       {...rest}
     />
   );
@@ -95,7 +102,7 @@ export function TextAreaField({
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
       rows={rows}
-      className={`${inputClass} resize-none`}
+      className="play-textarea"
     />
   );
 }
@@ -108,7 +115,7 @@ export function YesNoField({
   onChange: (v: string) => void;
 }) {
   return (
-    <div className="flex gap-2">
+    <div className="play-chip-group" role="group">
       {(["yes", "no"] as const).map((opt) => {
         const selected = value === opt;
         return (
@@ -117,11 +124,7 @@ export function YesNoField({
             type="button"
             aria-pressed={selected}
             onClick={() => onChange(opt)}
-            className={`px-8 py-3 text-sm font-bold uppercase tracking-[0.1em] border-2 transition-colors ${
-              selected
-                ? "bg-[var(--brand-ink)] text-[var(--brand-cream)] border-[var(--brand-ink)]"
-                : "bg-transparent border-[var(--brand-ink)] text-[var(--brand-ink)] hover:bg-[var(--brand-ochre)]/40"
-            }`}
+            className="play-chip play-chip--yesno"
           >
             {opt}
           </button>
@@ -141,20 +144,18 @@ export function SingleSelectField({
   choices: { id: string; label: string }[];
 }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="play-chip-group" role="radiogroup">
       {choices.map((c) => {
         const selected = value === c.id;
         return (
           <button
             key={c.id}
             type="button"
+            role="radio"
+            aria-checked={selected}
             aria-pressed={selected}
             onClick={() => onChange(c.id)}
-            className={`px-4 py-2.5 text-sm font-medium border-2 transition-colors ${
-              selected
-                ? "bg-[var(--brand-ink)] text-[var(--brand-cream)] border-[var(--brand-ink)]"
-                : "bg-transparent border-[var(--brand-ink)] text-[var(--brand-ink)] hover:bg-[var(--brand-ochre)]/40"
-            }`}
+            className="play-chip"
           >
             {c.label}
           </button>
@@ -189,7 +190,7 @@ export function MultiSelectField({
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="play-chip-group" role="group">
       {choices.map((c) => {
         const selected = selectedIds.has(c.id);
         return (
@@ -198,13 +199,13 @@ export function MultiSelectField({
             type="button"
             aria-pressed={selected}
             onClick={() => toggle(c.id)}
-            className={`px-4 py-2.5 text-sm font-medium border-2 transition-colors ${
-              selected
-                ? "bg-[var(--brand-ink)] text-[var(--brand-cream)] border-[var(--brand-ink)]"
-                : "bg-transparent border-[var(--brand-ink)] text-[var(--brand-ink)] hover:bg-[var(--brand-ochre)]/40"
-            }`}
+            className="play-chip"
           >
-            {selected ? "✓ " : ""}
+            {selected && (
+              <span className="play-chip__tick" aria-hidden="true">
+                ✓
+              </span>
+            )}
             {c.label}
           </button>
         );
@@ -214,20 +215,19 @@ export function MultiSelectField({
 }
 
 export function SaveIndicator({ status }: { status: SaveStatus }) {
-  const map = {
-    idle: { dot: "var(--brand-gray)", text: "Ready" },
-    saving: { dot: "var(--brand-ochre)", text: "Saving…" },
-    saved: { dot: "#2D7A3D", text: "Saved" },
-    error: { dot: "var(--brand-rust)", text: "Save failed" },
-  } as const;
-  const s = map[status];
+  const TEXT: Record<SaveStatus, string> = {
+    idle: "Ready",
+    saving: "Saving…",
+    saved: "Saved",
+    error: "Save failed",
+  };
   return (
     <span
-      className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em]"
-      style={{ color: s.dot }}
+      className={`play-saveindicator play-saveindicator--${status}`}
+      aria-live="polite"
     >
-      <span className="w-2 h-2 rounded-full" style={{ background: s.dot }} />
-      {s.text}
+      <span className="play-saveindicator__dot" aria-hidden="true" />
+      {TEXT[status]}
     </span>
   );
 }
@@ -259,53 +259,38 @@ export function StepShell({
 }) {
   return (
     <form
-      className="max-w-3xl mx-auto px-6 py-12 md:py-20 space-y-12"
+      className="play-stepshell"
       onSubmit={(e) => {
         e.preventDefault();
         onNext();
       }}
     >
-      <header>
-        <div className="flex items-center gap-3 mb-4">
-          <span
-            className="text-xs font-bold uppercase tracking-[0.22em]"
-            style={{ color: "var(--brand-rust)" }}
-          >
+      <header className="play-stepshell__header">
+        <div className="play-stepshell__meta">
+          <span className="play-stepshell__step">
             Step {stepNumber} of {totalSteps}
           </span>
           <SaveIndicator status={saving} />
         </div>
-        <h1
-          className="text-5xl md:text-6xl leading-[0.95] tracking-tight mb-3"
-          style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-        >
-          {title}
-        </h1>
-        {subtitle && (
-          <p className="text-lg" style={{ color: "var(--brand-gray)" }}>
-            {subtitle}
-          </p>
-        )}
+        <h1 className="play-stepshell__title">{title}</h1>
+        {subtitle && <p className="play-stepshell__subtitle">{subtitle}</p>}
       </header>
 
-      {children}
+      <div className="play-stepshell__body">{children}</div>
 
-      <div className="flex items-center justify-between border-t-[3px] border-[var(--brand-ink)] pt-8">
+      <div className="play-stepshell__nav">
         {canGoBack ? (
           <button
             type="button"
             onClick={onBack}
-            className="px-6 py-4 text-xs font-bold uppercase tracking-[0.16em] border-2 border-[var(--brand-ink)] text-[var(--brand-ink)] hover:bg-[var(--brand-ink)] hover:text-[var(--brand-cream)] transition-colors"
+            className="play-stepshell__back"
           >
             ← Back
           </button>
         ) : (
           <span />
         )}
-        <button
-          type="submit"
-          className="px-8 py-4 text-xs font-bold uppercase tracking-[0.16em] bg-[var(--brand-ink)] text-[var(--brand-cream)] hover:bg-[var(--brand-rust)] transition-colors"
-        >
+        <button type="submit" className="play-stepshell__next">
           {nextLabel}
         </button>
       </div>

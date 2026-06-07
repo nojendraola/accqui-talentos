@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 760" width="1000" height="760">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F7F6F3"/>
+      <stop offset="100%" stop-color="#2D5BFF" stop-opacity="0.1"/>
+    </linearGradient>
+  </defs>
+  <rect width="1000" height="760" fill="url(#bg)"/>
+  <!-- Icon: verified / search -->
+  <circle cx="500" cy="300" r="160" fill="#2D5BFF" opacity="0.08"/>
+  <circle cx="500" cy="300" r="120" fill="none" stroke="#2D5BFF" stroke-width="3" opacity="0.3"/>
+  <!-- Magnifying glass -->
+  <circle cx="480" cy="280" r="72" fill="none" stroke="#2D5BFF" stroke-width="8" opacity="0.5"/>
+  <line x1="535" y1="335" x2="580" y2="380" stroke="#2D5BFF" stroke-width="10" stroke-linecap="round" opacity="0.5"/>
+  <!-- Check inside -->
+  <path d="M455,278 L472,296 L510,260" stroke="#2D5BFF" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.65"/>
+  <!-- Label -->
+  <rect x="320" y="500" width="360" height="14" rx="7" fill="#111" opacity="0.5"/>
+  <rect x="380" y="524" width="240" height="10" rx="5" fill="#111" opacity="0.2"/>
+  <!-- Accent dot -->
+  <circle cx="160" cy="140" r="40" fill="#C6F24E" opacity="0.2"/>
+  <circle cx="860" cy="620" r="32" fill="#E9C6A8" opacity="0.35"/>
+</svg>

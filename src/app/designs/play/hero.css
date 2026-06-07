@@ -1,0 +1,392 @@
+/* ============================================================
+   HeroPlay — scoped styles for the "play" design nav + hero.
+   All rules live under .dsgn-play so they compose safely with
+   play-base.css (which defines --paper, --ink, --blue, --coral,
+   --lime, --muted, --line, --card and the .play-btn classes).
+   ============================================================ */
+
+/* ══════════════════════════════════════════════════════════════
+   MAGNETIC WRAPPER
+   The <Link> is the outer "hit target"; the inner motion.span
+   drifts x/y via Framer motion values.
+══════════════════════════════════════════════════════════════ */
+.dsgn-play .play-mag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  color: inherit;
+  border: none;
+  background: none;
+  padding: 0;
+  position: relative;
+  cursor: pointer;
+  /* Ensure focus ring matches the pill shape of the inner button */
+  border-radius: 999px;
+}
+
+.dsgn-play .play-mag__inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   STICKY NAV
+══════════════════════════════════════════════════════════════ */
+.dsgn-play .play-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 200;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  padding: 0 clamp(16px, 4vw, 40px);
+  /* Transparent until scrolled */
+  background: transparent;
+  transition:
+    background 0.28s ease,
+    box-shadow 0.28s ease,
+    backdrop-filter 0.28s ease;
+}
+
+.dsgn-play .play-nav--scrolled {
+  background: rgba(247, 246, 243, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 1px 0 var(--line);
+}
+
+.dsgn-play .play-nav__inner {
+  max-width: 1280px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+/* Wordmark */
+.dsgn-play .play-nav__brand {
+  font-size: 1.22rem;
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  color: var(--ink);
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: color 0.15s ease;
+}
+.dsgn-play .play-nav__brand:hover {
+  color: var(--blue);
+}
+
+/* Nav links */
+.dsgn-play .play-nav__links {
+  display: flex;
+  gap: 24px;
+  flex: 1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dsgn-play .play-nav__link {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgba(17, 17, 17, 0.65);
+  text-decoration: none;
+  transition: color 0.15s ease;
+  letter-spacing: -0.01em;
+}
+.dsgn-play .play-nav__link:hover {
+  color: var(--blue);
+}
+
+/* Nav CTA — uses shared .play-btn.play-btn-primary */
+.dsgn-play .play-nav__cta {
+  font-size: 0.85rem;
+  padding: 10px 22px;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   HERO SECTION
+══════════════════════════════════════════════════════════════ */
+.dsgn-play .play-hero {
+  position: relative;
+  min-height: 92vh;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  background: var(--paper);
+  /* Compensate for fixed nav */
+  padding-top: 64px;
+}
+
+/* ── Canvas ── */
+.dsgn-play .play-hero__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: all; /* captures mouse for repel */
+  z-index: 0;
+}
+
+/* ── Content wrapper ── */
+.dsgn-play .play-hero__inner {
+  position: relative;
+  z-index: 1;
+  max-width: 900px;
+  width: 100%;
+  margin: 0 auto;
+  padding: clamp(60px, 9vw, 120px) clamp(20px, 5vw, 64px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 28px;
+}
+
+/* ── Tag badge ── */
+.dsgn-play .play-hero__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(17, 17, 17, 0.7);
+  background: var(--lime);
+  padding: 6px 14px 6px 10px;
+  border-radius: 999px;
+}
+
+/* Pulsing lime dot */
+.dsgn-play .play-hero__tag-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+  flex-shrink: 0;
+  animation: play-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes play-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.78); }
+}
+
+/* ── Headline ── */
+.dsgn-play .play-hero__h1 {
+  font-size: clamp(48px, 9vw, 130px);
+  font-weight: 900;
+  line-height: 1.0;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+  margin: 0;
+}
+
+.dsgn-play .play-hero__word {
+  display: inline-block;
+  will-change: transform;
+}
+
+/* "broken" — coral strike-through group */
+.dsgn-play .play-hero__strike-wrap {
+  position: relative;
+  display: inline-block;
+  color: var(--coral);
+  cursor: default;
+}
+
+.dsgn-play .play-hero__strike {
+  /* Text slightly faded so the scribble reads clearly */
+  opacity: 0.55;
+}
+
+/* Hand-drawn SVG scribble overlaid at ~55% height */
+.dsgn-play .play-hero__scribble {
+  position: absolute;
+  left: -2%;
+  top: 50%;
+  width: 104%;
+  height: 0.38em; /* scales with font-size */
+  transform: translateY(-20%);
+  color: var(--coral);
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* "fixing it." — electric blue */
+.dsgn-play .play-hero__accent {
+  color: var(--blue);
+  display: inline-block;
+  will-change: transform;
+  cursor: default;
+}
+
+/* ── Standfirst ── */
+.dsgn-play .play-hero__stand {
+  font-size: clamp(1rem, 1.6vw, 1.2rem);
+  line-height: 1.72;
+  color: var(--muted);
+  max-width: 580px;
+  margin: 0;
+}
+
+/* ── CTA row ── */
+.dsgn-play .play-hero__ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+
+/* Override play-btn sizing for the hero */
+.dsgn-play .play-hero__ctas .play-btn {
+  font-size: 1rem;
+  padding: 16px 32px;
+}
+
+/* ── Stats chips ── */
+.dsgn-play .play-hero__stats {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  flex-wrap: wrap;
+  row-gap: 16px;
+}
+
+.dsgn-play .play-hero__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 24px;
+  position: relative;
+}
+.dsgn-play .play-hero__stat:first-child {
+  padding-left: 0;
+}
+
+.dsgn-play .play-hero__stat-divider {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: var(--line);
+}
+
+.dsgn-play .play-hero__stat-val {
+  font-size: clamp(1.5rem, 2.6vw, 2.1rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+  line-height: 1;
+}
+
+.dsgn-play .play-hero__stat-lbl {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+/* ── Scroll cue ── */
+.dsgn-play .play-hero__scroll-cue {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  color: var(--muted);
+  animation: play-bounce 2.4s ease-in-out infinite;
+  margin-top: 8px;
+}
+
+.dsgn-play .play-hero__scroll-cue svg {
+  width: 18px;
+  height: 18px;
+}
+
+@keyframes play-bounce {
+  0%, 100% { transform: translateY(0); opacity: 0.6; }
+  50% { transform: translateY(6px); opacity: 1; }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   RESPONSIVE
+══════════════════════════════════════════════════════════════ */
+@media (max-width: 768px) {
+  .dsgn-play .play-nav__links {
+    display: none; /* collapsed on mobile */
+  }
+
+  .dsgn-play .play-hero {
+    min-height: 88svh;
+  }
+
+  .dsgn-play .play-hero__inner {
+    gap: 22px;
+  }
+
+  .dsgn-play .play-hero__ctas {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  /* Outer magnetic wrapper must also stretch so the inner button fills the row */
+  .dsgn-play .play-hero__ctas .play-mag {
+    width: 100%;
+  }
+
+  .dsgn-play .play-hero__ctas .play-btn {
+    width: 100%;
+    justify-content: center;
+    font-size: 0.95rem;
+    padding: 14px 24px;
+  }
+
+  .dsgn-play .play-hero__stats {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .dsgn-play .play-hero__stat {
+    padding: 0;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .dsgn-play .play-hero__stat-divider {
+    display: none;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   REDUCED MOTION — disable canvas, animations, bounces
+══════════════════════════════════════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+  .dsgn-play .play-hero__canvas {
+    display: none;
+  }
+
+  .dsgn-play .play-hero__tag-dot {
+    animation: none;
+  }
+
+  .dsgn-play .play-hero__scroll-cue {
+    animation: none;
+  }
+
+  .dsgn-play .play-hero__word,
+  .dsgn-play .play-hero__accent {
+    will-change: auto;
+  }
+}

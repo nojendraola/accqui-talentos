@@ -53,23 +53,12 @@ export function SignInForm() {
       <div
         role="status"
         aria-live="polite"
-        className="border-2 p-7"
-        style={{
-          borderColor: "var(--brand-ink)",
-          background: "var(--brand-ink)",
-          color: "var(--brand-cream)",
-        }}
+        className="play-portal__signin-status play-portal__signin-status--ok"
       >
-        <div
-          className="text-2xl italic mb-2"
-          style={{ fontFamily: "var(--font-dm-serif)" }}
-        >
+        <div style={{ fontSize: "clamp(18px, 3vw, 22px)", fontWeight: 800, marginBottom: "8px", color: "var(--ink)" }}>
           Check your inbox.
         </div>
-        <p
-          className="text-sm leading-relaxed"
-          style={{ color: "rgba(251, 248, 239, 0.78)" }}
-        >
+        <p style={{ fontSize: "14px", lineHeight: 1.55, color: "var(--muted)", margin: 0 }}>
           We&apos;ve sent a link to <strong>{sentTo}</strong>. Open it on this
           device and you&apos;ll come straight back to your application. The
           link is good for one use — if it expires, just ask for another.
@@ -80,8 +69,7 @@ export function SignInForm() {
             setStatus("idle");
             setEmail(sentTo);
           }}
-          className="mt-5 text-[11px] font-bold uppercase tracking-[0.18em] underline underline-offset-4"
-          style={{ color: "var(--brand-ochre)" }}
+          style={{ marginTop: "16px", fontSize: "11px", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.18em", textDecoration: "underline", textUnderlineOffset: "4px", color: "var(--blue)", background: "none", border: "none", cursor: "pointer", padding: 0 }}
         >
           Use a different email
         </button>
@@ -93,48 +81,45 @@ export function SignInForm() {
     <form onSubmit={onSubmit} noValidate>
       <label
         htmlFor="portal-email"
-        className="block text-[11px] font-bold uppercase tracking-[0.22em] mb-3"
-        style={{ color: "var(--brand-gray)" }}
+        className="play-portal__card-label"
+        style={{ display: "block", marginBottom: "10px" }}
       >
         Your email
       </label>
-      <div className="flex flex-col sm:flex-row border-2" style={{ borderColor: "var(--brand-ink)" }}>
-        <input
-          id="portal-email"
-          type="email"
-          name="email"
-          required
-          autoComplete="email"
-          placeholder="you@example.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          aria-invalid={status === "error"}
-          aria-describedby={status === "error" ? "portal-email-error" : undefined}
-          className="flex-1 px-5 py-4 text-base outline-none bg-transparent"
-          style={{ color: "var(--brand-ink)" }}
-        />
-        <button
-          type="submit"
-          disabled={status === "sending"}
-          className="px-7 py-4 text-xs font-bold uppercase tracking-[0.16em] transition-colors disabled:opacity-70 disabled:cursor-not-allowed"
-          style={{ background: "var(--brand-ink)", color: "var(--brand-cream)" }}
-        >
-          {status === "sending" ? "Sending…" : "Send me a magic link"}
-        </button>
-      </div>
+      <input
+        id="portal-email"
+        type="email"
+        name="email"
+        required
+        autoComplete="email"
+        placeholder="you@example.com"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        aria-invalid={status === "error"}
+        aria-describedby={status === "error" ? "portal-email-error" : undefined}
+        className="play-input"
+        style={{ marginBottom: "12px" }}
+      />
+      <button
+        type="submit"
+        disabled={status === "sending"}
+        className="play-btn play-btn-primary"
+        style={{ width: "100%", justifyContent: "center", opacity: status === "sending" ? 0.7 : 1, cursor: status === "sending" ? "not-allowed" : "pointer" }}
+      >
+        {status === "sending" ? "Sending…" : "Send me a magic link"}
+      </button>
 
       {status === "error" && errorMessage && (
         <p
           id="portal-email-error"
           role="alert"
-          className="mt-3 text-sm"
-          style={{ color: "var(--brand-rust)" }}
+          className="play-portal__signin-status play-portal__signin-status--error"
         >
           {errorMessage}
         </p>
       )}
 
-      <p className="mt-4 text-sm leading-relaxed" style={{ color: "var(--brand-gray)" }}>
+      <p className="play-portal__signin-status">
         No password, ever. We&apos;ll email you a link that signs you in.
       </p>
     </form>

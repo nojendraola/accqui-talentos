@@ -49,7 +49,15 @@ export function ConsentModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 50,
+        display: "flex",
+        alignItems: "flex-end",
+        justifyContent: "center",
+        padding: "1rem",
+      }}
       onKeyDown={(e) => {
         if (e.key === "Escape") onCancel();
       }}
@@ -59,45 +67,68 @@ export function ConsentModal({
         type="button"
         aria-label="Close"
         onClick={onCancel}
-        className="absolute inset-0 bg-[var(--brand-ink)]/60"
+        style={{
+          position: "absolute",
+          inset: 0,
+          background: "rgba(17,17,17,0.55)",
+          border: "none",
+          cursor: "pointer",
+        }}
       />
 
       <div
-        className="relative w-full max-w-lg bg-[var(--brand-paper)] border-[3px] border-[var(--brand-ink)] p-6 sm:p-8"
-        style={{ color: "var(--brand-ink)" }}
+        className="play-card"
+        style={{
+          position: "relative",
+          width: "100%",
+          maxWidth: "32rem",
+          background: "var(--card)",
+          borderRadius: "22px",
+          padding: "clamp(24px, 5vw, 40px)",
+          color: "var(--ink)",
+        }}
       >
-        <p
-          className="text-xs font-bold uppercase tracking-[0.18em] mb-3"
-          style={{ color: "var(--brand-rust)" }}
-        >
+        <p className="play-badge play-badge--blue" style={{ marginBottom: "0.75rem" }}>
           Voice input
         </p>
         <h2
           id={titleId}
-          className="text-3xl md:text-4xl leading-tight mb-3"
-          style={{ fontFamily: "var(--font-dm-serif)" }}
+          style={{
+            fontSize: "clamp(28px, 5vw, 40px)",
+            lineHeight: 1.05,
+            fontWeight: 800,
+            letterSpacing: "-0.03em",
+            color: "var(--ink)",
+            margin: "0 0 0.75rem",
+          }}
         >
           {title}
         </h2>
-        <div className="text-base leading-relaxed mb-6" style={{ color: "var(--brand-gray)" }}>
+        <div
+          style={{
+            fontSize: "16px",
+            lineHeight: 1.6,
+            color: "var(--muted)",
+            marginBottom: "1.5rem",
+          }}
+        >
           {body}
         </div>
 
-        <div className="space-y-3 mb-6">
+        <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "1.5rem" }}>
           {checkboxes.map((c) => (
-            <label key={c.id} className="flex items-start gap-3 cursor-pointer">
+            <label key={c.id} className="play-checkbox">
               <input
                 type="checkbox"
                 checked={checked[c.id] ?? false}
                 onChange={(e) =>
                   setChecked((prev) => ({ ...prev, [c.id]: e.target.checked }))
                 }
-                className="mt-1 h-5 w-5 accent-[var(--brand-rust)]"
               />
-              <span className="text-sm leading-snug" style={{ color: "var(--brand-ink)" }}>
+              <span className="play-checkbox__label">
                 {c.label}
                 {c.required && (
-                  <span className="ml-1" style={{ color: "var(--brand-rust)" }}>
+                  <span className="play-field__required" aria-hidden="true">
                     *
                   </span>
                 )}
@@ -106,11 +137,11 @@ export function ConsentModal({
           ))}
         </div>
 
-        <div className="flex items-center justify-between gap-3">
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
           <button
             type="button"
             onClick={onCancel}
-            className="px-5 py-3 text-xs font-bold uppercase tracking-[0.16em] border-2 border-[var(--brand-ink)] text-[var(--brand-ink)] hover:bg-[var(--brand-ink)] hover:text-[var(--brand-cream)] transition-colors"
+            className="play-btn play-btn-ghost"
           >
             {cancelLabel}
           </button>
@@ -118,7 +149,8 @@ export function ConsentModal({
             type="button"
             disabled={!allRequiredTicked}
             onClick={() => onConfirm(checked)}
-            className="px-6 py-3 text-xs font-bold uppercase tracking-[0.16em] bg-[var(--brand-ink)] text-[var(--brand-cream)] hover:bg-[var(--brand-rust)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="play-btn play-btn-primary"
+            style={!allRequiredTicked ? { opacity: 0.4, cursor: "not-allowed" } : undefined}
           >
             {confirmLabel}
           </button>

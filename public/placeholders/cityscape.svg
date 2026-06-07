@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 900" width="1800" height="900">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2D5BFF" stop-opacity="0.15"/>
+      <stop offset="40%" stop-color="#F7F6F3"/>
+      <stop offset="100%" stop-color="#E9C6A8" stop-opacity="0.4"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="72%" cy="28%" r="20%">
+      <stop offset="0%" stop-color="#E9C6A8" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </radialGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E9C6A8" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#9CB59C" stop-opacity="0.2"/>
+    </linearGradient>
+  </defs>
+  <rect width="1800" height="900" fill="url(#sky)"/>
+  <rect width="1800" height="900" fill="url(#sun)"/>
+  <!-- Horizon / ground -->
+  <rect x="0" y="640" width="1800" height="260" fill="url(#ground)"/>
+  <rect x="0" y="638" width="1800" height="3" fill="#111" opacity="0.05"/>
+  <!-- Buildings silhouettes (varied heights, brand-palette fills) -->
+  <!-- Far background buildings (very faint) -->
+  <rect x="0" y="380" width="120" height="260" fill="#9CB59C" opacity="0.2"/>
+  <rect x="140" y="320" width="160" height="320" fill="#2D5BFF" opacity="0.1"/>
+  <rect x="320" y="360" width="100" height="280" fill="#9CB59C" opacity="0.15"/>
+  <rect x="440" y="280" width="200" height="360" fill="#2D5BFF" opacity="0.12"/>
+  <rect x="660" y="340" width="140" height="300" fill="#9CB59C" opacity="0.15"/>
+  <rect x="820" y="240" width="240" height="400" fill="#2D5BFF" opacity="0.12"/>
+  <rect x="1080" y="300" width="180" height="340" fill="#9CB59C" opacity="0.15"/>
+  <rect x="1280" y="360" width="120" height="280" fill="#2D5BFF" opacity="0.1"/>
+  <rect x="1420" y="280" width="200" height="360" fill="#9CB59C" opacity="0.15"/>
+  <rect x="1640" y="320" width="160" height="320" fill="#2D5BFF" opacity="0.1"/>
+  <!-- Mid-ground buildings (more defined) -->
+  <rect x="60" y="460" width="90" height="180" fill="#E9C6A8" opacity="0.65"/>
+  <rect x="60" y="460" width="90" height="180" fill="none" stroke="#111" stroke-width="1" opacity="0.07"/>
+  <!-- Windows -->
+  <rect x="72" y="474" width="16" height="12" rx="2" fill="#fff" opacity="0.4"/>
+  <rect x="96" y="474" width="16" height="12" rx="2" fill="#fff" opacity="0.4"/>
+  <rect x="120" y="474" width="16" height="12" rx="2" fill="#fff" opacity="0.4"/>
+  <rect x="72" y="494" width="16" height="12" rx="2" fill="#2D5BFF" opacity="0.25"/>
+  <rect x="96" y="494" width="16" height="12" rx="2" fill="#fff" opacity="0.4"/>
+  <rect x="120" y="494" width="16" height="12" rx="2" fill="#2D5BFF" opacity="0.25"/>
+  <rect x="72" y="514" width="16" height="12" rx="2" fill="#fff" opacity="0.4"/>
+  <rect x="96" y="514" width="16" height="12" rx="2" fill="#fff" opacity="0.4"/>
+  <rect x="120" y="514" width="16" height="12" rx="2" fill="#fff" opacity="0.4"/>
+  <rect x="72" y="534" width="16" height="12" rx="2" fill="#fff" opacity="0.4"/>
+  <rect x="96" y="534" width="16" height="12" rx="2" fill="#2D5BFF" opacity="0.25"/>
+  <rect x="120" y="534" width="16" height="12" rx="2" fill="#fff" opacity="0.4"/>
+
+  <rect x="200" y="400" width="140" height="240" fill="#9CB59C" opacity="0.5"/>
+  <rect x="200" y="400" width="140" height="240" fill="none" stroke="#111" stroke-width="1" opacity="0.07"/>
+  <!-- Windows row 1 -->
+  <rect x="214" y="416" width="20" height="14" rx="2" fill="#fff" opacity="0.4"/>
+  <rect x="244" y="416" width="20" height="14" rx="2" fill="#fff" opacity="0.4"/>
+  <rect x="274" y="416" width="20" height="14" rx="2" fill="#2D5BFF" opacity="0.3"/>
+  <rect x="304" y="416" width="20" height="14" rx="2" fill="#fff" opacity="0.4"/>
+  <rect x="214" y="440" width="20" height="14" rx="2" fill="#2D5BFF" opacity="0.3"/>
+  <rect x="244" y="440" width="20" height="14" rx="2" fill="#fff" opacity="0.4"/>
+  <rect x="274" y="440" width="20" height="14" rx="2" fill="#fff" opacity="0.4"/>
+  <rect x="304" y="440" width="20" height="14" rx="2" fill="#2D5BFF" opacity="0.3"/>
+
+  <!-- Tall central tower -->
+  <rect x="720" y="300" width="200" height="340" fill="#2D5BFF" opacity="0.18"/>
+  <rect x="720" y="300" width="200" height="340" fill="none" stroke="#2D5BFF" stroke-width="1.5" opacity="0.2"/>
+  <!-- Tower windows grid -->
+  <rect x="734" y="316" width="24" height="16" rx="2" fill="#fff" opacity="0.35"/>
+  <rect x="768" y="316" width="24" height="16" rx="2" fill="#fff" opacity="0.35"/>
+  <rect x="802" y="316" width="24" height="16" rx="2" fill="#2D5BFF" opacity="0.4"/>
+  <rect x="836" y="316" width="24" height="16" rx="2" fill="#fff" opacity="0.35"/>
+  <rect x="870" y="316" width="24" height="16" rx="2" fill="#fff" opacity="0.35"/>
+  <rect x="734" y="344" width="24" height="16" rx="2" fill="#2D5BFF" opacity="0.4"/>
+  <rect x="768" y="344" width="24" height="16" rx="2" fill="#fff" opacity="0.35"/>
+  <rect x="802" y="344" width="24" height="16" rx="2" fill="#fff" opacity="0.35"/>
+  <rect x="836" y="344" width="24" height="16" rx="2" fill="#2D5BFF" opacity="0.4"/>
+  <rect x="870" y="344" width="24" height="16" rx="2" fill="#fff" opacity="0.35"/>
+  <!-- Repeat a few more rows -->
+  <rect x="734" y="372" width="24" height="16" rx="2" fill="#fff" opacity="0.35"/>
+  <rect x="768" y="372" width="24" height="16" rx="2" fill="#2D5BFF" opacity="0.4"/>
+  <rect x="802" y="372" width="24" height="16" rx="2" fill="#fff" opacity="0.35"/>
+  <rect x="836" y="372" width="24" height="16" rx="2" fill="#fff" opacity="0.35"/>
+  <rect x="870" y="372" width="24" height="16" rx="2" fill="#2D5BFF" opacity="0.4"/>
+  <!-- Tower antenna -->
+  <rect x="816" y="272" width="4" height="32" fill="#2D5BFF" opacity="0.35"/>
+  <circle cx="818" cy="268" r="5" fill="#FF4D6D" opacity="0.5"/>
+
+  <!-- Foreground buildings -->
+  <rect x="1100" y="420" width="160" height="220" fill="#E9C6A8" opacity="0.6"/>
+  <rect x="1100" y="420" width="160" height="220" fill="none" stroke="#111" stroke-width="1" opacity="0.07"/>
+  <rect x="1116" y="436" width="24" height="16" rx="2" fill="#fff" opacity="0.4"/>
+  <rect x="1150" y="436" width="24" height="16" rx="2" fill="#fff" opacity="0.4"/>
+  <rect x="1184" y="436" width="24" height="16" rx="2" fill="#2D5BFF" opacity="0.25"/>
+  <rect x="1116" y="462" width="24" height="16" rx="2" fill="#2D5BFF" opacity="0.25"/>
+  <rect x="1150" y="462" width="24" height="16" rx="2" fill="#fff" opacity="0.4"/>
+  <rect x="1184" y="462" width="24" height="16" rx="2" fill="#fff" opacity="0.4"/>
+
+  <rect x="1380" y="380" width="200" height="260" fill="#9CB59C" opacity="0.4"/>
+  <rect x="1380" y="380" width="200" height="260" fill="none" stroke="#111" stroke-width="1" opacity="0.07"/>
+  <!-- Street level -->
+  <rect x="0" y="638" width="1800" height="40" fill="#E9C6A8" opacity="0.3"/>
+  <!-- Street markings -->
+  <rect x="200" y="660" width="100" height="6" rx="3" fill="#fff" opacity="0.3"/>
+  <rect x="500" y="660" width="100" height="6" rx="3" fill="#fff" opacity="0.3"/>
+  <rect x="800" y="660" width="100" height="6" rx="3" fill="#fff" opacity="0.3"/>
+  <rect x="1100" y="660" width="100" height="6" rx="3" fill="#fff" opacity="0.3"/>
+  <rect x="1400" y="660" width="100" height="6" rx="3" fill="#fff" opacity="0.3"/>
+  <!-- Lime accent -->
+  <rect x="1600" y="380" width="8" height="260" fill="#C6F24E" opacity="0.2"/>
+</svg>

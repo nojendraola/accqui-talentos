@@ -1,0 +1,283 @@
+/* ============================================================
+   VOICES WALL — scoped under .dsgn-play .play-voices
+   Palette inherits from play-base.css vars:
+     --paper, --ink, --blue, --coral, --lime, --muted, --line, --card
+   ============================================================ */
+
+/* ── Section layout ─────────────────────────────────────────── */
+
+.dsgn-play .play-voices {
+  /* Extra vertical breathing room — the wall needs space */
+  padding-top: clamp(80px, 12vw, 160px);
+  padding-bottom: clamp(80px, 12vw, 160px);
+  /* Slight cream wash to distinguish from siblings */
+  background: var(--paper);
+  position: relative;
+  overflow: visible; /* cards can peek outside */
+}
+
+/* ── Header ─────────────────────────────────────────────────── */
+
+.dsgn-play .play-voices .vw-header {
+  margin-bottom: clamp(48px, 7vw, 80px);
+  max-width: 780px;
+}
+
+.dsgn-play .play-voices .vw-eyebrow {
+  /* inherited .play-eyebrow styles apply; colour override for variety */
+  color: var(--coral);
+}
+
+.dsgn-play .play-voices .vw-eyebrow::before {
+  background: var(--coral);
+}
+
+.dsgn-play .play-voices .vw-h2 {
+  /* allow line-breaks between phrases */
+  max-width: 14ch;
+  line-height: 1.02;
+}
+
+/* ── Card wall (the irregular pinned grid) ──────────────────── */
+
+.dsgn-play .play-voices .vw-wall {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(20px, 3vw, 36px);
+  /* give cards room to tilt without clip */
+  padding: 16px 8px 24px;
+}
+
+/* ── Card wrapper (carries the static positional offset) ──────── */
+
+.dsgn-play .play-voices .vw-card-wrapper {
+  /* will-change only on hover would be ideal but
+     motion applies inline styles which override; let browser decide */
+  cursor: default;
+}
+
+/* ── Card face ──────────────────────────────────────────────── */
+
+/* <figure> wrapper — reset browser-default margin so layout is identical
+   to the previous <div>-only structure. Inherits the card's flex column. */
+.dsgn-play .play-voices .vw-card__figure {
+  margin: 0;
+  padding: 0;
+  display: contents; /* participate in the card's flex gap as-if unwrapped */
+}
+
+.dsgn-play .play-voices .vw-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: clamp(20px, 2.5vw, 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: relative;
+  /* Layered shadow — deeper than a simple card to feel "physical" */
+  box-shadow:
+    0 2px 4px rgba(17, 17, 17, 0.06),
+    0 6px 18px rgba(17, 17, 17, 0.08),
+    0 20px 48px rgba(17, 17, 17, 0.07);
+  /* smooth shadow on return */
+  transition: box-shadow 0.35s ease;
+  will-change: transform;
+  /* crisp text after 3D transform */
+  -webkit-font-smoothing: antialiased;
+  /* remove tap highlight on mobile */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Deeper shadow on hover (pointer handles the lift via motion value) */
+.dsgn-play .play-voices .vw-card:hover {
+  box-shadow:
+    0 4px 8px rgba(17, 17, 17, 0.07),
+    0 12px 32px rgba(17, 17, 17, 0.12),
+    0 36px 72px rgba(17, 17, 17, 0.12);
+}
+
+/* ── Pin — tiny decorative circle at top-right ─────────────── */
+
+.dsgn-play .play-voices .vw-card__pin {
+  position: absolute;
+  top: -10px;
+  right: 28px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--coral);
+  box-shadow: 0 2px 8px rgba(255, 77, 109, 0.45);
+  border: 2px solid var(--card);
+}
+
+/* Vary pin colour by card position — 1st card: blue, 3rd: lime */
+.dsgn-play .play-voices .vw-wall li:nth-child(1) .vw-card__pin { background: var(--blue); box-shadow: 0 2px 8px rgba(45,91,255,0.35); }
+.dsgn-play .play-voices .vw-wall li:nth-child(2) .vw-card__pin { background: var(--coral); }
+.dsgn-play .play-voices .vw-wall li:nth-child(3) .vw-card__pin { background: var(--lime); box-shadow: 0 2px 8px rgba(198,242,78,0.5); }
+
+/* ── Top row: avatar + marker ───────────────────────────────── */
+
+.dsgn-play .play-voices .vw-card__top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dsgn-play .play-voices .vw-card__avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--line);
+  flex-shrink: 0;
+  /* grayscale — these are strangers' pain, not stock smiles */
+  filter: grayscale(1) contrast(1.05);
+}
+
+.dsgn-play .play-voices .vw-card__marker {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+  /* small-caps feel */
+  font-variant-caps: all-small-caps;
+}
+
+/* ── Quote — the human voice ────────────────────────────────── */
+
+.dsgn-play .play-voices .vw-card__quote {
+  margin: 0;
+  /* 1em base — scaled per-card inline by scaleQ multiplier */
+  font-size: 1rem;
+  line-height: 1.45;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-style: normal;
+  /* No serif here — bold grotesque gives the blunt, direct tone */
+}
+
+/* ── Coral underline — the drumbeat repeated on every card ──── */
+
+.dsgn-play .play-voices .vw-card__underline {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--coral);
+  /* width varies card to card for a hand-drawn feel */
+  width: 56px;
+  margin-top: 4px;
+}
+
+/* Each card's underline is a different width — same stroke, different length */
+.dsgn-play .play-voices .vw-wall li:nth-child(1) .vw-card__underline { width: 52px; }
+.dsgn-play .play-voices .vw-wall li:nth-child(2) .vw-card__underline { width: 68px; }
+.dsgn-play .play-voices .vw-wall li:nth-child(3) .vw-card__underline { width: 44px; }
+
+/* ── Source caption ─────────────────────────────────────────── */
+
+.dsgn-play .play-voices .vw-card__src {
+  margin-top: auto;
+}
+
+/* <figcaption> and its <cite> child share identical styling. <cite> is italic
+   by default — override explicitly so both reset to non-italic. */
+.dsgn-play .play-voices .vw-card__src,
+.dsgn-play .play-voices .vw-card__src cite {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ── Rhythm divider between rows ─────────────────────────────── */
+
+.dsgn-play .play-voices .vw-rhythm {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: clamp(24px, 4vw, 48px) 0;
+  /* horizontal padding aligns with wall cards */
+  padding: 0 8px;
+}
+
+.dsgn-play .play-voices .vw-rhythm__line {
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+  display: block;
+}
+
+.dsgn-play .play-voices .vw-rhythm__text {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--coral);
+  white-space: nowrap;
+  /* italic to feel like a stage direction */
+  font-style: italic;
+}
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+
+/* Tablet: 2-column wall, rotations still on */
+@media (max-width: 1024px) {
+  .dsgn-play .play-voices .vw-wall {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Mobile: single column, rotations off, pins hidden */
+@media (max-width: 640px) {
+  .dsgn-play .play-voices .vw-wall {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 8px 0 16px;
+  }
+
+  /* Reset all static offsets on mobile — motion inline styles
+     control the `style` attr, but we can override rotateZ here by
+     forcing transform to none at CSS level for the wrapper position offsets.
+     The motion rotateZ value is still applied inline — we neutralise the
+     visual rotation by overriding the wrapper translate that creates the nudge. */
+  .dsgn-play .play-voices .vw-card-wrapper {
+    transform: none !important;
+  }
+
+  /* On mobile force the card itself flat — override the inline rotateZ */
+  .dsgn-play .play-voices .vw-card {
+    transform: none !important;
+  }
+
+  /* Smaller pin on mobile */
+  .dsgn-play .play-voices .vw-card__pin {
+    width: 14px;
+    height: 14px;
+    top: -8px;
+    right: 20px;
+  }
+}
+
+/* ============================================================
+   PREFERS-REDUCED-MOTION
+   Disable tilt. Stagger entrance is handled by Framer's
+   global reduced-motion detection inside the component.
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  .dsgn-play .play-voices .vw-card {
+    transition: none !important;
+    transform: none !important;
+  }
+  .dsgn-play .play-voices .vw-card-wrapper {
+    transform: none !important;
+  }
+}

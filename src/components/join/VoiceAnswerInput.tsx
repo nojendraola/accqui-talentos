@@ -26,8 +26,7 @@ import { useVoiceConsent } from "./VoiceConsentContext";
 import { ConsentModal } from "./ConsentModal";
 import { saveVoiceAnswerMeta } from "@/app/join/apply/voice-actions";
 
-const inputClass =
-  "w-full px-4 py-3 text-base border-2 border-[var(--brand-ink)] bg-[var(--brand-cream)] focus:outline-none focus:border-[var(--brand-rust)]";
+// inputClass removed — Play design system uses .play-textarea directly
 
 // useSyncExternalStore needs a stable subscribe; support never changes at runtime.
 const noopSubscribe = () => () => {};
@@ -212,51 +211,68 @@ export function VoiceAnswerInput({
   }, [onChange]);
 
   return (
-    <div className="space-y-2">
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <textarea
         value={value}
         onChange={(e) => handleTextChange(e.target.value)}
         placeholder={placeholder}
         rows={rows}
         disabled={disabled}
-        className={`${inputClass} resize-none`}
+        className="play-textarea"
+        style={disabled ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
         aria-describedby={questionKey ? `${questionKey}-voice-note` : undefined}
       />
 
       {/* Live interim preview while dictating. */}
       {recording && interim && (
         <p
-          className="text-sm italic px-1"
-          style={{ color: "var(--brand-gray)" }}
+          className="play-field__helper"
+          style={{ fontStyle: "italic" }}
           aria-live="polite"
         >
           {interim}…
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
         {supported ? (
           <button
             type="button"
             onClick={handleMicClick}
             disabled={disabled}
             aria-pressed={recording}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold uppercase tracking-[0.14em] border-2 transition-colors ${
+            className={`play-btn play-btn--sm${recording ? "" : " play-btn-ghost"}`}
+            style={
               recording
-                ? "bg-[var(--brand-rust)] text-[var(--brand-cream)] border-[var(--brand-rust)]"
-                : "bg-transparent border-[var(--brand-ink)] text-[var(--brand-ink)] hover:bg-[var(--brand-ink)] hover:text-[var(--brand-cream)]"
-            }`}
+                ? {
+                    background: "var(--coral)",
+                    borderColor: "var(--coral)",
+                    color: "var(--card)",
+                    minHeight: 44,
+                    ...(disabled ? { opacity: 0.5, cursor: "not-allowed" } : {}),
+                  }
+                : {
+                    minHeight: 44,
+                    ...(disabled ? { opacity: 0.5, cursor: "not-allowed" } : {}),
+                  }
+            }
           >
             <span
               aria-hidden
-              className={`inline-block h-2.5 w-2.5 rounded-full ${
-                recording ? "animate-pulse bg-[var(--brand-cream)]" : "bg-[var(--brand-rust)]"
-              }`}
+              className={recording ? "play-saveindicator__dot" : undefined}
+              style={{
+                display: "inline-block",
+                width: 10,
+                height: 10,
+                borderRadius: "999px",
+                background: recording ? "var(--card)" : "var(--coral)",
+                animation: recording ? "play-pulse 1.2s ease-in-out infinite" : undefined,
+              }}
             />
             {recording ? `Stop · ${fmt(elapsedMs)}` : "Speak your answer"}
           </button>
         ) : (
-          <span className="text-sm" style={{ color: "var(--brand-gray)" }}>
+          <span className="play-field__helper">
             Voice input isn&apos;t available in this browser — please type your answer.
           </span>
         )}
@@ -265,8 +281,8 @@ export function VoiceAnswerInput({
           <button
             type="button"
             onClick={handleClear}
-            className="text-xs font-bold uppercase tracking-[0.14em] underline"
-            style={{ color: "var(--brand-gray)" }}
+            className="play-btn play-btn--sm play-btn-ghost"
+            style={{ color: "var(--muted)", borderColor: "transparent" }}
           >
             Clear
           </button>
@@ -274,9 +290,13 @@ export function VoiceAnswerInput({
       </div>
 
       {error && (
-        <p className="text-sm font-medium" style={{ color: "var(--brand-rust)" }} aria-live="assertive">
+        <p className="play-field__error" aria-live="assertive">
           {error}{" "}
-          <button type="button" onClick={startDictation} className="underline">
+          <button
+            type="button"
+            onClick={startDictation}
+            style={{ textDecoration: "underline", color: "inherit", background: "none", border: "none", cursor: "pointer", font: "inherit", padding: 0 }}
+          >
             Try again
           </button>
         </p>
@@ -285,8 +305,7 @@ export function VoiceAnswerInput({
       {supported && (
         <p
           id={questionKey ? `${questionKey}-voice-note` : undefined}
-          className="text-xs"
-          style={{ color: "var(--brand-gray)" }}
+          className="play-field__helper"
         >
           Your voice is only used to create your written answer. You can edit everything
           before submitting. We don&apos;t store your audio after transcription.

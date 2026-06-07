@@ -1,0 +1,191 @@
+/* ============================================================
+   Play — join.css
+   /join landing page styling. Scoped under .dsgn-play.
+   Mirrors the homepage's premium feel: hero with kicker badge,
+   bold headline, magnetic CTAs, soft rounded cards for paths.
+============================================================ */
+
+.dsgn-play .play-join {
+  position: relative;
+  min-height: 100vh;
+}
+
+/* --- Hero --------------------------------------------------------------- */
+.dsgn-play .play-join__hero {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: clamp(72px, 12vw, 160px) clamp(20px, 5vw, 72px) clamp(56px, 8vw, 96px);
+}
+.dsgn-play .play-join__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(45, 91, 255, 0.10);
+  color: var(--blue);
+  margin-bottom: 28px;
+}
+.dsgn-play .play-join__kicker::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--blue);
+}
+.dsgn-play .play-join__h1 {
+  font-size: clamp(48px, 9vw, 124px);
+  line-height: 0.96;
+  letter-spacing: -0.035em;
+  font-weight: 800;
+  margin: 0;
+  color: var(--ink);
+  max-width: 16ch;
+}
+.dsgn-play .play-join__h1-accent {
+  color: var(--blue);
+}
+.dsgn-play .play-join__standfirst {
+  margin-top: clamp(24px, 4vw, 36px);
+  font-size: clamp(18px, 2vw, 22px);
+  line-height: 1.55;
+  color: var(--muted);
+  max-width: 56ch;
+}
+.dsgn-play .play-join__cta-row {
+  margin-top: clamp(28px, 4vw, 40px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+/* --- Paths grid (the 4 ways to join) ------------------------------------ */
+.dsgn-play .play-join__paths {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 5vw, 72px) clamp(72px, 10vw, 128px);
+}
+.dsgn-play .play-join__paths-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18px;
+}
+.dsgn-play .play-join__path {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: clamp(24px, 3vw, 36px);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
+  text-decoration: none;
+  color: inherit;
+}
+.dsgn-play .play-join__path:hover {
+  transform: translateY(-2px);
+  border-color: rgba(17, 17, 17, 0.32);
+  box-shadow: 0 16px 40px rgba(17, 17, 17, 0.07);
+}
+.dsgn-play .play-join__path-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--paper-2);
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--ink);
+}
+.dsgn-play .play-join__path--blue   .play-join__path-num { background: rgba(45, 91, 255, 0.12);  color: var(--blue); }
+.dsgn-play .play-join__path--coral  .play-join__path-num { background: rgba(255, 77, 109, 0.12); color: var(--coral); }
+.dsgn-play .play-join__path--lime   .play-join__path-num { background: rgba(198, 242, 78, 0.45); color: var(--ink); }
+.dsgn-play .play-join__path-title {
+  font-size: clamp(22px, 2.4vw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin: 0;
+  color: var(--ink);
+}
+.dsgn-play .play-join__path-body {
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--muted);
+  margin: 0;
+}
+.dsgn-play .play-join__path-cta {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--blue);
+}
+.dsgn-play .play-join__path-cta::after { content: "→"; transition: transform 0.2s; }
+.dsgn-play .play-join__path:hover .play-join__path-cta::after { transform: translateX(3px); }
+
+/* --- Roles section ------------------------------------------------------ */
+.dsgn-play .play-join__roles {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: clamp(56px, 8vw, 96px) clamp(20px, 5vw, 72px) clamp(72px, 10vw, 128px);
+  border-top: 1px solid var(--line);
+}
+.dsgn-play .play-join__roles-head {
+  margin-bottom: clamp(28px, 4vw, 44px);
+  max-width: 720px;
+}
+.dsgn-play .play-join__roles-h2 {
+  font-size: clamp(32px, 5vw, 56px);
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+  color: var(--ink);
+  margin: 6px 0 0;
+}
+.dsgn-play .play-join__roles-lede {
+  margin: 12px 0 0;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.dsgn-play .play-join__role-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.dsgn-play .play-join__role {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink);
+}
+.dsgn-play .play-join__role-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--blue);
+  flex-shrink: 0;
+}
+.dsgn-play .play-join__role--coral .play-join__role-dot { background: var(--coral); }
+.dsgn-play .play-join__role--lime  .play-join__role-dot { background: var(--lime); }
+
+/* --- Mobile ------------------------------------------------------------- */
+@media (max-width: 800px) {
+  .dsgn-play .play-join__paths-grid { grid-template-columns: 1fr; }
+  .dsgn-play .play-join__role-grid  { grid-template-columns: 1fr; }
+}

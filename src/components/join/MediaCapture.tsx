@@ -269,15 +269,10 @@ export function MediaCapture(props: {
 
   return (
     <div className="block">
-      <span
-        className="block text-xs font-bold uppercase tracking-[0.16em] mb-2"
-        style={{ color: "var(--brand-ink)" }}
-      >
-        {props.label}
-      </span>
+      <span className="play-field__label">{props.label}</span>
 
-      {/* Tab toggle */}
-      <div className="flex gap-2 mb-4" role="tablist" aria-label={`${props.label} input method`}>
+      {/* Tab toggle — Record now / Upload file */}
+      <div className="play-chip-group" role="tablist" aria-label={`${props.label} input method`} style={{ marginBottom: "16px" }}>
         {(["record", "upload"] as const).map((t) => {
           const selected = tab === t;
           const labelText = t === "record" ? "Record now" : "Upload file";
@@ -296,11 +291,7 @@ export function MediaCapture(props: {
                 }
                 setTab(t);
               }}
-              className={`px-5 py-2.5 text-xs font-bold uppercase tracking-[0.1em] border-2 transition-colors ${
-                selected
-                  ? "bg-[var(--brand-ink)] text-[var(--brand-cream)] border-[var(--brand-ink)]"
-                  : "bg-transparent border-[var(--brand-ink)] text-[var(--brand-ink)] hover:bg-[var(--brand-ochre)]/40"
-              }`}
+              className="play-chip"
             >
               {labelText}
             </button>
@@ -308,19 +299,20 @@ export function MediaCapture(props: {
         })}
       </div>
 
-      <div className="border-2 border-[var(--brand-ink)] bg-[var(--brand-cream)] p-6">
+      <div className="play-card" style={{ padding: "24px" }}>
         {/* ---------- RECORD TAB ---------- */}
         {tab === "record" && (
           <div className="flex flex-col items-center gap-4 text-center">
             {status.phase === "idle" && (
               <>
-                <p className="text-sm" style={{ color: "var(--brand-gray)" }}>
+                <p style={{ fontSize: "14px", color: "var(--muted)" }}>
                   Up to {fmtTime(maxDurationSec)}. Take your time — you can re-record.
                 </p>
                 <button
                   type="button"
                   onClick={startRecording}
-                  className="px-8 py-4 text-xs font-bold uppercase tracking-[0.16em] bg-[var(--brand-rust)] text-[var(--brand-cream)] hover:bg-[var(--brand-ink)] transition-colors"
+                  className="play-btn play-btn-primary"
+                  style={{ minHeight: "52px", minWidth: "180px" }}
                 >
                   ● Start recording
                 </button>
@@ -332,24 +324,35 @@ export function MediaCapture(props: {
                 <div className="flex items-center gap-3">
                   <span
                     className="w-3 h-3 rounded-full animate-pulse"
-                    style={{ background: "var(--brand-rust)" }}
+                    style={{ background: "var(--coral)", flexShrink: 0 }}
                     aria-hidden="true"
                   />
                   <span
-                    className="text-2xl font-bold tabular-nums"
-                    style={{ color: "var(--brand-ink)", fontFamily: "var(--font-dm-serif)" }}
+                    style={{
+                      fontFamily: "ui-monospace, ui-monospace, monospace",
+                      fontSize: "32px",
+                      fontWeight: 700,
+                      color: "var(--ink)",
+                      fontVariantNumeric: "tabular-nums",
+                    }}
                     aria-live="polite"
                   >
                     {fmtTime(elapsed)}
                   </span>
-                  <span className="text-xs" style={{ color: "var(--brand-gray)" }}>
+                  <span style={{ fontSize: "13px", color: "var(--muted)" }}>
                     / {fmtTime(maxDurationSec)}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={stopRecording}
-                  className="px-8 py-4 text-xs font-bold uppercase tracking-[0.16em] bg-[var(--brand-ink)] text-[var(--brand-cream)] hover:bg-[var(--brand-rust)] transition-colors"
+                  className="play-btn play-btn-primary"
+                  style={{
+                    background: "var(--coral)",
+                    borderColor: "var(--coral)",
+                    minHeight: "52px",
+                    minWidth: "140px",
+                  }}
                 >
                   ■ Stop
                 </button>
@@ -361,23 +364,30 @@ export function MediaCapture(props: {
                 {mode === "audio" ? (
                   <audio src={previewUrl} controls className="w-full" />
                 ) : (
-                  <video src={previewUrl} controls className="w-full max-h-72 border-2 border-[var(--brand-ink)]" />
+                  <video
+                    src={previewUrl}
+                    controls
+                    className="w-full"
+                    style={{ maxHeight: "288px", borderRadius: "14px", background: "var(--ink)" }}
+                  />
                 )}
-                <p className="text-sm" style={{ color: "var(--brand-gray)" }}>
+                <p style={{ fontSize: "14px", color: "var(--muted)" }}>
                   Happy with it? Or have another go.
                 </p>
-                <div className="flex gap-2">
+                <div className="flex gap-2" style={{ flexWrap: "wrap", justifyContent: "center" }}>
                   <button
                     type="button"
                     onClick={discardRecording}
-                    className="px-6 py-3 text-xs font-bold uppercase tracking-[0.16em] border-2 border-[var(--brand-ink)] text-[var(--brand-ink)] hover:bg-[var(--brand-ink)] hover:text-[var(--brand-cream)] transition-colors"
+                    className="play-btn play-btn-ghost"
+                    style={{ minHeight: "44px" }}
                   >
                     Re-record
                   </button>
                   <button
                     type="button"
                     onClick={confirmRecording}
-                    className="px-6 py-3 text-xs font-bold uppercase tracking-[0.16em] bg-[var(--brand-forest)] text-[var(--brand-cream)] hover:bg-[var(--brand-ink)] transition-colors"
+                    className="play-btn play-btn-primary"
+                    style={{ minHeight: "44px" }}
                   >
                     Use this ✓
                   </button>
@@ -390,7 +400,7 @@ export function MediaCapture(props: {
             {status.phase === "done" && <DoneIndicator filename={status.filename} onReplace={discardRecording} />}
 
             {status.phase === "error" && (
-              <p className="text-sm font-medium" style={{ color: "var(--brand-rust)" }}>
+              <p className="play-field__error" style={{ margin: 0 }}>
                 {status.message}
               </p>
             )}
@@ -415,20 +425,23 @@ export function MediaCapture(props: {
                 />
                 <label
                   htmlFor={uploadInputId}
-                  className="flex flex-col items-center justify-center gap-2 w-full px-6 py-8 border-2 border-dashed border-[var(--brand-ink)] cursor-pointer hover:bg-[var(--brand-ochre)]/30 transition-colors"
+                  className="play-card play-card--dashed flex flex-col items-center justify-center gap-3 w-full cursor-pointer transition-colors"
+                  style={{
+                    padding: "28px 24px",
+                    borderRadius: "22px",
+                    minHeight: "120px",
+                    ...(status.phase === "error" ? { borderColor: "var(--coral)" } : {}),
+                  }}
                 >
                   <span className="text-2xl" aria-hidden="true">
                     ↑
                   </span>
-                  <span
-                    className="text-sm font-bold uppercase tracking-[0.1em]"
-                    style={{ color: "var(--brand-ink)" }}
-                  >
+                  <span className="play-btn play-btn-ghost" style={{ pointerEvents: "none" }}>
                     Choose a file
                   </span>
                 </label>
                 {status.phase === "error" && (
-                  <p className="text-sm font-medium" style={{ color: "var(--brand-rust)" }}>
+                  <p className="play-field__error" style={{ margin: 0 }}>
                     {status.message}
                   </p>
                 )}
@@ -439,9 +452,7 @@ export function MediaCapture(props: {
       </div>
 
       {props.helper && (
-        <p className="mt-2 text-sm" style={{ color: "var(--brand-gray)" }}>
-          {props.helper}
-        </p>
+        <p className="play-field__helper">{props.helper}</p>
       )}
     </div>
   );
@@ -449,12 +460,34 @@ export function MediaCapture(props: {
 
 function UploadingIndicator() {
   return (
-    <div className="flex flex-col items-center gap-2">
+    <div className="flex flex-col items-center gap-3">
       <span
-        className="w-6 h-6 border-2 border-[var(--brand-ochre)] border-t-transparent rounded-full animate-spin"
+        className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin"
+        style={{ borderColor: "var(--blue)", borderTopColor: "transparent" }}
         aria-hidden="true"
       />
-      <span className="text-sm font-bold uppercase tracking-[0.1em]" style={{ color: "var(--brand-gray)" }}>
+      <div
+        style={{
+          width: "100%",
+          maxWidth: "200px",
+          height: "4px",
+          borderRadius: "999px",
+          background: "var(--paper-2)",
+          overflow: "hidden",
+        }}
+        aria-hidden="true"
+      >
+        <div
+          style={{
+            height: "100%",
+            borderRadius: "999px",
+            background: "var(--blue)",
+            width: "60%",
+            animation: "play-upload-indeterminate 1.4s ease-in-out infinite",
+          }}
+        />
+      </div>
+      <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.1em" }}>
         Uploading…
       </span>
     </div>
@@ -464,17 +497,16 @@ function UploadingIndicator() {
 function DoneIndicator({ filename, onReplace }: { filename: string; onReplace: () => void }) {
   return (
     <div className="flex flex-col items-center gap-2">
-      <span className="text-2xl" style={{ color: "var(--brand-forest)" }} aria-hidden="true">
+      <span className="text-2xl" style={{ color: "var(--blue)" }} aria-hidden="true">
         ✓
       </span>
-      <span className="text-sm font-bold" style={{ color: "var(--brand-ink)" }}>
+      <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--ink)" }}>
         {filename}
       </span>
       <button
         type="button"
         onClick={onReplace}
-        className="text-xs font-bold uppercase tracking-[0.1em] underline"
-        style={{ color: "var(--brand-gray)" }}
+        className="play-btn play-btn-ghost play-btn--sm"
       >
         Replace
       </button>

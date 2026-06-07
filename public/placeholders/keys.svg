@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 1100" width="1100" height="1100">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="70%">
+      <stop offset="0%" stop-color="#F7F6F3"/>
+      <stop offset="60%" stop-color="#E9C6A8" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#9CB59C" stop-opacity="0.3"/>
+    </radialGradient>
+    <radialGradient id="spot" cx="40%" cy="40%" r="50%">
+      <stop offset="0%" stop-color="#fff" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="transparent"/>
+    </radialGradient>
+  </defs>
+  <rect width="1100" height="1100" fill="url(#bg)"/>
+  <rect width="1100" height="1100" fill="url(#spot)"/>
+  <!-- Key 1 (large, blue accent) -->
+  <g transform="translate(340,280) rotate(-35)">
+    <!-- Key bow (ring) -->
+    <circle cx="0" cy="0" r="90" fill="none" stroke="#2D5BFF" stroke-width="22" opacity="0.75"/>
+    <circle cx="0" cy="0" r="55" fill="#2D5BFF" opacity="0.12"/>
+    <!-- Key blade -->
+    <rect x="-11" y="90" width="22" height="280" rx="6" fill="#2D5BFF" opacity="0.65"/>
+    <!-- Key cuts -->
+    <rect x="11" y="160" width="32" height="18" rx="4" fill="#2D5BFF" opacity="0.65"/>
+    <rect x="11" y="210" width="24" height="18" rx="4" fill="#2D5BFF" opacity="0.65"/>
+    <rect x="11" y="255" width="36" height="18" rx="4" fill="#2D5BFF" opacity="0.65"/>
+    <rect x="11" y="300" width="20" height="18" rx="4" fill="#2D5BFF" opacity="0.65"/>
+  </g>
+  <!-- Key 2 (smaller, sage) -->
+  <g transform="translate(620,500) rotate(20)">
+    <circle cx="0" cy="0" r="68" fill="none" stroke="#9CB59C" stroke-width="18" opacity="0.7"/>
+    <circle cx="0" cy="0" r="40" fill="#9CB59C" opacity="0.1"/>
+    <rect x="-9" y="68" width="18" height="200" rx="5" fill="#9CB59C" opacity="0.7"/>
+    <rect x="9" y="120" width="28" height="14" rx="3" fill="#9CB59C" opacity="0.7"/>
+    <rect x="9" y="155" width="20" height="14" rx="3" fill="#9CB59C" opacity="0.7"/>
+    <rect x="9" y="186" width="32" height="14" rx="3" fill="#9CB59C" opacity="0.7"/>
+  </g>
+  <!-- Key 3 (small, coral) -->
+  <g transform="translate(480,680) rotate(55)">
+    <circle cx="0" cy="0" r="52" fill="none" stroke="#FF4D6D" stroke-width="14" opacity="0.6"/>
+    <circle cx="0" cy="0" r="30" fill="#FF4D6D" opacity="0.08"/>
+    <rect x="-7" y="52" width="14" height="150" rx="4" fill="#FF4D6D" opacity="0.6"/>
+    <rect x="7" y="88" width="22" height="12" rx="3" fill="#FF4D6D" opacity="0.6"/>
+    <rect x="7" y="114" width="16" height="12" rx="3" fill="#FF4D6D" opacity="0.6"/>
+    <rect x="7" y="136" width="24" height="12" rx="3" fill="#FF4D6D" opacity="0.6"/>
+  </g>
+  <!-- Keyring chain suggestion -->
+  <path d="M340,280 Q480,350 550,400" stroke="#E9C6A8" stroke-width="8" fill="none" opacity="0.5" stroke-linecap="round"/>
+  <!-- Shadow/ground -->
+  <ellipse cx="550" cy="900" rx="350" ry="40" fill="#111" opacity="0.05"/>
+</svg>

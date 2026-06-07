@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 760" width="1000" height="760">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#F7F6F3"/>
+      <stop offset="100%" stop-color="#E9C6A8" stop-opacity="0.4"/>
+    </linearGradient>
+  </defs>
+  <rect width="1000" height="760" fill="url(#bg)"/>
+  <!-- Icon: document / lease -->
+  <rect x="350" y="160" width="300" height="380" rx="16" fill="#fff" opacity="0.8"/>
+  <rect x="350" y="160" width="300" height="380" rx="16" fill="none" stroke="#111" stroke-width="2" opacity="0.1"/>
+  <!-- Fold corner -->
+  <path d="M600,160 L650,210 L600,210 Z" fill="#E9C6A8" opacity="0.5"/>
+  <path d="M600,160 L650,210 L600,210 Z" fill="none" stroke="#111" stroke-width="1.5" opacity="0.1"/>
+  <!-- Lines -->
+  <rect x="380" y="220" width="200" height="10" rx="5" fill="#111" opacity="0.4"/>
+  <rect x="380" y="244" width="240" height="8" rx="4" fill="#111" opacity="0.18"/>
+  <rect x="380" y="260" width="200" height="8" rx="4" fill="#111" opacity="0.18"/>
+  <rect x="380" y="276" width="220" height="8" rx="4" fill="#111" opacity="0.18"/>
+  <rect x="380" y="304" width="180" height="8" rx="4" fill="#111" opacity="0.35"/>
+  <rect x="380" y="322" width="240" height="8" rx="4" fill="#111" opacity="0.15"/>
+  <rect x="380" y="338" width="200" height="8" rx="4" fill="#111" opacity="0.15"/>
+  <!-- Signature -->
+  <rect x="380" y="440" width="180" height="2" fill="#111" opacity="0.15"/>
+  <path d="M384,438 Q404,428 424,434 Q436,438 448,432" stroke="#FF4D6D" stroke-width="2.5" fill="none" opacity="0.5" stroke-linecap="round"/>
+  <!-- Check badge overlay -->
+  <circle cx="620" cy="500" r="44" fill="#2D5BFF" opacity="0.9"/>
+  <path d="M600,500 L614,514 L640,488" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Label -->
+  <rect x="320" y="588" width="360" height="14" rx="7" fill="#111" opacity="0.5"/>
+  <rect x="380" y="612" width="240" height="10" rx="5" fill="#111" opacity="0.2"/>
+  <!-- Accents -->
+  <circle cx="880" cy="120" r="48" fill="#9CB59C" opacity="0.2"/>
+  <circle cx="120" cy="640" r="36" fill="#2D5BFF" opacity="0.08"/>
+</svg>

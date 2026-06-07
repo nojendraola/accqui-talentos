@@ -1,7 +1,23 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, DM_Serif_Display } from "next/font/google";
 import { CookieBanner } from "@/components/CookieBanner";
 import "./globals.css";
+
+// Play design system — loaded once at the root so every page that opens
+// a .dsgn-play scope (homepage today, the funnel + portal after Phase 1,
+// the rest after Phase 2) inherits the styles. Scoped CSS, so it never
+// affects pages that haven't opted in.
+import "./designs/play-base.css";
+import "./designs/play/hero.css";
+import "./designs/play/stakes.css";
+import "./designs/play/movein.css";
+import "./designs/play/toolkit.css";
+import "./designs/play/letters.css";
+import "./designs/play/voices.css";
+import "./designs/play/closing.css";
+import "./designs/play/forms.css";
+import "./designs/play/join.css";
+import "./designs/play/portal.css";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -23,13 +39,35 @@ export const metadata: Metadata = {
   },
   description:
     "Apply, contribute, beta-test, or join the community. The internal operating system for everyone building Accqui with us.",
-  metadataBase: new URL("https://join.accqui.com"),
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://join.accqui.com",
+  ),
   openGraph: {
     title: "Accqui TalentOS — Join the movement",
     description: "Apply, contribute, beta-test, or join the community.",
     type: "website",
     locale: "en_GB",
   },
+  // Promote social cards to large preview (Twitter/X, LinkedIn, iMessage)
+  twitter: { card: "summary_large_image" },
+  // Apple touch icon for iOS home-screen pins
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+    apple: "/icon.svg",
+  },
+};
+
+// Next 15: themeColor/viewport live in a separate `viewport` export.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#111111" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+  ],
 };
 
 export default function RootLayout({
@@ -42,6 +80,21 @@ export default function RootLayout({
       data-brand="mission"
     >
       <body className="min-h-full flex flex-col">
+        {/* No-JS fallback: Framer Motion sets initial={{opacity:0}} inline on
+            every reveal — without JS those styles never animate back, leaving
+            the page mostly invisible (real SEO + a11y bug). This forces all
+            motion elements visible when scripts can't run.
+            <noscript> must live inside <body> (or <head>) — it cannot be a
+            direct child of <html> per the HTML spec, which would cause a
+            React hydration warning. */}
+        <noscript>
+          <style
+            dangerouslySetInnerHTML={{
+              __html:
+                ".dsgn-play [style*=\"opacity:0\"],.dsgn-play [style*=\"opacity: 0\"]{opacity:1!important;transform:none!important;}",
+            }}
+          />
+        </noscript>
         {children}
         <CookieBanner />
       </body>
