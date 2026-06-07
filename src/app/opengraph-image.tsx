@@ -25,34 +25,19 @@ export default function OG() {
           fontFamily: "system-ui, -apple-system, sans-serif",
         }}
       >
-        {/* Lockup — icon + wordmark + tagline */}
+        {/* Lockup — real PNG icon + wordmark + tagline.
+            next/og's edge runtime fetches the URL at render-time; we serve
+            from the same domain so it's CDN-warm and adds no measurable
+            latency to OG generation. */}
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          {/* Logo square — the navy app icon. Inlined as SVG so the edge
-              runtime renderer doesn't have to fetch the asset. */}
-          <div
-            style={{
-              display: "flex",
-              width: 48,
-              height: 48,
-              borderRadius: 11,
-              background: "#1c2233",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <svg
-              width="34"
-              height="34"
-              viewBox="0 0 1024 1024"
-              xmlns="http://www.w3.org/2000/svg"
-              style={{ display: "block" }}
-            >
-              <g fill="#EFEAD8" fillRule="evenodd">
-                <path d="M 512 232 L 254 800 L 376 800 L 432 668 L 592 668 L 648 800 L 770 800 Z M 458 560 L 566 560 L 512 412 Z" />
-                <rect x="432" y="588" width="160" height="56" />
-              </g>
-            </svg>
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="https://accqui.com/icon-192.png"
+            alt="Accqui"
+            width={56}
+            height={56}
+            style={{ borderRadius: 12, display: "block" }}
+          />
           <span
             style={{
               fontSize: 32,
