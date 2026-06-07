@@ -55,13 +55,21 @@ export const metadata: Metadata = {
   },
   // Promote social cards to large preview (Twitter/X, LinkedIn, iMessage)
   twitter: { card: "summary_large_image" },
-  // Apple touch icon for iOS home-screen pins
+  // Favicon stack — SVG first for modern browsers (crisp at any size),
+  // raster fallbacks for older clients + native app contexts.
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "any" },
       { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48", type: "image/x-icon" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
-    apple: "/icon.svg",
+    // iOS home-screen pins use a dedicated 180×180 PNG (Apple ignores SVG here).
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    // Pinned-tab icon for Safari (monochromatic — the mark-only variant).
+    other: [
+      { rel: "mask-icon", url: "/icon-mark.svg", color: "#1c2233" },
+    ],
   },
 };
 
@@ -71,9 +79,12 @@ export const viewport: Viewport = {
   initialScale: 1,
   // Edge-to-edge on iPhones with a notch / dynamic island.
   viewportFit: "cover",
+  // Match the icon's navy backdrop so the OS chrome and the app icon look
+  // like one design system. Was #111 / #0a0a0a — slightly off-brand vs the
+  // new logo's navy.
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#111111" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+    { media: "(prefers-color-scheme: light)", color: "#1c2233" },
+    { media: "(prefers-color-scheme: dark)", color: "#161a28" },
   ],
 };
 

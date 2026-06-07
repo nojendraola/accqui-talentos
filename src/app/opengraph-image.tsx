@@ -25,11 +25,37 @@ export default function OG() {
           fontFamily: "system-ui, -apple-system, sans-serif",
         }}
       >
-        {/* Wordmark */}
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        {/* Lockup — icon + wordmark + tagline */}
+        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          {/* Logo square — the navy app icon. Inlined as SVG so the edge
+              runtime renderer doesn't have to fetch the asset. */}
+          <div
+            style={{
+              display: "flex",
+              width: 48,
+              height: 48,
+              borderRadius: 11,
+              background: "#1c2233",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <svg
+              width="34"
+              height="34"
+              viewBox="0 0 1024 1024"
+              xmlns="http://www.w3.org/2000/svg"
+              style={{ display: "block" }}
+            >
+              <g fill="#EFEAD8" fillRule="evenodd">
+                <path d="M 512 232 L 254 800 L 376 800 L 432 668 L 592 668 L 648 800 L 770 800 Z M 458 560 L 566 560 L 512 412 Z" />
+                <rect x="432" y="588" width="160" height="56" />
+              </g>
+            </svg>
+          </div>
           <span
             style={{
-              fontSize: 28,
+              fontSize: 32,
               fontWeight: 800,
               letterSpacing: -1,
               color: "#111",
@@ -37,7 +63,7 @@ export default function OG() {
           >
             accqui
           </span>
-          <span style={{ fontSize: 28, color: "#2D5BFF" }}>.</span>
+          <span style={{ fontSize: 32, color: "#2D5BFF" }}>.</span>
           <span
             style={{
               fontSize: 12,

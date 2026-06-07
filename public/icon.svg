@@ -1,13 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#111111"/>
-      <stop offset="1" stop-color="#1a1a1a"/>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1f253a"/>
+      <stop offset="100%" stop-color="#161a28"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#g)"/>
-  <text x="50%" y="50%" text-anchor="middle" dominant-baseline="central"
-        font-family="Inter, -apple-system, system-ui, sans-serif"
-        font-size="280" font-weight="900" fill="#F7F6F3" letter-spacing="-10">a</text>
-  <circle cx="392" cy="378" r="20" fill="#2D5BFF"/>
+  <rect width="1024" height="1024" rx="220" fill="url(#bg)"/>
+  <g fill="#EFEAD8" fill-rule="evenodd">
+    <path d="M 512 232 L 254 800 L 376 800 L 432 668 L 592 668 L 648 800 L 770 800 Z M 458 560 L 566 560 L 512 412 Z"/>
+    <rect x="432" y="588" width="160" height="56"/>
+  </g>
 </svg>

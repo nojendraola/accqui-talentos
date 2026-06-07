@@ -1,9 +1,10 @@
 // Shared chrome for every /auth/* page.
-// Centred narrow column, accqui wordmark top-left, optional bottom-link slot.
-// Pure server component — no client state needed at this level.
+// Centred narrow column; top-left lockup (icon + wordmark) acts as
+// home link, top-right has a quiet portal link. Pure server component.
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Logo } from "@/components/ui/Logo";
 
 interface AuthShellProps {
   kicker: string;
@@ -22,9 +23,7 @@ export function AuthShell({ kicker, title, lede, children, footer }: AuthShellPr
       <main id="main" className="play-auth">
         <div className="play-auth__container">
           <header className="play-auth__topbar">
-            <Link href="/" className="play-auth__brand" aria-label="Accqui — back to home">
-              accqui<span className="play-auth__brand-dot">.</span>
-            </Link>
+            <Logo variant="lockup" size="md" href="/" ariaLabel="Accqui — back to home" />
             <Link href="/portal" className="play-auth__topbar-link">
               The portal &rarr;
             </Link>

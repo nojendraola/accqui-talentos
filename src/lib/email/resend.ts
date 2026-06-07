@@ -25,6 +25,37 @@ const PLAY_INK = "#111111";
 const PLAY_BLUE = "#2D5BFF";
 const PLAY_MUTED = "#6B675F";
 
+// Public URL to the brand mark. We use the 192px PNG (not the SVG) because
+// the major email clients (Outlook, Gmail, Apple Mail) historically render
+// raster much more reliably than SVG. Hosted at accqui.com so it's cached at
+// the edge + carries our domain reputation (helps deliverability).
+const BRAND_LOGO_URL = "https://accqui.com/icon-192.png";
+
+/**
+ * Render the standard email header lockup: rounded square logo + Accqui
+ * wordmark + eyebrow tag. Used by every transactional email so the brand
+ * arrival is consistent across the inbox.
+ */
+function emailHeader(eyebrow: string, accentColor: string = PLAY_BLUE): string {
+  return `
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 28px;">
+      <tr>
+        <td valign="middle" style="padding-right:12px;">
+          <img src="${BRAND_LOGO_URL}" alt="Accqui" width="44" height="44" style="display:block;border-radius:10px;border:0;outline:none;text-decoration:none;" />
+        </td>
+        <td valign="middle">
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:${accentColor};line-height:1;">
+            ${eyebrow}
+          </div>
+          <div style="font-size:18px;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};line-height:1.1;margin-top:4px;">
+            accqui<span style="color:${PLAY_BLUE};">.</span>
+          </div>
+        </td>
+      </tr>
+    </table>
+  `;
+}
+
 /**
  * Confirm to an applicant that we've received their application.
  * Never throws on a missing key — callers may still want the submit to
@@ -66,9 +97,7 @@ export async function sendApplicationReceived(
   const html = `
   <div style="margin:0;padding:0;background:${PAPER};">
     <div style="max-width:560px;margin:0 auto;padding:40px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${INK};">
-      <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:${RUST};">
-        Accqui · TalentOS
-      </p>
+      ${emailHeader("Accqui · TalentOS", RUST)}
       <h1 style="margin:0 0 24px;font-size:30px;line-height:1.1;font-weight:700;color:${INK};">
         We've got your application.
       </h1>
@@ -153,9 +182,7 @@ export async function sendInterviewInvite(
   const html = `
   <div style="margin:0;padding:0;background:${PAPER};">
     <div style="max-width:560px;margin:0 auto;padding:40px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${INK};">
-      <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:${RUST};">
-        Accqui · TalentOS
-      </p>
+      ${emailHeader("Accqui · TalentOS", RUST)}
       <h1 style="margin:0 0 24px;font-size:30px;line-height:1.1;font-weight:700;color:${INK};">
         Let's talk.
       </h1>
@@ -238,9 +265,7 @@ export async function sendMagicLink(
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
     <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
 
-      <p style="margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:${PLAY_BLUE};">
-        Accqui &middot; sign in
-      </p>
+      ${emailHeader("Accqui · sign in", PLAY_BLUE)}
 
       <h1 style="margin:0 0 24px;font-size:28px;line-height:1.15;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
         Here's your sign-in link.
@@ -308,9 +333,7 @@ export async function sendPasswordResetLink(
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
     <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
 
-      <p style="margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:${PLAY_BLUE};">
-        Accqui &middot; reset password
-      </p>
+      ${emailHeader("Accqui · reset password", PLAY_BLUE)}
 
       <h1 style="margin:0 0 24px;font-size:28px;line-height:1.15;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
         Reset your password.
@@ -435,9 +458,7 @@ export async function sendCandidateInterviewFeedback(
   const html = `
   <div style="margin:0;padding:0;background:${PAPER};">
     <div style="max-width:560px;margin:0 auto;padding:40px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${INK};">
-      <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:${RUST};">
-        Accqui · TalentOS
-      </p>
+      ${emailHeader("Accqui · TalentOS", RUST)}
       <h1 style="margin:0 0 24px;font-size:28px;line-height:1.15;font-weight:700;color:${INK};">
         Thank you for interviewing with us.
       </h1>

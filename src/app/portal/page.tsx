@@ -202,10 +202,12 @@ export default async function PortalPage() {
 
           {/* Top bar */}
           <div className="play-portal__topbar">
-            <span className="play-portal__brand">
-              accqui<span className="play-portal__brand-dot">.</span>
+            <Link href="/" className="play-portal__brand" aria-label="Accqui — home" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "10px" }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/icon.svg" alt="" aria-hidden width={28} height={28} style={{ display: "block", borderRadius: 6 }} />
+              <span>accqui<span className="play-portal__brand-dot">.</span></span>
               <span className="play-portal__brand-sub">Your application</span>
-            </span>
+            </Link>
             <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
               <NotificationBell />
               {/* Sign-out posts to a route handler that clears the session cookies. */}

@@ -90,7 +90,7 @@ export function organizationLD(): OrgLD {
     name: "Accqui",
     url: origin,
     email: "hello@accqui.com",
-    logo: `${origin}/icon.svg`,
+    logo: `${origin}/icon-512.png`,
     description:
       "A movement, a method, and a tool — for UK tenants who deserve better. Coming to Leeds, 2026.",
     foundingDate: "2026",
@@ -160,7 +160,7 @@ export function articleLD({
     publisher: {
       "@type": "Organization",
       name: "Accqui",
-      logo: { "@type": "ImageObject", url: `${origin}/icon.svg` },
+      logo: { "@type": "ImageObject", url: `${origin}/icon-512.png` },
     },
     mainEntityOfPage: { "@type": "WebPage", "@id": absoluteUrl(path) },
   };

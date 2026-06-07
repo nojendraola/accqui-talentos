@@ -47,12 +47,15 @@ export default async function AdminLayout({
       {/* Fixed sidebar */}
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col p-4 md:flex">
         <div className="flex h-full flex-col rounded-[var(--radius-card)] bg-[var(--brand-navy)] text-[var(--brand-cream-admin)] shadow-sm">
-          {/* Brand */}
+          {/* Brand — real logo replacing the gold placeholder square. */}
           <div className="px-6 pt-6 pb-5">
             <div className="flex items-center gap-2.5">
-              <span
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/icon.svg"
+                alt=""
                 aria-hidden
-                className="inline-block h-6 w-6 rounded-[8px] bg-[var(--brand-gold)]"
+                className="h-7 w-7 rounded-[8px] shadow-[0_2px_8px_rgba(0,0,0,0.25)]"
               />
               <span className="text-sm font-semibold tracking-tight">
                 Accqui TalentOS
@@ -87,9 +90,12 @@ export default async function AdminLayout({
       {/* Mobile top bar — visible only below md breakpoint */}
       <div className="fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-3 border-b border-[var(--brand-navy)]/10 bg-[var(--brand-navy)] px-4 py-3 md:hidden">
         <div className="flex items-center gap-2">
-          <span
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/icon.svg"
+            alt=""
             aria-hidden
-            className="inline-block h-5 w-5 rounded-[6px] bg-[var(--brand-gold)]"
+            className="h-6 w-6 rounded-[6px]"
           />
           <span className="text-sm font-semibold text-white">
             Accqui Admin

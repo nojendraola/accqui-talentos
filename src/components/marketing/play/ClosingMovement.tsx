@@ -437,7 +437,11 @@ function FooterSection() {
       <div className="cm-footer__top">
         {/* Brand + blurb */}
         <div className="cm-footer__brand-col">
-          <div className="cm-footer__wordmark">{FOOTER.brand}</div>
+          <div className="cm-footer__wordmark" style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/icon.svg" alt="" aria-hidden width={36} height={36} style={{ display: "block", borderRadius: 8 }} />
+            <span>{FOOTER.brand}</span>
+          </div>
           <p className="cm-footer__blurb">{FOOTER.blurb}</p>
         </div>
 
