@@ -15,6 +15,7 @@
 // The fallback <a href> at the bottom is for users with JS disabled or where
 // the immediate redirect fails — keeps them un-stranded.
 import type { Metadata } from "next";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Signing you in…",
@@ -128,7 +129,7 @@ export default async function AuthCallbackPage({
             Continue manually →
           </a>
         </noscript>
-        <a
+        <Link
           href="/"
           style={{
             position: "fixed",
@@ -142,7 +143,7 @@ export default async function AuthCallbackPage({
           }}
         >
           Go to home
-        </a>
+        </Link>
 
         {/* JS redirect — fires immediately after parse, before React hydrates.
             window.location.replace avoids adding to history (like a 302). */}

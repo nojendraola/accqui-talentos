@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from "motion/react";
 import { StepProgress } from "./StepProgress";
@@ -246,7 +247,7 @@ export function ApplicationWizard() {
               chrome; height collapses to ~36px so it doesn't push the
               progress bar down meaningfully. */}
           <div className="play-stepshell__brand-row">
-            <a
+            <Link
               href="/"
               className="play-stepshell__brand"
               aria-label="Accqui — home (your progress will be saved)"
@@ -261,13 +262,13 @@ export function ApplicationWizard() {
                 style={{ display: "block", borderRadius: 5 }}
               />
               <span>accqui</span>
-            </a>
-            <a
+            </Link>
+            <Link
               href="/auth/signin?next=/portal"
               className="play-stepshell__brand-signin"
             >
               Sign in
-            </a>
+            </Link>
           </div>
           <StepProgress
             currentStep={step}
