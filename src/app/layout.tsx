@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, DM_Serif_Display } from "next/font/google";
 import { CookieBanner } from "@/components/CookieBanner";
+import { HashSessionHandler } from "@/components/portal/HashSessionHandler";
 import { organizationLD, websiteLD, jsonLd } from "@/lib/seo";
 import "./globals.css";
 
@@ -100,6 +101,12 @@ export default function RootLayout({
             }}
           />
         </noscript>
+        {/* Global Supabase implicit-flow session recovery: if any page receives
+            an #access_token=… in its URL hash (Supabase's fallback when the
+            redirect_to wasn't allowlisted), this client component captures it
+            into cookies + refreshes. Mounted in the root layout so EVERY page
+            self-heals, not just /portal. No-op when the hash is empty. */}
+        <HashSessionHandler />
         {children}
         <CookieBanner />
         {/* JSON-LD structured data: Organization + WebSite. Rendered server-
