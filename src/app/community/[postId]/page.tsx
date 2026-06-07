@@ -55,37 +55,28 @@ export default async function CommunityPostPage({
   if (!user) {
     // Redirect via the signed-out prompt pattern (mirror portal)
     return (
-      <main
-        className="flex-1 px-6 py-24 md:py-32 max-w-2xl mx-auto w-full"
-        style={{ color: "var(--brand-ink)" }}
-      >
-        <div
-          className="inline-block text-[11px] font-bold uppercase tracking-[0.22em] px-4 py-2 mb-8"
-          style={{ background: "var(--brand-rust)", color: "var(--brand-cream)" }}
-        >
-          The community
-        </div>
-        <h1
-          className="text-4xl md:text-6xl leading-[0.95] tracking-tight mb-6"
-          style={{ fontFamily: "var(--font-dm-serif)" }}
-        >
-          This discussion is
-          <br />
-          <span className="italic" style={{ color: "var(--brand-rust)" }}>
-            members only.
-          </span>
-        </h1>
-        <p className="text-lg leading-relaxed mb-10" style={{ color: "var(--brand-ink)" }}>
-          Sign in to read and join community discussions.
-        </p>
-        <Link
-          href="/portal"
-          className="inline-flex items-center px-7 py-4 text-xs font-bold uppercase tracking-[0.16em] transition-colors hover:bg-[var(--brand-rust)]"
-          style={{ background: "var(--brand-ink)", color: "var(--brand-cream)" }}
-        >
-          Sign in to continue →
-        </Link>
-      </main>
+      <div className="dsgn-play">
+        <a href="#main" className="play-skip">
+          Skip to content
+        </a>
+        <main id="main" className="play-thread">
+          <div className="play-thread__container">
+            <div className="play-card play-card--muted">
+              <p className="play-eyebrow">The community</p>
+              <h1 className="play-thread__post-title">
+                This discussion is{" "}
+                <em>members only.</em>
+              </h1>
+              <p style={{ fontSize: "17px", lineHeight: 1.55, color: "var(--muted)", marginBottom: "24px" }}>
+                Sign in to read and join community discussions.
+              </p>
+              <Link href="/portal" className="play-btn play-btn-primary">
+                Sign in to continue →
+              </Link>
+            </div>
+          </div>
+        </main>
+      </div>
     );
   }
 
@@ -143,122 +134,85 @@ export default async function CommunityPostPage({
   const isAnnouncement = post.kind === "announcement";
 
   return (
-    <main
-      className="min-h-screen"
-      style={{ background: "var(--brand-paper)", color: "var(--brand-ink)" }}
-    >
-      <div className="max-w-3xl mx-auto w-full px-6 py-14 md:py-20">
+    <div className="dsgn-play">
+      <a href="#main" className="play-skip">
+        Skip to content
+      </a>
+      <main id="main" className="play-thread">
+        <div className="play-thread__container">
 
-        {/* Back to community */}
-        <Link
-          href="/community"
-          className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] mb-10 transition-colors hover:text-[var(--brand-rust)]"
-          style={{ color: "var(--brand-gray)" }}
-        >
-          <span aria-hidden>←</span> Community
-        </Link>
+          {/* Back to community */}
+          <Link className="play-thread__back" href="/community">
+            ← Community
+          </Link>
 
-        {/* Post */}
-        <article
-          className="border-2 p-8 md:p-10 mb-12"
-          style={{ borderColor: "var(--brand-ink)", background: "var(--brand-cream)" }}
-        >
-          {isAnnouncement && (
-            <div
-              className="text-[10px] font-bold uppercase tracking-[0.2em] mb-3"
-              style={{ color: "var(--brand-ochre)" }}
-            >
-              Announcement{post.pinned ? " · Pinned" : ""}
+          {/* Post */}
+          <article className="play-thread__post">
+            <div className="play-thread__post-meta">
+              {authorName && <strong>{authorName}</strong>}
+              <time dateTime={post.created_at ?? undefined}>{formatDate(post.created_at)}</time>
+              {isAnnouncement && (
+                <span className="play-status play-status--open">
+                  Announcement{post.pinned ? " · Pinned" : ""}
+                </span>
+              )}
+              {!isAnnouncement && post.pinned && (
+                <span className="play-status play-status--triaged">Pinned</span>
+              )}
             </div>
-          )}
-          <h1
-            className="text-3xl md:text-5xl leading-[1.0] tracking-tight mb-5"
-            style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-          >
-            {post.title}
-          </h1>
-          {post.body && (
-            <div
-              className="text-base md:text-lg leading-relaxed whitespace-pre-wrap mb-6"
-              style={{ color: "var(--brand-gray)" }}
-            >
-              {post.body}
-            </div>
-          )}
-          <div
-            className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] pt-4 border-t"
-            style={{ color: "var(--brand-gray)", borderColor: "var(--brand-paper-2)" }}
-          >
-            {authorName && <span>{authorName}</span>}
-            {authorName && <span aria-hidden>·</span>}
-            <time dateTime={post.created_at}>{formatDate(post.created_at)}</time>
-          </div>
-        </article>
+            <h1 className="play-thread__post-title">{post.title}</h1>
+            {post.body && (
+              <div className="play-thread__post-body">
+                {post.body.split("\n").map((line, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: stable ordered paragraphs from static body text
+                  <p key={i}>{line}</p>
+                ))}
+              </div>
+            )}
+          </article>
 
-        {/* Comments */}
-        <section aria-label="Comments">
-          <div
-            className="text-[11px] font-bold uppercase tracking-[0.22em] flex items-center gap-3 mb-6"
-            style={{ color: "var(--brand-rust)" }}
-          >
-            <span aria-hidden className="inline-block w-12 h-[2px]" style={{ background: "var(--brand-rust)" }} />
-            {comments.length === 0
-              ? "No replies yet"
-              : `${comments.length} ${comments.length === 1 ? "reply" : "replies"}`}
-          </div>
+          {/* Comments */}
+          <section aria-label="Comments" className="play-comments">
+            <p className="play-comments__heading">
+              {comments.length === 0
+                ? "No replies yet"
+                : `${comments.length} ${comments.length === 1 ? "reply" : "replies"}`}
+            </p>
 
-          {comments.length > 0 && (
-            <ul className="flex flex-col gap-4 mb-10">
-              {comments.map((comment) => {
-                const name = comment.author_id
-                  ? (profilesByAuthorId.get(comment.author_id) ?? "Member")
-                  : "Member";
-                return (
-                  <li
-                    key={comment.id}
-                    className="border-2 p-5 md:p-6"
-                    style={{ borderColor: "var(--brand-ink)", background: "var(--brand-cream)" }}
-                  >
-                    <div
-                      className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] mb-3"
-                      style={{ color: "var(--brand-rust)" }}
-                    >
-                      <span className="font-bold">{name}</span>
-                      <span aria-hidden>·</span>
-                      <time dateTime={comment.created_at}>{formatDate(comment.created_at)}</time>
-                    </div>
-                    <p className="text-base leading-relaxed whitespace-pre-wrap" style={{ color: "var(--brand-ink)" }}>
-                      {comment.body}
-                    </p>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+            {comments.map((comment) => {
+              const name = comment.author_id
+                ? (profilesByAuthorId.get(comment.author_id) ?? "Member")
+                : "Member";
+              return (
+                <div key={comment.id} className="play-comment">
+                  <div className="play-comment__meta">
+                    <span className="play-comment__author">{name}</span>
+                    <time dateTime={comment.created_at ?? undefined}>
+                      {formatDate(comment.created_at)}
+                    </time>
+                  </div>
+                  <p className="play-comment__body">{comment.body}</p>
+                </div>
+              );
+            })}
+          </section>
 
           {/* Add comment form — only available for discussions */}
           {!isAnnouncement && (
-            <div
-              className="border-2 p-6 md:p-7"
-              style={{ borderColor: "var(--brand-ink)", background: "var(--brand-cream)" }}
-            >
-              <h2
-                className="text-2xl mb-4"
-                style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-              >
-                Add a reply
-              </h2>
+            <div className="play-thread__new">
+              <h2 className="play-thread__new-title">Add a reply</h2>
               <CommentForm postId={postId} />
             </div>
           )}
 
           {isAnnouncement && (
-            <p className="text-sm mt-2" style={{ color: "var(--brand-gray)" }}>
+            <p style={{ fontSize: "14px", color: "var(--muted)" }}>
               This is an announcement — replies aren&apos;t open on this post.
             </p>
           )}
-        </section>
-      </div>
-    </main>
+
+        </div>
+      </main>
+    </div>
   );
 }

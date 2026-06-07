@@ -39,74 +39,48 @@ function formatSentDate(iso: string | null): string | null {
   }).format(d);
 }
 
-// Section eyebrow — uppercase tracked label with a rust rule.
-function Eyebrow({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      className="text-[11px] font-bold uppercase tracking-[0.22em] mb-4 flex items-center gap-3"
-      style={{ color: "var(--brand-rust)" }}
-    >
-      <span
-        aria-hidden
-        className="inline-block w-8 h-[2px] shrink-0"
-        style={{ background: "var(--brand-rust)" }}
-      />
-      {children}
-    </div>
-  );
-}
+// ── sub-components ───────────────────────────────────────────────────────────
 
-// A bulleted list rendered as an unordered list. Omitted when items is empty.
+// A list section card. Omitted when items is empty.
 function FeedbackList({
   items,
-  label,
+  eyebrow,
+  heading,
 }: {
   items: string[];
-  label: string;
+  eyebrow: string;
+  heading: string;
 }) {
   if (items.length === 0) return null;
   return (
-    <div>
-      <Eyebrow>{label}</Eyebrow>
-      <ul className="flex flex-col gap-2 pl-1">
+    <div className="play-prose__section">
+      <p className="play-prose__eyebrow">{eyebrow}</p>
+      <h3>{heading}</h3>
+      <ul>
         {items.map((item, i) => (
-          <li
-            key={i}
-            className="flex items-start gap-3 text-base leading-relaxed"
-            style={{ color: "var(--brand-ink)" }}
-          >
-            {/* Ochre bullet */}
-            <span
-              aria-hidden
-              className="mt-[0.45em] inline-block w-[6px] h-[6px] shrink-0"
-              style={{ background: "var(--brand-ochre)" }}
-            />
-            {item}
-          </li>
+          <li key={i}>{item}</li>
         ))}
       </ul>
     </div>
   );
 }
 
-// A prose paragraph section. Omitted when text is empty.
+// A prose paragraph section card. Omitted when text is empty.
 function FeedbackProse({
   text,
-  label,
+  eyebrow,
+  heading,
 }: {
   text: string | null | undefined;
-  label: string;
+  eyebrow: string;
+  heading: string;
 }) {
   if (!text?.trim()) return null;
   return (
-    <div>
-      <Eyebrow>{label}</Eyebrow>
-      <p
-        className="text-base leading-relaxed"
-        style={{ color: "var(--brand-ink)" }}
-      >
-        {text}
-      </p>
+    <div className="play-prose__section">
+      <p className="play-prose__eyebrow">{eyebrow}</p>
+      <h3>{heading}</h3>
+      <p>{text}</p>
     </div>
   );
 }
@@ -122,209 +96,122 @@ export function FeedbackView({ report }: { report: FeedbackReportSafe }) {
   return (
     <article
       aria-labelledby={`feedback-${report.id}-title`}
-      className="border-2 flex flex-col gap-px"
-      style={{ borderColor: "var(--brand-ink)", background: "var(--brand-ink)" }}
+      className="play-prose"
+      style={{ maxWidth: "none", padding: 0 }}
     >
       {/* ── Header ────────────────────────────────────────────────────────── */}
-      <header
-        className="p-8 md:p-10"
-        style={{ background: "var(--brand-cream)" }}
-      >
-        {/* Role eyebrow */}
+      <div className="play-prose__header">
         {report.role_applied_for && (
-          <div
-            className="text-[11px] font-bold uppercase tracking-[0.22em] mb-4 flex items-center gap-3"
-            style={{ color: "var(--brand-ochre)" }}
-          >
-            <span
-              aria-hidden
-              className="inline-block w-8 h-[2px] shrink-0"
-              style={{ background: "var(--brand-ochre)" }}
-            />
-            {report.role_applied_for}
-          </div>
+          <p className="play-prose__eyebrow">{report.role_applied_for}</p>
         )}
-
         <h2
           id={`feedback-${report.id}-title`}
-          className="text-3xl md:text-4xl leading-[1.05] mb-4"
-          style={{
-            fontFamily: "var(--font-dm-serif)",
-            color: "var(--brand-ink)",
-          }}
+          className="play-prose__h1"
+          style={{ marginTop: 0 }}
         >
-          Interview{" "}
-          <span className="italic" style={{ color: "var(--brand-rust)" }}>
-            feedback.
-          </span>
+          Interview feedback.
         </h2>
-
-        {/* Thank-you message */}
         {report.thank_you_message?.trim() && (
-          <p
-            className="text-lg leading-relaxed"
-            style={{ color: "var(--brand-gray)" }}
-          >
-            {report.thank_you_message}
-          </p>
+          <p className="play-prose__lede">{report.thank_you_message}</p>
         )}
-
         {sentOn && (
-          <p
-            className="mt-4 text-sm"
-            style={{ color: "var(--brand-gray)" }}
-          >
+          <p style={{ fontSize: "13px", color: "var(--muted)", margin: "8px 0 0" }}>
             Shared on {sentOn}
           </p>
         )}
-      </header>
+      </div>
 
-      {/* ── What went well + Strengths ────────────────────────────────────── */}
-      {(report.what_went_well.length > 0 || report.strengths.length > 0) && (
-        <section
-          className="p-8 md:p-10 grid sm:grid-cols-2 gap-10"
-          style={{ background: "var(--brand-paper)" }}
-        >
-          <FeedbackList items={report.what_went_well} label="What went well" />
-          <FeedbackList items={report.strengths} label="Strengths noticed" />
-        </section>
-      )}
+      {/* ── What went well ────────────────────────────────────────────────── */}
+      <FeedbackList
+        items={report.what_went_well}
+        eyebrow="What went well"
+        heading="What went well"
+      />
+
+      {/* ── Strengths noticed ─────────────────────────────────────────────── */}
+      <FeedbackList
+        items={report.strengths}
+        eyebrow="Strengths noticed"
+        heading="Strengths noticed"
+      />
 
       {/* ── Areas to improve ──────────────────────────────────────────────── */}
-      {report.improvement_areas.length > 0 && (
-        <section
-          className="p-8 md:p-10"
-          style={{ background: "var(--brand-cream)" }}
-        >
-          <FeedbackList
-            items={report.improvement_areas}
-            label="Areas to grow"
-          />
-        </section>
-      )}
+      <FeedbackList
+        items={report.improvement_areas}
+        eyebrow="Areas to improve"
+        heading="Areas to improve"
+      />
 
-      {/* ── Role-specific + Communication ─────────────────────────────────── */}
-      {(report.role_specific_feedback?.trim() ||
-        report.communication_feedback?.trim()) && (
-        <section
-          className="p-8 md:p-10 grid sm:grid-cols-2 gap-10"
-          style={{ background: "var(--brand-paper-2)" }}
-        >
-          <FeedbackProse
-            text={report.role_specific_feedback}
-            label="Role-specific feedback"
-          />
-          <FeedbackProse
-            text={report.communication_feedback}
-            label="How you came across"
-          />
-        </section>
-      )}
+      {/* ── Role-specific feedback ────────────────────────────────────────── */}
+      <FeedbackProse
+        text={report.role_specific_feedback}
+        eyebrow="Role-specific feedback"
+        heading="Role-specific feedback"
+      />
+
+      {/* ── Communication feedback ────────────────────────────────────────── */}
+      <FeedbackProse
+        text={report.communication_feedback}
+        eyebrow="Communication feedback"
+        heading="Communication feedback"
+      />
 
       {/* ── Suggested next steps ──────────────────────────────────────────── */}
-      {report.suggested_next_steps.length > 0 && (
-        <section
-          className="p-8 md:p-10"
-          style={{ background: "var(--brand-cream)" }}
-        >
-          <FeedbackList
-            items={report.suggested_next_steps}
-            label="Suggested next steps"
-          />
-        </section>
-      )}
+      <FeedbackList
+        items={report.suggested_next_steps}
+        eyebrow="Suggested next steps"
+        heading="Suggested next steps"
+      />
 
-      {/* ── Learning + Resources ──────────────────────────────────────────── */}
-      {(report.recommended_learning_areas.length > 0 || hasResources) && (
-        <section
-          className="p-8 md:p-10 grid sm:grid-cols-2 gap-10"
-          style={{ background: "var(--brand-paper)" }}
-        >
-          <FeedbackList
-            items={report.recommended_learning_areas}
-            label="Recommended learning"
-          />
+      {/* ── Recommended learning areas ────────────────────────────────────── */}
+      <FeedbackList
+        items={report.recommended_learning_areas}
+        eyebrow="Recommended learning areas"
+        heading="Recommended learning areas"
+      />
 
-          {hasResources && (
-            <div>
-              <Eyebrow>Helpful resources</Eyebrow>
-              <ul className="flex flex-col gap-2">
-                {report.recommended_resources.map((resource, i) => {
-                  // If it looks like a URL, render as a link; otherwise plain text.
-                  const isUrl = /^https?:\/\//i.test(resource.trim());
-                  return (
-                    <li
-                      key={i}
-                      className="flex items-start gap-3 text-base leading-relaxed"
-                      style={{ color: "var(--brand-ink)" }}
+      {/* ── Helpful resources ─────────────────────────────────────────────── */}
+      {hasResources && (
+        <div className="play-prose__section">
+          <p className="play-prose__eyebrow">Helpful resources</p>
+          <h3>Helpful resources</h3>
+          <ul>
+            {report.recommended_resources.map((resource, i) => {
+              const isUrl = /^https?:\/\//i.test(resource.trim());
+              return (
+                <li key={i}>
+                  {isUrl ? (
+                    <a
+                      href={resource}
+                      target="_blank"
+                      rel="noopener noreferrer"
                     >
-                      <span
-                        aria-hidden
-                        className="mt-[0.45em] inline-block w-[6px] h-[6px] shrink-0"
-                        style={{ background: "var(--brand-ochre)" }}
-                      />
-                      {isUrl ? (
-                        <a
-                          href={resource}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="underline underline-offset-4"
-                          style={{ color: "var(--brand-forest)" }}
-                        >
-                          {resource}
-                        </a>
-                      ) : (
-                        resource
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
-        </section>
+                      {resource}
+                    </a>
+                  ) : (
+                    resource
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
 
-      {/* ── Future fit + Encouragement ────────────────────────────────────── */}
-      {(report.future_fit_note?.trim() || report.encouragement?.trim()) && (
-        <section
-          className="p-8 md:p-10"
-          style={{
-            background: "var(--brand-ink)",
-            color: "var(--brand-cream)",
-          }}
-        >
-          {report.future_fit_note?.trim() && (
-            <div className="mb-6">
-              <div
-                className="text-[11px] font-bold uppercase tracking-[0.22em] mb-4 flex items-center gap-3"
-                style={{ color: "var(--brand-ochre)" }}
-              >
-                <span
-                  aria-hidden
-                  className="inline-block w-8 h-[2px] shrink-0"
-                  style={{ background: "var(--brand-ochre)" }}
-                />
-                Future opportunities
-              </div>
-              <p className="text-base leading-relaxed" style={{ color: "rgba(251,248,239,0.85)" }}>
-                {report.future_fit_note}
-              </p>
-            </div>
-          )}
+      {/* ── Future opportunities ──────────────────────────────────────────── */}
+      <FeedbackProse
+        text={report.future_fit_note}
+        eyebrow="Future opportunities"
+        heading="Future opportunities"
+      />
 
-          {report.encouragement?.trim() && (
-            <blockquote
-              className="border-l-2 pl-6 text-xl md:text-2xl leading-snug"
-              style={{
-                fontFamily: "var(--font-dm-serif)",
-                borderColor: "var(--brand-ochre)",
-              }}
-            >
-              <span className="italic">{report.encouragement}</span>
-            </blockquote>
-          )}
-        </section>
+      {/* ── Encouragement ─────────────────────────────────────────────────── */}
+      {report.encouragement?.trim() && (
+        <div className="play-prose__section">
+          <p className="play-prose__eyebrow">Encouragement</p>
+          <h3>Encouragement</h3>
+          <blockquote>{report.encouragement}</blockquote>
+        </div>
       )}
     </article>
   );

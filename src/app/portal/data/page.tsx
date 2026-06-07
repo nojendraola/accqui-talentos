@@ -38,46 +38,54 @@ export default async function DataRightsPage() {
   // ── Signed out ─────────────────────────────────────────────────────────────
   if (!user) {
     return (
-      <main className="flex-1 px-6 py-24 md:py-32 max-w-2xl mx-auto w-full">
-        <div
-          className="inline-block text-[11px] font-bold uppercase tracking-[0.22em] px-4 py-2 mb-8"
-          style={{ background: "var(--brand-rust)", color: "var(--brand-cream)" }}
-        >
-          Data rights
-        </div>
-        <h1
-          className="text-5xl md:text-6xl leading-[0.95] tracking-tight mb-6"
-          style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-        >
-          Your data,{" "}
-          <span className="italic" style={{ color: "var(--brand-rust)" }}>
-            your call.
-          </span>
-        </h1>
-        <p className="text-lg leading-relaxed mb-10" style={{ color: "var(--brand-gray)" }}>
-          To manage your data — download it, request deletion, or correct
-          something — you&apos;ll need to sign in first. We use this to make sure
-          we&apos;re only showing you your own information.
-        </p>
-        <Link
-          href="/portal"
-          className="inline-flex items-center px-7 py-4 text-xs font-bold uppercase tracking-[0.16em] transition-colors hover:bg-[var(--brand-rust)]"
-          style={{ background: "var(--brand-ink)", color: "var(--brand-cream)" }}
-        >
-          Sign in to your portal →
-        </Link>
-        <p className="mt-8 text-sm leading-relaxed" style={{ color: "var(--brand-gray)" }}>
-          No account yet?{" "}
-          <a
-            href="mailto:hello@accqui.com"
-            className="underline underline-offset-4 font-semibold"
-            style={{ color: "var(--brand-ink)" }}
-          >
-            Write to us
-          </a>{" "}
-          and we&apos;ll handle your request directly.
-        </p>
-      </main>
+      <div className="dsgn-play">
+        <a href="#main" className="play-skip">Skip to content</a>
+        <main id="main" className="play-portal">
+          <div className="play-portal__container">
+
+            <div className="play-portal__topbar">
+              <span className="play-portal__brand">
+                accqui<span className="play-portal__brand-dot">.</span>
+                <span className="play-portal__brand-sub">Your data</span>
+              </span>
+            </div>
+
+            <div className="play-portal__hero">
+              <div className="play-portal__greeting">Data rights</div>
+              <h1 className="play-portal__h1">
+                Your data, your call.
+              </h1>
+            </div>
+
+            <div className="play-card" style={{ maxWidth: 560 }}>
+              <p style={{ fontSize: "17px", lineHeight: 1.6, color: "var(--muted)", marginBottom: "24px" }}>
+                To manage your data — download it, request deletion, or correct
+                something — you&apos;ll need to sign in first. We use this to make sure
+                we&apos;re only showing you your own information.
+              </p>
+              <div className="play-portal__actions">
+                <Link
+                  href="/portal"
+                  className="play-portal__btn play-portal__btn--primary"
+                >
+                  Sign in to your portal →
+                </Link>
+              </div>
+              <p style={{ marginTop: "20px", fontSize: "14px", lineHeight: 1.55, color: "var(--muted)" }}>
+                No account yet?{" "}
+                <a
+                  href="mailto:hello@accqui.com"
+                  style={{ color: "var(--blue)", textDecoration: "underline", textUnderlineOffset: "3px", fontWeight: 600 }}
+                >
+                  Write to us
+                </a>{" "}
+                and we&apos;ll handle your request directly.
+              </p>
+            </div>
+
+          </div>
+        </main>
+      </div>
     );
   }
 
@@ -121,116 +129,118 @@ export default async function DataRightsPage() {
   const firstName = applicantName ? applicantName.split(" ")[0] : null;
 
   return (
-    <main className="flex-1 px-6 py-20 md:py-28 max-w-3xl mx-auto w-full">
-      {/* Header ── matches portal/page.tsx layout */}
-      <div className="flex items-start justify-between gap-4 mb-12 flex-wrap">
-        <div>
-          <div
-            className="text-[11px] font-bold uppercase tracking-[0.22em] mb-3"
-            style={{ color: "var(--brand-gray)" }}
-          >
-            Signed in as {user.email}
+    <div className="dsgn-play">
+      <a href="#main" className="play-skip">Skip to content</a>
+      <main id="main" className="play-portal">
+        <div className="play-portal__container">
+
+          {/* Top bar */}
+          <div className="play-portal__topbar">
+            <span className="play-portal__brand">
+              accqui<span className="play-portal__brand-dot">.</span>
+              <span className="play-portal__brand-sub">Your data</span>
+            </span>
+            <Link href="/portal" className="play-portal__btn">
+              ← Back to portal
+            </Link>
           </div>
-          <h1
-            className="text-4xl md:text-6xl leading-[0.95] tracking-tight"
-            style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-          >
-            {firstName ? `${firstName}'s data.` : "Your data."}
-          </h1>
+
+          {/* Hero */}
+          <div className="play-portal__hero">
+            <div className="play-portal__greeting">
+              Signed in as {user.email}
+            </div>
+            <h1 className="play-portal__h1">
+              {firstName ? `${firstName}'s data.` : "Your data."}
+            </h1>
+          </div>
+
+          {/* Rights summary — mirrors /privacy "Your rights" section */}
+          <div className="play-card" style={{ marginBottom: "24px" }}>
+            <div className="play-prose__eyebrow">Your rights</div>
+            <div className="play-prose">
+              <p>
+                Under UK GDPR you have the right to know what data we hold, to download
+                a copy, to have it corrected, and to have it deleted. We take these
+                rights seriously — they are not a tick-box, they are yours.
+              </p>
+              <ul>
+                <li>
+                  <strong>Download</strong> — a complete JSON export of your application data, ready now.
+                </li>
+                <li>
+                  <strong>Delete</strong> — request removal of all personal data; we act within 30 days.
+                </li>
+                <li>
+                  <strong>Correct / withdraw consent</strong> — email us and we&apos;ll update it within 30 days.
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          {/* Deletion already requested — surface it clearly */}
+          {deletionRequestedAt && (
+            <div
+              className="play-card"
+              role="status"
+              style={{
+                marginBottom: "24px",
+                borderColor: "var(--coral)",
+                borderWidth: "1.5px",
+                background: "rgba(255, 77, 109, 0.06)",
+              }}
+            >
+              <strong>Deletion requested on {formatDate(deletionRequestedAt)}.</strong>{" "}
+              We&apos;ll remove your data within 30 days of that date and send you a
+              confirmation. If you have questions, write to{" "}
+              <a
+                href="mailto:hello@accqui.com"
+                style={{ color: "var(--blue)", textDecoration: "underline", textUnderlineOffset: "3px" }}
+              >
+                hello@accqui.com
+              </a>
+              .
+            </div>
+          )}
+
+          {/* Interactive actions panel */}
+          <DataRights
+            deletionRequestedAt={deletionRequestedAt}
+            exportRequestedAt={exportRequestedAt}
+          />
+
+          {/* Footer note */}
+          <div className="play-portal__foot">
+            <span>
+              Questions about how we handle data? Read our{" "}
+              <Link
+                href="/privacy"
+                style={{ color: "var(--blue)", textDecoration: "underline", textUnderlineOffset: "3px", fontWeight: 600 }}
+              >
+                full privacy notice
+              </Link>
+              , or write to us at{" "}
+              <a
+                href="mailto:hello@accqui.com"
+                style={{ color: "var(--blue)", textDecoration: "underline", textUnderlineOffset: "3px", fontWeight: 600 }}
+              >
+                hello@accqui.com
+              </a>
+              . You can also complain to the{" "}
+              <a
+                href="https://ico.org.uk/"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: "var(--blue)", textDecoration: "underline", textUnderlineOffset: "3px" }}
+              >
+                ICO
+              </a>{" "}
+              if you&apos;re unhappy with how we&apos;ve handled your data.
+            </span>
+          </div>
+
         </div>
-        <Link
-          href="/portal"
-          className="px-5 py-3 text-[11px] font-bold uppercase tracking-[0.16em] border-2 transition-colors hover:bg-[var(--brand-ink)] hover:text-[var(--brand-cream)]"
-          style={{ borderColor: "var(--brand-ink)", color: "var(--brand-ink)" }}
-        >
-          ← Back to portal
-        </Link>
-      </div>
-
-      {/* Rights summary ── mirrors /privacy "Your rights" section */}
-      <section className="mb-10 p-8 md:p-10 border-2" style={{ borderColor: "var(--brand-ink)", background: "var(--brand-cream)" }}>
-        <div
-          className="text-[11px] font-bold uppercase tracking-[0.22em] mb-5 flex items-center gap-3"
-          style={{ color: "var(--brand-rust)" }}
-        >
-          <span aria-hidden className="inline-block w-8 h-[2px]" style={{ background: "var(--brand-rust)" }} />
-          Your rights
-        </div>
-        <p className="text-base leading-relaxed mb-4" style={{ color: "var(--brand-ink)" }}>
-          Under UK GDPR you have the right to know what data we hold, to download
-          a copy, to have it corrected, and to have it deleted. We take these
-          rights seriously — they are not a tick-box, they are yours.
-        </p>
-        <ul className="text-base leading-relaxed space-y-2 pl-5 list-disc" style={{ color: "var(--brand-gray)" }}>
-          <li>
-            <strong style={{ color: "var(--brand-ink)" }}>Download</strong> — a complete JSON export of your application data, ready now.
-          </li>
-          <li>
-            <strong style={{ color: "var(--brand-ink)" }}>Delete</strong> — request removal of all personal data; we act within 30 days.
-          </li>
-          <li>
-            <strong style={{ color: "var(--brand-ink)" }}>Correct / withdraw consent</strong> — email us and we&apos;ll update it within 30 days.
-          </li>
-        </ul>
-      </section>
-
-      {/* Deletion already requested — surface it clearly */}
-      {deletionRequestedAt && (
-        <div
-          className="mb-8 px-6 py-5 border-l-4 text-sm leading-relaxed"
-          style={{ borderColor: "var(--brand-rust)", background: "var(--brand-paper)", color: "var(--brand-ink)" }}
-          role="status"
-        >
-          <strong>Deletion requested on {formatDate(deletionRequestedAt)}.</strong>{" "}
-          We&apos;ll remove your data within 30 days of that date and send you a
-          confirmation. If you have questions, write to{" "}
-          <a
-            href="mailto:hello@accqui.com"
-            className="underline underline-offset-4"
-            style={{ color: "var(--brand-ink)" }}
-          >
-            hello@accqui.com
-          </a>
-          .
-        </div>
-      )}
-
-      {/* Interactive actions panel */}
-      <DataRights
-        deletionRequestedAt={deletionRequestedAt}
-        exportRequestedAt={exportRequestedAt}
-      />
-
-      {/* Footer note */}
-      <p className="mt-12 text-sm leading-relaxed" style={{ color: "var(--brand-gray)" }}>
-        Questions about how we handle data? Read our{" "}
-        <Link
-          href="/privacy"
-          className="underline underline-offset-4 font-semibold"
-          style={{ color: "var(--brand-ink)" }}
-        >
-          full privacy notice
-        </Link>
-        , or write to us at{" "}
-        <a
-          href="mailto:hello@accqui.com"
-          className="underline underline-offset-4 font-semibold"
-          style={{ color: "var(--brand-ink)" }}
-        >
-          hello@accqui.com
-        </a>
-        . You can also complain to the{" "}
-        <a
-          href="https://ico.org.uk/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline underline-offset-4"
-          style={{ color: "var(--brand-ink)" }}
-        >
-          ICO
-        </a>{" "}
-        if you&apos;re unhappy with how we&apos;ve handled your data.
-      </p>
-    </main>
+      </main>
+    </div>
   );
 }

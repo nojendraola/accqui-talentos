@@ -9,9 +9,6 @@
 //      requestDeletion(), then shows a calm confirmation.
 //   3. Correct information / withdraw consent — a mailto: link. These actions
 //      require a human review and are handled by the founder within 30 days.
-//
-// Mission brand: hard edges, 2–3px ink borders, uppercase tracked labels,
-// DM Serif Display headings. No extra dependencies.
 
 import { useState, useTransition } from "react";
 import { exportMyData, requestDeletion } from "@/app/portal/data/actions";
@@ -90,24 +87,18 @@ export function DataRights({ deletionRequestedAt, exportRequestedAt }: DataRight
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex flex-col gap-px" style={{ border: "2px solid var(--brand-ink)", background: "var(--brand-ink)" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginBottom: "8px" }}>
+
       {/* Download */}
-      <section className="p-8 md:p-10" style={{ background: "var(--brand-cream)" }}>
-        <div
-          className="text-[11px] font-bold uppercase tracking-[0.22em] mb-4 flex items-center gap-3"
-          style={{ color: "var(--brand-rust)" }}
-        >
-          <span aria-hidden className="inline-block w-8 h-[2px]" style={{ background: "var(--brand-rust)" }} />
-          Download my data
-        </div>
-        <p className="text-base leading-relaxed mb-6" style={{ color: "var(--brand-gray)" }}>
+      <div className="play-card">
+        <div className="play-prose__eyebrow">Download my data</div>
+        <p style={{ fontSize: "16px", lineHeight: 1.6, color: "var(--muted)", marginBottom: "20px" }}>
           This produces a JSON file of everything we hold: your application, answers,
           research responses, and a list of any files you uploaded. File bytes are not
           included — write to{" "}
           <a
             href="mailto:hello@accqui.com"
-            className="underline underline-offset-4"
-            style={{ color: "var(--brand-ink)" }}
+            style={{ color: "var(--blue)", textDecoration: "underline", textUnderlineOffset: "3px" }}
           >
             hello@accqui.com
           </a>{" "}
@@ -115,75 +106,69 @@ export function DataRights({ deletionRequestedAt, exportRequestedAt }: DataRight
         </p>
 
         {exportRequestedAt && !exportDone && (
-          <p className="text-sm mb-5 px-4 py-3 border-l-2" style={{ borderColor: "var(--brand-gray)", color: "var(--brand-gray)" }}>
+          <p
+            className="play-saveindicator play-saveindicator--idle"
+            style={{ marginBottom: "16px", display: "block", fontSize: "13px", fontWeight: 400, textTransform: "none", letterSpacing: 0, color: "var(--muted)" }}
+          >
             You last downloaded your data on {formatDate(exportRequestedAt)}.
           </p>
         )}
 
-        {exportDone ? (
-          <p
-            className="text-sm px-4 py-3 border-l-2"
-            style={{ borderColor: "var(--brand-forest)", color: "var(--brand-forest)" }}
-          >
-            Your file has downloaded. Keep it somewhere safe — it contains personal
-            information. You can download again at any time.
-          </p>
-        ) : (
-          <button
-            type="button"
-            onClick={handleDownload}
-            disabled={isExporting}
-            aria-busy={isExporting}
-            className="inline-flex items-center px-7 py-4 text-xs font-bold uppercase tracking-[0.16em] border-2 transition-colors disabled:opacity-50 hover:bg-[var(--brand-rust)] hover:border-[var(--brand-rust)] hover:text-[var(--brand-cream)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-            style={{ borderColor: "var(--brand-ink)", color: "var(--brand-ink)" }}
-          >
-            {isExporting ? "Gathering your data…" : "Download my data →"}
-          </button>
-        )}
+        <div aria-live="polite">
+          {exportDone ? (
+            <span className="play-saveindicator play-saveindicator--saved">
+              <span className="play-saveindicator__dot" aria-hidden />
+              Your file has downloaded. Keep it somewhere safe — it contains personal
+              information. You can download again at any time.
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={isExporting}
+              aria-busy={isExporting}
+              className="play-portal__btn play-portal__btn--primary"
+            >
+              {isExporting ? "Gathering your data…" : "Download my data →"}
+            </button>
+          )}
+        </div>
 
         {exportError && (
           <p
             role="alert"
-            className="mt-4 text-sm px-4 py-3 border-l-2"
-            style={{ borderColor: "var(--brand-rust)", color: "var(--brand-rust)" }}
+            aria-live="polite"
+            className="play-saveindicator play-saveindicator--error"
+            style={{ marginTop: "14px", display: "flex", fontWeight: 500, textTransform: "none", letterSpacing: 0, fontSize: "14px" }}
           >
+            <span className="play-saveindicator__dot" aria-hidden style={{ flexShrink: 0, marginTop: "5px" }} />
             {exportError}
           </p>
         )}
-      </section>
+      </div>
 
       {/* Deletion */}
-      <section className="p-8 md:p-10" style={{ background: "var(--brand-paper)" }}>
-        <div
-          className="text-[11px] font-bold uppercase tracking-[0.22em] mb-4 flex items-center gap-3"
-          style={{ color: "var(--brand-ink)" }}
-        >
-          <span aria-hidden className="inline-block w-8 h-[2px]" style={{ background: "var(--brand-ink)" }} />
-          Request deletion
-        </div>
+      <div className="play-card play-card--muted">
+        <div className="play-prose__eyebrow">Request deletion</div>
 
         {deletionStage === "done" ? (
-          <div>
-            <p
-              className="text-base leading-relaxed mb-3"
-              style={{ color: "var(--brand-ink)" }}
-            >
+          <div aria-live="polite">
+            <p style={{ fontSize: "16px", lineHeight: 1.6, color: "var(--ink)", marginBottom: "10px" }}>
               Your deletion request has been received.
             </p>
-            <p className="text-sm leading-relaxed" style={{ color: "var(--brand-gray)" }}>
+            <p style={{ fontSize: "14px", lineHeight: 1.55, color: "var(--muted)" }}>
               We&apos;ll remove your data within 30 days, as required by UK GDPR. You&apos;ll
               receive a confirmation email once it&apos;s done. If you have any questions
               in the meantime, write to{" "}
               <a
                 href="mailto:hello@accqui.com"
-                className="underline underline-offset-4"
-                style={{ color: "var(--brand-ink)" }}
+                style={{ color: "var(--blue)", textDecoration: "underline", textUnderlineOffset: "3px" }}
               >
                 hello@accqui.com
               </a>
               .
               {deletionRequestedAt && (
-                <span className="block mt-2" style={{ color: "var(--brand-gray)" }}>
+                <span style={{ display: "block", marginTop: "8px", color: "var(--muted)" }}>
                   Originally requested on {formatDate(deletionRequestedAt)}.
                 </span>
               )}
@@ -191,20 +176,19 @@ export function DataRights({ deletionRequestedAt, exportRequestedAt }: DataRight
           </div>
         ) : deletionStage === "confirm" ? (
           <div>
-            <p className="text-base leading-relaxed mb-6" style={{ color: "var(--brand-ink)" }}>
+            <p style={{ fontSize: "16px", lineHeight: 1.6, color: "var(--ink)", marginBottom: "20px" }}>
               Are you sure? We&apos;ll queue your data for deletion within 30 days. This
               includes your application, answers, uploaded files, and research
               responses. We may retain anonymised analytics and audit logs as
               required by law.
             </p>
-            <div className="flex flex-wrap gap-4">
+            <div className="play-portal__actions">
               <button
                 type="button"
                 onClick={handleDeletionConfirm}
                 disabled={isDeleting}
                 aria-busy={isDeleting}
-                className="inline-flex items-center px-7 py-4 text-xs font-bold uppercase tracking-[0.16em] transition-colors disabled:opacity-50 hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-                style={{ background: "var(--brand-ink)", color: "var(--brand-cream)" }}
+                className="play-portal__btn play-portal__btn--primary"
               >
                 {isDeleting ? "Sending request…" : "Yes, request deletion →"}
               </button>
@@ -212,8 +196,7 @@ export function DataRights({ deletionRequestedAt, exportRequestedAt }: DataRight
                 type="button"
                 onClick={() => setDeletionStage("idle")}
                 disabled={isDeleting}
-                className="inline-flex items-center px-7 py-4 text-xs font-bold uppercase tracking-[0.16em] border-2 transition-colors disabled:opacity-50 hover:bg-[var(--brand-paper-2)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-                style={{ borderColor: "var(--brand-ink)", color: "var(--brand-ink)" }}
+                className="play-portal__btn"
               >
                 Cancel
               </button>
@@ -221,16 +204,18 @@ export function DataRights({ deletionRequestedAt, exportRequestedAt }: DataRight
             {deletionError && (
               <p
                 role="alert"
-                className="mt-4 text-sm px-4 py-3 border-l-2"
-                style={{ borderColor: "var(--brand-rust)", color: "var(--brand-rust)" }}
+                aria-live="polite"
+                className="play-saveindicator play-saveindicator--error"
+                style={{ marginTop: "14px", display: "flex", fontWeight: 500, textTransform: "none", letterSpacing: 0, fontSize: "14px" }}
               >
+                <span className="play-saveindicator__dot" aria-hidden style={{ flexShrink: 0, marginTop: "5px" }} />
                 {deletionError}
               </p>
             )}
           </div>
         ) : (
           <div>
-            <p className="text-base leading-relaxed mb-6" style={{ color: "var(--brand-gray)" }}>
+            <p style={{ fontSize: "16px", lineHeight: 1.6, color: "var(--muted)", marginBottom: "20px" }}>
               Under UK GDPR you have the right to have your personal data removed.
               Requesting deletion here flags your account — we action it within 30
               days and send you a confirmation. We may retain anonymised analytics
@@ -239,37 +224,30 @@ export function DataRights({ deletionRequestedAt, exportRequestedAt }: DataRight
             <button
               type="button"
               onClick={() => setDeletionStage("confirm")}
-              className="inline-flex items-center px-7 py-4 text-xs font-bold uppercase tracking-[0.16em] border-2 transition-colors hover:bg-[var(--brand-rust)] hover:border-[var(--brand-rust)] hover:text-[var(--brand-cream)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-              style={{ borderColor: "var(--brand-ink)", color: "var(--brand-ink)" }}
+              className="play-portal__btn"
             >
               Request deletion →
             </button>
           </div>
         )}
-      </section>
+      </div>
 
       {/* Corrections / withdrawal — mailto note */}
-      <section className="p-8 md:p-10" style={{ background: "var(--brand-paper-2)" }}>
-        <div
-          className="text-[11px] font-bold uppercase tracking-[0.22em] mb-4 flex items-center gap-3"
-          style={{ color: "var(--brand-gray)" }}
-        >
-          <span aria-hidden className="inline-block w-8 h-[2px]" style={{ background: "var(--brand-gray)" }} />
-          Corrections &amp; consent withdrawal
-        </div>
-        <p className="text-base leading-relaxed mb-5" style={{ color: "var(--brand-gray)" }}>
+      <div className="play-card">
+        <div className="play-prose__eyebrow">Corrections &amp; consent withdrawal</div>
+        <p style={{ fontSize: "16px", lineHeight: 1.6, color: "var(--muted)", marginBottom: "20px" }}>
           If something on your application is wrong, or you&apos;d like to withdraw
           consent for research, community, or beta participation, write to us from
           the email address on your application and we&apos;ll sort it within 30 days.
         </p>
         <a
           href="mailto:hello@accqui.com?subject=Data%20correction%20%2F%20consent%20withdrawal"
-          className="inline-flex items-center px-7 py-4 text-xs font-bold uppercase tracking-[0.16em] border-2 transition-colors hover:bg-[var(--brand-ink)] hover:text-[var(--brand-cream)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-          style={{ borderColor: "var(--brand-gray)", color: "var(--brand-gray)" }}
+          className="play-portal__btn"
         >
           Write to hello@accqui.com →
         </a>
-      </section>
+      </div>
+
     </div>
   );
 }

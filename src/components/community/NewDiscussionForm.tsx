@@ -29,35 +29,13 @@ export function NewDiscussionForm() {
     });
   }
 
-  const inputStyle: React.CSSProperties = {
-    background: "var(--brand-paper)",
-    color: "var(--brand-ink)",
-    border: "2px solid var(--brand-ink)",
-    borderRadius: 0,
-    outline: "none",
-    width: "100%",
-    padding: "12px 14px",
-    fontSize: "1rem",
-    fontFamily: "inherit",
-  };
-
-  const labelStyle: React.CSSProperties = {
-    display: "block",
-    fontSize: "11px",
-    fontWeight: 700,
-    letterSpacing: "0.18em",
-    textTransform: "uppercase",
-    marginBottom: "6px",
-    color: "var(--brand-gray)",
-  };
-
   return (
     <form onSubmit={handleSubmit} noValidate>
-      <div className="flex flex-col gap-5">
+      <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
 
-        <div>
-          <label htmlFor="disc-title" style={labelStyle}>
-            Title <span aria-hidden style={{ color: "var(--brand-rust)" }}>*</span>
+        <div className="play-field">
+          <label htmlFor="disc-title" className="play-field__label">
+            Title <span aria-hidden className="play-field__required">*</span>
           </label>
           <input
             id="disc-title"
@@ -67,16 +45,14 @@ export function NewDiscussionForm() {
             placeholder="What would you like to discuss?"
             maxLength={200}
             required
-            style={inputStyle}
             aria-required="true"
+            className="play-input"
           />
-          <p style={{ fontSize: "11px", color: "var(--brand-gray)", marginTop: "4px" }}>
-            {title.length}/200
-          </p>
+          <p className="play-field__helper">{title.length}/200</p>
         </div>
 
-        <div>
-          <label htmlFor="disc-body" style={labelStyle}>
+        <div className="play-field">
+          <label htmlFor="disc-body" className="play-field__label">
             What&apos;s on your mind?
           </label>
           <textarea
@@ -85,30 +61,21 @@ export function NewDiscussionForm() {
             onChange={(e) => setBody(e.target.value)}
             placeholder="Give people a bit of context to get the conversation going…"
             rows={5}
-            style={{ ...inputStyle, resize: "vertical", lineHeight: "1.6" }}
+            className="play-textarea"
           />
         </div>
 
         {error && (
-          <p
-            role="alert"
-            style={{ color: "var(--brand-rust)", fontSize: "14px", fontWeight: 600 }}
-          >
+          <p role="alert" className="play-field__error">
             {error}
           </p>
         )}
 
-        <div>
+        <div className="play-thread__new-actions">
           <button
             type="submit"
             disabled={isPending || !title.trim()}
-            className="px-7 py-4 text-xs font-bold uppercase tracking-[0.16em] transition-colors disabled:opacity-50"
-            style={{
-              background: isPending ? "var(--brand-gray)" : "var(--brand-ink)",
-              color: "var(--brand-cream)",
-              border: "none",
-              cursor: isPending ? "not-allowed" : "pointer",
-            }}
+            className="play-btn play-btn-primary play-btn--sm"
           >
             {isPending ? "Posting…" : "Post discussion →"}
           </button>

@@ -3,10 +3,8 @@
 // (an anon select policy already allows this); writes go through the server
 // actions in ./actions.ts (service role + validation).
 //
-// Server Component (the Next 15 default). Built with the global --brand-* vars
-// + Tailwind, matching the sibling public route /portal — calmer than wrapping
-// the whole landing reset, still firmly on the Mission brand: hard edges, ink
-// borders, rust/ochre accents, DM Serif headings.
+// Server Component (the Next 15 default). Ported to the Play design system
+// (dsgn-play scope, community.css + play-base.css + forms.css).
 import type { Metadata } from "next";
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -37,87 +35,42 @@ type FeatureRequest = {
 // never breaks on an unexpected value.
 type KnownStatus = "new" | "considering" | "planned" | "shipped" | "declined";
 
-const STATUS_META: Record<
-  KnownStatus,
-  { label: string; fg: string; bg: string }
-> = {
-  shipped: { label: "Shipped", fg: "var(--brand-cream)", bg: "var(--brand-forest)" },
-  planned: { label: "Planned", fg: "var(--brand-cream)", bg: "var(--brand-ink)" },
-  considering: { label: "Considering", fg: "var(--brand-ink)", bg: "var(--brand-ochre)" },
-  new: { label: "New idea", fg: "var(--brand-cream)", bg: "var(--brand-rust)" },
-  declined: { label: "Not for now", fg: "var(--brand-cream)", bg: "var(--brand-gray)" },
+// Map schema status values to Play status modifier classes + display labels
+const STATUS_PLAY: Record<KnownStatus, { cls: string; label: string }> = {
+  shipped:    { cls: "play-status--shipped",  label: "Shipped" },
+  planned:    { cls: "play-status--planned",  label: "Planned" },
+  considering:{ cls: "play-status--triaged",  label: "Considering" },
+  new:        { cls: "play-status--open",     label: "New idea" },
+  declined:   { cls: "play-status--declined", label: "Not for now" },
 };
 
-function statusMeta(status: string) {
-  return STATUS_META[(status as KnownStatus)] ?? STATUS_META.new;
+function statusPlay(status: string) {
+  return STATUS_PLAY[(status as KnownStatus)] ?? { cls: "play-status--triaged", label: "New idea" };
 }
 
 function StatusBadge({ status }: { status: string }) {
-  const meta = statusMeta(status);
+  const { cls, label } = statusPlay(status);
   return (
-    <span
-      className="inline-block text-[10px] font-bold uppercase tracking-[0.18em] px-2.5 py-1"
-      style={{ background: meta.bg, color: meta.fg }}
-    >
-      {meta.label}
+    <span className={`play-status ${cls}`}>
+      {label}
     </span>
   );
 }
 
 function RequestCard({ request }: { request: FeatureRequest }) {
   return (
-    <li
-      className="flex gap-4 p-5 md:p-6 border-2"
-      style={{ borderColor: "var(--brand-ink)", background: "var(--brand-cream)" }}
-    >
-      <div className="shrink-0">
-        <VoteButton id={request.id} votes={request.votes} />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-3 mb-1.5">
-          <h3
-            className="text-xl md:text-2xl leading-tight"
-            style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-          >
-            {request.title}
-          </h3>
-          <div className="shrink-0 pt-1">
-            <StatusBadge status={request.status} />
-          </div>
+    <li className="play-thread__item">
+      <div className="play-thread__item-main">
+        <div className="play-thread__item-meta">
+          <StatusBadge status={request.status} />
         </div>
+        <h3 className="play-thread__item-title">{request.title}</h3>
         {request.description && (
-          <p className="text-base leading-relaxed" style={{ color: "var(--brand-gray)" }}>
-            {request.description}
-          </p>
+          <p className="play-thread__item-body">{request.description}</p>
         )}
       </div>
+      <VoteButton id={request.id} votes={request.votes} />
     </li>
-  );
-}
-
-function Section({
-  eyebrow,
-  requests,
-}: {
-  eyebrow: string;
-  requests: FeatureRequest[];
-}) {
-  if (requests.length === 0) return null;
-  return (
-    <section className="space-y-4">
-      <div
-        className="text-[11px] font-bold uppercase tracking-[0.22em] flex items-center gap-3"
-        style={{ color: "var(--brand-rust)" }}
-      >
-        <span aria-hidden className="inline-block w-12 h-[2px]" style={{ background: "var(--brand-rust)" }} />
-        {eyebrow}
-      </div>
-      <ul className="flex flex-col gap-4">
-        {requests.map((r) => (
-          <RequestCard key={r.id} request={r} />
-        ))}
-      </ul>
-    </section>
   );
 }
 
@@ -149,88 +102,102 @@ export default async function FeedbackPage() {
   );
 
   return (
-    <main
-      className="min-h-screen"
-      style={{ background: "var(--brand-paper)", color: "var(--brand-ink)" }}
-    >
-      <div className="max-w-3xl mx-auto w-full px-6 py-16 md:py-24">
-        {/* Back link to home */}
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] mb-10 transition-colors hover:text-[var(--brand-rust)]"
-          style={{ color: "var(--brand-gray)" }}
-        >
-          <span aria-hidden>←</span> Back to Accqui
-        </Link>
+    <div className="dsgn-play">
+      <a href="#main" className="play-skip">Skip to content</a>
+      <main id="main" className="play-thread">
+        <div className="play-thread__container">
 
-        {/* Heading */}
-        <div
-          className="inline-block text-[11px] font-bold uppercase tracking-[0.22em] px-4 py-2 mb-7"
-          style={{ background: "var(--brand-rust)", color: "var(--brand-cream)" }}
-        >
-          The board
-        </div>
-        <h1
-          className="text-5xl md:text-7xl leading-[0.95] tracking-tight mb-6"
-          style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-        >
-          What should we{" "}
-          <span className="italic" style={{ color: "var(--brand-rust)" }}>
-            build?
-          </span>
-        </h1>
-        <p className="text-lg leading-relaxed mb-12 max-w-2xl" style={{ color: "var(--brand-ink)" }}>
-          You know what renting actually needs — you live it. Tell us the tool
-          you wish existed, vote up the ideas that ring true, and watch what we
-          ship. No accounts, no faff. Just say the thing.
-        </p>
+          {/* Back link to home */}
+          <Link href="/" className="play-thread__back">
+            <span aria-hidden>←</span> Back to Accqui
+          </Link>
 
-        {/* Submit form */}
-        <div className="mb-16">
-          <SubmitForm />
-        </div>
-
-        {/* The list, grouped by status */}
-        {requests.length === 0 ? (
-          <div
-            className="border-2 p-8 md:p-10"
-            style={{ borderColor: "var(--brand-ink)", background: "var(--brand-cream)" }}
-          >
-            <h2
-              className="text-2xl md:text-3xl mb-3"
-              style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-            >
-              Nothing on the board yet.
-            </h2>
-            <p className="text-base leading-relaxed" style={{ color: "var(--brand-gray)" }}>
-              Be the first to put an idea up there — whatever&apos;s been bugging
-              you about renting. We&apos;re listening.
+          {/* Page header */}
+          <header className="play-thread__header">
+            <p className="play-eyebrow">The board</p>
+            <h1 className="play-thread__h1">
+              What should we build?
+            </h1>
+            <p className="play-thread__lede">
+              You know what renting actually needs — you live it. Tell us the tool
+              you wish existed, vote up the ideas that ring true, and watch what we
+              ship. No accounts, no faff. Just say the thing.
             </p>
-          </div>
-        ) : (
-          <div className="space-y-12">
-            <Section eyebrow="On the table" requests={open} />
-            <Section eyebrow="Planned" requests={planned} />
-            <Section eyebrow="Shipped" requests={shipped} />
-            <Section eyebrow="Not for now" requests={declined} />
-          </div>
-        )}
+          </header>
 
-        {/* Footer note */}
-        <p className="mt-16 text-sm leading-relaxed" style={{ color: "var(--brand-gray)" }}>
-          This board is read by the people building Accqui. We can&apos;t promise
-          to build everything — but we promise to read everything. Questions?
-          Write to us at{" "}
-          <a
-            href="mailto:hello@accqui.com"
-            className="underline underline-offset-4 font-semibold"
-            style={{ color: "var(--brand-ink)" }}
-          >
-            hello@accqui.com
-          </a>
-          .
-        </p>
-      </div>
-    </main>
+          {/* Status filters */}
+          <div className="play-thread__filters" role="list" aria-label="Filter by status">
+            <span className="play-thread__filter play-thread__filter--active" role="listitem">All</span>
+            <span className="play-thread__filter" role="listitem">Open</span>
+            <span className="play-thread__filter" role="listitem">Planned</span>
+            <span className="play-thread__filter" role="listitem">Shipped</span>
+          </div>
+
+          {/* Submit form */}
+          <SubmitForm />
+
+          {/* The list, grouped by status */}
+          {requests.length === 0 ? (
+            <div className="play-thread__empty" role="status">
+              <h2>Nothing on the board yet.</h2>
+              <p>
+                Be the first to put an idea up there — whatever&apos;s been bugging
+                you about renting. We&apos;re listening.
+              </p>
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "32px", marginTop: "32px" }}>
+              {open.length > 0 && (
+                <section aria-label="On the table">
+                  <p className="play-eyebrow">On the table</p>
+                  <ul className="play-thread__list">
+                    {open.map((r) => <RequestCard key={r.id} request={r} />)}
+                  </ul>
+                </section>
+              )}
+              {planned.length > 0 && (
+                <section aria-label="Planned">
+                  <p className="play-eyebrow">Planned</p>
+                  <ul className="play-thread__list">
+                    {planned.map((r) => <RequestCard key={r.id} request={r} />)}
+                  </ul>
+                </section>
+              )}
+              {shipped.length > 0 && (
+                <section aria-label="Shipped">
+                  <p className="play-eyebrow">Shipped</p>
+                  <ul className="play-thread__list">
+                    {shipped.map((r) => <RequestCard key={r.id} request={r} />)}
+                  </ul>
+                </section>
+              )}
+              {declined.length > 0 && (
+                <section aria-label="Not for now">
+                  <p className="play-eyebrow">Not for now</p>
+                  <ul className="play-thread__list">
+                    {declined.map((r) => <RequestCard key={r.id} request={r} />)}
+                  </ul>
+                </section>
+              )}
+            </div>
+          )}
+
+          {/* Footer note */}
+          <p style={{ marginTop: "48px", fontSize: "14px", lineHeight: "1.6", color: "var(--muted)" }}>
+            This board is read by the people building Accqui. We can&apos;t promise
+            to build everything — but we promise to read everything. Questions?
+            Write to us at{" "}
+            <a
+              href="mailto:hello@accqui.com"
+              style={{ color: "var(--ink)", textDecoration: "underline", textUnderlineOffset: "4px", fontWeight: 600 }}
+            >
+              hello@accqui.com
+            </a>
+            .
+          </p>
+
+        </div>
+      </main>
+    </div>
   );
 }

@@ -1,0 +1,128 @@
+/* ============================================================
+   Play — prose.css
+   Long-form text styling. Used by /privacy + portal/feedback's
+   feedback sections + any future docs page. Scoped under .dsgn-play.
+============================================================ */
+
+.dsgn-play .play-prose {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: clamp(40px, 6vw, 72px) clamp(20px, 5vw, 40px) clamp(56px, 8vw, 96px);
+  font-size: 17px;
+  line-height: 1.7;
+  color: var(--ink);
+}
+.dsgn-play .play-prose__header {
+  margin-bottom: clamp(28px, 4vw, 40px);
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.dsgn-play .play-prose__h1 {
+  font-size: clamp(34px, 5vw, 52px);
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+  color: var(--ink);
+  margin: 8px 0 12px;
+}
+.dsgn-play .play-prose__lede {
+  font-size: 18px;
+  line-height: 1.55;
+  color: var(--muted);
+  margin: 8px 0 0;
+}
+
+.dsgn-play .play-prose h2 {
+  font-size: clamp(22px, 2.6vw, 28px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+  color: var(--ink);
+  margin: 48px 0 14px;
+}
+.dsgn-play .play-prose h3 {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+  margin: 28px 0 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.dsgn-play .play-prose p {
+  margin: 14px 0;
+  color: var(--ink);
+}
+.dsgn-play .play-prose strong { color: var(--ink); font-weight: 700; }
+.dsgn-play .play-prose em { font-style: italic; color: var(--ink); }
+.dsgn-play .play-prose a {
+  color: var(--blue);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  transition: color 0.18s;
+}
+.dsgn-play .play-prose a:hover { color: var(--ink); }
+
+.dsgn-play .play-prose ul,
+.dsgn-play .play-prose ol {
+  margin: 14px 0;
+  padding-left: 26px;
+}
+.dsgn-play .play-prose li { margin: 6px 0; }
+.dsgn-play .play-prose ul li::marker { color: var(--blue); }
+
+.dsgn-play .play-prose hr {
+  border: 0;
+  height: 1px;
+  background: var(--line);
+  margin: 48px 0;
+}
+.dsgn-play .play-prose blockquote {
+  margin: 24px 0;
+  padding: 18px 22px;
+  border-left: 3px solid var(--blue);
+  background: var(--paper-2);
+  border-radius: 0 14px 14px 0;
+  color: var(--ink);
+  font-style: italic;
+}
+.dsgn-play .play-prose code {
+  background: var(--paper-2);
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.92em;
+  color: var(--ink);
+}
+.dsgn-play .play-prose__meta {
+  margin-top: 56px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
+}
+.dsgn-play .play-prose__meta a { color: var(--blue); }
+
+/* Feedback-report sections (used by /portal/feedback): each section
+   is a soft card with an eyebrow + heading + body */
+.dsgn-play .play-prose__section {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: clamp(20px, 4vw, 32px);
+  margin: 16px 0;
+}
+.dsgn-play .play-prose__eyebrow {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--blue);
+  margin: 0 0 10px;
+}
+.dsgn-play .play-prose__section h3 {
+  font-size: clamp(20px, 2.4vw, 26px);
+  margin: 0 0 10px;
+  text-transform: none;
+  letter-spacing: -0.02em;
+}

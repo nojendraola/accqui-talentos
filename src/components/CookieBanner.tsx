@@ -38,32 +38,29 @@ export function CookieBanner() {
   }
 
   return (
-    <div
-      role="dialog"
-      aria-labelledby="cookie-title"
-      className="fixed bottom-0 left-0 right-0 z-50 bg-[var(--brand-ink)] text-[var(--brand-cream)] border-t-[3px] border-[var(--brand-rust)]"
-    >
-      <div className="max-w-5xl mx-auto px-6 py-4 flex flex-wrap items-center gap-4 justify-between">
-        <p id="cookie-title" className="text-sm max-w-3xl">
+    <div className="dsgn-play">
+      <div
+        className="play-cookies"
+        role="region"
+        aria-label="Cookie consent"
+      >
+        <p className="play-cookies__msg">
           We use essential cookies to keep your application secure and a couple
           of analytics cookies to understand what works. No third-party trackers.{" "}
-          <a href="/privacy" className="underline" style={{ color: "var(--brand-ochre)" }}>
-            Privacy notice
-          </a>
-          .
+          <a href="/privacy">Privacy notice</a>.
         </p>
-        <div className="flex gap-2 shrink-0">
+        <div className="play-cookies__actions">
           <button
             onClick={() => record(false)}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] border-2 border-[var(--brand-cream)]/40 hover:border-[var(--brand-cream)] transition-colors"
+            className="play-btn play-btn-ghost play-btn--sm"
           >
             Essential only
           </button>
           <button
             onClick={() => record(true)}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] bg-[var(--brand-cream)] text-[var(--brand-ink)] hover:bg-[var(--brand-ochre)] transition-colors"
+            className="play-btn play-btn-primary play-btn--sm"
           >
-            Accept
+            Accept all
           </button>
         </div>
       </div>

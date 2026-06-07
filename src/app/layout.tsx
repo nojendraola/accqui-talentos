@@ -18,6 +18,8 @@ import "./designs/play/closing.css";
 import "./designs/play/forms.css";
 import "./designs/play/join.css";
 import "./designs/play/portal.css";
+import "./designs/play/community.css";
+import "./designs/play/prose.css";
 
 const inter = Inter({
   variable: "--font-inter",

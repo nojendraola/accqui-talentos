@@ -75,6 +75,34 @@
 .dsgn-play .play-badge--ink   { background: var(--ink); color: var(--paper); }
 .dsgn-play .play-badge--muted { background: var(--paper-2); color: var(--muted); }
 
+/* CookieBanner — floating bottom-left card, calm and dismissable */
+.dsgn-play .play-cookies {
+  position: fixed;
+  left: clamp(12px, 3vw, 24px);
+  bottom: clamp(12px, 3vw, 24px);
+  z-index: 9000;
+  max-width: 380px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px 20px;
+  box-shadow: 0 18px 50px rgba(17, 17, 17, 0.12);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.dsgn-play .play-cookies__msg {
+  margin: 0 0 14px;
+  color: var(--ink);
+}
+.dsgn-play .play-cookies__msg a { color: var(--blue); text-decoration: underline; }
+.dsgn-play .play-cookies__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dsgn-play *, .dsgn-play *::before, .dsgn-play *::after {
     animation-duration: 0.01ms !important; transition-duration: 0.01ms !important;

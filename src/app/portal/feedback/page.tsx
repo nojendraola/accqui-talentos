@@ -57,42 +57,38 @@ export default async function FeedbackPage() {
   // ── Signed out ────────────────────────────────────────────────────────────
   if (!user) {
     return (
-      <main className="flex-1 px-6 py-24 md:py-32 max-w-2xl mx-auto w-full">
-        <div
-          className="inline-block text-[11px] font-bold uppercase tracking-[0.22em] px-4 py-2 mb-8"
-          style={{ background: "var(--brand-rust)", color: "var(--brand-cream)" }}
-        >
-          Interview feedback
-        </div>
-        <h1
-          className="text-5xl md:text-7xl leading-[0.95] tracking-tight mb-8"
-          style={{
-            fontFamily: "var(--font-dm-serif)",
-            color: "var(--brand-ink)",
-          }}
-        >
-          Your feedback,
-          <br />
-          <span className="italic" style={{ color: "var(--brand-rust)" }}>
-            waiting for you.
-          </span>
-        </h1>
-        <p
-          className="text-lg leading-relaxed mb-10"
-          style={{ color: "var(--brand-ink)" }}
-        >
-          You&apos;ll need to sign in to read your interview feedback. Head back
-          to the portal and enter the email you applied with — we&apos;ll send
-          you a magic link straight away.
-        </p>
-        <Link
-          href="/portal"
-          className="inline-flex items-center px-7 py-4 text-xs font-bold uppercase tracking-[0.16em] transition-colors hover:bg-[var(--brand-rust)]"
-          style={{ background: "var(--brand-ink)", color: "var(--brand-cream)" }}
-        >
-          Go to your portal →
-        </Link>
-      </main>
+      <div className="dsgn-play">
+        <a href="#main" className="play-skip">Skip to content</a>
+        <main id="main" className="play-portal">
+          <div className="play-portal__container">
+            <div className="play-portal__topbar">
+              <span className="play-portal__brand">
+                accqui<span className="play-portal__brand-dot">.</span>
+                <span className="play-portal__brand-sub">Your interview feedback</span>
+              </span>
+            </div>
+
+            <div className="play-portal__signin">
+              <span className="play-portal__signin-kicker">Interview feedback</span>
+              <h1 className="play-portal__signin-h1">
+                Your feedback,
+                <br />
+                waiting for you.
+              </h1>
+              <p className="play-portal__signin-lede">
+                You&apos;ll need to sign in to read your interview feedback. Head back
+                to the portal and enter the email you applied with — we&apos;ll send
+                you a magic link straight away.
+              </p>
+              <div className="play-portal__actions" style={{ justifyContent: "center" }}>
+                <Link href="/portal" className="play-portal__btn play-portal__btn--primary">
+                  Go to your portal →
+                </Link>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
     );
   }
 
@@ -186,99 +182,68 @@ export default async function FeedbackPage() {
   }));
 
   return (
-    <main className="flex-1 px-6 py-20 md:py-28 max-w-3xl mx-auto w-full">
-      {/* ── Page header ─────────────────────────────────────────────────── */}
-      <div className="flex items-start justify-between gap-4 mb-12 flex-wrap">
-        <div>
-          <div
-            className="text-[11px] font-bold uppercase tracking-[0.22em] mb-3"
-            style={{ color: "var(--brand-gray)" }}
-          >
-            Signed in as {user.email}
-          </div>
-          <h1
-            className="text-4xl md:text-6xl leading-[0.95] tracking-tight"
-            style={{
-              fontFamily: "var(--font-dm-serif)",
-              color: "var(--brand-ink)",
-            }}
-          >
-            Your interview{" "}
-            <span className="italic" style={{ color: "var(--brand-rust)" }}>
-              feedback.
+    <div className="dsgn-play">
+      <a href="#main" className="play-skip">Skip to content</a>
+      <main id="main" className="play-portal">
+        <div className="play-portal__container">
+
+          {/* ── Top bar ──────────────────────────────────────────────────── */}
+          <div className="play-portal__topbar">
+            <span className="play-portal__brand">
+              accqui<span className="play-portal__brand-dot">.</span>
+              <span className="play-portal__brand-sub">Your interview feedback</span>
             </span>
-          </h1>
-        </div>
-        <Link
-          href="/portal"
-          className="px-5 py-3 text-[11px] font-bold uppercase tracking-[0.16em] border-2 transition-colors hover:bg-[var(--brand-ink)] hover:text-[var(--brand-cream)]"
-          style={{ borderColor: "var(--brand-ink)", color: "var(--brand-ink)" }}
-        >
-          ← Back to portal
-        </Link>
-      </div>
-
-      {/* ── Reports list or empty state ─────────────────────────────────── */}
-      {reports.length === 0 ? (
-        <div
-          className="border-2 p-8 md:p-10"
-          style={{
-            borderColor: "var(--brand-ink)",
-            background: "var(--brand-cream)",
-          }}
-        >
-          <div
-            className="text-[11px] font-bold uppercase tracking-[0.22em] mb-5 flex items-center gap-3"
-            style={{ color: "var(--brand-rust)" }}
-          >
-            <span
-              aria-hidden
-              className="inline-block w-8 h-[2px]"
-              style={{ background: "var(--brand-rust)" }}
-            />
-            Nothing here yet
+            <Link href="/portal" className="play-portal__btn">
+              ← Back to portal
+            </Link>
           </div>
-          <h2
-            className="text-2xl md:text-3xl mb-4"
-            style={{
-              fontFamily: "var(--font-dm-serif)",
-              color: "var(--brand-ink)",
-            }}
-          >
-            No interview feedback has been shared yet.
-          </h2>
-          <p
-            className="text-base leading-relaxed"
-            style={{ color: "var(--brand-gray)" }}
-          >
-            When we&apos;ve had your interview and prepared your feedback,
-            it&apos;ll appear here. We take care to make it thoughtful — it
-            won&apos;t be long.
-          </p>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-10">
-          {reports.map((report) => (
-            <FeedbackView key={report.id} report={report} />
-          ))}
-        </div>
-      )}
 
-      {/* ── Footer note ─────────────────────────────────────────────────── */}
-      <p
-        className="mt-12 text-sm leading-relaxed"
-        style={{ color: "var(--brand-gray)" }}
-      >
-        Questions about your feedback?{" "}
-        <a
-          href="mailto:hello@accqui.com"
-          className="underline underline-offset-4 font-semibold"
-          style={{ color: "var(--brand-ink)" }}
-        >
-          Write to us
-        </a>
-        .
-      </p>
-    </main>
+          {/* ── Hero ─────────────────────────────────────────────────────── */}
+          <div className="play-portal__hero">
+            <div className="play-portal__greeting">
+              Signed in as {user.email}
+            </div>
+            <h1 className="play-portal__h1">
+              Your interview feedback.
+            </h1>
+          </div>
+
+          {/* ── Reports list or empty state ──────────────────────────────── */}
+          {reports.length === 0 ? (
+            <div className="play-portal__empty">
+              <p className="play-prose__eyebrow" style={{ justifyContent: "center" }}>
+                Nothing here yet
+              </p>
+              <h2 style={{ fontSize: "clamp(22px, 3vw, 28px)", fontWeight: 800, marginBottom: "12px", color: "var(--ink)", letterSpacing: "-0.02em" }}>
+                No interview feedback has been shared yet.
+              </h2>
+              <p className="play-portal__status-body">
+                When we&apos;ve had your interview and prepared your feedback,
+                it&apos;ll appear here. We take care to make it thoughtful — it
+                won&apos;t be long.
+              </p>
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "clamp(24px, 4vw, 40px)" }}>
+              {reports.map((report) => (
+                <FeedbackView key={report.id} report={report} />
+              ))}
+            </div>
+          )}
+
+          {/* ── Footer ───────────────────────────────────────────────────── */}
+          <div className="play-portal__foot">
+            <span>
+              Questions about your feedback?{" "}
+              <a href="mailto:hello@accqui.com">
+                Write to us
+              </a>
+              .
+            </span>
+          </div>
+
+        </div>
+      </main>
+    </div>
   );
 }

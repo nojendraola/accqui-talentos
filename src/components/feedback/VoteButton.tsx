@@ -6,6 +6,7 @@
 // the set of request ids this browser has already voted for). This is a soft
 // guard — it stops accidental/double clicks, not a determined re-voter — which
 // is the right weight for a public, anonymous board.
+// Ported to the Play design system (.play-vote).
 
 import { useState, useSyncExternalStore } from "react";
 import { upvoteFeatureRequest } from "@/app/feedback/actions";
@@ -96,26 +97,11 @@ export function VoteButton({ id, votes }: { id: string; votes: number }) {
       disabled={voted || pending}
       aria-pressed={voted}
       aria-label={voted ? `Voted — ${count} votes` : `Upvote — currently ${count} votes`}
-      className="group flex flex-col items-center justify-center gap-0.5 min-w-[3.5rem] px-3 py-2 border-2 transition-colors disabled:cursor-default"
-      style={{
-        borderColor: "var(--brand-ink)",
-        background: voted ? "var(--brand-ink)" : "var(--brand-cream)",
-        color: voted ? "var(--brand-cream)" : "var(--brand-ink)",
-      }}
+      className="play-vote"
     >
-      <span
-        aria-hidden
-        className="text-base leading-none transition-transform group-enabled:group-hover:-translate-y-0.5"
-        style={{ color: voted ? "var(--brand-ochre)" : "var(--brand-rust)" }}
-      >
-        ▲
-      </span>
-      <span
-        className="text-lg font-bold leading-none tabular-nums"
-        style={{ fontFamily: "var(--font-dm-serif)" }}
-      >
-        {count}
-      </span>
+      <span aria-hidden className="play-vote__arrow">↑</span>
+      <span className="play-vote__count">{count}</span>
+      <span className="play-vote__label">VOTES</span>
     </button>
   );
 }

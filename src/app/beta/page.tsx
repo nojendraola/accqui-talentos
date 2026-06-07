@@ -31,30 +31,35 @@ const LEVELS: {
   level: BetaLevel;
   name: string;
   blurb: string;
+  variant: string;
 }[] = [
   {
     level: "bronze",
     name: "Bronze",
     blurb:
       "Where everyone starts. You're on the list and you'll get the first build the moment it's ready.",
+    variant: "play-join__path--blue",
   },
   {
     level: "silver",
     name: "Silver",
     blurb:
       "For testers who keep showing up — a handful of solid bug reports or a steady trickle of feedback.",
+    variant: "play-join__path--coral",
   },
   {
     level: "gold",
     name: "Gold",
     blurb:
       "The sharp eyes. You've found the bugs that mattered and shaped features with your suggestions.",
+    variant: "play-join__path--lime",
   },
   {
     level: "founding_tester",
     name: "Founding Tester",
     blurb:
       "Our most trusted few. You were here at the start and it shows. A permanent place in the credits.",
+    variant: "",
   },
 ];
 
@@ -104,258 +109,199 @@ export default async function BetaPage() {
   const joinedOn = formatDate(tester?.joined_at ?? null);
 
   return (
-    <main className="flex-1 px-6 py-20 md:py-28 max-w-3xl mx-auto w-full">
-      {/* Back to the landing */}
-      <Link
-        href="/"
-        className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] mb-12 underline-offset-4 hover:underline"
-        style={{ color: "var(--brand-gray)" }}
-      >
-        ← Back to Accqui
-      </Link>
+    <div className="dsgn-play">
+      <a href="#main" className="play-skip">Skip to content</a>
+      <main id="main" className="play-join">
+        <div className="play-join__hero">
 
-      {/* ── Header ──────────────────────────────────────────────────────── */}
-      <div
-        className="inline-block text-[11px] font-bold uppercase tracking-[0.22em] px-4 py-2 mb-8"
-        style={{ background: "var(--brand-rust)", color: "var(--brand-cream)" }}
-      >
-        The beta programme
-      </div>
-      <h1
-        className="text-5xl md:text-7xl leading-[0.95] tracking-tight mb-8"
-        style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-      >
-        Test it before
-        <br />
-        <span className="italic" style={{ color: "var(--brand-rust)" }}>
-          anyone else.
-        </span>
-      </h1>
-      <p className="text-lg leading-relaxed mb-6" style={{ color: "var(--brand-ink)" }}>
-        Accqui is being built carefully, in the open, with the people it&apos;s for.
-        Beta testers get every tool the moment it&apos;s ready — rough edges and
-        all — and a direct line to the team building it.
-      </p>
-      <p className="text-lg leading-relaxed mb-12" style={{ color: "var(--brand-gray)" }}>
-        You&apos;ll report the bugs you trip over, tell us what feels off, and vote
-        on what we build next. The more you put in, the further you climb — from
-        Bronze all the way to Founding Tester.
-      </p>
-
-      {/* ── What testers do ─────────────────────────────────────────────── */}
-      <div
-        className="flex flex-col gap-px mb-16"
-        style={{ background: "var(--brand-ink)", border: "2px solid var(--brand-ink)" }}
-      >
-        {[
-          [
-            "Bug reports",
-            "When something breaks, you tell us — clearly, with what you were doing. We fix it and you get the credit.",
-          ],
-          [
-            "Honest feedback",
-            "What felt slow, confusing, or just wrong? Your read on the rough edges is worth more than any focus group.",
-          ],
-          [
-            "Feature votes",
-            "We share what we're weighing up next. You tell us what matters most for real tenancies, not roadmaps.",
-          ],
-        ].map(([title, body]) => (
-          <section key={title} className="p-7 md:p-8" style={{ background: "var(--brand-cream)" }}>
-            <div
-              className="text-[11px] font-bold uppercase tracking-[0.22em] mb-3"
-              style={{ color: "var(--brand-rust)" }}
-            >
-              {title}
-            </div>
-            <p className="text-base leading-relaxed" style={{ color: "var(--brand-gray)" }}>
-              {body}
-            </p>
-          </section>
-        ))}
-      </div>
-
-      {/* ── Tester status (signed in + on the list) OR join form ────────── */}
-      {tester ? (
-        <section
-          className="border-2 p-8 md:p-10 mb-16"
-          style={{ borderColor: "var(--brand-ink)", background: "var(--brand-cream)" }}
-        >
-          <div
-            className="text-[11px] font-bold uppercase tracking-[0.22em] mb-5 flex items-center gap-3"
-            style={{ color: "var(--brand-forest)" }}
-          >
-            <span aria-hidden className="inline-block w-12 h-[2px]" style={{ background: "var(--brand-forest)" }} />
-            Your tester status
-          </div>
-          <div
-            className="text-3xl md:text-5xl mb-3 leading-[1.02]"
-            style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-          >
-            {LEVEL_COPY[tester.level]}
-          </div>
-          <p className="text-lg leading-relaxed mb-8" style={{ color: "var(--brand-gray)" }}>
-            Thank you for testing — genuinely. People like you are how this gets
-            good before it gets big.
-          </p>
-
-          {/* Contribution counts */}
-          <div
-            className="grid grid-cols-3 gap-px mb-8"
-            style={{ background: "var(--brand-ink)", border: "2px solid var(--brand-ink)" }}
-          >
-            {[
-              ["Bugs found", tester.bugs_found],
-              ["Feedback", tester.feedback_count],
-              ["Suggestions", tester.suggestions],
-            ].map(([label, count]) => (
-              <div key={label} className="px-4 py-6 text-center" style={{ background: "var(--brand-paper)" }}>
-                <div
-                  className="text-4xl md:text-5xl leading-none mb-2"
-                  style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-rust)" }}
-                >
-                  {count}
-                </div>
-                <div
-                  className="text-[10px] font-bold uppercase tracking-[0.2em]"
-                  style={{ color: "var(--brand-gray)" }}
-                >
-                  {label}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {joinedOn && (
-            <p className="text-sm mb-6" style={{ color: "var(--brand-gray)" }}>
-              On the programme since {joinedOn}.
-            </p>
-          )}
-
+          {/* Back to the landing */}
           <Link
-            href="/feedback"
-            className="inline-flex items-center px-7 py-4 text-xs font-bold uppercase tracking-[0.16em] transition-colors hover:bg-[var(--brand-rust)]"
-            style={{ background: "var(--brand-ink)", color: "var(--brand-cream)" }}
+            href="/"
+            className="play-btn play-btn-ghost play-btn--sm"
+            style={{ marginBottom: "32px", display: "inline-flex" }}
           >
-            Suggest a feature →
+            ← Back to Accqui
           </Link>
-        </section>
-      ) : (
-        <section
-          className="border-2 p-8 md:p-10 mb-16"
-          style={{ borderColor: "var(--brand-ink)", background: "var(--brand-cream)" }}
-        >
-          <div
-            className="text-[11px] font-bold uppercase tracking-[0.22em] mb-5 flex items-center gap-3"
-            style={{ color: "var(--brand-rust)" }}
-          >
-            <span aria-hidden className="inline-block w-12 h-[2px]" style={{ background: "var(--brand-rust)" }} />
-            Join the programme
+
+          {/* ── Header ──────────────────────────────────────────────────── */}
+          <div className="play-join__kicker">
+            The beta programme
           </div>
-          <h2
-            className="text-3xl md:text-4xl mb-4 leading-[1.05]"
-            style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-          >
-            Put your name down.
-          </h2>
-          <p className="text-base leading-relaxed mb-8" style={{ color: "var(--brand-gray)" }}>
-            Opt in below and you&apos;ll start as a Bronze tester. We&apos;ll be in
-            touch the moment there&apos;s something to try.
+          <h1 className="play-join__h1">
+            Test it before{" "}
+            <span className="play-join__h1-accent">anyone else.</span>
+          </h1>
+          <p className="play-join__standfirst">
+            Accqui is being built carefully, in the open, with the people it&apos;s for.
+            Beta testers get every tool the moment it&apos;s ready — rough edges and
+            all — and a direct line to the team building it.
           </p>
-          <JoinForm />
-        </section>
-      )}
-
-      {/* ── Tester levels explainer ─────────────────────────────────────── */}
-      <div
-        className="text-[11px] font-bold uppercase tracking-[0.22em] mb-6 flex items-center gap-3"
-        style={{ color: "var(--brand-gray)" }}
-      >
-        <span aria-hidden className="inline-block w-12 h-[2px]" style={{ background: "var(--brand-gray)" }} />
-        The tester levels
-      </div>
-      <p className="text-base leading-relaxed mb-8" style={{ color: "var(--brand-gray)" }}>
-        Levels aren&apos;t bought or applied for — they&apos;re earned, by turning
-        up and helping. Here&apos;s the climb.
-      </p>
-      <div className="grid sm:grid-cols-2 gap-4 mb-16">
-        {LEVELS.map((tier) => {
-          const isCurrent = tester?.level === tier.level;
-          return (
-            <div
-              key={tier.level}
-              className="border-2 p-6 flex flex-col"
-              style={{
-                borderColor: "var(--brand-ink)",
-                background: isCurrent ? "var(--brand-ink)" : "var(--brand-cream)",
-                color: isCurrent ? "var(--brand-cream)" : "var(--brand-ink)",
-              }}
-            >
-              <div className="flex items-baseline justify-between gap-3 mb-3">
-                <h3
-                  className="text-2xl leading-tight"
-                  style={{ fontFamily: "var(--font-dm-serif)" }}
-                >
-                  {tier.name}
-                </h3>
-                {isCurrent && (
-                  <span
-                    className="text-[10px] font-bold uppercase tracking-[0.2em] px-2 py-1"
-                    style={{ background: "var(--brand-ochre)", color: "var(--brand-ink)" }}
-                  >
-                    You
-                  </span>
-                )}
-              </div>
-              <p
-                className="text-sm leading-relaxed"
-                style={{ color: isCurrent ? "rgba(251, 248, 239, 0.78)" : "var(--brand-gray)" }}
-              >
-                {tier.blurb}
-              </p>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* ── Bug reporting ───────────────────────────────────────────────── */}
-      <section
-        className="border-2 p-8 md:p-10"
-        style={{ borderColor: "var(--brand-ink)", background: "var(--brand-cream)" }}
-        aria-labelledby="bug-report-heading"
-      >
-        <div
-          className="text-[11px] font-bold uppercase tracking-[0.22em] mb-5 flex items-center gap-3"
-          style={{ color: "var(--brand-rust)" }}
-        >
-          <span aria-hidden className="inline-block w-12 h-[2px]" style={{ background: "var(--brand-rust)" }} />
-          Report a bug
+          <p className="play-join__standfirst" style={{ marginTop: "16px" }}>
+            You&apos;ll report the bugs you trip over, tell us what feels off, and vote
+            on what we build next. The more you put in, the further you climb — from
+            Bronze all the way to Founding Tester.
+          </p>
         </div>
-        <h2
-          id="bug-report-heading"
-          className="text-3xl md:text-4xl mb-4 leading-[1.05]"
-          style={{ fontFamily: "var(--font-dm-serif)", color: "var(--brand-ink)" }}
-        >
-          Found something broken?
-        </h2>
-        <p className="text-base leading-relaxed mb-8" style={{ color: "var(--brand-gray)" }}>
-          Tell us exactly what went wrong. A clear report gets a fast fix — and
-          every bug you find earns you credit towards your tester level.
-        </p>
-        <BugReportForm />
-      </section>
 
-      <p className="mt-12 text-sm leading-relaxed" style={{ color: "var(--brand-gray)" }}>
-        Questions about the programme? Write to us at{" "}
-        <a
-          href="mailto:hello@accqui.com"
-          className="underline underline-offset-4 font-semibold"
-          style={{ color: "var(--brand-ink)" }}
-        >
-          hello@accqui.com
-        </a>
-        .
-      </p>
-    </main>
+        {/* ── What testers do ─────────────────────────────────────────── */}
+        <div className="play-join__paths">
+          <div className="play-join__paths-grid">
+            {[
+              [
+                "Bug reports",
+                "When something breaks, you tell us — clearly, with what you were doing. We fix it and you get the credit.",
+              ],
+              [
+                "Honest feedback",
+                "What felt slow, confusing, or just wrong? Your read on the rough edges is worth more than any focus group.",
+              ],
+              [
+                "Feature votes",
+                "We share what we're weighing up next. You tell us what matters most for real tenancies, not roadmaps.",
+              ],
+            ].map(([title, body], i) => {
+              const variants = ["play-join__path--blue", "play-join__path--coral", "play-join__path--lime"] as const;
+              return (
+                <div key={title} className={`play-join__path ${variants[i] ?? ""}`}>
+                  <div className="play-join__path-num">{i + 1}</div>
+                  <h3 className="play-join__path-title">{title}</h3>
+                  <p className="play-join__path-body">{body}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* ── Tester status (signed in + on the list) OR join form ────── */}
+        <div className="play-join__paths">
+          {tester ? (
+            <section className="play-card" aria-label="Your tester status">
+              <div className="play-eyebrow">Your tester status</div>
+              <p className="play-join__path-title" style={{ marginBottom: "8px" }}>
+                {LEVEL_COPY[tester.level]}
+              </p>
+              <p className="play-join__path-body" style={{ marginBottom: "28px" }}>
+                Thank you for testing — genuinely. People like you are how this gets
+                good before it gets big.
+              </p>
+
+              {/* Contribution counts */}
+              <div className="play-join__paths-grid" style={{ marginBottom: "24px" }}>
+                {(
+                  [
+                    ["Bugs found", tester.bugs_found],
+                    ["Feedback", tester.feedback_count],
+                    ["Suggestions", tester.suggestions],
+                  ] as [string, number][]
+                ).map(([label, count]) => (
+                  <div key={label} className="play-portal__card">
+                    <div className="play-portal__card-label">{label}</div>
+                    <div className="play-portal__card-value">{count}</div>
+                  </div>
+                ))}
+              </div>
+
+              {joinedOn && (
+                <p style={{ fontSize: "14px", color: "var(--muted)", marginBottom: "24px" }}>
+                  On the programme since {joinedOn}.
+                </p>
+              )}
+
+              <Link href="/feedback" className="play-btn play-btn-primary">
+                Suggest a feature →
+              </Link>
+            </section>
+          ) : (
+            <section className="play-card">
+              <div className="play-eyebrow">Join the programme</div>
+              <h2 className="play-join__path-title" style={{ marginBottom: "12px" }}>
+                Put your name down.
+              </h2>
+              <p className="play-join__path-body" style={{ marginBottom: "28px" }}>
+                Opt in below and you&apos;ll start as a Bronze tester. We&apos;ll be in
+                touch the moment there&apos;s something to try.
+              </p>
+              <JoinForm />
+            </section>
+          )}
+        </div>
+
+        {/* ── Tester levels explainer ─────────────────────────────────── */}
+        <div className="play-join__paths">
+          <div className="play-eyebrow">The tester levels</div>
+          <p className="play-join__path-body" style={{ marginBottom: "28px", maxWidth: "56ch" }}>
+            Levels aren&apos;t bought or applied for — they&apos;re earned, by turning
+            up and helping. Here&apos;s the climb.
+          </p>
+          <div className="play-join__paths-grid">
+            {LEVELS.map((tier) => {
+              const isCurrent = tester?.level === tier.level;
+              return (
+                <div
+                  key={tier.level}
+                  className={`play-join__path ${tier.variant}`}
+                  style={
+                    isCurrent
+                      ? { background: "var(--ink)", borderColor: "var(--ink)" }
+                      : undefined
+                  }
+                >
+                  <div className="flex items-baseline" style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "12px" }}>
+                    <h3
+                      className="play-join__path-title"
+                      style={isCurrent ? { color: "var(--paper)" } : undefined}
+                    >
+                      {tier.name}
+                    </h3>
+                    {isCurrent && (
+                      <span className="play-badge play-badge--lime">You</span>
+                    )}
+                  </div>
+                  <p
+                    className="play-join__path-body"
+                    style={isCurrent ? { color: "rgba(247, 246, 243, 0.78)" } : undefined}
+                  >
+                    {tier.blurb}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* ── Bug reporting ───────────────────────────────────────────── */}
+        <div className="play-join__paths">
+          <section className="play-card" aria-labelledby="bug-report-heading">
+            <div className="play-eyebrow">Report a bug</div>
+            <h2
+              id="bug-report-heading"
+              className="play-join__path-title"
+              style={{ marginBottom: "12px" }}
+            >
+              Found something broken?
+            </h2>
+            <p className="play-join__path-body" style={{ marginBottom: "28px" }}>
+              Tell us exactly what went wrong. A clear report gets a fast fix — and
+              every bug you find earns you credit towards your tester level.
+            </p>
+            <BugReportForm />
+          </section>
+        </div>
+
+        <div className="play-join__paths">
+          <p style={{ fontSize: "14px", lineHeight: "1.6", color: "var(--muted)" }}>
+            Questions about the programme? Write to us at{" "}
+            <a
+              href="mailto:hello@accqui.com"
+              style={{ color: "var(--ink)", textDecoration: "underline", fontWeight: 600 }}
+            >
+              hello@accqui.com
+            </a>
+            .
+          </p>
+        </div>
+
+      </main>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
-// Bug report form — Mission brand (hard edges, ink borders, uppercase labels).
+// Bug report form — Play design system (rounded cards, play-field + play-input
+// + play-textarea + play-chip-group for severity).
 // Collects title, severity, description and optional URL, then calls the
 // submitBugReport server action. Shows success/error states inline.
 import { useState } from "react";
@@ -14,12 +15,6 @@ const SEVERITY_OPTIONS = [
   { value: "high", label: "High — a feature is broken" },
   { value: "critical", label: "Critical — can't use the app at all" },
 ] as const;
-
-const inputStyle: React.CSSProperties = {
-  borderColor: "var(--brand-ink)",
-  background: "var(--brand-cream)",
-  color: "var(--brand-ink)",
-};
 
 export function BugReportForm() {
   const [title, setTitle] = useState("");
@@ -72,29 +67,25 @@ export function BugReportForm() {
       <div
         role="status"
         aria-live="polite"
-        className="border-2 p-7"
-        style={{
-          borderColor: "var(--brand-ink)",
-          background: "var(--brand-ink)",
-          color: "var(--brand-cream)",
-        }}
+        className="play-card"
+        style={{ background: "var(--ink)", borderColor: "var(--ink)", color: "var(--paper)" }}
       >
-        <div
-          className="text-[11px] font-bold uppercase tracking-[0.22em] mb-3"
-          style={{ color: "var(--brand-ochre)" }}
-        >
+        <div className="play-badge play-badge--lime" style={{ marginBottom: "16px" }}>
           Report received — thank you
         </div>
-        <div
-          className="text-2xl md:text-3xl italic mb-3 leading-[1.1]"
-          style={{ fontFamily: "var(--font-dm-serif)" }}
+        <p
+          style={{
+            fontSize: "clamp(20px, 3vw, 26px)",
+            fontWeight: 800,
+            letterSpacing: "-0.02em",
+            lineHeight: 1.15,
+            marginBottom: "12px",
+            color: "var(--paper)",
+          }}
         >
           We&apos;ll look into it.
-        </div>
-        <p
-          className="text-sm leading-relaxed"
-          style={{ color: "rgba(251, 248, 239, 0.78)" }}
-        >
+        </p>
+        <p style={{ fontSize: "14px", lineHeight: "1.6", color: "rgba(247, 246, 243, 0.78)" }}>
           Your bug report is with the team. We triage everything that comes in
           — if you left an email, we&apos;ll follow up once we&apos;ve had a look.
           Genuinely, thank you.
@@ -107,14 +98,10 @@ export function BugReportForm() {
   const isSubmitting = status === "submitting";
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-6">
+    <form onSubmit={onSubmit} noValidate style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
       {/* Title */}
-      <div>
-        <label
-          htmlFor="bug-title"
-          className="block text-[11px] font-bold uppercase tracking-[0.22em] mb-3"
-          style={{ color: "var(--brand-gray)" }}
-        >
+      <div className="play-field">
+        <label htmlFor="bug-title" className="play-field__label">
           What went wrong?
         </label>
         <input
@@ -127,58 +114,48 @@ export function BugReportForm() {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           disabled={isSubmitting}
-          className="w-full px-5 py-4 text-base outline-none border-2 focus:outline-2 focus:-outline-offset-4 disabled:opacity-60"
-          style={inputStyle}
+          className="play-input"
           aria-describedby="bug-title-hint"
+          style={isSubmitting ? { opacity: 0.6 } : undefined}
         />
-        <p
-          id="bug-title-hint"
-          className="mt-2 text-xs leading-relaxed"
-          style={{ color: "var(--brand-gray)" }}
-        >
+        <p id="bug-title-hint" className="play-field__helper">
           Keep it brief — one sentence is perfect.
         </p>
       </div>
 
-      {/* Severity */}
-      <div>
-        <label
-          htmlFor="bug-severity"
-          className="block text-[11px] font-bold uppercase tracking-[0.22em] mb-3"
-          style={{ color: "var(--brand-gray)" }}
-        >
+      {/* Severity — chip group */}
+      <div className="play-field">
+        <span className="play-field__label" id="bug-severity-label">
           How bad is it?
-        </label>
-        <select
-          id="bug-severity"
-          name="severity"
-          required
-          value={severity}
-          onChange={(e) => setSeverity(e.target.value)}
-          disabled={isSubmitting}
-          className="w-full px-5 py-4 text-base outline-none border-2 focus:outline-2 focus:-outline-offset-4 disabled:opacity-60 appearance-none cursor-pointer"
-          style={inputStyle}
+        </span>
+        <div
+          className="play-chip-group"
+          role="group"
+          aria-labelledby="bug-severity-label"
         >
-          <option value="" disabled>
-            Choose a level…
-          </option>
           {SEVERITY_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
+            <button
+              key={opt.value}
+              type="button"
+              aria-pressed={severity === opt.value ? "true" : "false"}
+              disabled={isSubmitting}
+              onClick={() => setSeverity(opt.value)}
+              className="play-chip"
+              style={isSubmitting ? { opacity: 0.6, cursor: "not-allowed" } : undefined}
+            >
               {opt.label}
-            </option>
+            </button>
           ))}
-        </select>
+        </div>
       </div>
 
       {/* Description */}
-      <div>
-        <label
-          htmlFor="bug-description"
-          className="block text-[11px] font-bold uppercase tracking-[0.22em] mb-3"
-          style={{ color: "var(--brand-gray)" }}
-        >
+      <div className="play-field">
+        <label htmlFor="bug-description" className="play-field__label">
           More detail{" "}
-          <span className="font-medium normal-case tracking-normal">(optional)</span>
+          <span style={{ fontWeight: 500, textTransform: "none", letterSpacing: "normal" }}>
+            (optional)
+          </span>
         </label>
         <textarea
           id="bug-description"
@@ -188,20 +165,18 @@ export function BugReportForm() {
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           disabled={isSubmitting}
-          className="w-full px-5 py-4 text-base outline-none border-2 focus:outline-2 focus:-outline-offset-4 disabled:opacity-60 resize-y"
-          style={inputStyle}
+          className="play-textarea"
+          style={isSubmitting ? { opacity: 0.6 } : undefined}
         />
       </div>
 
       {/* URL where it happened */}
-      <div>
-        <label
-          htmlFor="bug-url"
-          className="block text-[11px] font-bold uppercase tracking-[0.22em] mb-3"
-          style={{ color: "var(--brand-gray)" }}
-        >
+      <div className="play-field">
+        <label htmlFor="bug-url" className="play-field__label">
           Page URL{" "}
-          <span className="font-medium normal-case tracking-normal">(optional)</span>
+          <span style={{ fontWeight: 500, textTransform: "none", letterSpacing: "normal" }}>
+            (optional)
+          </span>
         </label>
         <input
           id="bug-url"
@@ -211,20 +186,18 @@ export function BugReportForm() {
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           disabled={isSubmitting}
-          className="w-full px-5 py-4 text-base outline-none border-2 focus:outline-2 focus:-outline-offset-4 disabled:opacity-60"
-          style={inputStyle}
+          className="play-input"
+          style={isSubmitting ? { opacity: 0.6 } : undefined}
         />
       </div>
 
       {/* Email — so we can follow up */}
-      <div>
-        <label
-          htmlFor="bug-email"
-          className="block text-[11px] font-bold uppercase tracking-[0.22em] mb-3"
-          style={{ color: "var(--brand-gray)" }}
-        >
+      <div className="play-field">
+        <label htmlFor="bug-email" className="play-field__label">
           Your email{" "}
-          <span className="font-medium normal-case tracking-normal">(optional — for follow-ups)</span>
+          <span style={{ fontWeight: 500, textTransform: "none", letterSpacing: "normal" }}>
+            (optional — for follow-ups)
+          </span>
         </label>
         <input
           id="bug-email"
@@ -235,31 +208,29 @@ export function BugReportForm() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           disabled={isSubmitting}
-          className="w-full px-5 py-4 text-base outline-none border-2 focus:outline-2 focus:-outline-offset-4 disabled:opacity-60"
-          style={inputStyle}
+          className="play-input"
+          style={isSubmitting ? { opacity: 0.6 } : undefined}
         />
       </div>
 
       {/* Error */}
       {status === "error" && errorMessage && (
-        <p
-          role="alert"
-          className="text-sm"
-          style={{ color: "var(--brand-rust)" }}
-        >
+        <p role="alert" className="play-field__error">
           {errorMessage}
         </p>
       )}
 
       {/* Submit */}
-      <button
-        type="submit"
-        disabled={isSubmitting}
-        className="px-8 py-4 text-xs font-bold uppercase tracking-[0.16em] transition-colors disabled:opacity-70 disabled:cursor-not-allowed hover:bg-[var(--brand-rust)]"
-        style={{ background: "var(--brand-ink)", color: "var(--brand-cream)" }}
-      >
-        {isSubmitting ? "Sending…" : "Send report"}
-      </button>
+      <div>
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="play-btn play-btn-primary"
+          style={{ minHeight: "44px", opacity: isSubmitting ? 0.7 : 1 }}
+        >
+          {isSubmitting ? "Sending…" : "Send report"}
+        </button>
+      </div>
     </form>
   );
 }
