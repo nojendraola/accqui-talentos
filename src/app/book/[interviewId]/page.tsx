@@ -242,7 +242,10 @@ function Signature() {
         fontSize: "18px",
         fontStyle: "italic",
         color: "var(--muted)",
-        fontFamily: "var(--font-dm-serif)",
+        // Phase 3 audit fix: var(--font-dm-serif) is declared in layout.tsx
+        // but never actually used by any Play CSS — the italic sign-off
+        // should pick a system serif consistent with letters.css:302.
+        fontFamily: "Georgia, 'Times New Roman', serif",
       }}
     >
       — Ola, Accqui

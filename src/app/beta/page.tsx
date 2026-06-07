@@ -189,7 +189,11 @@ export default async function BetaPage() {
                 good before it gets big.
               </p>
 
-              {/* Contribution counts */}
+              {/* Contribution counts. Phase 3 audit fix: was using
+                  .play-portal__card inside a .play-join context (cross-system
+                  leak). Replaced with the context-neutral .play-card wrapper
+                  while keeping the typed __card-label/__card-value classes
+                  for the stat presentation. */}
               <div className="play-join__paths-grid" style={{ marginBottom: "24px" }}>
                 {(
                   [
@@ -198,7 +202,7 @@ export default async function BetaPage() {
                     ["Suggestions", tester.suggestions],
                   ] as [string, number][]
                 ).map(([label, count]) => (
-                  <div key={label} className="play-portal__card">
+                  <div key={label} className="play-card" style={{ padding: "20px" }}>
                     <div className="play-portal__card-label">{label}</div>
                     <div className="play-portal__card-value">{count}</div>
                   </div>

@@ -177,8 +177,12 @@ export default async function FeedbackPage() {
 
           {/* ── Reports list or empty state ──────────────────────────────── */}
           {reports.length === 0 ? (
-            <div className="play-portal__empty">
-              <p className="play-prose__eyebrow" style={{ justifyContent: "center" }}>
+            {/* Phase 3 audit fix: justifyContent on the eyebrow had no effect
+                (the parent wasn't a flex context). Centering the whole empty-
+                state container via text-align cascades to the inline-flex
+                eyebrow's box position too. */}
+            <div className="play-portal__empty" style={{ textAlign: "center" }}>
+              <p className="play-prose__eyebrow">
                 Nothing here yet
               </p>
               <h2 style={{ fontSize: "clamp(22px, 3vw, 28px)", fontWeight: 800, marginBottom: "12px", color: "var(--ink)", letterSpacing: "-0.02em" }}>

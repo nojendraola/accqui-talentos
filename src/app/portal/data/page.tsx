@@ -113,7 +113,18 @@ export default async function DataRightsPage() {
           {/* Rights summary — mirrors /privacy "Your rights" section */}
           <div className="play-card" style={{ marginBottom: "24px" }}>
             <div className="play-prose__eyebrow">Your rights</div>
-            <div className="play-prose">
+            {/* Phase 3 audit fix: .play-prose is a full-width article wrapper
+                (720px max-width, generous padding). Applied inside a card here
+                it forces the wrong typographic scale + padding. Replaced with
+                a bare <div> using the standard portal prose pattern (17px,
+                line-height 1.6). */}
+            <div
+              style={{
+                fontSize: "16px",
+                lineHeight: 1.65,
+                color: "var(--ink)",
+              }}
+            >
               <p>
                 Under UK GDPR you have the right to know what data we hold, to download
                 a copy, to have it corrected, and to have it deleted. We take these

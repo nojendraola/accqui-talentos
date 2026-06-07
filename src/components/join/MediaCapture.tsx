@@ -322,9 +322,11 @@ export function MediaCapture(props: {
             {status.phase === "recording" && (
               <>
                 <div className="flex items-center gap-3">
+                  {/* Phase 3 audit fix: replaced raw Tailwind animation
+                      utilities with the new .play-recording-dot class
+                      (respects prefers-reduced-motion). */}
                   <span
-                    className="w-3 h-3 rounded-full animate-pulse"
-                    style={{ background: "var(--coral)", flexShrink: 0 }}
+                    className="play-recording-dot"
                     aria-hidden="true"
                   />
                   <span
@@ -461,9 +463,10 @@ export function MediaCapture(props: {
 function UploadingIndicator() {
   return (
     <div className="flex flex-col items-center gap-3">
+      {/* Phase 3 audit fix: replaced raw Tailwind border-spinner utilities
+          with the new .play-spinner class (respects prefers-reduced-motion). */}
       <span
-        className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin"
-        style={{ borderColor: "var(--blue)", borderTopColor: "transparent" }}
+        className="play-spinner"
         aria-hidden="true"
       />
       <div

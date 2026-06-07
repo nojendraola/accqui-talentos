@@ -5,6 +5,10 @@
 ============================================================ */
 
 .dsgn-play .play-prose {
+  /* Phase 3 audit fix: min-height ensures the paper background reaches the
+     viewport bottom on short pages, matching join.css:10, portal.css:10,
+     auth.css:9. */
+  min-height: 100vh;
   max-width: 720px;
   margin: 0 auto;
   padding: clamp(40px, 6vw, 72px) clamp(20px, 5vw, 40px) clamp(56px, 8vw, 96px);

@@ -165,6 +165,45 @@
   animation: play-pulse 1.4s ease-in-out infinite;
 }
 
+/* --- Recording dot (pulsing coral) --------------------------------------- */
+/* Used by MediaCapture's recording state. Same pulse animation as the
+   bootstrap dot, but in coral to signal "live capture in progress". */
+.dsgn-play .play-recording-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--coral, #ff4d6d);
+  flex-shrink: 0;
+  animation: play-pulse 1.4s ease-in-out infinite;
+}
+
+/* --- Spinner (circular border) ------------------------------------------- */
+/* For upload / processing states. Respects prefers-reduced-motion. */
+.dsgn-play .play-spinner {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--blue, #2d5bff);
+  border-top-color: transparent;
+  border-radius: 999px;
+  animation: play-spin 0.9s linear infinite;
+}
+@keyframes play-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dsgn-play .play-bootstrap-dot,
+  .dsgn-play .play-recording-dot {
+    animation: none;
+    opacity: 0.85;
+  }
+  .dsgn-play .play-spinner {
+    /* Slow the spinner to a near-stop instead of jittering. */
+    animation-duration: 6s;
+  }
+}
+
 /* --- Wizard brand row (sits above StepProgress) -------------------------- */
 /* Tiny home-link escape hatch for users who land mid-funnel. ~36px high so
    it doesn't push the progress bar down meaningfully. */
