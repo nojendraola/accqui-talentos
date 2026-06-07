@@ -1,0 +1,24 @@
+# Netlify deployment configuration.
+#
+# Tells Netlify this is a Next.js 15 (App Router) project. Without this file,
+# Netlify defaulted to publish dir "." and didn't install the Next.js adapter
+# — every deploy since the Phase 1 migration was failing because the framework
+# wasn't auto-detected.
+#
+# The @netlify/plugin-nextjs adapter is what makes server components, server
+# actions, route handlers and the dynamic OG image work on Netlify's edge
+# runtime. It's installed automatically when this plugin block is present.
+
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  # Next 15 + React 19 require Node 20+. Pin so we never silently break on
+  # a Netlify image bump.
+  NODE_VERSION = "20"
+  # Skip Husky install in CI (no .git hooks needed for the build).
+  HUSKY = "0"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
