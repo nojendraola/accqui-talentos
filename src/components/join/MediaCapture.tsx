@@ -271,7 +271,10 @@ export function MediaCapture(props: {
     <div className="block">
       <span className="play-field__label">{props.label}</span>
 
-      {/* Tab toggle — Record now / Upload file */}
+      {/* Tab toggle — Record now / Upload file.
+          Phase 5 audit fix (WCAG 4.1.2): role="tab" buttons now have
+          aria-controls pointing to their panels; the panels themselves
+          have role="tabpanel" with matching aria-labelledby. */}
       <div className="play-chip-group" role="tablist" aria-label={`${props.label} input method`} style={{ marginBottom: "16px" }}>
         {(["record", "upload"] as const).map((t) => {
           const selected = tab === t;
@@ -279,9 +282,12 @@ export function MediaCapture(props: {
           return (
             <button
               key={t}
+              id={`mc-tab-${t}`}
               type="button"
               role="tab"
               aria-selected={selected}
+              aria-controls={`mc-panel-${t}`}
+              tabIndex={selected ? 0 : -1}
               onClick={() => {
                 // Switching away from an in-progress recording cancels it cleanly.
                 if (t !== tab) {
@@ -302,6 +308,12 @@ export function MediaCapture(props: {
       <div className="play-card" style={{ padding: "24px" }}>
         {/* ---------- RECORD TAB ---------- */}
         {tab === "record" && (
+        <div
+          id="mc-panel-record"
+          role="tabpanel"
+          aria-labelledby="mc-tab-record"
+          tabIndex={0}
+        >
           <div className="flex flex-col items-center gap-4 text-center">
             {status.phase === "idle" && (
               <>
@@ -407,10 +419,17 @@ export function MediaCapture(props: {
               </p>
             )}
           </div>
+          </div>
         )}
 
         {/* ---------- UPLOAD TAB ---------- */}
         {tab === "upload" && (
+        <div
+          id="mc-panel-upload"
+          role="tabpanel"
+          aria-labelledby="mc-tab-upload"
+          tabIndex={0}
+        >
           <div className="flex flex-col items-center gap-4 text-center">
             {status.phase === "uploading" ? (
               <UploadingIndicator />
@@ -449,6 +468,7 @@ export function MediaCapture(props: {
                 )}
               </>
             )}
+          </div>
           </div>
         )}
       </div>

@@ -335,7 +335,14 @@ export function ApplicationWizard() {
               </div>
             )}
             {submitting && (
-              <div className="play-stepshell">
+              <div
+                className="play-stepshell"
+                /* Phase 5 audit fix (WCAG 4.1.3): screen-reader users now
+                   hear "Submitting your application…" announced when the
+                   final submit transition starts. */
+                role="status"
+                aria-live="polite"
+              >
                 <p
                   style={{
                     fontSize: 12,

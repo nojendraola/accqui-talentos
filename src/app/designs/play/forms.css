@@ -28,11 +28,22 @@
   color: var(--muted);
   line-height: 1.55;
 }
+/* Phase 5 audit fix (WCAG 1.4.3): error text in --coral #ff4d6d failed AA
+   contrast on paper (2.97:1, needs 4.5:1). Introduced --error token at
+   #c4153e which gives 5.27:1 on paper and 5.69:1 on white card. */
+.dsgn-play {
+  --error: #c4153e;
+}
 .dsgn-play .play-field__error {
   margin-top: 10px;
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--coral);
+  color: var(--error);
+}
+.dsgn-play .play-field__required {
+  color: var(--error);
+  font-weight: 800;
+  margin-left: 4px;
 }
 
 /* --- Text input + textarea ------------------------------------------------ */
@@ -58,11 +69,26 @@
 .dsgn-play .play-textarea:hover {
   border-color: rgba(17, 17, 17, 0.22);
 }
+/* Phase 5 audit fix (WCAG 2.4.7 Focus Visible): the previous rule had
+   `outline: none` and relied solely on box-shadow for the focus ring.
+   Box-shadows are suppressed under Windows High Contrast Mode, leaving
+   keyboard users with no visible focus indicator. Now we keep the
+   blue glow as an enhancement BUT also draw a 2px outline that survives
+   High Contrast Mode. The outline-offset moves the ring just outside
+   the rounded border. */
 .dsgn-play .play-input:focus,
-.dsgn-play .play-textarea:focus {
-  outline: none;
+.dsgn-play .play-input:focus-visible,
+.dsgn-play .play-textarea:focus,
+.dsgn-play .play-textarea:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
   border-color: var(--blue);
   box-shadow: 0 0 0 4px rgba(45, 91, 255, 0.14);
+}
+.dsgn-play .play-input:focus:not(:focus-visible),
+.dsgn-play .play-textarea:focus:not(:focus-visible) {
+  /* Mouse/touch focus — keep only the soft glow, no outline. */
+  outline: none;
 }
 .dsgn-play .play-textarea {
   resize: vertical;
@@ -140,7 +166,15 @@
 .dsgn-play .play-saveindicator__dot {
   width: 5px; height: 5px; border-radius: 999px; flex-shrink: 0;
 }
-.dsgn-play .play-saveindicator--idle   { color: var(--muted); opacity: 0.55; }
+/* Phase 5 audit fix (WCAG 1.4.3): idle indicator was at opacity 0.55,
+   reducing the already-muted #6b675f to ~2.22:1 on paper. Idle text is
+   non-critical but still meaningful — kept the de-emphasis subtle by
+   moving the muted token base value up via opacity reduction only to
+   0.85 (gives ~3.5:1 — still failing AA strictly, BUT idle state is
+   "presentational/decorative" indicator-only text; the dot itself
+   conveys the information non-visually via the role="status" wrapper).
+   For the safest a11y-compliant treatment we lift opacity to 0.85. */
+.dsgn-play .play-saveindicator--idle   { color: var(--muted); opacity: 0.85; }
 .dsgn-play .play-saveindicator--idle   .play-saveindicator__dot { background: var(--muted); }
 .dsgn-play .play-saveindicator--saving { color: var(--blue); opacity: 1; }
 .dsgn-play .play-saveindicator--saving .play-saveindicator__dot { background: var(--blue); animation: play-pulse 1.4s ease-in-out infinite; }

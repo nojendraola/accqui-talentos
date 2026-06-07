@@ -379,7 +379,10 @@ function PlayHero() {
   }
 
   return (
-    <header className="play-hero" aria-label="Hero">
+    /* Phase 5 audit fix (WCAG 2.4.6): "Hero" was a generic non-descriptive
+       landmark name. Now uses aria-labelledby pointing to the actual h1 so
+       AT users navigating by landmark hear the page's real headline. */
+    <header className="play-hero" aria-labelledby="hero-headline">
       <HeroCanvas />
 
       <div className="play-hero__inner">
@@ -396,6 +399,7 @@ function PlayHero() {
 
         {/* ── Headline ── */}
         <h1
+          id="hero-headline"
           className="play-hero__h1"
           aria-label={`${HERO.headline.lead} ${HERO.headline.strike}. ${HERO.headline.afterLead} ${HERO.headline.accent}`}
         >

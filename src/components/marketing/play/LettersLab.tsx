@@ -370,7 +370,11 @@ export function LettersLab() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <section className="play-letters play-section">
+    {/* Phase 5 audit fix (WCAG 2.4.6): section is now a named landmark
+        via aria-labelledby pointing to its h2. AT users navigating by
+        section now hear "The drafter — letters lab" instead of an
+        anonymous region. */}
+    <section className="play-letters play-section" aria-labelledby="letters-heading">
       {/* SR-only live region — updated once on letter completion, not every tick */}
       <span
         ref={srLiveRef}
@@ -381,7 +385,7 @@ export function LettersLab() {
       {/* ── Section head ─────────────────────────────────────── */}
       <div className="ll-head">
         <span className="play-eyebrow">The drafter</span>
-        <h2 className="play-h2 ll-heading">
+        <h2 id="letters-heading" className="play-h2 ll-heading">
           Pick a problem.
           <br />
           <span className="ll-heading-accent">Watch the letter write itself.</span>

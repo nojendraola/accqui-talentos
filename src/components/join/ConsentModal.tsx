@@ -3,8 +3,13 @@
 // Reusable consent modal (Mission style). Used for voice consent (spec 2.4),
 // and reusable for any future consent step. State is driven entirely by event
 // handlers — no setState inside effects (the lint rule is strict).
+//
+// Phase 5 audit fix (WCAG 2.4.3 Focus Order): focus is moved into the dialog
+// on open, trapped while open, and restored to the trigger on close. The
+// backdrop dismiss button is moved to the END of the DOM so it's not the
+// first tab stop.
 
-import { useId, useState } from "react";
+import { useId, useState, useEffect, useRef } from "react";
 
 export interface ConsentCheckboxSpec {
   id: string;
@@ -38,6 +43,51 @@ export function ConsentModal({
     Object.fromEntries(checkboxes.map((c) => [c.id, c.defaultChecked ?? false])),
   );
 
+  // Refs for focus management — Phase 5 audit fix.
+  const cardRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<Element | null>(null);
+
+  // On open: remember the trigger, focus the dialog, trap focus. On close:
+  // restore focus to the trigger.
+  useEffect(() => {
+    if (!open) return;
+    triggerRef.current = document.activeElement;
+    const card = cardRef.current;
+    if (!card) return;
+
+    // Move focus into the dialog — first focusable element inside the card.
+    const focusables = card.querySelectorAll<HTMLElement>(
+      'input, button, [href], select, textarea, [tabindex]:not([tabindex="-1"])',
+    );
+    (focusables[0] ?? card).focus();
+
+    // Focus trap: Tab/Shift+Tab cycle within the card.
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Tab") return;
+      const focusables = Array.from(
+        card!.querySelectorAll<HTMLElement>(
+          'input, button, [href], select, textarea, [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => !el.hasAttribute("disabled"));
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      // Restore focus to the trigger on close.
+      (triggerRef.current as HTMLElement | null)?.focus?.();
+    };
+  }, [open]);
+
   if (!open) return null;
 
   const allRequiredTicked = checkboxes
@@ -62,21 +112,11 @@ export function ConsentModal({
         if (e.key === "Escape") onCancel();
       }}
     >
-      {/* Backdrop */}
-      <button
-        type="button"
-        aria-label="Close"
-        onClick={onCancel}
-        style={{
-          position: "absolute",
-          inset: 0,
-          background: "rgba(17,17,17,0.55)",
-          border: "none",
-          cursor: "pointer",
-        }}
-      />
-
       <div
+        ref={cardRef}
+        // tabIndex -1 so the dialog itself can receive focus as fallback if
+        // there are no focusable children (defensive — there always are).
+        tabIndex={-1}
         className="play-card"
         style={{
           position: "relative",
@@ -156,6 +196,25 @@ export function ConsentModal({
           </button>
         </div>
       </div>
+
+      {/* Backdrop — moved to AFTER the card in DOM order (Phase 5 audit fix).
+          Previously the backdrop was the first focusable element inside the
+          dialog, so keyboard users had to tab through the close button
+          before reaching the title and consent checkboxes. */}
+      <button
+        type="button"
+        aria-label="Close dialog"
+        tabIndex={-1}
+        onClick={onCancel}
+        style={{
+          position: "absolute",
+          inset: 0,
+          background: "rgba(17,17,17,0.55)",
+          border: "none",
+          cursor: "pointer",
+          zIndex: -1,
+        }}
+      />
     </div>
   );
 }

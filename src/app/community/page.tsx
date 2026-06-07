@@ -142,20 +142,17 @@ export default async function CommunityPage() {
             </p>
           </div>
 
-          {/* Filter chips */}
-          <div className="play-thread__filters">
-            <button type="button" className="play-thread__filter play-thread__filter--active" aria-pressed="true">
-              All
-            </button>
-            <button type="button" className="play-thread__filter" aria-pressed="false">
-              Announcements
-            </button>
-            <button type="button" className="play-thread__filter" aria-pressed="false">
-              Discussions
-            </button>
-            <button type="button" className="play-thread__filter" aria-pressed="false">
-              Pinned only
-            </button>
+          {/* Filter chips — Phase 5 audit fix (WCAG 4.1.2): previously these
+              were interactive buttons with aria-pressed values but no onClick
+              handlers, so they exposed interactive semantics that did
+              nothing. Re-rendered as a non-interactive presentational header
+              ("All posts") until real filtering logic is implemented. When
+              filtering ships, swap the markup back to buttons + reactive
+              aria-pressed via a client component. */}
+          <div className="play-thread__filters" role="presentation">
+            <span className="play-thread__filter play-thread__filter--active">
+              All posts
+            </span>
           </div>
 
           {/* ── Announcements ─────────────────────────────────────────── */}

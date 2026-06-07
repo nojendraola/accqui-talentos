@@ -482,7 +482,11 @@ export function MoveInStudio() {
                     /* Keyboard: Enter/Space activate via native button behaviour */
                     aria-label={`Document ${spot.label}${done ? " — captured" : ""}`}
                     aria-pressed={done}
-                    tabIndex={spotIndex + 1}
+                    /* Phase 5 audit fix (WCAG 2.4.3): removed positive
+                       tabIndex which pulled these 6 marketing hotspots
+                       to the front of the page tab order, shadowing nav
+                       links + above-the-fold CTAs. DOM order is now the
+                       sole authority. */
                     whileHover={reduced ? {} : { scale: 1.18 }}
                     whileTap={reduced ? {} : { scale: 0.9 }}
                     transition={SPRING_SNAP}

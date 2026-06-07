@@ -44,7 +44,12 @@
   --brand-cream-admin: #F5F1EA;
   --brand-gold: #C9A55A;
   --brand-ink-admin: #0F172A;
-  --brand-gray-admin: #6B7280;
+  /* Phase 5 audit fix (WCAG 1.4.3): was #6B7280 which on the admin cream
+     #F5F1EA gives 4.29:1 — fails AA 4.5:1 for small text. Darkened to
+     #595f6b which gives 4.66:1 on cream and 5.83:1 on white. Used for
+     small labels (12px uppercase) on admin forms; large body text already
+     uses --brand-ink-admin which contrasts at 15.86:1. */
+  --brand-gray-admin: #595F6B;
 
   --bg: var(--brand-cream-admin);
   --fg: var(--brand-ink-admin);

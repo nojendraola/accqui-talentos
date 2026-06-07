@@ -19,9 +19,19 @@
 // For array answers (multi-select), use MultiSelectField which serialises
 // to a JSON string via the readArray/writeArray helpers in types.ts.
 
-import { useEffect } from "react";
+import { createContext, useContext, useEffect } from "react";
 import { readArray, writeArray } from "./types";
 import type { SaveStatus } from "./types";
+
+// Phase 5 audit fix (WCAG 4.1.2): inputs need aria-invalid="true" when their
+// Field has an error. We propagate the error state through React Context so
+// every input primitive (TextInput, TextAreaField, YesNoField, etc.) inside
+// a Field can apply aria-invalid without each call site needing to thread
+// the prop manually.
+const FieldErrorContext = createContext<string | undefined>(undefined);
+function useFieldError(): boolean {
+  return !!useContext(FieldErrorContext);
+}
 
 export function Field({
   label,
@@ -37,23 +47,28 @@ export function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="play-field">
-      <span className="play-field__label">
-        {label}
-        {required && (
-          <span className="play-field__required" aria-hidden="true">
-            *
-          </span>
+    <FieldErrorContext.Provider value={error}>
+      <label className="play-field">
+        <span className="play-field__label">
+          {label}
+          {required && (
+            <span
+              className="play-field__required"
+              aria-label="required"
+            >
+              *
+            </span>
+          )}
+        </span>
+        {children}
+        {helper && !error && <p className="play-field__helper">{helper}</p>}
+        {error && (
+          <p className="play-field__error" role="alert">
+            {error}
+          </p>
         )}
-      </span>
-      {children}
-      {helper && !error && <p className="play-field__helper">{helper}</p>}
-      {error && (
-        <p className="play-field__error" role="alert">
-          {error}
-        </p>
-      )}
-    </label>
+      </label>
+    </FieldErrorContext.Provider>
   );
 }
 
@@ -74,12 +89,14 @@ export function TextInput({
   React.InputHTMLAttributes<HTMLInputElement>,
   "value" | "onChange" | "type" | "className"
 >) {
+  const invalid = useFieldError();
   return (
     <input
       type={type}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
+      aria-invalid={invalid || undefined}
       className={`play-input ${className}`.trim()}
       {...rest}
     />
@@ -97,12 +114,14 @@ export function TextAreaField({
   placeholder?: string;
   rows?: number;
 }) {
+  const invalid = useFieldError();
   return (
     <textarea
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
       rows={rows}
+      aria-invalid={invalid || undefined}
       className="play-textarea"
     />
   );
@@ -115,8 +134,9 @@ export function YesNoField({
   value: string; // "yes" | "no" | ""
   onChange: (v: string) => void;
 }) {
+  const invalid = useFieldError();
   return (
-    <div className="play-chip-group" role="group">
+    <div className="play-chip-group" role="group" aria-invalid={invalid || undefined}>
       {(["yes", "no"] as const).map((opt) => {
         const selected = value === opt;
         return (
@@ -144,8 +164,14 @@ export function SingleSelectField({
   onChange: (v: string) => void;
   choices: { id: string; label: string }[];
 }) {
+  // Phase 5 audit fix (WCAG 4.1.2): the previous markup mixed role="radio"
+  // (which expects aria-checked) AND aria-pressed (which is a toggle-button
+  // attribute). Screen readers couldn't reconcile the conflicting states.
+  // Standardised on the radio pattern: role="radio" + aria-checked only,
+  // and added keyboard arrow-key navigation that radio groups expect.
+  const invalid = useFieldError();
   return (
-    <div className="play-chip-group" role="radiogroup">
+    <div className="play-chip-group" role="radiogroup" aria-invalid={invalid || undefined}>
       {choices.map((c) => {
         const selected = value === c.id;
         return (
@@ -154,8 +180,25 @@ export function SingleSelectField({
             type="button"
             role="radio"
             aria-checked={selected}
-            aria-pressed={selected}
+            // Only the selected radio is tab-stoppable; arrow keys move
+            // between options. -1 for the non-selected ones; 0 for selected.
+            // If nothing's selected, the first option is the tab stop.
+            tabIndex={selected || (!value && c === choices[0]) ? 0 : -1}
             onClick={() => onChange(c.id)}
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowRight" && e.key !== "ArrowLeft" && e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+              e.preventDefault();
+              const idx = choices.findIndex((x) => x.id === c.id);
+              const last = choices.length - 1;
+              const nextIdx =
+                e.key === "ArrowRight" || e.key === "ArrowDown"
+                  ? (idx === last ? 0 : idx + 1)
+                  : (idx === 0 ? last : idx - 1);
+              onChange(choices[nextIdx].id);
+              // Move DOM focus to the newly-selected radio.
+              const next = (e.currentTarget.parentElement as HTMLElement | null)?.children[nextIdx];
+              (next as HTMLElement | undefined)?.focus();
+            }}
             className="play-chip"
           >
             {c.label}

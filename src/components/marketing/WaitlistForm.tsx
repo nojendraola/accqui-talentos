@@ -48,12 +48,27 @@ export function WaitlistForm() {
 
   return (
     <form onSubmit={onSubmit}>
+      {/* Phase 5 audit fix (WCAG 1.3.1): the input had only aria-label;
+          zoom/voice-control users couldn't see or reference a visible label.
+          Added a small visible label that blends with the form aesthetics
+          but is now persistently readable. */}
+      <label htmlFor="waitlist-email" style={{
+        display: "block",
+        fontSize: 11,
+        fontWeight: 700,
+        letterSpacing: "0.08em",
+        textTransform: "uppercase",
+        color: "var(--muted, #6b675f)",
+        marginBottom: 6,
+      }}>
+        Your email
+      </label>
       <input
+        id="waitlist-email"
         type="email"
         name="email"
-        placeholder="Your email"
+        placeholder="you@example.com"
         required
-        aria-label="Email address"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         autoComplete="email"
