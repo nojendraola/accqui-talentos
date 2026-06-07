@@ -9,8 +9,8 @@
 // audit_logs row. Mirrors the pattern in src/app/admin/actions.ts.
 
 import { revalidatePath } from "next/cache";
-import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { requireAdmin, type AdminContext } from "@/lib/admin/guards";
 import { sendInterviewInvite } from "@/lib/email/resend";
 import { getAppBaseUrl, getCandidateBookingPath } from "@/lib/cal/client";
 import {
@@ -20,28 +20,7 @@ import {
   type InterviewOutcome,
 } from "@/lib/admin/status";
 
-type AdminContext = { userId: string; email: string };
-
-// Throws unless the current session belongs to an admin / super_admin.
-async function requireAdmin(): Promise<AdminContext> {
-  const supabase = await supabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, email")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (!profile || (profile.role !== "admin" && profile.role !== "super_admin")) {
-    throw new Error("Not authorised");
-  }
-
-  return { userId: user.id, email: profile.email };
-}
+// requireAdmin + AdminContext imported from @/lib/admin/guards.
 
 // Pipeline rank of a status (its index in APPLICATION_STATUSES). Lets us bump a
 // candidate forward without ever downgrading them — e.g. recording a "passed"

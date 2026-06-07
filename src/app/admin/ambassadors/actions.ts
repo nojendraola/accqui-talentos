@@ -5,34 +5,8 @@
 // is not enough on its own, since server actions are independently callable
 // endpoints. supabaseAdmin() is used for writes only after that check passes.
 import { revalidatePath } from "next/cache";
-import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-
-type AdminContext = {
-  userId: string;
-  email: string;
-};
-
-// Throws unless the current session belongs to an admin / super_admin.
-async function requireAdmin(): Promise<AdminContext> {
-  const supabase = await supabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, email")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (!profile || (profile.role !== "admin" && profile.role !== "super_admin")) {
-    throw new Error("Not authorised");
-  }
-
-  return { userId: user.id, email: profile.email };
-}
+import { requireAdmin } from "@/lib/admin/guards";
 
 /**
  * Toggle an ambassador's active status. Re-verifies admin, reads the current
@@ -60,6 +34,10 @@ export async function setAmbassadorActive(
   if (!current) throw new Error("Ambassador not found");
 
   const before = current.active;
+
+  // Skip-if-unchanged — avoids creating duplicate audit rows on no-op toggles
+  // (matches the pattern in contributors/actions.ts).
+  if (before === active) return { ok: true };
 
   const { error: updateErr } = await db
     .from("ambassadors")

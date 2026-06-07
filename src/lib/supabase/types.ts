@@ -845,6 +845,10 @@ export type Database = {
     Views: Record<string, never>
     Functions: {
       is_admin: { Args: Record<string, never>; Returns: boolean }
+      increment_feature_vote: {
+        Args: { request_id: string }
+        Returns: number
+      }
     }
     Enums: {
       application_status:

@@ -67,11 +67,17 @@ function dateMonthsFromNow(months: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function submitApplication(
   applicantId: string,
 ): Promise<{ ok: boolean; error?: string }> {
   if (!applicantId) {
     return { ok: false, error: "Missing applicant id." };
+  }
+  if (!UUID_RE.test(applicantId)) {
+    return { ok: false, error: "Invalid application id." };
   }
 
   const supabase = supabaseAdmin();

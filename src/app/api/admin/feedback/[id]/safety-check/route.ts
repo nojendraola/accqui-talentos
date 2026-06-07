@@ -62,7 +62,19 @@ export async function POST(
   if (!report) return json({ error: "Feedback report not found." }, 404);
 
   const text = composeCandidateText(report);
-  const result = await validateCandidateFeedback(text);
+
+  // Validator can throw if the AI classifier upstream fails unexpectedly.
+  // We surface a clean 502 rather than letting Next's generic 500 swallow it.
+  let result: Awaited<ReturnType<typeof validateCandidateFeedback>>;
+  try {
+    result = await validateCandidateFeedback(text);
+  } catch (err) {
+    console.error("[safety-check] validator threw:", err);
+    return json(
+      { error: "The safety validator couldn't run. Please try again, or check the AI provider." },
+      502,
+    );
+  }
 
   const safety_status: Database["public"]["Tables"]["candidate_feedback_reports"]["Row"]["safety_status"] =
     !result.safe ? "failed" : result.aiChecked ? "passed" : "needs_review";

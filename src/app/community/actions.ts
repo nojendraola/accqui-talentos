@@ -40,6 +40,9 @@ export async function createDiscussion(
   if (!trimmedBody || trimmedBody.length < 1) {
     return { ok: false, error: "A body is required." };
   }
+  if (trimmedBody.length > 10000) {
+    return { ok: false, error: "Posts must be 10,000 characters or fewer." };
+  }
 
   const { data, error } = await supabase
     .from("community_posts")

@@ -62,42 +62,41 @@ export async function submitFeatureRequest(
   }
 }
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
- * Upvote a feature request by one. There's no atomic increment without an RPC,
- * so we read the current count and write count+1. A brief read-then-write race
- * could in theory drop a concurrent vote; for a low-traffic public board that's
- * an acceptable trade, and it keeps us on the existing schema (no new RPC).
- * Returns { ok, votes } — votes is the new count on success, or the best-known
- * count (0 if unknown) on failure so the client can reconcile.
+ * Upvote a feature request by one — atomically, via the
+ * `increment_feature_vote` Postgres RPC added in migration 0004. Concurrent
+ * votes can no longer race (the previous read-then-write could drop one).
+ *
+ * Per-user deduplication is enforced client-side via LocalStorage in
+ * VoteButton.tsx — this server action protects integrity (atomicity, valid
+ * id) but does not enforce one-vote-per-user. Adding that here would require
+ * a per-user-vote tracking table (server-side identity) which the public
+ * board intentionally doesn't have. The LocalStorage guard is enough for the
+ * low-stakes internal board today.
+ *
+ * Returns { ok, votes } — votes is the new count on success, or 0 on failure.
  */
 export async function upvoteFeatureRequest(
   id: string,
 ): Promise<{ ok: boolean; votes: number }> {
-  if (!id) return { ok: false, votes: 0 };
+  if (!id || !UUID_RE.test(id)) return { ok: false, votes: 0 };
 
   const supabase = supabaseAdmin();
 
   try {
-    const { data: row, error: readErr } = await supabase
-      .from("feature_requests")
-      .select("votes")
-      .eq("id", id)
-      .maybeSingle();
-    if (readErr) throw readErr;
-    if (!row) return { ok: false, votes: 0 };
-
-    const nextVotes = (row.votes ?? 0) + 1;
-
-    const { data: updated, error: updateErr } = await supabase
-      .from("feature_requests")
-      .update({ votes: nextVotes })
-      .eq("id", id)
-      .select("votes")
-      .single();
-    if (updateErr) throw updateErr;
+    // Atomic single-statement increment via the SECURITY DEFINER RPC.
+    // Returns the new vote count, or throws "no_data_found" if the id is unknown.
+    const { data, error } = await supabase.rpc("increment_feature_vote", {
+      request_id: id,
+    });
+    if (error) throw error;
+    const next = typeof data === "number" ? data : 0;
 
     revalidatePath("/feedback");
-    return { ok: true, votes: updated.votes ?? nextVotes };
+    return { ok: true, votes: next };
   } catch (err) {
     console.error("upvoteFeatureRequest error:", err);
     return { ok: false, votes: 0 };

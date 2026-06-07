@@ -93,7 +93,7 @@ export async function PATCH(
   }
 
   await logAudit({
-    action: archive ? "feedback.edited" : "feedback.edited",
+    action: archive ? "feedback.archived" : "feedback.edited",
     entityType: "candidate_feedback_report",
     entityId: id,
     actorId: auth.ctx.userId,

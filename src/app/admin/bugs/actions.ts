@@ -4,8 +4,8 @@
 // Every action re-verifies the caller is an admin (same requireAdmin pattern
 // as /admin/actions.ts) before using supabaseAdmin for the write.
 import { revalidatePath } from "next/cache";
-import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/admin/guards";
 import type { Database } from "@/lib/supabase/types";
 
 type BugStatus = Database["public"]["Enums"]["bug_status"];
@@ -29,29 +29,7 @@ function isBugSeverity(value: string): value is BugSeverity {
   return (VALID_SEVERITIES as string[]).includes(value);
 }
 
-type AdminContext = { userId: string; email: string };
-
-// Throws unless the current session belongs to an admin / super_admin.
-// Mirrors the pattern in /admin/actions.ts.
-async function requireAdmin(): Promise<AdminContext> {
-  const supabase = await supabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, email")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (!profile || (profile.role !== "admin" && profile.role !== "super_admin")) {
-    throw new Error("Not authorised");
-  }
-
-  return { userId: user.id, email: profile.email };
-}
+// requireAdmin is imported from @/lib/admin/guards (single source of truth).
 
 export async function setBugStatus(
   reportId: string,

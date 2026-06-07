@@ -5,31 +5,10 @@
 // is not sufficient since server actions are independently callable endpoints.
 // All writes use supabaseAdmin() after that check.
 import { revalidatePath } from "next/cache";
-import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { requireAdmin } from "@/lib/admin/guards";
 
-type AdminContext = { userId: string; email: string };
-
-// Throws unless the caller has an admin or super_admin role.
-async function requireAdmin(): Promise<AdminContext> {
-  const supabase = await supabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, email")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (!profile || (profile.role !== "admin" && profile.role !== "super_admin")) {
-    throw new Error("Not authorised");
-  }
-
-  return { userId: user.id, email: profile.email };
-}
+// requireAdmin is imported from @/lib/admin/guards (single source of truth).
 
 // ── postAnnouncement ────────────────────────────────────────────────────────
 export async function postAnnouncement(
