@@ -20,15 +20,19 @@ import { IMG } from "../landingImages";
 const SPRING_TILT = { stiffness: 320, damping: 30, mass: 0.8 };
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
-/* ── Accent colour cycle: blue / coral / lime per card ────────── */
-
+/* ── Accent colour cycle: blue / coral / lime per card ──────────
+   Backgrounds + text colours use Play tokens via `var()` (resolves
+   inside the .dsgn-play scope this component renders in). Shadows
+   stay as rgb literals because rgba() can't compose CSS variables
+   without per-token --*-rgb helpers — same paint, just expressed
+   inline. */
 const ACCENTS = [
-  { bg: "#2D5BFF", text: "#fff",    shadow: "rgba(45,91,255,0.35)",   name: "blue"  },
-  { bg: "#FF4D6D", text: "#fff",    shadow: "rgba(255,77,109,0.35)",   name: "coral" },
-  { bg: "#C6F24E", text: "#111111", shadow: "rgba(198,242,78,0.45)",   name: "lime"  },
-  { bg: "#2D5BFF", text: "#fff",    shadow: "rgba(45,91,255,0.35)",   name: "blue"  },
-  { bg: "#FF4D6D", text: "#fff",    shadow: "rgba(255,77,109,0.35)",   name: "coral" },
-  { bg: "#C6F24E", text: "#111111", shadow: "rgba(198,242,78,0.45)",   name: "lime"  },
+  { bg: "var(--blue)",  text: "var(--paper)", shadow: "rgba(45,91,255,0.35)",  name: "blue"  },
+  { bg: "var(--coral)", text: "var(--paper)", shadow: "rgba(255,77,109,0.35)", name: "coral" },
+  { bg: "var(--lime)",  text: "var(--ink)",   shadow: "rgba(198,242,78,0.45)", name: "lime"  },
+  { bg: "var(--blue)",  text: "var(--paper)", shadow: "rgba(45,91,255,0.35)",  name: "blue"  },
+  { bg: "var(--coral)", text: "var(--paper)", shadow: "rgba(255,77,109,0.35)", name: "coral" },
+  { bg: "var(--lime)",  text: "var(--ink)",   shadow: "rgba(198,242,78,0.45)", name: "lime"  },
 ] as const;
 
 /* ── Stagger animation ────────────────────────────────────────── */

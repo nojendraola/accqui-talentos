@@ -79,6 +79,9 @@ function HeroCanvas() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
+    // Canvas API requires real rgb strings — it can't read CSS custom properties.
+    // These mirror the Play tokens --blue / --coral / --lime / --ink at 45% alpha.
+    // If the design palette changes, update these literals in sync with play-base.css.
     const COLORS = ["#2D5BFF", "#FF4D6D", "#C6F24E", "rgba(17,17,17,0.45)"];
     const COUNT = 55;
     const REPEL_R = 115;
@@ -517,7 +520,7 @@ function PlayHero() {
 export function HeroPlay() {
   return (
     <>
-      <CursorGlow color="#2D5BFF" />
+      <CursorGlow color="var(--blue)" />
       <PlayNav />
       <PlayHero />
     </>

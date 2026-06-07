@@ -30,12 +30,13 @@ const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 const SPRING_FAST = { stiffness: 360, damping: 28, mass: 0.7 };
 const SPRING_MAGNETIC = { stiffness: 240, damping: 22, mass: 0.9 };
 
-/* Colour cycling for HOW step badges */
+/* Colour cycling for HOW step badges — Play tokens via var() resolve
+   inside .dsgn-play scope (which this component always renders in). */
 const STEP_ACCENTS = [
-  { bg: "#2D5BFF", text: "#fff" },
-  { bg: "#FF4D6D", text: "#fff" },
-  { bg: "#C6F24E", text: "#111111" },
-  { bg: "#2D5BFF", text: "#fff" },
+  { bg: "var(--blue)",  text: "var(--paper)" },
+  { bg: "var(--coral)", text: "var(--paper)" },
+  { bg: "var(--lime)",  text: "var(--ink)"   },
+  { bg: "var(--blue)",  text: "var(--paper)" },
 ] as const;
 
 /* ── Touch detection — safe to compute inline (no hook / no effect) ── */
