@@ -103,9 +103,10 @@ export async function importNotionTranscript(
   const notion = new Client({ auth: apiKey });
 
   // ── Fetch blocks ──────────────────────────────────────────────────────────
+  const ctx: ExtractContext = { sawAiMeetingBlock: false };
   let lines: string[];
   try {
-    lines = await fetchBlockLines(notion, pageId, 0);
+    lines = await fetchBlockLines(notion, pageId, 0, ctx);
   } catch (err) {
     // Re-throw our own errors as-is.
     if (err instanceof TranscriptImportError) throw err;
@@ -153,6 +154,18 @@ export async function importNotionTranscript(
   // ── Validate ──────────────────────────────────────────────────────────────
   const text = lines.join("\n").trim();
   if (!text) {
+    if (ctx.sawAiMeetingBlock) {
+      // Notion's public API does NOT expose AI Meeting Notes transcript content
+      // (only the "Meeting <date>" title) — verified against a live page. Guide
+      // the admin to the reliable paste path rather than importing nothing.
+      throw new TranscriptImportError(
+        "empty",
+        "This looks like a Notion AI Meeting Notes page. Notion doesn't make the AI " +
+          "transcript available through its API, so it can't be pulled in automatically. " +
+          "In Notion, open the transcript, select all of it and copy, then paste it into " +
+          "the transcript box above.",
+      );
+    }
     throw new TranscriptImportError(
       "empty",
       "The Notion page appears to be empty or contains no readable text.",
@@ -174,6 +187,11 @@ export async function importNotionTranscript(
 /** Maximum recursion depth when fetching child blocks. */
 const MAX_DEPTH = 3;
 
+/** Mutable context threaded through extraction to flag special blocks. */
+interface ExtractContext {
+  sawAiMeetingBlock: boolean;
+}
+
 /**
  * Fetch all block children for a given block/page id and return an array of
  * text lines.  Recurses into child blocks up to `MAX_DEPTH`.
@@ -182,6 +200,7 @@ async function fetchBlockLines(
   notion: Client,
   blockId: string,
   depth: number,
+  ctx: ExtractContext,
 ): Promise<string[]> {
   if (depth > MAX_DEPTH) return [];
 
@@ -196,12 +215,12 @@ async function fetchBlockLines(
     });
 
     for (const block of response.results) {
-      const extracted = extractLineFromBlock(block);
+      const extracted = extractLineFromBlock(block, ctx);
       if (extracted !== null) lines.push(extracted);
 
       // Recurse into blocks that have children.
       if (isFullBlock(block) && block.has_children) {
-        const childLines = await fetchBlockLines(notion, block.id, depth + 1);
+        const childLines = await fetchBlockLines(notion, block.id, depth + 1, ctx);
         lines.push(...childLines);
       }
     }
@@ -220,6 +239,7 @@ async function fetchBlockLines(
  */
 function extractLineFromBlock(
   block: BlockObjectResponse | PartialBlockObjectResponse,
+  ctx: ExtractContext,
 ): string | null {
   if (!isFullBlock(block)) return null;
 
@@ -258,19 +278,18 @@ function extractLineFromBlock(
       return richTextToString(block.callout.rich_text);
 
     // ── AI Meeting Notes blocks ───────────────────────────────────────────────
-    // Both `meeting_notes` (current) and `transcription` (deprecated alias,
-    // pre-2026-03-11 API) are structural container blocks.  Their title is the
-    // meeting name; the actual transcript content lives in their child blocks,
-    // which the fetchBlockLines recursion will visit.
+    // `meeting_notes` / `transcription` expose ONLY their title (e.g.
+    // "Meeting <date>") through the public API — NOT the spoken transcript,
+    // which Notion does not serialise to the API (verified against a live page).
+    // So we don't emit the title as transcript text; we just flag that we saw
+    // one, so the caller can tell the admin to copy & paste instead.
     case "meeting_notes":
-      return block.meeting_notes.title
-        ? richTextToString(block.meeting_notes.title)
-        : null;
+      ctx.sawAiMeetingBlock = true;
+      return null;
 
     case "transcription":
-      return block.transcription.title
-        ? richTextToString(block.transcription.title)
-        : null;
+      ctx.sawAiMeetingBlock = true;
+      return null;
 
     // ── Types where there's no usable inline text (children handled separately)
     case "divider":
