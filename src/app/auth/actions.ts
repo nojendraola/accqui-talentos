@@ -195,6 +195,26 @@ export async function signUpAction(
     if (/password/i.test(error.message)) {
       return { ok: false, message: error.message };
     }
+    // Supabase emits HTTP 429 + a message like
+    //   "For security purposes, you can only request this after 12 seconds."
+    // or
+    //   "Email rate limit exceeded"
+    // when the same email triggers more than one email-send action in quick
+    // succession (typical after a password-reset request that immediately
+    // followed by a signup retry). The previous catch-all swallowed this
+    // into a generic "couldn't create your account" message — users had no
+    // way to know they just needed to wait. Translating gives clearer UX
+    // while staying enumeration-safe (doesn't reveal whether the email is
+    // registered).
+    if (
+      (error as { status?: number }).status === 429 ||
+      /rate.?limit|after \d+ seconds|too many/i.test(error.message)
+    ) {
+      return {
+        ok: false,
+        message: "Too many requests right now. Please wait a moment and try again.",
+      };
+    }
     console.error("[auth] signup error:", error.message);
     return { ok: false, message: "We couldn't create your account. Please try again." };
   }
