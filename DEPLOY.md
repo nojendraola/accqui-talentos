@@ -1,52 +1,68 @@
-# Deploying Accqui TalentOS to Vercel
+# Deploying Accqui TalentOS to Netlify
 
-The app is a standard Next.js 15 project — Vercel auto-detects everything.
+The app deploys to **Netlify** as a Next.js 15 (App Router) project. The
+`netlify.toml` in the repo root tells Netlify to use the
+`@netlify/plugin-nextjs` adapter — that adapter is what makes server
+components, server actions, route handlers and the dynamic OG image work on
+Netlify's runtime. Without it, deploys fall back to publish dir `.` and fail.
+
+| | |
+|---|---|
+| **Site ID** | `8fce58ac-544d-4e6c-bc58-5baaf3e6cd6c` |
+| **Production URL** | <https://accqui.com> |
+| **Framework** | Next.js 15 (App Router), React 19 |
+| **Node** | 20 (pinned in `netlify.toml`) |
+| **Build command** | `npm run build` (from `netlify.toml`) |
+| **Publish dir** | `.next` (from `netlify.toml`) |
+| **Build plugin** | `@netlify/plugin-nextjs` |
 
 ## 1. Connect the repo (one-time)
 
-1. Go to <https://vercel.com/new>
-2. Import **nojendraola/accqui-talentos** (authorise the Vercel GitHub app if asked)
-3. Framework preset: **Next.js** (auto-detected). Leave build/output settings default.
-4. **Before clicking Deploy**, add the Environment Variables below.
+1. Go to <https://app.netlify.com/start>
+2. Import **nojendraola/accqui-talentos** (authorise the Netlify GitHub app if
+   asked).
+3. Netlify reads `netlify.toml` for the build command, publish dir, Node
+   version, and the Next.js plugin — leave the detected settings as-is.
+4. **Before the first deploy**, add the Environment Variables below.
 
 ## 2. Environment variables
 
-Add these in Vercel → Project → Settings → Environment Variables (Production +
-Preview). Copy the values from your local `.env.local` (never commit them).
+Add these in Netlify → Site configuration → Environment variables (scope:
+Production + Deploy previews). Copy the values from your local `.env.local`
+(never commit them).
 
 | Name | Notes |
 |---|---|
+| `NEXT_PUBLIC_SITE_URL` | the deployed URL, e.g. `https://accqui.com` |
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://kslhjgbvivxtgbeikpsr.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…` (safe to expose) |
 | `SUPABASE_SERVICE_ROLE_KEY` | secret — server only |
-| `ANTHROPIC_API_KEY` | secret — AI review |
 | `RESEND_API_KEY` | secret — email |
+| `ANTHROPIC_API_KEY` | secret — AI review |
 | `RESEND_FROM_EMAIL` | `Accqui <onboarding@resend.dev>` until accqui.com is verified in Resend |
-| `CAL_API_KEY` | secret — interviews |
+| `CAL_API_KEY` | secret — interviews (optional) |
 | `CAL_EVENT_TYPE_ID` | optional |
 | `CAL_BOOKING_URL` | optional — your public cal.com booking link; enables self-serve booking on /book |
-| `NEXT_PUBLIC_SITE_URL` | set to the deployed URL, e.g. `https://join.accqui.com` |
 
 ## 3. Deploy
 
-Click **Deploy**. ~2 minutes later you get a `*.vercel.app` URL.
+Every push to `main` triggers a production deploy automatically (Netlify's
+GitHub integration). To deploy manually, use the CLI in §7, or trigger a
+build hook (Netlify → Site configuration → Build & deploy → Build hooks).
 
-## 4. Custom domains (optional)
+## 4. Custom domains
 
-In Vercel → Settings → Domains, add:
-- `join.accqui.com` → the public app (landing, /join, /portal, /feedback, /beta)
-- `admin.accqui.com` → optional alias (the /admin routes work on any host)
-
-Add the CNAME records Vercel shows you at your DNS provider (GoDaddy).
-The marketing site at `accqui.com` is a separate Netlify deploy — unaffected.
+In Netlify → Domain management, `accqui.com` is the production domain. Add the
+DNS records Netlify shows you at your DNS provider (GoDaddy) if not already
+pointed.
 
 ## 5. Supabase Auth config (REQUIRED for /portal + /admin login)
 
 Supabase → [Auth → URL Configuration](https://supabase.com/dashboard/project/kslhjgbvivxtgbeikpsr/auth/url-configuration):
-- **Site URL:** your deployed URL (and `http://localhost:3000` for local dev)
+- **Site URL:** the deployed URL (and `http://localhost:3000` for local dev)
 - **Redirect URLs — add:**
   - `http://localhost:3000/auth/callback`
-  - `https://join.accqui.com/auth/callback` (or your vercel.app URL + `/auth/callback`)
+  - `https://accqui.com/auth/callback`
 
 Without this, magic-link sign-in (portal + admin) will reject the redirect.
 
@@ -57,12 +73,20 @@ Without this, magic-link sign-in (portal + admin) will reject the redirect.
 - Set `RESEND_FROM_EMAIL` to a verified domain address once accqui.com is
   verified in Resend (Resend → Domains).
 
-## CLI alternative
+## 7. CLI alternative
 
 ```sh
-npm i -g vercel
+npm i -g netlify-cli
 cd ~/Projects/accqui-talentos
-vercel        # interactive: links the project, first deploy (preview)
-vercel --prod # production deploy
+netlify link --id 8fce58ac-544d-4e6c-bc58-5baaf3e6cd6c   # link this folder to the site
+netlify deploy            # deploy a draft/preview
+netlify deploy --prod     # production deploy
 ```
-You'll still add the env vars (via the dashboard or `vercel env add`).
+
+You'll still set env vars via the dashboard or `netlify env:set NAME value`.
+
+---
+
+> The marketing site at `accqui.com` and this app share the domain via Netlify
+> routing. Supabase project `kslhjgbvivxtgbeikpsr` backs auth, applicants, and
+> portal data.
