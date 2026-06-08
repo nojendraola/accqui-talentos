@@ -524,7 +524,10 @@
 .dsgn-play .play-closing .cm-footer__blurb {
   font-size: 0.875rem;
   line-height: 1.7;
-  color: rgba(247, 246, 243, 0.42);
+  /* Hardening pass (WCAG 1.4.3): was rgba(247,246,243, 0.42) = 3.84:1
+     on the #0c0c0c footer. Raised to 0.55 to match .cm-footer__link
+     opacity (which already passes) and clear AA at 5.9:1. */
+  color: rgba(247, 246, 243, 0.55);
   max-width: 280px;
 }
 
@@ -533,7 +536,10 @@
   font-weight: 800;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: rgba(247, 246, 243, 0.35);
+  /* Hardening pass (WCAG 1.4.3): was 0.35 = 3.01:1 on the dark footer.
+     Raised to 0.55 to clear AA. Headings stay slightly bolder than body
+     via the existing weight 800 / uppercase / letter-spacing treatment. */
+  color: rgba(247, 246, 243, 0.55);
   margin-bottom: 16px;
 }
 
@@ -569,12 +575,17 @@
 
 .dsgn-play .play-closing .cm-footer__copy {
   font-size: 0.72rem;
-  color: rgba(247, 246, 243, 0.28);
+  /* Hardening pass (WCAG 1.4.3): was 0.28 = 2.34:1 (lowest in the audit).
+     Raised to 0.55 to clear AA. Copyright line keeps its de-emphasised
+     feel via the smaller font-size, not via opacity. */
+  color: rgba(247, 246, 243, 0.55);
 }
 
 .dsgn-play .play-closing .cm-footer__email {
   font-size: 0.72rem;
-  color: rgba(247, 246, 243, 0.4);
+  /* Hardening pass (WCAG 1.4.3): was 0.4 = 3.6:1. Raised to 0.55 for AA
+     parity with the body links. */
+  color: rgba(247, 246, 243, 0.55);
   text-decoration: underline;
   text-underline-offset: 3px;
   transition: color 0.15s;

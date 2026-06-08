@@ -2,16 +2,11 @@
 //
 // Runs axe on the public surfaces most likely to be hit by anonymous users.
 //
-// Severity bar (matches "low-risk smoke test" intent):
+// Severity bar (hardening pass raised the bar to AA-strict):
 //   - critical → FAILS the build
-//   - serious  → logged for visibility but does NOT fail the build at this
-//                stage. There is at least one known serious finding (the
-//                .play-saveindicator--idle text contrast at 3.84:1 on paper
-//                — partially addressed in Phase 5 but still 0.66 below AA)
-//                that lives in design-token territory and is therefore
-//                scoped to Groups 7-8. Promoting "serious" to a failure
-//                will catch any new regressions; the known SaveIndicator
-//                finding will then need fixing or whitelisting per route.
+//   - serious  → FAILS the build (was report-only at initial setup;
+//                hardening pass cleared the SaveIndicator + footer
+//                contrast findings that previously sat here)
 //   - moderate / minor → logged for visibility, never fail.
 //
 // Routes covered:
@@ -26,8 +21,8 @@ import AxeBuilder from "@axe-core/playwright";
 // Severities we fail the build on. Anything below is reported as a
 // console warning so we can incrementally raise the bar without
 // blocking releases.
-const FAILING_IMPACTS = new Set(["critical"]);
-const REPORT_ONLY_IMPACTS = new Set(["serious", "moderate", "minor"]);
+const FAILING_IMPACTS = new Set(["critical", "serious"]);
+const REPORT_ONLY_IMPACTS = new Set(["moderate", "minor"]);
 
 async function runAxe(page: import("@playwright/test").Page) {
   // Default rules are WCAG 2.1 A + AA. We disable the page-has-heading-one

@@ -167,15 +167,13 @@
 .dsgn-play .play-saveindicator__dot {
   width: 5px; height: 5px; border-radius: 999px; flex-shrink: 0;
 }
-/* Phase 5 audit fix (WCAG 1.4.3): idle indicator was at opacity 0.55,
-   reducing the already-muted #6b675f to ~2.22:1 on paper. Idle text is
-   non-critical but still meaningful — kept the de-emphasis subtle by
-   moving the muted token base value up via opacity reduction only to
-   0.85 (gives ~3.5:1 — still failing AA strictly, BUT idle state is
-   "presentational/decorative" indicator-only text; the dot itself
-   conveys the information non-visually via the role="status" wrapper).
-   For the safest a11y-compliant treatment we lift opacity to 0.85. */
-.dsgn-play .play-saveindicator--idle   { color: var(--muted); opacity: 0.85; }
+/* Hardening pass (WCAG 1.4.3): opacity removed entirely. var(--muted)
+   #6b675f on paper #f7f6f3 is 5.40:1 (passes AA 4.5:1). The earlier
+   0.55 → 0.85 step was incremental but still failed at axe-measured
+   3.84:1 because the compositied display colour landed at #807c75.
+   With opacity gone, idle now renders at the same effective contrast
+   as the muted body copy elsewhere. */
+.dsgn-play .play-saveindicator--idle   { color: var(--muted); }
 .dsgn-play .play-saveindicator--idle   .play-saveindicator__dot { background: var(--muted); }
 .dsgn-play .play-saveindicator--saving { color: var(--blue); opacity: 1; }
 .dsgn-play .play-saveindicator--saving .play-saveindicator__dot { background: var(--blue); animation: play-pulse 1.4s ease-in-out infinite; }

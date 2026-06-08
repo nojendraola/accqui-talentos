@@ -1,0 +1,103 @@
+# Playwright + lint + typecheck + build pipeline.
+#
+# Fires on every PR and every push to main. Each job runs on Ubuntu, with
+# Node pinned to the same major version we use locally (package.json
+# engines unset, so we mirror Netlify's NODE_VERSION=20 from netlify.toml).
+#
+# Notes:
+#   - We install Chromium only (faster, matches local config in
+#     playwright.config.ts which has a single chromium project).
+#   - npm ci is used (not npm install) so the lockfile is the source of
+#     truth and an unexpected dep upgrade can't break CI silently.
+#   - Lint + tsc + build run first; if any fails, Playwright doesn't run
+#     (no point — the app can't compile).
+#   - On test failure, the Playwright HTML report + per-test artefacts
+#     (screenshot/video/trace) are uploaded as an artefact so we can
+#     debug without re-running locally.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Cancel stale runs for the same ref to avoid burning CI minutes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint, typecheck, build, Playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      CI: "true"
+      # Provide a placeholder so the build doesn't error when these env
+      # vars are read at import time. None of the test routes touch real
+      # Supabase / Resend / Anthropic — the existing pages handle missing
+      # config gracefully (see lib/email/resend.ts, lib/supabase/server.ts).
+      NEXT_PUBLIC_SITE_URL: "http://localhost:3000"
+      NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co"
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "ci-placeholder-publishable-key"
+      SUPABASE_SERVICE_ROLE_KEY: "ci-placeholder-service-role-key"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        # Speeds repeat runs by ~30s. Keyed on the @playwright/test version
+        # so binary refreshes happen exactly when we bump the package.
+        uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright browsers (Chromium only)
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck (app)
+        run: npx tsc --noEmit
+
+      - name: Typecheck (tests/e2e)
+        run: npx tsc --noEmit -p tests/e2e/tsconfig.json
+
+      - name: Build
+        run: npm run build
+
+      - name: Run Playwright tests
+        run: npm run test:e2e
+
+      # Upload artefacts only on failure — keeps the artefact tab tidy.
+      - name: Upload Playwright HTML report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+
+      - name: Upload Playwright test-results (screenshots/video/trace)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: test-results/
+          retention-days: 14
