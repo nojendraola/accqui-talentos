@@ -264,7 +264,7 @@ export function ApplicationWizard() {
               <span>accqui</span>
             </Link>
             <Link
-              href="/auth/signin?next=/portal"
+              href="/auth/signin?next=/join/apply"
               className="play-stepshell__brand-signin"
             >
               Sign in
@@ -324,9 +324,9 @@ export function ApplicationWizard() {
                     fontWeight: 600,
                     padding: "16px 20px",
                     borderRadius: 14,
-                    border: "1.5px solid var(--coral)",
+                    border: "1.5px solid var(--error)",
                     background: "rgba(255, 77, 109, 0.06)",
-                    color: "var(--coral)",
+                    color: "var(--error)",
                   }}
                   role="alert"
                 >

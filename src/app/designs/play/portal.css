@@ -91,7 +91,7 @@
   min-height: 1.5em;
 }
 .dsgn-play .play-portal__signin-status--ok    { color: #1f7a3a; }
-.dsgn-play .play-portal__signin-status--error { color: var(--coral); }
+.dsgn-play .play-portal__signin-status--error { color: var(--error); }
 
 /* --- Status panel (signed-in candidate's home) -------------------------- */
 .dsgn-play .play-portal__hero {

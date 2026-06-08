@@ -142,6 +142,47 @@ export function NotificationBell({ tone = "mission" }: Props) {
     };
   }, [open]);
 
+  // ── Focus management for the notification dialog (audit fix A3) ──────────
+  // On open: move focus into the panel (first focusable element, or the panel
+  //          itself as fallback) and set up a focus trap.
+  // On close: restore focus to the bell button so keyboard users aren't lost.
+  // Trap pattern matches ConsentModal — Tab cycles within the panel.
+  useEffect(() => {
+    if (!open) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+
+    const focusables = panel.querySelectorAll<HTMLElement>(
+      'a, button, [href], select, textarea, input, [tabindex]:not([tabindex="-1"])',
+    );
+    (focusables[0] ?? panel).focus();
+
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Tab") return;
+      const items = Array.from(
+        panel!.querySelectorAll<HTMLElement>(
+          'a, button, [href], select, textarea, input, [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => !el.hasAttribute("disabled"));
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      // Restore focus to the trigger button on close.
+      buttonRef.current?.focus();
+    };
+  }, [open]);
+
   // ── Mark one notification read ───────────────────────────────────────────
   async function markRead(id: string) {
     const supabase = supabaseBrowser();
@@ -185,9 +226,12 @@ export function NotificationBell({ tone = "mission" }: Props) {
 
   // ── Style tokens ─────────────────────────────────────────────────────────
 
+  // Audit fix A4: replaced focus-visible:outline-none + box-shadow ring with
+  // a real outline that survives Windows High Contrast Mode. The box-shadow
+  // ring is kept as a soft enhancement, but the outline is the source of truth.
   const buttonBase = isAdmin
-    ? "relative flex items-center justify-center w-9 h-9 rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-gold)]"
-    : "relative flex items-center justify-center w-9 h-9 border-2 text-[var(--brand-ink)] hover:bg-[var(--brand-ink)] hover:text-[var(--brand-cream)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-rust)]";
+    ? "relative flex items-center justify-center w-9 h-9 rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] focus-visible:outline-offset-2 focus-visible:ring-2 focus-visible:ring-[var(--brand-gold)]"
+    : "relative flex items-center justify-center w-9 h-9 border-2 text-[var(--brand-ink)] hover:bg-[var(--brand-ink)] hover:text-[var(--brand-cream)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-rust)] focus-visible:outline-offset-2 focus-visible:ring-2 focus-visible:ring-[var(--brand-rust)]";
 
   const badgeBg = isAdmin ? "bg-[var(--brand-gold)]" : "bg-[var(--brand-rust)]";
   const badgeText = isAdmin ? "text-[var(--brand-navy)]" : "text-[var(--brand-cream)]";
@@ -210,9 +254,12 @@ export function NotificationBell({ tone = "mission" }: Props) {
   const itemBody = isAdmin ? "text-white/60" : "text-[var(--brand-gray)]";
   const itemTime = isAdmin ? "text-white/40" : "text-[var(--brand-gray)]";
   const emptyText = isAdmin ? "text-white/40" : "text-[var(--brand-gray)]";
+  // Audit fix P2: removed /70 opacity reductions on both tones. Previously
+  // gold/70 on navy = 3.89:1 (fails AA), rust/70 on cream = below threshold.
+  // Full tokens give 6.68:1 and 5.9:1 respectively.
   const kindBadge = isAdmin
-    ? "text-[10px] uppercase tracking-widest text-[var(--brand-gold)]/70"
-    : "text-[10px] uppercase tracking-[0.18em] text-[var(--brand-rust)]/70 font-bold";
+    ? "text-[10px] uppercase tracking-widest text-[var(--brand-gold)]"
+    : "text-[10px] uppercase tracking-[0.18em] text-[var(--brand-rust)] font-bold";
 
   // ── Render ───────────────────────────────────────────────────────────────
 

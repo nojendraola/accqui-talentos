@@ -170,10 +170,12 @@ export function UploadField(props: {
 
         {uploading && (
           <>
-            {/* Indeterminate spinner — the storage SDK doesn't surface progress. */}
+            {/* Indeterminate spinner — the storage SDK doesn't surface progress.
+                Uses the shared .play-spinner class (defined in forms.css) which
+                respects prefers-reduced-motion. Phase 3 introduced this class
+                for MediaCapture; this is the second consumer. */}
             <span
-              className="w-6 h-6 border-2 border-t-transparent rounded-full animate-spin"
-              style={{ borderColor: "var(--blue)", borderTopColor: "transparent" }}
+              className="play-spinner"
               aria-hidden="true"
             />
             {/* Progress track */}

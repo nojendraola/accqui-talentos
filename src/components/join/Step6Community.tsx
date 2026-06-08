@@ -245,7 +245,7 @@ export function Step6Community(props: StepProps) {
               marginTop: 0,
               fontSize: "13.5px",
               fontWeight: 600,
-              color: "var(--coral)",
+              color: "var(--error)",
             }}
             role="alert"
           >

@@ -79,7 +79,7 @@ export default async function CommunityPostPage({
               <p style={{ fontSize: "17px", lineHeight: 1.55, color: "var(--muted)", marginBottom: "24px" }}>
                 Sign in to read and join community discussions.
               </p>
-              <Link href="/portal" className="play-btn play-btn-primary">
+              <Link href={`/auth/signin?next=/community/${postId}`} className="play-btn play-btn-primary">
                 Sign in to continue →
               </Link>
             </div>

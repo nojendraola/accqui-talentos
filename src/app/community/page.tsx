@@ -76,7 +76,7 @@ export default async function CommunityPage() {
                 Sign in to start a discussion
               </p>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center" }}>
-                <Link href="/portal" className="play-btn play-btn-primary play-btn--sm">
+                <Link href="/auth/signin?next=/community" className="play-btn play-btn-primary play-btn--sm">
                   Sign in to continue →
                 </Link>
               </div>

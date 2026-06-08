@@ -131,6 +131,7 @@ export function Step1BasicInfo({
             onChange={(e) => update("full_name", e.target.value)}
             autoComplete="name"
             required
+            aria-invalid={errors.full_name ? true : undefined}
             className="play-input"
           />
         </Field>
@@ -147,6 +148,7 @@ export function Step1BasicInfo({
             onChange={(e) => update("email", e.target.value)}
             autoComplete="email"
             required
+            aria-invalid={errors.email ? true : undefined}
             className="play-input"
           />
         </Field>

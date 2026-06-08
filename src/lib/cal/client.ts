@@ -45,7 +45,7 @@ export function hasBookingUrl(): boolean {
  */
 export function getAppBaseUrl(): string {
   const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  const base = raw && raw.length > 0 ? raw : "https://join.accqui.com";
+  const base = raw && raw.length > 0 ? raw : "https://accqui.com";
   return base.replace(/\/+$/, "");
 }
 

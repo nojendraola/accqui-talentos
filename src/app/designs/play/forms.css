@@ -127,7 +127,8 @@
   border-color: var(--ink);
   background: var(--paper);
 }
-.dsgn-play .play-chip[aria-pressed="true"] {
+.dsgn-play .play-chip[aria-pressed="true"],
+.dsgn-play .play-chip[aria-checked="true"] {
   background: var(--ink);
   color: var(--paper);
   border-color: var(--ink);
@@ -180,8 +181,8 @@
 .dsgn-play .play-saveindicator--saving .play-saveindicator__dot { background: var(--blue); animation: play-pulse 1.4s ease-in-out infinite; }
 .dsgn-play .play-saveindicator--saved  { color: #1f7a3a; opacity: 1; }
 .dsgn-play .play-saveindicator--saved  .play-saveindicator__dot { background: #1f7a3a; }
-.dsgn-play .play-saveindicator--error  { color: var(--coral); opacity: 1; }
-.dsgn-play .play-saveindicator--error  .play-saveindicator__dot { background: var(--coral); }
+.dsgn-play .play-saveindicator--error  { color: var(--error); opacity: 1; }
+.dsgn-play .play-saveindicator--error  .play-saveindicator__dot { background: var(--error); }
 @keyframes play-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
 @keyframes play-upload-indeterminate {
   0%   { transform: translateX(-100%); }

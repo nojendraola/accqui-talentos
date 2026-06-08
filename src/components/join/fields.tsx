@@ -29,7 +29,13 @@ import type { SaveStatus } from "./types";
 // a Field can apply aria-invalid without each call site needing to thread
 // the prop manually.
 const FieldErrorContext = createContext<string | undefined>(undefined);
-function useFieldError(): boolean {
+/**
+ * Hook for input primitives outside fields.tsx (e.g. VoiceAnswerInput) to
+ * read whether the surrounding Field has an error. Returns true when the
+ * nearest <Field> is rendering an error message, so the input can set
+ * aria-invalid accordingly.
+ */
+export function useFieldError(): boolean {
   return !!useContext(FieldErrorContext);
 }
 

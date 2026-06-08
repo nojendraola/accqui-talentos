@@ -24,6 +24,7 @@ import { VoiceTranscriptionService } from "@/lib/voice/client/voiceTranscription
 import { insertTranscript, VOICE_MAX_DURATION_SECONDS } from "@/lib/voice/types";
 import { useVoiceConsent } from "./VoiceConsentContext";
 import { ConsentModal } from "./ConsentModal";
+import { useFieldError } from "./fields";
 import { saveVoiceAnswerMeta } from "@/app/join/apply/voice-actions";
 
 // inputClass removed — Play design system uses .play-textarea directly
@@ -210,6 +211,7 @@ export function VoiceAnswerInput({
     originalTranscriptRef.current = null;
   }, [onChange]);
 
+  const invalid = useFieldError();
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <textarea
@@ -221,6 +223,7 @@ export function VoiceAnswerInput({
         className="play-textarea"
         style={disabled ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
         aria-describedby={questionKey ? `${questionKey}-voice-note` : undefined}
+        aria-invalid={invalid || undefined}
       />
 
       {/* Live interim preview while dictating. */}
