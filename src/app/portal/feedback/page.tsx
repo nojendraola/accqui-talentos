@@ -12,7 +12,6 @@
 //           risk_flags, approved_by, etc.) are never fetched.
 
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { buildMetadata } from "@/lib/seo";

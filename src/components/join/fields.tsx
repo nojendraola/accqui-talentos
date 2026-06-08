@@ -19,7 +19,7 @@
 // For array answers (multi-select), use MultiSelectField which serialises
 // to a JSON string via the readArray/writeArray helpers in types.ts.
 
-import { createContext, useContext, useEffect } from "react";
+import { createContext, useContext, useEffect, useId } from "react";
 import { readArray, writeArray } from "./types";
 import type { SaveStatus } from "./types";
 
@@ -28,15 +28,36 @@ import type { SaveStatus } from "./types";
 // every input primitive (TextInput, TextAreaField, YesNoField, etc.) inside
 // a Field can apply aria-invalid without each call site needing to thread
 // the prop manually.
-const FieldErrorContext = createContext<string | undefined>(undefined);
+//
+// Group 7 fix: context now also exposes the error-message id so that
+// non-form-control widgets (e.g. role="group" YesNoField — for which
+// aria-invalid is not a valid attribute per ARIA spec) can use
+// aria-describedby instead.
+interface FieldErrorMeta {
+  hasError: boolean;
+  /** id of the rendered .play-field__error element, when present. */
+  errorId?: string;
+}
+const FieldErrorContext = createContext<FieldErrorMeta>({ hasError: false });
+
 /**
- * Hook for input primitives outside fields.tsx (e.g. VoiceAnswerInput) to
- * read whether the surrounding Field has an error. Returns true when the
- * nearest <Field> is rendering an error message, so the input can set
+ * Hook for input primitives that ARE form controls (input, textarea) —
+ * returns whether the surrounding Field has an error so the control can set
  * aria-invalid accordingly.
  */
 export function useFieldError(): boolean {
-  return !!useContext(FieldErrorContext);
+  return useContext(FieldErrorContext).hasError;
+}
+
+/**
+ * Hook for non-form-control widgets (role="group" composites etc.) where
+ * aria-invalid isn't a valid attribute. Returns the error id to pass into
+ * aria-describedby so the error is still announced when the widget is
+ * focused.
+ */
+export function useFieldErrorId(): string | undefined {
+  const { hasError, errorId } = useContext(FieldErrorContext);
+  return hasError ? errorId : undefined;
 }
 
 export function Field({
@@ -52,8 +73,13 @@ export function Field({
   required?: boolean;
   children: React.ReactNode;
 }) {
+  // Stable id for the error message (only rendered when `error` is set).
+  // Group 7 fix: lets composite widgets reference it via aria-describedby.
+  const errorId = useId();
   return (
-    <FieldErrorContext.Provider value={error}>
+    <FieldErrorContext.Provider
+      value={{ hasError: !!error, errorId: error ? errorId : undefined }}
+    >
       <label className="play-field">
         <span className="play-field__label">
           {label}
@@ -69,7 +95,7 @@ export function Field({
         {children}
         {helper && !error && <p className="play-field__helper">{helper}</p>}
         {error && (
-          <p className="play-field__error" role="alert">
+          <p id={errorId} className="play-field__error" role="alert">
             {error}
           </p>
         )}
@@ -140,9 +166,19 @@ export function YesNoField({
   value: string; // "yes" | "no" | ""
   onChange: (v: string) => void;
 }) {
-  const invalid = useFieldError();
+  // Group 7 fix (audit Q6/R3): role="group" + aria-invalid is not a valid
+  // ARIA combination — aria-invalid is only defined on form controls and
+  // certain widgets (textbox/searchbox/checkbox/radio/etc.), not on a
+  // generic group. We drop aria-invalid and connect the error via
+  // aria-describedby, which IS valid on any element and gives AT users
+  // the same "this field has an error" announcement when focused.
+  const errorId = useFieldErrorId();
   return (
-    <div className="play-chip-group" role="group" aria-invalid={invalid || undefined}>
+    <div
+      className="play-chip-group"
+      role="group"
+      aria-describedby={errorId}
+    >
       {(["yes", "no"] as const).map((opt) => {
         const selected = value === opt;
         return (

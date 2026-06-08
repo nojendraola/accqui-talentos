@@ -10,7 +10,7 @@
 // link click so the user lands on their target without re-tapping.
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 const LINKS = [
@@ -29,7 +29,6 @@ const LINKS = [
 
 export function AdminMobileNav() {
   const pathname = usePathname();
-  const router = useRouter();
   const detailsRef = useRef<HTMLDetailsElement>(null);
 
   // Close the sheet whenever the route changes (i.e. the user tapped a link).
@@ -39,9 +38,6 @@ export function AdminMobileNav() {
     if (detailsRef.current?.open) {
       detailsRef.current.open = false;
     }
-    // Disable the lint warning — usePathname triggers re-renders on route change,
-    // and closing the sheet is exactly the intent.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
   // Esc key closes the sheet (matches modal convention).

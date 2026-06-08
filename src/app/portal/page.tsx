@@ -12,6 +12,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/types";
 import { NotificationBell } from "@/components/NotificationBell";
 import { HashSessionHandler } from "@/components/portal/HashSessionHandler";
+import { PortalTopBar } from "@/components/portal/PortalTopBar";
 import { buildMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildMetadata({
@@ -200,27 +201,17 @@ export default async function PortalPage() {
       <main id="main" className="play-portal">
         <div className="play-portal__container">
 
-          {/* Top bar */}
-          <div className="play-portal__topbar">
-            <Link href="/" className="play-portal__brand" aria-label="Accqui — home" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "10px" }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/icon.svg" alt="" aria-hidden width={28} height={28} style={{ display: "block", borderRadius: 6 }} />
-              <span>accqui<span className="play-portal__brand-dot">.</span></span>
-              <span className="play-portal__brand-sub">Your application</span>
-            </Link>
-            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-              <NotificationBell />
-              {/* Sign-out posts to a route handler that clears the session cookies. */}
-              <form action="/auth/signout" method="post">
-                <button
-                  type="submit"
-                  className="play-portal__btn"
-                >
-                  Sign out
-                </button>
-              </form>
-            </div>
-          </div>
+          {/* Group 7 fix: adopt the shared PortalTopBar so /portal,
+              /portal/data, /portal/feedback share one source of truth for
+              brand + notification + sign-out. The previous inline markup was
+              byte-equivalent to PortalTopBar's output (same Link className +
+              aria-label + style, same NotificationBell + sign-out form
+              ordering, same play-portal__brand-sub label), so this is a
+              behaviour-preserving refactor — zero visual diff. */}
+          <PortalTopBar
+            contextLabel="Your application"
+            rightSlot={<NotificationBell />}
+          />
 
           {/* Hero */}
           <div className="play-portal__hero">
