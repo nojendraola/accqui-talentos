@@ -159,9 +159,12 @@ export default async function CommunityPage() {
             </span>
           </div>
 
-          {/* ── Announcements ─────────────────────────────────────────── */}
-          <section style={{ marginBottom: "40px" }}>
-            <span className="play-eyebrow">Announcements</span>
+          {/* ── Announcements ───────────────────────────────────────────
+              Group 8 fix (audit A9 + A11): named landmark via aria-label;
+              eyebrow promoted to h2 so the section has a real heading
+              under the page h1 ("Hello, X"). */}
+          <section aria-label="Announcements" style={{ marginBottom: "40px" }}>
+            <h2 className="play-eyebrow">Announcements</h2>
             {announcements.length === 0 ? (
               <div className="play-thread__empty">
                 Nothing to announce just yet — check back soon.
@@ -182,7 +185,9 @@ export default async function CommunityPage() {
                           <span className="play-status play-status--triaged">Announcement</span>
                         )}
                       </div>
-                      <h2 className="play-thread__item-title">{post.title}</h2>
+                      {/* Group 8 fix (audit A11): demoted h2→h3 — these
+                          items now nest under the Announcements h2. */}
+                      <h3 className="play-thread__item-title">{post.title}</h3>
                       {post.body && (
                         <p className="play-thread__item-body">{post.body}</p>
                       )}
@@ -194,8 +199,8 @@ export default async function CommunityPage() {
           </section>
 
           {/* ── Discussions ──────────────────────────────────────────── */}
-          <section style={{ marginBottom: "40px" }}>
-            <span className="play-eyebrow">Discussions</span>
+          <section aria-label="Discussions" style={{ marginBottom: "40px" }}>
+            <h2 className="play-eyebrow">Discussions</h2>
 
             {discussions.length === 0 ? (
               <div className="play-thread__empty">
@@ -238,8 +243,8 @@ export default async function CommunityPage() {
           </section>
 
           {/* ── Upcoming events ──────────────────────────────────────── */}
-          <section style={{ marginBottom: "40px" }}>
-            <span className="play-eyebrow">Upcoming events</span>
+          <section aria-label="Upcoming events" style={{ marginBottom: "40px" }}>
+            <h2 className="play-eyebrow">Upcoming events</h2>
             {events.length === 0 ? (
               <div className="play-thread__empty">
                 No upcoming events scheduled — we&apos;ll announce them here when

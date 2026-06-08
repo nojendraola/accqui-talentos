@@ -43,8 +43,15 @@ export default async function AdminLayout({
   return (
     <div
       data-brand="admin"
-      className="min-h-screen flex bg-[var(--brand-cream-admin)] text-[var(--brand-ink-admin)]"
+      className="min-h-screen flex bg-[var(--brand-cream-admin)] text-[var(--brand-ink-admin)] relative"
     >
+      {/* Group 8 fix (audit A8): skip-nav for keyboard users — bypasses
+          the 11-item sidebar nav (or the mobile hamburger sheet) and
+          lands at the main content. .admin-skip styles live in
+          globals.css under [data-brand="admin"]. */}
+      <a href="#main-content" className="admin-skip">
+        Skip to main content
+      </a>
       {/* Fixed sidebar */}
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col p-4 md:flex">
         <div className="flex h-full flex-col rounded-[var(--radius-card)] bg-[var(--brand-navy)] text-[var(--brand-cream-admin)] shadow-sm">
@@ -121,7 +128,7 @@ export default async function AdminLayout({
         <header className="flex items-center justify-end gap-3 px-5 pt-6 md:px-10">
           <NotificationBell tone="admin" />
         </header>
-        <main className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:pb-12 md:pt-6">
+        <main id="main-content" className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:pb-12 md:pt-6">
           {children}
         </main>
       </div>

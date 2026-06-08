@@ -381,8 +381,15 @@ function PlayHero() {
   return (
     /* Phase 5 audit fix (WCAG 2.4.6): "Hero" was a generic non-descriptive
        landmark name. Now uses aria-labelledby pointing to the actual h1 so
-       AT users navigating by landmark hear the page's real headline. */
-    <header className="play-hero" aria-labelledby="hero-headline">
+       AT users navigating by landmark hear the page's real headline.
+       Group 8 fix (audit A10): id="hero-content" is the target of the
+       DesignPlay skip-link so keyboard users land at the start of the
+       hero (above the h1) rather than past it. */
+    <header
+      id="hero-content"
+      className="play-hero"
+      aria-labelledby="hero-headline"
+    >
       <HeroCanvas />
 
       <div className="play-hero__inner">

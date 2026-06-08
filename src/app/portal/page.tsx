@@ -394,6 +394,16 @@ export default async function PortalPage() {
 
           {/* Footer */}
           <div className="play-portal__foot">
+            {/* Group 8 fix (audit N4): /portal/data (GDPR data rights) was
+                undiscoverable from /portal. Surfaced here in the footer
+                using the same inline-link pattern already used by
+                /portal/data's footer link to /privacy. */}
+            <Link
+              href="/portal/data"
+              style={{ color: "var(--blue)", textDecoration: "underline", textUnderlineOffset: "3px", fontWeight: 600 }}
+            >
+              Your data rights →
+            </Link>
             <span>
               We&apos;ll email you whenever something changes — there&apos;s nothing you need
               to check here. Questions? Write to us at{" "}

@@ -48,4 +48,28 @@ test.describe("Community signed-out CTA preserves destination", () => {
     expect(href).toContain("/auth/signin");
     expect(href).toContain("next=");
   });
+
+  test("/feedback filter chips are presentational (Group 8 N5 — no clickable-looking spans)", async ({ page }) => {
+    // Before the Group 8 fix, the filter chips were <span role="listitem">
+    // with cursor:pointer + hover styles but NO onClick. Now the container
+    // declares role="presentation" so AT users don't see fake interaction
+    // semantics, and the CSS suppresses hover/cursor on non-button chips.
+    await page.goto("/feedback");
+    const filters = page.locator(".play-thread__filters").first();
+    await expect(filters).toBeVisible();
+    await expect(filters).toHaveAttribute("role", "presentation");
+    // Individual chip spans should NOT carry role=listitem any more.
+    const listitems = filters.locator('[role="listitem"]');
+    expect(await listitems.count()).toBe(0);
+  });
+
+  test("homepage footer no longer has a Press placeholder link to # (Group 8 N8)", async ({ page }) => {
+    // Was: <a href="#">Press</a> in the Company footer column — a void
+    // anchor that scrolled to page top on click. Removed entirely (no
+    // /press route exists). Regression: no footer link should match the
+    // literal "Press" name with href="#".
+    await page.goto("/");
+    const pressLinks = page.getByRole("link", { name: /^Press$/ });
+    expect(await pressLinks.count()).toBe(0);
+  });
 });

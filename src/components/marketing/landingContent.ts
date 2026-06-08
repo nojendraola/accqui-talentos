@@ -145,7 +145,9 @@ export const FOOTER = {
       heading: "Company",
       links: [
         { label: "Contact", href: "mailto:hello@accqui.com" },
-        { label: "Press", href: "#" },
+        // Group 8 fix (audit N8): "Press" with href="#" removed — it was
+        // a void placeholder that scrolled to page top on click. No /press
+        // route exists. Re-add this entry if/when a real press page ships.
         { label: "Privacy", href: "/privacy" },
       ],
     },

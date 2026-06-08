@@ -33,10 +33,18 @@ import type { SaveStatus } from "./types";
 // non-form-control widgets (e.g. role="group" YesNoField — for which
 // aria-invalid is not a valid attribute per ARIA spec) can use
 // aria-describedby instead.
+//
+// Group 8 fix (audit A7): context also exposes the label id so composite
+// widgets (radiogroup, group) can use aria-labelledby. Wrapping a
+// radiogroup in <label> implicitly associates the label with only the
+// first focusable child — explicit aria-labelledby points the group as
+// a whole at the same text.
 interface FieldErrorMeta {
   hasError: boolean;
   /** id of the rendered .play-field__error element, when present. */
   errorId?: string;
+  /** id of the .play-field__label span — for composite-widget aria-labelledby. */
+  labelId?: string;
 }
 const FieldErrorContext = createContext<FieldErrorMeta>({ hasError: false });
 
@@ -60,6 +68,15 @@ export function useFieldErrorId(): string | undefined {
   return hasError ? errorId : undefined;
 }
 
+/**
+ * Hook for composite widgets (radiogroup, group) to read the parent
+ * Field's label id, so they can declare aria-labelledby properly instead
+ * of relying on the ambiguous implicit <label>-wraps-widget association.
+ */
+export function useFieldLabelId(): string | undefined {
+  return useContext(FieldErrorContext).labelId;
+}
+
 export function Field({
   label,
   helper,
@@ -73,15 +90,19 @@ export function Field({
   required?: boolean;
   children: React.ReactNode;
 }) {
-  // Stable id for the error message (only rendered when `error` is set).
-  // Group 7 fix: lets composite widgets reference it via aria-describedby.
+  // Stable ids — only used when needed.
   const errorId = useId();
+  const labelId = useId();
   return (
     <FieldErrorContext.Provider
-      value={{ hasError: !!error, errorId: error ? errorId : undefined }}
+      value={{
+        hasError: !!error,
+        errorId: error ? errorId : undefined,
+        labelId,
+      }}
     >
       <label className="play-field">
-        <span className="play-field__label">
+        <span id={labelId} className="play-field__label">
           {label}
           {required && (
             <span
@@ -172,11 +193,18 @@ export function YesNoField({
   // generic group. We drop aria-invalid and connect the error via
   // aria-describedby, which IS valid on any element and gives AT users
   // the same "this field has an error" announcement when focused.
+  //
+  // Group 8 fix (audit A7): explicit aria-labelledby to the Field's
+  // label span — implicit <label>-wraps-group association was ambiguous
+  // (browsers tend to associate the label with only the first focusable
+  // child).
   const errorId = useFieldErrorId();
+  const labelId = useFieldLabelId();
   return (
     <div
       className="play-chip-group"
       role="group"
+      aria-labelledby={labelId}
       aria-describedby={errorId}
     >
       {(["yes", "no"] as const).map((opt) => {
@@ -211,9 +239,19 @@ export function SingleSelectField({
   // attribute). Screen readers couldn't reconcile the conflicting states.
   // Standardised on the radio pattern: role="radio" + aria-checked only,
   // and added keyboard arrow-key navigation that radio groups expect.
-  const invalid = useFieldError();
+  //
+  // Group 8 fix (audit A7): explicit aria-labelledby to the Field's label
+  // span (implicit <label>-wraps-radiogroup is ambiguous). aria-describedby
+  // points at the error message when one exists.
+  const labelId = useFieldLabelId();
+  const errorId = useFieldErrorId();
   return (
-    <div className="play-chip-group" role="radiogroup" aria-invalid={invalid || undefined}>
+    <div
+      className="play-chip-group"
+      role="radiogroup"
+      aria-labelledby={labelId}
+      aria-describedby={errorId}
+    >
       {choices.map((c) => {
         const selected = value === c.id;
         return (

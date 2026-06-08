@@ -114,7 +114,15 @@ export default async function BetaPage() {
   return (
     <div className="dsgn-play">
       <a href="#main" className="play-skip">Skip to content</a>
-      <PublicNav />
+      {/* Group 8 fix (audit N6): make PublicNav auth-aware. Signed-in
+          visitors see Portal → /portal (the destination they actually
+          want); signed-out visitors see the default Sign in → /auth/signin.
+          Mirrors the community/page.tsx pattern. */}
+      <PublicNav
+        {...(user
+          ? { signInLabel: "Portal", signInHref: "/portal" }
+          : {})}
+      />
       <main id="main" className="play-join">
         <div className="play-join__hero">
 

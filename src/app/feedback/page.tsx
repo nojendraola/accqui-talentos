@@ -133,12 +133,20 @@ export default async function FeedbackPage() {
             </p>
           </header>
 
-          {/* Status filters */}
-          <div className="play-thread__filters" role="list" aria-label="Filter by status">
-            <span className="play-thread__filter play-thread__filter--active" role="listitem">All</span>
-            <span className="play-thread__filter" role="listitem">Open</span>
-            <span className="play-thread__filter" role="listitem">Planned</span>
-            <span className="play-thread__filter" role="listitem">Shipped</span>
+          {/* Status filters — Group 8 fix (audit N5): these were <span>
+              elements rendered as clickable-looking chips with no onClick.
+              Status grouping IS already communicated by the section
+              headings below ("On the table", "Planned", "Shipped"), so
+              the chip strip is now declared presentational and the
+              hover/cursor styling is suppressed via the
+              non-interactive selector in community.css. When real
+              filtering is implemented, swap spans for <button>/<a>
+              with proper semantics. */}
+          <div className="play-thread__filters" role="presentation">
+            <span className="play-thread__filter play-thread__filter--active">All</span>
+            <span className="play-thread__filter">Open</span>
+            <span className="play-thread__filter">Planned</span>
+            <span className="play-thread__filter">Shipped</span>
           </div>
 
           {/* Submit form */}

@@ -294,3 +294,16 @@
   .dsgn-play .play-portal__grid { grid-template-columns: 1fr; }
   .dsgn-play .play-portal__brand-sub { display: none; }
 }
+
+/* Group 8 fix (audit N3): on very narrow phones (≤360px iPhone SE / Pixel
+   class) PortalTopBar's right-side action cluster (back-link + sign-out,
+   or NotificationBell + sign-out on /portal) was overflowing past the
+   brand. Letting the topbar + the right cluster wrap to a second row
+   keeps every action visible without shrinking touch targets below
+   WCAG 2.5.5 44px. */
+@media (max-width: 360px) {
+  .dsgn-play .play-portal__topbar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+}

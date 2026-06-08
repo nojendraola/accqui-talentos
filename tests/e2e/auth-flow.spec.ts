@@ -72,4 +72,16 @@ test.describe("Sign-in entry from homepage", () => {
     const hasNoValidate = await form.evaluate((el: HTMLFormElement) => el.noValidate);
     expect(hasNoValidate).toBe(true);
   });
+
+  test("homepage skip-link targets the hero (Group 8 A10 — landing-above-h1 bug)", async ({ page }) => {
+    // Before the Group 8 fix, the skip-link href="#main" landed users
+    // BELOW the hero (past the h1). It now targets #hero-content on the
+    // <header className="play-hero"> so keyboard users land at the start
+    // of meaningful content, immediately preceding the h1.
+    await page.goto("/");
+    const skipLink = page.locator(".play-skip").first();
+    await expect(skipLink).toHaveAttribute("href", "#hero-content");
+    // The target id must exist in the DOM.
+    await expect(page.locator("#hero-content")).toBeVisible();
+  });
 });

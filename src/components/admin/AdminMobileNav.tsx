@@ -11,7 +11,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const LINKS = [
   { href: "/admin", label: "Dashboard", exact: true },
@@ -30,6 +30,13 @@ const LINKS = [
 export function AdminMobileNav() {
   const pathname = usePathname();
   const detailsRef = useRef<HTMLDetailsElement>(null);
+  // Group 8 fix (audit A2): mirror the native <details>.open state into
+  // React so we can expose aria-expanded on the <summary>. ARIA spec
+  // technically considers aria-expanded redundant on <summary> (the open
+  // attribute is the native disclosure state), but NVDA/VoiceOver don't
+  // always announce the native state change reliably across browsers —
+  // the explicit aria-expanded ensures consistent announcement.
+  const [open, setOpen] = useState(false);
 
   // Close the sheet whenever the route changes (i.e. the user tapped a link).
   // Effects on pathname change handle the case where Link navigations don't
@@ -37,6 +44,7 @@ export function AdminMobileNav() {
   useEffect(() => {
     if (detailsRef.current?.open) {
       detailsRef.current.open = false;
+      setOpen(false);
     }
   }, [pathname]);
 
@@ -55,10 +63,15 @@ export function AdminMobileNav() {
   }, []);
 
   return (
-    <details ref={detailsRef} className="group relative">
+    <details
+      ref={detailsRef}
+      className="group relative"
+      onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}
+    >
       <summary
         className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-[var(--radius-md)] text-white/85 transition-colors hover:bg-white/10 focus:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-gold)] list-none [&::-webkit-details-marker]:hidden"
-        aria-label="Open admin menu"
+        aria-expanded={open}
+        aria-label={open ? "Close admin menu" : "Open admin menu"}
       >
         {/* Hamburger / X icon — uses sibling-state hack via group-open */}
         <svg

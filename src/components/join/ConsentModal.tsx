@@ -61,6 +61,30 @@ export function ConsentModal({
     );
     (focusables[0] ?? card).focus();
 
+    // Group 8 fix (audit A1): hide background content from AT virtual cursor.
+    // role="dialog" + aria-modal="true" alone don't always prevent older
+    // AT (NVDA + Firefox, JAWS in some modes) from arrowing INTO the
+    // background DOM. The `inert` attribute makes a subtree fully
+    // unfocusable and invisible to AT. We set it on every sibling of the
+    // modal's outer root, then restore on close.
+    //
+    // Browser support: Safari 15.4+, Chrome 102+, Firefox 112+ (acceptable
+    // per project's target browsers). Older browsers silently ignore the
+    // attribute — modal still works, just without background isolation.
+    const modalRoot = card.closest('[role="dialog"]') as HTMLElement | null;
+    const inertedSiblings: HTMLElement[] = [];
+    if (modalRoot?.parentElement) {
+      for (const sibling of Array.from(modalRoot.parentElement.children)) {
+        if (sibling !== modalRoot && sibling instanceof HTMLElement) {
+          // Don't re-inert anything that was already inert.
+          if (!sibling.hasAttribute("inert")) {
+            sibling.setAttribute("inert", "");
+            inertedSiblings.push(sibling);
+          }
+        }
+      }
+    }
+
     // Focus trap: Tab/Shift+Tab cycle within the card.
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== "Tab") return;
@@ -83,6 +107,10 @@ export function ConsentModal({
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
+      // Restore inert siblings.
+      for (const el of inertedSiblings) {
+        el.removeAttribute("inert");
+      }
       // Restore focus to the trigger on close.
       (triggerRef.current as HTMLElement | null)?.focus?.();
     };

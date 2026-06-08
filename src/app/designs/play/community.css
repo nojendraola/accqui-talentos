@@ -57,12 +57,23 @@
   color: var(--muted);
   background: transparent;
   border: 1px solid var(--line);
-  cursor: pointer;
   text-decoration: none;
   transition: border-color 0.18s, color 0.18s, background 0.18s;
   font-family: inherit;
+  /* Group 8 fix (audit N5): /feedback chip strip is rendered as
+     non-interactive status indicators (no onClick) — cursor + hover
+     state misled sighted users into expecting interaction. When chips
+     become real <button>/<a> elements with onClick handlers, restore
+     cursor/hover then. */
 }
-.dsgn-play .play-thread__filter:hover {
+/* Hover only on truly-interactive chips (buttons or links). Selecting
+   by element keeps the hover effect for any future <button>/<a>.play-thread__filter
+   while suppressing it on <span>.play-thread__filter (the /feedback case). */
+button.dsgn-play .play-thread__filter:hover,
+a.dsgn-play .play-thread__filter:hover,
+.dsgn-play button.play-thread__filter:hover,
+.dsgn-play a.play-thread__filter:hover {
+  cursor: pointer;
   border-color: var(--ink);
   color: var(--ink);
 }

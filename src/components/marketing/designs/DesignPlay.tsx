@@ -16,8 +16,13 @@ import { ClosingMovement } from "../play/ClosingMovement";
 export function DesignPlay() {
   return (
     <div className="dsgn-play">
-      {/* Skip-to-content for keyboard / screen-reader users. */}
-      <a href="#main" className="play-skip">
+      {/* Skip-to-content for keyboard / screen-reader users.
+          Group 8 fix (audit A10): previous href="#main" landed past the
+          hero, so keyboard users skipping nav arrived BELOW the h1.
+          Now targets the hero header itself (HeroPlay assigns
+          id="hero-content"), bypassing only the sticky nav and landing
+          at the actual content start. */}
+      <a href="#hero-content" className="play-skip">
         Skip to content
       </a>
       <HeroPlay />
