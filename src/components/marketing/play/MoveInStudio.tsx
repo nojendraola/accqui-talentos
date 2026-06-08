@@ -568,8 +568,13 @@ export function MoveInStudio() {
               </div>
             </div>
 
-            {/* Rows */}
-            <div className="play-movein__record-body" role="list">
+            {/* Rows. role="list" is applied ONLY when populated — axe (and
+                WCAG 1.3.1) require list containers to have listitem children,
+                so the empty-state case omits the role entirely. */}
+            <div
+              className="play-movein__record-body"
+              role={capturedList.length > 0 ? "list" : undefined}
+            >
               <AnimatePresence initial={false}>
                 {capturedList.length === 0 ? (
                   <motion.div

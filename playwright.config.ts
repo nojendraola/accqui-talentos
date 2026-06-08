@@ -1,0 +1,70 @@
+// Playwright configuration for Accqui end-to-end regression coverage.
+//
+// Coverage scope (initial setup — accompanies Groups 1-6 audit fixes):
+//   1. tests/e2e/auth-flow.spec.ts        — homepage sign-in entry + invalid-email aria-invalid
+//   2. tests/e2e/community-signin.spec.ts — community signed-out CTA preserves ?next= path
+//   3. tests/e2e/wizard-resilience.spec.ts — wizard brand-row sign-in + chip aria-checked CSS
+//   4. tests/e2e/accessibility.spec.ts    — axe-core smoke test on public routes
+//
+// Tests run against the local Next 15 dev server which the webServer config
+// auto-starts (and reuses if already running). Only Chromium is wired up at
+// this stage — the existing fix scope is layout/behaviour and runs the same
+// across engines; adding Firefox/WebKit can come later if cross-browser issues
+// surface.
+//
+// CI vs local:
+//   - locally: keeps the dev server running between runs (reuseExistingServer)
+//   - in CI: spins up a fresh server, retries flaky tests up to 2x
+
+import { defineConfig, devices } from "@playwright/test";
+
+const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000";
+const isCI = !!process.env.CI;
+
+export default defineConfig({
+  testDir: "./tests/e2e",
+  // Each test fully self-contained — parallelism is safe and keeps the
+  // suite fast as we add more specs.
+  fullyParallel: true,
+  // CI: bail on `.only`, retry transient flakes. Local: more forgiving.
+  forbidOnly: isCI,
+  retries: isCI ? 2 : 0,
+  workers: isCI ? 1 : undefined,
+
+  reporter: isCI
+    ? [["github"], ["html", { open: "never" }]]
+    : [["list"], ["html", { open: "never" }]],
+
+  use: {
+    baseURL: BASE_URL,
+    // 15s per action / 30s per assertion is generous for a Next 15 dev build
+    // (turbopack first-render compile can take a beat).
+    actionTimeout: 15_000,
+    navigationTimeout: 30_000,
+    // Capture artefacts on failure for debugging — none on success.
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+    video: "retain-on-failure",
+  },
+
+  // 60s per test — wizard navigation + axe scans can be slow on a cold dev server.
+  timeout: 60_000,
+
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
+
+  webServer: {
+    command: "npm run dev",
+    url: BASE_URL,
+    // Cold-start budget for `next dev` first compile (turbopack).
+    timeout: 120_000,
+    // Reuse an already-running dev server when iterating locally.
+    reuseExistingServer: !isCI,
+    stdout: "ignore",
+    stderr: "pipe",
+  },
+});
