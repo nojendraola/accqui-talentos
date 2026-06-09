@@ -16,12 +16,33 @@
    stale callers don't break, but no longer rendered by AuthShell.
 ============================================================ */
 
+/* ---------- Page surface: ambient depth -----------------------------------
+   Two large radial gradients (blue-tinted) + a subtle paper-shift gradient
+   create depth without busy-ness. Pure paint, no animation cost, no JS. */
 .dsgn-play .play-auth {
   position: relative;
   min-height: 100vh;
   padding: clamp(var(--space-4), 5vw, var(--space-6)) clamp(var(--space-4), 5vw, var(--space-6));
   display: flex;
   flex-direction: column;
+  background:
+    radial-gradient(900px 600px at 12% -10%, rgba(45, 91, 255, 0.07), transparent 60%),
+    radial-gradient(900px 600px at 92% 110%, rgba(45, 91, 255, 0.05), transparent 60%),
+    linear-gradient(180deg, var(--paper) 0%, #f4f1ea 100%);
+  isolation: isolate;
+  overflow: hidden;
+}
+/* Subtle conic-gradient orb behind the brand mark — adds focus without
+   shouting. Sits ABOVE the gradient background but BELOW the content
+   via stacking context. */
+.dsgn-play .play-auth::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(180px 180px at 50% calc(var(--brand-orb-y, 280px)), rgba(45, 91, 255, 0.10), transparent 60%);
+  pointer-events: none;
+  z-index: -1;
 }
 
 .dsgn-play .play-auth__container {
@@ -31,6 +52,31 @@
   flex: 1;
   display: flex;
   flex-direction: column;
+  position: relative;
+}
+
+/* ---------- Entrance choreography ----------------------------------------
+   Each major section fades up with a small stagger, on a long expo-out
+   curve. Total reveal ~480ms. Disabled under prefers-reduced-motion. */
+@keyframes auth-fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dsgn-play .play-auth__topbar,
+  .dsgn-play .play-auth__brand-mark,
+  .dsgn-play .play-auth__h1,
+  .dsgn-play .play-auth__subtitle,
+  .dsgn-play .play-auth__body,
+  .dsgn-play .play-auth__legal {
+    animation: auth-fade-up 520ms var(--ease-out-expo) backwards;
+  }
+  .dsgn-play .play-auth__topbar      { animation-delay:   0ms; }
+  .dsgn-play .play-auth__brand-mark  { animation-delay:  40ms; }
+  .dsgn-play .play-auth__h1          { animation-delay: 120ms; }
+  .dsgn-play .play-auth__subtitle    { animation-delay: 180ms; }
+  .dsgn-play .play-auth__body        { animation-delay: 240ms; }
+  .dsgn-play .play-auth__legal       { animation-delay: 340ms; }
 }
 
 /* --- Top bar: just the "← Home" link, top-left ---------------------------- */
@@ -70,20 +116,48 @@
   justify-content: center;
   margin-bottom: var(--space-3);
 }
+/* Brand mark gets proper depth — paper-on-paper would be flat. The
+   layered shadow stack: inner highlight, hairline outline, lift shadow,
+   blue glow. Reads as a real object, not a flat sticker. */
+.dsgn-play .play-auth__brand-mark img {
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 0 0 1px rgba(17, 17, 17, 0.04),
+    0 4px 10px rgba(45, 91, 255, 0.10),
+    0 10px 30px rgba(17, 17, 17, 0.10);
+  transition: transform var(--dur-mid) var(--ease-out),
+              box-shadow var(--dur-mid) var(--ease-out);
+}
+.dsgn-play .play-auth__brand-mark:hover img {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 0 0 1px rgba(17, 17, 17, 0.06),
+    0 6px 14px rgba(45, 91, 255, 0.16),
+    0 14px 38px rgba(17, 17, 17, 0.12);
+}
 
 .dsgn-play .play-auth__h1 {
   margin: 0 0 var(--space-2);
-  font-size: clamp(26px, 4vw, 32px);
-  line-height: 1.15;
+  font-size: clamp(28px, 4.5vw, 36px);
+  line-height: 1.1;
   font-weight: var(--fw-bold);
-  letter-spacing: var(--track-display);
+  letter-spacing: -0.026em;
   color: var(--ink);
 }
-.dsgn-play .play-auth__h1-accent { color: var(--blue); }
+/* Gradient accent on the brand word — small premium signal. */
+.dsgn-play .play-auth__h1-accent {
+  background: linear-gradient(135deg, var(--blue) 0%, #5a7eff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
 
 .dsgn-play .play-auth__subtitle {
   margin: 0;
-  font-size: var(--fs-body-md);
+  font-size: 15px;
   line-height: var(--lh-body);
   color: var(--muted);
 }
@@ -93,6 +167,37 @@
   display: flex;
   flex-direction: column;
   gap: 0;
+}
+
+/* Auth-scope refinement of .play-input: slightly softer border + softer
+   default shadow stack, smoother focus ring transition. Doesn't replace
+   forms.css globally — only on auth pages. */
+.dsgn-play .play-auth .play-input {
+  padding: 13px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-btn);
+  background: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 1px 1px rgba(17, 17, 17, 0.02);
+  transition: border-color var(--dur-mid) var(--ease-out),
+              box-shadow var(--dur-mid) var(--ease-out),
+              background var(--dur-mid) var(--ease-out);
+}
+.dsgn-play .play-auth .play-input:hover {
+  border-color: rgba(17, 17, 17, 0.24);
+  background: rgba(255, 255, 255, 0.85);
+}
+.dsgn-play .play-auth .play-input:focus,
+.dsgn-play .play-auth .play-input:focus-visible {
+  outline: none;
+  border-color: var(--blue);
+  background: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 0 0 4px rgba(45, 91, 255, 0.14);
 }
 
 /* --- Form rows ------------------------------------------------------------
@@ -122,65 +227,86 @@
 }
 
 /* --- Primary submit (the big "Sign in" button) ----------------------------
-   Full width, ink fill, blue glow on hover. */
+   Premium ink fill: vertical gradient + inset highlight + inset shadow
+   bottom + lift shadow. On hover: blue gradient + glow. Feels tactile. */
 .dsgn-play .play-auth__submit {
   width: 100%;
   justify-content: center;
   margin-top: var(--space-4);
-  padding: 13px 18px;
+  padding: 14px 20px;
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: var(--fw-medium);
   letter-spacing: var(--track-body);
   border-radius: var(--r-btn);
-  border: 1px solid var(--ink);
-  background: var(--ink);
+  border: 1px solid #000;
+  background: linear-gradient(180deg, #1f1f1f 0%, #0a0a0a 100%);
   color: var(--paper);
-  box-shadow: var(--shadow-inset-hi),
-              inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.4),
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    0 4px 12px rgba(17, 17, 17, 0.12);
   transition: background var(--dur-mid) var(--ease-out),
-              color var(--dur-mid) var(--ease-out),
+              border-color var(--dur-mid) var(--ease-out),
               transform var(--dur-mid) var(--ease-out),
               box-shadow var(--dur-mid) var(--ease-out),
               opacity var(--dur-fast) var(--ease-in-out);
 }
 .dsgn-play .play-auth__submit:hover:not(:disabled) {
-  background: var(--blue);
-  border-color: var(--blue);
+  background: linear-gradient(180deg, #3a68ff 0%, #1a3fcc 100%);
+  border-color: var(--blue-ink);
   transform: translateY(-1px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14),
-              0 6px 18px rgba(45, 91, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 4px 14px rgba(45, 91, 255, 0.32),
+    0 12px 36px rgba(45, 91, 255, 0.18);
 }
 .dsgn-play .play-auth__submit:active:not(:disabled) {
   transform: translateY(0);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 1px 3px rgba(0, 0, 0, 0.2),
+    0 1px 2px rgba(0, 0, 0, 0.08);
 }
 .dsgn-play .play-auth__submit:focus-visible {
   outline: none;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12),
-              var(--shadow-focus);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.4),
+    var(--shadow-focus);
 }
 .dsgn-play .play-auth__submit:disabled {
-  opacity: 0.7;
+  opacity: 0.55;
   cursor: not-allowed;
+  transform: none;
 }
 
-/* --- OAuth button (Google etc.) — outlined, full-width, with icon -------- */
+/* --- OAuth button (Google etc.) ------------------------------------------
+   Premium white card feel: subtle gradient white-to-near-white,
+   inset highlight, hairline outer, gentle lift shadow. On hover the
+   border darkens to ink and the shadow grows — feels like a real button. */
 .dsgn-play .play-auth__google {
   width: 100%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 13px 18px;
+  padding: 14px 20px;
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: var(--fw-medium);
   letter-spacing: var(--track-body);
   border-radius: var(--r-btn);
-  border: 1px solid var(--line-strong, var(--line));
-  background: var(--card, var(--paper));
+  border: 1px solid var(--line-2);
+  background: linear-gradient(180deg, #ffffff 0%, #fafaf8 100%);
   color: var(--ink);
   cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 1px 2px rgba(17, 17, 17, 0.04),
+    0 2px 8px rgba(17, 17, 17, 0.03);
   transition: background var(--dur-fast) var(--ease-in-out),
               border-color var(--dur-fast) var(--ease-in-out),
               transform var(--dur-mid) var(--ease-out),
@@ -188,19 +314,28 @@
               opacity var(--dur-fast) var(--ease-in-out);
 }
 .dsgn-play .play-auth__google:hover:not(:disabled) {
+  background: #ffffff;
   border-color: var(--ink);
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 2px 4px rgba(17, 17, 17, 0.04),
+    0 8px 24px rgba(17, 17, 17, 0.10);
 }
 .dsgn-play .play-auth__google:active:not(:disabled) {
   transform: translateY(0);
+  box-shadow:
+    inset 0 1px 3px rgba(17, 17, 17, 0.08),
+    0 1px 2px rgba(17, 17, 17, 0.04);
 }
 .dsgn-play .play-auth__google:focus-visible {
   outline: none;
-  box-shadow: var(--shadow-focus);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    var(--shadow-focus);
 }
 .dsgn-play .play-auth__google:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
