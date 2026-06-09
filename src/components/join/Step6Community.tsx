@@ -253,55 +253,13 @@ export function Step6Community(props: StepProps) {
           </p>
         )}
 
-        {/* Prominent final submit button — the primary commitment moment, larger than standard nav. */}
-        <button
-          type="button"
-          onClick={handleNext}
-          aria-label="Submit your application to Accqui"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 10,
-            fontFamily: "inherit",
-            fontSize: "17px",
-            fontWeight: 800,
-            letterSpacing: "-0.01em",
-            padding: "18px 40px",
-            minHeight: 60,
-            borderRadius: "999px",
-            cursor: "pointer",
-            border: "2px solid var(--ink)",
-            background: "var(--ink)",
-            color: "var(--paper)",
-            width: "100%",
-            transition: "background 0.18s, border-color 0.18s, transform 0.15s",
-          }}
-          onMouseEnter={(e) => {
-            const arrow = e.currentTarget.querySelector<HTMLSpanElement>("[data-arrow]");
-            if (arrow) arrow.style.transform = "translateX(4px)";
-            e.currentTarget.style.background = "var(--blue)";
-            e.currentTarget.style.borderColor = "var(--blue)";
-          }}
-          onMouseLeave={(e) => {
-            const arrow = e.currentTarget.querySelector<HTMLSpanElement>("[data-arrow]");
-            if (arrow) arrow.style.transform = "translateX(0)";
-            e.currentTarget.style.background = "var(--ink)";
-            e.currentTarget.style.borderColor = "var(--ink)";
-          }}
-        >
-          Submit application
-          <span
-            data-arrow
-            aria-hidden="true"
-            style={{
-              display: "inline-block",
-              transition: "transform 0.2s ease",
-            }}
-          >
-            →
-          </span>
-        </button>
+        {/* The wizard nav at the bottom of StepShell renders the actual
+            submit button (nextLabel="Submit application →") — same pattern
+            as every other step. Previously this step ALSO had a second
+            big inline submit button right here for "extra commitment
+            emphasis" — but it duplicated the action and confused users
+            ("why are there two submit buttons?"). Removed in favour of
+            the consistent bottom-nav single-button pattern. */}
       </div>
     </StepShell>
   );
