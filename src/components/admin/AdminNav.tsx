@@ -16,6 +16,7 @@ const LINKS = [
   { href: "/admin/community", label: "Community" },
   { href: "/admin/bugs", label: "Bug reports" },
   { href: "/admin/research", label: "Research" },
+  { href: "/admin/email-templates", label: "Email templates" },
   { href: "/admin/settings", label: "Settings" },
 ];
 

@@ -1,0 +1,351 @@
+// Individual email template preview — admin sees the rendered subject, HTML
+// body (in an iframe), and plain-text version of any template using sample
+// variables. Read-only for now.
+
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  EMAIL_TEMPLATES,
+  type EmailTemplateKey,
+  buildSampleVars,
+  getTemplate,
+} from "@/lib/email/templates";
+
+export const metadata: Metadata = {
+  title: "Template preview",
+  robots: { index: false, follow: false },
+};
+
+const VALID_KEYS: EmailTemplateKey[] = Object.keys(EMAIL_TEMPLATES) as EmailTemplateKey[];
+
+export default async function TemplatePreviewPage({
+  params,
+}: {
+  params: Promise<{ key: string }>;
+}) {
+  const { key } = await params;
+  if (!VALID_KEYS.includes(key as EmailTemplateKey)) {
+    notFound();
+  }
+  const template = getTemplate(key as EmailTemplateKey);
+  const sampleVars = buildSampleVars(template);
+  const rendered = template.render(sampleVars);
+
+  // Encode the HTML so we can use it as a data: URL for the iframe.
+  const dataUrl = `data:text/html;charset=utf-8,${encodeURIComponent(rendered.html)}`;
+
+  return (
+    <div style={{ padding: "32px 0", maxWidth: 1080 }}>
+      <Link
+        href="/admin/email-templates"
+        style={{
+          fontSize: 13,
+          color: "var(--brand-gold)",
+          textDecoration: "none",
+          fontWeight: 700,
+        }}
+      >
+        ← All templates
+      </Link>
+
+      <header style={{ marginTop: 16, marginBottom: 24 }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "baseline",
+            gap: 12,
+            flexWrap: "wrap",
+          }}
+        >
+          <h1
+            style={{
+              margin: 0,
+              fontSize: 28,
+              fontWeight: 800,
+              letterSpacing: "-0.02em",
+            }}
+          >
+            {template.name}
+          </h1>
+          <span
+            style={{
+              fontSize: 11,
+              fontWeight: 800,
+              letterSpacing: "0.16em",
+              textTransform: "uppercase",
+              padding: "3px 8px",
+              borderRadius: 999,
+              background:
+                template.criticality === "critical"
+                  ? "#fee"
+                  : "rgba(12,35,72,0.08)",
+              color:
+                template.criticality === "critical"
+                  ? "#b00020"
+                  : "var(--brand-gray-admin)",
+            }}
+          >
+            {template.criticality}
+          </span>
+          <code
+            style={{
+              fontSize: 12,
+              color: "var(--brand-gray-admin)",
+            }}
+          >
+            key: {template.key}
+          </code>
+        </div>
+        <p
+          style={{
+            margin: "8px 0 0",
+            color: "var(--brand-gray-admin)",
+            fontSize: 15,
+          }}
+        >
+          {template.description}
+        </p>
+        <p
+          style={{
+            margin: "4px 0 0",
+            color: "var(--brand-gray-admin)",
+            fontSize: 13,
+          }}
+        >
+          <strong>Triggered:</strong> {template.when}
+        </p>
+      </header>
+
+      {/* Subject */}
+      <section style={{ marginBottom: 24 }}>
+        <h2 style={sectionHeading}>Subject line</h2>
+        <div
+          style={{
+            padding: "12px 18px",
+            background: "white",
+            border: "1px solid var(--border)",
+            borderRadius: 12,
+            fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+            fontSize: 14,
+          }}
+        >
+          {rendered.subject}
+        </div>
+      </section>
+
+      {/* Variables */}
+      <section style={{ marginBottom: 24 }}>
+        <h2 style={sectionHeading}>Variables ({template.variables.length})</h2>
+        {template.variables.length === 0 ? (
+          <p style={{ color: "var(--brand-gray-admin)", fontSize: 14 }}>
+            This template uses no variables — it&apos;s the same for every recipient.
+          </p>
+        ) : (
+          <div
+            style={{
+              background: "white",
+              border: "1px solid var(--border)",
+              borderRadius: 12,
+              overflow: "hidden",
+            }}
+          >
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr style={{ background: "rgba(12,35,72,0.04)" }}>
+                  <th
+                    style={{
+                      textAlign: "left",
+                      padding: "10px 16px",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      letterSpacing: "0.08em",
+                      textTransform: "uppercase",
+                      color: "var(--brand-gray-admin)",
+                    }}
+                  >
+                    Name
+                  </th>
+                  <th
+                    style={{
+                      textAlign: "left",
+                      padding: "10px 16px",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      letterSpacing: "0.08em",
+                      textTransform: "uppercase",
+                      color: "var(--brand-gray-admin)",
+                    }}
+                  >
+                    Description
+                  </th>
+                  <th
+                    style={{
+                      textAlign: "left",
+                      padding: "10px 16px",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      letterSpacing: "0.08em",
+                      textTransform: "uppercase",
+                      color: "var(--brand-gray-admin)",
+                    }}
+                  >
+                    Sample value
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {template.variables.map((v) => (
+                  <tr
+                    key={v.name}
+                    style={{ borderTop: "1px solid var(--border)" }}
+                  >
+                    <td
+                      style={{
+                        padding: "10px 16px",
+                        fontFamily:
+                          "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+                        fontSize: 13,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {v.name}
+                    </td>
+                    <td
+                      style={{
+                        padding: "10px 16px",
+                        fontSize: 13,
+                        color: "var(--brand-gray-admin)",
+                      }}
+                    >
+                      {v.description}
+                    </td>
+                    <td
+                      style={{
+                        padding: "10px 16px",
+                        fontFamily:
+                          "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+                        fontSize: 12,
+                        color: "var(--brand-ink-admin)",
+                      }}
+                    >
+                      <SampleValueCell value={v.sample} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* HTML preview */}
+      <section style={{ marginBottom: 24 }}>
+        <h2 style={sectionHeading}>HTML preview (rendered with sample values)</h2>
+        <div
+          style={{
+            background: "white",
+            border: "1px solid var(--border)",
+            borderRadius: 12,
+            padding: 16,
+          }}
+        >
+          <iframe
+            src={dataUrl}
+            title={`Preview: ${template.name}`}
+            style={{
+              width: "100%",
+              minHeight: 640,
+              border: "none",
+              borderRadius: 8,
+              background: "white",
+            }}
+          />
+        </div>
+      </section>
+
+      {/* Plain-text preview */}
+      <section style={{ marginBottom: 24 }}>
+        <h2 style={sectionHeading}>Plain-text version (fallback for non-HTML mail clients)</h2>
+        <pre
+          style={{
+            margin: 0,
+            padding: 18,
+            background: "white",
+            border: "1px solid var(--border)",
+            borderRadius: 12,
+            fontFamily:
+              "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+            fontSize: 13,
+            lineHeight: 1.55,
+            whiteSpace: "pre-wrap",
+            color: "var(--brand-ink-admin)",
+            maxHeight: 480,
+            overflow: "auto",
+          }}
+        >
+          {rendered.text}
+        </pre>
+      </section>
+
+      {/* Edit placeholder */}
+      <section
+        style={{
+          padding: 22,
+          background: "rgba(255, 193, 7, 0.08)",
+          border: "1px solid rgba(255, 193, 7, 0.4)",
+          borderRadius: 16,
+        }}
+      >
+        <h2
+          style={{
+            margin: 0,
+            fontSize: 16,
+            fontWeight: 700,
+            color: "var(--brand-ink-admin)",
+          }}
+        >
+          Want to edit this template?
+        </h2>
+        <p
+          style={{
+            margin: "8px 0 0",
+            color: "var(--brand-gray-admin)",
+            fontSize: 14,
+            lineHeight: 1.6,
+          }}
+        >
+          The DB-backed override editor (override subject + body without
+          shipping code) is the next step. For now, the content lives in
+          <code style={{ fontSize: 12 }}>
+            src/lib/email/templates.ts
+          </code>
+          . Tell engineering what you&apos;d like changed and we&apos;ll deploy.
+        </p>
+      </section>
+    </div>
+  );
+}
+
+const sectionHeading: React.CSSProperties = {
+  margin: "0 0 10px",
+  fontSize: 13,
+  fontWeight: 700,
+  letterSpacing: "0.12em",
+  textTransform: "uppercase",
+  color: "var(--brand-gold)",
+};
+
+function SampleValueCell({ value }: { value: unknown }) {
+  if (Array.isArray(value)) {
+    return (
+      <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12 }}>
+        {value.map((v, i) => (
+          <li key={i}>{String(v).slice(0, 80)}</li>
+        ))}
+      </ul>
+    );
+  }
+  const s = String(value);
+  return <span>{s.length > 80 ? `${s.slice(0, 78)}…` : s}</span>;
+}
