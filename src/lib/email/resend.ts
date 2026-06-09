@@ -99,6 +99,21 @@ export interface FeedbackEmailSections {
   portalUrl: string;
 }
 
+/** Send an admin invite to someone. Critical (super-admin-initiated). */
+export async function sendAdminInvite(
+  to: string,
+  inviterName: string,
+  acceptUrl: string,
+  expiresInDays = 7,
+): Promise<void> {
+  await send(
+    "admin-invite",
+    to,
+    { inviterName, acceptUrl, expiresInDays },
+    { requireKey: true },
+  );
+}
+
 /** Send a 6-digit OTP code for /join/apply email verification. Critical. */
 export async function sendOtpCode(
   to: string,

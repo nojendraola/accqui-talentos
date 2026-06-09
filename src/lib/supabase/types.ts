@@ -351,6 +351,36 @@ export type Database = {
           },
         ]
       }
+      admin_invites: {
+        Row: {
+          id: string
+          email: string
+          role: string
+          invited_by: string | null
+          token_hash: string
+          expires_at: string
+          accepted_at: string | null
+          accepted_by: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          email: string
+          role?: string
+          invited_by?: string | null
+          token_hash: string
+          expires_at?: string
+          accepted_at?: string | null
+          accepted_by?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["admin_invites"]["Insert"]>
+        Relationships: []
+      }
       email_otp_codes: {
         Row: {
           email: string

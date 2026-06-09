@@ -60,7 +60,8 @@ export type EmailTemplateKey =
   | "magic-link"
   | "password-reset"
   | "candidate-feedback"
-  | "otp-code";
+  | "otp-code"
+  | "admin-invite";
 
 export interface TemplateVariable {
   name: string;
@@ -546,6 +547,84 @@ const otpCode: EmailTemplate = {
   },
 };
 
+const adminInvite: EmailTemplate = {
+  key: "admin-invite",
+  name: "Admin invitation",
+  description:
+    "Sent when a super-admin invites someone to become an admin. The link expires in 7 days and is one-time-use.",
+  when: "Triggered from /admin/team or /admin/settings when a super-admin clicks 'Invite admin'.",
+  criticality: "critical",
+  variables: [
+    {
+      name: "inviterName",
+      description: "Display name of the super-admin who sent the invite.",
+      sample: "Ola",
+    },
+    {
+      name: "acceptUrl",
+      description: "Absolute URL to the accept-invite page, includes the one-time token.",
+      sample: "https://accqui.com/accept-invite/k4f3p9-very-long-random-token",
+    },
+    {
+      name: "expiresInDays",
+      description: "Days until the invite expires (default 7).",
+      sample: 7,
+    },
+  ],
+  render: (vars) => {
+    const inviterName = String(vars.inviterName ?? "the Accqui team");
+    const acceptUrl = String(vars.acceptUrl ?? "");
+    const expiresInDays = String(vars.expiresInDays ?? "7");
+    const subject = "You're invited to be an admin at Accqui";
+    const text = [
+      "Hi,",
+      "",
+      `${inviterName} has invited you to be an admin at Accqui.`,
+      "",
+      "Admins can review applications, run interviews, and help shape who joins the team. It's a real responsibility — and it's one we're glad to share with you.",
+      "",
+      "Click here to accept the invite and set up your account:",
+      acceptUrl,
+      "",
+      `The invite expires in ${expiresInDays} days. If you didn't expect this, you can safely ignore it.`,
+      "",
+      "— Accqui",
+    ].join("\n");
+    const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · admin invitation", PLAY_BLUE)}
+      <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        You&rsquo;ve been invited to be an admin.
+      </h1>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Hi,
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        <strong>${escapeHtml(inviterName)}</strong> has invited you to be an admin at Accqui.
+      </p>
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Admins can review applications, run interviews, and help shape who joins the team. It&rsquo;s a real responsibility &mdash; and one we&rsquo;re glad to share with you.
+      </p>
+      <p style="margin:0 0 28px;">
+        <a href="${acceptUrl}" style="display:inline-block;background:${PLAY_INK};color:${PLAY_PAPER};text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
+          Accept the invite &rarr;
+        </a>
+      </p>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        Or paste this link into your browser:<br>
+        <a href="${acceptUrl}" style="color:${PLAY_BLUE};word-break:break-all;text-decoration:underline;">${acceptUrl}</a>
+      </p>
+      <hr style="border:none;height:1px;background:rgba(17,17,17,0.12);margin:28px 0;">
+      <p style="margin:0;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">
+        The invite expires in ${expiresInDays} days. If you didn&rsquo;t expect this, you can safely ignore it.
+      </p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
 // ─── Registry ─────────────────────────────────────────────────────────────
 
 export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
@@ -555,6 +634,7 @@ export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
   "password-reset": passwordReset,
   "candidate-feedback": candidateFeedback,
   "otp-code": otpCode,
+  "admin-invite": adminInvite,
 };
 
 export function getTemplate(key: EmailTemplateKey): EmailTemplate {
