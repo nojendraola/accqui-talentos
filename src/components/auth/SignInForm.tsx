@@ -1,23 +1,27 @@
 "use client";
 
-// Combined sign-in form: password OR magic link.
-// Defaults to magic-link (frictionless, what most applicants use). Click
-// "Use a password instead" to reveal the password field. Both paths call
-// server actions — passwords never leave the server boundary.
+// Sign-in form: password OR Google OAuth.
+//
+// Magic-link sign-in was removed because the implicit-flow callback chain
+// (Supabase /verify → /auth/callback#hash → HashSessionHandler) was
+// fragile in production and confused users. Password + OAuth are simpler,
+// well-understood, and don't depend on the broken hash flow.
+//
+// Both paths set Supabase cookies server-side and redirect to ?next=…
+// (defaulting to /portal).
 
 import { useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
-  sendMagicLinkAction,
   signInWithPasswordAction,
+  signInWithGoogleAction,
 } from "@/app/auth/actions";
 
-type Mode = "magic" | "password";
 type Status =
   | { kind: "idle" }
-  | { kind: "sending" }
-  | { kind: "magic_sent"; email: string }
+  | { kind: "submitting" }
+  | { kind: "google_redirecting" }
   | { kind: "error"; message: string };
 
 export function SignInForm() {
@@ -25,170 +29,152 @@ export function SignInForm() {
   const params = useSearchParams();
   const next = params.get("next") || "/portal";
 
-  const [mode, setMode] = useState<Mode>("magic");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [, startTransition] = useTransition();
-  // Hoisted above the magic_sent branch so the Resend button can disable
-  // itself while a resend is in flight.
-  const sending = status.kind === "sending";
 
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+  const submitting = status.kind === "submitting";
+  const redirecting = status.kind === "google_redirecting";
+  const busy = submitting || redirecting;
+
+  function onPasswordSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (status.kind === "sending") return;
+    if (busy) return;
 
-    setStatus({ kind: "sending" });
+    setStatus({ kind: "submitting" });
 
     startTransition(async () => {
       const cleanEmail = email.trim();
-      if (mode === "magic") {
-        const r = await sendMagicLinkAction(cleanEmail, next);
-        if (!r.ok) {
-          setStatus({ kind: "error", message: r.message });
-          return;
-        }
-        setStatus({ kind: "magic_sent", email: cleanEmail });
-      } else {
-        const r = await signInWithPasswordAction(cleanEmail, password, next);
-        if (!r.ok) {
-          setStatus({ kind: "error", message: r.message });
-          return;
-        }
-        // router.refresh() so server components re-render with the session,
-        // then router.push to the next page.
-        router.refresh();
-        router.push(r.redirectTo ?? "/portal");
+      const r = await signInWithPasswordAction(cleanEmail, password, next);
+      if (!r.ok) {
+        setStatus({ kind: "error", message: r.message });
+        return;
+      }
+      // router.refresh() so server components re-render with the session,
+      // then router.push to the next page.
+      router.refresh();
+      router.push(r.redirectTo ?? "/portal");
+    });
+  }
+
+  function onGoogleClick() {
+    if (busy) return;
+    setStatus({ kind: "google_redirecting" });
+    // signInWithGoogleAction will redirect() server-side to Supabase's
+    // OAuth start URL — the browser does a full navigation. This async
+    // call doesn't return when successful (server-side redirect throws).
+    startTransition(async () => {
+      try {
+        await signInWithGoogleAction(next);
+      } catch (err) {
+        // Real redirect() throws NEXT_REDIRECT which is fine.
+        if (err instanceof Error && err.message.includes("NEXT_REDIRECT")) return;
+        setStatus({
+          kind: "error",
+          message: "Couldn't start Google sign-in. Please try again.",
+        });
       }
     });
   }
 
-  if (status.kind === "magic_sent") {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className="play-auth__success"
-      >
-        <div className="play-auth__success-title">Check your inbox.</div>
-        <p className="play-auth__success-body">
-          We&apos;ve sent a sign-in link to <strong>{status.email}</strong>. Open
-          it on this device and you&apos;ll come straight back signed in.
-        </p>
-        <p className="play-auth__success-body" style={{ fontSize: "var(--fs-body-sm)", color: "var(--muted)" }}>
-          The link is good for one use and expires in an hour.
-        </p>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-3)", alignItems: "center", marginTop: "var(--space-1)" }}>
-          {/* Resend: re-trigger the magic-link action with the same email.
-              Goes back to "sending" while in flight, then back to "magic_sent"
-              once Resend has fired the new email. */}
-          <button
-            type="button"
-            disabled={sending}
-            onClick={() => {
-              setStatus({ kind: "sending" });
-              startTransition(async () => {
-                const r = await sendMagicLinkAction(status.email, next);
-                if (!r.ok) {
-                  setStatus({ kind: "error", message: r.message });
-                  return;
-                }
-                setStatus({ kind: "magic_sent", email: status.email });
-              });
-            }}
-            className="play-auth__textlink"
-          >
-            {sending ? "Resending…" : "Resend the link"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setStatus({ kind: "idle" })}
-            className="play-auth__textlink"
-            style={{ color: "var(--muted)" }}
-          >
-            Use a different email
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <form onSubmit={onSubmit} noValidate>
-      <label htmlFor="auth-email" className="play-auth__label">
-        Email
-      </label>
-      <input
-        id="auth-email"
-        type="email"
-        name="email"
-        required
-        autoFocus
-        autoComplete="email"
-        placeholder="you@example.com"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        aria-invalid={status.kind === "error"}
-        className="play-input"
-      />
-
-      {mode === "password" && (
-        <>
-          <div className="play-auth__row" style={{ marginTop: "var(--space-3)" }}>
-            <label htmlFor="auth-password" className="play-auth__label">
-              Password
-            </label>
-            <Link
-              href={`/auth/forgot${email ? `?email=${encodeURIComponent(email)}` : ""}`}
-              className="play-auth__textlink play-auth__textlink--inline"
-            >
-              Forgot?
-            </Link>
-          </div>
-          <input
-            id="auth-password"
-            type="password"
-            name="password"
-            required
-            autoComplete="current-password"
-            placeholder="Your password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            aria-invalid={status.kind === "error"}
-            className="play-input"
-          />
-        </>
-      )}
-
-      <button
-        type="submit"
-        disabled={sending}
-        className="play-btn play-btn-primary play-auth__submit"
-      >
-        {sending
-          ? mode === "magic" ? "Sending link…" : "Signing in…"
-          : mode === "magic" ? "Send me a magic link" : "Sign in"}
-      </button>
-
-      {status.kind === "error" && (
-        <p role="alert" className="play-auth__error">
-          {status.message}
-        </p>
-      )}
-
-      <div className="play-auth__divider"><span>or</span></div>
-
+    <>
+      {/* Google OAuth — most-used path. Big and obvious. */}
       <button
         type="button"
-        onClick={() => {
-          setMode(mode === "magic" ? "password" : "magic");
-          setStatus({ kind: "idle" });
+        onClick={onGoogleClick}
+        disabled={busy}
+        className="play-btn play-btn-ghost play-auth__google"
+        style={{
+          width: "100%",
+          marginBottom: "var(--space-4)",
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 10,
         }}
-        className="play-auth__textlink"
       >
-        {mode === "magic" ? "Use a password instead" : "Use a magic link instead"}
-        <span className="play-auth__textlink__arrow" aria-hidden="true">→</span>
+        {/* Google G icon — inline SVG, no external dependency */}
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+          <path
+            d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.49h4.85a4.15 4.15 0 0 1-1.8 2.71v2.26h2.92c1.71-1.58 2.7-3.9 2.7-6.62z"
+            fill="#4285F4"
+          />
+          <path
+            d="M9 18c2.43 0 4.47-.81 5.96-2.18l-2.92-2.26c-.81.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"
+            fill="#34A853"
+          />
+          <path
+            d="M3.97 10.71A5.4 5.4 0 0 1 3.68 9c0-.6.1-1.18.29-1.71V4.96H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.04l3.01-2.33z"
+            fill="#FBBC05"
+          />
+          <path
+            d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 9 0 9 9 0 0 0 .96 4.96l3.01 2.33C4.68 5.18 6.66 3.58 9 3.58z"
+            fill="#EA4335"
+          />
+        </svg>
+        {redirecting ? "Redirecting to Google…" : "Continue with Google"}
       </button>
-    </form>
+
+      <div className="play-auth__divider"><span>or sign in with email</span></div>
+
+      <form onSubmit={onPasswordSubmit} noValidate>
+        <label htmlFor="auth-email" className="play-auth__label">
+          Email
+        </label>
+        <input
+          id="auth-email"
+          type="email"
+          name="email"
+          required
+          autoFocus
+          autoComplete="email"
+          placeholder="you@example.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          aria-invalid={status.kind === "error"}
+          className="play-input"
+        />
+
+        <div className="play-auth__row" style={{ marginTop: "var(--space-3)" }}>
+          <label htmlFor="auth-password" className="play-auth__label">
+            Password
+          </label>
+          <Link
+            href={`/auth/forgot${email ? `?email=${encodeURIComponent(email)}` : ""}`}
+            className="play-auth__textlink play-auth__textlink--inline"
+          >
+            Forgot?
+          </Link>
+        </div>
+        <input
+          id="auth-password"
+          type="password"
+          name="password"
+          required
+          autoComplete="current-password"
+          placeholder="Your password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          aria-invalid={status.kind === "error"}
+          className="play-input"
+        />
+
+        <button
+          type="submit"
+          disabled={busy}
+          className="play-btn play-btn-primary play-auth__submit"
+        >
+          {submitting ? "Signing in…" : "Sign in"}
+        </button>
+
+        {status.kind === "error" && (
+          <p role="alert" className="play-auth__error">
+            {status.message}
+          </p>
+        )}
+      </form>
+    </>
   );
 }

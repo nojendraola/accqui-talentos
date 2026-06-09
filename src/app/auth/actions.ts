@@ -58,7 +58,47 @@ function getOrigin(): string {
   );
 }
 
+// ─── GOOGLE OAUTH ───────────────────────────────────────────────────────────
+// Start the Google OAuth flow via Supabase. Supabase generates a one-time
+// code (PKCE flow) that Google will return to /auth/callback?code=…&next=…
+// after the user consents. The existing /auth/callback/verify route handler
+// then exchanges the code for a session.
+//
+// This action calls supabase.auth.signInWithOAuth which returns a `url` to
+// redirect the browser to (Supabase's authorize endpoint, which itself
+// redirects to Google). We do that redirect via Next's redirect() so the
+// browser sees a single navigation event.
+//
+// IMPORTANT: For this to work, the Supabase project must have:
+//   1. Google provider enabled in Authentication → Providers
+//   2. Google Cloud OAuth Client ID + Secret configured in Supabase
+//   3. Redirect URL allowlist includes ${SITE_URL}/auth/callback
+//   4. Google Cloud Authorized redirect URI:
+//      https://<project>.supabase.co/auth/v1/callback
+
+export async function signInWithGoogleAction(rawNext?: string): Promise<void> {
+  const next = safeNext(rawNext);
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: `${getOrigin()}/auth/callback?next=${encodeURIComponent(next)}`,
+    },
+  });
+  if (error || !data?.url) {
+    console.error("[auth] google oauth init failed:", error?.message);
+    // The form catches this — see SignInForm.onGoogleClick. No throw here
+    // because we want a clean catch on the client side.
+    return;
+  }
+  // Throws NEXT_REDIRECT internally — the SignInForm catches and ignores.
+  redirect(data.url);
+}
+
 // ─── MAGIC LINK ─────────────────────────────────────────────────────────────
+// (Magic-link UI was removed from SignInForm. This action is retained for
+// other flows that mint Supabase action links — signup confirmation, password
+// reset emails — and for any future re-introduction.)
 // Mints a magic link via the service-role admin API + sends via Resend.
 // Routes around Supabase's default SMTP (rate-limited, spam-flagged).
 

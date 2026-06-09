@@ -41,14 +41,17 @@ test.describe("Sign-in entry from homepage", () => {
     await page.goto("/auth/signin");
 
     const emailInput = page.getByLabel("Email");
-    // Submitting in magic-link mode (the default) — submit handler in
-    // SignInForm.tsx calls the server action which validates the email
-    // server-side. The <form> has `noValidate` so HTML5 type="email"
-    // doesn't block submission, letting our server validation run.
+    // Sign-in form is password-only now (magic-link UI removed). Server
+    // action validates email + password server-side. The <form> has
+    // `noValidate` so HTML5 type="email" doesn't block submission, letting
+    // our server validation run.
     await emailInput.fill("not-a-valid-email");
+    // Fill password too so we get past length validation and hit the
+    // email validation path.
+    await page.getByLabel("Password").fill("any-valid-password-1234");
 
-    // The primary CTA is "Send me a magic link" when mode=magic.
-    await page.getByRole("button", { name: /send me a magic link/i }).click();
+    // The primary CTA is now just "Sign in".
+    await page.getByRole("button", { name: /^Sign in$/ }).click();
 
     // SignInForm sets aria-invalid on the input AND renders a role="alert"
     // when status.kind === "error". Either signal proves the validation
