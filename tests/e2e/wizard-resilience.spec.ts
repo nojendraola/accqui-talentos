@@ -10,8 +10,12 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("Wizard resilience", () => {
+  // NOTE: /join/apply now defaults to the new one-question-per-screen flow.
+  // The legacy 6-step wizard (with the brand-row Sign-in link) is still
+  // reachable at ?legacy=1 until it's fully retired, so these regression
+  // tests target it there.
   test("brand-row 'Sign in' link returns to /join/apply, not /portal", async ({ page }) => {
-    await page.goto("/join/apply");
+    await page.goto("/join/apply?legacy=1");
 
     // The wizard's brand-row sits above the StepProgress bar and contains
     // a small "Sign in" link with className .play-stepshell__brand-signin.
@@ -21,7 +25,7 @@ test.describe("Wizard resilience", () => {
   });
 
   test("brand-row Sign in is NOT pointing at next=/portal (regression check)", async ({ page }) => {
-    await page.goto("/join/apply");
+    await page.goto("/join/apply?legacy=1");
     const href = await page
       .locator(".play-stepshell__brand-signin")
       .getAttribute("href");

@@ -1,21 +1,21 @@
 // Server-rendered entry point for the multi-step application.
-// Default step is 1 (Basic info). Subsequent steps are reached via
-// step query param or push state — handled by the client wizard.
+//
+// Two flows during the rebuild:
+//   - default: the new one-question-per-screen ApplicationFlow (FlowEngine)
+//   - ?legacy=1: the old 6-step ApplicationWizard (kept until fully retired)
+//
+// ApplyEntry (client) reads the flag from the URL and renders the right one.
 import type { Metadata } from "next";
-import { ApplicationWizard } from "@/components/join/ApplicationWizard";
+import { ApplyEntry } from "@/components/join/ApplyEntry";
 import { buildMetadata } from "@/lib/seo";
 
-// Phase 6 audit fix: title was "Apply to join — Accqui" which produced
-// "Apply to join — Accqui · Accqui TalentOS" when combined with the
-// root template (Accqui appeared twice). The template adds the brand
-// suffix; the page title only needs the page-specific bit.
 export const metadata: Metadata = buildMetadata({
   title: "Apply to join",
   description:
-    "A six-step application — about you, what you've built, your renting story, and the community. Five minutes per step. No CV-speak.",
+    "Tell us about you, what you've built, and your renting story — one question at a time. No CV-speak.",
   path: "/join/apply",
 });
 
 export default function ApplyPage() {
-  return <ApplicationWizard />;
+  return <ApplyEntry />;
 }

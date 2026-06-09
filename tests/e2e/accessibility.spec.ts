@@ -86,8 +86,9 @@ test.describe("Accessibility — public routes (critical + serious only)", () =>
   test("/join/apply has no critical/serious a11y violations", async ({ page }) => {
     await page.goto("/join/apply");
     await page.waitForLoadState("networkidle");
-    // The wizard hydrates client-side; give it a beat to render Step 1.
-    await page.waitForSelector(".play-stepshell__brand-row", { timeout: 10_000 });
+    // The flow hydrates client-side; wait for the first screen heading.
+    // (New one-question-per-screen flow — was .play-stepshell__brand-row.)
+    await page.waitForSelector(".play-flow__heading", { timeout: 10_000 });
     await runAxe(page);
   });
 });

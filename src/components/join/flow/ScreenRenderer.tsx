@@ -1,0 +1,558 @@
+"use client";
+
+// Renders the input area for a single flow screen, switching on screen.kind.
+// Reuses the existing primitives (VoiceAnswerInput, RoleSelector, UploadField,
+// MediaCapture, locations data, OTP callbacks) — this is presentation glue,
+// not new logic.
+//
+// Two write targets:
+//   - BASICS fields (legacyStep 1) write to the engine's `basics` object,
+//     which is saved via saveDraft. Kinds: name, text(university), textarea
+//     (availability), roles, location, links, email-otp.
+//   - CANDIDATE fields write via setAnswer → candidate_answers. Everything else.
+
+import { useState } from "react";
+import { VoiceAnswerInput } from "@/components/join/VoiceAnswerInput";
+import { RoleSelector } from "@/components/join/RoleSelector";
+import { UploadField } from "@/components/join/UploadField";
+import { MediaCapture } from "@/components/join/MediaCapture";
+import { readArray, writeArray } from "@/components/join/types";
+import {
+  COUNTRIES,
+  UK_CITIES,
+  INDIAN_STATES,
+  INDIAN_CITIES_BY_STATE,
+} from "@/lib/locations";
+import { normalizeUrl, type Platform } from "@/lib/url-normalize";
+import type { OtpResult } from "@/app/join/apply/otp-actions";
+import { OptionCard } from "./OptionCard";
+import type { ScreenConfig } from "./screens";
+
+export interface BasicsState {
+  full_name: string;
+  email: string;
+  country: string;
+  state: string;
+  city: string;
+  university: string;
+  role_interests: string[];
+  role_other: string;
+  linkedin_url: string;
+  portfolio_url: string;
+  github_url: string;
+  twitter_url: string;
+  availability: string;
+}
+
+export interface ScreenRendererProps {
+  screen: ScreenConfig;
+  // Candidate answers
+  answers: Record<string, string>;
+  setAnswer: (key: string, value: string, step?: number) => void;
+  // Basics
+  basics: BasicsState;
+  setBasic: (patch: Partial<BasicsState>) => void;
+  applicantId: string | null;
+  // Auto-advance (yes/no + single)
+  onAutoAdvance: () => void;
+  // OTP
+  emailVerified: boolean;
+  onRequestOtp: (email: string) => Promise<OtpResult>;
+  onVerifyOtp: (email: string, code: string) => Promise<OtpResult>;
+  onVerifiedChange: (verified: boolean) => void;
+}
+
+export function ScreenRenderer(props: ScreenRendererProps) {
+  const { screen } = props;
+  switch (screen.kind) {
+    case "name":
+      return <NameInput {...props} />;
+    case "text":
+      return <TextInput {...props} />;
+    case "textarea":
+    case "voice":
+      return <TextareaInput {...props} />;
+    case "yesno":
+    case "single":
+      return <SelectInput {...props} multi={false} />;
+    case "multi":
+      return <SelectInput {...props} multi />;
+    case "roles":
+      return <RolesInput {...props} />;
+    case "location":
+      return <LocationInput {...props} />;
+    case "links":
+      return <LinksInput {...props} />;
+    case "email-otp":
+      return <EmailOtpInput {...props} />;
+    case "file":
+      return <FileInput {...props} />;
+    case "video":
+      return <VideoInput {...props} />;
+    case "consents":
+      return <ConsentsInput {...props} />;
+    case "gdpr":
+      return <GdprInput {...props} />;
+    default:
+      return null;
+  }
+}
+
+// ── Basics: name + university (plain text → basics) ────────────────────────
+function NameInput({ basics, setBasic }: ScreenRendererProps) {
+  return (
+    <input
+      type="text"
+      className="play-input"
+      value={basics.full_name}
+      autoFocus
+      autoComplete="name"
+      placeholder="Your full name"
+      onChange={(e) => setBasic({ full_name: e.target.value })}
+    />
+  );
+}
+
+function TextInput(props: ScreenRendererProps) {
+  const { screen, answers, setAnswer, basics, setBasic } = props;
+  const isBasic = screen.legacyStep === 1 && screen.questionKey === "university";
+  const value = isBasic
+    ? basics.university
+    : answers[screen.questionKey ?? ""] ?? "";
+  return (
+    <input
+      type="text"
+      className="play-input"
+      value={value}
+      autoFocus
+      placeholder={screen.placeholder}
+      onChange={(e) => {
+        const v = e.target.value;
+        if (isBasic) setBasic({ university: v });
+        else if (screen.questionKey)
+          setAnswer(screen.questionKey, v, screen.legacyStep);
+      }}
+    />
+  );
+}
+
+// ── Textarea / voice (→ candidate answers, except availability → basics) ───
+function TextareaInput(props: ScreenRendererProps) {
+  const { screen, answers, setAnswer, basics, setBasic, applicantId } = props;
+  const isAvailability =
+    screen.legacyStep === 1 && screen.questionKey === "availability";
+  const key = screen.questionKey ?? "";
+  const value = isAvailability ? basics.availability : answers[key] ?? "";
+
+  const onChange = (v: string) => {
+    if (isAvailability) setBasic({ availability: v });
+    else setAnswer(key, v, screen.legacyStep);
+  };
+
+  // availability never uses voice; candidate textareas use voice when flagged.
+  if (screen.voice && !isAvailability) {
+    return (
+      <VoiceAnswerInput
+        value={value}
+        onChange={onChange}
+        placeholder={screen.placeholder}
+        rows={6}
+        applicantId={applicantId ?? undefined}
+        questionKey={key}
+        step={screen.legacyStep}
+      />
+    );
+  }
+  return (
+    <textarea
+      className="play-textarea"
+      value={value}
+      rows={isAvailability ? 3 : 6}
+      autoFocus
+      placeholder={screen.placeholder}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  );
+}
+
+// ── Yes/No + single-select (→ candidate answers, auto-advance) ─────────────
+function SelectInput(props: ScreenRendererProps & { multi: boolean }) {
+  const { screen, answers, setAnswer, multi, onAutoAdvance } = props;
+  const key = screen.questionKey ?? "";
+  const options = screen.options ?? [];
+
+  if (multi) {
+    const selected = new Set(readArray(answers[key]));
+    const toggle = (id: string) => {
+      const next = new Set(selected);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      setAnswer(key, writeArray([...next]), screen.legacyStep);
+    };
+    return (
+      <div className="play-flow__options" role="group">
+        {options.map((o) => (
+          <OptionCard
+            key={o.id}
+            option={o}
+            multi
+            selected={selected.has(o.id)}
+            onSelect={() => toggle(o.id)}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  // single / yesno — radio semantics, auto-advance
+  const current = answers[key] ?? "";
+  const yesno = screen.kind === "yesno";
+  return (
+    <div
+      className={yesno ? "play-flow__options" : "play-flow__options play-flow__options--grid"}
+      role="radiogroup"
+    >
+      {options.map((o) => (
+        <OptionCard
+          key={o.id}
+          option={o}
+          selected={current === o.id}
+          onSelect={() => {
+            setAnswer(key, o.id, screen.legacyStep);
+            if (screen.autoAdvance) onAutoAdvance();
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+// ── Roles (→ basics) ───────────────────────────────────────────────────────
+function RolesInput({ basics, setBasic }: ScreenRendererProps) {
+  return (
+    <RoleSelector
+      value={basics.role_interests}
+      onChange={(next) => setBasic({ role_interests: next })}
+      otherValue={basics.role_other}
+      onOtherChange={(next) => setBasic({ role_other: next })}
+    />
+  );
+}
+
+// ── Location: country → state(IN) → city (→ basics) ────────────────────────
+function LocationInput({ basics, setBasic }: ScreenRendererProps) {
+  const isIndia = basics.country === "India";
+  const isUK = basics.country === "United Kingdom";
+  return (
+    <div style={{ display: "grid", gap: 16 }}>
+      <label className="play-field">
+        <span className="play-field__label">Country</span>
+        <select
+          className="play-input"
+          value={basics.country}
+          autoFocus
+          autoComplete="country-name"
+          onChange={(e) =>
+            setBasic({ country: e.target.value, state: "", city: "" })
+          }
+        >
+          <option value="">Select a country…</option>
+          {COUNTRIES.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {isIndia && (
+        <label className="play-field">
+          <span className="play-field__label">State / Union territory</span>
+          <select
+            className="play-input"
+            value={basics.state}
+            onChange={(e) => setBasic({ state: e.target.value, city: "" })}
+          >
+            <option value="">Select a state…</option>
+            {INDIAN_STATES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      <label className="play-field">
+        <span className="play-field__label">City</span>
+        <input
+          type="text"
+          className="play-input"
+          value={basics.city}
+          autoComplete="address-level2"
+          list={
+            isUK
+              ? "flow-city-uk"
+              : isIndia && basics.state
+                ? "flow-city-in"
+                : undefined
+          }
+          placeholder={
+            isUK
+              ? "Leeds, London, Manchester…"
+              : isIndia && basics.state
+                ? "Mumbai, Bengaluru, Lucknow…"
+                : "Your city"
+          }
+          onChange={(e) => setBasic({ city: e.target.value })}
+        />
+        {isUK && (
+          <datalist id="flow-city-uk">
+            {UK_CITIES.map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+        )}
+        {isIndia && basics.state && (
+          <datalist id="flow-city-in">
+            {(INDIAN_CITIES_BY_STATE[basics.state] ?? []).map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+        )}
+      </label>
+    </div>
+  );
+}
+
+// ── Links: 4 URL inputs (→ basics, with normalize-on-blur) ─────────────────
+function LinksInput({ basics, setBasic }: ScreenRendererProps) {
+  const fields: { key: keyof BasicsState; label: string; platform: Platform; ph: string }[] = [
+    { key: "linkedin_url", label: "LinkedIn", platform: "linkedin", ph: "linkedin.com/in/you  or  @yourhandle" },
+    { key: "portfolio_url", label: "Portfolio / personal site", platform: "portfolio", ph: "yoursite.com" },
+    { key: "github_url", label: "GitHub", platform: "github", ph: "github.com/you  or  @yourhandle" },
+    { key: "twitter_url", label: "X / Twitter", platform: "x", ph: "x.com/you  or  @yourhandle" },
+  ];
+  return (
+    <div style={{ display: "grid", gap: 14 }}>
+      {fields.map((f, i) => (
+        <label className="play-field" key={f.key}>
+          <span className="play-field__label">{f.label}</span>
+          <input
+            type="text"
+            className="play-input"
+            autoFocus={i === 0}
+            value={basics[f.key] as string}
+            placeholder={f.ph}
+            onChange={(e) => setBasic({ [f.key]: e.target.value } as Partial<BasicsState>)}
+            onBlur={(e) => {
+              const raw = e.target.value.trim();
+              if (!raw) return;
+              const r = normalizeUrl(raw, f.platform);
+              if (r.url) setBasic({ [f.key]: r.url } as Partial<BasicsState>);
+            }}
+          />
+        </label>
+      ))}
+    </div>
+  );
+}
+
+// ── Email + OTP gate (→ basics.email + verification) ───────────────────────
+function EmailOtpInput(props: ScreenRendererProps) {
+  const { basics, setBasic, emailVerified, onRequestOtp, onVerifyOtp, onVerifiedChange } = props;
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpError, setOtpError] = useState("");
+  const [status, setStatus] = useState<"idle" | "sending" | "verifying">("idle");
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [now, setNow] = useState(() => 0);
+
+  // Tick cooldown
+  useTick(cooldownUntil > 0, () => setNow(Date.now()));
+  const cooldownLeft = Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
+  const emailValid = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(basics.email);
+  const canSend = emailValid && status === "idle" && cooldownLeft === 0 && !emailVerified;
+
+  function send() {
+    if (!canSend) return;
+    setStatus("sending");
+    setOtpError("");
+    (async () => {
+      const r = await onRequestOtp(basics.email.trim().toLowerCase());
+      setStatus("idle");
+      if (!r.ok) { setOtpError(r.message); return; }
+      setOtpSent(true);
+      setCooldownUntil(Date.now() + 60_000);
+      setNow(Date.now());
+    })();
+  }
+  function verify() {
+    if (status !== "idle" || !/^\d{6}$/.test(otpCode)) return;
+    setStatus("verifying");
+    setOtpError("");
+    (async () => {
+      const r = await onVerifyOtp(basics.email.trim().toLowerCase(), otpCode);
+      setStatus("idle");
+      if (r.verified) { onVerifiedChange(true); setOtpSent(false); setOtpCode(""); }
+      else setOtpError(r.message);
+    })();
+  }
+
+  return (
+    <div>
+      <div className="play-otp-wrap">
+        <input
+          type="email"
+          className={`play-input${emailVerified ? " play-input--verified" : ""}`}
+          value={basics.email}
+          autoFocus
+          autoComplete="email"
+          readOnly={emailVerified}
+          placeholder="you@example.com"
+          onChange={(e) => {
+            setBasic({ email: e.target.value });
+            if (emailVerified) onVerifiedChange(false);
+            setOtpSent(false);
+            setOtpCode("");
+            setOtpError("");
+          }}
+        />
+        {emailVerified ? (
+          <span className="play-otp-badge" aria-label="Email verified">
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3.5 8.5l3 3 6-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            </svg>
+            Verified
+          </span>
+        ) : (
+          <button type="button" className="play-otp-cta" onClick={send} disabled={!canSend}>
+            {status === "sending" ? "Sending…" : cooldownLeft > 0 ? `Wait ${cooldownLeft}s` : otpSent ? "Resend code" : "Send code"}
+          </button>
+        )}
+      </div>
+
+      {otpSent && !emailVerified && (
+        <div className="play-otp-panel" role="group" aria-label="Verify email">
+          <label htmlFor="flow-otp-code" className="play-otp-panel__label">
+            Enter the 6-digit code we sent to <strong>{basics.email}</strong>
+          </label>
+          <div className="play-otp-panel__row">
+            <input
+              id="flow-otp-code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={otpCode}
+              autoFocus
+              placeholder="••••••"
+              className="play-input play-otp-input"
+              onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            />
+            <button type="button" className="play-otp-verify" onClick={verify} disabled={otpCode.length !== 6 || status !== "idle"}>
+              {status === "verifying" ? "Verifying…" : "Verify"}
+            </button>
+          </div>
+          {otpError && <p className="play-field__error" role="alert">{otpError}</p>}
+          <div className="play-otp-panel__hint">
+            {cooldownLeft > 0 ? <span>Resend in {cooldownLeft}s</span> : <button type="button" className="play-otp-resend" onClick={send} disabled={!canSend}>Resend the code</button>}
+            <span aria-hidden="true"> · </span>
+            <span>Code expires in 10 minutes.</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── File upload ────────────────────────────────────────────────────────────
+function FileInput({ screen, applicantId }: ScreenRendererProps) {
+  if (!applicantId) {
+    return (
+      <p className="play-flow__helper">
+        Add your name + verified email first — then you can attach files.
+      </p>
+    );
+  }
+  return (
+    <UploadField
+      applicantId={applicantId}
+      kind={screen.uploadKind ?? "cv"}
+      label={screen.uploadKind === "portfolio" ? "Portfolio" : "Your CV"}
+      helper={screen.helper}
+    />
+  );
+}
+
+// ── Video capture ────────────────────────────────────────────────────────
+function VideoInput({ applicantId }: ScreenRendererProps) {
+  if (!applicantId) {
+    return (
+      <p className="play-flow__helper">
+        Add your name + verified email first — then you can record a hello.
+      </p>
+    );
+  }
+  return <MediaCapture applicantId={applicantId} mode="video" label="A 60-second hello" />;
+}
+
+// ── Consents: three yes/no toggles on one screen ──────────────────────────
+function ConsentsInput({ answers, setAnswer }: ScreenRendererProps) {
+  const items: { key: string; label: string; sub: string }[] = [
+    { key: "consent_research", label: "Use my answers for research", sub: "Help us understand renting better (anonymised)." },
+    { key: "consent_community", label: "Join the Accqui community", sub: "Discord, events, the occasional update." },
+    { key: "consent_beta", label: "Early beta access", sub: "Test what we ship before anyone else." },
+  ];
+  return (
+    <div className="play-flow__options" role="group">
+      {items.map((it) => {
+        const on = answers[it.key] === "yes";
+        return (
+          <OptionCard
+            key={it.key}
+            option={{ id: it.key, label: it.label, sublabel: it.sub }}
+            multi
+            selected={on}
+            onSelect={() => setAnswer(it.key, on ? "no" : "yes", 6)}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+// ── GDPR consent checkbox (hard gate) ──────────────────────────────────────
+function GdprInput({ answers, setAnswer }: ScreenRendererProps) {
+  const agreed = answers.gdpr_agreed === "yes";
+  return (
+    <label className="play-checkbox" style={{ alignItems: "flex-start" }}>
+      <input
+        type="checkbox"
+        checked={agreed}
+        onChange={(e) => setAnswer("gdpr_agreed", e.target.checked ? "yes" : "", 6)}
+        required
+        aria-required="true"
+      />
+      <span className="play-checkbox__label">
+        I&apos;ve read the{" "}
+        <a href="/privacy" target="_blank" rel="noreferrer" style={{ textDecoration: "underline", fontWeight: 600, color: "var(--blue-ink)" }}>
+          privacy notice
+        </a>{" "}
+        and agree to Accqui storing my application.
+        <span style={{ marginLeft: 4, color: "var(--coral)" }}>*</span>
+      </span>
+    </label>
+  );
+}
+
+// ── tiny interval hook (cooldown ticker) ──────────────────────────────────
+import { useEffect } from "react";
+function useTick(active: boolean, fn: () => void) {
+  useEffect(() => {
+    if (!active) return;
+    const id = setInterval(fn, 1000);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
+}

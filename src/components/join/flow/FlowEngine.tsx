@@ -1,0 +1,475 @@
+"use client";
+
+// FlowEngine — the one-question-per-screen orchestrator for /join/apply.
+//
+// Owns: bootstrap/resume, the structured `basics` object (+ debounced
+// saveDraft), the candidate-answers hook, OTP verification state, screen
+// navigation (by stable id, not index, so conditional reveals never
+// mis-point), validation, auto-advance, the slim progress bar, and submit.
+//
+// Persistence is UNCHANGED from the old wizard — same saveDraft / useApplication
+// Answers / submitApplication / OTP actions. We only changed presentation.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { AnimatePresence, motion, MotionConfig, useReducedMotion } from "motion/react";
+import { Logo } from "@/components/ui/Logo";
+import { VoiceConsentProvider } from "@/components/join/VoiceConsentContext";
+import { useApplicationAnswers } from "@/hooks/useApplicationAnswers";
+import { writeArray } from "@/components/join/types";
+import type { AnswerMap } from "@/components/join/types";
+import { saveDraft, getDraft } from "@/app/join/apply/draft-actions";
+import { submitApplication } from "@/app/join/apply/actions";
+import {
+  SCREENS,
+  visibleScreens,
+  resumeIndex,
+  type ScreenConfig,
+} from "./screens";
+import { ScreenRenderer, type BasicsState } from "./ScreenRenderer";
+import { InterstitialScreen } from "./InterstitialScreen";
+
+const LS_KEY = "accqui_talentos_draft_applicant_id";
+
+const EMPTY_BASICS: BasicsState = {
+  full_name: "", email: "", country: "", state: "", city: "",
+  university: "", role_interests: [], role_other: "",
+  linkedin_url: "", portfolio_url: "", github_url: "", twitter_url: "",
+  availability: "",
+};
+
+export function ApplicationFlow() {
+  return (
+    <VoiceConsentProvider>
+      <FlowEngine />
+    </VoiceConsentProvider>
+  );
+}
+
+function FlowEngine() {
+  const router = useRouter();
+  const reducedMotion = useReducedMotion();
+
+  const [applicantId, setApplicantId] = useState<string | null>(null);
+  const [basics, setBasics] = useState<BasicsState>(EMPTY_BASICS);
+  const [bootstrapped, setBootstrapped] = useState(false);
+  const [currentId, setCurrentId] = useState<string>(SCREENS[0].id);
+  const [error, setError] = useState<string | null>(null);
+  const [direction, setDirection] = useState(1);
+
+  // OTP
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
+
+  // Submit
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const { answers, setAnswer, saving, flushNow } = useApplicationAnswers(applicantId);
+
+  // Merged answer map (candidate answers + basics-as-strings) — what
+  // showIf / validate / resumeIndex all read.
+  const merged: AnswerMap = useMemo(() => ({
+    ...answers,
+    full_name: basics.full_name,
+    email: basics.email,
+    role_interests: writeArray(basics.role_interests),
+    availability: basics.availability,
+    university: basics.university,
+    country: basics.country,
+    state: basics.state,
+    city: basics.city,
+  }), [answers, basics]);
+  const mergedRef = useRef(merged);
+  useEffect(() => { mergedRef.current = merged; }, [merged]);
+
+  const visible = useMemo(() => visibleScreens(merged), [merged]);
+  const currentIndex = Math.max(0, visible.findIndex((s) => s.id === currentId));
+  const current: ScreenConfig = visible[currentIndex] ?? visible[0];
+  const progress = visible.length > 1 ? (currentIndex + 1) / visible.length : 0;
+
+  // ── Debounced saveDraft for basics ──────────────────────────────────────
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const applicantIdRef = useRef<string | null>(null);
+  useEffect(() => { applicantIdRef.current = applicantId; }, [applicantId]);
+
+  const persistBasics = useCallback((b: BasicsState) => {
+    if (!b.full_name || !b.email) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(async () => {
+      const res = await saveDraft(applicantIdRef.current, {
+        full_name: b.full_name,
+        email: b.email,
+        country: b.country,
+        state: b.state,
+        city: b.city,
+        university: b.university,
+        role_interests: b.role_interests,
+        role_other: b.role_other,
+        linkedin_url: b.linkedin_url,
+        portfolio_url: b.portfolio_url,
+        github_url: b.github_url,
+        twitter_url: b.twitter_url,
+        availability: b.availability,
+        source: typeof window !== "undefined" ? document.referrer || "direct" : null,
+      });
+      if (res.ok && !applicantIdRef.current) {
+        setApplicantId(res.id);
+        if (typeof window !== "undefined") localStorage.setItem(LS_KEY, res.id);
+      }
+    }, 600);
+  }, []);
+
+  const setBasic = useCallback((patch: Partial<BasicsState>) => {
+    setBasics((prev) => {
+      const next = { ...prev, ...patch };
+      persistBasics(next);
+      return next;
+    });
+    if (error) setError(null);
+  }, [persistBasics, error]);
+
+  // ── Bootstrap / resume ──────────────────────────────────────────────────
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      let existingId: string | null =
+        typeof window !== "undefined" ? localStorage.getItem(LS_KEY) : null;
+      if (!existingId) {
+        try {
+          const { findDraftForCurrentUser } = await import("@/app/join/apply/draft-actions");
+          existingId = await findDraftForCurrentUser();
+          if (existingId && typeof window !== "undefined") localStorage.setItem(LS_KEY, existingId);
+        } catch { /* ignore */ }
+      }
+      if (existingId) {
+        const draft = await getDraft(existingId);
+        if (!cancelled && draft?.basics) {
+          const b = draft.basics;
+          const loadedBasics: BasicsState = {
+            full_name: b.full_name ?? "", email: b.email ?? "",
+            country: b.country ?? "", state: b.state ?? "", city: b.city ?? "",
+            university: b.university ?? "",
+            role_interests: b.role_interests ?? [], role_other: b.role_other ?? "",
+            linkedin_url: b.linkedin_url ?? "", portfolio_url: b.portfolio_url ?? "",
+            github_url: b.github_url ?? "", twitter_url: b.twitter_url ?? "",
+            availability: b.availability ?? "",
+          };
+          setApplicantId(existingId);
+          setBasics(loadedBasics);
+          let verified = false;
+          if (b.email_verified_at && b.email) {
+            verified = true;
+            setEmailVerified(true);
+            setVerifiedEmail(b.email.toLowerCase());
+          }
+          // Resume at first unanswered required screen, using a merged map.
+          const mergedLoaded: AnswerMap = {
+            ...(draft.answers ?? {}),
+            full_name: loadedBasics.full_name, email: loadedBasics.email,
+            role_interests: writeArray(loadedBasics.role_interests),
+            availability: loadedBasics.availability, university: loadedBasics.university,
+            country: loadedBasics.country, state: loadedBasics.state, city: loadedBasics.city,
+          };
+          // Email screen requires verification — if not verified, resume there.
+          const vis = visibleScreens(mergedLoaded);
+          let idx = resumeIndex(mergedLoaded);
+          if (!verified) {
+            const emailIdx = vis.findIndex((s) => s.id === "email");
+            if (emailIdx >= 0) idx = Math.min(idx, emailIdx);
+          }
+          if (!cancelled) setCurrentId(vis[idx]?.id ?? SCREENS[0].id);
+        } else if (!cancelled) {
+          if (typeof window !== "undefined") localStorage.removeItem(LS_KEY);
+        }
+      }
+      if (!cancelled) setBootstrapped(true);
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  // ── Navigation ──────────────────────────────────────────────────────────
+  const validateCurrent = useCallback((): string | null => {
+    const s = current;
+    if (s.kind === "email-otp") {
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(basics.email))
+        return "Enter a valid email address.";
+      if (!(emailVerified && verifiedEmail === basics.email.trim().toLowerCase()))
+        return "Please verify your email — we sent a 6-digit code.";
+      return null;
+    }
+    if (s.validate) return s.validate(mergedRef.current);
+    return null;
+  }, [current, basics.email, emailVerified, verifiedEmail]);
+
+  const nextIdAfter = useCallback((id: string): string | null => {
+    const vis = visibleScreens(mergedRef.current);
+    const i = vis.findIndex((s) => s.id === id);
+    return i >= 0 && i + 1 < vis.length ? vis[i + 1].id : null;
+  }, []);
+
+  const prevIdBefore = useCallback((id: string): string | null => {
+    const vis = visibleScreens(mergedRef.current);
+    const i = vis.findIndex((s) => s.id === id);
+    return i > 0 ? vis[i - 1].id : null;
+  }, []);
+
+  const goNext = useCallback(() => {
+    const err = validateCurrent();
+    if (err) { setError(err); return; }
+    setError(null);
+    const nid = nextIdAfter(currentId);
+    if (nid) { setDirection(1); setCurrentId(nid); }
+  }, [validateCurrent, nextIdAfter, currentId]);
+
+  const goBack = useCallback(() => {
+    setError(null);
+    const pid = prevIdBefore(currentId);
+    if (pid) { setDirection(-1); setCurrentId(pid); }
+  }, [prevIdBefore, currentId]);
+
+  // Auto-advance after a short beat so the selection animation reads.
+  const autoAdvanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onAutoAdvance = useCallback(() => {
+    if (autoAdvanceTimer.current) clearTimeout(autoAdvanceTimer.current);
+    autoAdvanceTimer.current = setTimeout(() => {
+      // Recompute against fresh answers (the set may have revealed a follow-up).
+      const err = validateCurrent();
+      if (err) return;
+      const nid = nextIdAfter(currentId);
+      if (nid) { setDirection(1); setCurrentId(nid); }
+    }, reducedMotion ? 0 : 260);
+  }, [validateCurrent, nextIdAfter, currentId, reducedMotion]);
+
+  // ── OTP callbacks ───────────────────────────────────────────────────────
+  const onRequestOtp = useCallback(async (email: string) => {
+    const fd = new FormData(); fd.set("email", email);
+    const { sendVerificationOtpAction } = await import("@/app/join/apply/otp-actions");
+    return sendVerificationOtpAction(fd);
+  }, []);
+  const onVerifyOtp = useCallback(async (email: string, code: string) => {
+    const fd = new FormData(); fd.set("email", email); fd.set("code", code);
+    const { verifyOtpAction } = await import("@/app/join/apply/otp-actions");
+    const r = await verifyOtpAction(fd);
+    if (r.verified) { setEmailVerified(true); setVerifiedEmail(email.toLowerCase()); }
+    return r;
+  }, []);
+  const onVerifiedChange = useCallback((v: boolean) => {
+    setEmailVerified(v);
+    if (!v) setVerifiedEmail(null);
+  }, []);
+
+  // ── Submit ──────────────────────────────────────────────────────────────
+  const handleSubmit = useCallback(async () => {
+    if (submitting) return;
+    if (!applicantId) {
+      setSubmitError("We couldn't find your draft. Refresh — your answers are saved — and try again.");
+      return;
+    }
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await flushNow();
+      const res = await submitApplication(applicantId);
+      if (res.ok) {
+        if (typeof window !== "undefined") localStorage.removeItem(LS_KEY);
+        router.push("/join/apply/submitted");
+      } else {
+        setSubmitError(res.error ?? "Something went wrong. Please try again.");
+        setSubmitting(false);
+      }
+    } catch (err) {
+      console.error("[flow] submit threw:", err);
+      setSubmitError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      setSubmitting(false);
+    }
+  }, [submitting, applicantId, flushNow, router]);
+
+  // ── Cmd/Ctrl+Enter advances ───────────────────────────────────────────
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        e.preventDefault();
+        if (current.kind === "submit") handleSubmit();
+        else if (current.kind === "interstitial") goNext();
+        else goNext();
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [current.kind, goNext, handleSubmit]);
+
+  if (!bootstrapped) {
+    return <BootstrapScreen />;
+  }
+
+  const variants = {
+    enter: (dir: number) => ({ opacity: 0, x: reducedMotion ? 0 : dir * 24 }),
+    center: { opacity: 1, x: 0 },
+    exit: (dir: number) => ({ opacity: 0, x: reducedMotion ? 0 : dir * -24 }),
+  };
+
+  const isInterstitial = current.kind === "interstitial";
+  const isSubmit = current.kind === "submit";
+  // Which kinds auto-advance (no Continue button shown unless they want it)?
+  const usesContinue = !isInterstitial;
+  const optional = !!current.optional;
+
+  return (
+    <MotionConfig reducedMotion={reducedMotion ? "always" : "never"}>
+      <div className="dsgn-play">
+        <a href="#flow-main" className="play-skip">Skip to content</a>
+        <div className="play-flow">
+          {/* Top bar */}
+          <div className="play-flow__top">
+            <div className="play-flow__top-row">
+              <button
+                type="button"
+                className="play-flow__back"
+                onClick={goBack}
+                disabled={currentIndex === 0}
+                aria-label="Back"
+              >
+                <span className="play-flow__back__arrow" aria-hidden="true">←</span>
+                Back
+              </button>
+              <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui — home" />
+              <SaveDot saving={saving} />
+            </div>
+            <div
+              className="play-flow__progress"
+              role="progressbar"
+              aria-label={`Application progress — ${current.chapter}`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(progress * 100)}
+            >
+              <div className="play-flow__progress-fill" style={{ width: `${Math.max(4, progress * 100)}%` }} />
+            </div>
+          </div>
+
+          <main id="flow-main" className="play-flow__main">
+            <div className="play-flow__col">
+              <AnimatePresence mode="wait" custom={direction}>
+                <motion.div
+                  key={current.id}
+                  className="play-flow__screen"
+                  custom={direction}
+                  variants={variants}
+                  initial="enter"
+                  animate="center"
+                  exit="exit"
+                  transition={{ duration: reducedMotion ? 0 : 0.28, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  {isInterstitial ? (
+                    <InterstitialScreen screen={current} onContinue={goNext} />
+                  ) : isSubmit ? (
+                    <SubmitScreen
+                      submitting={submitting}
+                      submitError={submitError}
+                      onSubmit={handleSubmit}
+                    />
+                  ) : (
+                    <>
+                      <div className="play-flow__chapter" style={{ marginBottom: 10 }}>{current.chapter}</div>
+                      <h2 className="play-flow__heading">{current.heading}</h2>
+                      {current.helper ? <p className="play-flow__helper">{current.helper}</p> : null}
+                      <div className="play-flow__body">
+                        <ScreenRenderer
+                          screen={current}
+                          answers={answers}
+                          setAnswer={setAnswer}
+                          basics={basics}
+                          setBasic={setBasic}
+                          applicantId={applicantId}
+                          onAutoAdvance={onAutoAdvance}
+                          emailVerified={emailVerified && verifiedEmail === basics.email.trim().toLowerCase()}
+                          onRequestOtp={onRequestOtp}
+                          onVerifyOtp={onVerifyOtp}
+                          onVerifiedChange={onVerifiedChange}
+                        />
+                      </div>
+                      {error ? <p className="play-flow__error" role="alert">{error}</p> : null}
+                      {usesContinue ? (
+                        <div className="play-flow__cta-row">
+                          <button type="button" className="play-flow__cta" onClick={goNext}>
+                            {optional ? "Continue" : "Continue"}
+                            <span className="play-flow__cta__arrow" aria-hidden="true">→</span>
+                          </button>
+                          {optional ? (
+                            <button type="button" className="play-flow__skip" onClick={goNext}>
+                              Skip this one
+                            </button>
+                          ) : null}
+                          <p className="play-flow__kbd-hint" aria-hidden="true">
+                            <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>Enter</kbd> to continue
+                          </p>
+                        </div>
+                      ) : null}
+                    </>
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </main>
+        </div>
+      </div>
+    </MotionConfig>
+  );
+}
+
+// ── Submit (terminal) ──────────────────────────────────────────────────────
+function SubmitScreen({
+  submitting, submitError, onSubmit,
+}: { submitting: boolean; submitError: string | null; onSubmit: () => void }) {
+  return (
+    <div className="play-flow__interstitial">
+      <div className="play-flow__ix-emoji" aria-hidden="true">🎉</div>
+      <p className="play-flow__ix-eyebrow">Ready when you are</p>
+      <p className="play-flow__ix-body">
+        That&apos;s everything. Send it our way and we&apos;ll read every word.
+      </p>
+      <button
+        type="button"
+        className="play-flow__cta"
+        onClick={onSubmit}
+        disabled={submitting}
+        autoFocus
+      >
+        {submitting ? "Sending…" : "Send my application"}
+        {!submitting && <span className="play-flow__cta__arrow" aria-hidden="true">→</span>}
+      </button>
+      {submitError ? (
+        <p className="play-flow__error" role="alert" style={{ textAlign: "left" }}>{submitError}</p>
+      ) : null}
+    </div>
+  );
+}
+
+// ── Save dot (mirrors SaveIndicator, compact) ──────────────────────────────
+function SaveDot({ saving }: { saving: "idle" | "saving" | "saved" | "error" }) {
+  const label =
+    saving === "saving" ? "Saving…" : saving === "saved" ? "Saved" : saving === "error" ? "Save failed" : "";
+  return (
+    <span
+      aria-live="polite"
+      style={{
+        fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.08em",
+        textTransform: "uppercase", color: saving === "error" ? "var(--error)" : "var(--muted)",
+        minWidth: 56, textAlign: "right",
+      }}
+    >
+      {label}
+    </span>
+  );
+}
+
+function BootstrapScreen() {
+  return (
+    <div className="dsgn-play">
+      <div className="play-flow" style={{ alignItems: "center", justifyContent: "center", minHeight: "100vh", display: "flex" }}>
+        <span className="play-bootstrap-dot" aria-label="Loading" style={{ width: 10, height: 10, borderRadius: "50%", background: "var(--blue)" }} />
+      </div>
+    </div>
+  );
+}

@@ -23,6 +23,7 @@ import "./designs/play/portal.css";
 import "./designs/play/auth.css";
 import "./designs/play/community.css";
 import "./designs/play/prose.css";
+import "./designs/play/flow.css";
 
 const inter = Inter({
   variable: "--font-inter",
