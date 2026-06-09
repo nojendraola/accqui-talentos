@@ -208,7 +208,13 @@ export async function signUpAction(
     };
   }
 
-  const fullName = (rawFullName ?? "").trim().slice(0, 200) || null;
+  const fullName = (rawFullName ?? "").trim().slice(0, 200);
+  if (!fullName || fullName.length < 2) {
+    return {
+      ok: false,
+      message: "Please enter your name (at least 2 characters).",
+    };
+  }
   const next = safeNext(rawNext);
   const supabase = await supabaseServer();
 

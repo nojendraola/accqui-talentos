@@ -86,7 +86,7 @@ export function SignUpForm() {
   return (
     <form onSubmit={onSubmit} noValidate>
       <label htmlFor="su-name" className="play-auth__label">
-        Your name <span className="play-auth__optional">(optional)</span>
+        Your name
       </label>
       <input
         id="su-name"
@@ -94,9 +94,12 @@ export function SignUpForm() {
         name="full_name"
         autoComplete="name"
         autoFocus
+        required
+        minLength={2}
         placeholder="What should we call you?"
         value={fullName}
         onChange={(e) => setFullName(e.target.value)}
+        aria-invalid={status.kind === "error" ? true : undefined}
         className="play-input"
       />
 
