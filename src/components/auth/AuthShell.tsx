@@ -2,7 +2,6 @@
 // Centred narrow column; top-left lockup (icon + wordmark) acts as
 // home link, top-right has a quiet portal link. Pure server component.
 
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/ui/Logo";
 

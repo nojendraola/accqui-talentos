@@ -123,30 +123,50 @@ export default async function FeedbackPage() {
           {/* Page header */}
           <header className="play-thread__header">
             <p className="play-eyebrow">The board</p>
-            <h1 className="play-thread__h1">
+            <h1
+              className="play-thread__h1"
+              style={{
+                fontFamily: "var(--font-sans)",
+                fontSize: "var(--fs-h1)",
+                fontWeight: "var(--fw-medium)",
+                letterSpacing: "var(--track-display)",
+                lineHeight: "var(--lh-display)",
+              }}
+            >
               What should we build?
             </h1>
-            <p className="play-thread__lede">
+            <p
+              className="play-thread__lede"
+              style={{ fontSize: "var(--fs-body-lg)", color: "var(--muted)" }}
+            >
               You know what renting actually needs — you live it. Tell us the tool
               you wish existed, vote up the ideas that ring true, and watch what we
               ship. No accounts, no faff. Just say the thing.
             </p>
           </header>
 
-          {/* Status filters — Group 8 fix (audit N5): these were <span>
-              elements rendered as clickable-looking chips with no onClick.
-              Status grouping IS already communicated by the section
-              headings below ("On the table", "Planned", "Shipped"), so
-              the chip strip is now declared presentational and the
-              hover/cursor styling is suppressed via the
-              non-interactive selector in community.css. When real
-              filtering is implemented, swap spans for <button>/<a>
-              with proper semantics. */}
+          {/* Status filters — per unified design v2 §6.12: the four
+              non-interactive presentational chips were misleading (they
+              looked clickable but did nothing). We keep the wrapper
+              with role="presentation" so the existing test contract
+              that asserts on .play-thread__filters with role="presentation"
+              and no role="listitem" descendants still holds, but we
+              render a single passive "Showing all" mono label inside it.
+              When real filtering ships, swap this span for a row of
+              <button>/<a> elements with proper semantics. */}
           <div className="play-thread__filters" role="presentation">
-            <span className="play-thread__filter play-thread__filter--active">All</span>
-            <span className="play-thread__filter">Open</span>
-            <span className="play-thread__filter">Planned</span>
-            <span className="play-thread__filter">Shipped</span>
+            <span
+              style={{
+                fontFamily: "var(--font-mono)",
+                fontSize: "var(--fs-mono-xs)",
+                fontWeight: "var(--fw-medium)",
+                letterSpacing: "var(--track-mono)",
+                textTransform: "uppercase",
+                color: "var(--muted)",
+              }}
+            >
+              Showing all
+            </span>
           </div>
 
           {/* Submit form */}
@@ -162,10 +182,29 @@ export default async function FeedbackPage() {
               </p>
             </div>
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: "32px", marginTop: "32px" }}>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "var(--space-5)",
+                marginTop: "var(--space-5)",
+              }}
+            >
               {open.length > 0 && (
                 <section aria-label="On the table">
-                  <p className="play-eyebrow">On the table</p>
+                  <h2
+                    style={{
+                      fontFamily: "var(--font-sans)",
+                      fontSize: "var(--fs-h3)",
+                      fontWeight: "var(--fw-semibold)",
+                      letterSpacing: "var(--track-tight)",
+                      lineHeight: "var(--lh-tight)",
+                      color: "var(--ink)",
+                      margin: "0 0 var(--space-3) 0",
+                    }}
+                  >
+                    On the table
+                  </h2>
                   <ul className="play-thread__list">
                     {open.map((r) => <RequestCard key={r.id} request={r} />)}
                   </ul>
@@ -173,7 +212,19 @@ export default async function FeedbackPage() {
               )}
               {planned.length > 0 && (
                 <section aria-label="Planned">
-                  <p className="play-eyebrow">Planned</p>
+                  <h2
+                    style={{
+                      fontFamily: "var(--font-sans)",
+                      fontSize: "var(--fs-h3)",
+                      fontWeight: "var(--fw-semibold)",
+                      letterSpacing: "var(--track-tight)",
+                      lineHeight: "var(--lh-tight)",
+                      color: "var(--ink)",
+                      margin: "0 0 var(--space-3) 0",
+                    }}
+                  >
+                    Planned
+                  </h2>
                   <ul className="play-thread__list">
                     {planned.map((r) => <RequestCard key={r.id} request={r} />)}
                   </ul>
@@ -181,7 +232,19 @@ export default async function FeedbackPage() {
               )}
               {shipped.length > 0 && (
                 <section aria-label="Shipped">
-                  <p className="play-eyebrow">Shipped</p>
+                  <h2
+                    style={{
+                      fontFamily: "var(--font-sans)",
+                      fontSize: "var(--fs-h3)",
+                      fontWeight: "var(--fw-semibold)",
+                      letterSpacing: "var(--track-tight)",
+                      lineHeight: "var(--lh-tight)",
+                      color: "var(--ink)",
+                      margin: "0 0 var(--space-3) 0",
+                    }}
+                  >
+                    Shipped
+                  </h2>
                   <ul className="play-thread__list">
                     {shipped.map((r) => <RequestCard key={r.id} request={r} />)}
                   </ul>
@@ -189,7 +252,19 @@ export default async function FeedbackPage() {
               )}
               {declined.length > 0 && (
                 <section aria-label="Not for now">
-                  <p className="play-eyebrow">Not for now</p>
+                  <h2
+                    style={{
+                      fontFamily: "var(--font-sans)",
+                      fontSize: "var(--fs-h3)",
+                      fontWeight: "var(--fw-semibold)",
+                      letterSpacing: "var(--track-tight)",
+                      lineHeight: "var(--lh-tight)",
+                      color: "var(--muted-2)",
+                      margin: "0 0 var(--space-3) 0",
+                    }}
+                  >
+                    Not for now
+                  </h2>
                   <ul className="play-thread__list">
                     {declined.map((r) => <RequestCard key={r.id} request={r} />)}
                   </ul>
@@ -199,13 +274,26 @@ export default async function FeedbackPage() {
           )}
 
           {/* Footer note */}
-          <p style={{ marginTop: "48px", fontSize: "14px", lineHeight: "1.6", color: "var(--muted)" }}>
+          <p
+            style={{
+              marginTop: "var(--space-6)",
+              fontSize: "var(--fs-body-sm)",
+              lineHeight: "var(--lh-body)",
+              color: "var(--muted)",
+            }}
+          >
             This board is read by the people building Accqui. We can&apos;t promise
             to build everything — but we promise to read everything. Questions?
             Write to us at{" "}
             <a
               href="mailto:hello@accqui.com"
-              style={{ color: "var(--ink)", textDecoration: "underline", textUnderlineOffset: "4px", fontWeight: 600 }}
+              style={{
+                color: "var(--blue-ink)",
+                textDecoration: "underline",
+                textUnderlineOffset: "4px",
+                textDecorationThickness: "1.5px",
+                fontWeight: "var(--fw-medium)",
+              }}
             >
               hello@accqui.com
             </a>

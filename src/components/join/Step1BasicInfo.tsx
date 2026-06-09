@@ -111,7 +111,7 @@ export function Step1BasicInfo({
     <form className="play-stepshell" onSubmit={handleSubmit}>
       <header className="play-stepshell__header">
         <div className="play-stepshell__meta">
-          <span className="play-stepshell__step">Step 1 of 6</span>
+          <span className="play-stepshell__step">STEP 1 OF 6</span>
           <SaveIndicator status={saving} />
         </div>
         <h1 className="play-stepshell__title">Tell us who you are.</h1>
@@ -294,13 +294,22 @@ export function Step1BasicInfo({
       </div>
 
       <div className="play-stepshell__nav">
-        <p className="play-stepshell__step">Step 1 of 6 · Auto-saved</p>
+        <p className="play-stepshell__step">STEP 1 OF 6 · AUTO-SAVED</p>
         <button
           type="submit"
           className={`play-stepshell__next${submitting ? " play-stepshell__next--loading" : ""}`}
           disabled={submitting}
         >
-          {submitting ? "Saving…" : "Continue →"}
+          {submitting ? (
+            "Saving…"
+          ) : (
+            <>
+              Continue
+              <span className="play-btn__arrow" aria-hidden="true">
+                →
+              </span>
+            </>
+          )}
         </button>
       </div>
     </form>
@@ -390,10 +399,10 @@ function SaveIndicator({
       aria-live="polite"
     >
       <span className="play-saveindicator__dot" aria-hidden="true" />
-      {status === "idle" && "Ready"}
-      {status === "saving" && "Saving…"}
-      {status === "saved" && "Saved"}
-      {status === "error" && "Save failed"}
+      {status === "idle" && "READY"}
+      {status === "saving" && "SAVING…"}
+      {status === "saved" && "SAVED"}
+      {status === "error" && "SAVE FAILED"}
     </span>
   );
 }

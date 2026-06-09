@@ -1,3 +1,14 @@
+/* JetBrains Mono — Design Directives §1.1. Added as the metadata/data
+   face for monospace eyebrows, labels, stats, and tabular figures across
+   the Play design system. Loaded via Google Fonts @import (next/font is
+   the alternative, but layout.tsx is out of scope for this phase).
+   `display=swap` matches the existing Inter loader so the cascade is
+   consistent: system mono shows first, JetBrains Mono swaps in once
+   the font file lands. Weights 400 + 500 only — we never bold mono.
+   Placed before `@import "tailwindcss"` so it satisfies the CSS spec
+   "all @import rules must precede normal rules" — Tailwind's import
+   expands into rule sets at build time. */
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap");
 @import "tailwindcss";
 
 /* ============================================================
@@ -31,6 +42,11 @@
 
   --font-display: "DM Serif Display", Georgia, serif;
   --font-body: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  /* JetBrains Mono — Design Directives §1.1. Exposed at the brand scope
+     so the .dsgn-play --font-mono token resolves via this CSS var when
+     next/font isn't wired up. Quoted name first, then system mono
+     fallbacks to keep first paint snappy. */
+  --font-mono-jetbrains: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --radius-sm: 0px;
   --radius-md: 0px;

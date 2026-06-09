@@ -91,16 +91,29 @@ function generateConfetti(): ConfettiPiece[] {
 }
 
 /* ─── Spring / ease presets ─────────────────────────────────── */
+/**
+ * NOTE: per design directive §4.2, these constants should ultimately live in
+ * `src/lib/play-motion.ts` and be imported. That module has not yet been
+ * created by the motion-tokens agent, so we mirror the canonical values here.
+ * When the shared module lands, swap to:
+ *   import { EASE_OUT_EXPO, SPRINGS, fadeUp, DUR } from "@/lib/play-motion";
+ *
+ * Values below MUST match §4.2 exactly:
+ *   - EASE_OUT_EXPO = [0.16, 1, 0.3, 1]      (entrance easing)
+ *   - SPRINGS.snap  = stiffness 520, damping 24, mass 0.7
+ *   - DUR.entrance  = 0.56s, STAGGER 60ms, fade-up lift = 24px
+ */
 
 const SPRING_SNAP = { type: "spring" as const, stiffness: 520, damping: 24, mass: 0.7 };
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 function fadeUp(delay = 0) {
   return {
-    initial: { opacity: 0, y: 32 },
+    initial: { opacity: 0, y: 24 },
     whileInView: { opacity: 1, y: 0 },
-    viewport: { once: true, amount: 0.1 as const },
-    transition: { duration: 0.6, ease: EASE_OUT, delay },
+    viewport: { once: true, amount: 0.2 as const },
+    transition: { duration: 0.56, ease: EASE_OUT_EXPO, delay },
   };
 }
 
@@ -283,7 +296,11 @@ export function MoveInStudio() {
 
         {/* ── LEFT: copy column ──────────────────────────────── */}
         <div className="play-movein__copy">
-          <motion.span className="play-eyebrow" {...fadeUp(0)}>
+          <motion.span
+            className="play-eyebrow play-eyebrow--numbered"
+            data-num="02"
+            {...fadeUp(0)}
+          >
             {SHOWCASE.eyebrow}
           </motion.span>
 
@@ -326,6 +343,7 @@ export function MoveInStudio() {
                   cy="32"
                   r="26"
                   strokeDasharray={CIRCUMFERENCE}
+                  initial={{ strokeDashoffset: CIRCUMFERENCE }}
                   animate={{ strokeDashoffset: dashOffset }}
                   transition={
                     reduced

@@ -45,6 +45,29 @@ function formatEventDate(value: string | null): string {
   }).format(d);
 }
 
+// Inline 12px location pin — replaces the lone 📍 emoji so the surface
+// stays SVG-only. No new deps; sized to align with the mono meta row.
+function PinIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        d="M6 1.25c-1.93 0-3.5 1.54-3.5 3.44 0 2.58 3.5 6.06 3.5 6.06s3.5-3.48 3.5-6.06c0-1.9-1.57-3.44-3.5-3.44Z"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      <circle cx="6" cy="4.7" r="1.15" stroke="currentColor" strokeWidth="1.2" />
+    </svg>
+  );
+}
+
 export default async function CommunityPage() {
   const supabase = await supabaseServer();
   const {
@@ -72,20 +95,18 @@ export default async function CommunityPage() {
             </div>
 
             <div className="play-card play-card--muted">
-              <p style={{ fontSize: "17px", lineHeight: "1.65", marginBottom: "20px" }}>
+              <p className="play-thread__cta-lead">
                 Sign in to start a discussion
               </p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center" }}>
+              <div className="play-thread__cta-actions">
                 <Link href="/auth/signin?next=/community" className="play-btn play-btn-primary play-btn--sm">
-                  Sign in to continue →
+                  Sign in to continue
+                  <span className="play-btn__arrow" aria-hidden="true">→</span>
                 </Link>
               </div>
-              <p style={{ marginTop: "16px", fontSize: "14px", color: "var(--muted)" }}>
+              <p className="play-thread__cta-foot">
                 Not a member yet?{" "}
-                <Link
-                  href="/join/apply"
-                  style={{ fontWeight: 700, textDecoration: "underline", textUnderlineOffset: "4px" }}
-                >
+                <Link href="/join/apply">
                   Apply to join Accqui →
                 </Link>
               </p>
@@ -164,7 +185,7 @@ export default async function CommunityPage() {
               eyebrow promoted to h2 so the section has a real heading
               under the page h1 ("Hello, X"). */}
           <section aria-label="Announcements" style={{ marginBottom: "40px" }}>
-            <h2 className="play-eyebrow">Announcements</h2>
+            <h2 className="play-thread__section-h2">Announcements</h2>
             {announcements.length === 0 ? (
               <div className="play-thread__empty">
                 Nothing to announce just yet — check back soon.
@@ -200,7 +221,7 @@ export default async function CommunityPage() {
 
           {/* ── Discussions ──────────────────────────────────────────── */}
           <section aria-label="Discussions" style={{ marginBottom: "40px" }}>
-            <h2 className="play-eyebrow">Discussions</h2>
+            <h2 className="play-thread__section-h2">Discussions</h2>
 
             {discussions.length === 0 ? (
               <div className="play-thread__empty">
@@ -244,7 +265,7 @@ export default async function CommunityPage() {
 
           {/* ── Upcoming events ──────────────────────────────────────── */}
           <section aria-label="Upcoming events" style={{ marginBottom: "40px" }}>
-            <h2 className="play-eyebrow">Upcoming events</h2>
+            <h2 className="play-thread__section-h2">Upcoming events</h2>
             {events.length === 0 ? (
               <div className="play-thread__empty">
                 No upcoming events scheduled — we&apos;ll announce them here when
@@ -269,14 +290,16 @@ export default async function CommunityPage() {
                       )}
                       <div className="play-thread__item-stats">
                         {event.location && (
-                          <span>📍 {event.location}</span>
+                          <span>
+                            <PinIcon /> {event.location}
+                          </span>
                         )}
                         {event.url && (
                           <a
                             href={event.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            style={{ fontWeight: 700, textDecoration: "underline", textUnderlineOffset: "4px" }}
+                            style={{ fontWeight: 500, textDecoration: "underline", textUnderlineOffset: "4px", color: "var(--blue-ink)" }}
                           >
                             More details →
                           </a>
@@ -290,15 +313,9 @@ export default async function CommunityPage() {
           </section>
 
           {/* Footer note */}
-          <p style={{ fontSize: "14px", lineHeight: "1.65", color: "var(--muted)", marginTop: "40px" }}>
+          <p className="play-thread__footnote">
             Questions or concerns about the community? Write to us at{" "}
-            <a
-              href="mailto:hello@accqui.com"
-              style={{ fontWeight: 700, textDecoration: "underline", textUnderlineOffset: "4px", color: "var(--ink)" }}
-            >
-              hello@accqui.com
-            </a>
-            .
+            <a href="mailto:hello@accqui.com">hello@accqui.com</a>.
           </p>
 
         </div>

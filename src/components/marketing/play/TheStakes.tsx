@@ -27,15 +27,17 @@ import { CountUp } from "../CountUp";
 import { TRUST } from "../landingContent";
 
 /* ─── Animation helpers ─────────────────────────────────────────── */
+/* Tokens kept in sync with --ease-out-expo / --dur-entrance in play-base.css.
+   Once src/lib/play-motion.ts ships, swap to: import { EASE_OUT_EXPO, fadeUp, fadeIn } from "@/lib/play-motion". */
 
-const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 function fadeUp(delay = 0) {
   return {
-    initial: { opacity: 0, y: 40 },
+    initial: { opacity: 0, y: 24 },
     whileInView: { opacity: 1, y: 0 },
     viewport: { once: true, amount: 0.12 } as const,
-    transition: { duration: 0.65, ease: EASE_OUT, delay },
+    transition: { duration: 0.56, ease: EASE_OUT_EXPO, delay },
   };
 }
 
@@ -44,7 +46,7 @@ function fadeIn(delay = 0) {
     initial: { opacity: 0 },
     whileInView: { opacity: 1 },
     viewport: { once: true, amount: 0.12 } as const,
-    transition: { duration: 0.5, ease: EASE_OUT, delay },
+    transition: { duration: 0.5, ease: EASE_OUT_EXPO, delay },
   };
 }
 
@@ -62,10 +64,10 @@ function StatBlock({ fig, index }: StatBlockProps) {
 
   // Build the transition by merging the hover-scale shortcut INTO the fadeUp
   // transition object so it does not replace the whole thing.
-  const { transition: fadeTransition, ...fadeRest } = fadeUp(index * 0.14);
+  const { transition: fadeTransition, ...fadeRest } = fadeUp(index * 0.06);
   const mergedTransition = {
     ...fadeTransition,
-    scale: { duration: 0.2, ease: "easeOut" as const },
+    scale: { duration: 0.18, ease: EASE_OUT_EXPO },
   };
 
   return (
@@ -140,7 +142,7 @@ function DepositGrid() {
         initial={{ opacity: 0 }}
         whileInView={{ opacity: 1 }}
         viewport={{ once: true, amount: 0.1 }}
-        transition={{ duration: 0.3, ease: EASE_OUT }}
+        transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
       >
         {Array.from({ length: GRID_SIZE }, (_, i) => {
           const isCoral = i === CORAL_INDEX;
@@ -153,7 +155,7 @@ function DepositGrid() {
                 aria-hidden="true"
                 style={{ "--i": i } as CSSProperties}
                 whileHover={{ scale: 1.6 }}
-                transition={{ duration: 0.2, ease: EASE_OUT }}
+                transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
               />
             );
           }
@@ -205,33 +207,46 @@ export function TheStakes() {
       id="stakes"
       aria-label="The scale of the problem"
     >
-      {/* Eyebrow + heading */}
-      <header className="stakes-header">
-        <motion.span className="play-eyebrow" {...fadeIn(0)}>
-          The stakes
-        </motion.span>
-        <motion.h2 className="play-h2 stakes-heading" {...fadeUp(0.07)}>
-          {TRUST.heading}
-        </motion.h2>
-      </header>
+      {/* Asymmetric 58/42 grid at ≥900px; stacks on mobile.
+          Left column: eyebrow + heading + three stat blocks.
+          Right column: the 10×10 deposit grid. */}
+      <div className="stakes-layout">
+        <div className="stakes-layout__main">
+          {/* Eyebrow + heading */}
+          <header className="stakes-header">
+            <motion.span
+              className="play-eyebrow play-eyebrow--numbered"
+              data-num="01"
+              {...fadeIn(0)}
+            >
+              The stakes
+            </motion.span>
+            <motion.h2 className="play-h2 stakes-heading" {...fadeUp(0.06)}>
+              {TRUST.heading}
+            </motion.h2>
+          </header>
 
-      {/* Three animated stat blocks */}
-      {/*
-        role="list" requires direct children to carry role="listitem".
-        StatBlock renders role="group" (corrected from the invalid role="figure"),
-        so we wrap each one in a listitem div here rather than pushing the role
-        down into StatBlock's motion.div (which is already semantically labelled).
-      */}
-      <div className="stakes-stats" role="list">
-        {TRUST.figs.map((fig, i) => (
-          <div key={i} role="listitem">
-            <StatBlock fig={fig} index={i} />
+          {/* Three animated stat blocks */}
+          {/*
+            role="list" requires direct children to carry role="listitem".
+            StatBlock renders role="group" (corrected from the invalid role="figure"),
+            so we wrap each one in a listitem div here rather than pushing the role
+            down into StatBlock's motion.div (which is already semantically labelled).
+          */}
+          <div className="stakes-stats" role="list">
+            {TRUST.figs.map((fig, i) => (
+              <div key={i} role="listitem">
+                <StatBlock fig={fig} index={i} />
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        </div>
 
-      {/* The 1% grid — signature interactive moment */}
-      <DepositGrid />
+        {/* The 1% grid — signature interactive moment */}
+        <div className="stakes-layout__aside">
+          <DepositGrid />
+        </div>
+      </div>
     </section>
   );
 }

@@ -4,19 +4,130 @@
 ============================================================ */
 
 .dsgn-play {
-  --paper: #f7f6f3;
-  --paper-2: #efece6;
-  --ink: #111111;
-  --blue: #2d5bff;
-  --coral: #ff4d6d;
-  --lime: #c6f24e;
-  --muted: #6b675f;
-  --line: rgba(17, 17, 17, 0.12);
-  --card: #ffffff;
+  /* ──────────────────────────────────────────────────────────────
+     COLOR — palette refinements (Design Directives §3)
+     The five-color set stays. Additions: paper-3, ink-2, muted-2,
+     blue-ink, lime-ink, success, error, hi-inset.
+  ────────────────────────────────────────────────────────────── */
+  --paper:    #f7f6f3;
+  --paper-2:  #efece6;
+  --paper-3:  #e7e3d9;    /* third paper for stratification */
+  --ink:      #111111;
+  --ink-2:    #2a2824;    /* warm near-black for nested type */
+  --muted:    #6b675f;
+  --muted-2:  #918c82;    /* very-quiet meta */
+
+  --blue:     #2d5bff;
+  --blue-ink: #1a3fcc;    /* AA-safe blue for text on paper */
+  --coral:    #ff4d6d;    /* DECORATIVE ONLY — never for error text */
+  --lime:     #c6f24e;
+  --lime-ink: #586a18;    /* AA text on lime (4.66:1) */
+
+  --success:  #1f7a3a;    /* success indicators */
+  /* Phase 5 audit fix (WCAG 1.4.3): error text in --coral #ff4d6d failed
+     AA contrast on paper (2.97:1, needs 4.5:1). --error at #c4153e gives
+     5.27:1 on paper and 5.69:1 on white card. Test contract: this token
+     MUST resolve to rgb(196, 21, 62). */
+  --error:    #c4153e;
+
+  /* Surface */
+  --card:     #ffffff;
+  --line:     rgba(17, 17, 17, 0.08);    /* hairline (tightened from 0.12) */
+  --line-2:   rgba(17, 17, 17, 0.16);    /* darker hairline for hover/focus */
+  --hi-inset: rgba(255, 255, 255, 0.6);  /* 1px inset top highlight */
+
+  /* ──────────────────────────────────────────────────────────────
+     RADIUS — off-pattern stack (Design Directives §3)
+  ────────────────────────────────────────────────────────────── */
+  --r-input:  6px;
+  --r-chip:   8px;
+  --r-btn:    10px;       /* primary button */
+  --r-pill:   999px;      /* secondary/ghost button + status pills only */
+  --r-card:   14px;
+  --r-card-lg: 18px;      /* hero/feature cards */
+
+  /* ──────────────────────────────────────────────────────────────
+     SHADOW — flat by default, lift only on hover (Design Directives §3)
+  ────────────────────────────────────────────────────────────── */
+  --shadow-flat: none;
+  --shadow-hover: 0 2px 6px rgba(17, 17, 17, 0.04), 0 8px 20px rgba(17, 17, 17, 0.06);
+  --shadow-focus: 0 0 0 3px rgba(45, 91, 255, 0.18);
+  --shadow-inset-hi: inset 0 1px 0 var(--hi-inset);
+
+  /* ──────────────────────────────────────────────────────────────
+     TYPOGRAPHY — humanist-sans + monospace split (Design Directives §1)
+  ────────────────────────────────────────────────────────────── */
+  --font-sans: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-mono-jetbrains, ui-monospace), "JetBrains Mono", Menlo, Consolas, monospace;
+
+  /* Type scale — display goes to medium (500), body stays 400 */
+  --fs-mono-xs: 11px;     /* mono eyebrows, labels, meta */
+  --fs-mono-sm: 12px;     /* mono numerics in chrome */
+  --fs-body-sm: 14px;     /* helpers, captions */
+  --fs-body:   16px;      /* default body */
+  --fs-body-lg: 17px;     /* long-form prose */
+  --fs-lede:   19px;      /* hero standfirst */
+  --fs-h3:     22px;
+  --fs-h2:     clamp(32px, 5vw, 56px);
+  --fs-h1:     clamp(40px, 7vw, 88px);    /* unified display scale */
+  --fs-h1-hero: clamp(56px, 9.5vw, 124px); /* homepage hero only */
+
+  /* Weights */
+  --fw-regular:  400;
+  --fw-medium:   500;     /* DEFAULT display weight */
+  --fw-semibold: 600;
+  --fw-bold:     700;     /* only used for hero h1 + h2 */
+
+  /* Tracking */
+  --track-display: -0.022em;  /* h1/h2 */
+  --track-tight:   -0.015em;
+  --track-body:    -0.005em;
+  --track-mono:    0.08em;    /* mono uppercase */
+
+  /* Leading */
+  --lh-display: 1.02;
+  --lh-tight:   1.15;
+  --lh-body:    1.55;
+  --lh-prose:   1.7;
+
+  /* Numeric */
+  --num-tabular: "tnum" 1, "lnum" 1;
+
+  /* ──────────────────────────────────────────────────────────────
+     SPACING SCALE — premium non-doubling (Design Directives §2)
+  ────────────────────────────────────────────────────────────── */
+  --space-1: 6px;
+  --space-2: 10px;
+  --space-3: 14px;
+  --space-4: 22px;
+  --space-5: 36px;
+  --space-6: 56px;
+  --space-7: 88px;
+  --space-8: 140px;
+
+  /* Section rhythm */
+  --section-py:    clamp(88px, 11vw, 140px);
+  --section-px:    clamp(22px, 5vw, 56px);
+  --container-max: 1240px;   /* tightened from 1280 */
+  --prose-max:     680px;    /* tightened from 720 */
+  --card-pad:      clamp(22px, 3.2vw, 36px);
+
+  /* ──────────────────────────────────────────────────────────────
+     MOTION VOCABULARY (Design Directives §4.1)
+  ────────────────────────────────────────────────────────────── */
+  --dur-fast:     120ms;   /* hover color/border changes */
+  --dur-mid:      180ms;   /* DEFAULT — hover lift, button press, focus ring */
+  --dur-slow:     320ms;   /* card transforms, disclosure open/close */
+  --dur-entrance: 560ms;   /* on-scroll fade-up */
+
+  --ease-out:      cubic-bezier(0.22, 1, 0.36, 1);     /* DEFAULT */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);      /* entrances */
+  --ease-in-out:   cubic-bezier(0.4, 0, 0.2, 1);       /* color swaps */
+
   position: relative;
   background: var(--paper);
   color: var(--ink);
-  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
@@ -47,15 +158,16 @@
 .dsgn-play .play-publicnav__signin {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   font-size: 14px;
   font-weight: 700;
   color: var(--ink);
-  padding: 8px 14px;
+  padding: 10px 16px;
   border-radius: 999px;
   border: 1.5px solid var(--ink);
   transition: background 160ms ease, color 160ms ease, transform 120ms ease;
-  min-height: 36px;
+  min-height: 44px;
 }
 .dsgn-play .play-publicnav__signin:hover {
   background: var(--ink);
@@ -72,7 +184,7 @@
   .dsgn-play .play-publicnav__inner { padding: 12px 16px; }
   .dsgn-play .play-publicnav__signin {
     font-size: 13px;
-    padding: 7px 12px;
+    padding: 9px 14px;
   }
 }
 
@@ -273,6 +385,35 @@
   flex-wrap: wrap;
   gap: 8px;
   justify-content: flex-end;
+}
+
+@media (max-width: 480px) {
+  .dsgn-play .play-cookies {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    max-width: none;
+    padding: 13px 14px;
+    border-radius: 14px;
+    font-size: 12.5px;
+    line-height: 1.42;
+  }
+
+  .dsgn-play .play-cookies__msg {
+    margin-bottom: 10px;
+  }
+
+  .dsgn-play .play-cookies__actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .dsgn-play .play-cookies .play-btn {
+    width: 100%;
+    min-height: 44px;
+    padding-inline: 10px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

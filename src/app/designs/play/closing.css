@@ -1,9 +1,11 @@
 /* ============================================================
    CLOSING MOVEMENT — scoped under .dsgn-play .play-closing
    Palette via play-base.css vars:
-     --paper #f7f6f3  --ink #111111   --blue #2D5BFF
-     --coral #FF4D6D  --lime #C6F24E  --muted #6b675f
-     --line  rgba(17,17,17,.12)       --card  #fff
+     --paper #f7f6f3  --ink #111111   --blue #2d5bff
+     --coral #ff4d6d  --lime #c6f24e  --muted #6b675f
+     --line  rgba(17,17,17,0.08)      --card  #fff
+   Tokens: --font-mono, --track-mono, --fs-mono-xs/-sm, --r-card,
+     --space-*, --dur-mid, --ease-out, --ease-out-expo
    ============================================================ */
 
 /* ── Root wrapper ──────────────────────────────────────────── */
@@ -22,7 +24,7 @@
 }
 
 .dsgn-play .play-closing .cm-manifesto.play-section {
-  padding-block: clamp(80px, 13vw, 160px);
+  padding-block: var(--section-py);
 }
 
 /* Lime rule at the top of the block */
@@ -35,12 +37,35 @@
   background: var(--lime);
 }
 
+/* Numbered eyebrow override — on dark, the base play-eyebrow blue
+   would not read. We force mono lime treatment that matches the
+   directive (mono + numbered prefix) while staying on-brand. */
 .dsgn-play .play-closing .cm-manifesto .play-eyebrow {
   color: var(--lime);
-  margin-bottom: 28px;
+  margin-bottom: var(--space-5);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
+  gap: 8px;
 }
+/* Cancel the legacy 26x3 ::before bar — the mono number IS the signal. */
 .dsgn-play .play-closing .cm-manifesto .play-eyebrow::before {
-  background: var(--lime);
+  content: none;
+  background: transparent;
+}
+/* Numbered variant: render data-num as "06 / " prefix.
+   Override the base lime color of the parent for the prefix. */
+.dsgn-play .play-closing .cm-manifesto .play-eyebrow--numbered::before {
+  content: attr(data-num) " /";
+  color: rgba(198, 242, 78, 0.55);
+  margin-right: 6px;
+  background: transparent;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  display: inline;
 }
 
 .dsgn-play .play-closing .cm-manifesto__inner {
@@ -51,27 +76,28 @@
 .dsgn-play .play-closing .cm-manifesto__block {
   background: rgba(198, 242, 78, 0.06);
   border: 1px solid rgba(198, 242, 78, 0.18);
-  border-radius: 20px;
-  padding: clamp(36px, 5vw, 64px);
+  border-radius: var(--r-card-lg);
+  padding: clamp(var(--space-5), 5vw, var(--space-6));
   position: relative;
 }
 
-/* Large bold manifesto text */
+/* Large manifesto text — weight 600 (was 700) per typography update */
 .dsgn-play .play-closing .cm-manifesto__text {
+  font-family: var(--font-sans);
   font-size: clamp(1.5rem, 3.2vw, 2.4rem);
-  font-weight: 700;
-  line-height: 1.45;
-  color: #f7f6f3;
-  letter-spacing: -0.02em;
-  margin: 0 0 32px;
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+  color: var(--paper);
+  letter-spacing: var(--track-display);
+  margin: 0 0 var(--space-5);
 }
 
-/* Emphasis words — italic + coral underline */
+/* Emphasis words — italic + coral underline (coral is decorative,
+   directive §3) */
 .dsgn-play .play-closing .cm-manifesto__emphasis {
   position: relative;
   font-style: italic;
   display: inline;
-  /* ensure the underline pseudo-element stacks properly */
 }
 
 .dsgn-play .play-closing .cm-manifesto__underline {
@@ -86,10 +112,12 @@
   display: block;
 }
 
+/* Signature — mono, uppercase */
 .dsgn-play .play-closing .cm-manifesto__sign {
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
   text-transform: uppercase;
   color: rgba(198, 242, 78, 0.55);
 }
@@ -102,19 +130,25 @@
   background: var(--card);
 }
 
-.dsgn-play .play-closing .cm-how__inner {
-  /* inherits play-section padding */
-}
-
 .dsgn-play .play-closing .cm-how__header {
   max-width: 680px;
-  margin-bottom: clamp(48px, 7vw, 80px);
+  margin-bottom: clamp(var(--space-5), 7vw, var(--space-7));
+}
+
+/* HOW heading — drop play-h2 800 stomp, go to weight 600 + display tracking */
+.dsgn-play .play-closing .cm-how__heading {
+  font-family: var(--font-sans);
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-display);
+  letter-spacing: var(--track-display);
+  margin: 0;
 }
 
 .dsgn-play .play-closing .cm-how__lede {
-  margin-top: 20px;
-  font-size: 1rem;
-  line-height: 1.75;
+  margin-top: var(--space-3);
+  font-size: var(--fs-body-lg);
+  line-height: var(--lh-prose);
   color: var(--muted);
   max-width: 560px;
 }
@@ -131,10 +165,10 @@
 
 .dsgn-play .play-closing .cm-how__step {
   position: relative;
-  padding: 0 24px 0 0;
+  padding: 0 var(--space-4) 0 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--space-3);
 }
 
 /* Playful large-number badge */
@@ -145,13 +179,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.78rem;
-  font-weight: 900;
-  letter-spacing: 0.04em;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-sm);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
+  font-feature-settings: var(--num-tabular);
   flex-shrink: 0;
   position: relative;
   z-index: 2;
-  box-shadow: 0 4px 18px rgba(45, 91, 255, 0.28);
+  box-shadow: 0 4px 18px rgba(45, 91, 255, 0.22);
   will-change: transform;
   cursor: default;
 }
@@ -159,8 +195,8 @@
 /* Horizontal connector line — hidden on last step */
 .dsgn-play .play-closing .cm-how__connector {
   position: absolute;
-  top: 26px; /* badge centre */
-  left: 52px; /* badge width */
+  top: 26px;
+  left: 52px;
   right: 0;
   height: 2px;
   background: linear-gradient(
@@ -175,18 +211,20 @@
   display: none;
 }
 
+/* Step title — weight 600, sans, drop 800 */
 .dsgn-play .play-closing .cm-how__step-title {
-  font-size: 1.1rem;
-  font-weight: 800;
-  line-height: 1.3;
-  letter-spacing: -0.02em;
+  font-family: var(--font-sans);
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-tight);
   color: var(--ink);
   margin: 0;
 }
 
 .dsgn-play .play-closing .cm-how__step-body {
-  font-size: 0.875rem;
-  line-height: 1.65;
+  font-size: var(--fs-body-sm);
+  line-height: var(--lh-body);
   color: var(--muted);
   margin: 0;
 }
@@ -202,12 +240,10 @@
 
 .dsgn-play .play-closing .cm-founder__layout {
   display: grid;
-  /* Phase 4 audit fix: was fixed 320px which overflowed between 768-1024px.
-     Now scales with viewport so the portrait stays proportionate. */
   grid-template-columns: min(320px, 38%) 1fr;
-  gap: clamp(48px, 8vw, 96px);
+  gap: clamp(var(--space-5), 8vw, var(--space-7));
   align-items: center;
-  margin-top: 36px;
+  margin-top: var(--space-5);
 }
 
 /* Portrait column */
@@ -216,9 +252,9 @@
   flex-shrink: 0;
 }
 
-/* Playful rounded frame with a slight rotation */
+/* Playful rounded frame with a slight asymmetry */
 .dsgn-play .play-closing .cm-founder__frame {
-  border-radius: 28px 12px 28px 12px; /* deliberately asymmetric */
+  border-radius: 28px 12px 28px 12px;
   overflow: hidden;
   aspect-ratio: 1;
   box-shadow:
@@ -235,7 +271,7 @@
   display: block;
 }
 
-/* Blue initial badge */
+/* Blue initial badge — mono numeral, weight 600 (was 900) */
 .dsgn-play .play-closing .cm-founder__initial-badge {
   position: absolute;
   bottom: -16px;
@@ -244,9 +280,11 @@
   height: 64px;
   border-radius: 50%;
   background: var(--blue);
-  color: #fff;
+  color: var(--paper);
+  font-family: var(--font-mono);
   font-size: 1.65rem;
-  font-weight: 900;
+  font-weight: var(--fw-semibold);
+  letter-spacing: -0.01em;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -273,25 +311,27 @@
 .dsgn-play .play-closing .cm-founder__copy {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: var(--space-4);
 }
 
+/* Founder quote — editorial-magazine pull-quote, weight 500 italic */
 .dsgn-play .play-closing .cm-founder__quote {
+  font-family: var(--font-sans);
   font-size: clamp(1.1rem, 2.2vw, 1.55rem);
-  font-weight: 700;
-  line-height: 1.5;
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-tight);
   font-style: italic;
-  color: var(--ink);
-  letter-spacing: -0.02em;
-  border-left: 4px solid var(--coral);
-  padding-left: 24px;
+  color: var(--ink-2);
+  letter-spacing: var(--track-tight);
+  border-left: 2px solid var(--coral);
+  padding-left: var(--space-4);
   margin: 0;
 }
 
 .dsgn-play .play-closing .cm-founder__body {
-  font-size: 1rem;
-  line-height: 1.8;
-  color: var(--ink);
+  font-size: var(--fs-body-lg);
+  line-height: var(--lh-prose);
+  color: var(--ink-2);
   max-width: 600px;
 }
 
@@ -302,15 +342,22 @@
   margin-top: 4px;
 }
 
+/* Name — weight 600 sans */
 .dsgn-play .play-closing .cm-founder__name {
-  font-size: 1rem;
-  font-weight: 800;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
   color: var(--ink);
-  letter-spacing: -0.01em;
+  letter-spacing: var(--track-tight);
 }
 
+/* Role — mono meta */
 .dsgn-play .play-closing .cm-founder__role {
-  font-size: 0.8rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
   color: var(--muted);
 }
 
@@ -322,7 +369,7 @@
   background: var(--ink);
   position: relative;
   overflow: hidden;
-  padding: clamp(100px, 14vw, 180px) clamp(20px, 5vw, 72px);
+  padding: clamp(var(--space-7), 14vw, var(--space-8)) var(--section-px);
   text-align: center;
 }
 
@@ -355,45 +402,56 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 28px;
+  gap: var(--space-4);
 }
 
-/* Eyebrow (no play-eyebrow since it's on dark bg) */
+/* CTA eyebrow — mono, lime on dark */
 .dsgn-play .play-closing .cm-cta__eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font-size: 11px;
-  font-weight: 800;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
   text-transform: uppercase;
-  letter-spacing: 0.18em;
+  letter-spacing: var(--track-mono);
   color: var(--lime);
 }
 .dsgn-play .play-closing .cm-cta__eyebrow::before {
   content: "";
-  width: 26px;
-  height: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
   background: var(--lime);
-  border-radius: 3px;
 }
 
+/* CTA heading — line 1 weight 500, line 2 italic 600 (directive §6.7) */
 .dsgn-play .play-closing .cm-cta__heading {
+  font-family: var(--font-sans);
   font-size: clamp(2.4rem, 5.5vw, 4rem);
-  font-weight: 900;
-  line-height: 1.06;
-  letter-spacing: -0.035em;
-  color: #f7f6f3;
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-display);
+  letter-spacing: var(--track-display);
+  color: var(--paper);
   margin: 0;
 }
 
+.dsgn-play .play-closing .cm-cta__heading-line {
+  font-weight: var(--fw-medium);
+}
+
+/* Line 2 — italic 600, blue accent (was lime). Preserves the
+   "on the record." italic accent (directive §9). */
 .dsgn-play .play-closing .cm-cta__heading-em {
-  font-style: normal;
-  color: var(--lime);
+  font-style: italic;
+  font-weight: var(--fw-semibold);
+  color: var(--blue);
 }
 
 .dsgn-play .play-closing .cm-cta__body {
-  font-size: 1.05rem;
-  line-height: 1.7;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body-lg);
+  line-height: var(--lh-prose);
   color: rgba(247, 246, 243, 0.7);
   max-width: 480px;
 }
@@ -406,7 +464,7 @@
 
 .dsgn-play .play-closing .cm-cta__form-wrap form {
   display: flex;
-  gap: 10px;
+  gap: var(--space-2);
   flex-wrap: wrap;
   justify-content: center;
   width: 100%;
@@ -415,39 +473,48 @@
 .dsgn-play .play-closing .cm-cta__form-wrap input[type="email"] {
   flex: 1;
   min-width: 220px;
-  padding: 15px 22px;
-  border-radius: 999px;
-  font-size: 0.95rem;
-  font-family: inherit;
-  background: rgba(255, 255, 255, 0.12);
-  color: #fff;
-  border: 1.5px solid rgba(255, 255, 255, 0.15);
-  transition: background 0.2s, border-color 0.2s;
+  padding: 14px 18px;
+  border-radius: var(--r-input);
+  font-size: var(--fs-body);
+  font-family: var(--font-sans);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--paper);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  transition: background var(--dur-mid) var(--ease-out),
+              border-color var(--dur-mid) var(--ease-out),
+              box-shadow var(--dur-mid) var(--ease-out);
 }
 .dsgn-play .play-closing .cm-cta__form-wrap input[type="email"]::placeholder {
   color: rgba(255, 255, 255, 0.45);
 }
-.dsgn-play .play-closing .cm-cta__form-wrap input[type="email"]:focus {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.35);
+.dsgn-play .play-closing .cm-cta__form-wrap input[type="email"]:focus-visible {
+  outline: none;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: var(--lime);
+  box-shadow: 0 0 0 3px rgba(198, 242, 78, 0.22);
 }
 
 .dsgn-play .play-closing .cm-cta__form-wrap button {
-  padding: 15px 30px;
-  border: none;
-  border-radius: 999px;
+  padding: 12px 22px;
+  border: 1px solid var(--lime);
+  border-radius: var(--r-btn);
   background: var(--lime);
   color: var(--ink);
-  font-size: 0.95rem;
-  font-weight: 800;
-  font-family: inherit;
+  font-size: 14px;
+  font-weight: var(--fw-medium);
+  font-family: var(--font-sans);
+  letter-spacing: var(--track-body);
   cursor: pointer;
-  transition: transform 0.15s, box-shadow 0.15s;
+  box-shadow: var(--shadow-inset-hi);
+  transition: transform var(--dur-mid) var(--ease-out),
+              box-shadow var(--dur-mid) var(--ease-out),
+              background var(--dur-mid) var(--ease-out);
   white-space: nowrap;
 }
 .dsgn-play .play-closing .cm-cta__form-wrap button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 28px rgba(198, 242, 78, 0.4);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-inset-hi),
+              0 6px 18px rgba(198, 242, 78, 0.32);
 }
 .dsgn-play .play-closing .cm-cta__form-wrap button:disabled {
   opacity: 0.65;
@@ -461,15 +528,16 @@
   text-align: center;
 }
 .dsgn-play .play-closing .cm-cta__form-wrap .cta-success-title {
+  font-family: var(--font-sans);
   font-size: 1.35rem;
-  font-weight: 800;
-  color: #f7f6f3;
+  font-weight: var(--fw-semibold);
+  color: var(--paper);
   margin-bottom: 8px;
 }
 .dsgn-play .play-closing .cm-cta__form-wrap .cta-success-body {
-  font-size: 0.95rem;
+  font-size: var(--fs-body-sm);
   color: rgba(247, 246, 243, 0.65);
-  line-height: 1.65;
+  line-height: var(--lh-body);
 }
 .dsgn-play .play-closing .cm-cta__form-wrap .ochre {
   color: var(--lime);
@@ -483,9 +551,15 @@
 .dsgn-play .play-closing .cm-cta__apply-btn.play-btn.play-btn-ghost {
   color: rgba(247, 246, 243, 0.75);
   border-color: rgba(247, 246, 243, 0.25);
-  font-size: 0.9rem;
-  padding: 13px 26px;
-  transition: color 0.2s, border-color 0.2s, background 0.2s;
+  border-radius: var(--r-pill);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-body);
+  padding: 12px 22px;
+  transition: color var(--dur-mid) var(--ease-out),
+              border-color var(--dur-mid) var(--ease-out),
+              background var(--dur-mid) var(--ease-out);
 }
 .dsgn-play .play-closing .cm-cta__apply-btn.play-btn.play-btn-ghost:hover {
   color: var(--ink);
@@ -497,101 +571,104 @@
    FOOTER
 ═══════════════════════════════════════════════════════════ */
 
+/* Footer background: use --ink token (was hard-coded #0c0c0c).
+   One token, no drift (directive §6.7). */
 .dsgn-play .play-closing .cm-footer {
-  background: #0c0c0c;
+  background: var(--ink);
   color: rgba(247, 246, 243, 0.65);
-  padding: clamp(60px, 8vw, 100px) clamp(20px, 5vw, 72px) 36px;
+  padding: clamp(var(--space-6), 8vw, var(--space-7)) var(--section-px) var(--space-5);
 }
 
 .dsgn-play .play-closing .cm-footer__top {
-  max-width: 1280px;
+  max-width: var(--container-max);
   margin: 0 auto;
   display: grid;
   grid-template-columns: 1.8fr repeat(3, 1fr);
-  gap: clamp(28px, 4vw, 56px);
-  padding-bottom: 56px;
+  gap: clamp(var(--space-4), 4vw, var(--space-6));
+  padding-bottom: var(--space-6);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .dsgn-play .play-closing .cm-footer__wordmark {
   font-size: 1.6rem;
-  font-weight: 900;
-  letter-spacing: -0.045em;
-  color: #f7f6f3;
-  margin-bottom: 14px;
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--track-display);
+  color: var(--paper);
+  margin-bottom: var(--space-3);
 }
 
 .dsgn-play .play-closing .cm-footer__blurb {
-  font-size: 0.875rem;
-  line-height: 1.7;
-  /* Hardening pass (WCAG 1.4.3): was rgba(247,246,243, 0.42) = 3.84:1
-     on the #0c0c0c footer. Raised to 0.55 to match .cm-footer__link
-     opacity (which already passes) and clear AA at 5.9:1. */
+  font-family: var(--font-sans);
+  font-size: var(--fs-body-sm);
+  line-height: var(--lh-prose);
+  /* WCAG 1.4.3: 0.55 alpha = 5.9:1 on the ink footer. PRESERVE. */
   color: rgba(247, 246, 243, 0.55);
   max-width: 280px;
 }
 
+/* Column heading — mono uppercase (directive §1.4) */
 .dsgn-play .play-closing .cm-footer__col-heading {
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.16em;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
   text-transform: uppercase;
-  /* Hardening pass (WCAG 1.4.3): was 0.35 = 3.01:1 on the dark footer.
-     Raised to 0.55 to clear AA. Headings stay slightly bolder than body
-     via the existing weight 800 / uppercase / letter-spacing treatment. */
+  /* WCAG 1.4.3: PRESERVE 0.55 alpha. */
   color: rgba(247, 246, 243, 0.55);
-  margin-bottom: 16px;
+  margin-bottom: var(--space-3);
 }
 
 .dsgn-play .play-closing .cm-footer__col-links {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2);
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
 .dsgn-play .play-closing .cm-footer__link {
-  font-size: 0.875rem;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body-sm);
   color: rgba(247, 246, 243, 0.55);
   text-decoration: none;
-  transition: color 0.15s;
+  transition: color var(--dur-mid) var(--ease-out);
 }
 .dsgn-play .play-closing .cm-footer__link:hover {
-  color: #f7f6f3;
+  color: var(--paper);
 }
 
 /* Bottom bar */
 .dsgn-play .play-closing .cm-footer__bottom {
-  max-width: 1280px;
-  margin: 32px auto 0;
+  max-width: var(--container-max);
+  margin: var(--space-4) auto 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-2);
 }
 
+/* Footer meta — mono 12px (directive §6.7).
+   WCAG 1.4.3: alpha MUST remain ≥ 0.55. PRESERVE. */
 .dsgn-play .play-closing .cm-footer__copy {
-  font-size: 0.72rem;
-  /* Hardening pass (WCAG 1.4.3): was 0.28 = 2.34:1 (lowest in the audit).
-     Raised to 0.55 to clear AA. Copyright line keeps its de-emphasised
-     feel via the smaller font-size, not via opacity. */
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-sm);
+  font-weight: var(--fw-regular);
+  letter-spacing: var(--track-mono);
   color: rgba(247, 246, 243, 0.55);
 }
 
 .dsgn-play .play-closing .cm-footer__email {
-  font-size: 0.72rem;
-  /* Hardening pass (WCAG 1.4.3): was 0.4 = 3.6:1. Raised to 0.55 for AA
-     parity with the body links. */
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-sm);
   color: rgba(247, 246, 243, 0.55);
   text-decoration: underline;
   text-underline-offset: 3px;
-  transition: color 0.15s;
+  transition: color var(--dur-mid) var(--ease-out);
 }
 .dsgn-play .play-closing .cm-footer__email:hover {
-  color: #f7f6f3;
+  color: var(--paper);
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -602,7 +679,7 @@
 @media (max-width: 1024px) {
   .dsgn-play .play-closing .cm-how__steps {
     grid-template-columns: repeat(2, 1fr);
-    gap: 40px 32px;
+    gap: var(--space-5) var(--space-4);
   }
   .dsgn-play .play-closing .cm-how__step {
     padding-right: 0;
@@ -614,7 +691,7 @@
   /* FOUNDER: side-by-side → portrait smaller */
   .dsgn-play .play-closing .cm-founder__layout {
     grid-template-columns: 240px 1fr;
-    gap: 48px;
+    gap: var(--space-5);
   }
 
   /* FOOTER: 4-col → 2-col */
@@ -629,19 +706,19 @@
 @media (max-width: 768px) {
   /* MANIFESTO */
   .dsgn-play .play-closing .cm-manifesto__block {
-    padding: 28px 20px;
+    padding: var(--space-5) var(--space-4);
   }
 
   /* HOW */
   .dsgn-play .play-closing .cm-how__steps {
     grid-template-columns: 1fr;
-    gap: 36px;
+    gap: var(--space-5);
   }
 
   /* FOUNDER */
   .dsgn-play .play-closing .cm-founder__layout {
     grid-template-columns: 1fr;
-    gap: 36px;
+    gap: var(--space-5);
   }
   .dsgn-play .play-closing .cm-founder__portrait-col {
     max-width: 220px;
@@ -659,7 +736,7 @@
   /* FOOTER */
   .dsgn-play .play-closing .cm-footer__top {
     grid-template-columns: 1fr;
-    gap: 28px;
+    gap: var(--space-4);
   }
   .dsgn-play .play-closing .cm-footer__brand-col {
     grid-column: auto;

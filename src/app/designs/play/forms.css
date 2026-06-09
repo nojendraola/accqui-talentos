@@ -10,54 +10,65 @@
 .dsgn-play .play-field {
   display: block;
 }
+/* Field label — mono uppercase per Design Directives §5.2.
+   Mono is the marker for "data"; sans is the marker for "voice". */
 .dsgn-play .play-field__label {
   display: block;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
   color: var(--ink);
-  margin-bottom: 10px;
-}
-.dsgn-play .play-field__required {
-  color: var(--coral);
-  margin-left: 4px;
-}
-.dsgn-play .play-field__helper {
-  margin-top: 10px;
-  font-size: 13.5px;
-  color: var(--muted);
-  line-height: 1.55;
+  margin-bottom: var(--space-2);
 }
 /* Phase 5 audit fix (WCAG 1.4.3): error text in --coral #ff4d6d failed AA
-   contrast on paper (2.97:1, needs 4.5:1). Introduced --error token at
-   #c4153e which gives 5.27:1 on paper and 5.69:1 on white card. */
+   contrast on paper (2.97:1, needs 4.5:1). --error at #c4153e gives 5.27:1
+   on paper and 5.69:1 on white card. NOTE: the canonical declaration lives
+   in play-base.css; this duplicate is intentionally retained per scope
+   (forms.css is owned by other agents). Same value, no conflict. */
 .dsgn-play {
   --error: #c4153e;
 }
-.dsgn-play .play-field__error {
-  margin-top: 10px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--error);
-}
 .dsgn-play .play-field__required {
   color: var(--error);
-  font-weight: 800;
+  font-weight: var(--fw-medium);
   margin-left: 4px;
+}
+.dsgn-play .play-field__helper {
+  margin-top: var(--space-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-body-sm);
+  color: var(--muted);
+  line-height: var(--lh-body);
+}
+.dsgn-play .play-field__error {
+  margin-top: var(--space-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-body-sm);
+  font-weight: var(--fw-medium);
+  color: var(--error);
 }
 
 /* --- Text input + textarea ------------------------------------------------ */
+/* Flat, 6px radius, hairline border per Design Directives §5.2.
+   font-feature-settings: tabular figures so numeric inputs (year of birth,
+   counts) align without width jitter. */
 .dsgn-play .play-input,
 .dsgn-play .play-textarea {
   width: 100%;
-  padding: 14px 18px;
+  padding: 12px 14px;
+  font-family: var(--font-sans);
   font-size: 16px;            /* 16px to avoid iOS zoom-on-focus */
-  font-family: inherit;
+  line-height: 1.4;
+  font-feature-settings: var(--num-tabular);
   color: var(--ink);
   background: var(--card);
-  border: 1.5px solid var(--line);
-  border-radius: 14px;
-  transition: border-color 0.18s, box-shadow 0.18s, background 0.18s;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-input);
+  transition: border-color var(--dur-mid) var(--ease-out),
+              box-shadow var(--dur-mid) var(--ease-out),
+              background var(--dur-mid) var(--ease-out);
   -webkit-appearance: none;
   appearance: none;
 }
@@ -67,7 +78,7 @@
 }
 .dsgn-play .play-input:hover,
 .dsgn-play .play-textarea:hover {
-  border-color: rgba(17, 17, 17, 0.22);
+  border-color: var(--ink);
 }
 /* Phase 5 audit fix (WCAG 2.4.7 Focus Visible): the previous rule had
    `outline: none` and relied solely on box-shadow for the focus ring.
@@ -83,7 +94,7 @@
   outline: 2px solid var(--blue);
   outline-offset: 2px;
   border-color: var(--blue);
-  box-shadow: 0 0 0 4px rgba(45, 91, 255, 0.14);
+  box-shadow: var(--shadow-focus);
 }
 .dsgn-play .play-input:focus:not(:focus-visible),
 .dsgn-play .play-textarea:focus:not(:focus-visible) {
@@ -93,42 +104,55 @@
 .dsgn-play .play-textarea {
   resize: vertical;
   min-height: 120px;
-  line-height: 1.55;
+  line-height: var(--lh-body);
 }
 .dsgn-play .play-input--error,
 .dsgn-play .play-textarea--error {
-  border-color: var(--coral);
-  box-shadow: 0 0 0 4px rgba(255, 77, 109, 0.14);
+  border-color: var(--error);
+  box-shadow: 0 0 0 3px rgba(196, 21, 62, 0.14);
 }
 
 /* --- Chip (used by yes/no, single-select, multi-select) ------------------ */
+/* 8px radius (--r-chip), hairline border, mono-friendly label per
+   Design Directives §5.2. Both [aria-checked="true"] and [aria-pressed="true"]
+   CSS rules are REQUIRED (test contract — wizard SingleSelectField uses
+   aria-checked, MultiSelectField/YesNoField use aria-pressed). They MUST
+   render identical checked state. */
 .dsgn-play .play-chip-group {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--space-2);
 }
 .dsgn-play .play-chip {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 11px 18px;
+  padding: 10px 16px;
   min-height: 44px;            /* WCAG 2.5.5 touch target */
-  font-size: 14.5px;
-  font-weight: 600;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: var(--fw-medium);
   color: var(--ink);
   background: var(--card);
-  border: 1.5px solid var(--line);
-  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-chip);
   cursor: pointer;
-  transition: border-color 0.18s, background 0.18s, color 0.18s, transform 0.15s;
-  font-family: inherit;
+  transition: border-color var(--dur-mid) var(--ease-out),
+              background var(--dur-mid) var(--ease-out),
+              color var(--dur-mid) var(--ease-out),
+              transform var(--dur-mid) var(--ease-out);
 }
 .dsgn-play .play-chip:hover {
   border-color: var(--ink);
   background: var(--paper);
 }
-.dsgn-play .play-chip[aria-pressed="true"],
+/* Both selector rules MUST coexist per §5.2 test contract. */
 .dsgn-play .play-chip[aria-checked="true"] {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.dsgn-play .play-chip[aria-pressed="true"] {
   background: var(--ink);
   color: var(--paper);
   border-color: var(--ink);
@@ -139,11 +163,11 @@
   justify-content: center;
   width: 16px;
   height: 16px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--lime);
-  color: var(--ink);
+  color: var(--lime-ink);
   font-size: 10px;
-  font-weight: 900;
+  font-weight: var(--fw-bold);
 }
 .dsgn-play .play-chip--yesno {
   min-width: 96px;
@@ -151,35 +175,39 @@
   text-transform: lowercase;
 }
 
-/* --- Save indicator — Notion-style subtle corner indicator --------------- */
+/* --- Save indicator — mono label per Design Directives §5.2 -------------- */
+/* Mono uppercase. NO opacity reduction on --idle (test contract — would
+   crush effective contrast below AA per axe). Uses --blue-ink (AA-safe)
+   for saving and --success token for saved. */
 .dsgn-play .play-saveindicator {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
   /* Sits in the top-right of the header flex column — aligned to end */
   align-self: flex-end;
   margin-bottom: 2px;
-  transition: opacity 0.3s;
 }
 .dsgn-play .play-saveindicator__dot {
-  width: 5px; height: 5px; border-radius: 999px; flex-shrink: 0;
+  width: 5px; height: 5px; border-radius: var(--r-pill); flex-shrink: 0;
 }
 /* Hardening pass (WCAG 1.4.3): opacity removed entirely. var(--muted)
    #6b675f on paper #f7f6f3 is 5.40:1 (passes AA 4.5:1). The earlier
    0.55 → 0.85 step was incremental but still failed at axe-measured
-   3.84:1 because the compositied display colour landed at #807c75.
+   3.84:1 because the composited display colour landed at #807c75.
    With opacity gone, idle now renders at the same effective contrast
    as the muted body copy elsewhere. */
 .dsgn-play .play-saveindicator--idle   { color: var(--muted); }
 .dsgn-play .play-saveindicator--idle   .play-saveindicator__dot { background: var(--muted); }
-.dsgn-play .play-saveindicator--saving { color: var(--blue); opacity: 1; }
-.dsgn-play .play-saveindicator--saving .play-saveindicator__dot { background: var(--blue); animation: play-pulse 1.4s ease-in-out infinite; }
-.dsgn-play .play-saveindicator--saved  { color: #1f7a3a; opacity: 1; }
-.dsgn-play .play-saveindicator--saved  .play-saveindicator__dot { background: #1f7a3a; }
-.dsgn-play .play-saveindicator--error  { color: var(--error); opacity: 1; }
+.dsgn-play .play-saveindicator--saving { color: var(--blue-ink); }
+.dsgn-play .play-saveindicator--saving .play-saveindicator__dot { background: var(--blue-ink); animation: play-pulse 1.4s ease-in-out infinite; }
+.dsgn-play .play-saveindicator--saved  { color: var(--success); }
+.dsgn-play .play-saveindicator--saved  .play-saveindicator__dot { background: var(--success); }
+.dsgn-play .play-saveindicator--error  { color: var(--error); }
 .dsgn-play .play-saveindicator--error  .play-saveindicator__dot { background: var(--error); }
 @keyframes play-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
 @keyframes play-upload-indeterminate {
@@ -252,7 +280,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-weight: 700;
+  font-family: var(--font-sans);
+  font-weight: var(--fw-bold);
   font-size: 14px;
   letter-spacing: -0.02em;
   color: var(--ink);
@@ -260,7 +289,7 @@
   text-decoration: none;
   padding: 4px 6px;
   border-radius: 6px;
-  transition: opacity 160ms ease;
+  transition: opacity var(--dur-mid) var(--ease-out);
 }
 .dsgn-play .play-stepshell__brand:hover { opacity: 0.75; }
 .dsgn-play .play-stepshell__brand:focus-visible {
@@ -268,16 +297,20 @@
   outline-offset: 2px;
 }
 .dsgn-play .play-stepshell__brand-signin {
-  font-size: 12px;
-  font-weight: 700;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
   color: var(--muted);
   text-decoration: none;
   padding: 6px 10px;
-  border-radius: 999px;
-  transition: color 160ms ease, background 160ms ease;
+  border-radius: var(--r-pill);
+  transition: color var(--dur-mid) var(--ease-out),
+              background var(--dur-mid) var(--ease-out);
 }
 .dsgn-play .play-stepshell__brand-signin:hover {
-  color: var(--blue);
+  color: var(--blue-ink);
   background: rgba(45, 91, 255, 0.08);
 }
 .dsgn-play .play-stepshell__brand-signin:focus-visible {
@@ -349,25 +382,29 @@
   }
 }
 .dsgn-play .play-progress__step-btn {
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-sm);
+  font-weight: var(--fw-medium);
   color: var(--muted);
   background: transparent;
   border: none;
   padding: 2px 4px;
   cursor: pointer;
   border-radius: 4px;
-  transition: color 0.15s, background 0.15s;
+  transition: color var(--dur-fast) var(--ease-out),
+              background var(--dur-fast) var(--ease-out);
   line-height: 1;
 }
 .dsgn-play .play-progress__step-btn:hover {
   color: var(--ink);
-  background: var(--paper-2, #f5f4f0);
+  background: var(--paper-2, #efece6);
 }
+/* Mono "/" separators per Design Directives §1.4 (breadcrumb separators
+   render in monospace). */
 .dsgn-play .play-progress__sep {
-  font-size: 11px;
-  color: var(--line);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  color: var(--muted-2);
   margin: 0 3px;
   user-select: none;
 }
@@ -375,8 +412,9 @@
   /* Only the current name on mobile */
 }
 .dsgn-play .play-progress__current-label {
+  font-family: var(--font-sans);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
@@ -384,25 +422,31 @@
   max-width: 26ch;
 }
 
-/* Right side: position indicator */
+/* Right side: position indicator — mono with tabular figures per §6.9
+   ("1 / 6" pill renders in mono var(--font-mono), 12px, --track-mono). */
 .dsgn-play .play-progress__position {
   flex-shrink: 0;
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-sm);
   color: var(--muted);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
+  font-feature-settings: var(--num-tabular);
+  letter-spacing: var(--track-mono);
 }
 /* Show mobile pill only on small screens */
 .dsgn-play .play-progress__pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
-  font-weight: 700;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
   color: var(--muted);
-  background: var(--paper-2, #f5f4f0);
-  border-radius: 999px;
+  background: var(--paper-2, #efece6);
+  border-radius: var(--r-pill);
   padding: 2px 8px;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--track-mono);
+  font-feature-settings: var(--num-tabular);
 }
 .dsgn-play .play-progress__position-text {
   display: none;
@@ -421,6 +465,8 @@
 }
 
 /* --- StepShell (form wrapper) -------------------------------------------- */
+/* Step h1 unified to --fs-h1 weight 500 per Design Directives §6.9 —
+   step pages no longer outrank the rest of the system. */
 .dsgn-play .play-stepshell {
   max-width: 760px;
   margin: 0 auto;
@@ -428,25 +474,27 @@
   display: flex;
   flex-direction: column;
   /* Spacious gap between header → body → nav */
-  gap: 56px;
+  gap: var(--space-6);
 }
 .dsgn-play .play-stepshell__header {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-2);
 }
 /* SaveIndicator aligns to top-right via flex align-self:flex-end */
 .dsgn-play .play-stepshell__title {
-  font-size: clamp(36px, 6vw, 60px);
-  line-height: 1.01;
-  letter-spacing: -0.035em;
-  font-weight: 800;
+  font-family: var(--font-sans);
+  font-size: var(--fs-h1);
+  line-height: var(--lh-display);
+  letter-spacing: var(--track-display);
+  font-weight: var(--fw-medium);
   color: var(--ink);
   margin: 0;
 }
 .dsgn-play .play-stepshell__subtitle {
-  font-size: 17px;
-  line-height: 1.55;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body-lg);
+  line-height: var(--lh-body);
   color: var(--muted);
   max-width: 56ch;
   margin: 4px 0 0;
@@ -454,13 +502,13 @@
 .dsgn-play .play-stepshell__body {
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: var(--space-5);
 }
 .dsgn-play .play-stepshell__nav {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 28px;
+  padding-top: var(--space-4);
   border-top: 1px solid var(--line);
   gap: 12px;
 }
@@ -471,12 +519,14 @@
   align-items: center;
   gap: 8px;
 }
+/* kbd hint — mono, hairline border, paper-2 fill per Design Directives §6.9. */
 .dsgn-play .play-stepshell__kbd-hint {
-  font-size: 11px;
-  font-weight: 600;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
   color: var(--muted);
-  background: var(--paper-2, #f5f4f0);
-  border: 1px solid var(--line);
+  background: var(--paper-2, #efece6);
+  border: 1px solid var(--line-2);
   border-radius: 5px;
   padding: 2px 6px;
   letter-spacing: 0;
@@ -492,26 +542,32 @@
   }
 }
 
+/* Continue → play-btn-primary (10px radius, ink fill, inset top highlight,
+   blue glow on hover). Back → play-btn-ghost pill (999px). Per §6.9 + §5.1. */
 .dsgn-play .play-stepshell__back,
 .dsgn-play .play-stepshell__next {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  padding: 14px 26px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-body);
+  padding: 12px 18px;
   min-height: 50px;
-  border-radius: 999px;
   cursor: pointer;
-  border: 1.5px solid transparent;
-  transition: background 0.18s, color 0.18s, border-color 0.18s,
-              transform 0.18s, box-shadow 0.18s;
+  border: 1px solid transparent;
+  transition: background var(--dur-mid) var(--ease-out),
+              color var(--dur-mid) var(--ease-out),
+              border-color var(--dur-mid) var(--ease-out),
+              transform var(--dur-mid) var(--ease-out),
+              box-shadow var(--dur-mid) var(--ease-out);
 }
 .dsgn-play .play-stepshell__back {
   background: transparent;
   color: var(--ink);
-  border-color: var(--line);
+  border-color: var(--line-2);
+  border-radius: var(--r-pill);
 }
 .dsgn-play .play-stepshell__back:hover {
   border-color: var(--ink);
@@ -521,16 +577,19 @@
   background: var(--ink);
   color: var(--paper);
   border-color: var(--ink);
+  border-radius: var(--r-btn);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 .dsgn-play .play-stepshell__next:not(:disabled):hover {
   background: var(--blue);
   border-color: var(--blue);
-  transform: scale(1.02);
-  box-shadow: 0 4px 18px rgba(45, 91, 255, 0.22);
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14),
+              0 6px 18px rgba(45, 91, 255, 0.22);
 }
 .dsgn-play .play-stepshell__next:not(:disabled):active {
-  transform: scale(1);
-  box-shadow: none;
+  transform: translateY(0);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 .dsgn-play .play-stepshell__next--quiet { /* used when there's no next action (e.g. spacer) */
   visibility: hidden;
@@ -558,35 +617,41 @@
 }
 
 /* --- Fieldset / Card containers (for groups of fields) ------------------- */
+/* Card hairline border + 14px radius per Design Directives §5.1.
+   Legend: mono uppercase blue-ink per §6.9 ("Links · all optional" style). */
 .dsgn-play .play-fieldset {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 22px;
-  padding: clamp(20px, 4vw, 32px);
+  border-radius: var(--r-card);
+  padding: var(--card-pad);
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: var(--space-4);
 }
 .dsgn-play .play-fieldset__legend {
-  font-size: 11px;
-  font-weight: 800;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
   text-transform: uppercase;
-  letter-spacing: 0.18em;
-  color: var(--blue);
+  letter-spacing: var(--track-mono);
+  color: var(--blue-ink);
   margin: 0 0 4px;
 }
 
 /* --- Checkbox / GDPR-style consent --------------------------------------- */
+/* Hairline border, 14px radius per Design Directives §5.1.
+   Error state uses --error (not --coral — coral is decorative-only per §3). */
 .dsgn-play .play-checkbox {
   display: flex;
   align-items: flex-start;
   gap: 14px;
   padding: 16px 18px;
   background: var(--card);
-  border: 1.5px solid var(--line);
-  border-radius: 16px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-card);
   cursor: pointer;
-  transition: border-color 0.18s, background 0.18s;
+  transition: border-color var(--dur-mid) var(--ease-out),
+              background var(--dur-mid) var(--ease-out);
 }
 .dsgn-play .play-checkbox:hover {
   border-color: var(--ink);
@@ -600,12 +665,13 @@
   cursor: pointer;
 }
 .dsgn-play .play-checkbox__label {
+  font-family: var(--font-sans);
   font-size: 15px;
   line-height: 1.5;
   color: var(--ink);
 }
 .dsgn-play .play-checkbox--error {
-  border-color: var(--coral);
+  border-color: var(--error);
 }
 
 /* --- Spacious body variant (Step 1) -------------------------------------- */
@@ -622,9 +688,10 @@
   right: 16px;
   top: 50%;
   transform: translateY(-50%);
+  font-family: var(--font-sans);
   font-size: 15px;
-  font-weight: 700;
-  color: #1f7a3a;
+  font-weight: var(--fw-bold);
+  color: var(--success);
   pointer-events: none;
   animation: play-ok-pop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
@@ -639,30 +706,36 @@
   flex-direction: column;
   gap: 0;
 }
+/* Disclosure expanded state: --blue border, mono toggle label, 10px radius,
+   body card joined seamlessly below per Design Directives §6.9. */
 .dsgn-play .play-disclosure__toggle {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: 700;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
   color: var(--ink);
   background: transparent;
-  border: 1.5px solid var(--line);
-  border-radius: 14px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-btn);
   padding: 14px 20px;
   cursor: pointer;
-  transition: border-color 0.18s, background 0.18s, color 0.18s;
+  transition: border-color var(--dur-mid) var(--ease-out),
+              background var(--dur-mid) var(--ease-out),
+              color var(--dur-mid) var(--ease-out);
   text-align: left;
   width: 100%;
 }
 .dsgn-play .play-disclosure__toggle:hover {
   border-color: var(--ink);
-  background: var(--paper-2, #f5f4f0);
+  background: var(--paper-2, #efece6);
 }
 .dsgn-play .play-disclosure__toggle[aria-expanded="true"] {
   border-color: var(--blue);
-  color: var(--blue);
+  color: var(--blue-ink);
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
   border-bottom-color: transparent;
@@ -673,12 +746,12 @@
   justify-content: center;
   width: 22px;
   height: 22px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--line);
   font-size: 16px;
-  font-weight: 900;
+  font-weight: var(--fw-bold);
   flex-shrink: 0;
-  transition: background 0.18s;
+  transition: background var(--dur-mid) var(--ease-out);
 }
 .dsgn-play .play-disclosure__toggle:hover .play-disclosure__icon,
 .dsgn-play .play-disclosure__toggle[aria-expanded="true"] .play-disclosure__icon {
@@ -686,20 +759,23 @@
   color: var(--paper);
 }
 .dsgn-play .play-disclosure__hint {
-  font-size: 12.5px;
-  font-weight: 500;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body-sm);
+  font-weight: var(--fw-regular);
   color: var(--muted);
   margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
 }
 .dsgn-play .play-disclosure__body {
-  border: 1.5px solid var(--blue);
+  border: 1px solid var(--blue);
   border-top: none;
-  border-bottom-left-radius: 14px;
-  border-bottom-right-radius: 14px;
-  padding: clamp(20px, 4vw, 32px);
+  border-bottom-left-radius: var(--r-btn);
+  border-bottom-right-radius: var(--r-btn);
+  padding: var(--card-pad);
   display: flex;
   flex-direction: column;
-  gap: 40px;
+  gap: var(--space-5);
   animation: play-reveal 0.25s ease both;
 }
 @keyframes play-reveal {
@@ -727,10 +803,8 @@
     width: 100%;
     justify-content: center;
   }
-  .dsgn-play .play-input,
-  .dsgn-play .play-textarea {
-    border-radius: 12px;
-  }
+  /* Inputs keep --r-input (6px) across breakpoints — the off-pattern radius
+     stack reads as deliberate at every size. */
 }
 
 /* --- Reduced-motion overrides (belt-and-suspenders for CSS animations) --- */

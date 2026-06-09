@@ -10,9 +10,13 @@
 .dsgn-play .play-movein {
   background: var(--ink);
   color: var(--paper);
-  padding: clamp(72px, 10vw, 140px) clamp(20px, 5vw, 72px);
+  padding: clamp(72px, 10vw, 140px) clamp(20px, 5vw, 72px) clamp(64px, 8vw, 108px);
   overflow: hidden;
   position: relative;
+}
+
+.dsgn-play .play-movein + .play-toolkit {
+  padding-top: clamp(56px, 7vw, 96px);
 }
 
 /* Subtle grid texture in background */

@@ -339,10 +339,14 @@ export function MultiSelectField({
 }
 
 export function SaveIndicator({ status }: { status: SaveStatus }) {
+  // Mono uppercase labels per Design Directives §5.2. Text content stays
+  // lowercase here; the CSS rule `text-transform: uppercase` on
+  // .play-saveindicator renders them as "READY", "SAVING…", "SAVED",
+  // "SAVE FAILED" — matching the man-page chrome aesthetic.
   const TEXT: Record<SaveStatus, string> = {
     idle: "ready",
     saving: "saving…",
-    saved: "saved ✓",
+    saved: "saved",
     error: "save failed",
   };
   return (

@@ -1,8 +1,9 @@
 /* ============================================================
    HeroPlay — scoped styles for the "play" design nav + hero.
    All rules live under .dsgn-play so they compose safely with
-   play-base.css (which defines --paper, --ink, --blue, --coral,
-   --lime, --muted, --line, --card and the .play-btn classes).
+   play-base.css (which defines all design tokens — paper, ink,
+   blue, coral, lime, muted, line, card, motion durations, type
+   scales, spacing, radii, and the shared .play-btn family).
    ============================================================ */
 
 /* ══════════════════════════════════════════════════════════════
@@ -21,14 +22,19 @@
   padding: 0;
   position: relative;
   cursor: pointer;
-  /* Ensure focus ring matches the pill shape of the inner button */
-  border-radius: 999px;
+  /* Focus ring matches the 10px primary button shape (was 999 pill). */
+  border-radius: var(--r-btn);
 }
 
 .dsgn-play .play-mag__inner {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+/* The ghost CTA still pills, so its magnetic wrapper rounds fully. */
+.dsgn-play .play-mag:has(.play-btn-ghost) {
+  border-radius: var(--r-pill);
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -47,9 +53,9 @@
   /* Transparent until scrolled */
   background: transparent;
   transition:
-    background 0.28s ease,
-    box-shadow 0.28s ease,
-    backdrop-filter 0.28s ease;
+    background var(--dur-slow) var(--ease-in-out),
+    box-shadow var(--dur-slow) var(--ease-in-out),
+    backdrop-filter var(--dur-slow) var(--ease-in-out);
 }
 
 .dsgn-play .play-nav--scrolled {
@@ -60,7 +66,7 @@
 }
 
 .dsgn-play .play-nav__inner {
-  max-width: 1280px;
+  max-width: var(--container-max);
   width: 100%;
   margin: 0 auto;
   display: flex;
@@ -76,7 +82,7 @@
   color: var(--ink);
   text-decoration: none;
   flex-shrink: 0;
-  transition: color 0.15s ease;
+  transition: color var(--dur-fast) var(--ease-out);
 }
 .dsgn-play .play-nav__brand:hover {
   color: var(--blue);
@@ -94,10 +100,10 @@
 
 .dsgn-play .play-nav__link {
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   color: rgba(17, 17, 17, 0.65);
   text-decoration: none;
-  transition: color 0.15s ease;
+  transition: color var(--dur-fast) var(--ease-out);
   letter-spacing: -0.01em;
 }
 .dsgn-play .play-nav__link:hover {
@@ -113,11 +119,13 @@
 }
 .dsgn-play .play-nav__signin {
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   color: var(--ink);
   padding: 8px 12px;
-  border-radius: 999px;
-  transition: color 0.15s ease, background 0.15s ease;
+  border-radius: var(--r-pill);
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out);
   letter-spacing: -0.01em;
 }
 .dsgn-play .play-nav__signin:hover {
@@ -129,13 +137,13 @@
   outline-offset: 2px;
 }
 
-/* Nav CTA — uses shared .play-btn.play-btn-primary */
+/* Nav CTA — uses shared .play-btn.play-btn-primary (10px radius). */
 .dsgn-play .play-nav__cta {
   font-size: 0.85rem;
   padding: 10px 22px;
 }
 /* On very narrow phones, hide the sign-in TEXT but keep the CTA + brand
-   visible. We'll surface sign-in via the PublicNav pattern on other pages
+   visible. We surface sign-in via the PublicNav pattern on other pages
    anyway; the homepage nav's sign-in is a secondary entry point. */
 @media (max-width: 480px) {
   .dsgn-play .play-nav__signin { display: none; }
@@ -176,25 +184,28 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 28px;
+  gap: var(--space-5);
 }
 
-/* ── Tag badge ── */
+/* ── Tag badge ──
+   Lime pill with mono uppercase label — the only place the lime pill
+   appears on the hero. */
 .dsgn-play .play-hero__tag {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
   text-transform: uppercase;
-  color: rgba(17, 17, 17, 0.7);
+  color: var(--lime-ink);
   background: var(--lime);
   padding: 6px 14px 6px 10px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
 }
 
-/* Pulsing lime dot */
+/* Pulsing ink dot */
 .dsgn-play .play-hero__tag-dot {
   width: 8px;
   height: 8px;
@@ -209,12 +220,15 @@
   50% { opacity: 0.45; transform: scale(0.78); }
 }
 
-/* ── Headline ── */
+/* ── Headline ──
+   Hero h1 keeps the campaign-scale display. Weight is dialed back to
+   700 (was 800/900) — the editorial brief is medium-weight for display,
+   but the homepage hero retains 700 because it carries the campaign. */
 .dsgn-play .play-hero__h1 {
-  font-size: clamp(48px, 9vw, 130px);
-  font-weight: 900;
-  line-height: 1.0;
-  letter-spacing: -0.04em;
+  font-size: var(--fs-h1-hero);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-display);
+  letter-spacing: var(--track-display);
   color: var(--ink);
   margin: 0;
 }
@@ -237,7 +251,8 @@
   opacity: 0.55;
 }
 
-/* Hand-drawn SVG scribble overlaid at ~55% height */
+/* Hand-drawn SVG scribble overlaid at ~55% height.
+   PRESERVED — brand-load-bearing per directive §6.1. */
 .dsgn-play .play-hero__scribble {
   position: absolute;
   left: -2%;
@@ -258,12 +273,14 @@
   cursor: default;
 }
 
-/* ── Standfirst ── */
+/* ── Standfirst ──
+   19px lede, muted, max 540px (was 580). Tighter measure reads as more
+   considered. */
 .dsgn-play .play-hero__stand {
-  font-size: clamp(1rem, 1.6vw, 1.2rem);
-  line-height: 1.72;
+  font-size: var(--fs-lede);
+  line-height: var(--lh-body);
   color: var(--muted);
-  max-width: 580px;
+  max-width: 540px;
   margin: 0;
 }
 
@@ -271,58 +288,72 @@
 .dsgn-play .play-hero__ctas {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: var(--space-3);
   align-items: center;
 }
 
-/* Override play-btn sizing for the hero */
+/* Hero-scale buttons. The primary uses the 10px radius family (via the
+   shared .play-btn-primary rule in play-base.css); the ghost stays pill
+   via .play-btn-ghost. We just size them up for the hero. */
 .dsgn-play .play-hero__ctas .play-btn {
   font-size: 1rem;
   padding: 16px 32px;
 }
 
-/* ── Stats chips ── */
+/* The Stripe-style arrow translate. The primary CTA label already contains
+   the "→" glyph (preserved verbatim per test contract). We treat the
+   trailing whitespace + glyph as a single typographic affordance and slide
+   the whole label's letter-spacing on hover so the arrow drifts right. */
+.dsgn-play .play-hero__ctas .play-btn-primary {
+  transition:
+    background var(--dur-mid) var(--ease-out),
+    color var(--dur-mid) var(--ease-out),
+    transform var(--dur-mid) var(--ease-out),
+    box-shadow var(--dur-mid) var(--ease-out),
+    letter-spacing var(--dur-mid) var(--ease-out);
+}
+.dsgn-play .play-hero__ctas .play-btn-primary:hover {
+  letter-spacing: 0.012em;
+}
+
+/* ── Stats row ──
+   3-column grid sitting beneath a single hairline rule. All numerics
+   render in JetBrains Mono with tabular figures (font-feature-settings
+   "tnum" + "lnum") so CountUp digits don't shift width while animating.
+   Labels render in mono uppercase 11px, --track-mono. */
 .dsgn-play .play-hero__stats {
-  display: flex;
-  align-items: stretch;
-  gap: 0;
-  flex-wrap: wrap;
-  row-gap: 16px;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: end;
+  gap: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
 }
 
 .dsgn-play .play-hero__stat {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 0 24px;
-  position: relative;
-}
-.dsgn-play .play-hero__stat:first-child {
-  padding-left: 0;
-}
-
-.dsgn-play .play-hero__stat-divider {
-  position: absolute;
-  left: 0;
-  top: 4px;
-  bottom: 4px;
-  width: 1px;
-  background: var(--line);
+  gap: 6px;
+  min-width: 0;
 }
 
 .dsgn-play .play-hero__stat-val {
-  font-size: clamp(1.5rem, 2.6vw, 2.1rem);
-  font-weight: 900;
-  letter-spacing: -0.04em;
+  font-family: var(--font-mono);
+  font-size: clamp(1.6rem, 2.8vw, 2.2rem);
+  font-weight: var(--fw-medium);
+  font-feature-settings: var(--num-tabular);
+  letter-spacing: -0.01em;
   color: var(--ink);
   line-height: 1;
 }
 
 .dsgn-play .play-hero__stat-lbl {
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
   color: var(--muted);
-  letter-spacing: 0.03em;
+  letter-spacing: var(--track-mono);
   text-transform: uppercase;
 }
 
@@ -337,7 +368,7 @@
   border: 1.5px solid var(--line);
   color: var(--muted);
   animation: play-bounce 2.4s ease-in-out infinite;
-  margin-top: 8px;
+  margin-top: var(--space-1);
 }
 
 .dsgn-play .play-hero__scroll-cue svg {
@@ -363,12 +394,12 @@
   }
 
   .dsgn-play .play-hero__inner {
-    gap: 22px;
+    gap: var(--space-4);
   }
 
   .dsgn-play .play-hero__ctas {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
   }
 
   /* Outer magnetic wrapper must also stretch so the inner button fills the row */
@@ -383,20 +414,17 @@
     padding: 14px 24px;
   }
 
+  /* Stats collapse to a single column on phones so the mono numerics keep
+     their alignment instead of squeezing into 3 cramped cells. */
   .dsgn-play .play-hero__stats {
-    flex-direction: column;
-    gap: 12px;
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
   }
 
   .dsgn-play .play-hero__stat {
-    padding: 0;
     flex-direction: row;
     align-items: baseline;
-    gap: 8px;
-  }
-
-  .dsgn-play .play-hero__stat-divider {
-    display: none;
+    gap: var(--space-2);
   }
 }
 
@@ -419,5 +447,9 @@
   .dsgn-play .play-hero__word,
   .dsgn-play .play-hero__accent {
     will-change: auto;
+  }
+
+  .dsgn-play .play-hero__ctas .play-btn-primary:hover {
+    letter-spacing: normal;
   }
 }

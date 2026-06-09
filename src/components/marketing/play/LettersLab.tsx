@@ -384,7 +384,9 @@ export function LettersLab() {
       />
       {/* ── Section head ─────────────────────────────────────── */}
       <div className="ll-head">
-        <span className="play-eyebrow">The drafter</span>
+        <span className="play-eyebrow play-eyebrow--numbered" data-num="04">
+          The drafter
+        </span>
         <h2 id="letters-heading" className="play-h2 ll-heading">
           Pick a problem.
           <br />

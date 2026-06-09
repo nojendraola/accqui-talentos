@@ -2,12 +2,24 @@
    Play — auth.css
    Sign-in / Sign-up / Forgot / Reset pages.
    Scoped under .dsgn-play. Centred narrow column on paper.
+
+   v2 — unified design system:
+   - Card: 14px radius, hairline border, inset top highlight (no
+     floating shadow stack). Paper-on-paper, not a floating panel.
+   - Kicker: monospace 11px uppercase in --blue-ink. Man-page chrome.
+   - h1: --fs-h1, weight 500, --track-display.
+   - Inputs/labels follow forms.css (6px radius, mono uppercase labels).
+   - Submit button: 10px radius, ink fill, --shadow-inset-hi, blue glow
+     on hover.
+   - Textlinks: --blue-ink (AA-safe), with arrow that translates 4px on
+     hover for the "Use a password/magic link instead →" toggle.
+   - Error block: --error token, 6px radius matching input radius.
 ============================================================ */
 
 .dsgn-play .play-auth {
   position: relative;
   min-height: 100vh;
-  padding: clamp(32px, 5vw, 56px) clamp(20px, 5vw, 48px);
+  padding: clamp(var(--space-5), 5vw, var(--space-6)) clamp(var(--space-4), 5vw, var(--space-6));
   display: flex;
   flex-direction: column;
 }
@@ -26,82 +38,98 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: clamp(40px, 7vw, 64px);
+  margin-bottom: clamp(var(--space-5), 7vw, var(--space-6));
 }
 .dsgn-play .play-auth__brand {
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
-  font-weight: 800;
+  font-weight: var(--fw-bold);
   font-size: 20px;
-  letter-spacing: -0.025em;
+  letter-spacing: var(--track-tight);
   text-transform: lowercase;
   color: var(--ink);
   text-decoration: none;
-  transition: opacity 160ms ease;
+  transition: opacity var(--dur-mid) var(--ease-out);
 }
 .dsgn-play .play-auth__brand:hover { opacity: 0.7; }
 .dsgn-play .play-auth__brand-dot { color: var(--blue); }
 .dsgn-play .play-auth__topbar-link {
-  font-size: 13px;
-  font-weight: 600;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
   color: var(--muted);
   text-decoration: none;
-  transition: color 160ms ease;
+  transition: color var(--dur-fast) var(--ease-in-out);
 }
 .dsgn-play .play-auth__topbar-link:hover { color: var(--ink); }
 
-/* --- The card / hero ------------------------------------------------------ */
+/* --- The card / hero ------------------------------------------------------
+   Paper-on-paper: hairline border + 1px inset top highlight. Flat by
+   default — no permanent drop shadow. The card reads as a sheet, not a
+   floating panel.
+*/
 .dsgn-play .play-auth__card {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 24px;
-  padding: clamp(32px, 5vw, 48px) clamp(28px, 5vw, 40px);
-  box-shadow: 0 1px 0 rgba(17, 17, 17, 0.02), 0 8px 24px -12px rgba(17, 17, 17, 0.06);
+  border-radius: var(--r-card);
+  padding: var(--card-pad);
+  box-shadow: var(--shadow-inset-hi);
 }
+
+/* Kicker — monospace uppercase, AA-safe blue. Man-page chrome above h1.
+   No ::before bar — the mono treatment IS the signal. */
 .dsgn-play .play-auth__kicker {
   display: inline-block;
-  margin: 0 0 16px;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.18em;
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
   text-transform: uppercase;
-  color: var(--blue);
+  color: var(--blue-ink);
 }
+
 .dsgn-play .play-auth__h1 {
-  margin: 0 0 12px;
-  font-size: clamp(28px, 4.8vw, 38px);
-  line-height: 1.1;
-  font-weight: 800;
-  letter-spacing: -0.025em;
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-h1);
+  line-height: var(--lh-display);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-display);
   color: var(--ink);
 }
 .dsgn-play .play-auth__h1-accent { color: var(--blue); }
+
 .dsgn-play .play-auth__lede {
-  margin: 0 0 28px;
-  font-size: 15px;
-  line-height: 1.55;
+  margin: 0 0 var(--space-4);
+  font-size: var(--fs-body-lg);
+  line-height: var(--lh-body);
   color: var(--muted);
 }
 
 .dsgn-play .play-auth__body { display: flex; flex-direction: column; gap: 0; }
 
-/* --- Form rows ------------------------------------------------------------ */
+/* --- Form rows ------------------------------------------------------------
+   Labels follow forms.css §5.2 — monospace 11px uppercase. */
 .dsgn-play .play-auth__label {
   display: block;
   margin-bottom: 8px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
   text-transform: uppercase;
   color: var(--ink);
 }
 .dsgn-play .play-auth__optional {
-  font-weight: 500;
+  font-family: var(--font-sans);
+  font-weight: var(--fw-regular);
   text-transform: none;
-  letter-spacing: 0;
+  letter-spacing: var(--track-body);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-body-sm);
 }
 .dsgn-play .play-auth__row {
   display: flex;
@@ -109,57 +137,104 @@
   justify-content: space-between;
 }
 
+/* --- Submit button --------------------------------------------------------
+   Two-radius family: primary auth submit is the 10px ink button with
+   tactile inset top highlight + blue glow on hover. Local override of
+   the global .play-btn (still 999px pill in play-base.css). */
 .dsgn-play .play-auth__submit {
   width: 100%;
   justify-content: center;
-  margin-top: 20px;
-  font-size: 15px;
-  transition: transform 120ms ease, box-shadow 200ms ease, opacity 120ms ease;
+  margin-top: var(--space-4);
+  padding: 12px 18px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-body);
+  border-radius: var(--r-btn);
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: var(--shadow-inset-hi),
+              inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: background var(--dur-mid) var(--ease-out),
+              color var(--dur-mid) var(--ease-out),
+              transform var(--dur-mid) var(--ease-out),
+              box-shadow var(--dur-mid) var(--ease-out),
+              opacity var(--dur-fast) var(--ease-in-out);
 }
 .dsgn-play .play-auth__submit:hover:not(:disabled) {
+  background: var(--blue);
+  border-color: var(--blue);
   transform: translateY(-1px);
-  box-shadow: 0 6px 18px -6px rgba(45, 91, 255, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14),
+              0 6px 18px rgba(45, 91, 255, 0.22);
 }
 .dsgn-play .play-auth__submit:active:not(:disabled) {
   transform: translateY(0);
+}
+.dsgn-play .play-auth__submit:focus-visible {
+  outline: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12),
+              var(--shadow-focus);
 }
 .dsgn-play .play-auth__submit:disabled {
   opacity: 0.7;
   cursor: not-allowed;
 }
 
-/* --- Inline text links ---------------------------------------------------- */
+/* --- Inline text links ----------------------------------------------------
+   --blue-ink (AA-safe) for type. The "Use a password/magic link instead →"
+   button gets an arrow that translates 4px on hover (Stripe move). */
 .dsgn-play .play-auth__textlink {
   display: inline-block;
-  margin-top: 16px;
+  margin-top: var(--space-3);
   background: none;
   border: none;
   cursor: pointer;
   padding: 0;
+  font-family: var(--font-sans);
   font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--blue);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--track-body);
+  color: var(--blue-ink);
   text-decoration: underline;
   text-underline-offset: 4px;
   text-decoration-thickness: 1.5px;
-  transition: opacity 120ms ease;
+  transition: color var(--dur-fast) var(--ease-in-out),
+              opacity var(--dur-fast) var(--ease-in-out);
 }
-.dsgn-play .play-auth__textlink:hover { opacity: 0.75; }
+.dsgn-play .play-auth__textlink:hover { opacity: 0.8; color: var(--blue); }
+.dsgn-play .play-auth__textlink:focus-visible {
+  outline: none;
+  border-radius: 2px;
+  box-shadow: var(--shadow-focus);
+}
 .dsgn-play .play-auth__textlink--inline {
   display: inline;
   margin-top: 0;
 }
 
-/* --- Divider with label --------------------------------------------------- */
+/* Trailing arrow on toggle textlinks — translates 4px on hover. */
+.dsgn-play .play-auth__textlink__arrow {
+  display: inline-block;
+  margin-left: 4px;
+  transition: transform var(--dur-mid) var(--ease-out);
+}
+.dsgn-play .play-auth__textlink:hover .play-auth__textlink__arrow {
+  transform: translateX(4px);
+}
+
+/* --- Divider with label ---------------------------------------------------
+   Mono "OR" text, hairline rules. */
 .dsgn-play .play-auth__divider {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 28px 0 8px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.18em;
+  margin: var(--space-4) 0 var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -171,48 +246,53 @@
   background: var(--line);
 }
 
-/* --- Error + success states ---------------------------------------------- */
+/* --- Error + success states ----------------------------------------------
+   Error block uses the --error token (NOT coral). 6px radius matches
+   input radius for visual continuity. */
 .dsgn-play .play-auth__error {
-  margin: 14px 0 0;
+  margin: var(--space-3) 0 0;
   padding: 12px 14px;
-  border-radius: 10px;
-  background: rgba(255, 77, 109, 0.08);
-  border: 1px solid rgba(255, 77, 109, 0.18);
+  border-radius: var(--r-input);
+  background: rgba(196, 21, 62, 0.06);
+  border: 1px solid rgba(196, 21, 62, 0.2);
   color: var(--error);
-  font-size: 13.5px;
-  line-height: 1.5;
+  font-family: var(--font-sans);
+  font-size: var(--fs-body-sm);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-body);
 }
 .dsgn-play .play-auth__success {
   text-align: left;
   padding: 8px 0;
 }
 .dsgn-play .play-auth__success-title {
-  margin-bottom: 10px;
-  font-size: clamp(18px, 3vw, 22px);
-  font-weight: 800;
+  margin-bottom: var(--space-2);
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-semibold);
   color: var(--ink);
-  letter-spacing: -0.01em;
+  letter-spacing: var(--track-tight);
+  line-height: var(--lh-tight);
 }
 .dsgn-play .play-auth__success-body {
-  margin: 0 0 8px;
-  font-size: 14.5px;
-  line-height: 1.6;
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-body-sm);
+  line-height: var(--lh-body);
   color: var(--muted);
 }
-.dsgn-play .play-auth__success-body strong { color: var(--ink); font-weight: 700; }
+.dsgn-play .play-auth__success-body strong { color: var(--ink); font-weight: var(--fw-semibold); }
 
 /* --- Legal / footnote ----------------------------------------------------- */
 .dsgn-play .play-auth__legal {
-  margin: 20px 0 0;
-  font-size: 12.5px;
-  line-height: 1.55;
+  margin: var(--space-4) 0 0;
+  font-size: var(--fs-body-sm);
+  line-height: var(--lh-body);
   color: var(--muted);
 }
 
 /* --- Footer (under the card) --------------------------------------------- */
 .dsgn-play .play-auth__footer {
-  margin-top: 28px;
+  margin-top: var(--space-4);
   text-align: center;
-  font-size: 14px;
+  font-size: var(--fs-body-sm);
   color: var(--muted);
 }

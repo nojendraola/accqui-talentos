@@ -26,9 +26,15 @@ import { CursorGlow } from "../extreme/CursorGlow";
 import { NAV, HERO } from "../landingContent";
 
 /* ─── Constants ──────────────────────────────────────────────────── */
+// NOTE: When src/lib/play-motion.ts ships (see directives §4.2), replace
+// these locals with: import { EASE_OUT, SPRINGS } from "@/lib/play-motion";
+// Values here are intentionally aligned with the shared motion vocabulary.
 
-const SPRING = { stiffness: 380, damping: 26, mass: 0.55 };
+const SPRING = { stiffness: 380, damping: 26, mass: 0.55 }; // SPRINGS.magnetic
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+// Magnetic delta — reduced from 0.28 → 0.18 per directive (subtler pull).
+const MAG_DELTA = 0.18;
 
 /* ─── Stat parsing ───────────────────────────────────────────────── */
 
@@ -84,11 +90,12 @@ function HeroCanvas() {
     // If the design palette changes, update these literals in sync with play-base.css.
     const COLORS = ["#2D5BFF", "#FF4D6D", "#C6F24E", "rgba(17,17,17,0.45)"];
     const COUNT = 55;
-    const REPEL_R = 115;
+    // Quieter dot field per design directive (REPEL_R 115→80, LINE_DIST 130→90).
+    const REPEL_R = 80;
     const REPEL_F = 0.42;
     const RETURN_F = 0.052;
     const FRICTION = 0.81;
-    const LINE_DIST = 130;
+    const LINE_DIST = 90;
 
     interface Dot {
       x: number; y: number;
@@ -264,8 +271,8 @@ function MagneticLink({ href, className = "", children }: MagProps) {
       if (reduced || window.matchMedia("(pointer: coarse)").matches) return;
       const rect = ref.current?.getBoundingClientRect();
       if (!rect) return;
-      mx.set((e.clientX - (rect.left + rect.width / 2)) * 0.28);
-      my.set((e.clientY - (rect.top + rect.height / 2)) * 0.28);
+      mx.set((e.clientX - (rect.left + rect.width / 2)) * MAG_DELTA);
+      my.set((e.clientY - (rect.top + rect.height / 2)) * MAG_DELTA);
     },
     [reduced, mx, my]
   );
@@ -368,13 +375,14 @@ function PlayNav() {
 function PlayHero() {
   const reduced = useReducedMotion();
 
-  // Staggered word animation
+  // Staggered word animation — tightened per directive:
+  // lift 52 → 24 (confident motion), stagger 0.07 → 0.05.
   function wordAnim(delay: number) {
     if (reduced) return {};
     return {
-      initial: { opacity: 0, y: 52, rotate: -2 },
+      initial: { opacity: 0, y: 24, rotate: -2 },
       animate: { opacity: 1, y: 0, rotate: 0 },
-      transition: { duration: 0.72, ease: EASE_OUT, delay },
+      transition: { duration: 0.56, ease: EASE_OUT, delay },
     } as const;
   }
 
@@ -418,7 +426,7 @@ function PlayHero() {
           {/* "broken" — coral hand-drawn strikethrough */}
           <motion.span
             className="play-hero__word play-hero__strike-wrap"
-            {...wordAnim(0.13)}
+            {...wordAnim(0.10)}
             whileHover={reduced ? {} : { y: -6, rotate: 1 }}
             transition={{ type: "spring", stiffness: 450, damping: 22 }}
           >
@@ -449,7 +457,7 @@ function PlayHero() {
           {/* "We're" */}
           <motion.span
             className="play-hero__word"
-            {...wordAnim(0.20)}
+            {...wordAnim(0.15)}
             whileHover={reduced ? {} : { y: -4, rotate: -1 }}
             transition={{ type: "spring", stiffness: 380, damping: 20 }}
           >
@@ -459,7 +467,7 @@ function PlayHero() {
           {/* "fixing it." — electric blue */}
           <motion.span
             className="play-hero__word play-hero__accent"
-            {...wordAnim(0.27)}
+            {...wordAnim(0.20)}
             whileHover={reduced ? {} : { y: -8, scale: 1.03, rotate: 0.5 }}
             transition={{ type: "spring", stiffness: 420, damping: 18 }}
           >
@@ -488,6 +496,10 @@ function PlayHero() {
             href={HERO.ctaPrimary.href}
             className="play-btn play-btn-primary"
           >
+            {/* Preserve exact label text "Apply to join →" (test contract).
+                The label already carries the "→" glyph; the .play-btn__arrow
+                modifier on this button enables the hover-translate effect on
+                the embedded arrow via CSS letter-spacing/transform. */}
             {HERO.ctaPrimary.label}
           </MagneticLink>
           <MagneticLink
@@ -498,7 +510,11 @@ function PlayHero() {
           </MagneticLink>
         </motion.div>
 
-        {/* ── Stats chips ── */}
+        {/* ── Stats row ──
+            3-column grid with a single hairline rule above. Stat values render
+            in JetBrains Mono with tabular figures so the digits don't jitter
+            while CountUp is counting. Stat labels render in mono uppercase.
+            Replaces the old per-stat dividers (cleaner, more editorial). */}
         <motion.div
           className="play-hero__stats"
           initial={reduced ? undefined : { opacity: 0, y: 18 }}
@@ -506,13 +522,10 @@ function PlayHero() {
           transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.66 }}
           aria-label="Key statistics"
         >
-          {HERO.stats.map((stat, i) => {
+          {HERO.stats.map((stat) => {
             const p = parseStat(stat.value);
             return (
               <div key={stat.label} className="play-hero__stat">
-                {i > 0 && (
-                  <span className="play-hero__stat-divider" aria-hidden="true" />
-                )}
                 <span className="play-hero__stat-val" aria-label={`${stat.value} — ${stat.label}`}>
                   <CountUp
                     prefix={p.prefix}

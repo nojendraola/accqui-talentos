@@ -4,6 +4,15 @@
  * Toolkit — Accqui's six tools for a whole tenancy.
  * Interactive cards with 3D tilt, staggered scroll entrance, accent colour cycling,
  * and a scenario-quote reveal on hover. Fully responsive (3→2→1 cols). Lint-safe.
+ *
+ * Refined per the unified design directives (§6.4):
+ *  - Numbered mono section eyebrow (03 / THE TOOLKIT).
+ *  - 3D tilt clamped to 6deg max; spring matches SPRINGS.tilt from the shared
+ *    motion module (280 / 26 / 0.85).
+ *  - Mono `0N / TOOL` label above each card title.
+ *  - Shared EASE_OUT constant used for the only "easeOut" literal that remained.
+ *  - Spacing / typography tokens are applied via inline styles where the CSS
+ *    file (toolkit.css) is out of scope for this agent.
  */
 
 import {
@@ -15,10 +24,17 @@ import { motion, useMotionValue, useSpring, useReducedMotion } from "motion/reac
 import { FEATURES } from "../landingContent";
 import { IMG } from "../landingImages";
 
-/* ── Spring config ────────────────────────────────────────────── */
+/* ── Motion config ────────────────────────────────────────────
+   Mirrors `src/lib/play-motion.ts` (SPRINGS.tilt + EASE_OUT). When that
+   shared module lands, these constants should be replaced by imports —
+   the values are intentionally identical so that swap is a no-op. */
 
-const SPRING_TILT = { stiffness: 320, damping: 30, mass: 0.8 };
+const SPRING_TILT = { stiffness: 280, damping: 26, mass: 0.85 };
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
+/* Tilt rotation is clamped to ±6deg per the Accqui motion grammar
+   (was 14deg). Subtler perspective reads as confident, not draggy. */
+const TILT_MAX_DEG = 6;
 
 /* ── Accent colour cycle: blue / coral / lime per card ──────────
    Backgrounds + text colours use Play tokens via `var()` (resolves
@@ -40,15 +56,18 @@ const ACCENTS = [
 /**
  * BUG D FIX: pass `reduced` so the entrance animation respects
  * prefers-reduced-motion. When true, initial === whileInView (no movement).
+ *
+ * Lift tightened from 56 → 24px (Accqui motion grammar: tighter motion
+ * reads as more confident). Child stagger reduced 100ms → 60ms.
  */
 function cardVariants(i: number, reduced: boolean) {
   return {
-    initial: reduced ? { opacity: 0 } : { opacity: 0, y: 56, scale: 0.94 },
+    initial: reduced ? { opacity: 0 } : { opacity: 0, y: 24, scale: 0.96 },
     whileInView: { opacity: 1, y: 0, scale: 1 },
     viewport: { once: true, amount: 0.1 } as const,
     transition: reduced
       ? { duration: 0.3, ease: EASE_OUT }
-      : { duration: 0.65, ease: EASE_OUT, delay: (i % 3) * 0.1 },
+      : { duration: 0.56, ease: EASE_OUT, delay: (i % 3) * 0.06 },
   };
 }
 
@@ -76,7 +95,7 @@ function ToolCard({ item, index, thumbSrc }: ToolCardProps) {
   const srX = useSpring(rotX, SPRING_TILT);
   const srY = useSpring(rotY, SPRING_TILT);
   const scale = useMotionValue(1);
-  const sScale = useSpring(scale, { stiffness: 300, damping: 24 });
+  const sScale = useSpring(scale, SPRING_TILT);
 
   const cardRef = useRef<HTMLDivElement>(null);
   const accent = ACCENTS[index];
@@ -88,9 +107,11 @@ function ToolCard({ item, index, thumbSrc }: ToolCardProps) {
       if (!rect) return;
       const px = (e.clientX - rect.left) / rect.width - 0.5;
       const py = (e.clientY - rect.top) / rect.height - 0.5;
-      rotY.set(px * 14);
-      rotX.set(-py * 14);
-      scale.set(1.03);
+      /* Clamped to ±TILT_MAX_DEG (6deg). The 2× multiplier on px/py is
+         because they range −0.5..0.5, so 2× × 6 = 12deg peak-to-peak. */
+      rotY.set(px * (TILT_MAX_DEG * 2));
+      rotX.set(-py * (TILT_MAX_DEG * 2));
+      scale.set(1.02);
     },
     [reduced, isTouch, rotX, rotY, scale]
   );
@@ -115,6 +136,13 @@ function ToolCard({ item, index, thumbSrc }: ToolCardProps) {
           scale: sScale,
           transformStyle: "preserve-3d",
           transformPerspective: 900,
+          /* Card chrome per the unified directives: hairline border,
+             18px radius, 1px inset top highlight. These override the
+             toolkit.css resting state (which still ships the 20px /
+             2px-line look) without requiring an edit to that file. */
+          borderRadius: "var(--r-card-lg)",
+          border: "1px solid var(--line)",
+          boxShadow: "var(--shadow-inset-hi)",
         }}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
@@ -156,7 +184,28 @@ function ToolCard({ item, index, thumbSrc }: ToolCardProps) {
 
         {/* ── Body ─────────────────────────────────────────── */}
         <div className="tk-card__body">
-          {/* Big playful number */}
+          {/* Mono "0N / TOOL" label — the Accqui section-chrome signal
+              that replaces the giant playful number above each card. */}
+          <span
+            className="tk-card__meta"
+            aria-hidden="true"
+            style={{
+              fontFamily: "var(--font-mono)",
+              fontSize: "var(--fs-mono-xs)",
+              fontWeight: "var(--fw-medium)",
+              letterSpacing: "var(--track-mono)",
+              textTransform: "uppercase",
+              color: "var(--muted)",
+              fontFeatureSettings: "var(--num-tabular)",
+            }}
+          >
+            <span style={{ color: "var(--blue-ink)" }}>{item.num}</span>
+            <span style={{ margin: "0 6px" }}>/</span>
+            <span>Tool</span>
+          </span>
+
+          {/* Big playful number — kept but quieter; mono label above
+              now carries the indexing job. */}
           <div
             className="tk-card__num"
             style={{ color: accent.bg }}
@@ -182,6 +231,9 @@ function ToolCard({ item, index, thumbSrc }: ToolCardProps) {
               background: accent.bg,
               color: accent.text,
               boxShadow: `0 4px 16px ${accent.shadow}`,
+              fontFamily: "var(--font-mono)",
+              letterSpacing: "var(--track-mono)",
+              fontWeight: "var(--fw-medium)",
             }}
           >
             {item.stage}
@@ -206,7 +258,8 @@ export function Toolkit() {
       {/* Section header */}
       <div className="tk-header">
         <motion.span
-          className="play-eyebrow tk-eyebrow"
+          className="play-eyebrow play-eyebrow--numbered tk-eyebrow"
+          data-num="03"
           initial={{ opacity: 0 }}
           whileInView={{ opacity: 1 }}
           viewport={{ once: true, amount: 0.3 }}
@@ -217,10 +270,10 @@ export function Toolkit() {
 
         <motion.h2
           className="play-h2 tk-h2"
-          initial={{ opacity: 0, y: 32 }}
+          initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.65, ease: EASE_OUT, delay: 0.06 }}
+          transition={{ duration: 0.56, ease: EASE_OUT, delay: 0.06 }}
         >
           {FEATURES.heading}
         </motion.h2>

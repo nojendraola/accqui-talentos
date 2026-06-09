@@ -75,10 +75,10 @@ export function SignInForm() {
           We&apos;ve sent a sign-in link to <strong>{status.email}</strong>. Open
           it on this device and you&apos;ll come straight back signed in.
         </p>
-        <p className="play-auth__success-body" style={{ fontSize: 13, color: "var(--muted)" }}>
+        <p className="play-auth__success-body" style={{ fontSize: "var(--fs-body-sm)", color: "var(--muted)" }}>
           The link is good for one use and expires in an hour.
         </p>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 18, alignItems: "center", marginTop: 4 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "var(--space-3)", alignItems: "center", marginTop: "var(--space-1)" }}>
           {/* Resend: re-trigger the magic-link action with the same email.
               Goes back to "sending" while in flight, then back to "magic_sent"
               once Resend has fired the new email. */}
@@ -134,7 +134,7 @@ export function SignInForm() {
 
       {mode === "password" && (
         <>
-          <div className="play-auth__row" style={{ marginTop: "16px" }}>
+          <div className="play-auth__row" style={{ marginTop: "var(--space-3)" }}>
             <label htmlFor="auth-password" className="play-auth__label">
               Password
             </label>
@@ -186,9 +186,8 @@ export function SignInForm() {
         }}
         className="play-auth__textlink"
       >
-        {mode === "magic"
-          ? "Use a password instead →"
-          : "Use a magic link instead →"}
+        {mode === "magic" ? "Use a password instead" : "Use a magic link instead"}
+        <span className="play-auth__textlink__arrow" aria-hidden="true">→</span>
       </button>
     </form>
   );

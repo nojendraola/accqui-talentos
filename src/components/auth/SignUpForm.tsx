@@ -66,7 +66,7 @@ export function SignUpForm() {
           <strong>{status.email}</strong>. Open it to verify your email and
           finish signing in. The link is good for one use.
         </p>
-        <p className="play-auth__success-body" style={{ fontSize: 13, color: "var(--muted)" }}>
+        <p className="play-auth__success-body" style={{ fontSize: "var(--fs-body-sm)", color: "var(--muted)" }}>
           Tip: once your email is confirmed you can also sign in with a magic
           link (no password needed) from the sign-in page.
         </p>
@@ -100,7 +100,7 @@ export function SignUpForm() {
         className="play-input"
       />
 
-      <div style={{ marginTop: "16px" }}>
+      <div style={{ marginTop: "var(--space-3)" }}>
         <label htmlFor="su-email" className="play-auth__label">
           Email
         </label>
@@ -118,7 +118,7 @@ export function SignUpForm() {
         />
       </div>
 
-      <div style={{ marginTop: "16px" }}>
+      <div style={{ marginTop: "var(--space-3)" }}>
         <label htmlFor="su-password" className="play-auth__label">
           Password <span className="play-auth__optional">(8+ characters)</span>
         </label>

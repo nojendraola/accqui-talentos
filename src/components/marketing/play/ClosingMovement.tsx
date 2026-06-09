@@ -25,10 +25,18 @@ import { MANIFESTO, HOW, FOUNDER, CTA, FOOTER } from "../landingContent";
 import { IMG } from "../landingImages";
 
 /* ── Shared constants ─────────────────────────────────────── */
+/* NOTE: per Directive §4.2 these should ultimately come from
+   src/lib/play-motion.ts (shared module). That file is not yet
+   created (owned by the motion-tokens agent). Values mirror the
+   spec: EASE_OUT_EXPO + SPRINGS.snap + SPRINGS.magnetic. Migrate
+   to imports once play-motion.ts lands. */
 
 const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
+// SPRINGS.snap — success/spring overshoot reserved for confirm-only
 const SPRING_FAST = { stiffness: 360, damping: 28, mass: 0.7 };
-const SPRING_MAGNETIC = { stiffness: 240, damping: 22, mass: 0.9 };
+// SPRINGS.magnetic — tightened per §4.2 (380/26/0.55)
+const SPRING_MAGNETIC = { stiffness: 380, damping: 26, mass: 0.55 };
 
 /* Colour cycling for HOW step badges — Play tokens via var() resolve
    inside .dsgn-play scope (which this component always renders in). */
@@ -101,13 +109,18 @@ function ManifestoSection() {
     <section className="cm-manifesto play-section" id="philosophy" aria-label={MANIFESTO.label}>
       <motion.div
         className="cm-manifesto__inner"
-        initial={{ opacity: 0, y: 48 }}
+        initial={{ opacity: 0, y: 24 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.15 }}
-        transition={{ duration: 0.7, ease: EASE_OUT }}
+        transition={{ duration: 0.56, ease: EASE_OUT_EXPO }}
       >
-        {/* Eyebrow */}
-        <span className="play-eyebrow cm-manifesto__eyebrow">{MANIFESTO.label}</span>
+        {/* Eyebrow — numbered (06, ClosingMovement is the 6th marketing section) */}
+        <span
+          className="play-eyebrow play-eyebrow--numbered cm-manifesto__eyebrow"
+          data-num="06"
+        >
+          {MANIFESTO.label}
+        </span>
 
         {/* Big coloured block */}
         <div className="cm-manifesto__block">
@@ -157,10 +170,10 @@ function HowStep({ step, index }: HowStepProps) {
   return (
     <motion.li
       className="cm-how__step"
-      initial={{ opacity: 0, y: 40 }}
+      initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: 0.6, ease: EASE_OUT, delay: index * 0.08 }}
+      transition={{ duration: 0.56, ease: EASE_OUT_EXPO, delay: index * 0.06 }}
     >
       {/* Number badge with spring pop on hover */}
       <motion.div
@@ -194,27 +207,27 @@ function HowSection() {
             initial={{ opacity: 0 }}
             whileInView={{ opacity: 1 }}
             viewport={{ once: true, amount: 0.4 }}
-            transition={{ duration: 0.45, ease: EASE_OUT }}
+            transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
           >
             {HOW.eyebrow}
           </motion.span>
 
           <motion.h2
-            className="play-h2"
-            initial={{ opacity: 0, y: 28 }}
+            className="play-h2 cm-how__heading"
+            initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.65, ease: EASE_OUT, delay: 0.05 }}
+            transition={{ duration: 0.56, ease: EASE_OUT_EXPO, delay: 0.06 }}
           >
             {HOW.heading}
           </motion.h2>
 
           <motion.p
             className="cm-how__lede"
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.12 }}
+            transition={{ duration: 0.56, ease: EASE_OUT_EXPO, delay: 0.12 }}
           >
             {HOW.lede}
           </motion.p>
@@ -251,10 +264,10 @@ function FounderSection() {
         {/* Portrait column */}
         <motion.div
           className="cm-founder__portrait-col"
-          initial={{ opacity: 0, x: -32 }}
+          initial={{ opacity: 0, x: -24 }}
           whileInView={{ opacity: 1, x: 0 }}
           viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.7, ease: EASE_OUT, delay: 0.05 }}
+          transition={{ duration: 0.56, ease: EASE_OUT_EXPO, delay: 0.06 }}
         >
           <div className="cm-founder__frame">
             {/* landingImages.ts: use plain <img> for picsum mocks — next/image
@@ -280,10 +293,10 @@ function FounderSection() {
         {/* Copy column */}
         <motion.div
           className="cm-founder__copy"
-          initial={{ opacity: 0, y: 32 }}
+          initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.7, ease: EASE_OUT, delay: 0.12 }}
+          transition={{ duration: 0.56, ease: EASE_OUT_EXPO, delay: 0.12 }}
         >
           <blockquote className="cm-founder__quote">
             {FOUNDER.quote}
@@ -327,8 +340,9 @@ function MagneticButton({ href, children, className = "" }: MagneticButtonProps)
       if (!rect) return;
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
-      x.set((e.clientX - cx) * 0.35);
-      y.set((e.clientY - cy) * 0.35);
+      // Magnetic delta tightened from 0.28 → 0.18 (directive §4.3).
+      x.set((e.clientX - cx) * 0.18);
+      y.set((e.clientY - cy) * 0.18);
     },
     [reduced, x, y]
   );
@@ -376,25 +390,26 @@ function CtaSection() {
           Join the movement
         </motion.span>
 
-        {/* Heading */}
+        {/* Heading — line 1 weight 500, line 2 italic 600 + accent
+            (directive §6.7). Italic "on the record." preserved per §9. */}
         <motion.h2
           className="cm-cta__heading"
-          initial={{ opacity: 0, y: 32 }}
+          initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.65, ease: EASE_OUT, delay: 0.06 }}
+          transition={{ duration: 0.56, ease: EASE_OUT_EXPO, delay: 0.06 }}
         >
-          {CTA.heading[0]}{" "}
+          <span className="cm-cta__heading-line">{CTA.heading[0]}</span>{" "}
           <em className="cm-cta__heading-em">{CTA.heading[1]}</em>
         </motion.h2>
 
         {/* Body */}
         <motion.p
           className="cm-cta__body"
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.12 }}
+          transition={{ duration: 0.56, ease: EASE_OUT_EXPO, delay: 0.12 }}
         >
           {CTA.body}
         </motion.p>
@@ -405,7 +420,7 @@ function CtaSection() {
           initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.65, ease: EASE_OUT, delay: 0.18 }}
+          transition={{ duration: 0.56, ease: EASE_OUT_EXPO, delay: 0.18 }}
         >
           <WaitlistForm />
         </motion.div>
