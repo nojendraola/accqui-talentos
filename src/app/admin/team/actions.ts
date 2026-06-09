@@ -112,10 +112,21 @@ export async function createAdminInviteAction(
     };
   }
 
+  // Look up the inviter's display name so the email shows "Ola has invited
+  // you…" rather than the raw email address. Falls back to ctx.email if no
+  // full_name is set on their profile yet.
+  const { data: inviterProfile } = await admin
+    .from("profiles")
+    .select("full_name")
+    .eq("id", ctx.userId)
+    .maybeSingle();
+  const inviterName =
+    inviterProfile?.full_name?.trim() || ctx.email;
+
   // Send the email.
   try {
     const acceptUrl = `${getOrigin()}/accept-invite/${token}`;
-    await sendAdminInvite(email, ctx.email, acceptUrl, INVITE_TTL_DAYS);
+    await sendAdminInvite(email, inviterName, acceptUrl, INVITE_TTL_DAYS);
   } catch (err) {
     console.error("[admin-invite] sendAdminInvite failed:", err);
     // Don't strand a half-committed invite — revoke it so they can retry cleanly.

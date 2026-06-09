@@ -35,7 +35,18 @@ async function send(
     );
     return null;
   }
-  const from = process.env.RESEND_FROM_EMAIL || "hello@accqui.com";
+  // From-address with a friendly display name so Gmail/Outlook show
+  // "Accqui" in the inbox sender column instead of just "hello".
+  // Format: "Display Name <addr@domain>" per RFC 5322.
+  //
+  // RESEND_FROM_EMAIL may itself already contain the wrapped format
+  // (e.g. "Accqui <hello@mail.accqui.com>") — detect that and pass through.
+  // Otherwise we wrap with RESEND_FROM_NAME (defaults to "Accqui").
+  const rawFromEmail = process.env.RESEND_FROM_EMAIL || "hello@accqui.com";
+  const fromName = process.env.RESEND_FROM_NAME || "Accqui";
+  const from = rawFromEmail.includes("<")
+    ? rawFromEmail
+    : `${fromName} <${rawFromEmail}>`;
   // Loader returns DB-override fields when present, otherwise the code default
   // from templates.ts. This is what makes /admin/email-templates editing work
   // without redeploying. Returns null if the template has been disabled via
