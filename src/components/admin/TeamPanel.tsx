@@ -55,21 +55,51 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
     });
   }
 
-  function onRevoke(id: string) {
-    if (!window.confirm("Revoke this invite? The link will no longer work.")) return;
+  // Per-row action status — flash banner per pending invite shows after
+  // a resend/revoke completes. Keyed by invite id so multiple in-flight
+  // actions can each report independently.
+  const [rowStatus, setRowStatus] = useState<
+    Record<string, { kind: "ok" | "error"; message: string } | undefined>
+  >({});
+  function setStatus(id: string, status: { kind: "ok" | "error"; message: string } | undefined) {
+    setRowStatus((prev) => ({ ...prev, [id]: status }));
+  }
+
+  function onRevoke(id: string, email: string) {
+    if (!window.confirm(`Revoke the invite for ${email}? The link will no longer work.`)) return;
+    setStatus(id, { kind: "ok", message: "Revoking…" });
     startTransition(async () => {
       const r = await revokeAdminInviteAction(id);
-      if (r.ok) router.refresh();
-      else window.alert(r.message);
+      if (r.ok) {
+        // Row is about to disappear from "pending" after refresh — but the
+        // refreshed list won't have a row for this id, so the message
+        // attached to id won't render anyway. Set it for safety.
+        setStatus(id, { kind: "ok", message: `Invite for ${email} revoked.` });
+        router.refresh();
+      } else {
+        setStatus(id, { kind: "error", message: r.message });
+      }
     });
   }
 
-  function onResend(id: string) {
-    if (!window.confirm("Resend this invite? A new email + new token will be sent; the old link stops working.")) return;
+  function onResend(id: string, email: string) {
+    if (!window.confirm(`Resend the invite to ${email}? A new email + new token will be sent; the old link stops working.`)) return;
+    setStatus(id, { kind: "ok", message: "Sending…" });
     startTransition(async () => {
       const r = await resendAdminInviteAction(id);
-      if (r.ok) router.refresh();
-      else window.alert(r.message);
+      if (r.ok) {
+        // After refresh the id changes (resend revokes the old + creates a
+        // new row). The success message can't anchor to a row id anymore,
+        // so promote it to the top-level inviteStatus banner instead.
+        setInviteStatus({
+          kind: "ok",
+          message: `Fresh invite sent to ${email}.`,
+        });
+        setStatus(id, undefined);
+        router.refresh();
+      } else {
+        setStatus(id, { kind: "error", message: r.message });
+      }
     });
   }
 
@@ -262,6 +292,7 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
             <thead>
               <tr style={tableHeadRow}>
                 <th style={thStyle}>Email</th>
+                <th style={thStyle}>Status</th>
                 <th style={thStyle}>Invited by</th>
                 <th style={thStyle}>Expires</th>
                 {isSuperAdmin && <th style={thStyle}>Actions</th>}
@@ -269,11 +300,15 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
             </thead>
             <tbody>
               {pendingInvites.map((i) => (
+                <>
                 <tr
                   key={i.id}
                   style={{ borderTop: "1px solid var(--border)" }}
                 >
                   <td style={tdMono}>{i.email}</td>
+                  <td style={tdStyle}>
+                    <StatusPill kind="pending" />
+                  </td>
                   <td style={tdStyle}>{i.invited_by_email ?? "—"}</td>
                   <td style={tdStyle}>
                     {new Date(i.expires_at).toLocaleDateString("en-GB")}
@@ -282,14 +317,14 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
                     <td style={tdStyle}>
                       <button
                         type="button"
-                        onClick={() => onResend(i.id)}
+                        onClick={() => onResend(i.id, i.email)}
                         style={smallBtn}
                       >
                         Resend
                       </button>{" "}
                       <button
                         type="button"
-                        onClick={() => onRevoke(i.id)}
+                        onClick={() => onRevoke(i.id, i.email)}
                         style={{ ...smallBtn, color: "#b00020", borderColor: "#b00020" }}
                       >
                         Revoke
@@ -297,6 +332,30 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
                     </td>
                   )}
                 </tr>
+                {/* Per-row flash feedback after a resend/revoke action. */}
+                {rowStatus[i.id] && (
+                  <tr key={`${i.id}-status`}>
+                    <td
+                      colSpan={isSuperAdmin ? 5 : 4}
+                      style={{
+                        padding: "10px 16px",
+                        background:
+                          rowStatus[i.id]?.kind === "ok"
+                            ? "rgba(40, 167, 69, 0.06)"
+                            : "rgba(176, 0, 32, 0.06)",
+                        color:
+                          rowStatus[i.id]?.kind === "ok" ? "#1d6e2c" : "#b00020",
+                        fontSize: 13,
+                        fontWeight: 600,
+                        borderTop: "1px solid var(--border)",
+                      }}
+                    >
+                      {rowStatus[i.id]?.kind === "ok" ? "✓ " : ""}
+                      {rowStatus[i.id]?.message}
+                    </td>
+                  </tr>
+                )}
+                </>
               ))}
             </tbody>
           </table>
@@ -350,13 +409,13 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
             </thead>
             <tbody>
               {otherInvites.map((i) => {
-                let status = "Expired";
+                let kind: "accepted" | "revoked" | "expired" = "expired";
                 let when = i.expires_at;
                 if (i.accepted_at) {
-                  status = "Accepted";
+                  kind = "accepted";
                   when = i.accepted_at;
                 } else if (i.revoked_at) {
-                  status = "Revoked";
+                  kind = "revoked";
                   when = i.revoked_at;
                 }
                 return (
@@ -365,7 +424,9 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
                     style={{ borderTop: "1px solid var(--border)" }}
                   >
                     <td style={tdMono}>{i.email}</td>
-                    <td style={tdStyle}>{status}</td>
+                    <td style={tdStyle}>
+                      <StatusPill kind={kind} />
+                    </td>
                     <td style={tdStyle}>
                       {new Date(when).toLocaleString("en-GB")}
                     </td>
@@ -377,6 +438,54 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
         </section>
       )}
     </div>
+  );
+}
+
+/** Coloured status pill for invites. Pending = amber, Accepted = green,
+ *  Revoked = red, Expired = grey. */
+function StatusPill({
+  kind,
+}: {
+  kind: "pending" | "accepted" | "revoked" | "expired";
+}) {
+  const map: Record<
+    typeof kind,
+    { bg: string; fg: string; label: string; dot: string }
+  > = {
+    pending:  { bg: "rgba(255, 152, 0, 0.10)", fg: "#a16207", label: "Pending",  dot: "#f59e0b" },
+    accepted: { bg: "rgba(40, 167, 69, 0.10)", fg: "#1d6e2c", label: "Accepted", dot: "#22c55e" },
+    revoked:  { bg: "rgba(176, 0, 32, 0.08)",  fg: "#b00020", label: "Revoked",  dot: "#b00020" },
+    expired:  { bg: "rgba(12, 35, 72, 0.06)",  fg: "#475569", label: "Expired",  dot: "#94a3b8" },
+  };
+  const m = map[kind];
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+        padding: "2px 10px",
+        fontSize: 11,
+        fontWeight: 800,
+        letterSpacing: "0.12em",
+        textTransform: "uppercase",
+        borderRadius: 999,
+        background: m.bg,
+        color: m.fg,
+      }}
+    >
+      <span
+        aria-hidden="true"
+        style={{
+          display: "inline-block",
+          width: 6,
+          height: 6,
+          borderRadius: "50%",
+          background: m.dot,
+        }}
+      />
+      {m.label}
+    </span>
   );
 }
 
