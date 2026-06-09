@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, DM_Serif_Display } from "next/font/google";
+import { Inter, DM_Serif_Display, Outfit } from "next/font/google";
 import { CookieBanner } from "@/components/CookieBanner";
 import { HashSessionHandler } from "@/components/portal/HashSessionHandler";
 import { organizationLD, websiteLD, jsonLd } from "@/lib/seo";
@@ -35,6 +35,16 @@ const dmSerif = DM_Serif_Display({
   variable: "--font-dm-serif",
   subsets: ["latin"],
   weight: "400",
+  display: "swap",
+});
+
+// Geometric-rounded display font for the application flow — gives the
+// one-question-per-screen surface its friendly, modern-SaaS feel
+// (the "Outfit" look) without touching the rest of the editorial site.
+const outfit = Outfit({
+  variable: "--font-outfit",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
   display: "swap",
 });
 
@@ -97,7 +107,7 @@ export default function RootLayout({
   return (
     <html
       lang="en-GB"
-      className={`${inter.variable} ${dmSerif.variable} h-full antialiased`}
+      className={`${inter.variable} ${dmSerif.variable} ${outfit.variable} h-full antialiased`}
       data-brand="mission"
     >
       <head>

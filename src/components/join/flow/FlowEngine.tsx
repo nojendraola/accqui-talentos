@@ -371,10 +371,10 @@ function FlowEngine() {
                     />
                   ) : (
                     <>
-                      <div className="play-flow__chapter" style={{ marginBottom: 10 }}>{current.chapter}</div>
+                      <div className="play-flow__chapter">{current.chapter}</div>
                       <h2 className="play-flow__heading">{current.heading}</h2>
                       {current.helper ? <p className="play-flow__helper">{current.helper}</p> : null}
-                      <div className="play-flow__body">
+                      <div className="play-flow__card">
                         <ScreenRenderer
                           screen={current}
                           answers={answers}
