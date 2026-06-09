@@ -10,11 +10,8 @@
 // server-side.
 
 import { Resend } from "resend";
-import {
-  getTemplate,
-  type EmailTemplateKey,
-  type RenderedEmail,
-} from "./templates";
+import { type EmailTemplateKey, type RenderedEmail } from "./templates";
+import { renderWithOverrides } from "./template-loader";
 
 interface SendOpts {
   /** When true, throw if RESEND_API_KEY is missing. Default: false (warn + no-op). */
@@ -39,7 +36,10 @@ async function send(
     return null;
   }
   const from = process.env.RESEND_FROM_EMAIL || "hello@accqui.com";
-  const rendered = getTemplate(templateKey).render(vars);
+  // Loader returns DB-override fields when present, otherwise the code default
+  // from templates.ts. This is what makes /admin/email-templates editing work
+  // without redeploying.
+  const rendered = await renderWithOverrides(templateKey, vars);
 
   const resend = new Resend(apiKey);
   const { error } = await resend.emails.send({

@@ -11,6 +11,9 @@ import {
   buildSampleVars,
   getTemplate,
 } from "@/lib/email/templates";
+import { getOverride, renderWithOverrides } from "@/lib/email/template-loader";
+import { requireAdmin } from "@/lib/admin/guards";
+import { EmailTemplateEditor } from "@/components/admin/EmailTemplateEditor";
 
 export const metadata: Metadata = {
   title: "Template preview",
@@ -28,12 +31,24 @@ export default async function TemplatePreviewPage({
   if (!VALID_KEYS.includes(key as EmailTemplateKey)) {
     notFound();
   }
-  const template = getTemplate(key as EmailTemplateKey);
+  const typedKey = key as EmailTemplateKey;
+  const template = getTemplate(typedKey);
   const sampleVars = buildSampleVars(template);
-  const rendered = template.render(sampleVars);
+  const defaultRendered = template.render(sampleVars);
+
+  // Admin email for default send-test recipient + any saved override.
+  const adminCtx = await requireAdmin();
+  const override = await getOverride(typedKey);
+  // What the user would actually receive right now (with overrides applied):
+  const livePreview = await renderWithOverrides(typedKey, sampleVars);
 
   // Encode the HTML so we can use it as a data: URL for the iframe.
-  const dataUrl = `data:text/html;charset=utf-8,${encodeURIComponent(rendered.html)}`;
+  const dataUrl = `data:text/html;charset=utf-8,${encodeURIComponent(livePreview.html)}`;
+  const hasSavedOverride =
+    override !== null &&
+    (override.subject !== null ||
+      override.text_body !== null ||
+      override.html_body !== null);
 
   return (
     <div style={{ padding: "32px 0", maxWidth: 1080 }}>
@@ -117,9 +132,32 @@ export default async function TemplatePreviewPage({
         </p>
       </header>
 
-      {/* Subject */}
+      {/* Override status banner */}
+      {hasSavedOverride && (
+        <section
+          style={{
+            marginBottom: 24,
+            padding: "14px 18px",
+            background: "rgba(40, 167, 69, 0.08)",
+            border: "1px solid rgba(40, 167, 69, 0.3)",
+            borderRadius: 12,
+            fontSize: 14,
+            color: "#1d6e2c",
+          }}
+        >
+          <strong>This template has a saved override.</strong> Below shows what
+          recipients will actually get. The code default is hidden inside the
+          editor as placeholder text. {override?.updated_at && (
+            <>Last updated: {new Date(override.updated_at).toLocaleString("en-GB")}.</>
+          )}
+        </section>
+      )}
+
+      {/* Subject (live — reflects override if any) */}
       <section style={{ marginBottom: 24 }}>
-        <h2 style={sectionHeading}>Subject line</h2>
+        <h2 style={sectionHeading}>
+          Subject line {hasSavedOverride && override?.subject != null ? "(overridden)" : "(default)"}
+        </h2>
         <div
           style={{
             padding: "12px 18px",
@@ -130,7 +168,7 @@ export default async function TemplatePreviewPage({
             fontSize: 14,
           }}
         >
-          {rendered.subject}
+          {livePreview.subject}
         </div>
       </section>
 
@@ -264,7 +302,7 @@ export default async function TemplatePreviewPage({
         </div>
       </section>
 
-      {/* Plain-text preview */}
+      {/* Plain-text preview (live — reflects override if any) */}
       <section style={{ marginBottom: 24 }}>
         <h2 style={sectionHeading}>Plain-text version (fallback for non-HTML mail clients)</h2>
         <pre
@@ -284,45 +322,24 @@ export default async function TemplatePreviewPage({
             overflow: "auto",
           }}
         >
-          {rendered.text}
+          {livePreview.text}
         </pre>
       </section>
 
-      {/* Edit placeholder */}
-      <section
-        style={{
-          padding: 22,
-          background: "rgba(255, 193, 7, 0.08)",
-          border: "1px solid rgba(255, 193, 7, 0.4)",
-          borderRadius: 16,
+      {/* Editor — admin can override subject + body + html */}
+      <EmailTemplateEditor
+        templateKey={typedKey}
+        initialSubject={override?.subject ?? ""}
+        initialTextBody={override?.text_body ?? ""}
+        initialHtmlBody={override?.html_body ?? ""}
+        adminEmail={adminCtx.email}
+        defaults={{
+          subject: defaultRendered.subject,
+          text: defaultRendered.text,
+          html: defaultRendered.html,
         }}
-      >
-        <h2
-          style={{
-            margin: 0,
-            fontSize: 16,
-            fontWeight: 700,
-            color: "var(--brand-ink-admin)",
-          }}
-        >
-          Want to edit this template?
-        </h2>
-        <p
-          style={{
-            margin: "8px 0 0",
-            color: "var(--brand-gray-admin)",
-            fontSize: 14,
-            lineHeight: 1.6,
-          }}
-        >
-          The DB-backed override editor (override subject + body without
-          shipping code) is the next step. For now, the content lives in
-          <code style={{ fontSize: 12 }}>
-            src/lib/email/templates.ts
-          </code>
-          . Tell engineering what you&apos;d like changed and we&apos;ll deploy.
-        </p>
-      </section>
+        hasSavedOverride={hasSavedOverride}
+      />
     </div>
   );
 }

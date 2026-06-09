@@ -349,6 +349,26 @@ export type Database = {
           },
         ]
       }
+      email_template_overrides: {
+        Row: {
+          template_key: string
+          subject: string | null
+          text_body: string | null
+          html_body: string | null
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          template_key: string
+          subject?: string | null
+          text_body?: string | null
+          html_body?: string | null
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["email_template_overrides"]["Insert"]>
+        Relationships: []
+      }
       feature_requests: {
         Row: {
           applicant_id: string | null

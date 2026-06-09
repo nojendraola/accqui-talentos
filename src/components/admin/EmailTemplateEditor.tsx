@@ -1,0 +1,530 @@
+"use client";
+
+// /admin/email-templates/[key] editor — admin/super-admin can override the
+// subject/text/HTML for any transactional email. Variable interpolation uses
+// {{name}} placeholders.
+//
+// Three editable fields, each independently overridable:
+//   - subject     (plain string)
+//   - textBody    (plain text)
+//   - htmlBody    (raw HTML — admin's responsibility to be valid)
+//
+// Empty field = "use code default".
+//
+// Below the form: live PREVIEW of the rendered draft, a SAVE button, a
+// RESET button (clears all three override fields), and a SEND-TEST form.
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import {
+  saveTemplateOverrideAction,
+  resetTemplateOverrideAction,
+  sendTestEmailAction,
+  previewWithDraftAction,
+  type SaveResult,
+} from "@/app/admin/email-templates/actions";
+
+interface Props {
+  templateKey: string;
+  /** Initial subject override (or empty if no override). */
+  initialSubject: string;
+  /** Initial plain-text override (or empty). */
+  initialTextBody: string;
+  /** Initial HTML override (or empty). */
+  initialHtmlBody: string;
+  /** Admin's email (default recipient for send-test). */
+  adminEmail: string;
+  /** Default rendered values from code (shown in placeholder text). */
+  defaults: { subject: string; text: string; html: string };
+  /** True if any override field is currently saved (drives "Reset" button visibility). */
+  hasSavedOverride: boolean;
+}
+
+type Status =
+  | { kind: "idle" }
+  | { kind: "saving" }
+  | { kind: "ok"; message: string }
+  | { kind: "error"; message: string };
+
+export function EmailTemplateEditor({
+  templateKey,
+  initialSubject,
+  initialTextBody,
+  initialHtmlBody,
+  adminEmail,
+  defaults,
+  hasSavedOverride,
+}: Props) {
+  const router = useRouter();
+
+  const [subject, setSubject] = useState(initialSubject);
+  const [textBody, setTextBody] = useState(initialTextBody);
+  const [htmlBody, setHtmlBody] = useState(initialHtmlBody);
+
+  const [saveStatus, setSaveStatus] = useState<Status>({ kind: "idle" });
+  const [testStatus, setTestStatus] = useState<Status>({ kind: "idle" });
+  const [testRecipient, setTestRecipient] = useState(adminEmail);
+
+  const [preview, setPreview] = useState<{
+    subject: string;
+    text: string;
+    html: string;
+  } | null>(null);
+
+  const [, startTransition] = useTransition();
+
+  function applyResult(setter: (s: Status) => void, r: SaveResult) {
+    setter(r.ok ? { kind: "ok", message: r.message } : { kind: "error", message: r.message });
+  }
+
+  function onSave(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (saveStatus.kind === "saving") return;
+    setSaveStatus({ kind: "saving" });
+    startTransition(async () => {
+      const r = await saveTemplateOverrideAction(templateKey, {
+        subject,
+        textBody,
+        htmlBody,
+      });
+      applyResult(setSaveStatus, r);
+      if (r.ok) router.refresh();
+    });
+  }
+
+  function onReset() {
+    if (saveStatus.kind === "saving") return;
+    if (
+      !window.confirm(
+        "Reset all overrides for this template? Future emails will use the code default.",
+      )
+    )
+      return;
+    setSaveStatus({ kind: "saving" });
+    startTransition(async () => {
+      const r = await resetTemplateOverrideAction(templateKey);
+      applyResult(setSaveStatus, r);
+      if (r.ok) {
+        setSubject("");
+        setTextBody("");
+        setHtmlBody("");
+        router.refresh();
+      }
+    });
+  }
+
+  function onPreview() {
+    startTransition(async () => {
+      const r = await previewWithDraftAction(templateKey, {
+        subject,
+        textBody,
+        htmlBody,
+      });
+      if (r.ok) {
+        setPreview({ subject: r.subject, text: r.text, html: r.html });
+      } else {
+        setPreview(null);
+      }
+    });
+  }
+
+  function onSendTest(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (testStatus.kind === "saving") return;
+    setTestStatus({ kind: "saving" });
+    startTransition(async () => {
+      const r = await sendTestEmailAction(templateKey, testRecipient);
+      applyResult(setTestStatus, r);
+    });
+  }
+
+  const previewDataUrl = preview
+    ? `data:text/html;charset=utf-8,${encodeURIComponent(preview.html)}`
+    : null;
+
+  return (
+    <section
+      style={{
+        background: "white",
+        border: "1px solid var(--border)",
+        borderRadius: 16,
+        padding: 24,
+        marginTop: 24,
+      }}
+    >
+      <h2
+        style={{
+          margin: 0,
+          fontSize: 18,
+          fontWeight: 700,
+          color: "var(--brand-ink-admin)",
+        }}
+      >
+        Edit overrides
+      </h2>
+      <p
+        style={{
+          margin: "8px 0 20px",
+          color: "var(--brand-gray-admin)",
+          fontSize: 13,
+          lineHeight: 1.6,
+        }}
+      >
+        Leave a field empty to keep the code default. Use{" "}
+        <code style={{ fontSize: 12 }}>{"{{variableName}}"}</code> placeholders
+        — they&apos;ll be substituted at send time. Array variables (e.g.{" "}
+        <code style={{ fontSize: 12 }}>{"{{strengths}}"}</code>) render as a
+        bulleted list in plain text.
+      </p>
+
+      <form onSubmit={onSave}>
+        <Field
+          id={`edit-${templateKey}-subject`}
+          label="Subject line override"
+          help="Plain text. Empty = use code default."
+          rows={1}
+          value={subject}
+          onChange={setSubject}
+          placeholder={defaults.subject}
+        />
+        <Field
+          id={`edit-${templateKey}-text`}
+          label="Plain-text body override"
+          help="Plain text, fallback for non-HTML mail clients. Empty = use code default."
+          rows={10}
+          value={textBody}
+          onChange={setTextBody}
+          placeholder={defaults.text}
+        />
+        <Field
+          id={`edit-${templateKey}-html`}
+          label="HTML body override"
+          help={
+            'Raw HTML — your responsibility to be valid. Use inline styles only (most email clients strip <style>). Empty = use code default.'
+          }
+          rows={14}
+          value={htmlBody}
+          onChange={setHtmlBody}
+          placeholder={defaults.html.slice(0, 800) + "…"}
+          monoFont
+        />
+
+        <div
+          style={{
+            display: "flex",
+            gap: 10,
+            flexWrap: "wrap",
+            marginTop: 8,
+          }}
+        >
+          <button
+            type="submit"
+            disabled={saveStatus.kind === "saving"}
+            style={{
+              ...btn,
+              background: "var(--brand-navy)",
+              color: "white",
+              borderColor: "var(--brand-navy)",
+            }}
+          >
+            {saveStatus.kind === "saving" ? "Saving…" : "Save changes"}
+          </button>
+          <button
+            type="button"
+            onClick={onPreview}
+            disabled={saveStatus.kind === "saving"}
+            style={btn}
+          >
+            Preview draft
+          </button>
+          {hasSavedOverride && (
+            <button
+              type="button"
+              onClick={onReset}
+              disabled={saveStatus.kind === "saving"}
+              style={{ ...btn, color: "#b00020", borderColor: "#b00020" }}
+            >
+              Reset to code default
+            </button>
+          )}
+        </div>
+
+        {saveStatus.kind === "error" && (
+          <p role="alert" style={alertError}>
+            {saveStatus.message}
+          </p>
+        )}
+        {saveStatus.kind === "ok" && (
+          <p role="status" aria-live="polite" style={alertOk}>
+            ✓ {saveStatus.message}
+          </p>
+        )}
+      </form>
+
+      {preview && previewDataUrl && (
+        <div style={{ marginTop: 28 }}>
+          <h3 style={sectionHeading}>Preview (draft)</h3>
+          <div style={previewBox}>
+            <div style={{ marginBottom: 12 }}>
+              <strong style={{ fontSize: 13 }}>Subject:</strong>{" "}
+              <code style={{ fontSize: 13 }}>{preview.subject}</code>
+            </div>
+            <iframe
+              src={previewDataUrl}
+              title="Draft preview"
+              style={{
+                width: "100%",
+                minHeight: 480,
+                border: "none",
+                borderRadius: 8,
+                background: "white",
+              }}
+            />
+            <details style={{ marginTop: 12 }}>
+              <summary
+                style={{
+                  cursor: "pointer",
+                  fontSize: 13,
+                  color: "var(--brand-gray-admin)",
+                }}
+              >
+                Plain-text version
+              </summary>
+              <pre
+                style={{
+                  ...textPreview,
+                  marginTop: 8,
+                }}
+              >
+                {preview.text}
+              </pre>
+            </details>
+          </div>
+        </div>
+      )}
+
+      {/* Send-test form */}
+      <div style={{ marginTop: 28 }}>
+        <h3 style={sectionHeading}>Send a test</h3>
+        <p
+          style={{
+            margin: "6px 0 12px",
+            fontSize: 13,
+            color: "var(--brand-gray-admin)",
+            lineHeight: 1.55,
+          }}
+        >
+          Renders the template using the SAVED override (not the unsaved
+          draft) + sample variable values, and emails it. Sender:{" "}
+          <code style={{ fontSize: 12 }}>hello@mail.accqui.com</code>.
+        </p>
+        <form
+          onSubmit={onSendTest}
+          style={{
+            display: "flex",
+            gap: 10,
+            flexWrap: "wrap",
+            alignItems: "flex-end",
+          }}
+        >
+          <label
+            htmlFor={`send-test-${templateKey}-to`}
+            style={{ display: "block", flex: "1 1 240px" }}
+          >
+            <span
+              style={{
+                display: "block",
+                fontSize: 12,
+                fontWeight: 700,
+                letterSpacing: "0.06em",
+                textTransform: "uppercase",
+                color: "var(--brand-gray-admin)",
+                marginBottom: 6,
+              }}
+            >
+              Send to
+            </span>
+            <input
+              id={`send-test-${templateKey}-to`}
+              type="email"
+              required
+              autoComplete="email"
+              value={testRecipient}
+              onChange={(e) => setTestRecipient(e.target.value)}
+              style={inputStyle}
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={testStatus.kind === "saving"}
+            style={{
+              ...btn,
+              background: "var(--brand-gold)",
+              color: "var(--brand-navy)",
+              borderColor: "var(--brand-gold)",
+              fontWeight: 700,
+            }}
+          >
+            {testStatus.kind === "saving" ? "Sending…" : "Send test"}
+          </button>
+        </form>
+        {testStatus.kind === "error" && (
+          <p role="alert" style={alertError}>
+            {testStatus.message}
+          </p>
+        )}
+        {testStatus.kind === "ok" && (
+          <p role="status" aria-live="polite" style={alertOk}>
+            ✓ {testStatus.message}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Field({
+  id,
+  label,
+  help,
+  rows,
+  value,
+  onChange,
+  placeholder,
+  monoFont = false,
+}: {
+  id: string;
+  label: string;
+  help: string;
+  rows: number;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  monoFont?: boolean;
+}) {
+  return (
+    <div style={{ marginBottom: 18 }}>
+      <label
+        htmlFor={id}
+        style={{
+          display: "block",
+          fontSize: 12,
+          fontWeight: 700,
+          letterSpacing: "0.06em",
+          textTransform: "uppercase",
+          color: "var(--brand-gray-admin)",
+          marginBottom: 4,
+        }}
+      >
+        {label}
+      </label>
+      <p
+        style={{
+          margin: "0 0 6px",
+          fontSize: 12,
+          color: "var(--brand-gray-admin)",
+          lineHeight: 1.45,
+        }}
+      >
+        {help}
+      </p>
+      <textarea
+        id={id}
+        rows={rows}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        spellCheck={!monoFont}
+        style={{
+          ...inputStyle,
+          fontFamily: monoFont
+            ? "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+            : inputStyle.fontFamily,
+          fontSize: monoFont ? 12 : 14,
+          lineHeight: 1.55,
+          width: "100%",
+          minHeight: rows === 1 ? 40 : rows * 18 + 20,
+          resize: "vertical",
+        }}
+      />
+    </div>
+  );
+}
+
+// ─── Style constants ─────────────────────────────────────────────────────
+
+const btn: React.CSSProperties = {
+  padding: "10px 18px",
+  fontSize: 14,
+  fontWeight: 600,
+  borderRadius: "var(--radius-md)",
+  border: "1px solid var(--border)",
+  background: "white",
+  color: "var(--brand-ink-admin)",
+  cursor: "pointer",
+};
+
+const inputStyle: React.CSSProperties = {
+  width: "100%",
+  padding: "10px 12px",
+  fontSize: 14,
+  fontFamily: "inherit",
+  background: "white",
+  border: "1px solid var(--border)",
+  borderRadius: "var(--radius-md)",
+  color: "var(--brand-ink-admin)",
+};
+
+const sectionHeading: React.CSSProperties = {
+  margin: 0,
+  fontSize: 13,
+  fontWeight: 700,
+  letterSpacing: "0.12em",
+  textTransform: "uppercase",
+  color: "var(--brand-gold)",
+};
+
+const previewBox: React.CSSProperties = {
+  marginTop: 10,
+  padding: 16,
+  background: "rgba(12,35,72,0.04)",
+  border: "1px solid var(--border)",
+  borderRadius: 12,
+};
+
+const textPreview: React.CSSProperties = {
+  margin: 0,
+  padding: 14,
+  background: "white",
+  border: "1px solid var(--border)",
+  borderRadius: 8,
+  fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+  fontSize: 12,
+  lineHeight: 1.55,
+  whiteSpace: "pre-wrap",
+  color: "var(--brand-ink-admin)",
+  maxHeight: 320,
+  overflow: "auto",
+};
+
+const alertError: React.CSSProperties = {
+  margin: "12px 0 0",
+  padding: "10px 14px",
+  background: "rgba(176, 0, 32, 0.08)",
+  border: "1px solid rgba(176, 0, 32, 0.3)",
+  borderRadius: 8,
+  color: "#b00020",
+  fontSize: 13,
+  fontWeight: 600,
+};
+
+const alertOk: React.CSSProperties = {
+  margin: "12px 0 0",
+  padding: "10px 14px",
+  background: "rgba(40, 167, 69, 0.08)",
+  border: "1px solid rgba(40, 167, 69, 0.3)",
+  borderRadius: 8,
+  color: "#1d6e2c",
+  fontSize: 13,
+  fontWeight: 600,
+};

@@ -1,0 +1,104 @@
+// Render an email with optional DB-backed admin overrides.
+//
+// Looks up email_template_overrides for the given template_key. For each
+// field (subject, text_body, html_body) it prefers a non-null override over
+// the code default. Override strings can use {{variableName}} placeholders
+// that we substitute with the same vars the code template would receive.
+//
+// Uses supabaseAdmin (service-role) because most emails are sent from
+// contexts where the current user isn't admin (an applicant submitting,
+// a recovery flow, etc.) so we need to bypass RLS to read the overrides
+// table.
+//
+// Safe by construction: only the documented variables are substituted.
+// Unknown placeholders are left as-is (good signal during preview).
+
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import {
+  EMAIL_TEMPLATES,
+  type EmailTemplateKey,
+  type RenderedEmail,
+  getTemplate,
+} from "./templates";
+
+/** Replace {{name}} placeholders with values from `vars`. */
+export function interpolate(
+  template: string,
+  vars: Record<string, unknown>,
+): string {
+  return template.replace(/\{\{(\w+)\}\}/g, (match, name: string) => {
+    if (Object.prototype.hasOwnProperty.call(vars, name)) {
+      const v = vars[name];
+      if (Array.isArray(v)) {
+        // For array vars used in plain text (e.g. bullets), render as a simple
+        // bullet list. Authors editing the text version of candidate-feedback
+        // can use {{strengths}} to get a bulleted list.
+        return v.map((item) => `• ${String(item)}`).join("\n");
+      }
+      return String(v ?? "");
+    }
+    return match; // unknown placeholder — keep as-is
+  });
+}
+
+/** Fetch a single override row, or null if none. */
+export async function getOverride(
+  key: EmailTemplateKey,
+): Promise<{
+  subject: string | null;
+  text_body: string | null;
+  html_body: string | null;
+  updated_at: string;
+  updated_by: string | null;
+} | null> {
+  const admin = supabaseAdmin();
+  const { data, error } = await admin
+    .from("email_template_overrides")
+    .select("subject, text_body, html_body, updated_at, updated_by")
+    .eq("template_key", key)
+    .maybeSingle();
+  if (error) {
+    // Don't block sends on a transient read error — fall back to defaults.
+    console.error(
+      `[email-loader] failed to read override for ${key}: ${error.message}`,
+    );
+    return null;
+  }
+  return data ?? null;
+}
+
+/**
+ * Render an email, applying any DB override on top of the code default.
+ * Per field: a non-null override (subject/text_body/html_body) wins over
+ * the code default. Override strings get {{variable}} interpolation.
+ */
+export async function renderWithOverrides(
+  key: EmailTemplateKey,
+  vars: Record<string, unknown>,
+): Promise<RenderedEmail> {
+  const template = getTemplate(key);
+  const defaultRendered = template.render(vars);
+
+  const override = await getOverride(key);
+  if (!override) return defaultRendered;
+
+  return {
+    subject:
+      override.subject != null
+        ? interpolate(override.subject, vars)
+        : defaultRendered.subject,
+    text:
+      override.text_body != null
+        ? interpolate(override.text_body, vars)
+        : defaultRendered.text,
+    html:
+      override.html_body != null
+        ? interpolate(override.html_body, vars)
+        : defaultRendered.html,
+  };
+}
+
+/** All template keys — for the admin index page. */
+export function allTemplateKeys(): EmailTemplateKey[] {
+  return Object.keys(EMAIL_TEMPLATES) as EmailTemplateKey[];
+}
