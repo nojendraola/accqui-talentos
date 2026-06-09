@@ -189,6 +189,45 @@ export async function getAnswers(
  * Load a draft (basics + answers map) for resume. Returns null if the id is
  * unknown or already submitted (anon can only resume in-progress drafts).
  */
+/**
+ * Find the most recent draft applicant for the currently signed-in user,
+ * by user_id OR by email (case-insensitive). Returns the row id so the
+ * wizard can hydrate from it on /join/apply when the user signs in.
+ *
+ * Linkage: OTP verification sets user_id on the applicants row. Older
+ * drafts created before sign-up are linked by email match — useful when
+ * the user signed up via OTP THEN signed in on a new device with the temp
+ * password.
+ *
+ * Returns null when there's no signed-in user, no draft, or the only
+ * applicant rows are already submitted.
+ */
+export async function findDraftForCurrentUser(): Promise<string | null> {
+  // Read auth from the user's session via the server-side client.
+  const { supabaseServer } = await import("@/lib/supabase/server");
+  const supabaseRls = await supabaseServer();
+  const { data: { user } } = await supabaseRls.auth.getUser();
+  if (!user) return null;
+
+  const supabase = supabaseAdmin();
+  const email = user.email?.toLowerCase() ?? "";
+  // Match by user_id OR by email — the linking on OTP success sets user_id,
+  // but we also accept email-only matches as a fallback.
+  const orFilters = email
+    ? `user_id.eq.${user.id},email.eq.${email}`
+    : `user_id.eq.${user.id}`;
+
+  const { data } = await supabase
+    .from("applicants")
+    .select("id, draft, updated_at")
+    .or(orFilters)
+    .eq("draft", true)
+    .order("updated_at", { ascending: false })
+    .limit(1);
+
+  return data?.[0]?.id ?? null;
+}
+
 export async function getDraft(applicantId: string): Promise<{
   basics: DraftBasics | null;
   answers: Record<string, string>;

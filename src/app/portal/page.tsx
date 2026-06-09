@@ -320,12 +320,46 @@ export default async function PortalPage() {
                   {status?.description}
                 </p>
                 {application.draft && (
-                  <p className="play-portal__status-body" style={{ color: "var(--coral)" }}>
-                    This application is still a draft.{" "}
-                    <Link href="/join/apply" style={{ textDecoration: "underline", textUnderlineOffset: "4px", fontWeight: 600 }}>
-                      Pick up where you left off →
+                  <div
+                    style={{
+                      marginTop: 16,
+                      padding: "16px 18px",
+                      background: "rgba(255, 152, 0, 0.08)",
+                      border: "1px solid rgba(255, 152, 0, 0.28)",
+                      borderRadius: 12,
+                    }}
+                  >
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: 11,
+                        fontWeight: 800,
+                        letterSpacing: "0.16em",
+                        textTransform: "uppercase",
+                        color: "#a16207",
+                      }}
+                    >
+                      Draft saved
+                    </p>
+                    <p
+                      style={{
+                        margin: "8px 0 14px",
+                        fontSize: 15,
+                        lineHeight: 1.55,
+                        color: "var(--ink)",
+                      }}
+                    >
+                      We&apos;ve saved everything you&apos;ve typed. Continue
+                      where you left off — all your answers will be prefilled.
+                    </p>
+                    <Link
+                      href="/join/apply"
+                      className="play-portal__btn play-portal__btn--primary"
+                      style={{ display: "inline-block" }}
+                    >
+                      Resume application →
                     </Link>
-                  </p>
+                  </div>
                 )}
                 <div className="play-portal__status-meta">
                   <span>

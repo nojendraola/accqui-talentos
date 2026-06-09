@@ -111,11 +111,33 @@ export function ApplicationWizard() {
     useApplicationAnswers(applicantId);
 
   // ---------- Bootstrap: resume an existing draft if present ----------
+  //
+  // Resume priority:
+  //   1. localStorage — fastest path; works for anonymous users coming back
+  //      on the same device.
+  //   2. Signed-in user's most recent draft (by user_id OR email match) —
+  //      cross-device resume after they sign in with their temp password.
+  //      OTP success stamps user_id on the draft, so this lookup just works.
   useEffect(() => {
     let cancelled = false;
     async function bootstrap() {
-      const existingId =
+      let existingId: string | null =
         typeof window !== "undefined" ? localStorage.getItem(LS_KEY) : null;
+      // Cross-device resume — only when localStorage didn't already have an id.
+      if (!existingId) {
+        try {
+          const { findDraftForCurrentUser } = await import(
+            "@/app/join/apply/draft-actions"
+          );
+          existingId = await findDraftForCurrentUser();
+          if (existingId && typeof window !== "undefined") {
+            // Cache it so subsequent autosaves write to the same row.
+            localStorage.setItem(LS_KEY, existingId);
+          }
+        } catch (err) {
+          console.warn("[wizard] findDraftForCurrentUser failed:", err);
+        }
+      }
       if (existingId) {
         const draft = await getDraft(existingId);
         if (!cancelled && draft && draft.basics) {

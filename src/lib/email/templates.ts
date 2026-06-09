@@ -61,7 +61,8 @@ export type EmailTemplateKey =
   | "password-reset"
   | "candidate-feedback"
   | "otp-code"
-  | "admin-invite";
+  | "admin-invite"
+  | "welcome-temp-password";
 
 export interface TemplateVariable {
   name: string;
@@ -625,6 +626,102 @@ const adminInvite: EmailTemplate = {
   },
 };
 
+const welcomeTempPassword: EmailTemplate = {
+  key: "welcome-temp-password",
+  name: "Welcome + temporary password",
+  description:
+    "Sent right after an applicant successfully verifies their email on /join/apply Step 1. Thanks them, hands them a temporary password to sign in with later, and tells them their progress will be saved.",
+  when: "Triggered automatically when verifyOtpAction succeeds for a NEW user.",
+  criticality: "critical",
+  variables: [
+    {
+      name: "fullName",
+      description: "Applicant's full name (we use only the first word).",
+      sample: "Nisarg",
+    },
+    {
+      name: "tempPassword",
+      description: "Auto-generated 16-char temporary password.",
+      sample: "Kx7-mPa2-Qv8-rT3z",
+    },
+    {
+      name: "signInUrl",
+      description: "Absolute URL to the sign-in page.",
+      sample: "https://accqui.com/auth/signin",
+    },
+  ],
+  render: (vars) => {
+    const fullName = String(vars.fullName ?? "");
+    const firstName = fullName.trim().split(/\s+/)[0] || "there";
+    const tempPassword = String(vars.tempPassword ?? "");
+    const signInUrl = String(vars.signInUrl ?? "https://accqui.com/auth/signin");
+    const subject = "Welcome to Accqui — your temporary password";
+    const text = [
+      `Hi ${firstName},`,
+      "",
+      "Thank you for verifying your email. You're now set up to apply to Accqui.",
+      "",
+      "Your application is being saved as you go. If you leave and come back later, just sign in and we'll pick up exactly where you left off — nothing lost.",
+      "",
+      "Here's a temporary password so you can sign in any time:",
+      "",
+      `  ${tempPassword}`,
+      "",
+      "We recommend changing it from /portal/settings once you're signed in.",
+      "",
+      `Sign in here: ${signInUrl}`,
+      "",
+      "Looking forward to reading your application.",
+      "",
+      "— Ola, Accqui",
+    ].join("\n");
+    const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · welcome", PLAY_BLUE)}
+
+      <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        Welcome, ${escapeHtml(firstName)}.
+      </h1>
+
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Thank you for verifying your email. You&rsquo;re now set up to apply to Accqui.
+      </p>
+
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Your application is being saved as you go. If you leave and come back later, just sign in and we&rsquo;ll pick up <strong>exactly where you left off</strong> &mdash; nothing lost.
+      </p>
+
+      <div style="margin:0 0 18px;padding:14px 18px;background:#ffffff;border:1px solid rgba(17,17,17,0.10);border-radius:12px;">
+        <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:${PLAY_MUTED};">
+          Your temporary password
+        </p>
+        <p style="margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:17px;font-weight:700;letter-spacing:0.04em;color:${PLAY_INK};word-break:break-all;">
+          ${escapeHtml(tempPassword)}
+        </p>
+      </div>
+      <p style="margin:0 0 28px;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">
+        We recommend changing it from /portal/settings once you&rsquo;re signed in.
+      </p>
+
+      <p style="margin:0 0 28px;">
+        <a href="${signInUrl}" style="display:inline-block;background:${PLAY_INK};color:${PLAY_PAPER};text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
+          Sign in &rarr;
+        </a>
+      </p>
+
+      <hr style="border:none;height:1px;background:rgba(17,17,17,0.12);margin:28px 0;">
+
+      <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_INK};">
+        Looking forward to reading your application.<br>
+        <span style="color:${PLAY_MUTED};">— Ola, Accqui</span>
+      </p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
 // ─── Registry ─────────────────────────────────────────────────────────────
 
 export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
@@ -635,6 +732,7 @@ export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
   "candidate-feedback": candidateFeedback,
   "otp-code": otpCode,
   "admin-invite": adminInvite,
+  "welcome-temp-password": welcomeTempPassword,
 };
 
 export function getTemplate(key: EmailTemplateKey): EmailTemplate {

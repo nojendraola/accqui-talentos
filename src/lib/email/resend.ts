@@ -99,6 +99,28 @@ export interface FeedbackEmailSections {
   portalUrl: string;
 }
 
+/** Welcome email with a temporary password — sent right after OTP verification.
+ *  Critical (the user needs this to sign in later). */
+export async function sendWelcomeTempPassword(
+  to: string,
+  fullName: string,
+  tempPassword: string,
+  signInUrl?: string,
+): Promise<void> {
+  const origin =
+    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "https://accqui.com";
+  await send(
+    "welcome-temp-password",
+    to,
+    {
+      fullName,
+      tempPassword,
+      signInUrl: signInUrl ?? `${origin}/auth/signin`,
+    },
+    { requireKey: true },
+  );
+}
+
 /** Send an admin invite to someone. Critical (super-admin-initiated). */
 export async function sendAdminInvite(
   to: string,

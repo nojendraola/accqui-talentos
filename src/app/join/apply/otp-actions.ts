@@ -31,9 +31,22 @@
 //     the DB ever leaks, which is acceptable given the 10-min TTL and 5-
 //     attempt cap).
 
-import { createHash, randomInt, timingSafeEqual } from "node:crypto";
-import { sendOtpCode } from "@/lib/email/resend";
+import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { sendOtpCode, sendWelcomeTempPassword } from "@/lib/email/resend";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+
+/** Generate a strong 16-char temp password the applicant can use to sign in
+ *  later and resume their draft. Uses URL-safe alphanumerics + `-` and `_`
+ *  so it copies cleanly out of an email client. */
+function genTempPassword(): string {
+  const alphabet =
+    "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_";
+  // 16 chars × 6 bits/char ≈ 96 bits of entropy — plenty for a temp creds.
+  const bytes = randomBytes(16);
+  return Array.from(bytes)
+    .map((b) => alphabet[b % alphabet.length])
+    .join("");
+}
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const CODE_TTL_MS = 10 * 60 * 1000;
@@ -215,37 +228,66 @@ export async function verifyOtpAction(
   }
 
   // ─── Success path ────────────────────────────────────────────────────────
+  // 1. Create or find the Supabase user (idempotent).
+  // 2. If freshly created → set a temp password + email it with a welcome note.
+  // 3. Link user_id back to the draft applicants row so they can resume
+  //    after signing out / on another device.
+  // 4. Stamp email_verified_at on the draft applicant.
+  // 5. Burn the OTP row.
 
-  // Create or find the Supabase user (idempotent — if they already exist,
-  // we treat that as success). email_confirm=true marks the address as
-  // verified in Supabase's own auth table.
+  let userId: string | null = null;
+  let isNewUser = false;
+  let tempPassword: string | null = null;
+
   try {
-    const { error: createErr } = await admin.auth.admin.createUser({
-      email,
-      email_confirm: true,
-    });
+    // Generate a temp password up-front. If the user already exists we'll
+    // discard it (we won't reset their existing password).
+    const candidatePassword = genTempPassword();
+
+    const { data: createData, error: createErr } =
+      await admin.auth.admin.createUser({
+        email,
+        password: candidatePassword,
+        email_confirm: true,
+      });
+
     if (createErr) {
-      // "User already registered" is fine — that's our idempotent path.
       const msg = createErr.message ?? "";
       const isExisting =
-        /already (registered|exists)/i.test(msg) ||
-        /duplicate/i.test(msg);
-      if (!isExisting) {
+        /already (registered|exists)/i.test(msg) || /duplicate/i.test(msg);
+      if (isExisting) {
+        // Returning user — look up their id, leave password alone.
+        const { data: list } = await admin.auth.admin.listUsers();
+        const found = list?.users?.find(
+          (u) => (u.email ?? "").toLowerCase() === email,
+        );
+        userId = found?.id ?? null;
+        isNewUser = false;
+      } else {
         console.error("[otp] createUser failed:", msg);
-        // Don't block the user — verification still succeeded. They can
-        // sign in via password reset later if account setup hiccups.
+        // Not fatal — verification still succeeded. They can request a
+        // password reset later if account setup hiccupped.
       }
+    } else if (createData?.user) {
+      userId = createData.user.id;
+      isNewUser = true;
+      tempPassword = candidatePassword;
     }
   } catch (err) {
     console.error("[otp] createUser threw (non-fatal):", err);
   }
 
-  // Stamp the draft applicant row (if one exists for this email yet) with
-  // email_verified_at. If no row exists, Step 1's saveDraft will create it
-  // next and inherit verified state from the wizard's client memory.
+  // Look up the draft applicant for this email (most recent draft wins).
+  // Stamp verified_at AND link user_id so they can resume from any device
+  // once signed in.
+  const stampPatch: { email_verified_at: string; user_id?: string } = {
+    email_verified_at: new Date().toISOString(),
+  };
+  if (userId) stampPatch.user_id = userId;
+
   const { error: stampErr } = await admin
     .from("applicants")
-    .update({ email_verified_at: new Date().toISOString() })
+    .update(stampPatch)
     .eq("email", email)
     .eq("draft", true);
   if (stampErr) {
@@ -254,6 +296,29 @@ export async function verifyOtpAction(
 
   // Burn the OTP row.
   await admin.from("email_otp_codes").delete().eq("email", email);
+
+  // Send the welcome + temp password email — only for FRESHLY created users.
+  // Returning users keep their existing password; no need to email anything.
+  if (isNewUser && tempPassword) {
+    try {
+      // Pull the applicant's name if we have it (for the greeting).
+      const { data: applicant } = await admin
+        .from("applicants")
+        .select("full_name")
+        .eq("email", email)
+        .eq("draft", true)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      const fullName = applicant?.full_name ?? "";
+      await sendWelcomeTempPassword(email, fullName, tempPassword);
+    } catch (err) {
+      console.error("[otp] sendWelcomeTempPassword failed (non-fatal):", err);
+      // Don't fail verification on email send failure — the user is still
+      // verified + has a Supabase account; they can use password-reset to
+      // regain access if the welcome email never arrives.
+    }
+  }
 
   return { ok: true, verified: true, message: "Email verified." };
 }
