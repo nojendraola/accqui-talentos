@@ -146,21 +146,10 @@ export default async function AuthCallbackPage({
         </Link>
 
         {/* JS redirect — fires immediately after parse, before React hydrates.
-            window.location.replace avoids adding to history (like a 302).
-
-            Bug fix: when Supabase uses IMPLICIT flow (tokens returned in URL
-            hash like #access_token=...&refresh_token=...), redirecting to the
-            /auth/callback/verify route handler would DROP the hash. The
-            server-side handler can't read fragments anyway, so the session
-            would be lost and the user got bounced to /auth/signin.
-
-            Solution: detect hash tokens and SKIP the redirect.
-            HashSessionHandler (mounted globally in the root layout) will
-            hydrate, read the hash, call supabase.auth.setSession, then
-            navigate to ?next=… cleanly. */}
+            window.location.replace avoids adding to history (like a 302). */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(()=>{try{if(window.location.hash&&/access_token=/.test(window.location.hash))return;window.location.replace(${JSON.stringify(verifyUrl)});}catch{}})()`,
+            __html: `window.location.replace(${JSON.stringify(verifyUrl)})`,
           }}
         />
       </main>
