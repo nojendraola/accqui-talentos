@@ -28,6 +28,9 @@ export interface DraftBasics {
   twitter_url?: string | null;
   availability?: string | null;
   source?: string | null;
+  /** Set by OTP verification, read back on resume so the wizard knows
+   * Step 1 has already been verified. */
+  email_verified_at?: string | null;
 }
 
 export interface DraftAnswerInput {
@@ -92,16 +95,23 @@ export async function saveDraft(
     // Update — but only if it's still a draft.
     const { data: existing, error: readErr } = await supabase
       .from("applicants")
-      .select("id, draft")
+      .select("id, draft, email")
       .eq("id", applicantId)
       .maybeSingle();
     if (readErr) throw readErr;
     if (!existing) return { ok: false, error: "Draft not found." };
     if (!existing.draft) return { ok: false, error: "This application has already been submitted." };
 
+    // If the email is being changed, invalidate any prior OTP verification
+    // — the user must re-verify the new address before they can continue.
+    const emailChanged = existing.email?.toLowerCase() !== email;
+    const patch = emailChanged
+      ? { ...payload, email_verified_at: null }
+      : payload;
+
     const { error } = await supabase
       .from("applicants")
-      .update(payload)
+      .update(patch)
       .eq("id", applicantId)
       .eq("draft", true);
     if (error) throw error;
@@ -189,7 +199,7 @@ export async function getDraft(applicantId: string): Promise<{
     const { data: app } = await supabase
       .from("applicants")
       .select(
-        "full_name,email,phone,city,university,role_interests,role_other,linkedin_url,portfolio_url,github_url,twitter_url,availability,draft",
+        "full_name,email,phone,city,university,role_interests,role_other,linkedin_url,portfolio_url,github_url,twitter_url,availability,draft,email_verified_at",
       )
       .eq("id", applicantId)
       .maybeSingle();
@@ -219,6 +229,7 @@ export async function getDraft(applicantId: string): Promise<{
         github_url: app.github_url,
         twitter_url: app.twitter_url,
         availability: app.availability,
+        email_verified_at: app.email_verified_at,
       },
       answers,
     };

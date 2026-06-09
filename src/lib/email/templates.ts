@@ -59,7 +59,8 @@ export type EmailTemplateKey =
   | "interview-invite"
   | "magic-link"
   | "password-reset"
-  | "candidate-feedback";
+  | "candidate-feedback"
+  | "otp-code";
 
 export interface TemplateVariable {
   name: string;
@@ -482,6 +483,69 @@ const candidateFeedback: EmailTemplate = {
   },
 };
 
+const otpCode: EmailTemplate = {
+  key: "otp-code",
+  name: "Email verification code (OTP)",
+  description:
+    "Six-digit one-time code sent during /join/apply Step 1 to verify the applicant's email before account creation.",
+  when:
+    "Triggered when an applicant enters their email on Step 1 of the join wizard and clicks Verify.",
+  criticality: "critical",
+  variables: [
+    {
+      name: "code",
+      description: "The 6-digit verification code.",
+      sample: "428193",
+    },
+    {
+      name: "expiresMinutes",
+      description: "Minutes until the code expires (default 10).",
+      sample: 10,
+    },
+  ],
+  render: (vars) => {
+    const code = String(vars.code ?? "");
+    const expiresMinutes = String(vars.expiresMinutes ?? "10");
+    const subject = `Your Accqui verification code: ${code}`;
+    const text = [
+      "Hi,",
+      "",
+      `Your Accqui verification code is: ${code}`,
+      "",
+      `Enter it on the application page to confirm your email. The code expires in ${expiresMinutes} minutes.`,
+      "",
+      "If you didn't request this, you can safely ignore this email — nobody can verify the account without it.",
+      "",
+      "— Accqui",
+    ].join("\n");
+    const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · verify your email", PLAY_BLUE)}
+      <h1 style="margin:0 0 24px;font-size:24px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        Verify your email.
+      </h1>
+      <p style="margin:0 0 24px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Enter this 6-digit code on the application page to confirm your email:
+      </p>
+      <div style="margin:0 0 28px;padding:24px 0;text-align:center;background:#ffffff;border:1px solid rgba(17,17,17,0.10);border-radius:12px;">
+        <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:40px;font-weight:700;letter-spacing:12px;color:${PLAY_INK};line-height:1;">
+          ${code}
+        </div>
+      </div>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        This code expires in ${expiresMinutes} minutes. You can request another from the application page if it does.
+      </p>
+      <hr style="border:none;height:1px;background:rgba(17,17,17,0.12);margin:28px 0;">
+      <p style="margin:0;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">
+        If you didn't request this code, you can safely ignore this email &mdash; nobody can verify the account without it.
+      </p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
 // ─── Registry ─────────────────────────────────────────────────────────────
 
 export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
@@ -490,6 +554,7 @@ export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
   "magic-link": magicLink,
   "password-reset": passwordReset,
   "candidate-feedback": candidateFeedback,
+  "otp-code": otpCode,
 };
 
 export function getTemplate(key: EmailTemplateKey): EmailTemplate {

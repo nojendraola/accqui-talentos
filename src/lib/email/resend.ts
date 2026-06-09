@@ -99,6 +99,20 @@ export interface FeedbackEmailSections {
   portalUrl: string;
 }
 
+/** Send a 6-digit OTP code for /join/apply email verification. Critical. */
+export async function sendOtpCode(
+  to: string,
+  code: string,
+  expiresMinutes = 10,
+): Promise<void> {
+  await send(
+    "otp-code",
+    to,
+    { code, expiresMinutes },
+    { requireKey: true },
+  );
+}
+
 /** Send admin-APPROVED interview feedback to a candidate. Best-effort. */
 export async function sendCandidateInterviewFeedback(
   to: string,

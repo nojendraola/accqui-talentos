@@ -98,6 +98,12 @@ export function ApplicationWizard() {
   const [bootstrapped, setBootstrapped] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // OTP email verification — emailVerified is true only when verifiedEmail
+  // matches the email currently in Step 1. On email edit, Step 1 calls
+  // onVerifiedChange(false), which resets both. On bootstrap, we hydrate
+  // from the draft row's email_verified_at.
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
   const reducedMotion = useReducedMotion();
 
   // Steps 2–6 answers (candidate_answers, key/value, autosaved).
@@ -129,6 +135,11 @@ export function ApplicationWizard() {
             twitter_url: b.twitter_url ?? "",
             availability: b.availability ?? "",
           });
+          // Hydrate OTP verification state from server (the source of truth).
+          if (b.email_verified_at && b.email) {
+            setEmailVerified(true);
+            setVerifiedEmail(b.email.toLowerCase());
+          }
         } else if (!cancelled) {
           localStorage.removeItem(LS_KEY);
         }
@@ -330,6 +341,44 @@ export function ApplicationWizard() {
                       saveStep1(data).then(() => setStep(2));
                     }}
                     saving={saving}
+                    emailVerified={
+                      emailVerified &&
+                      verifiedEmail !== null &&
+                      // Match against the email we BOOTSTRAPPED with; Step 1's
+                      // local edits invalidate via onVerifiedChange so this
+                      // stays correct.
+                      verifiedEmail === (initial.email ?? "").toLowerCase()
+                    }
+                    onRequestOtp={async (email) => {
+                      const fd = new FormData();
+                      fd.set("email", email);
+                      const { sendVerificationOtpAction } = await import(
+                        "@/app/join/apply/otp-actions"
+                      );
+                      return sendVerificationOtpAction(fd);
+                    }}
+                    onVerifyOtp={async (email, code) => {
+                      const fd = new FormData();
+                      fd.set("email", email);
+                      fd.set("code", code);
+                      const { verifyOtpAction } = await import(
+                        "@/app/join/apply/otp-actions"
+                      );
+                      const r = await verifyOtpAction(fd);
+                      if (r.verified) {
+                        setEmailVerified(true);
+                        setVerifiedEmail(email.toLowerCase());
+                        // Reflect the verified email back into `initial` so
+                        // the parent's `emailVerified` prop check still
+                        // passes after the round-trip.
+                        setInitial((prev) => ({ ...prev, email }));
+                      }
+                      return r;
+                    }}
+                    onVerifiedChange={(v) => {
+                      setEmailVerified(v);
+                      if (!v) setVerifiedEmail(null);
+                    }}
                   />
                 )}
                 {step === 2 && <Step2AboutYou {...stepProps(2)} />}

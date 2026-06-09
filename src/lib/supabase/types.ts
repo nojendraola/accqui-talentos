@@ -56,6 +56,7 @@ export type Database = {
           data_retention_until: string | null
           draft: boolean
           email: string
+          email_verified_at: string | null
           full_name: string
           gdpr_consent_at: string | null
           gdpr_consent_ip: unknown | null
@@ -87,6 +88,7 @@ export type Database = {
           data_retention_until?: string | null
           draft?: boolean
           email: string
+          email_verified_at?: string | null
           full_name: string
           gdpr_consent_at?: string | null
           gdpr_consent_ip?: unknown | null
@@ -348,6 +350,26 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      email_otp_codes: {
+        Row: {
+          email: string
+          code_hash: string
+          expires_at: string
+          attempts: number
+          last_sent_at: string
+          created_at: string
+        }
+        Insert: {
+          email: string
+          code_hash: string
+          expires_at: string
+          attempts?: number
+          last_sent_at?: string
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["email_otp_codes"]["Insert"]>
+        Relationships: []
       }
       email_template_overrides: {
         Row: {

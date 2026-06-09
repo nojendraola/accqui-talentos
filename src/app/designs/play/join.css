@@ -196,3 +196,144 @@
   .dsgn-play .play-join__paths-grid { grid-template-columns: 1fr; }
   .dsgn-play .play-join__role-grid  { grid-template-columns: 1fr; }
 }
+
+/* ============================================================
+   OTP email verification — Step 1 gate
+   The email field gets a right-aligned "Send code" affordance that
+   becomes a "Verified" badge after success. When a code's been sent
+   we expand a panel below for the 6-digit input + resend countdown.
+============================================================ */
+
+.dsgn-play .play-otp-wrap {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.dsgn-play .play-otp-wrap .play-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.dsgn-play .play-input--verified {
+  background: rgba(34, 139, 65, 0.05);
+  border-color: rgba(34, 139, 65, 0.3);
+  color: var(--ink);
+}
+
+.dsgn-play .play-otp-cta {
+  flex: 0 0 auto;
+  padding: 0 16px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-body);
+  color: var(--paper);
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: var(--r-btn);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--dur-mid) var(--ease-out),
+              border-color var(--dur-mid) var(--ease-out),
+              transform var(--dur-mid) var(--ease-out),
+              opacity var(--dur-fast) var(--ease-in-out);
+}
+.dsgn-play .play-otp-cta:hover:not(:disabled) {
+  background: var(--blue);
+  border-color: var(--blue);
+  transform: translateY(-1px);
+}
+.dsgn-play .play-otp-cta:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.dsgn-play .play-otp-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: #1d6e2c;
+  background: rgba(34, 139, 65, 0.08);
+  border: 1px solid rgba(34, 139, 65, 0.25);
+  border-radius: var(--r-btn);
+  white-space: nowrap;
+}
+
+.dsgn-play .play-otp-panel {
+  margin-top: var(--space-2);
+  padding: 14px 16px;
+  background: rgba(45, 91, 255, 0.04);
+  border: 1px solid rgba(45, 91, 255, 0.18);
+  border-radius: var(--r-input);
+}
+.dsgn-play .play-otp-panel__label {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.dsgn-play .play-otp-panel__label strong {
+  font-weight: 600;
+}
+.dsgn-play .play-otp-panel__row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.dsgn-play .play-otp-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 18px;
+  letter-spacing: 8px;
+  text-align: center;
+}
+.dsgn-play .play-otp-verify {
+  flex: 0 0 auto;
+  padding: 0 18px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: var(--fw-medium);
+  color: var(--paper);
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: var(--r-btn);
+  cursor: pointer;
+  transition: background var(--dur-mid) var(--ease-out),
+              opacity var(--dur-fast) var(--ease-in-out);
+}
+.dsgn-play .play-otp-verify:hover:not(:disabled) {
+  background: var(--blue);
+  border-color: var(--blue);
+}
+.dsgn-play .play-otp-verify:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.dsgn-play .play-otp-panel__hint {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.dsgn-play .play-otp-resend {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--blue-ink);
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dsgn-play .play-otp-resend:hover { color: var(--blue); }
+.dsgn-play .play-otp-resend:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+  text-decoration: none;
+}

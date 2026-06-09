@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useTransition } from "react";
 import { RoleSelector } from "./RoleSelector";
 import { normalizeUrl, type Platform } from "@/lib/url-normalize";
+import type { OtpResult } from "@/app/join/apply/otp-actions";
 
 export interface BasicInfoData {
   full_name: string;
@@ -24,11 +25,23 @@ export function Step1BasicInfo({
   onValidSubmit,
   onChange,
   saving,
+  emailVerified,
+  onRequestOtp,
+  onVerifyOtp,
+  onVerifiedChange,
 }: {
   initial: Partial<BasicInfoData>;
   onValidSubmit: (data: BasicInfoData) => void;
   onChange: (data: BasicInfoData) => void;
   saving: "idle" | "saving" | "saved" | "error";
+  /** True if the current `data.email` has been verified via OTP. */
+  emailVerified: boolean;
+  /** Mint + send a code to the email. */
+  onRequestOtp: (email: string) => Promise<OtpResult>;
+  /** Verify a code against the email. */
+  onVerifyOtp: (email: string, code: string) => Promise<OtpResult>;
+  /** Bubble up verification state changes (e.g. on email edit, set false). */
+  onVerifiedChange: (verified: boolean) => void;
 }) {
   const [data, setData] = useState<BasicInfoData>({
     full_name: initial.full_name ?? "",
@@ -51,7 +64,42 @@ export function Step1BasicInfo({
   const isFirst = useRef(true);
   const firstInputRef = useRef<HTMLInputElement>(null);
 
-  // Debounced autosave: emit onChange after the user stops typing
+  // ─── OTP state ─────────────────────────────────────────────────────────
+  // Lives entirely inside Step 1; parent owns the final emailVerified
+  // boolean. Tracks: has a code been sent yet (showing the code input
+  // panel), the user's in-progress code entry, any error from the last
+  // verify, busy state for both actions, and the resend cooldown.
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpError, setOtpError] = useState("");
+  const [otpStatus, setOtpStatus] = useState<"idle" | "sending" | "verifying">("idle");
+  const [cooldownUntil, setCooldownUntil] = useState<number>(0);
+  const [now, setNow] = useState<number>(() => Date.now());
+  const [, startTransition] = useTransition();
+
+  // Tick the cooldown counter every second while it's active.
+  useEffect(() => {
+    if (cooldownUntil === 0 || cooldownUntil <= Date.now()) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [cooldownUntil]);
+
+  const cooldownSecondsLeft = Math.max(
+    0,
+    Math.ceil((cooldownUntil - now) / 1000),
+  );
+  const canSendOtp =
+    /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(data.email) &&
+    otpStatus === "idle" &&
+    cooldownSecondsLeft === 0 &&
+    !emailVerified;
+
+  // Debounced autosave: emit onChange after the user stops typing.
+  // We DON'T gate on emailVerified here — partial drafts of name/role/etc
+  // are still useful to save even before verification (the server-side
+  // saveDraft handles "no row yet, do nothing" gracefully when email is
+  // unverified; ApplicationWizard's saveStep1 also short-circuits when
+  // email/full_name is empty).
   useEffect(() => {
     if (isFirst.current) {
       isFirst.current = false;
@@ -69,6 +117,49 @@ export function Step1BasicInfo({
   function update<K extends keyof BasicInfoData>(key: K, value: BasicInfoData[K]) {
     setData((d) => ({ ...d, [key]: value }));
     if (errors[key]) setErrors((e) => ({ ...e, [key]: "" }));
+    // Editing the email invalidates any prior OTP verification — they
+    // must verify the new address before they can continue.
+    if (key === "email") {
+      if (emailVerified) onVerifiedChange(false);
+      setOtpSent(false);
+      setOtpCode("");
+      setOtpError("");
+    }
+  }
+
+  function handleSendOtp() {
+    if (!canSendOtp) return;
+    setOtpStatus("sending");
+    setOtpError("");
+    startTransition(async () => {
+      const r = await onRequestOtp(data.email.trim().toLowerCase());
+      setOtpStatus("idle");
+      if (!r.ok) {
+        setOtpError(r.message);
+        return;
+      }
+      setOtpSent(true);
+      // 60 second cooldown before they can re-send.
+      setCooldownUntil(Date.now() + 60_000);
+      setNow(Date.now());
+    });
+  }
+
+  function handleVerifyOtp() {
+    if (otpStatus !== "idle" || !/^\d{6}$/.test(otpCode)) return;
+    setOtpStatus("verifying");
+    setOtpError("");
+    startTransition(async () => {
+      const r = await onVerifyOtp(data.email.trim().toLowerCase(), otpCode);
+      setOtpStatus("idle");
+      if (r.verified) {
+        onVerifiedChange(true);
+        setOtpSent(false);
+        setOtpCode("");
+      } else {
+        setOtpError(r.message);
+      }
+    });
   }
 
   function handleUrlBlur(key: keyof BasicInfoData, platform: Platform) {
@@ -91,6 +182,8 @@ export function Step1BasicInfo({
     if (data.full_name.trim().length < 2) next.full_name = "Your name, please.";
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(data.email))
       next.email = "We need a real email so we can write back.";
+    else if (!emailVerified)
+      next.email = "Please verify your email — we sent a 6-digit code.";
     if (data.role_interests.length === 0)
       next.role_interests = "Pick at least one role (you can pick up to 3).";
     if (data.role_interests.includes("other") && data.role_other.trim().length === 0)
@@ -139,18 +232,113 @@ export function Step1BasicInfo({
         <Field
           label="Email"
           error={errors.email}
-          helper="We'll email a confirmation — that's it, no marketing."
+          helper={
+            emailVerified
+              ? "Verified — you're good to continue."
+              : "We'll email you a 6-digit code to verify this address."
+          }
           required
         >
-          <input
-            type="email"
-            value={data.email}
-            onChange={(e) => update("email", e.target.value)}
-            autoComplete="email"
-            required
-            aria-invalid={errors.email ? true : undefined}
-            className="play-input"
-          />
+          <div className="play-otp-wrap">
+            <input
+              type="email"
+              value={data.email}
+              onChange={(e) => update("email", e.target.value)}
+              autoComplete="email"
+              required
+              readOnly={emailVerified}
+              aria-invalid={errors.email ? true : undefined}
+              className={`play-input${emailVerified ? " play-input--verified" : ""}`}
+            />
+            {emailVerified ? (
+              <span className="play-otp-badge" aria-label="Email verified">
+                <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                  <path
+                    d="M3.5 8.5l3 3 6-7"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    fill="none"
+                  />
+                </svg>
+                Verified
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSendOtp}
+                disabled={!canSendOtp}
+                className="play-otp-cta"
+              >
+                {otpStatus === "sending"
+                  ? "Sending…"
+                  : cooldownSecondsLeft > 0
+                    ? `Wait ${cooldownSecondsLeft}s`
+                    : otpSent
+                      ? "Resend code"
+                      : "Send code"}
+              </button>
+            )}
+          </div>
+
+          {/* OTP code-entry panel — shown after a successful send and while
+              the email isn't verified yet. */}
+          {otpSent && !emailVerified && (
+            <div className="play-otp-panel" role="group" aria-label="Verify email">
+              <label htmlFor="otp-code" className="play-otp-panel__label">
+                Enter the 6-digit code we sent to{" "}
+                <strong>{data.email}</strong>
+              </label>
+              <div className="play-otp-panel__row">
+                <input
+                  id="otp-code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="\d{6}"
+                  maxLength={6}
+                  value={otpCode}
+                  onChange={(e) =>
+                    setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                  }
+                  placeholder="••••••"
+                  className="play-input play-otp-input"
+                  autoFocus
+                  aria-invalid={otpError ? true : undefined}
+                />
+                <button
+                  type="button"
+                  onClick={handleVerifyOtp}
+                  disabled={otpCode.length !== 6 || otpStatus !== "idle"}
+                  className="play-otp-verify"
+                >
+                  {otpStatus === "verifying" ? "Verifying…" : "Verify"}
+                </button>
+              </div>
+              {otpError && (
+                <p className="play-field__error" role="alert">
+                  {otpError}
+                </p>
+              )}
+              <div className="play-otp-panel__hint">
+                {cooldownSecondsLeft > 0 ? (
+                  <span>Resend in {cooldownSecondsLeft}s</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleSendOtp}
+                    disabled={!canSendOtp}
+                    className="play-otp-resend"
+                  >
+                    Resend the code
+                  </button>
+                )}
+                <span aria-hidden="true"> · </span>
+                <span>Code expires in 10 minutes.</span>
+              </div>
+            </div>
+          )}
         </Field>
 
         <Field label="What role(s) interest you?" error={errors.role_interests} required>
@@ -298,10 +486,13 @@ export function Step1BasicInfo({
         <button
           type="submit"
           className={`play-stepshell__next${submitting ? " play-stepshell__next--loading" : ""}`}
-          disabled={submitting}
+          disabled={submitting || !emailVerified}
+          title={!emailVerified ? "Verify your email to continue" : undefined}
         >
           {submitting ? (
             "Saving…"
+          ) : !emailVerified ? (
+            "Verify email to continue"
           ) : (
             <>
               Continue
