@@ -147,6 +147,8 @@ export function ApplicationWizard() {
             full_name: b.full_name ?? "",
             email: b.email ?? "",
             phone: b.phone ?? "",
+            country: b.country ?? "",
+            state: b.state ?? "",
             city: b.city ?? "",
             university: b.university ?? "",
             role_interests: b.role_interests ?? [],

@@ -18,6 +18,8 @@ export interface DraftBasics {
   full_name: string;
   email: string;
   phone?: string | null;
+  country?: string | null;
+  state?: string | null;
   city?: string | null;
   university?: string | null;
   role_interests?: string[];
@@ -68,6 +70,8 @@ export async function saveDraft(
     full_name: fullName,
     email,
     phone: clean(basics.phone),
+    country: clean(basics.country),
+    state: clean(basics.state),
     city: clean(basics.city),
     university: clean(basics.university),
     role_interests: roleInterests,
@@ -238,7 +242,7 @@ export async function getDraft(applicantId: string): Promise<{
     const { data: app } = await supabase
       .from("applicants")
       .select(
-        "full_name,email,phone,city,university,role_interests,role_other,linkedin_url,portfolio_url,github_url,twitter_url,availability,draft,email_verified_at",
+        "full_name,email,phone,country,state,city,university,role_interests,role_other,linkedin_url,portfolio_url,github_url,twitter_url,availability,draft,email_verified_at",
       )
       .eq("id", applicantId)
       .maybeSingle();
@@ -259,6 +263,8 @@ export async function getDraft(applicantId: string): Promise<{
         full_name: app.full_name,
         email: app.email,
         phone: app.phone,
+        country: app.country,
+        state: app.state,
         city: app.city,
         university: app.university,
         role_interests: app.role_interests ?? [],

@@ -50,6 +50,7 @@ export type Database = {
           consent_beta: boolean
           consent_community: boolean
           consent_research: boolean
+          country: string | null
           created_at: string
           data_deletion_requested_at: string | null
           data_export_requested_at: string | null
@@ -69,6 +70,7 @@ export type Database = {
           role_interests: string[]
           role_other: string | null
           source: string | null
+          state: string | null
           status: Database["public"]["Enums"]["application_status"]
           submitted_at: string | null
           twitter_url: string | null
@@ -82,6 +84,7 @@ export type Database = {
           consent_beta?: boolean
           consent_community?: boolean
           consent_research?: boolean
+          country?: string | null
           created_at?: string
           data_deletion_requested_at?: string | null
           data_export_requested_at?: string | null
@@ -101,6 +104,7 @@ export type Database = {
           role_interests?: string[]
           role_other?: string | null
           source?: string | null
+          state?: string | null
           status?: Database["public"]["Enums"]["application_status"]
           submitted_at?: string | null
           twitter_url?: string | null

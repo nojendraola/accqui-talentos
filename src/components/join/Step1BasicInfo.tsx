@@ -4,11 +4,21 @@ import { useState, useEffect, useRef, useTransition } from "react";
 import { RoleSelector } from "./RoleSelector";
 import { normalizeUrl, type Platform } from "@/lib/url-normalize";
 import type { OtpResult } from "@/app/join/apply/otp-actions";
+import {
+  COUNTRIES,
+  UK_CITIES,
+  INDIAN_STATES,
+  INDIAN_CITIES_BY_STATE,
+} from "@/lib/locations";
 
 export interface BasicInfoData {
   full_name: string;
   email: string;
   phone: string;
+  /** Selected country (always required). */
+  country: string;
+  /** Selected state — only used when country is India. */
+  state: string;
   city: string;
   university: string;
   role_interests: string[];
@@ -47,6 +57,8 @@ export function Step1BasicInfo({
     full_name: initial.full_name ?? "",
     email: initial.email ?? "",
     phone: initial.phone ?? "",
+    country: initial.country ?? "",
+    state: initial.state ?? "",
     city: initial.city ?? "",
     university: initial.university ?? "",
     role_interests: initial.role_interests ?? [],
@@ -397,38 +409,108 @@ export function Step1BasicInfo({
                 />
               </Field>
 
+              {/* ── Location: country → (state if India) → city ── */}
+              <Field label="Country" helper="Where you're based right now.">
+                <select
+                  value={data.country}
+                  onChange={(e) => {
+                    update("country", e.target.value);
+                    // Changing country clears state + city — they're
+                    // country-specific. User can re-fill them.
+                    update("state", "");
+                    update("city", "");
+                  }}
+                  autoComplete="country-name"
+                  className="play-input"
+                >
+                  <option value="">Select a country…</option>
+                  {COUNTRIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+
+              {/* State — only when country = India. */}
+              {data.country === "India" && (
+                <Field label="State / Union territory">
+                  <select
+                    value={data.state}
+                    onChange={(e) => {
+                      update("state", e.target.value);
+                      // Changing state clears city.
+                      update("city", "");
+                    }}
+                    className="play-input"
+                  >
+                    <option value="">Select a state…</option>
+                    {INDIAN_STATES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+
               <div className="grid md:grid-cols-2 gap-6">
-                <Field label="City">
+                <Field
+                  label="City"
+                  helper={
+                    data.country === "United Kingdom"
+                      ? "Pick from the list or type any UK city."
+                      : data.country === "India" && data.state
+                        ? "Pick a city in your state, or type any."
+                        : data.country === "India"
+                          ? "Select a state above first, then pick a city."
+                          : "Free type — any city in the world."
+                  }
+                >
                   <input
                     type="text"
                     value={data.city}
                     onChange={(e) => update("city", e.target.value)}
                     autoComplete="address-level2"
-                    placeholder="Leeds, London, Bristol…"
+                    list={
+                      data.country === "United Kingdom"
+                        ? "city-suggest-uk"
+                        : data.country === "India" && data.state
+                          ? "city-suggest-in"
+                          : undefined
+                    }
+                    placeholder={
+                      data.country === "United Kingdom"
+                        ? "Leeds, London, Manchester…"
+                        : data.country === "India" && data.state
+                          ? "Mumbai, Bengaluru, Lucknow…"
+                          : "Your city"
+                    }
                     className="play-input"
                   />
+                  {data.country === "United Kingdom" && (
+                    <datalist id="city-suggest-uk">
+                      {UK_CITIES.map((c) => (
+                        <option key={c} value={c} />
+                      ))}
+                    </datalist>
+                  )}
+                  {data.country === "India" && data.state && (
+                    <datalist id="city-suggest-in">
+                      {(INDIAN_CITIES_BY_STATE[data.state] ?? []).map((c) => (
+                        <option key={c} value={c} />
+                      ))}
+                    </datalist>
+                  )}
                 </Field>
-                <Field label="University" helper="Or the last place you studied.">
+                <Field label="University" helper="Or the last place you studied. Type any name.">
                   <input
                     type="text"
                     value={data.university}
                     onChange={(e) => update("university", e.target.value)}
-                    placeholder="University of Leeds"
-                    list="uni-suggest"
+                    placeholder="e.g. University of Leeds, IIT Bombay, NYU…"
                     className="play-input"
                   />
-                  <datalist id="uni-suggest">
-                    <option value="University of Leeds" />
-                    <option value="Leeds Beckett University" />
-                    <option value="University of Manchester" />
-                    <option value="University College London" />
-                    <option value="Imperial College London" />
-                    <option value="University of Cambridge" />
-                    <option value="University of Oxford" />
-                    <option value="University of Edinburgh" />
-                    <option value="University of Bristol" />
-                    <option value="University of Warwick" />
-                  </datalist>
                 </Field>
               </div>
 
