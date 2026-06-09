@@ -62,7 +62,7 @@ test.describe("Sign-in entry from homepage", () => {
     // a strict-mode locator collision.
     await expect(emailInput).toHaveAttribute("aria-invalid", "true");
     await expect(
-      page.locator(".play-auth__card").getByRole("alert"),
+      page.locator(".play-auth__body").getByRole("alert"),
     ).toBeVisible();
   });
 

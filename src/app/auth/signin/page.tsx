@@ -31,21 +31,25 @@ export default async function SignInPage({
   const { data: { user } } = await supabase.auth.getUser();
   if (user) redirect(safeNext);
 
+  const signupHref = `/auth/signup${safeNext !== "/portal" ? `?next=${encodeURIComponent(safeNext)}` : ""}`;
+
   return (
     <AuthShell
-      kicker="Welcome back"
       title={<>Sign in to <span className="play-auth__h1-accent">accqui</span>.</>}
-      lede="Use a magic link, or your password if you've set one."
-      footer={
-        <span>
+      subtitle={
+        <>
           Don&apos;t have an account?{" "}
-          <Link
-            href={`/auth/signup${safeNext !== "/portal" ? `?next=${encodeURIComponent(safeNext)}` : ""}`}
-            className="play-auth__textlink play-auth__textlink--inline"
-          >
-            Create one →
+          <Link href={signupHref} className="play-auth__textlink play-auth__textlink--inline">
+            Sign up
           </Link>
-        </span>
+          .
+        </>
+      }
+      legalNote={
+        <>
+          By signing in, you agree to our{" "}
+          <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.
+        </>
       }
     >
       <Suspense fallback={<div style={{ minHeight: 280 }} aria-hidden />}>

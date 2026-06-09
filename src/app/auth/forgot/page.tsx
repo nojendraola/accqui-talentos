@@ -16,16 +16,15 @@ export const metadata: Metadata = buildMetadata({
 export default function ForgotPasswordPage() {
   return (
     <AuthShell
-      kicker="Forgot password"
-      title={<>No worries.</>}
-      lede="Type the email you signed up with and we'll send you a link to set a new one."
-      footer={
-        <span>
+      title={<>Reset your password.</>}
+      subtitle={
+        <>
           Remembered it?{" "}
           <Link href="/auth/signin" className="play-auth__textlink play-auth__textlink--inline">
-            Back to sign-in →
+            Sign in
           </Link>
-        </span>
+          .
+        </>
       }
     >
       <Suspense fallback={<div style={{ minHeight: 220 }} aria-hidden />}>

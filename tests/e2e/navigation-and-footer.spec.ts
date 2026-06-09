@@ -83,10 +83,12 @@ test.describe("PublicNav present on non-homepage public routes", () => {
 });
 
 test.describe("/auth/signup", () => {
-  test('lede contains "Already applied? Sign in instead →" link', async ({ page }) => {
+  test('subtitle contains "Already have an account? Sign in" link', async ({ page }) => {
+    // Updated for the Resend-style auth redesign: the cross-link to
+    // /auth/signin now lives in the AuthShell subtitle as plain "Sign in"
+    // (no "instead →" suffix). The link still points back to /auth/signin.
     await page.goto("/auth/signup");
-    // The link's accessible name includes the arrow suffix per the source.
-    const signinLink = page.getByRole("link", { name: /Sign in instead/i });
+    const signinLink = page.getByRole("link", { name: /^Sign in$/ });
     await expect(signinLink).toBeVisible();
     const href = await signinLink.getAttribute("href");
     expect(href).toMatch(/^\/auth\/signin(\?.*)?$/);

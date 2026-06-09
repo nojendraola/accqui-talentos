@@ -18,16 +18,15 @@ export const metadata: Metadata = buildMetadata({
 export default function ResetPasswordPage() {
   return (
     <AuthShell
-      kicker="Almost done"
       title={<>Pick a new password.</>}
-      lede="Make it something only you know."
-      footer={
-        <span>
+      subtitle={
+        <>
           Changed your mind?{" "}
           <Link href="/auth/signin" className="play-auth__textlink play-auth__textlink--inline">
-            Back to sign-in →
+            Back to sign-in
           </Link>
-        </span>
+          .
+        </>
       }
     >
       <ResetPasswordForm />

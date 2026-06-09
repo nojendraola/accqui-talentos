@@ -21,7 +21,7 @@ test.describe("Reset password mismatch", () => {
     // Scoped to within the .play-auth__card so we don't collide with
     // Next.js's router-announcer also using role="alert".
     await expect(
-      page.locator(".play-auth__card").getByRole("alert"),
+      page.locator(".play-auth__body").getByRole("alert"),
     ).toContainText(/don't match|do not match/i);
   });
 });
@@ -36,7 +36,7 @@ test.describe("Sign-up validation messages", () => {
 
     // The server returns a 200 with ok:false + a specific length message.
     await expect(
-      page.locator(".play-auth__card").getByRole("alert"),
+      page.locator(".play-auth__body").getByRole("alert"),
     ).toContainText(/8 and 200|8 characters|between 8/i);
   });
 });

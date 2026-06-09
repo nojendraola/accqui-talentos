@@ -28,35 +28,25 @@ export default async function SignUpPage({
   const { data: { user } } = await supabase.auth.getUser();
   if (user) redirect(safeNext);
 
+  const signinHref = `/auth/signin${safeNext !== "/portal" ? `?next=${encodeURIComponent(safeNext)}` : ""}`;
+
   return (
     <AuthShell
-      kicker="New here?"
       title={<>Create your <span className="play-auth__h1-accent">accqui</span> account.</>}
-      lede={
+      subtitle={
         <>
-          Takes about 30 seconds. We&apos;ll send you an email to confirm.
-          {" "}
-          <strong style={{ color: "var(--ink)", fontWeight: 600 }}>
-            Already applied for a role?
-          </strong>{" "}
-          <Link
-            href={`/auth/signin${safeNext !== "/portal" ? `?next=${encodeURIComponent(safeNext)}` : ""}`}
-            className="play-auth__textlink play-auth__textlink--inline"
-          >
-            Sign in instead →
+          Already have an account?{" "}
+          <Link href={signinHref} className="play-auth__textlink play-auth__textlink--inline">
+            Sign in
           </Link>
+          .
         </>
       }
-      footer={
-        <span>
-          Already have one?{" "}
-          <Link
-            href={`/auth/signin${safeNext !== "/portal" ? `?next=${encodeURIComponent(safeNext)}` : ""}`}
-            className="play-auth__textlink play-auth__textlink--inline"
-          >
-            Sign in →
-          </Link>
-        </span>
+      legalNote={
+        <>
+          By creating an account, you agree to our{" "}
+          <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.
+        </>
       }
     >
       <Suspense fallback={<div style={{ minHeight: 360 }} aria-hidden />}>

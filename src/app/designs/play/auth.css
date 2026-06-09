@@ -3,29 +3,29 @@
    Sign-in / Sign-up / Forgot / Reset pages.
    Scoped under .dsgn-play. Centred narrow column on paper.
 
-   v2 — unified design system:
-   - Card: 14px radius, hairline border, inset top highlight (no
-     floating shadow stack). Paper-on-paper, not a floating panel.
-   - Kicker: monospace 11px uppercase in --blue-ink. Man-page chrome.
-   - h1: --fs-h1, weight 500, --track-display.
-   - Inputs/labels follow forms.css (6px radius, mono uppercase labels).
-   - Submit button: 10px radius, ink fill, --shadow-inset-hi, blue glow
-     on hover.
-   - Textlinks: --blue-ink (AA-safe), with arrow that translates 4px on
-     hover for the "Use a password/magic link instead →" toggle.
-   - Error block: --error token, 6px radius matching input radius.
+   v3 — Resend-style centred hero:
+   - No card. Content sits directly on the paper background.
+   - Top-left: subtle "← Home" link (small mono cap).
+   - Centre: 64px brand mark, big H1, single subtitle line.
+   - Body: form fields, OAuth buttons, divider — all left-aligned
+     inside a 360px max column.
+   - Bottom: small muted legal note.
+
+   Previous card classes (.play-auth__card, .play-auth__kicker,
+   .play-auth__lede, .play-auth__footer) retained as no-ops so any
+   stale callers don't break, but no longer rendered by AuthShell.
 ============================================================ */
 
 .dsgn-play .play-auth {
   position: relative;
   min-height: 100vh;
-  padding: clamp(var(--space-5), 5vw, var(--space-6)) clamp(var(--space-4), 5vw, var(--space-6));
+  padding: clamp(var(--space-4), 5vw, var(--space-6)) clamp(var(--space-4), 5vw, var(--space-6));
   display: flex;
   flex-direction: column;
 }
 
 .dsgn-play .play-auth__container {
-  max-width: 460px;
+  max-width: 400px;
   width: 100%;
   margin: 0 auto;
   flex: 1;
@@ -33,28 +33,14 @@
   flex-direction: column;
 }
 
-/* --- Top bar (wordmark left, portal link right) --------------------------- */
+/* --- Top bar: just the "← Home" link, top-left ---------------------------- */
 .dsgn-play .play-auth__topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: clamp(var(--space-5), 7vw, var(--space-6));
+  margin-bottom: clamp(var(--space-5), 8vw, var(--space-7));
 }
-.dsgn-play .play-auth__brand {
+.dsgn-play .play-auth__home-link {
   display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  font-weight: var(--fw-bold);
-  font-size: 20px;
-  letter-spacing: var(--track-tight);
-  text-transform: lowercase;
-  color: var(--ink);
-  text-decoration: none;
-  transition: opacity var(--dur-mid) var(--ease-out);
-}
-.dsgn-play .play-auth__brand:hover { opacity: 0.7; }
-.dsgn-play .play-auth__brand-dot { color: var(--blue); }
-.dsgn-play .play-auth__topbar-link {
+  align-items: center;
+  gap: 6px;
   font-family: var(--font-mono);
   font-size: var(--fs-mono-xs);
   font-weight: var(--fw-medium);
@@ -64,52 +50,50 @@
   text-decoration: none;
   transition: color var(--dur-fast) var(--ease-in-out);
 }
-.dsgn-play .play-auth__topbar-link:hover { color: var(--ink); }
-
-/* --- The card / hero ------------------------------------------------------
-   Paper-on-paper: hairline border + 1px inset top highlight. Flat by
-   default — no permanent drop shadow. The card reads as a sheet, not a
-   floating panel.
-*/
-.dsgn-play .play-auth__card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  padding: var(--card-pad);
-  box-shadow: var(--shadow-inset-hi);
+.dsgn-play .play-auth__home-link:hover { color: var(--ink); }
+.dsgn-play .play-auth__home-link__arrow {
+  display: inline-block;
+  transition: transform var(--dur-mid) var(--ease-out);
+}
+.dsgn-play .play-auth__home-link:hover .play-auth__home-link__arrow {
+  transform: translateX(-3px);
 }
 
-/* Kicker — monospace uppercase, AA-safe blue. Man-page chrome above h1.
-   No ::before bar — the mono treatment IS the signal. */
-.dsgn-play .play-auth__kicker {
-  display: inline-block;
-  margin: 0 0 var(--space-3);
-  font-family: var(--font-mono);
-  font-size: var(--fs-mono-xs);
-  font-weight: var(--fw-medium);
-  letter-spacing: var(--track-mono);
-  text-transform: uppercase;
-  color: var(--blue-ink);
+/* --- Centred brand mark + headline + subtitle ----------------------------- */
+.dsgn-play .play-auth__hero {
+  text-align: center;
+  margin-bottom: var(--space-5);
+}
+.dsgn-play .play-auth__brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--space-3);
 }
 
 .dsgn-play .play-auth__h1 {
   margin: 0 0 var(--space-2);
-  font-size: var(--fs-h1);
-  line-height: var(--lh-display);
-  font-weight: var(--fw-medium);
+  font-size: clamp(26px, 4vw, 32px);
+  line-height: 1.15;
+  font-weight: var(--fw-bold);
   letter-spacing: var(--track-display);
   color: var(--ink);
 }
 .dsgn-play .play-auth__h1-accent { color: var(--blue); }
 
-.dsgn-play .play-auth__lede {
-  margin: 0 0 var(--space-4);
-  font-size: var(--fs-body-lg);
+.dsgn-play .play-auth__subtitle {
+  margin: 0;
+  font-size: var(--fs-body-md);
   line-height: var(--lh-body);
   color: var(--muted);
 }
 
-.dsgn-play .play-auth__body { display: flex; flex-direction: column; gap: 0; }
+/* --- Form body — left-aligned inside the same column ---------------------- */
+.dsgn-play .play-auth__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
 
 /* --- Form rows ------------------------------------------------------------
    Labels follow forms.css §5.2 — monospace 11px uppercase. */
@@ -137,15 +121,13 @@
   justify-content: space-between;
 }
 
-/* --- Submit button --------------------------------------------------------
-   Two-radius family: primary auth submit is the 10px ink button with
-   tactile inset top highlight + blue glow on hover. Local override of
-   the global .play-btn (still 999px pill in play-base.css). */
+/* --- Primary submit (the big "Sign in" button) ----------------------------
+   Full width, ink fill, blue glow on hover. */
 .dsgn-play .play-auth__submit {
   width: 100%;
   justify-content: center;
   margin-top: var(--space-4);
-  padding: 12px 18px;
+  padding: 13px 18px;
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: var(--fw-medium);
@@ -182,9 +164,47 @@
   cursor: not-allowed;
 }
 
-/* --- Inline text links ----------------------------------------------------
-   --blue-ink (AA-safe) for type. The "Use a password/magic link instead →"
-   button gets an arrow that translates 4px on hover (Stripe move). */
+/* --- OAuth button (Google etc.) — outlined, full-width, with icon -------- */
+.dsgn-play .play-auth__google {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 13px 18px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-body);
+  border-radius: var(--r-btn);
+  border: 1px solid var(--line-strong, var(--line));
+  background: var(--card, var(--paper));
+  color: var(--ink);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-in-out),
+              border-color var(--dur-fast) var(--ease-in-out),
+              transform var(--dur-mid) var(--ease-out),
+              box-shadow var(--dur-mid) var(--ease-out),
+              opacity var(--dur-fast) var(--ease-in-out);
+}
+.dsgn-play .play-auth__google:hover:not(:disabled) {
+  border-color: var(--ink);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+.dsgn-play .play-auth__google:active:not(:disabled) {
+  transform: translateY(0);
+}
+.dsgn-play .play-auth__google:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+.dsgn-play .play-auth__google:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* --- Inline text links ---------------------------------------------------- */
 .dsgn-play .play-auth__textlink {
   display: inline-block;
   margin-top: var(--space-3);
@@ -213,8 +233,6 @@
   display: inline;
   margin-top: 0;
 }
-
-/* Trailing arrow on toggle textlinks — translates 4px on hover. */
 .dsgn-play .play-auth__textlink__arrow {
   display: inline-block;
   margin-left: 4px;
@@ -224,13 +242,12 @@
   transform: translateX(4px);
 }
 
-/* --- Divider with label ---------------------------------------------------
-   Mono "OR" text, hairline rules. */
+/* --- Divider with label --------------------------------------------------- */
 .dsgn-play .play-auth__divider {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: var(--space-4) 0 var(--space-1);
+  margin: var(--space-4) 0 var(--space-3);
   font-family: var(--font-mono);
   font-size: var(--fs-mono-xs);
   font-weight: var(--fw-medium);
@@ -246,9 +263,7 @@
   background: var(--line);
 }
 
-/* --- Error + success states ----------------------------------------------
-   Error block uses the --error token (NOT coral). 6px radius matches
-   input radius for visual continuity. */
+/* --- Error + success states ----------------------------------------------- */
 .dsgn-play .play-auth__error {
   margin: var(--space-3) 0 0;
   padding: 12px 14px;
@@ -281,18 +296,28 @@
 }
 .dsgn-play .play-auth__success-body strong { color: var(--ink); font-weight: var(--fw-semibold); }
 
-/* --- Legal / footnote ----------------------------------------------------- */
+/* --- Legal / footnote -----------------------------------------------------
+   Centred under the body — Terms + Privacy. */
 .dsgn-play .play-auth__legal {
-  margin: var(--space-4) 0 0;
+  margin: var(--space-5) 0 var(--space-4);
   font-size: var(--fs-body-sm);
   line-height: var(--lh-body);
   color: var(--muted);
-}
-
-/* --- Footer (under the card) --------------------------------------------- */
-.dsgn-play .play-auth__footer {
-  margin-top: var(--space-4);
   text-align: center;
-  font-size: var(--fs-body-sm);
-  color: var(--muted);
 }
+.dsgn-play .play-auth__legal a {
+  color: var(--blue-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dsgn-play .play-auth__legal a:hover { color: var(--blue); }
+
+/* --- Legacy classes (kept as no-op shells so stale callers don't break) ----
+   The card/kicker/lede/footer scheme was retired in v3 (Resend-style).
+   AuthShell no longer emits these classes; pages that haven't been
+   updated yet would just see no visual until they migrate to the new
+   title/subtitle/legalNote props. */
+.dsgn-play .play-auth__card,
+.dsgn-play .play-auth__kicker,
+.dsgn-play .play-auth__lede,
+.dsgn-play .play-auth__footer { /* no-op */ }
