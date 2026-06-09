@@ -355,6 +355,7 @@ export type Database = {
           subject: string | null
           text_body: string | null
           html_body: string | null
+          disabled: boolean
           updated_by: string | null
           updated_at: string
         }
@@ -363,6 +364,7 @@ export type Database = {
           subject?: string | null
           text_body?: string | null
           html_body?: string | null
+          disabled?: boolean
           updated_by?: string | null
           updated_at?: string
         }

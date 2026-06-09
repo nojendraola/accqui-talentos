@@ -1,20 +1,28 @@
 "use server";
 
 // Admin server actions for managing email-template overrides.
-// All three are admin-gated by `requireAdmin()` at the entry — only the
-// admin role can save/reset overrides or send test emails.
+// All actions are admin-gated by `requireAdmin()` at the entry — only the
+// admin role can save/reset overrides, toggle disabled, or send test emails.
+//
+// Saves are also audit-logged (entity_type='email_template_override') so we
+// can answer "who changed this and when" from /admin/email-templates/<key>/history.
 
 import { revalidatePath } from "next/cache";
 import { Resend } from "resend";
 import { requireAdmin } from "@/lib/admin/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { logAudit } from "@/lib/audit";
 import {
   EMAIL_TEMPLATES,
   type EmailTemplateKey,
   buildSampleVars,
   getTemplate,
 } from "@/lib/email/templates";
-import { interpolate, renderWithOverrides } from "@/lib/email/template-loader";
+import {
+  interpolate,
+  renderWithOverrides,
+  getOverride,
+} from "@/lib/email/template-loader";
 
 const VALID_KEYS = Object.keys(EMAIL_TEMPLATES) as EmailTemplateKey[];
 
@@ -22,6 +30,39 @@ function validateKey(raw: string): EmailTemplateKey | null {
   return (VALID_KEYS as readonly string[]).includes(raw)
     ? (raw as EmailTemplateKey)
     : null;
+}
+
+/**
+ * Minimal HTML sanitizer — strip the most dangerous patterns without removing
+ * legitimate email markup (inline styles, tables, links, images).
+ *
+ * We don't introduce DOMPurify here because the BUILD_CONTRACT forbids new
+ * deps. The admin saving these is authenticated + trusted, so this is
+ * defence-in-depth rather than the primary safety control.
+ *
+ * Patterns removed:
+ *   - <script>…</script> blocks (case-insensitive, with optional attributes)
+ *   - <script /> self-closing
+ *   - <iframe>…</iframe> blocks
+ *   - on*="…" event handler attributes
+ *   - href="javascript:…" / src="javascript:…"
+ */
+function sanitizeHtml(input: string): string {
+  let s = input;
+  // Strip <script>…</script>
+  s = s.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "");
+  // Strip self-closing or empty <script />
+  s = s.replace(/<script\b[^>]*\/?>/gi, "");
+  // Strip <iframe>…</iframe>
+  s = s.replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, "");
+  s = s.replace(/<iframe\b[^>]*\/?>/gi, "");
+  // Strip on*="..." event handler attributes (onclick, onerror, etc.)
+  s = s.replace(/\son[a-z]+\s*=\s*"[^"]*"/gi, "");
+  s = s.replace(/\son[a-z]+\s*=\s*'[^']*'/gi, "");
+  // Strip javascript: URLs in href and src
+  s = s.replace(/\b(href|src)\s*=\s*"javascript:[^"]*"/gi, "$1=\"#\"");
+  s = s.replace(/\b(href|src)\s*=\s*'javascript:[^']*'/gi, "$1='#'");
+  return s;
 }
 
 export interface SaveResult {
@@ -48,10 +89,20 @@ export async function saveTemplateOverrideAction(
 
   const subject = cleanField(fields.subject);
   const text_body = cleanField(fields.textBody);
-  const html_body = cleanField(fields.htmlBody);
+  // HTML body is sanitized before storage (defence-in-depth — admin is trusted).
+  const html_body_raw = cleanField(fields.htmlBody);
+  const html_body =
+    html_body_raw === null ? null : sanitizeHtml(html_body_raw);
 
-  // If all three are null, that's equivalent to no override — delete the row.
-  if (subject === null && text_body === null && html_body === null) {
+  // If all three are null AND disabled flag is false, that's equivalent to no
+  // override — delete the row. (Disabled state requires the row to exist.)
+  const previousOverride = await getOverride(key);
+  if (
+    subject === null &&
+    text_body === null &&
+    html_body === null &&
+    !previousOverride?.disabled
+  ) {
     return await resetTemplateOverrideAction(rawKey);
   }
 
@@ -62,6 +113,8 @@ export async function saveTemplateOverrideAction(
       subject,
       text_body,
       html_body,
+      // Preserve the disabled flag on save (admins toggle it separately).
+      disabled: previousOverride?.disabled ?? false,
       updated_by: ctx.userId,
       updated_at: new Date().toISOString(),
     },
@@ -71,8 +124,33 @@ export async function saveTemplateOverrideAction(
     console.error("[email-template-actions] save failed:", error.message);
     return { ok: false, message: "Couldn't save. Please try again." };
   }
+
+  // Audit log — what changed.
+  await logAudit({
+    action: "email_template_save",
+    entityType: "email_template_override",
+    entityId: key,
+    actorId: ctx.userId,
+    actorEmail: ctx.email,
+    before: previousOverride
+      ? {
+          subject: previousOverride.subject,
+          text_body: previousOverride.text_body,
+          html_body: previousOverride.html_body,
+          disabled: previousOverride.disabled,
+        }
+      : null,
+    after: {
+      subject,
+      text_body,
+      html_body,
+      disabled: previousOverride?.disabled ?? false,
+    },
+  });
+
   revalidatePath("/admin/email-templates");
   revalidatePath(`/admin/email-templates/${key}`);
+  revalidatePath(`/admin/email-templates/${key}/history`);
   return { ok: true, message: "Saved. Future emails will use these values." };
 }
 
@@ -80,11 +158,13 @@ export async function saveTemplateOverrideAction(
 export async function resetTemplateOverrideAction(
   rawKey: string,
 ): Promise<SaveResult> {
-  await requireAdmin();
+  const ctx = await requireAdmin();
   const key = validateKey(rawKey);
   if (!key) return { ok: false, message: "Unknown template." };
 
   const admin = supabaseAdmin();
+  const previousOverride = await getOverride(key);
+
   const { error } = await admin
     .from("email_template_overrides")
     .delete()
@@ -93,9 +173,85 @@ export async function resetTemplateOverrideAction(
     console.error("[email-template-actions] reset failed:", error.message);
     return { ok: false, message: "Couldn't reset. Please try again." };
   }
+
+  await logAudit({
+    action: "email_template_reset",
+    entityType: "email_template_override",
+    entityId: key,
+    actorId: ctx.userId,
+    actorEmail: ctx.email,
+    before: previousOverride
+      ? {
+          subject: previousOverride.subject,
+          text_body: previousOverride.text_body,
+          html_body: previousOverride.html_body,
+          disabled: previousOverride.disabled,
+        }
+      : null,
+    after: null,
+  });
+
   revalidatePath("/admin/email-templates");
   revalidatePath(`/admin/email-templates/${key}`);
+  revalidatePath(`/admin/email-templates/${key}/history`);
   return { ok: true, message: "Reset to code default." };
+}
+
+/** Toggle disabled flag (pause/resume sends without redeploy). */
+export async function toggleTemplateDisabledAction(
+  rawKey: string,
+  disable: boolean,
+): Promise<SaveResult> {
+  const ctx = await requireAdmin();
+  const key = validateKey(rawKey);
+  if (!key) return { ok: false, message: "Unknown template." };
+
+  const admin = supabaseAdmin();
+  const previousOverride = await getOverride(key);
+
+  const { error } = await admin.from("email_template_overrides").upsert(
+    {
+      template_key: key,
+      // Preserve existing override content on disable.
+      subject: previousOverride?.subject ?? null,
+      text_body: previousOverride?.text_body ?? null,
+      html_body: previousOverride?.html_body ?? null,
+      disabled: disable,
+      updated_by: ctx.userId,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "template_key" },
+  );
+  if (error) {
+    console.error(
+      "[email-template-actions] toggle disabled failed:",
+      error.message,
+    );
+    return {
+      ok: false,
+      message: "Couldn't change disabled state. Please try again.",
+    };
+  }
+
+  await logAudit({
+    action: disable ? "email_template_disable" : "email_template_enable",
+    entityType: "email_template_override",
+    entityId: key,
+    actorId: ctx.userId,
+    actorEmail: ctx.email,
+    before: { disabled: previousOverride?.disabled ?? false },
+    after: { disabled: disable },
+  });
+
+  revalidatePath("/admin/email-templates");
+  revalidatePath(`/admin/email-templates/${key}`);
+  revalidatePath(`/admin/email-templates/${key}/history`);
+  return {
+    ok: true,
+    message: disable
+      ? "Template paused — sends will be skipped until re-enabled."
+      : "Template re-enabled — sends will resume.",
+  };
 }
 
 /**
@@ -130,6 +286,13 @@ export async function sendTestEmailAction(
   const sampleVars = buildSampleVars(template);
   // Use renderWithOverrides so test uses the current saved override values.
   const rendered = await renderWithOverrides(key, sampleVars);
+  if (!rendered) {
+    return {
+      ok: false,
+      message:
+        "This template is currently DISABLED. Re-enable it before sending a test.",
+    };
+  }
 
   // Annotate subject so the recipient knows this is a test.
   const annotated = {
@@ -160,6 +323,16 @@ export async function sendTestEmailAction(
     };
   }
 
+  // Audit a test-send so the history shows "Ola sent a test for magic-link".
+  await logAudit({
+    action: "email_template_test_send",
+    entityType: "email_template_override",
+    entityId: key,
+    actorId: ctx.userId,
+    actorEmail: ctx.email,
+    metadata: { recipient: to },
+  });
+
   return {
     ok: true,
     message: `Test sent to ${to} using sample values.`,
@@ -169,31 +342,36 @@ export async function sendTestEmailAction(
 /** Server-side preview helper — render with override + sample vars. Useful for the editor's "preview" tab. */
 export async function previewWithOverridesAction(
   rawKey: string,
-): Promise<{
-  subject: string;
-  text: string;
-  html: string;
-  ok: true;
-} | { ok: false; message: string }> {
+): Promise<
+  | { ok: true; subject: string; text: string; html: string; disabled: boolean }
+  | { ok: false; message: string }
+> {
   await requireAdmin();
   const key = validateKey(rawKey);
   if (!key) return { ok: false, message: "Unknown template." };
   const template = getTemplate(key);
   const sampleVars = buildSampleVars(template);
   const rendered = await renderWithOverrides(key, sampleVars);
-  return { ok: true, ...rendered };
+  if (!rendered) {
+    return {
+      ok: true,
+      disabled: true,
+      subject: "(disabled)",
+      text: "(template is disabled)",
+      html: "<p>This template is currently disabled and won't be sent.</p>",
+    };
+  }
+  return { ok: true, disabled: false, ...rendered };
 }
 
 /** Live preview using an in-progress (UNSAVED) override draft. */
 export async function previewWithDraftAction(
   rawKey: string,
   draft: { subject?: string; textBody?: string; htmlBody?: string },
-): Promise<{
-  subject: string;
-  text: string;
-  html: string;
-  ok: true;
-} | { ok: false; message: string }> {
+): Promise<
+  | { ok: true; subject: string; text: string; html: string }
+  | { ok: false; message: string }
+> {
   await requireAdmin();
   const key = validateKey(rawKey);
   if (!key) return { ok: false, message: "Unknown template." };
@@ -212,7 +390,7 @@ export async function previewWithDraftAction(
         : defaultRendered.text,
     html:
       draft.htmlBody && draft.htmlBody.length > 0
-        ? interpolate(draft.htmlBody, sampleVars)
+        ? interpolate(sanitizeHtml(draft.htmlBody), sampleVars)
         : defaultRendered.html,
   };
 }

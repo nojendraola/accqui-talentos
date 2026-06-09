@@ -48,13 +48,14 @@ export async function getOverride(
   subject: string | null;
   text_body: string | null;
   html_body: string | null;
+  disabled: boolean;
   updated_at: string;
   updated_by: string | null;
 } | null> {
   const admin = supabaseAdmin();
   const { data, error } = await admin
     .from("email_template_overrides")
-    .select("subject, text_body, html_body, updated_at, updated_by")
+    .select("subject, text_body, html_body, disabled, updated_at, updated_by")
     .eq("template_key", key)
     .maybeSingle();
   if (error) {
@@ -71,15 +72,26 @@ export async function getOverride(
  * Render an email, applying any DB override on top of the code default.
  * Per field: a non-null override (subject/text_body/html_body) wins over
  * the code default. Override strings get {{variable}} interpolation.
+ *
+ * Returns null when the template has been DISABLED via the admin UI —
+ * resend.ts treats null as "skip this send". This lets ops pause an
+ * email flow without redeploying.
  */
 export async function renderWithOverrides(
   key: EmailTemplateKey,
   vars: Record<string, unknown>,
-): Promise<RenderedEmail> {
+): Promise<RenderedEmail | null> {
   const template = getTemplate(key);
-  const defaultRendered = template.render(vars);
 
   const override = await getOverride(key);
+  if (override?.disabled) {
+    console.warn(
+      `[email-loader] template ${key} is disabled via admin UI — skipping send.`,
+    );
+    return null;
+  }
+
+  const defaultRendered = template.render(vars);
   if (!override) return defaultRendered;
 
   return {

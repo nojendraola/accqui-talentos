@@ -43,12 +43,16 @@ export default async function TemplatePreviewPage({
   const livePreview = await renderWithOverrides(typedKey, sampleVars);
 
   // Encode the HTML so we can use it as a data: URL for the iframe.
-  const dataUrl = `data:text/html;charset=utf-8,${encodeURIComponent(livePreview.html)}`;
+  // livePreview is null when the template is disabled — fall back to defaults
+  // for the preview iframe (just for showing the admin what it WOULD be).
+  const previewSource = livePreview ?? defaultRendered;
+  const dataUrl = `data:text/html;charset=utf-8,${encodeURIComponent(previewSource.html)}`;
   const hasSavedOverride =
     override !== null &&
     (override.subject !== null ||
       override.text_body !== null ||
       override.html_body !== null);
+  const isDisabled = override?.disabled ?? false;
 
   return (
     <div style={{ padding: "32px 0", maxWidth: 1080 }}>
@@ -132,7 +136,24 @@ export default async function TemplatePreviewPage({
         </p>
       </header>
 
-      {/* Override status banner */}
+      {/* Status banners */}
+      {isDisabled && (
+        <section
+          style={{
+            marginBottom: 16,
+            padding: "14px 18px",
+            background: "rgba(176, 0, 32, 0.08)",
+            border: "1px solid rgba(176, 0, 32, 0.3)",
+            borderRadius: 12,
+            fontSize: 14,
+            color: "#b00020",
+          }}
+        >
+          <strong>⏸ Sends are paused for this template.</strong> All callers
+          will be no-op&apos;d (with a warn-level log) until you re-enable it
+          via the editor below.
+        </section>
+      )}
       {hasSavedOverride && (
         <section
           style={{
@@ -143,13 +164,64 @@ export default async function TemplatePreviewPage({
             borderRadius: 12,
             fontSize: 14,
             color: "#1d6e2c",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 16,
+            flexWrap: "wrap",
           }}
         >
-          <strong>This template has a saved override.</strong> Below shows what
-          recipients will actually get. The code default is hidden inside the
-          editor as placeholder text. {override?.updated_at && (
-            <>Last updated: {new Date(override.updated_at).toLocaleString("en-GB")}.</>
-          )}
+          <div>
+            <strong>This template has a saved override.</strong> Below shows
+            what recipients will actually get. The code default is hidden
+            inside the editor as placeholder text.{" "}
+            {override?.updated_at && (
+              <>Last updated: {new Date(override.updated_at).toLocaleString("en-GB")}.</>
+            )}
+          </div>
+          <Link
+            href={`/admin/email-templates/${typedKey}/history`}
+            style={{
+              fontSize: 13,
+              fontWeight: 700,
+              color: "#1d6e2c",
+              textDecoration: "underline",
+              whiteSpace: "nowrap",
+            }}
+          >
+            View change history →
+          </Link>
+        </section>
+      )}
+      {!hasSavedOverride && !isDisabled && (
+        <section
+          style={{
+            marginBottom: 24,
+            padding: "10px 16px",
+            background: "rgba(12,35,72,0.04)",
+            borderRadius: 12,
+            fontSize: 13,
+            color: "var(--brand-gray-admin)",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 16,
+            flexWrap: "wrap",
+          }}
+        >
+          <span>Currently using the code default. No override saved.</span>
+          <Link
+            href={`/admin/email-templates/${typedKey}/history`}
+            style={{
+              fontSize: 13,
+              fontWeight: 700,
+              color: "var(--brand-gold)",
+              textDecoration: "underline",
+              whiteSpace: "nowrap",
+            }}
+          >
+            View change history →
+          </Link>
         </section>
       )}
 
@@ -168,7 +240,7 @@ export default async function TemplatePreviewPage({
             fontSize: 14,
           }}
         >
-          {livePreview.subject}
+          {previewSource.subject}
         </div>
       </section>
 
@@ -322,16 +394,17 @@ export default async function TemplatePreviewPage({
             overflow: "auto",
           }}
         >
-          {livePreview.text}
+          {previewSource.text}
         </pre>
       </section>
 
-      {/* Editor — admin can override subject + body + html */}
+      {/* Editor — admin can override subject + body + html + pause sends */}
       <EmailTemplateEditor
         templateKey={typedKey}
         initialSubject={override?.subject ?? ""}
         initialTextBody={override?.text_body ?? ""}
         initialHtmlBody={override?.html_body ?? ""}
+        initialDisabled={isDisabled}
         adminEmail={adminCtx.email}
         defaults={{
           subject: defaultRendered.subject,

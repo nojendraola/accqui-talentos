@@ -1,18 +1,8 @@
 "use client";
 
 // /admin/email-templates/[key] editor — admin/super-admin can override the
-// subject/text/HTML for any transactional email. Variable interpolation uses
-// {{name}} placeholders.
-//
-// Three editable fields, each independently overridable:
-//   - subject     (plain string)
-//   - textBody    (plain text)
-//   - htmlBody    (raw HTML — admin's responsibility to be valid)
-//
-// Empty field = "use code default".
-//
-// Below the form: live PREVIEW of the rendered draft, a SAVE button, a
-// RESET button (clears all three override fields), and a SEND-TEST form.
+// subject/text/HTML for any transactional email + pause sends entirely.
+// Variable interpolation uses {{name}} placeholders.
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -21,22 +11,22 @@ import {
   resetTemplateOverrideAction,
   sendTestEmailAction,
   previewWithDraftAction,
+  toggleTemplateDisabledAction,
   type SaveResult,
 } from "@/app/admin/email-templates/actions";
 
 interface Props {
   templateKey: string;
-  /** Initial subject override (or empty if no override). */
   initialSubject: string;
-  /** Initial plain-text override (or empty). */
   initialTextBody: string;
-  /** Initial HTML override (or empty). */
   initialHtmlBody: string;
+  /** True if this template is currently paused via the disabled flag. */
+  initialDisabled: boolean;
   /** Admin's email (default recipient for send-test). */
   adminEmail: string;
-  /** Default rendered values from code (shown in placeholder text). */
+  /** Default rendered values from code (shown in placeholder text + diff). */
   defaults: { subject: string; text: string; html: string };
-  /** True if any override field is currently saved (drives "Reset" button visibility). */
+  /** True if any override field is currently saved. */
   hasSavedOverride: boolean;
 }
 
@@ -51,6 +41,7 @@ export function EmailTemplateEditor({
   initialSubject,
   initialTextBody,
   initialHtmlBody,
+  initialDisabled,
   adminEmail,
   defaults,
   hasSavedOverride,
@@ -60,10 +51,13 @@ export function EmailTemplateEditor({
   const [subject, setSubject] = useState(initialSubject);
   const [textBody, setTextBody] = useState(initialTextBody);
   const [htmlBody, setHtmlBody] = useState(initialHtmlBody);
+  const [disabled, setDisabled] = useState(initialDisabled);
 
   const [saveStatus, setSaveStatus] = useState<Status>({ kind: "idle" });
   const [testStatus, setTestStatus] = useState<Status>({ kind: "idle" });
+  const [disableStatus, setDisableStatus] = useState<Status>({ kind: "idle" });
   const [testRecipient, setTestRecipient] = useState(adminEmail);
+  const [showDiff, setShowDiff] = useState(false);
 
   const [preview, setPreview] = useState<{
     subject: string;
@@ -108,6 +102,28 @@ export function EmailTemplateEditor({
         setSubject("");
         setTextBody("");
         setHtmlBody("");
+        setDisabled(false);
+        router.refresh();
+      }
+    });
+  }
+
+  function onToggleDisabled() {
+    if (disableStatus.kind === "saving") return;
+    const wantToDisable = !disabled;
+    if (
+      wantToDisable &&
+      !window.confirm(
+        "Pause this email template? Any send call will be skipped (with a warn-level log) until you re-enable it.",
+      )
+    )
+      return;
+    setDisableStatus({ kind: "saving" });
+    startTransition(async () => {
+      const r = await toggleTemplateDisabledAction(templateKey, wantToDisable);
+      applyResult(setDisableStatus, r);
+      if (r.ok) {
+        setDisabled(wantToDisable);
         router.refresh();
       }
     });
@@ -152,9 +168,76 @@ export function EmailTemplateEditor({
         marginTop: 24,
       }}
     >
+      {/* ── Pause / Resume control + status banner ──────────────────────── */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 16,
+          flexWrap: "wrap",
+          marginBottom: 16,
+          padding: "12px 16px",
+          background: disabled ? "rgba(176, 0, 32, 0.08)" : "rgba(12,35,72,0.04)",
+          border: `1px solid ${disabled ? "rgba(176, 0, 32, 0.3)" : "var(--border)"}`,
+          borderRadius: 12,
+        }}
+      >
+        <div>
+          <strong
+            style={{
+              fontSize: 14,
+              color: disabled ? "#b00020" : "var(--brand-ink-admin)",
+            }}
+          >
+            {disabled ? "Sends paused" : "Sends active"}
+          </strong>
+          <p
+            style={{
+              margin: "4px 0 0",
+              fontSize: 12,
+              color: "var(--brand-gray-admin)",
+              lineHeight: 1.5,
+            }}
+          >
+            {disabled
+              ? "This template is currently paused — any call to send it will be skipped with a warn-level log. Toggle to resume."
+              : "Pause sends without redeploying. Useful when copy is broken or a flow is mid-investigation."}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onToggleDisabled}
+          disabled={disableStatus.kind === "saving"}
+          style={{
+            ...btn,
+            background: disabled ? "var(--brand-gold)" : "white",
+            color: disabled ? "var(--brand-navy)" : "#b00020",
+            borderColor: disabled ? "var(--brand-gold)" : "#b00020",
+            fontWeight: 700,
+          }}
+        >
+          {disableStatus.kind === "saving"
+            ? "Working…"
+            : disabled
+              ? "Resume sends"
+              : "Pause sends"}
+        </button>
+      </div>
+      {disableStatus.kind === "error" && (
+        <p role="alert" style={alertError}>
+          {disableStatus.message}
+        </p>
+      )}
+      {disableStatus.kind === "ok" && (
+        <p role="status" aria-live="polite" style={alertOk}>
+          ✓ {disableStatus.message}
+        </p>
+      )}
+
       <h2
         style={{
-          margin: 0,
+          margin: "8px 0 0",
           fontSize: 18,
           fontWeight: 700,
           color: "var(--brand-ink-admin)",
@@ -164,7 +247,7 @@ export function EmailTemplateEditor({
       </h2>
       <p
         style={{
-          margin: "8px 0 20px",
+          margin: "8px 0 16px",
           color: "var(--brand-gray-admin)",
           fontSize: 13,
           lineHeight: 1.6,
@@ -174,11 +257,33 @@ export function EmailTemplateEditor({
         <code style={{ fontSize: 12 }}>{"{{variableName}}"}</code> placeholders
         — they&apos;ll be substituted at send time. Array variables (e.g.{" "}
         <code style={{ fontSize: 12 }}>{"{{strengths}}"}</code>) render as a
-        bulleted list in plain text.
+        bulleted list in plain text. <code style={{ fontSize: 12 }}>{"<script>"}</code>,{" "}
+        <code style={{ fontSize: 12 }}>{"<iframe>"}</code> and{" "}
+        <code style={{ fontSize: 12 }}>on*=</code> handlers are stripped on save.
       </p>
 
+      <div style={{ marginBottom: 16 }}>
+        <label
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            fontSize: 13,
+            color: "var(--brand-gray-admin)",
+            cursor: "pointer",
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={showDiff}
+            onChange={(e) => setShowDiff(e.target.checked)}
+          />
+          Compare with code default (show defaults under each field)
+        </label>
+      </div>
+
       <form onSubmit={onSave}>
-        <Field
+        <FieldWithDiff
           id={`edit-${templateKey}-subject`}
           label="Subject line override"
           help="Plain text. Empty = use code default."
@@ -186,8 +291,10 @@ export function EmailTemplateEditor({
           value={subject}
           onChange={setSubject}
           placeholder={defaults.subject}
+          showDiff={showDiff}
+          codeDefault={defaults.subject}
         />
-        <Field
+        <FieldWithDiff
           id={`edit-${templateKey}-text`}
           label="Plain-text body override"
           help="Plain text, fallback for non-HTML mail clients. Empty = use code default."
@@ -195,18 +302,20 @@ export function EmailTemplateEditor({
           value={textBody}
           onChange={setTextBody}
           placeholder={defaults.text}
+          showDiff={showDiff}
+          codeDefault={defaults.text}
         />
-        <Field
+        <FieldWithDiff
           id={`edit-${templateKey}-html`}
           label="HTML body override"
-          help={
-            'Raw HTML — your responsibility to be valid. Use inline styles only (most email clients strip <style>). Empty = use code default.'
-          }
+          help='Raw HTML — your responsibility to be valid. Use inline styles only (most email clients strip <style>). Empty = use code default. Script tags + on* handlers are stripped on save as defence-in-depth.'
           rows={14}
           value={htmlBody}
           onChange={setHtmlBody}
           placeholder={defaults.html.slice(0, 800) + "…"}
           monoFont
+          showDiff={showDiff}
+          codeDefault={defaults.html}
         />
 
         <div
@@ -316,7 +425,13 @@ export function EmailTemplateEditor({
         >
           Renders the template using the SAVED override (not the unsaved
           draft) + sample variable values, and emails it. Sender:{" "}
-          <code style={{ fontSize: 12 }}>hello@mail.accqui.com</code>.
+          <code style={{ fontSize: 12 }}>hello@mail.accqui.com</code>.{" "}
+          {disabled && (
+            <strong style={{ color: "#b00020" }}>
+              This template is currently paused — re-enable it before
+              sending a test.
+            </strong>
+          )}
         </p>
         <form
           onSubmit={onSendTest}
@@ -356,7 +471,7 @@ export function EmailTemplateEditor({
           </label>
           <button
             type="submit"
-            disabled={testStatus.kind === "saving"}
+            disabled={testStatus.kind === "saving" || disabled}
             style={{
               ...btn,
               background: "var(--brand-gold)",
@@ -383,7 +498,7 @@ export function EmailTemplateEditor({
   );
 }
 
-function Field({
+function FieldWithDiff({
   id,
   label,
   help,
@@ -392,6 +507,8 @@ function Field({
   onChange,
   placeholder,
   monoFont = false,
+  showDiff,
+  codeDefault,
 }: {
   id: string;
   label: string;
@@ -401,6 +518,8 @@ function Field({
   onChange: (v: string) => void;
   placeholder?: string;
   monoFont?: boolean;
+  showDiff: boolean;
+  codeDefault: string;
 }) {
   return (
     <div style={{ marginBottom: 18 }}>
@@ -447,6 +566,46 @@ function Field({
           resize: "vertical",
         }}
       />
+      {showDiff && (
+        <details
+          open
+          style={{
+            marginTop: 8,
+            padding: "8px 12px",
+            background: "rgba(12,35,72,0.04)",
+            borderRadius: 8,
+            fontSize: 12,
+          }}
+        >
+          <summary
+            style={{
+              cursor: "pointer",
+              color: "var(--brand-gray-admin)",
+              fontWeight: 600,
+            }}
+          >
+            Code default
+          </summary>
+          <pre
+            style={{
+              margin: "8px 0 0",
+              padding: 10,
+              background: "white",
+              border: "1px solid var(--border)",
+              borderRadius: 6,
+              fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+              fontSize: 11,
+              lineHeight: 1.55,
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-word",
+              maxHeight: 200,
+              overflow: "auto",
+            }}
+          >
+            {codeDefault}
+          </pre>
+        </details>
+      )}
     </div>
   );
 }

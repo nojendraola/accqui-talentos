@@ -38,8 +38,12 @@ async function send(
   const from = process.env.RESEND_FROM_EMAIL || "hello@accqui.com";
   // Loader returns DB-override fields when present, otherwise the code default
   // from templates.ts. This is what makes /admin/email-templates editing work
-  // without redeploying.
+  // without redeploying. Returns null if the template has been disabled via
+  // the admin UI — skip send entirely (still no-throw to keep callers happy).
   const rendered = await renderWithOverrides(templateKey, vars);
+  if (!rendered) {
+    return null;
+  }
 
   const resend = new Resend(apiKey);
   const { error } = await resend.emails.send({
