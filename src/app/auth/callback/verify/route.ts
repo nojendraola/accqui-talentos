@@ -7,8 +7,15 @@ import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
+
+  // Same fix as signout: redirect back to the canonical site URL, not
+  // whatever Netlify branch URL the request arrived on. This matters for
+  // OAuth callbacks coming back through Netlify's deploy aliases.
+  const origin =
+    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
+    new URL(request.url).origin;
 
   // Only allow same-site relative redirects to avoid an open-redirect.
   const nextParam = searchParams.get("next");
