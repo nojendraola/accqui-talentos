@@ -86,12 +86,15 @@
 .dsgn-play .play-auth__home-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-family: var(--font-mono);
-  font-size: var(--fs-mono-xs);
+  gap: 8px;
+  /* Sans + normal-case + body letter-spacing — reads as part of the page,
+     not a mono caption. Was: mono uppercase, which clashed with the rest
+     of the auth typography. */
+  font-family: var(--font-sans);
+  font-size: 14px;
   font-weight: var(--fw-medium);
-  letter-spacing: var(--track-mono);
-  text-transform: uppercase;
+  letter-spacing: var(--track-body);
+  text-transform: none;
   color: var(--muted);
   text-decoration: none;
   transition: color var(--dur-fast) var(--ease-in-out);
