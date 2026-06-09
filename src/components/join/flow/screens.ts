@@ -1,0 +1,685 @@
+// The screen registry — the single source of truth for the one-question-
+// per-screen /join/apply flow (the aiApply-style rebuild, accqui-themed).
+//
+// Each screen is a declarative config object. A single <FlowEngine> renders
+// them one at a time, deriving the visible sequence by filtering out screens
+// whose showIf() predicate fails. Answers persist to the SAME stores as
+// before (applicants columns for basics, candidate_answers for the rest) —
+// this changes presentation, not storage.
+//
+// Why a flat registry beats sub-paginating the old Step components:
+//   - Answers are already a flat key/value map decoupled from layout, so a
+//     flat screen list needs ZERO data migration.
+//   - One engine owns nav, progress, animation, validation + auto-advance.
+//   - Conditional follow-ups (showIf) replace the old AnimatePresence reveals.
+
+import type { AnswerMap } from "@/components/join/types";
+import { readArray } from "@/components/join/types";
+
+export type ScreenKind =
+  | "text"
+  | "textarea"
+  | "voice"
+  | "email-otp"
+  | "name"
+  | "yesno"
+  | "single"
+  | "multi"
+  | "roles"
+  | "location"
+  | "links"
+  | "file"
+  | "video"
+  | "consents"
+  | "gdpr"
+  | "interstitial"
+  | "submit";
+
+export interface ScreenOption {
+  id: string;
+  label: string;
+  /** Optional sublabel / description shown under the label on the card. */
+  sublabel?: string;
+  /** Optional emoji / icon shown to the left. */
+  icon?: string;
+}
+
+export interface ScreenConfig {
+  /** Stable string id — the engine's source of truth (not the legacy 1–6 step). */
+  id: string;
+  kind: ScreenKind;
+  /** Chapter label, drives the progress caption (e.g. "Your story"). */
+  chapter: string;
+  /** 1–6: only used to populate candidate_answers.step for analytics parity. */
+  legacyStep: number;
+  /** Answer-map / column key. Omitted for interstitial / submit / file / video. */
+  questionKey?: string;
+  /** Big H2 question / heading. */
+  heading: string;
+  /** Sub-line under the heading. */
+  helper?: string;
+  placeholder?: string;
+  /** For single / multi / roles / yesno screens. */
+  options?: ScreenOption[];
+  /** Max selectable (multi / roles). */
+  max?: number;
+  /** false (default) ⇒ required. */
+  optional?: boolean;
+  /** Auto-advance after selection (single / yesno only — see FlowEngine). */
+  autoAdvance?: boolean;
+  /** Mount VoiceAnswerInput instead of a plain textarea. */
+  voice?: boolean;
+  /** File screens: which upload bucket kind. */
+  uploadKind?: "cv" | "portfolio";
+  /** Skip this screen unless the predicate over the live answer map holds. */
+  showIf?: (a: AnswerMap) => boolean;
+  /** Returns an error string (blocks advance) or null. Defaults from `optional`. */
+  validate?: (a: AnswerMap) => string | null;
+  /** Interstitial-only encouragement copy. */
+  interstitial?: { eyebrow: string; body: string; emoji: string };
+}
+
+// ── Validation helpers ──────────────────────────────────────────────────
+const nonEmpty = (key: string, msg: string) => (a: AnswerMap): string | null =>
+  (a[key] ?? "").trim().length > 0 ? null : msg;
+
+const nonEmptyArray = (key: string, msg: string) => (a: AnswerMap): string | null =>
+  readArray(a[key]).length > 0 ? null : msg;
+
+// ── Option sets ─────────────────────────────────────────────────────────
+const YESNO: ScreenOption[] = [
+  { id: "yes", label: "Yes" },
+  { id: "no", label: "No" },
+];
+
+const ISSUE_OPTIONS: ScreenOption[] = [
+  "Deposit disputes",
+  "Maintenance issues",
+  "Scam listings",
+  "Hidden fees",
+  "Guarantor problems",
+  "Utility setup problems",
+  "Poor communication",
+].map((s) => ({ id: s, label: s }));
+
+const CAPTURE_TOOL_OPTIONS: ScreenOption[] = [
+  "Phone camera",
+  "WhatsApp",
+  "Snapchat",
+  "Inventory report",
+  "Other",
+].map((s) => ({ id: s, label: s }));
+
+// ── The sequence ──────────────────────────────────────────────────────────
+
+export const SCREENS: ScreenConfig[] = [
+  // ════════ CHAPTER A — Basics (applicants columns via saveDraft) ════════
+  {
+    id: "name",
+    kind: "name",
+    chapter: "The basics",
+    legacyStep: 1,
+    questionKey: "full_name",
+    heading: "First things first — what's your name?",
+    helper: "Whatever you'd like us to call you.",
+    placeholder: "Your full name",
+    validate: (a) =>
+      (a.full_name ?? "").trim().length >= 2
+        ? null
+        : "Your name, please — at least two characters.",
+  },
+  {
+    id: "email",
+    kind: "email-otp",
+    chapter: "The basics",
+    legacyStep: 1,
+    questionKey: "email",
+    heading: "Where can we reach you?",
+    helper: "We'll send a 6-digit code to verify it's really you.",
+    placeholder: "you@example.com",
+    // Validation handled by the OTP gate in the engine (emailVerified).
+  },
+  {
+    id: "roles",
+    kind: "roles",
+    chapter: "The basics",
+    legacyStep: 1,
+    questionKey: "role_interests",
+    heading: "What kind of work pulls you in?",
+    helper: "Pick up to three. There's an “other” if none quite fit.",
+    max: 3,
+    validate: nonEmptyArray(
+      "role_interests",
+      "Pick at least one role — up to three.",
+    ),
+  },
+  {
+    id: "availability",
+    kind: "textarea",
+    chapter: "The basics",
+    legacyStep: 1,
+    questionKey: "availability",
+    heading: "When could you start, and how much time?",
+    helper:
+      "Full-time, part-time, hours per week, a start date — whatever fits.",
+    placeholder: "e.g. 15 hrs/week from September, full-time from January",
+    optional: true,
+  },
+  {
+    id: "location",
+    kind: "location",
+    chapter: "The basics",
+    legacyStep: 1,
+    heading: "Where are you based?",
+    helper: "Country first — we'll narrow it down from there.",
+    optional: true,
+  },
+  {
+    id: "university",
+    kind: "text",
+    chapter: "The basics",
+    legacyStep: 1,
+    questionKey: "university",
+    heading: "Where did you study?",
+    helper: "Or the last place you studied. Type any name.",
+    placeholder: "e.g. University of Leeds, IIT Bombay, NYU…",
+    optional: true,
+  },
+  {
+    id: "links",
+    kind: "links",
+    chapter: "The basics",
+    legacyStep: 1,
+    heading: "Anywhere we can see more of you?",
+    helper: "All optional — LinkedIn, a portfolio, GitHub, X.",
+    optional: true,
+  },
+
+  // ════════ INTERSTITIAL 1 ════════
+  {
+    id: "ix-after-basics",
+    kind: "interstitial",
+    chapter: "The basics",
+    legacyStep: 1,
+    heading: "",
+    interstitial: {
+      emoji: "✨",
+      eyebrow: "Nicely done",
+      body: "That's the admin out of the way. Now the part we actually care about — how you think.",
+    },
+  },
+
+  // ════════ CHAPTER B — Your story (candidate_answers, step 2) ════════
+  {
+    id: "about_leadership",
+    kind: "voice",
+    chapter: "Your story",
+    legacyStep: 2,
+    questionKey: "about_leadership",
+    heading: "Tell us about a time you led something.",
+    helper:
+      "A team, a project, a society, a group chat that got organised — anything. What did you do, what happened?",
+    voice: true,
+    validate: nonEmpty(
+      "about_leadership",
+      "We'd love to hear one example — anything counts.",
+    ),
+  },
+  {
+    id: "about_proud",
+    kind: "voice",
+    chapter: "Your story",
+    legacyStep: 2,
+    questionKey: "about_proud",
+    heading: "What have you made or done that you're proud of?",
+    voice: true,
+    validate: nonEmpty(
+      "about_proud",
+      "Pick one thing you're proud of and tell us about it.",
+    ),
+  },
+  {
+    id: "about_hard_problem",
+    kind: "voice",
+    chapter: "Your story",
+    legacyStep: 2,
+    questionKey: "about_hard_problem",
+    heading: "Describe a hard problem you solved, and how you cracked it.",
+    voice: true,
+    optional: true,
+  },
+  {
+    id: "about_motivation",
+    kind: "voice",
+    chapter: "Your story",
+    legacyStep: 2,
+    questionKey: "about_motivation",
+    heading: "Why Accqui? Why now?",
+    helper: "Be honest. We read every answer.",
+    voice: true,
+    validate: nonEmpty(
+      "about_motivation",
+      "Tell us, in your own words. There's no wrong answer.",
+    ),
+  },
+  {
+    id: "about_startup",
+    kind: "yesno",
+    chapter: "Your story",
+    legacyStep: 2,
+    questionKey: "about_startup",
+    heading: "Have you worked at, or started, a startup before?",
+    options: YESNO,
+    optional: true,
+    autoAdvance: true,
+  },
+  {
+    id: "about_startup_detail",
+    kind: "voice",
+    chapter: "Your story",
+    legacyStep: 2,
+    questionKey: "about_startup_detail",
+    heading: "Tell us about it.",
+    voice: true,
+    optional: true,
+    showIf: (a) => a.about_startup === "yes",
+  },
+
+  // ════════ CHAPTER C — What you've built (step 3) ════════
+  {
+    id: "built_what",
+    kind: "voice",
+    chapter: "What you've built",
+    legacyStep: 3,
+    questionKey: "built_what",
+    heading: "What have you built or made? Tell us about one thing in detail.",
+    helper:
+      "A project, a product, a design, a piece of writing, an event you ran. Anything that's yours.",
+    voice: true,
+    validate: nonEmpty(
+      "built_what",
+      "Tell us about one thing you've made — anything that's yours.",
+    ),
+  },
+  {
+    id: "built_links",
+    kind: "voice",
+    chapter: "What you've built",
+    legacyStep: 3,
+    questionKey: "built_links",
+    heading: "Links to it? Drop them here.",
+    helper: "GitHub, Behance, a live URL, a Google Doc — whatever shows it best.",
+    voice: true,
+    optional: true,
+  },
+  {
+    id: "built_involvement",
+    kind: "voice",
+    chapter: "What you've built",
+    legacyStep: 3,
+    questionKey: "built_involvement",
+    heading: "Clubs, societies, side projects, communities you've been part of?",
+    voice: true,
+    optional: true,
+  },
+  {
+    id: "cv",
+    kind: "file",
+    chapter: "What you've built",
+    legacyStep: 3,
+    uploadKind: "cv",
+    heading: "Got a CV?",
+    helper: "Optional. PDF preferred · up to 25 MB.",
+    optional: true,
+  },
+  {
+    id: "portfolio",
+    kind: "file",
+    chapter: "What you've built",
+    legacyStep: 3,
+    uploadKind: "portfolio",
+    heading: "Portfolio or work samples?",
+    helper: "Optional. PDF or images · up to 25 MB.",
+    optional: true,
+  },
+
+  // ════════ INTERSTITIAL 2 ════════
+  {
+    id: "ix-after-built",
+    kind: "interstitial",
+    chapter: "What you've built",
+    legacyStep: 3,
+    heading: "",
+    interstitial: {
+      emoji: "🚀",
+      eyebrow: "That's the hard part done",
+      body: "The rest is your renting story — the thing we're really building Accqui around. Speak freely.",
+    },
+  },
+
+  // ════════ CHAPTER D — Your renting story (step 4) ════════
+  {
+    id: "ever_rented",
+    kind: "yesno",
+    chapter: "Your renting story",
+    legacyStep: 4,
+    questionKey: "ever_rented",
+    heading: "Have you rented accommodation before?",
+    options: YESNO,
+    autoAdvance: true,
+    validate: nonEmpty("ever_rented", "Let us know — yes or no."),
+  },
+  {
+    id: "most_frustrating_part",
+    kind: "voice",
+    chapter: "Your renting story",
+    legacyStep: 4,
+    questionKey: "most_frustrating_part",
+    heading: "What was the most frustrating part of renting?",
+    voice: true,
+    showIf: (a) => a.ever_rented === "yes",
+    validate: (a) =>
+      a.ever_rented !== "yes" || (a.most_frustrating_part ?? "").trim().length > 0
+        ? null
+        : "Tell us what got under your skin.",
+  },
+  {
+    id: "issues_experienced",
+    kind: "multi",
+    chapter: "Your renting story",
+    legacyStep: 4,
+    questionKey: "issues_experienced",
+    heading: "Have you experienced any of these?",
+    helper: "Pick all that apply.",
+    options: ISSUE_OPTIONS,
+    showIf: (a) => a.ever_rented === "yes",
+    validate: (a) =>
+      a.ever_rented !== "yes" || readArray(a.issues_experienced).length > 0
+        ? null
+        : "Pick any that ring true — or none, if you were lucky.",
+  },
+  {
+    id: "issue_story",
+    kind: "voice",
+    chapter: "Your renting story",
+    legacyStep: 4,
+    questionKey: "issue_story",
+    heading: "Please describe what happened.",
+    voice: true,
+    optional: true,
+    showIf: (a) => a.ever_rented === "yes",
+  },
+  {
+    id: "wished_existed",
+    kind: "voice",
+    chapter: "Your renting story",
+    legacyStep: 4,
+    questionKey: "wished_existed",
+    heading: "What do you wish existed that would have made renting easier?",
+    voice: true,
+    validate: nonEmpty(
+      "wished_existed",
+      "Dream a little — what would have helped?",
+    ),
+  },
+  {
+    id: "ai_assistant_wish",
+    kind: "voice",
+    chapter: "Your renting story",
+    legacyStep: 4,
+    questionKey: "ai_assistant_wish",
+    heading: "If you had an AI assistant helping you rent, what would you want it to do?",
+    voice: true,
+    validate: nonEmpty(
+      "ai_assistant_wish",
+      "Tell us what it would take off your plate.",
+    ),
+  },
+
+  // ════════ CHAPTER E — Move-in & moving on (step 5) ════════
+  {
+    id: "viewing_info_wanted",
+    kind: "voice",
+    chapter: "Move-in & moving on",
+    legacyStep: 5,
+    questionKey: "viewing_info_wanted",
+    heading: "What information did you wish you had before viewing?",
+    voice: true,
+    validate: nonEmpty(
+      "viewing_info_wanted",
+      "Anything you'd have wanted to know up front.",
+    ),
+  },
+  {
+    id: "property_matched_listing",
+    kind: "yesno",
+    chapter: "Move-in & moving on",
+    legacyStep: 5,
+    questionKey: "property_matched_listing",
+    heading: "Did the property match the listing?",
+    options: YESNO,
+    autoAdvance: true,
+    validate: nonEmpty("property_matched_listing", "Yes or no — did it match?"),
+  },
+  {
+    id: "issues_after_moving",
+    kind: "voice",
+    chapter: "Move-in & moving on",
+    legacyStep: 5,
+    questionKey: "issues_after_moving",
+    heading: "Did you discover issues after moving in?",
+    voice: true,
+    optional: true,
+    showIf: (a) => a.property_matched_listing === "no",
+  },
+  {
+    id: "took_photos_videos",
+    kind: "yesno",
+    chapter: "Move-in & moving on",
+    legacyStep: 5,
+    questionKey: "took_photos_videos",
+    heading: "Did you take photos or videos on move-in day?",
+    options: YESNO,
+    autoAdvance: true,
+    validate: nonEmpty("took_photos_videos", "Yes or no?"),
+  },
+  {
+    id: "capture_tool",
+    kind: "single",
+    chapter: "Move-in & moving on",
+    legacyStep: 5,
+    questionKey: "capture_tool",
+    heading: "What did you use?",
+    options: CAPTURE_TOOL_OPTIONS,
+    optional: true,
+    autoAdvance: true,
+    showIf: (a) => a.took_photos_videos === "yes",
+  },
+  {
+    id: "storage_location",
+    kind: "text",
+    chapter: "Move-in & moving on",
+    legacyStep: 5,
+    questionKey: "storage_location",
+    heading: "Where were they stored?",
+    placeholder: "e.g. my phone, Google Photos, a WhatsApp chat",
+    optional: true,
+    showIf: (a) => a.took_photos_videos === "yes",
+  },
+  {
+    id: "needed_later",
+    kind: "yesno",
+    chapter: "Move-in & moving on",
+    legacyStep: 5,
+    questionKey: "needed_later",
+    heading: "Did you need them later?",
+    options: YESNO,
+    optional: true,
+    autoAdvance: true,
+    showIf: (a) => a.took_photos_videos === "yes",
+  },
+  {
+    id: "easy_to_find",
+    kind: "yesno",
+    chapter: "Move-in & moving on",
+    legacyStep: 5,
+    questionKey: "easy_to_find",
+    heading: "Could you find them easily?",
+    options: YESNO,
+    optional: true,
+    autoAdvance: true,
+    showIf: (a) => a.took_photos_videos === "yes",
+  },
+  {
+    id: "unfair_deduction",
+    kind: "yesno",
+    chapter: "Move-in & moving on",
+    legacyStep: 5,
+    questionKey: "unfair_deduction",
+    heading: "Have you experienced an unfair deposit deduction?",
+    options: YESNO,
+    autoAdvance: true,
+    validate: nonEmpty("unfair_deduction", "Yes or no?"),
+  },
+  {
+    id: "deduction_reason",
+    kind: "voice",
+    chapter: "Move-in & moving on",
+    legacyStep: 5,
+    questionKey: "deduction_reason",
+    heading: "What was the reason given?",
+    voice: true,
+    optional: true,
+    showIf: (a) => a.unfair_deduction === "yes",
+  },
+  {
+    id: "had_evidence",
+    kind: "yesno",
+    chapter: "Move-in & moving on",
+    legacyStep: 5,
+    questionKey: "had_evidence",
+    heading: "Did you have evidence?",
+    options: YESNO,
+    optional: true,
+    autoAdvance: true,
+    showIf: (a) => a.unfair_deduction === "yes",
+  },
+  {
+    id: "challenge_successful",
+    kind: "yesno",
+    chapter: "Move-in & moving on",
+    legacyStep: 5,
+    questionKey: "challenge_successful",
+    heading: "Were you successful in challenging it?",
+    options: YESNO,
+    optional: true,
+    autoAdvance: true,
+    showIf: (a) => a.unfair_deduction === "yes",
+  },
+  {
+    id: "one_problem_to_solve",
+    kind: "voice",
+    chapter: "Move-in & moving on",
+    legacyStep: 5,
+    questionKey: "one_problem_to_solve",
+    heading: "If Accqui could solve one renting problem for you, what would it be?",
+    voice: true,
+    validate: nonEmpty(
+      "one_problem_to_solve",
+      "Just one — the one that matters most.",
+    ),
+  },
+
+  // ════════ INTERSTITIAL 3 ════════
+  {
+    id: "ix-before-community",
+    kind: "interstitial",
+    chapter: "Almost there",
+    legacyStep: 6,
+    heading: "",
+    interstitial: {
+      emoji: "💜",
+      eyebrow: "Thank you — genuinely",
+      body: "You've told us more than most ever do. Two short bits left, then you're done.",
+    },
+  },
+
+  // ════════ CHAPTER F — Community & beta (step 6) ════════
+  {
+    id: "consents",
+    kind: "consents",
+    chapter: "Almost there",
+    legacyStep: 6,
+    heading: "How would you like to stay involved?",
+    helper: "All optional — pick whatever feels right.",
+    optional: true,
+  },
+  {
+    id: "intro_note",
+    kind: "voice",
+    chapter: "Almost there",
+    legacyStep: 6,
+    questionKey: "intro_note",
+    heading: "Anything else you'd like us to know?",
+    voice: true,
+    optional: true,
+  },
+  {
+    id: "video",
+    kind: "video",
+    chapter: "Almost there",
+    legacyStep: 6,
+    heading: "A 60-second hello?",
+    helper: "Totally optional, but a lovely way to stand out.",
+    optional: true,
+  },
+  {
+    id: "gdpr_agreed",
+    kind: "gdpr",
+    chapter: "Almost there",
+    legacyStep: 6,
+    questionKey: "gdpr_agreed",
+    heading: "One last thing.",
+    validate: (a) =>
+      a.gdpr_agreed === "yes"
+        ? null
+        : "Please tick the box to confirm you're happy for us to store your application.",
+  },
+
+  // ════════ TERMINAL ════════
+  {
+    id: "submit",
+    kind: "submit",
+    chapter: "Almost there",
+    legacyStep: 6,
+    heading: "Ready when you are.",
+  },
+];
+
+/** All non-conditional screens, for tests + length estimates. */
+export const ALL_SCREEN_IDS = SCREENS.map((s) => s.id);
+
+/** Resolve the visible sequence given the current answers (skips failed showIf). */
+export function visibleScreens(answers: AnswerMap): ScreenConfig[] {
+  return SCREENS.filter((s) => !s.showIf || s.showIf(answers));
+}
+
+/**
+ * Find the screen index a returning applicant should resume at: the first
+ * visible screen whose validate() fails (i.e. first unanswered required
+ * question). Interstitials/submit are skipped in the scan. If everything
+ * passes, returns the index of the submit screen.
+ */
+export function resumeIndex(answers: AnswerMap): number {
+  const vis = visibleScreens(answers);
+  for (let i = 0; i < vis.length; i++) {
+    const s = vis[i];
+    if (s.kind === "interstitial" || s.kind === "submit") continue;
+    if (s.validate) {
+      const err = s.validate(answers);
+      if (err) return i;
+    }
+  }
+  // All required answered — land on submit (last screen).
+  return Math.max(0, vis.length - 1);
+}
