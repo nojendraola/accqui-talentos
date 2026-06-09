@@ -114,7 +114,21 @@ export async function sendMagicLinkAction(
     return { ok: true, message: "Sign-in link sent. Check your inbox." };
   } catch (err) {
     console.error("[auth] magic-link error:", err);
-    return { ok: false, message: "Something went wrong. Please try again in a moment." };
+    // ─────────────────────────────────────────────────────────────────────
+    // TEMPORARY DIAGNOSTIC — REVERT WHEN ROOT CAUSE IDENTIFIED.
+    // The "Something went wrong" generic message swallows the actual
+    // failure. This patch surfaces it inline so we can see WHAT is
+    // failing in Netlify Functions runtime without needing Log Drains.
+    // ─────────────────────────────────────────────────────────────────────
+    const msg = err instanceof Error ? err.message : String(err);
+    const errName = err instanceof Error ? err.name : typeof err;
+    const keyState = process.env.RESEND_API_KEY ? `PRESENT(len=${process.env.RESEND_API_KEY.length})` : "MISSING";
+    const fromState = process.env.RESEND_FROM_EMAIL ? "PRESENT" : "DEFAULT(hello@accqui.com)";
+    const supaState = process.env.SUPABASE_SERVICE_ROLE_KEY ? "PRESENT" : "MISSING";
+    return {
+      ok: false,
+      message: `DIAG: [${errName}] ${msg.slice(0, 240)} | RESEND_KEY=${keyState} · FROM=${fromState} · SUPA_SVC=${supaState}`,
+    };
   }
 }
 
