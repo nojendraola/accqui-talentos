@@ -180,17 +180,47 @@ export function ApplicationWizard() {
   );
 
   // ---------- Submit (final step) ----------
+  // Bug fix (2026-06-09): wrapped in try/catch. Previously, if
+  // submitApplication THREW (vs returned {ok:false}), the rejection was
+  // swallowed: `submitting` stayed true forever and the user saw no
+  // acknowledgement — the DB row showed submitted but the UI hung.
+  //
+  // Also surfaces a clearer error when applicantId is null (the previous
+  // bare `return` did literally nothing; users couldn't tell why their
+  // click was a no-op).
   const handleSubmit = useCallback(async () => {
-    if (!applicantId || submitting) return;
+    if (submitting) return;
+    if (!applicantId) {
+      setSubmitError(
+        "We couldn't find your draft id. Please refresh the page (your answers are saved) and try again.",
+      );
+      return;
+    }
     setSubmitting(true);
     setSubmitError(null);
-    await flushNow(); // ensure last answers are persisted
-    const res = await submitApplication(applicantId);
-    if (res.ok) {
-      if (typeof window !== "undefined") localStorage.removeItem(LS_KEY);
-      router.push("/join/apply/submitted");
-    } else {
-      setSubmitError(res.error ?? "Something went wrong. Please try again.");
+    try {
+      await flushNow(); // ensure last answers are persisted
+      const res = await submitApplication(applicantId);
+      if (res.ok) {
+        if (typeof window !== "undefined") localStorage.removeItem(LS_KEY);
+        router.push("/join/apply/submitted");
+        // Don't reset `submitting` — the route is changing, the user will
+        // land on the success page. Keeping submitting=true also blocks
+        // an accidental double-click during the brief navigation window.
+      } else {
+        setSubmitError(res.error ?? "Something went wrong. Please try again.");
+        setSubmitting(false);
+      }
+    } catch (err) {
+      // Anything that escapes submitApplication's own try/catch lands here
+      // (network error, runtime exception, etc.). Surface it to the user
+      // instead of leaving them stuck on a spinner forever.
+      console.error("[wizard] handleSubmit threw:", err);
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Something went wrong. Please try again.";
+      setSubmitError(message);
       setSubmitting(false);
     }
   }, [applicantId, submitting, flushNow, router]);

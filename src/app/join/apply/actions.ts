@@ -168,11 +168,18 @@ export async function submitApplication(
       });
     }
 
+    // The applicants row is now promoted (draft=false). Everything below
+    // is BEST-EFFORT post-commit work — schema drift on these side-effects
+    // must NOT block the success path or strand the wizard on a spinner.
+    // The user has already submitted; we log + carry on.
+
     if (researchRows.length > 0) {
       const { error: researchError } = await supabase
         .from("research_responses")
         .insert(researchRows);
-      if (researchError) throw researchError;
+      if (researchError) {
+        console.error("[submit] research_responses insert failed (non-fatal):", researchError.message);
+      }
     }
 
     // ---- Beta testers: opt-in upsert ---------------------------------
@@ -187,7 +194,9 @@ export async function submitApplication(
       const { error: betaError } = await supabase
         .from("beta_testers")
         .upsert(betaRow, { onConflict: "email", ignoreDuplicates: true });
-      if (betaError) throw betaError;
+      if (betaError) {
+        console.error("[submit] beta_testers upsert failed (non-fatal):", betaError.message);
+      }
     }
 
     // ---- Audit log ---------------------------------------------------
@@ -201,7 +210,9 @@ export async function submitApplication(
     const { error: auditError } = await supabase
       .from("audit_logs")
       .insert(auditRow);
-    if (auditError) throw auditError;
+    if (auditError) {
+      console.error("[submit] audit_logs insert failed (non-fatal):", auditError.message);
+    }
 
     // ---- Confirmation email (best-effort) ----------------------------
     // Never let an email failure fail the submission — the data is already
