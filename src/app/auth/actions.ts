@@ -370,6 +370,32 @@ export async function updatePasswordAction(
   return { ok: true, message: "Password updated. You're signed in.", redirectTo: "/portal" };
 }
 
+// ─── UPDATE OWN PROFILE NAME ────────────────────────────────────────────────
+// Authenticated users can edit their display name. Writes to profiles.full_name.
+
+export async function updateOwnProfileNameAction(
+  rawName: string,
+): Promise<ActionResult> {
+  const name = (rawName ?? "").trim().slice(0, 200);
+  if (!name || name.length < 2) {
+    return { ok: false, message: "Please enter a name (at least 2 characters)." };
+  }
+  const supabase = await supabaseServer();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return { ok: false, message: "You're signed out. Please sign in again." };
+  }
+  const { error } = await supabase
+    .from("profiles")
+    .update({ full_name: name })
+    .eq("id", user.id);
+  if (error) {
+    console.error("[auth] update profile name error:", error.message);
+    return { ok: false, message: "We couldn't save your name. Please try again." };
+  }
+  return { ok: true, message: "Name updated." };
+}
+
 // ─── SIGN OUT ───────────────────────────────────────────────────────────────
 // Server action variant (the /auth/signout POST route still works for forms).
 

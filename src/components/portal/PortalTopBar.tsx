@@ -25,13 +25,21 @@ interface PortalTopBarProps {
   showBackToPortal?: boolean;
   /** Optional slot for the NotificationBell (only mounted on /portal — sub-pages don't need it). */
   rightSlot?: ReactNode;
+  /** When set ('admin' or 'super_admin'), show a prominent "Admin →" link in the topbar so privileged
+   * users can jump straight to /admin without navigating away through /. */
+  userRole?: "admin" | "super_admin" | null;
+  /** When true, show "⚙ Account" link to /portal/settings. */
+  showAccountSettings?: boolean;
 }
 
 export function PortalTopBar({
   contextLabel,
   showBackToPortal = false,
   rightSlot,
+  userRole = null,
+  showAccountSettings = true,
 }: PortalTopBarProps) {
+  const isAdmin = userRole === "admin" || userRole === "super_admin";
   return (
     <div className="play-portal__topbar">
       <Link
@@ -56,8 +64,26 @@ export function PortalTopBar({
           <span className="play-portal__brand-sub">{contextLabel}</span>
         ) : null}
       </Link>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         {rightSlot}
+        {isAdmin && (
+          <Link
+            href="/admin"
+            className="play-portal__btn"
+            style={{
+              background: "var(--ink)",
+              color: "var(--paper)",
+              borderColor: "var(--ink)",
+            }}
+          >
+            Admin →
+          </Link>
+        )}
+        {showAccountSettings && (
+          <Link href="/portal/settings" className="play-portal__btn" aria-label="Account settings">
+            Account
+          </Link>
+        )}
         {showBackToPortal && (
           <Link href="/portal" className="play-portal__btn">
             ← Back to portal

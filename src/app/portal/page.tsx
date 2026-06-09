@@ -139,6 +139,20 @@ export default async function PortalPage() {
     redirect("/auth/signin?next=/portal");
   }
 
+  // ── Fetch the user's role (for admin-link in topbar + admin welcome card).
+  // profiles.role is "admin", "super_admin", or null. Failure is non-fatal —
+  // we just treat them as a normal applicant in that case.
+  const { data: profileRow } = await supabase
+    .from("profiles")
+    .select("role, full_name")
+    .eq("id", user.id)
+    .maybeSingle();
+  const role =
+    profileRow?.role === "admin" || profileRow?.role === "super_admin"
+      ? (profileRow.role as "admin" | "super_admin")
+      : null;
+  const isAdmin = role !== null;
+
   // ── Signed in: find this applicant's row(s) ────────────────────────────
   // An anonymous draft submitted before sign-in won't carry user_id, so we
   // also match on the email the magic link was issued to. `or` covers both.
@@ -209,8 +223,9 @@ export default async function PortalPage() {
               ordering, same play-portal__brand-sub label), so this is a
               behaviour-preserving refactor — zero visual diff. */}
           <PortalTopBar
-            contextLabel="Your application"
+            contextLabel={isAdmin ? "Admin portal" : "Your application"}
             rightSlot={<NotificationBell />}
+            userRole={role}
           />
 
           {/* Hero */}
@@ -225,24 +240,69 @@ export default async function PortalPage() {
             </h1>
           </div>
 
+          {isAdmin && (
+            // ── Admin welcome card ────────────────────────────────────────
+            // Shown above any application content. Quick-jumps to the
+            // privileged surfaces so super-admins aren't stuck on the
+            // applicant view when they sign in for ops work.
+            <div className="play-portal__status" style={{ marginBottom: "20px" }}>
+              <div className="play-portal__status-row">
+                <span
+                  className="play-portal__status-pill play-portal__status-pill--good"
+                  style={{ textTransform: "uppercase", letterSpacing: "0.16em" }}
+                >
+                  {role === "super_admin" ? "Super admin" : "Admin"}
+                </span>
+              </div>
+              <h2 className="play-portal__status-headline">
+                Welcome back, {profileRow?.full_name?.split(" ")[0] ?? "ops"}.
+              </h2>
+              <p className="play-portal__status-body">
+                You&apos;re signed in as a privileged user. Jump into the admin
+                panel to manage applicants, interviews, contributors, and
+                community. Your own application view is below for reference.
+              </p>
+              <div
+                className="play-portal__actions"
+                style={{ marginTop: "16px", flexWrap: "wrap", gap: "10px" }}
+              >
+                <Link
+                  href="/admin"
+                  className="play-portal__btn play-portal__btn--primary"
+                  style={{ background: "var(--ink)", color: "var(--paper)" }}
+                >
+                  Go to admin →
+                </Link>
+                <Link href="/portal/settings" className="play-portal__btn">
+                  Account settings
+                </Link>
+              </div>
+            </div>
+          )}
+
           {!application ? (
             // ── Empty state ────────────────────────────────────────────────
             <div className="play-portal__empty">
               <h2 style={{ fontSize: "clamp(22px, 3vw, 28px)", fontWeight: 800, marginBottom: "12px", color: "var(--ink)" }}>
-                We can&apos;t find an application for this email yet.
+                {isAdmin
+                  ? "No application linked to this email."
+                  : "We can’t find an application for this email yet."}
               </h2>
               <p className="play-portal__status-body" style={{ marginBottom: "24px" }}>
-                If you applied with a different address, sign out and try that one.
-                Otherwise, we&apos;d love to hear from you — it only takes a few minutes.
+                {isAdmin
+                  ? "This is your admin user — you don’t have an applicant record. Use the admin panel above for ops work."
+                  : "If you applied with a different address, sign out and try that one. Otherwise, we’d love to hear from you — it only takes a few minutes."}
               </p>
-              <div className="play-portal__actions">
-                <Link
-                  href="/join/apply"
-                  className="play-portal__btn play-portal__btn--primary"
-                >
-                  Start an application →
-                </Link>
-              </div>
+              {!isAdmin && (
+                <div className="play-portal__actions">
+                  <Link
+                    href="/join/apply"
+                    className="play-portal__btn play-portal__btn--primary"
+                  >
+                    Start an application →
+                  </Link>
+                </div>
+              )}
             </div>
           ) : (
             <>
