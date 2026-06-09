@@ -124,7 +124,7 @@ const applicationReceived: EmailTemplate = {
       "",
       "Thank you for wanting to help us fix renting in Britain. It matters.",
       "",
-      "— Ola, Accqui",
+      "— Team Accqui",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PAPER};">
@@ -147,7 +147,7 @@ const applicationReceived: EmailTemplate = {
         Thank you for wanting to help us fix renting in Britain. It matters.
       </p>
       <p style="margin:0;font-size:16px;line-height:1.6;color:${RUST};font-weight:600;">
-        &mdash; Ola, Accqui
+        &mdash; Team Accqui
       </p>
     </div>
   </div>`;
@@ -193,7 +193,7 @@ const interviewInvite: EmailTemplate = {
       "",
       "Looking forward to it.",
       "",
-      "— Ola, Accqui",
+      "— Team Accqui",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PAPER};">
@@ -221,7 +221,7 @@ const interviewInvite: EmailTemplate = {
         If none of the times work, just reply to this email and we'll find something that does.
       </p>
       <p style="margin:0;font-size:16px;line-height:1.6;color:${RUST};font-weight:600;">
-        &mdash; Ola, Accqui
+        &mdash; Team Accqui
       </p>
     </div>
   </div>`;
@@ -257,7 +257,7 @@ const magicLink: EmailTemplate = {
       "The link is good for a single use — if it expires, just request another from /portal.",
       "If you didn't ask for this, you can safely ignore this email.",
       "",
-      "— Accqui",
+      "— Team Accqui",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
@@ -315,7 +315,7 @@ const passwordReset: EmailTemplate = {
       "",
       "The link is good for a single use and expires in an hour. If you didn't ask for this, you can safely ignore this email — your password won't be changed.",
       "",
-      "— Accqui",
+      "— Team Accqui",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
@@ -435,7 +435,7 @@ const candidateFeedback: EmailTemplate = {
       "We'd be happy to keep you in mind for future opportunities where there may be a stronger fit.",
       "",
       "Thank you again,",
-      "The Accqui team",
+      "Team Accqui",
     ].join("\n");
 
     const htmlList = (items: string[]) =>
@@ -477,7 +477,7 @@ const candidateFeedback: EmailTemplate = {
         We'd be happy to keep you in mind for future opportunities where there may be a stronger fit.
       </p>
       <p style="margin:0;font-size:16px;line-height:1.6;color:${RUST};font-weight:600;">
-        &mdash; The Accqui team
+        &mdash; Team Accqui
       </p>
     </div>
   </div>`;
@@ -518,7 +518,7 @@ const otpCode: EmailTemplate = {
       "",
       "If you didn't request this, you can safely ignore this email — nobody can verify the account without it.",
       "",
-      "— Accqui",
+      "— Team Accqui",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
@@ -573,7 +573,7 @@ const adminInvite: EmailTemplate = {
     },
   ],
   render: (vars) => {
-    const inviterName = String(vars.inviterName ?? "the Accqui team");
+    const inviterName = String(vars.inviterName ?? "Team Accqui");
     const acceptUrl = String(vars.acceptUrl ?? "");
     const expiresInDays = String(vars.expiresInDays ?? "7");
     const subject = "You're invited to be an admin at Accqui";
@@ -589,7 +589,7 @@ const adminInvite: EmailTemplate = {
       "",
       `The invite expires in ${expiresInDays} days. If you didn't expect this, you can safely ignore it.`,
       "",
-      "— Accqui",
+      "— Team Accqui",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
@@ -673,7 +673,7 @@ const welcomeTempPassword: EmailTemplate = {
       "",
       "Looking forward to reading your application.",
       "",
-      "— Ola, Accqui",
+      "— Team Accqui",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
@@ -714,7 +714,7 @@ const welcomeTempPassword: EmailTemplate = {
 
       <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_INK};">
         Looking forward to reading your application.<br>
-        <span style="color:${PLAY_MUTED};">— Ola, Accqui</span>
+        <span style="color:${PLAY_MUTED};">— Team Accqui</span>
       </p>
     </div>
   </div>`;
