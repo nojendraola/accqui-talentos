@@ -149,13 +149,17 @@
   letter-spacing: -0.026em;
   color: var(--ink);
 }
-/* Gradient accent on the brand word — small premium signal. */
+/* Solid brand blue on the wordmark accent.
+   Previously used a 135° linear-gradient (--blue → #5a7eff) clipped to
+   text — but the lighter end (#5a7eff) drifts toward cyan on cooler
+   monitors and sub-pixel rendering can read as faintly green. Solid
+   --blue is crisp and matches the brand consistently across screens. */
 .dsgn-play .play-auth__h1-accent {
-  background: linear-gradient(135deg, var(--blue) 0%, #5a7eff 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
+  color: var(--blue);
+  /* Reset any inherited gradient/text-fill so the solid color always wins
+     even if upstream pages set those properties. */
+  background: none;
+  -webkit-text-fill-color: currentColor;
 }
 
 .dsgn-play .play-auth__subtitle {
