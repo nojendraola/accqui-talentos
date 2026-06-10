@@ -9,21 +9,28 @@
      The five-color set stays. Additions: paper-3, ink-2, muted-2,
      blue-ink, lime-ink, success, error, hi-inset.
   ────────────────────────────────────────────────────────────── */
-  --paper:    #f7f6f3;
-  --paper-2:  #efece6;
-  --paper-3:  #e7e3d9;    /* third paper for stratification */
+  /* v3 convergence: flat neutral paper (the flow language) replaces the
+     warm cream. paper-2/-3 follow so stratified sections stay coherent. */
+  --paper:    #f6f6f8;
+  --paper-2:  #ededf1;
+  --paper-3:  #e4e4ea;    /* third paper for stratification */
   --ink:      #111111;
   --ink-2:    #2a2824;    /* warm near-black for nested type */
   --muted:    #6b675f;
   --muted-2:  #918c82;    /* very-quiet meta */
 
   --blue:     #2d5bff;
+  --blue-2:   #4f74ff;    /* lighter companion (gradients, hovers) */
   --blue-ink: #1a3fcc;    /* AA-safe blue for text on paper */
+  --blue-tint:   rgba(45, 91, 255, 0.08);  /* info boxes, soft chips */
+  --blue-tint-2: rgba(45, 91, 255, 0.12);  /* selected fills, focus rings */
   --coral:    #ff4d6d;    /* DECORATIVE ONLY — never for error text */
   --lime:     #c6f24e;
   --lime-ink: #586a18;    /* AA text on lime (4.66:1) */
 
   --success:  #1f7a3a;    /* success indicators */
+  --success-bg:   rgba(31, 122, 58, 0.08);
+  --success-line: rgba(31, 122, 58, 0.3);
   /* Phase 5 audit fix (WCAG 1.4.3): error text in --coral #ff4d6d failed
      AA contrast on paper (2.97:1, needs 4.5:1). --error at #c4153e gives
      5.27:1 on paper and 5.69:1 on white card. Test contract: this token
@@ -39,25 +46,28 @@
   /* ──────────────────────────────────────────────────────────────
      RADIUS — off-pattern stack (Design Directives §3)
   ────────────────────────────────────────────────────────────── */
-  --r-input:  6px;
+  --r-input:  12px;       /* v3: soft modern inputs (was 6px) */
   --r-chip:   8px;
-  --r-btn:    10px;       /* primary button */
-  --r-pill:   999px;      /* secondary/ghost button + status pills only */
+  --r-btn:    10px;       /* legacy square-ish button (being retired for pills) */
+  --r-pill:   999px;      /* primary CTAs + status pills */
   --r-card:   14px;
-  --r-card-lg: 18px;      /* hero/feature cards */
+  --r-card-lg: 22px;      /* hero/feature cards (was 18px) */
 
   /* ──────────────────────────────────────────────────────────────
      SHADOW — flat by default, lift only on hover (Design Directives §3)
   ────────────────────────────────────────────────────────────── */
   --shadow-flat: none;
   --shadow-hover: 0 2px 6px rgba(17, 17, 17, 0.04), 0 8px 20px rgba(17, 17, 17, 0.06);
-  --shadow-focus: 0 0 0 3px rgba(45, 91, 255, 0.18);
+  --shadow-card: 0 1px 2px rgba(17, 17, 17, 0.04), 0 18px 44px rgba(17, 17, 17, 0.07);
+  --shadow-cta:  0 6px 16px rgba(45, 91, 255, 0.25);
+  --shadow-focus: 0 0 0 4px var(--blue-tint-2);
   --shadow-inset-hi: inset 0 1px 0 var(--hi-inset);
 
   /* ──────────────────────────────────────────────────────────────
      TYPOGRAPHY — humanist-sans + monospace split (Design Directives §1)
   ────────────────────────────────────────────────────────────── */
   --font-sans: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: var(--font-outfit), var(--font-inter), system-ui, sans-serif; /* geometric display — headings + CTAs */
   --font-mono: var(--font-mono-jetbrains, ui-monospace), "JetBrains Mono", Menlo, Consolas, monospace;
 
   /* Type scale — display goes to medium (500), body stays 400 */
@@ -141,7 +151,7 @@
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(247, 246, 243, 0.86);
+  background: rgba(246, 246, 248, 0.86);
   backdrop-filter: saturate(180%) blur(12px);
   -webkit-backdrop-filter: saturate(180%) blur(12px);
   border-bottom: 1px solid var(--line);
@@ -204,8 +214,25 @@
   padding: 15px 28px; border-radius: 999px; cursor: pointer; border: 2px solid var(--ink);
   transition: transform 0.2s, background 0.2s, color 0.2s, border-color 0.2s;
 }
-.dsgn-play .play-btn-primary { background: var(--ink); color: var(--paper); }
-.dsgn-play .play-btn-primary:hover { background: var(--blue); border-color: var(--blue); }
+/* v3 convergence: the primary action is the flow's flat blue pill —
+   one recipe across homepage, /join, portal, cookies, auth. */
+.dsgn-play .play-btn-primary {
+  font-family: var(--font-display);
+  background: var(--blue);
+  color: #fff;
+  border-color: var(--blue);
+  box-shadow: var(--shadow-cta);
+}
+.dsgn-play .play-btn-primary:hover {
+  background: var(--blue-ink);
+  border-color: var(--blue-ink);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(45, 91, 255, 0.3);
+}
+/* Arrow affordance inside buttons — referenced by 3 pages but previously
+   never defined; shifts right on hover like the flow CTA. */
+.dsgn-play .play-btn__arrow { display: inline-block; transition: transform var(--dur-mid) var(--ease-out); }
+.dsgn-play .play-btn:hover .play-btn__arrow { transform: translateX(4px); }
 .dsgn-play .play-btn-ghost { background: transparent; color: var(--ink); }
 .dsgn-play .play-btn-ghost:hover { background: var(--ink); color: var(--paper); }
 .dsgn-play .play-btn--sm { padding: 10px 18px; font-size: 13px; }

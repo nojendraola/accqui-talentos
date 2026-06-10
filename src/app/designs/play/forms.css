@@ -51,13 +51,13 @@
 }
 
 /* --- Text input + textarea ------------------------------------------------ */
-/* Flat, 6px radius, hairline border per Design Directives §5.2.
-   font-feature-settings: tabular figures so numeric inputs (year of birth,
-   counts) align without width jitter. */
+/* White, 12px radius (--r-input), hairline border — the v3 recipe shared
+   with the apply flow. font-feature-settings: tabular figures so numeric
+   inputs (year of birth, counts) align without width jitter. */
 .dsgn-play .play-input,
 .dsgn-play .play-textarea {
   width: 100%;
-  padding: 12px 14px;
+  padding: 14px 16px;
   font-family: var(--font-sans);
   font-size: 16px;            /* 16px to avoid iOS zoom-on-focus */
   line-height: 1.4;
