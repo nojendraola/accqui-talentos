@@ -10,28 +10,10 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("Wizard resilience", () => {
-  // NOTE: /join/apply now defaults to the new one-question-per-screen flow.
-  // The legacy 6-step wizard (with the brand-row Sign-in link) is still
-  // reachable at ?legacy=1 until it's fully retired, so these regression
-  // tests target it there.
-  test("brand-row 'Sign in' link returns to /join/apply, not /portal", async ({ page }) => {
-    await page.goto("/join/apply?legacy=1");
-
-    // The wizard's brand-row sits above the StepProgress bar and contains
-    // a small "Sign in" link with className .play-stepshell__brand-signin.
-    const signIn = page.locator(".play-stepshell__brand-signin");
-    await expect(signIn).toBeVisible();
-    await expect(signIn).toHaveAttribute("href", "/auth/signin?next=/join/apply");
-  });
-
-  test("brand-row Sign in is NOT pointing at next=/portal (regression check)", async ({ page }) => {
-    await page.goto("/join/apply?legacy=1");
-    const href = await page
-      .locator(".play-stepshell__brand-signin")
-      .getAttribute("href");
-    expect(href).not.toContain("next=/portal");
-    expect(href).toContain("next=/join/apply");
-  });
+  // NOTE: the legacy 6-step wizard (and its ?legacy=1 escape hatch) was
+  // retired after the one-question-per-screen flow shipped. The brand-row
+  // Sign-in regression tests went with it; the CSS-rule check below still
+  // guards the .play-chip selected-state contract used by RoleSelector.
 
   test('SingleSelectField CSS rule for [aria-checked="true"] exists in the active stylesheet', async ({ page }) => {
     // This is the bulletproof regression for R1/Q1. The Phase 5 ARIA fix

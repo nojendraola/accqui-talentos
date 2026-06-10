@@ -1,12 +1,8 @@
-// Server-rendered entry point for the multi-step application.
-//
-// Two flows during the rebuild:
-//   - default: the new one-question-per-screen ApplicationFlow (FlowEngine)
-//   - ?legacy=1: the old 6-step ApplicationWizard (kept until fully retired)
-//
-// ApplyEntry (client) reads the flag from the URL and renders the right one.
+// Server-rendered entry point for the application — the one-question-per-
+// screen ApplicationFlow. (The legacy 6-step wizard and its ?legacy=1
+// escape hatch were retired once the flow was verified in production.)
 import type { Metadata } from "next";
-import { ApplyEntry } from "@/components/join/ApplyEntry";
+import { ApplicationFlow } from "@/components/join/flow/FlowEngine";
 import { buildMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildMetadata({
@@ -17,5 +13,5 @@ export const metadata: Metadata = buildMetadata({
 });
 
 export default function ApplyPage() {
-  return <ApplyEntry />;
+  return <ApplicationFlow />;
 }
