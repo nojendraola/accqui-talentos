@@ -60,12 +60,23 @@ export default async function AdminDashboardPage() {
 
   const recentRows = recent.data ?? [];
 
-  const cards: { label: string; value: number; hint?: string }[] = [
-    { label: "Total applications", value: stats.total },
-    { label: "New", value: stats.new },
-    { label: "Shortlisted", value: stats.shortlisted },
-    { label: "In interview", value: stats.interview },
-    { label: "Accepted", value: stats.accepted },
+  // Every stat links to the surface where the admin can act on it. "In
+  // interview" groups three statuses the single-status ?status= filter can't
+  // express, so it links to the dedicated Interviews page instead.
+  const cards: {
+    label: string;
+    value: number;
+    href: string;
+    /** Gold accent for the actionable queue (only when non-empty). */
+    accent?: boolean;
+    /** Span both columns on the smallest viewports so 5 cards don't orphan. */
+    wide?: boolean;
+  }[] = [
+    { label: "Total applications", value: stats.total, href: "/admin/applications", wide: true },
+    { label: "New", value: stats.new, href: "/admin/applications?status=new", accent: true },
+    { label: "Shortlisted", value: stats.shortlisted, href: "/admin/applications?status=shortlisted" },
+    { label: "In interview", value: stats.interview, href: "/admin/interviews" },
+    { label: "Accepted", value: stats.accepted, href: "/admin/applications?status=accepted" },
   ];
 
   return (
@@ -79,12 +90,21 @@ export default async function AdminDashboardPage() {
         </p>
       </header>
 
-      {/* Stat cards */}
-      <section className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+      {/* Stat cards — each links to the filtered list it summarises. */}
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {cards.map((card) => (
-          <div
+          <Link
             key={card.label}
-            className="rounded-[var(--radius-card)] border border-[var(--border)] bg-white p-5 shadow-[0_1px_2px_rgba(12,35,72,0.04)]"
+            href={card.href}
+            className={[
+              "rounded-[var(--radius-card)] border border-[var(--border)] bg-white p-5 shadow-[0_1px_2px_rgba(12,35,72,0.04)] transition-colors hover:border-[var(--brand-gold)]/40",
+              card.wide ? "col-span-2 sm:col-span-1" : "",
+              card.accent && card.value > 0
+                ? "border-l-2 border-l-[var(--brand-gold)]"
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
           >
             <p className="text-xs font-medium uppercase tracking-[0.1em] text-[var(--brand-gray-admin)]">
               {card.label}
@@ -92,7 +112,7 @@ export default async function AdminDashboardPage() {
             <p className="mt-2 text-3xl font-semibold tabular-nums text-[var(--brand-navy)]">
               {card.value}
             </p>
-          </div>
+          </Link>
         ))}
       </section>
 

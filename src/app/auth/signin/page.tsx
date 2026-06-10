@@ -1,4 +1,4 @@
-// Sign-in page. Email + password OR magic link (toggle inside the form).
+// Sign-in page. Email + password OR Google OAuth (magic link was removed).
 //
 // If already signed in, redirect to ?next= or /portal immediately — no point
 // showing them a sign-in form they can't act on without signing out first.

@@ -167,18 +167,11 @@ export default async function CommunityPage() {
             </p>
           </div>
 
-          {/* Filter chips — Phase 5 audit fix (WCAG 4.1.2): previously these
-              were interactive buttons with aria-pressed values but no onClick
-              handlers, so they exposed interactive semantics that did
-              nothing. Re-rendered as a non-interactive presentational header
-              ("All posts") until real filtering logic is implemented. When
-              filtering ships, swap the markup back to buttons + reactive
-              aria-pressed via a client component. */}
-          <div className="play-thread__filters" role="presentation">
-            <span className="play-thread__filter play-thread__filter--active">
-              All posts
-            </span>
-          </div>
+          {/* Filter chips removed (public-pages audit): a single inert
+              "All posts" chip styled as an active filter read as a broken
+              control. The Announcements/Discussions/Events h2s already
+              structure the page; the .play-thread__filter CSS stays for the
+              future interactive (client-component) version. */}
 
           {/* ── Announcements ───────────────────────────────────────────
               Group 8 fix (audit A9 + A11): named landmark via aria-label;

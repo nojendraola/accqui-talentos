@@ -163,7 +163,7 @@ export function EmailTemplateEditor({
       style={{
         background: "white",
         border: "1px solid var(--border)",
-        borderRadius: 16,
+        borderRadius: "var(--radius-card)",
         padding: 24,
         marginTop: 24,
       }}
@@ -215,6 +215,7 @@ export function EmailTemplateEditor({
             color: disabled ? "var(--brand-navy)" : "#b00020",
             borderColor: disabled ? "var(--brand-gold)" : "#b00020",
             fontWeight: 700,
+            ...(disableStatus.kind === "saving" ? btnDisabled : {}),
           }}
         >
           {disableStatus.kind === "saving"
@@ -334,6 +335,7 @@ export function EmailTemplateEditor({
               background: "var(--brand-navy)",
               color: "white",
               borderColor: "var(--brand-navy)",
+              ...(saveStatus.kind === "saving" ? btnDisabled : {}),
             }}
           >
             {saveStatus.kind === "saving" ? "Saving…" : "Save changes"}
@@ -342,7 +344,10 @@ export function EmailTemplateEditor({
             type="button"
             onClick={onPreview}
             disabled={saveStatus.kind === "saving"}
-            style={btn}
+            style={{
+              ...btn,
+              ...(saveStatus.kind === "saving" ? btnDisabled : {}),
+            }}
           >
             Preview draft
           </button>
@@ -351,7 +356,12 @@ export function EmailTemplateEditor({
               type="button"
               onClick={onReset}
               disabled={saveStatus.kind === "saving"}
-              style={{ ...btn, color: "#b00020", borderColor: "#b00020" }}
+              style={{
+                ...btn,
+                color: "#b00020",
+                borderColor: "#b00020",
+                ...(saveStatus.kind === "saving" ? btnDisabled : {}),
+              }}
             >
               Reset to code default
             </button>
@@ -478,6 +488,7 @@ export function EmailTemplateEditor({
               color: "var(--brand-navy)",
               borderColor: "var(--brand-gold)",
               fontWeight: 700,
+              ...(testStatus.kind === "saving" || disabled ? btnDisabled : {}),
             }}
           >
             {testStatus.kind === "saving" ? "Sending…" : "Send test"}
@@ -621,6 +632,13 @@ const btn: React.CSSProperties = {
   background: "white",
   color: "var(--brand-ink-admin)",
   cursor: "pointer",
+};
+
+// Spread into any button's style while it is disabled — makes the disabled
+// state visible (dimmed) and stops the pointer cursor inviting rage-clicks.
+const btnDisabled: React.CSSProperties = {
+  opacity: 0.55,
+  cursor: "not-allowed",
 };
 
 const inputStyle: React.CSSProperties = {

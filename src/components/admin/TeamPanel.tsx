@@ -8,7 +8,7 @@
 // Server fetches the data; this client component handles the actions +
 // optimistic state for the form.
 
-import { useState, useTransition } from "react";
+import { Fragment, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   createAdminInviteAction,
@@ -57,17 +57,21 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
 
   // Per-row action status — flash banner per pending invite shows after
   // a resend/revoke completes. Keyed by invite id so multiple in-flight
-  // actions can each report independently.
+  // actions can each report independently. "busy" renders neutral (no green
+  // success treatment until the server action actually confirms).
   const [rowStatus, setRowStatus] = useState<
-    Record<string, { kind: "ok" | "error"; message: string } | undefined>
+    Record<string, { kind: "ok" | "error" | "busy"; message: string } | undefined>
   >({});
-  function setStatus(id: string, status: { kind: "ok" | "error"; message: string } | undefined) {
+  function setStatus(
+    id: string,
+    status: { kind: "ok" | "error" | "busy"; message: string } | undefined,
+  ) {
     setRowStatus((prev) => ({ ...prev, [id]: status }));
   }
 
   function onRevoke(id: string, email: string) {
     if (!window.confirm(`Revoke the invite for ${email}? The link will no longer work.`)) return;
-    setStatus(id, { kind: "ok", message: "Revoking…" });
+    setStatus(id, { kind: "busy", message: "Revoking…" });
     startTransition(async () => {
       const r = await revokeAdminInviteAction(id);
       if (r.ok) {
@@ -84,7 +88,7 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
 
   function onResend(id: string, email: string) {
     if (!window.confirm(`Resend the invite to ${email}? A new email + new token will be sent; the old link stops working.`)) return;
-    setStatus(id, { kind: "ok", message: "Sending…" });
+    setStatus(id, { kind: "busy", message: "Sending…" });
     startTransition(async () => {
       const r = await resendAdminInviteAction(id);
       if (r.ok) {
@@ -126,7 +130,7 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
             padding: 22,
             background: "white",
             border: "1px solid var(--border)",
-            borderRadius: 16,
+            borderRadius: "var(--radius-card)",
           }}
         >
           <h2
@@ -184,6 +188,7 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
                 border: "1px solid var(--brand-navy)",
                 borderRadius: "var(--radius-md)",
                 cursor: "pointer",
+                ...(inviteStatus.kind === "busy" ? btnDisabled : {}),
               }}
             >
               {inviteStatus.kind === "busy" ? "Sending…" : "Send invite"}
@@ -208,7 +213,7 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
           padding: 0,
           background: "white",
           border: "1px solid var(--border)",
-          borderRadius: 16,
+          borderRadius: "var(--radius-card)",
           overflow: "hidden",
         }}
       >
@@ -232,12 +237,13 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
         {team.length === 0 ? (
           <p style={emptyText}>No admins yet.</p>
         ) : (
+          <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr style={tableHeadRow}>
-                <th style={thStyle}>Email</th>
-                <th style={thStyle}>Name</th>
-                <th style={thStyle}>Role</th>
+                <th scope="col" style={thStyle}>Email</th>
+                <th scope="col" style={thStyle}>Name</th>
+                <th scope="col" style={thStyle}>Role</th>
               </tr>
             </thead>
             <tbody>
@@ -255,6 +261,7 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
 
@@ -264,7 +271,7 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
           padding: 0,
           background: "white",
           border: "1px solid var(--border)",
-          borderRadius: 16,
+          borderRadius: "var(--radius-card)",
           overflow: "hidden",
         }}
       >
@@ -288,53 +295,61 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
         {pendingInvites.length === 0 ? (
           <p style={emptyText}>No invites in flight.</p>
         ) : (
+          <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr style={tableHeadRow}>
-                <th style={thStyle}>Email</th>
-                <th style={thStyle}>Status</th>
-                <th style={thStyle}>Invited by</th>
-                <th style={thStyle}>Expires</th>
-                {isSuperAdmin && <th style={thStyle}>Actions</th>}
+                <th scope="col" style={thStyle}>Email</th>
+                <th scope="col" style={thStyle}>Status</th>
+                <th scope="col" style={thStyle}>Invited by</th>
+                <th scope="col" style={thStyle}>Expires</th>
+                {isSuperAdmin && <th scope="col" style={thStyle}>Actions</th>}
               </tr>
             </thead>
             <tbody>
-              {pendingInvites.map((i) => (
-                <>
-                <tr
-                  key={i.id}
-                  style={{ borderTop: "1px solid var(--border)" }}
-                >
+              {pendingInvites.map((i) => {
+                const rowBusy = rowStatus[i.id]?.kind === "busy";
+                return (
+                <Fragment key={i.id}>
+                <tr style={{ borderTop: "1px solid var(--border)" }}>
                   <td style={tdMono}>{i.email}</td>
                   <td style={tdStyle}>
                     <StatusPill kind="pending" />
                   </td>
                   <td style={tdStyle}>{i.invited_by_email ?? "—"}</td>
                   <td style={tdStyle}>
-                    {new Date(i.expires_at).toLocaleDateString("en-GB")}
+                    {dateFmt.format(new Date(i.expires_at))}
                   </td>
                   {isSuperAdmin && (
                     <td style={tdStyle}>
                       <button
                         type="button"
                         onClick={() => onResend(i.id, i.email)}
-                        style={smallBtn}
+                        disabled={rowBusy}
+                        style={{ ...smallBtn, ...(rowBusy ? btnDisabled : {}) }}
                       >
                         Resend
                       </button>{" "}
                       <button
                         type="button"
                         onClick={() => onRevoke(i.id, i.email)}
-                        style={{ ...smallBtn, color: "#b00020", borderColor: "#b00020" }}
+                        disabled={rowBusy}
+                        style={{
+                          ...smallBtn,
+                          color: "#b00020",
+                          borderColor: "#b00020",
+                          ...(rowBusy ? btnDisabled : {}),
+                        }}
                       >
                         Revoke
                       </button>
                     </td>
                   )}
                 </tr>
-                {/* Per-row flash feedback after a resend/revoke action. */}
+                {/* Per-row flash feedback during + after a resend/revoke
+                    action. busy = neutral; only confirmed success is green. */}
                 {rowStatus[i.id] && (
-                  <tr key={`${i.id}-status`}>
+                  <tr>
                     <td
                       colSpan={isSuperAdmin ? 5 : 4}
                       style={{
@@ -342,9 +357,15 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
                         background:
                           rowStatus[i.id]?.kind === "ok"
                             ? "rgba(40, 167, 69, 0.06)"
-                            : "rgba(176, 0, 32, 0.06)",
+                            : rowStatus[i.id]?.kind === "busy"
+                              ? "rgba(12, 35, 72, 0.04)"
+                              : "rgba(176, 0, 32, 0.06)",
                         color:
-                          rowStatus[i.id]?.kind === "ok" ? "#1d6e2c" : "#b00020",
+                          rowStatus[i.id]?.kind === "ok"
+                            ? "#1d6e2c"
+                            : rowStatus[i.id]?.kind === "busy"
+                              ? "var(--brand-gray-admin)"
+                              : "#b00020",
                         fontSize: 13,
                         fontWeight: 600,
                         borderTop: "1px solid var(--border)",
@@ -355,10 +376,12 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
                     </td>
                   </tr>
                 )}
-                </>
-              ))}
+                </Fragment>
+                );
+              })}
             </tbody>
           </table>
+          </div>
         )}
       </section>
 
@@ -369,7 +392,7 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
             padding: 0,
             background: "white",
             border: "1px solid var(--border)",
-            borderRadius: 16,
+            borderRadius: "var(--radius-card)",
             overflow: "hidden",
           }}
         >
@@ -399,12 +422,13 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
               Accepted, revoked, or expired invites.
             </p>
           </header>
+          <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
             <thead>
               <tr style={tableHeadRow}>
-                <th style={thStyle}>Email</th>
-                <th style={thStyle}>Status</th>
-                <th style={thStyle}>When</th>
+                <th scope="col" style={thStyle}>Email</th>
+                <th scope="col" style={thStyle}>Status</th>
+                <th scope="col" style={thStyle}>When</th>
               </tr>
             </thead>
             <tbody>
@@ -428,13 +452,14 @@ export function TeamPanel({ team, invites, isSuperAdmin }: Props) {
                       <StatusPill kind={kind} />
                     </td>
                     <td style={tdStyle}>
-                      {new Date(when).toLocaleString("en-GB")}
+                      {dateTimeFmt.format(new Date(when))}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+          </div>
         </section>
       )}
     </div>
@@ -510,6 +535,22 @@ function RolePill({ role }: { role: string }) {
   );
 }
 
+// Dashboard-matching date formats: "4 Jun 2026" for dates, "4 Jun 2026, 14:32"
+// (no seconds) for history timestamps — consistent + faster to scan than the
+// previous numeric dd/mm/yyyy.
+const dateFmt = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+const dateTimeFmt = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 const thStyle: React.CSSProperties = {
   textAlign: "left",
   padding: "10px 16px",
@@ -518,11 +559,13 @@ const thStyle: React.CSSProperties = {
   letterSpacing: "0.08em",
   textTransform: "uppercase",
   color: "var(--brand-gray-admin)",
+  whiteSpace: "nowrap",
 };
 const tdStyle: React.CSSProperties = {
   padding: "12px 16px",
   fontSize: 14,
   color: "var(--brand-ink-admin)",
+  whiteSpace: "nowrap",
 };
 const tdMono: React.CSSProperties = {
   ...tdStyle,
@@ -541,6 +584,11 @@ const smallBtn: React.CSSProperties = {
   borderRadius: "var(--radius-sm, 6px)",
   cursor: "pointer",
   color: "var(--brand-ink-admin)",
+};
+// Spread into any button's style while it is disabled.
+const btnDisabled: React.CSSProperties = {
+  opacity: 0.55,
+  cursor: "not-allowed",
 };
 const emptyText: React.CSSProperties = {
   margin: 0,

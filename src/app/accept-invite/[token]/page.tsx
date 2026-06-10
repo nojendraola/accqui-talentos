@@ -132,8 +132,10 @@ export default async function AcceptInvitePage({
 
   // Path 3 — signed out.
   if (!user) {
-    // Pre-fill the email on signup/signin so the invitee doesn't have to retype.
+    // Pre-fill the email on signup/signin so the invitee doesn't have to
+    // retype (SignInForm/SignUpForm read ?email= via useSearchParams).
     const next = `/accept-invite/${encodeURIComponent(token)}`;
+    const authQuery = `?next=${encodeURIComponent(next)}&email=${encodeURIComponent(invite.email)}`;
     return (
       <AuthShell
         title={<>You&apos;ve been invited to be an admin.</>}
@@ -146,7 +148,7 @@ export default async function AcceptInvitePage({
       >
         <div style={{ display: "grid", gap: 10 }}>
           <Link
-            href={`/auth/signin?next=${encodeURIComponent(next)}`}
+            href={`/auth/signin${authQuery}`}
             className="play-auth__submit"
             style={{
               display: "inline-flex",
@@ -159,7 +161,7 @@ export default async function AcceptInvitePage({
             Sign in to accept
           </Link>
           <Link
-            href={`/auth/signup?next=${encodeURIComponent(next)}`}
+            href={`/auth/signup${authQuery}`}
             className="play-auth__textlink"
             style={{ textAlign: "center" }}
           >

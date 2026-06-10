@@ -125,7 +125,11 @@ export function AccountSettingsForm({ initialName }: Props) {
             aria-live="polite"
             style={{
               marginTop: 12,
-              color: "var(--blue)",
+              padding: "10px 14px",
+              background: "var(--success-bg)",
+              border: "1px solid var(--success-line)",
+              borderRadius: "var(--r-input)",
+              color: "var(--success)",
               fontWeight: 600,
               fontSize: 14,
             }}
@@ -206,7 +210,11 @@ export function AccountSettingsForm({ initialName }: Props) {
             aria-live="polite"
             style={{
               marginTop: 12,
-              color: "var(--blue)",
+              padding: "10px 14px",
+              background: "var(--success-bg)",
+              border: "1px solid var(--success-line)",
+              borderRadius: "var(--r-input)",
+              color: "var(--success)",
               fontWeight: 600,
               fontSize: 14,
             }}

@@ -1,6 +1,7 @@
-// Individual email template preview — admin sees the rendered subject, HTML
-// body (in an iframe), and plain-text version of any template using sample
-// variables. Read-only for now.
+// Individual email template preview + editor — admin sees the rendered
+// subject, HTML body (in an iframe), and plain-text version of any template
+// using sample variables, then can override the subject/body, pause sends,
+// or send a test via the EmailTemplateEditor below.
 
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -55,7 +56,7 @@ export default async function TemplatePreviewPage({
   const isDisabled = override?.disabled ?? false;
 
   return (
-    <div style={{ padding: "32px 0", maxWidth: 1080 }}>
+    <div>
       <Link
         href="/admin/email-templates"
         style={{
@@ -77,14 +78,7 @@ export default async function TemplatePreviewPage({
             flexWrap: "wrap",
           }}
         >
-          <h1
-            style={{
-              margin: 0,
-              fontSize: 28,
-              fontWeight: 800,
-              letterSpacing: "-0.02em",
-            }}
-          >
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--brand-navy)]" style={{ margin: 0 }}>
             {template.name}
           </h1>
           <span
@@ -116,13 +110,7 @@ export default async function TemplatePreviewPage({
             key: {template.key}
           </code>
         </div>
-        <p
-          style={{
-            margin: "8px 0 0",
-            color: "var(--brand-gray-admin)",
-            fontSize: 15,
-          }}
-        >
+        <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
           {template.description}
         </p>
         <p

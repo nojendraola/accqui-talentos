@@ -52,6 +52,7 @@ export function ForgotPasswordForm() {
   }
 
   const sending = status.kind === "sending";
+  const hasError = status.kind === "error";
 
   return (
     <form onSubmit={onSubmit} noValidate>
@@ -63,14 +64,20 @@ export function ForgotPasswordForm() {
         type="email"
         name="email"
         required
-        autoFocus
         autoComplete="email"
         placeholder="you@example.com"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        aria-invalid={status.kind === "error"}
+        aria-invalid={hasError ? true : undefined}
+        aria-describedby={hasError ? "auth-error" : undefined}
         className="play-input"
       />
+
+      {status.kind === "error" && (
+        <p role="alert" id="auth-error" className="play-auth__error">
+          {status.message}
+        </p>
+      )}
 
       <button
         type="submit"
@@ -79,12 +86,6 @@ export function ForgotPasswordForm() {
       >
         {sending ? "Sending link…" : "Send me a reset link"}
       </button>
-
-      {status.kind === "error" && (
-        <p role="alert" className="play-auth__error">
-          {status.message}
-        </p>
-      )}
     </form>
   );
 }

@@ -48,6 +48,7 @@ export function ResetPasswordForm() {
   }
 
   const sending = status.kind === "sending";
+  const hasError = status.kind === "error";
 
   return (
     <form onSubmit={onSubmit} noValidate>
@@ -65,7 +66,8 @@ export function ResetPasswordForm() {
         placeholder="Pick something only you know"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
-        aria-invalid={status.kind === "error"}
+        aria-invalid={hasError ? true : undefined}
+        aria-describedby={hasError ? "auth-error" : undefined}
         className="play-input"
       />
 
@@ -83,10 +85,17 @@ export function ResetPasswordForm() {
           placeholder="Type it again"
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
-          aria-invalid={status.kind === "error"}
+          aria-invalid={hasError ? true : undefined}
+          aria-describedby={hasError ? "auth-error" : undefined}
           className="play-input"
         />
       </div>
+
+      {status.kind === "error" && (
+        <p role="alert" id="auth-error" className="play-auth__error">
+          {status.message}
+        </p>
+      )}
 
       <button
         type="submit"
@@ -95,12 +104,6 @@ export function ResetPasswordForm() {
       >
         {sending ? "Updating…" : "Set new password"}
       </button>
-
-      {status.kind === "error" && (
-        <p role="alert" className="play-auth__error">
-          {status.message}
-        </p>
-      )}
     </form>
   );
 }

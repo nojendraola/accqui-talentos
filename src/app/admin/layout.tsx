@@ -46,9 +46,9 @@ export default async function AdminLayout({
       className="min-h-screen flex bg-[var(--brand-cream-admin)] text-[var(--brand-ink-admin)] relative"
     >
       {/* Group 8 fix (audit A8): skip-nav for keyboard users — bypasses
-          the 11-item sidebar nav (or the mobile hamburger sheet) and
-          lands at the main content. .admin-skip styles live in
-          globals.css under [data-brand="admin"]. */}
+          the sidebar nav (or the mobile hamburger sheet) and lands at the
+          main content. .admin-skip styles live in globals.css under
+          [data-brand="admin"]. */}
       <a href="#main-content" className="admin-skip">
         Skip to main content
       </a>
@@ -101,9 +101,10 @@ export default async function AdminLayout({
 
       {/* Mobile top bar — visible only below md breakpoint.
           Brand on the left links back to admin home; hamburger on the right
-          opens a sheet exposing ALL 11 admin destinations (vs the previous
-          flat 3-link row that only showed Home/Apps/Interviews). */}
-      <div className="fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-3 border-b border-[var(--brand-navy)]/10 bg-[var(--brand-navy)] px-4 py-3 md:hidden">
+          opens a sheet exposing every admin destination (the shared list in
+          src/lib/admin/nav.ts). h-14 here pairs with the content area's
+          pt-14 below — change one, change both. */}
+      <div className="fixed inset-x-0 top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-[var(--brand-navy)]/10 bg-[var(--brand-navy)] px-4 md:hidden">
         <Link
           href="/admin"
           aria-label="Admin dashboard"
@@ -123,8 +124,8 @@ export default async function AdminLayout({
         <AdminMobileNav />
       </div>
 
-      {/* Content area */}
-      <div className="flex-1 pt-[52px] md:pl-64 md:pt-0">
+      {/* Content area — pt-14 clears the fixed h-14 mobile topbar above. */}
+      <div className="flex-1 pt-14 md:pl-64 md:pt-0">
         <header className="flex items-center justify-end gap-3 px-5 pt-6 md:px-10">
           <NotificationBell tone="admin" />
         </header>

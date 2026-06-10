@@ -111,55 +111,13 @@ export default async function BetaPage() {
 
   const joinedOn = formatDate(tester?.joined_at ?? null);
 
-  // Mono numeric figure style — tabular figures, JetBrains Mono, weight 500.
-  // Per directive §6.13: numeric badges 01/02/03 in mono with tabular figures.
-  const monoNumStyle: React.CSSProperties = {
-    fontFamily: "var(--font-mono)",
-    fontFeatureSettings: "var(--num-tabular)",
-    fontWeight: 500,
-  };
-
-  // Page-level kicker — mono uppercase 11px + 6px blue dot.
-  // Per directive §6.13: drop translucent blue background pill in favour of
-  // just text + dot, --blue-ink colour.
-  const kickerStyle: React.CSSProperties = {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "8px",
-    fontFamily: "var(--font-mono)",
-    fontSize: "var(--fs-mono-xs)",
-    fontWeight: 500,
-    letterSpacing: "var(--track-mono)",
-    textTransform: "uppercase",
-    color: "var(--blue-ink)",
-    background: "transparent",
-    padding: 0,
-    border: 0,
-    borderRadius: 0,
-  };
-
-  // h1 — capped at --fs-h1 (88px) not --fs-h1-hero. Weight 500 per directive.
-  const h1Style: React.CSSProperties = {
-    fontFamily: "var(--font-sans)",
-    fontSize: "var(--fs-h1)",
-    fontWeight: "var(--fw-medium)" as unknown as number,
-    letterSpacing: "var(--track-display)",
-    lineHeight: "var(--lh-display)",
-  };
-
-  // Hairline 14px-radius card override — flat by default.
-  const hairlineCardStyle: React.CSSProperties = {
-    border: "1px solid var(--line)",
-    borderRadius: "var(--r-card)",
-    boxShadow: "var(--shadow-flat)",
-  };
-
-  // Path card override — hairline 14px radius card, flat default. Numeric
-  // badge moves to mono; no blue/coral/lime colour rotation.
-  const pathCardStyle: React.CSSProperties = {
-    ...hairlineCardStyle,
-    background: "var(--card)",
-  };
+  // Styling note: the directive variants that used to live here as ~15
+  // inline style objects (kickerStyle, h1Style, hairlineCardStyle,
+  // pathCardStyle, monoNumStyle, …) are now real classes in join.css —
+  // .play-join__kicker (mono + dot is the base now), .play-join__h1,
+  // .play-card--hairline, .play-join__path--hairline / --current,
+  // .play-join__path-num--mono, .play-join__stat-*, .play-badge--mono —
+  // so /join and /beta share one vocabulary.
 
   return (
     <div className="dsgn-play">
@@ -176,44 +134,24 @@ export default async function BetaPage() {
       <main id="main" className="play-join">
         <div className="play-join__hero">
 
-          {/* Back to the landing */}
-          <Link
-            href="/"
-            className="play-btn play-btn-ghost play-btn--sm"
-            style={{ marginBottom: "var(--space-5)", display: "inline-flex" }}
-          >
-            ← Back to Accqui
-          </Link>
-
           {/* ── Header ──────────────────────────────────────────────────── */}
-          {/* Mono kicker with 6px blue dot — replaces translucent pill. */}
-          <div className="play-join__kicker" style={kickerStyle}>
-            <span
-              aria-hidden="true"
-              style={{
-                width: "6px",
-                height: "6px",
-                borderRadius: "999px",
-                background: "var(--blue)",
-                display: "inline-block",
-              }}
-            />
-            The beta programme
-          </div>
-          <h1 className="play-join__h1" style={h1Style}>
+          {/* Mono kicker — the 6px blue dot comes from the class ::before. */}
+          <div className="play-join__kicker">The beta programme</div>
+          <h1 className="play-join__h1">
             Test it before{" "}
             <span className="play-join__h1-accent">anyone else.</span>
           </h1>
           {/* Per directive §6.13: collapse the two paragraphs; if two are
-              kept, tighten the gap to --space-3. Kept as two for clarity
-              (the second paragraph names the climb mechanic that the
-              tier card grid below visualises), tightened gap to --space-3. */}
+              kept, tighten the gap to --space-3 (handled by the
+              standfirst + standfirst sibling rule in join.css). Kept as two
+              for clarity — the second paragraph names the climb mechanic
+              that the tier card grid below visualises. */}
           <p className="play-join__standfirst">
             Accqui is being built carefully, in the open, with the people it&apos;s for.
             Beta testers get every tool the moment it&apos;s ready — rough edges and
             all — and a direct line to the team building it.
           </p>
-          <p className="play-join__standfirst" style={{ marginTop: "var(--space-3)" }}>
+          <p className="play-join__standfirst">
             You&apos;ll report the bugs you trip over, tell us what feels off, and vote
             on what we build next. The more you put in, the further you climb — from
             Bronze all the way to Founding Tester.
@@ -241,26 +179,11 @@ export default async function BetaPage() {
               return (
                 <div
                   key={title}
-                  className="play-join__path"
-                  style={pathCardStyle}
+                  className="play-join__path play-join__path--hairline"
                 >
                   {/* Mono "01" / "02" / "03" badge with tabular figures —
                       no colour rotation. The mono itself is enough signal. */}
-                  <div
-                    className="play-join__path-num"
-                    style={{
-                      ...monoNumStyle,
-                      background: "transparent",
-                      color: "var(--muted)",
-                      fontSize: "var(--fs-mono-sm)",
-                      letterSpacing: "var(--track-mono)",
-                      textTransform: "uppercase",
-                      width: "auto",
-                      height: "auto",
-                      padding: 0,
-                      marginBottom: "var(--space-3)",
-                    }}
-                  >
+                  <div className="play-join__path-num play-join__path-num--mono">
                     {num}
                   </div>
                   <h3 className="play-join__path-title">{title}</h3>
@@ -275,26 +198,22 @@ export default async function BetaPage() {
         <div className="play-join__paths">
           {tester ? (
             <section
-              className="play-card"
+              className="play-card play-card--hairline"
               aria-label="Your tester status"
-              style={hairlineCardStyle}
             >
               <div className="play-eyebrow">Your tester status</div>
-              <p className="play-join__path-title" style={{ marginBottom: "var(--space-2)" }}>
+              <p className="play-join__path-title play-join__path-title--lead">
                 {LEVEL_COPY[tester.level]}
               </p>
-              <p className="play-join__path-body" style={{ marginBottom: "var(--space-5)" }}>
+              <p className="play-join__path-body play-join__path-body--lead">
                 Thank you for testing — genuinely. People like you are how this gets
                 good before it gets big.
               </p>
 
-              {/* Contribution counts. Phase 3 audit fix: was using
-                  .play-portal__card inside a .play-join context (cross-system
-                  leak). Replaced with the context-neutral .play-card wrapper
-                  while keeping the typed __card-label/__card-value classes
-                  for the stat presentation. Numeric values rendered in mono
-                  with tabular figures (directive §1.4). */}
-              <div className="play-join__paths-grid" style={{ marginBottom: "var(--space-4)" }}>
+              {/* Contribution counts — typed .play-join__stat-* classes
+                  (mono labels, tabular-figure values) instead of the old
+                  .play-portal__card-* cross-system leak + inline styles. */}
+              <div className="play-join__paths-grid play-join__paths-grid--stats">
                 {(
                   [
                     ["Bugs found", tester.bugs_found],
@@ -304,37 +223,16 @@ export default async function BetaPage() {
                 ).map(([label, count]) => (
                   <div
                     key={label}
-                    className="play-card"
-                    style={{ ...hairlineCardStyle, padding: "var(--space-4)" }}
+                    className="play-card play-card--hairline play-join__stat"
                   >
-                    <div
-                      className="play-portal__card-label"
-                      style={{
-                        fontFamily: "var(--font-mono)",
-                        fontSize: "var(--fs-mono-xs)",
-                        fontWeight: 500,
-                        letterSpacing: "var(--track-mono)",
-                        textTransform: "uppercase",
-                        color: "var(--muted)",
-                      }}
-                    >
-                      {label}
-                    </div>
-                    <div className="play-portal__card-value" style={monoNumStyle}>
-                      {count}
-                    </div>
+                    <div className="play-join__stat-label">{label}</div>
+                    <div className="play-join__stat-value">{count}</div>
                   </div>
                 ))}
               </div>
 
               {joinedOn && (
-                <p
-                  style={{
-                    fontSize: "var(--fs-body-sm)",
-                    color: "var(--muted)",
-                    marginBottom: "var(--space-4)",
-                  }}
-                >
+                <p className="play-join__note">
                   On the programme since {joinedOn}.
                 </p>
               )}
@@ -347,12 +245,12 @@ export default async function BetaPage() {
               </Link>
             </section>
           ) : (
-            <section className="play-card" style={hairlineCardStyle}>
+            <section className="play-card play-card--hairline">
               <div className="play-eyebrow">Join the programme</div>
-              <h2 className="play-join__path-title" style={{ marginBottom: "var(--space-3)" }}>
+              <h2 className="play-join__path-title play-join__path-title--lead">
                 Put your name down.
               </h2>
-              <p className="play-join__path-body" style={{ marginBottom: "var(--space-5)" }}>
+              <p className="play-join__path-body play-join__path-body--lead">
                 Opt in below and you&apos;ll start as a Bronze tester. We&apos;ll be in
                 touch the moment there&apos;s something to try.
               </p>
@@ -364,10 +262,7 @@ export default async function BetaPage() {
         {/* ── Tester levels explainer ─────────────────────────────────── */}
         <div className="play-join__paths">
           <div className="play-eyebrow">The tester levels</div>
-          <p
-            className="play-join__path-body"
-            style={{ marginBottom: "var(--space-5)", maxWidth: "56ch" }}
-          >
+          <p className="play-join__path-body play-join__path-body--intro">
             Levels aren&apos;t bought or applied for — they&apos;re earned, by turning
             up and helping. Here&apos;s the climb.
           </p>
@@ -377,55 +272,19 @@ export default async function BetaPage() {
               return (
                 <div
                   key={tier.level}
-                  className="play-join__path"
-                  style={
-                    isCurrent
-                      ? {
-                          ...pathCardStyle,
-                          background: "var(--ink)",
-                          borderColor: "var(--ink)",
-                        }
-                      : pathCardStyle
-                  }
+                  className={`play-join__path play-join__path--hairline${
+                    isCurrent ? " play-join__path--current" : ""
+                  }`}
                 >
-                  <div
-                    className="flex items-baseline"
-                    style={{
-                      display: "flex",
-                      alignItems: "baseline",
-                      justifyContent: "space-between",
-                      gap: "var(--space-3)",
-                    }}
-                  >
-                    <h3
-                      className="play-join__path-title"
-                      style={isCurrent ? { color: "var(--paper)" } : undefined}
-                    >
-                      {tier.name}
-                    </h3>
+                  <div className="play-join__path-head">
+                    <h3 className="play-join__path-title">{tier.name}</h3>
                     {isCurrent && (
-                      <span
-                        className="play-badge play-badge--lime"
-                        style={{
-                          fontFamily: "var(--font-mono)",
-                          fontSize: "10px",
-                          fontWeight: 500,
-                          letterSpacing: "var(--track-mono)",
-                          textTransform: "uppercase",
-                          padding: "4px 10px",
-                          borderRadius: "var(--r-pill)",
-                        }}
-                      >
+                      <span className="play-badge play-badge--lime play-badge--mono">
                         You
                       </span>
                     )}
                   </div>
-                  <p
-                    className="play-join__path-body"
-                    style={isCurrent ? { color: "rgba(247, 246, 243, 0.78)" } : undefined}
-                  >
-                    {tier.blurb}
-                  </p>
+                  <p className="play-join__path-body">{tier.blurb}</p>
                 </div>
               );
             })}
@@ -435,19 +294,17 @@ export default async function BetaPage() {
         {/* ── Bug reporting ───────────────────────────────────────────── */}
         <div className="play-join__paths">
           <section
-            className="play-card"
+            className="play-card play-card--hairline"
             aria-labelledby="bug-report-heading"
-            style={hairlineCardStyle}
           >
             <div className="play-eyebrow">Report a bug</div>
             <h2
               id="bug-report-heading"
-              className="play-join__path-title"
-              style={{ marginBottom: "var(--space-3)" }}
+              className="play-join__path-title play-join__path-title--lead"
             >
               Found something broken?
             </h2>
-            <p className="play-join__path-body" style={{ marginBottom: "var(--space-5)" }}>
+            <p className="play-join__path-body play-join__path-body--lead">
               Tell us exactly what went wrong. A clear report gets a fast fix — and
               every bug you find earns you credit towards your tester level.
             </p>
@@ -456,26 +313,9 @@ export default async function BetaPage() {
         </div>
 
         <div className="play-join__paths">
-          <p
-            style={{
-              fontSize: "var(--fs-body-sm)",
-              lineHeight: "var(--lh-body)",
-              color: "var(--muted)",
-            }}
-          >
+          <p className="play-join__footnote">
             Questions about the programme? Write to us at{" "}
-            <a
-              href="mailto:hello@accqui.com"
-              style={{
-                color: "var(--blue-ink)",
-                textDecoration: "underline",
-                textUnderlineOffset: "4px",
-                fontWeight: 500,
-              }}
-            >
-              hello@accqui.com
-            </a>
-            .
+            <a href="mailto:hello@accqui.com">hello@accqui.com</a>.
           </p>
         </div>
 

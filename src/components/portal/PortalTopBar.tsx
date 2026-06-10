@@ -42,39 +42,33 @@ export function PortalTopBar({
   const isAdmin = userRole === "admin" || userRole === "super_admin";
   return (
     <div className="play-portal__topbar">
-      <Link
-        href="/"
-        aria-label="Accqui — home"
-        className="play-portal__brand"
-        style={{ display: "inline-flex", alignItems: "center", gap: 10, textDecoration: "none" }}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/icon.svg"
-          alt=""
-          aria-hidden
-          width={28}
-          height={28}
-          style={{ display: "block", borderRadius: 6 }}
-        />
-        <span>
-          accqui<span className="play-portal__brand-dot">.</span>
-        </span>
+      {/* The context caption sits OUTSIDE the home link — clicking the page
+          caption used to unexpectedly navigate to /. */}
+      <div className="play-portal__topbar-brand">
+        <Link href="/" aria-label="Accqui — home" className="play-portal__brand">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/icon.svg"
+            alt=""
+            aria-hidden
+            width={28}
+            height={28}
+            style={{ display: "block", borderRadius: 6 }}
+          />
+          <span>
+            accqui<span className="play-portal__brand-dot">.</span>
+          </span>
+        </Link>
         {contextLabel ? (
           <span className="play-portal__brand-sub">{contextLabel}</span>
         ) : null}
-      </Link>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+      </div>
+      <div className="play-portal__topbar-right">
         {rightSlot}
         {isAdmin && (
           <Link
             href="/admin"
-            className="play-portal__btn"
-            style={{
-              background: "var(--ink)",
-              color: "var(--paper)",
-              borderColor: "var(--ink)",
-            }}
+            className="play-portal__btn play-portal__btn--primary"
           >
             Admin →
           </Link>

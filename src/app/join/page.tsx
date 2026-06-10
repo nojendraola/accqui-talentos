@@ -9,7 +9,7 @@ export const revalidate = 3600;
 export const metadata: Metadata = buildMetadata({
   title: "Join the movement",
   description:
-    "Apply, contribute, beta-test, or join the Accqui community. Five minutes to join — a lifetime of better renting.",
+    "Apply, contribute, beta-test, or join the Accqui community. One question at a time, about 10 minutes — auto-saved, so you can leave and come back.",
   path: "/join",
 });
 
@@ -34,7 +34,8 @@ export default function JoinLandingPage() {
           </p>
           <div className="play-join__cta-row">
             <Link href="/join/apply" className="play-btn play-btn-primary">
-              Start your application →
+              Start your application{" "}
+              <span className="play-btn__arrow" aria-hidden="true">→</span>
             </Link>
             {/* Direct to /auth/signin (with ?next=) so users land on the
                 sign-in form without the invisible /portal → /auth/signin
@@ -54,35 +55,41 @@ export default function JoinLandingPage() {
               Same mission.
             </h2>
           </div>
+          {/* Each path card is a real <Link> — they looked clickable (hover
+              lift + CTA arrow styles) but were dead <div>s before. */}
           <div className="play-join__paths-grid">
-            <div className="play-join__path play-join__path--blue">
+            <Link href="/join/apply" className="play-join__path play-join__path--blue">
               <div className="play-join__path-num">1</div>
               <h3 className="play-join__path-title">Apply for a role</h3>
               <p className="play-join__path-body">
                 Engineering, design, content, ops, research, community, partnerships — full-time and intern positions across the team.
               </p>
-            </div>
-            <div className="play-join__path play-join__path--coral">
+              <span className="play-join__path-cta">Start your application</span>
+            </Link>
+            <Link href="/join/apply" className="play-join__path play-join__path--coral">
               <div className="play-join__path-num">2</div>
               <h3 className="play-join__path-title">Become a contributor</h3>
               <p className="play-join__path-body">
                 Project-based work for those who want to ship something specific without joining full-time.
               </p>
-            </div>
-            <div className="play-join__path play-join__path--lime">
+              <span className="play-join__path-cta">Apply as a contributor</span>
+            </Link>
+            <Link href="/beta" className="play-join__path play-join__path--lime">
               <div className="play-join__path-num">3</div>
               <h3 className="play-join__path-title">Join the beta</h3>
               <p className="play-join__path-body">
                 Test the move-in record and everything we ship after. Bug reports, feedback, suggestions.
               </p>
-            </div>
-            <div className="play-join__path">
+              <span className="play-join__path-cta">Join the beta</span>
+            </Link>
+            <Link href="/community" className="play-join__path">
               <div className="play-join__path-num">4</div>
               <h3 className="play-join__path-title">Be a community member</h3>
               <p className="play-join__path-body">
                 Share your renting stories, vote on features, attend events. The lightest commitment, still hugely valuable.
               </p>
-            </div>
+              <span className="play-join__path-cta">Visit the community</span>
+            </Link>
           </div>
         </div>
 
@@ -100,15 +107,15 @@ export default function JoinLandingPage() {
           <div className="play-join__role-grid">
             <div className="play-join__role">
               <div className="play-join__role-dot" />
+              One question — At a time
+            </div>
+            <div className="play-join__role">
+              <div className="play-join__role-dot" />
               ~10 min — Application time
             </div>
             <div className="play-join__role">
               <div className="play-join__role-dot" />
-              6 steps — Auto-saved
-            </div>
-            <div className="play-join__role">
-              <div className="play-join__role-dot" />
-              Resume — Anytime
+              Auto-saved — Leave &amp; come back
             </div>
             <div className="play-join__role play-join__role--coral">
               <div className="play-join__role-dot" />
@@ -118,15 +125,17 @@ export default function JoinLandingPage() {
         </div>
 
         {/* CTA */}
-        <div className="play-join__hero" style={{ textAlign: "center" }}>
+        <div className="play-join__hero play-join__hero--center">
           <h2 className="play-join__roles-h2">Ready?</h2>
-          <div className="play-join__cta-row" style={{ justifyContent: "center", marginTop: "28px" }}>
+          <div className="play-join__cta-row play-join__cta-row--center">
             <Link href="/join/apply" className="play-btn play-btn-primary">
-              Start your application →
+              Start your application{" "}
+              <span className="play-btn__arrow" aria-hidden="true">→</span>
             </Link>
           </div>
-          <p className="play-join__standfirst" style={{ marginTop: "20px", fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.18em", fontWeight: 600 }}>
-            ~10 minutes · auto-saved · resume anytime
+          <p className="play-join__meta">
+            One question at a time · about 10 minutes · auto-saved, so you can
+            leave and come back
           </p>
         </div>
 

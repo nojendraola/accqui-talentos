@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Apply",
-  description: "Six steps. Auto-saved. Resume anytime.",
+  description:
+    "One question at a time, about 10 minutes. Auto-saved, so you can leave and come back.",
 };
 
 export default function ApplyLayout({

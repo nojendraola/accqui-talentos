@@ -73,6 +73,18 @@ export default async function FeedbackPage() {
     ? `user_id.eq.${user.id},email.eq.${email}`
     : `user_id.eq.${user.id}`;
 
+  // Role for the topbar's "Admin →" link — without this, an admin's link
+  // silently vanished on sub-pages and reappeared back on /portal.
+  const { data: profileRow } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+  const role =
+    profileRow?.role === "admin" || profileRow?.role === "super_admin"
+      ? (profileRow.role as "admin" | "super_admin")
+      : null;
+
   const { data: applicants } = await supabase
     .from("applicants")
     .select("id, email, user_id")
@@ -162,7 +174,11 @@ export default async function FeedbackPage() {
 
           {/* Phase 2 audit fix: shared PortalTopBar gives every portal
               sub-page a sign-out button + clickable brand link. */}
-          <PortalTopBar contextLabel="Your interview feedback" showBackToPortal />
+          <PortalTopBar
+            contextLabel="Your interview feedback"
+            showBackToPortal
+            userRole={role}
+          />
 
           {/* ── Hero ─────────────────────────────────────────────────────── */}
           <div className="play-portal__hero">
@@ -175,16 +191,15 @@ export default async function FeedbackPage() {
           </div>
 
           {/* ── Reports list or empty state ────────────────────────────────
-              Phase 3 audit fix: justifyContent on the eyebrow had no effect
-              (the parent wasn't a flex context). Centering the whole empty-
-              state container via text-align cascades to the inline-flex
-              eyebrow's box position too. */}
+              v3: shared .play-portal__empty-title + the portal chip eyebrow
+              replace the inline-styled one-offs (.play-portal__empty already
+              centres, so no inline textAlign needed). */}
           {reports.length === 0 ? (
-            <div className="play-portal__empty" style={{ textAlign: "center" }}>
-              <p className="play-prose__eyebrow">
+            <div className="play-portal__empty">
+              <p className="play-eyebrow">
                 Nothing here yet
               </p>
-              <h2 style={{ fontSize: "clamp(22px, 3vw, 28px)", fontWeight: 800, marginBottom: "12px", color: "var(--ink)", letterSpacing: "-0.02em" }}>
+              <h2 className="play-portal__empty-title">
                 No interview feedback has been shared yet.
               </h2>
               <p className="play-portal__status-body">
@@ -205,7 +220,7 @@ export default async function FeedbackPage() {
           <div className="play-portal__foot">
             <span>
               Questions about your feedback?{" "}
-              <a href="mailto:hello@accqui.com">
+              <a href="mailto:hello@accqui.com" className="play-portal__link">
                 Write to us
               </a>
               .

@@ -22,14 +22,18 @@ type Status =
   | { kind: "idle" }
   | { kind: "submitting" }
   | { kind: "google_redirecting" }
-  | { kind: "error"; message: string };
+  // `source` scopes aria-invalid: a Google OAuth failure must not mark
+  // the email/password fields as invalid.
+  | { kind: "error"; message: string; source: "credentials" | "google" };
 
 export function SignInForm() {
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get("next") || "/portal";
 
-  const [email, setEmail] = useState("");
+  // Prefilled by accept-invite (and anything else that links here with
+  // ?email=…) so the user doesn't retype it.
+  const [email, setEmail] = useState(params.get("email") ?? "");
   const [password, setPassword] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [, startTransition] = useTransition();
@@ -37,6 +41,7 @@ export function SignInForm() {
   const submitting = status.kind === "submitting";
   const redirecting = status.kind === "google_redirecting";
   const busy = submitting || redirecting;
+  const credentialsError = status.kind === "error" && status.source === "credentials";
 
   function onPasswordSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -48,7 +53,7 @@ export function SignInForm() {
       const cleanEmail = email.trim();
       const r = await signInWithPasswordAction(cleanEmail, password, next);
       if (!r.ok) {
-        setStatus({ kind: "error", message: r.message });
+        setStatus({ kind: "error", message: r.message, source: "credentials" });
         return;
       }
       // router.refresh() so server components re-render with the session,
@@ -73,6 +78,7 @@ export function SignInForm() {
         setStatus({
           kind: "error",
           message: "Couldn't start Google sign-in. Please try again.",
+          source: "google",
         });
       }
     });
@@ -128,12 +134,12 @@ export function SignInForm() {
           type="email"
           name="email"
           required
-          autoFocus
           autoComplete="email"
           placeholder="you@example.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          aria-invalid={status.kind === "error"}
+          aria-invalid={credentialsError ? true : undefined}
+          aria-describedby={credentialsError ? "auth-error" : undefined}
           className="play-input"
         />
 
@@ -157,9 +163,16 @@ export function SignInForm() {
           placeholder="Your password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          aria-invalid={status.kind === "error"}
+          aria-invalid={credentialsError ? true : undefined}
+          aria-describedby={credentialsError ? "auth-error" : undefined}
           className="play-input"
         />
+
+        {status.kind === "error" && (
+          <p role="alert" id="auth-error" className="play-auth__error">
+            {status.message}
+          </p>
+        )}
 
         <button
           type="submit"
@@ -168,12 +181,6 @@ export function SignInForm() {
         >
           {submitting ? "Signing in…" : "Sign in"}
         </button>
-
-        {status.kind === "error" && (
-          <p role="alert" className="play-auth__error">
-            {status.message}
-          </p>
-        )}
       </form>
     </>
   );

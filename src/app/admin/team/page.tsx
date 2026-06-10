@@ -43,25 +43,12 @@ export default async function AdminTeamPage() {
   ]);
 
   return (
-    <div style={{ padding: "32px 0", maxWidth: 960 }}>
-      <header style={{ marginBottom: 24 }}>
-        <h1
-          style={{
-            margin: 0,
-            fontSize: 28,
-            fontWeight: 800,
-            letterSpacing: "-0.02em",
-          }}
-        >
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight text-[var(--brand-navy)]">
           Team
         </h1>
-        <p
-          style={{
-            margin: "8px 0 0",
-            color: "var(--brand-gray-admin)",
-            fontSize: 15,
-          }}
-        >
+        <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
           Everyone with privileged access to Accqui.{" "}
           {isSuperAdmin
             ? "Only super-admins (you) can invite or revoke."

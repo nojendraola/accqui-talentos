@@ -22,23 +22,41 @@
   justify-content: space-between;
   margin-bottom: clamp(32px, 5vw, 48px);
 }
+/* v3 convergence: the brand lockup + context caption are siblings now (the
+   caption is no longer inside the home <Link>, so clicking it doesn't
+   navigate). These two wrappers keep the original layout intact. */
+.dsgn-play .play-portal__topbar-brand {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.dsgn-play .play-portal__topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
 .dsgn-play .play-portal__brand {
   display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
+  align-items: center;
+  gap: 10px;
   font-weight: 800;
   font-size: 20px;
   letter-spacing: -0.025em;
   text-transform: lowercase;
+  text-decoration: none;
   color: var(--ink);
 }
 .dsgn-play .play-portal__brand-dot { color: var(--blue); }
+/* v3: sentence-case caption (was 0.18em mono-caps) — app chrome speaks the
+   flow's quieter language now. */
 .dsgn-play .play-portal__brand-sub {
   margin-left: 12px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--muted);
 }
 
@@ -49,25 +67,28 @@
   text-align: center;
   padding: clamp(48px, 8vw, 80px) 0;
 }
+/* v3: soft blue-tint sentence-case chip (was shouty mono-caps). */
 .dsgn-play .play-portal__signin-kicker {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.2em;
-  padding: 8px 16px;
-  border-radius: 999px;
-  background: rgba(45, 91, 255, 0.10);
-  color: var(--blue);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 5px 14px;
+  border-radius: var(--r-pill);
+  background: var(--blue-tint);
+  color: var(--blue-ink);
   margin-bottom: 24px;
 }
 .dsgn-play .play-portal__signin-h1 {
-  font-size: clamp(34px, 5vw, 52px);
-  line-height: 1.04;
-  letter-spacing: -0.03em;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: clamp(32px, 4.5vw, 44px);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  font-weight: 700;
   margin: 0 0 16px;
   color: var(--ink);
 }
@@ -90,35 +111,46 @@
   color: var(--muted);
   min-height: 1.5em;
 }
-.dsgn-play .play-portal__signin-status--ok    { color: #1f7a3a; }
+.dsgn-play .play-portal__signin-status--ok    { color: var(--success); }
 .dsgn-play .play-portal__signin-status--error { color: var(--error); }
 
 /* --- Status panel (signed-in candidate's home) -------------------------- */
 .dsgn-play .play-portal__hero {
   margin-bottom: 28px;
 }
+/* v3: kicker → soft blue-tint sentence-case chip (was mono-caps). */
 .dsgn-play .play-portal__greeting {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--blue);
-  margin-bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  background: var(--blue-tint);
+  border-radius: var(--r-pill);
+  padding: 5px 14px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--blue-ink);
+  margin-bottom: 14px;
 }
 .dsgn-play .play-portal__h1 {
-  font-size: clamp(34px, 5vw, 52px);
-  line-height: 1.04;
-  letter-spacing: -0.03em;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: clamp(32px, 4.5vw, 44px);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  font-weight: 700;
   margin: 0;
   color: var(--ink);
 }
 
-/* Status card — the headline reassurance card */
+/* Status card — the headline reassurance card.
+   v3 convergence: ONE card recipe across the portal — hairline border,
+   --r-card-lg radius, soft floating shadow (matches the apply flow). */
 .dsgn-play .play-portal__status {
   background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 24px;
+  border: 1px solid rgba(17, 17, 17, 0.07);
+  border-radius: var(--r-card-lg);
+  box-shadow: var(--shadow-card);
   padding: clamp(24px, 4vw, 36px);
   margin-bottom: 18px;
   display: flex;
@@ -131,16 +163,20 @@
   gap: 14px;
   flex-wrap: wrap;
 }
+/* v3: sentence-case Outfit pills (was 0.12em mono-caps). Tone colours are
+   AA-checked against their tints blended over the white card:
+   received 6.7:1, progress 4.9:1, good 4.7:1, rest 5.3:1, draft 4.6:1. */
 .dsgn-play .play-portal__status-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 16px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  padding: 6px 14px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .dsgn-play .play-portal__status-pill::before {
   content: "";
@@ -149,15 +185,21 @@
   border-radius: 999px;
   background: currentColor;
 }
-.dsgn-play .play-portal__status-pill--received   { background: rgba(45, 91, 255, 0.12);  color: var(--blue); }
-.dsgn-play .play-portal__status-pill--progress   { background: rgba(198, 242, 78, 0.45); color: #5c6f1c; }
-.dsgn-play .play-portal__status-pill--good       { background: rgba(31, 122, 58, 0.14);  color: #1f7a3a; }
-.dsgn-play .play-portal__status-pill--rest       { background: rgba(255, 77, 109, 0.10); color: var(--coral); }
+/* WCAG fix: --received was var(--blue) (~4.1:1) and --rest var(--coral)
+   (~2.7:1) — both under AA. Now the AA-safe ink tokens. --good's tint is
+   lightened a touch (0.14 → 0.10) so var(--success) clears 4.5:1 on it. */
+.dsgn-play .play-portal__status-pill--received   { background: var(--blue-tint-2);        color: var(--blue-ink); }
+.dsgn-play .play-portal__status-pill--progress   { background: rgba(198, 242, 78, 0.45);  color: #5c6f1c; }
+.dsgn-play .play-portal__status-pill--good       { background: rgba(31, 122, 58, 0.10);   color: var(--success); }
+.dsgn-play .play-portal__status-pill--rest       { background: rgba(255, 77, 109, 0.10);  color: var(--error); }
+/* Draft — amber "not sent yet" tone (4.6:1 over the white card). */
+.dsgn-play .play-portal__status-pill--draft      { background: rgba(255, 152, 0, 0.08);   color: #a16207; }
 .dsgn-play .play-portal__status-headline {
+  font-family: var(--font-display);
   font-size: clamp(22px, 3vw, 30px);
   line-height: 1.2;
   letter-spacing: -0.02em;
-  font-weight: 800;
+  font-weight: 700;
   margin: 0;
   color: var(--ink);
 }
@@ -181,17 +223,21 @@
   font-weight: 700;
 }
 
-/* Cards grid (roles applied for, interview booked, etc.) */
+/* Cards grid (roles applied for, interview booked, etc.)
+   v3: auto-fit so a lone card spans full width instead of sitting orphaned
+   at half-width next to dead space (interview card only exists once an
+   interview is arranged). Also makes the 768px override redundant. */
 .dsgn-play .play-portal__grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 16px;
   margin-bottom: 18px;
 }
 .dsgn-play .play-portal__card {
   background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 20px;
+  border: 1px solid rgba(17, 17, 17, 0.07);
+  border-radius: var(--r-card-lg);
+  box-shadow: var(--shadow-card);
   padding: 24px;
   display: flex;
   flex-direction: column;
@@ -203,6 +249,23 @@
   text-transform: uppercase;
   letter-spacing: 0.18em;
   color: var(--blue);
+}
+/* v3: inside portal cards the label is a soft sentence-case chip. Scoped to
+   .play-portal__card because /beta and SignInForm also borrow the base
+   class with their own inline overrides — those keep the legacy look. */
+.dsgn-play .play-portal__card .play-portal__card-label {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  background: var(--blue-tint);
+  border-radius: var(--r-pill);
+  padding: 5px 14px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--blue-ink);
 }
 .dsgn-play .play-portal__card-value {
   font-size: 20px;
@@ -241,28 +304,33 @@
   gap: 8px;
   padding: 13px 22px;
   min-height: 46px;
-  font-family: inherit;
+  font-family: var(--font-display);
   font-size: 14.5px;
-  font-weight: 700;
-  border-radius: 999px;
+  font-weight: 600;
+  border-radius: var(--r-pill);
   border: 1.5px solid var(--line);
   background: var(--card);
   color: var(--ink);
   cursor: pointer;
   text-decoration: none;
-  transition: border-color 0.18s, background 0.18s, color 0.18s, transform 0.15s;
+  transition: border-color 0.18s, background 0.18s, color 0.18s, transform 0.15s, box-shadow 0.18s;
 }
 .dsgn-play .play-portal__btn:hover {
   border-color: var(--ink);
 }
+/* v3 convergence: the primary action is the flow's flat blue pill —
+   same recipe as .play-btn-primary, no more bespoke ink buttons. */
 .dsgn-play .play-portal__btn--primary {
-  background: var(--ink);
-  color: var(--paper);
-  border-color: var(--ink);
+  background: var(--blue);
+  color: #fff;
+  border-color: var(--blue);
+  box-shadow: var(--shadow-cta);
 }
 .dsgn-play .play-portal__btn--primary:hover {
-  background: var(--blue);
-  border-color: var(--blue);
+  background: var(--blue-ink);
+  border-color: var(--blue-ink);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(45, 91, 255, 0.3);
 }
 
 /* Footer link row */
@@ -279,19 +347,90 @@
 }
 .dsgn-play .play-portal__foot a:hover { color: var(--blue); }
 
-/* Empty / no application state */
+/* Empty / no application state — same single card recipe as everything else
+   (was a dashed 24px one-off). */
 .dsgn-play .play-portal__empty {
   background: var(--card);
-  border: 1px dashed var(--line);
-  border-radius: 24px;
+  border: 1px solid rgba(17, 17, 17, 0.07);
+  border-radius: var(--r-card-lg);
+  box-shadow: var(--shadow-card);
   padding: clamp(28px, 5vw, 48px);
   text-align: center;
 }
+/* Shared empty-state heading — replaces the identical inline clamp/weight
+   blobs previously duplicated across /portal and /portal/feedback. */
+.dsgn-play .play-portal__empty-title {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3vw, 28px);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin: 0 0 12px;
+}
+
+/* Inline text link — one recipe for the blue underlined links that were
+   hand-copied across /portal, /portal/data and /portal/settings.
+   --blue-ink (not --blue) so the link text clears AA on paper. */
+.dsgn-play .play-portal__link {
+  color: var(--blue-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 600;
+}
+
+/* Slim admin banner — one row: badge, one line of copy, one CTA. Replaces
+   the full status-sized admin welcome card that pushed the applicant's
+   actual status below the fold. */
+.dsgn-play .play-portal__admin-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+}
+.dsgn-play .play-portal__admin-banner p {
+  flex: 1 1 240px;
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* v3: complete the ONE-card recipe for generic .play-card surfaces used
+   inside the portal ("What happens next", settings cards, /portal/data
+   cards) — same hairline + soft floating shadow as the status card. */
+.dsgn-play .play-portal .play-card {
+  border: 1px solid rgba(17, 17, 17, 0.07);
+  border-radius: var(--r-card-lg);
+  box-shadow: var(--shadow-card);
+}
+/* Muted cards stay deliberately recessive — no floating shadow. */
+.dsgn-play .play-portal .play-card--muted { box-shadow: none; }
+
+/* v3: inside the portal, eyebrows are the flow's soft sentence-case chip,
+   not the editorial bar-prefixed mono-caps ("What happens next", settings
+   card headings, /portal/data "Your rights", feedback empty state). */
+.dsgn-play .play-portal .play-eyebrow {
+  background: var(--blue-tint);
+  border-radius: var(--r-pill);
+  padding: 5px 14px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--blue-ink);
+  margin-bottom: 14px;
+  gap: 0;
+}
+.dsgn-play .play-portal .play-eyebrow::before { display: none; }
 
 /* Mobile — Phase 4 audit fix: was max-width:720px, misaligned with the
-   system-wide tablet breakpoint of 768px. */
+   system-wide tablet breakpoint of 768px. (The grid no longer needs a
+   collapse here — auto-fit/minmax handles narrow viewports.) */
 @media (max-width: 768px) {
-  .dsgn-play .play-portal__grid { grid-template-columns: 1fr; }
   .dsgn-play .play-portal__brand-sub { display: none; }
 }
 

@@ -21,11 +21,14 @@ export function SignUpForm() {
   const params = useSearchParams();
   const next = params.get("next") || "/portal";
 
-  const [email, setEmail] = useState("");
+  // Prefilled by accept-invite (and anything else that links here with
+  // ?email=…) so the invitee doesn't retype it.
+  const [email, setEmail] = useState(params.get("email") ?? "");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [, startTransition] = useTransition();
+  const hasError = status.kind === "error";
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -67,8 +70,7 @@ export function SignUpForm() {
           finish signing in. The link is good for one use.
         </p>
         <p className="play-auth__success-body" style={{ fontSize: "var(--fs-body-sm)", color: "var(--muted)" }}>
-          Tip: once your email is confirmed you can also sign in with a magic
-          link (no password needed) from the sign-in page.
+          Didn&apos;t get it? Check your spam folder.
         </p>
         <button
           type="button"
@@ -93,13 +95,13 @@ export function SignUpForm() {
         type="text"
         name="full_name"
         autoComplete="name"
-        autoFocus
         required
         minLength={2}
         placeholder="What should we call you?"
         value={fullName}
         onChange={(e) => setFullName(e.target.value)}
-        aria-invalid={status.kind === "error" ? true : undefined}
+        aria-invalid={hasError ? true : undefined}
+        aria-describedby={hasError ? "auth-error" : undefined}
         className="play-input"
       />
 
@@ -116,7 +118,8 @@ export function SignUpForm() {
           placeholder="you@example.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          aria-invalid={status.kind === "error"}
+          aria-invalid={hasError ? true : undefined}
+          aria-describedby={hasError ? "auth-error" : undefined}
           className="play-input"
         />
       </div>
@@ -135,10 +138,17 @@ export function SignUpForm() {
           placeholder="Pick something only you know"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          aria-invalid={status.kind === "error"}
+          aria-invalid={hasError ? true : undefined}
+          aria-describedby={hasError ? "auth-error" : undefined}
           className="play-input"
         />
       </div>
+
+      {status.kind === "error" && (
+        <p role="alert" id="auth-error" className="play-auth__error">
+          {status.message}
+        </p>
+      )}
 
       <button
         type="submit"
@@ -147,12 +157,6 @@ export function SignUpForm() {
       >
         {sending ? "Creating account…" : "Create account"}
       </button>
-
-      {status.kind === "error" && (
-        <p role="alert" className="play-auth__error">
-          {status.message}
-        </p>
-      )}
 
       <p className="play-auth__legal">
         By creating an account you agree to our{" "}

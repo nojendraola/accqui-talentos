@@ -1,8 +1,10 @@
 /* ============================================================
    Play — join.css
-   /join landing page styling. Scoped under .dsgn-play.
-   Mirrors the homepage's premium feel: hero with kicker badge,
-   bold headline, magnetic CTAs, soft rounded cards for paths.
+   /join landing page styling (+ /beta variants, + the flow-styled
+   /join/apply/submitted confirmation). Scoped under .dsgn-play.
+   v3 convergence: Outfit display headings at 600/700 (no 800/900),
+   mono kicker, token radii (--r-card / --r-card-lg), blue pill CTAs
+   via the shared .play-btn-primary.
 ============================================================ */
 
 .dsgn-play .play-join {
@@ -16,18 +18,17 @@
   margin: 0 auto;
   padding: clamp(72px, 12vw, 160px) clamp(20px, 5vw, 72px) clamp(56px, 8vw, 96px);
 }
+/* Mono kicker — text + dot, no pill background (directive §6.13). */
 .dsgn-play .play-join__kicker {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
-  font-weight: 800;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
   text-transform: uppercase;
-  letter-spacing: 0.2em;
-  padding: 8px 16px;
-  border-radius: 999px;
-  background: rgba(45, 91, 255, 0.10);
-  color: var(--blue);
+  letter-spacing: var(--track-mono);
+  color: var(--blue-ink);
   margin-bottom: 28px;
 }
 .dsgn-play .play-join__kicker::before {
@@ -38,10 +39,11 @@
   background: var(--blue);
 }
 .dsgn-play .play-join__h1 {
-  font-size: clamp(48px, 9vw, 124px);
-  line-height: 0.96;
-  letter-spacing: -0.035em;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: var(--fs-h1);
+  line-height: var(--lh-display);
+  letter-spacing: var(--track-display);
+  font-weight: var(--fw-bold);
   margin: 0;
   color: var(--ink);
   max-width: 16ch;
@@ -56,11 +58,31 @@
   color: var(--muted);
   max-width: 56ch;
 }
+/* Consecutive standfirst paragraphs sit tighter (directive §6.13). */
+.dsgn-play .play-join__standfirst + .play-join__standfirst {
+  margin-top: var(--space-3);
+}
 .dsgn-play .play-join__cta-row {
   margin-top: clamp(28px, 4vw, 40px);
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
+}
+/* Centred closing-CTA section (replaces inline style overrides). */
+.dsgn-play .play-join__hero--center { text-align: center; }
+.dsgn-play .play-join__cta-row--center {
+  justify-content: center;
+  margin-top: 28px;
+}
+/* Mono meta reassurance line under the final CTA. */
+.dsgn-play .play-join__meta {
+  margin: 20px 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 /* --- Paths grid (the 4 ways to join) ------------------------------------ */
@@ -81,7 +103,7 @@
   padding: clamp(24px, 3vw, 36px);
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 24px;
+  border-radius: var(--r-card-lg);
   transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
   text-decoration: none;
   color: inherit;
@@ -99,17 +121,34 @@
   height: 36px;
   border-radius: 999px;
   background: var(--paper-2);
-  font-weight: 800;
+  font-weight: var(--fw-semibold);
   font-size: 14px;
   color: var(--ink);
+}
+/* Mono numeral variant — "01 / 02 / 03" badges (used on /beta). */
+.dsgn-play .play-join__path-num--mono {
+  width: auto;
+  height: auto;
+  padding: 0;
+  margin-bottom: var(--space-3);
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-sm);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
+  font-feature-settings: var(--num-tabular);
 }
 .dsgn-play .play-join__path--blue   .play-join__path-num { background: rgba(45, 91, 255, 0.12);  color: var(--blue); }
 .dsgn-play .play-join__path--coral  .play-join__path-num { background: rgba(255, 77, 109, 0.12); color: var(--coral); }
 .dsgn-play .play-join__path--lime   .play-join__path-num { background: rgba(198, 242, 78, 0.45); color: var(--ink); }
 .dsgn-play .play-join__path-title {
+  font-family: var(--font-display);
   font-size: clamp(22px, 2.4vw, 28px);
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--track-tight);
   line-height: 1.15;
   margin: 0;
   color: var(--ink);
@@ -125,12 +164,35 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  font-family: var(--font-display);
   font-size: 14px;
-  font-weight: 700;
-  color: var(--blue);
+  font-weight: var(--fw-semibold);
+  color: var(--blue-ink);
 }
 .dsgn-play .play-join__path-cta::after { content: "→"; transition: transform 0.2s; }
 .dsgn-play .play-join__path:hover .play-join__path-cta::after { transform: translateX(3px); }
+
+/* Hairline flat variant — /beta directive cards (14px radius, no rotation). */
+.dsgn-play .play-join__path--hairline {
+  background: var(--card);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-flat);
+}
+/* Inverted "this is you" tier card on /beta. */
+.dsgn-play .play-join__path--current {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.dsgn-play .play-join__path--current .play-join__path-title { color: var(--card); }
+/* 0.78 white on ink ≈ 11.5:1 — comfortably AA. */
+.dsgn-play .play-join__path--current .play-join__path-body { color: rgba(255, 255, 255, 0.78); }
+/* Title + badge row inside a tier card. */
+.dsgn-play .play-join__path-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
 
 /* --- Roles section ------------------------------------------------------ */
 .dsgn-play .play-join__roles {
@@ -144,10 +206,11 @@
   max-width: 720px;
 }
 .dsgn-play .play-join__roles-h2 {
-  font-size: clamp(32px, 5vw, 56px);
+  font-family: var(--font-display);
+  font-size: var(--fs-h2);
   line-height: 1.04;
-  letter-spacing: -0.03em;
-  font-weight: 800;
+  letter-spacing: var(--track-display);
+  font-weight: var(--fw-semibold);
   color: var(--ink);
   margin: 6px 0 0;
 }
@@ -169,7 +232,7 @@
   padding: 16px 20px;
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--r-card);
   font-weight: 600;
   font-size: 15px;
   color: var(--ink);
@@ -336,4 +399,213 @@
   color: var(--muted);
   cursor: not-allowed;
   text-decoration: none;
+}
+
+/* ============================================================
+   /beta directive variants — replaces the page's inline style
+   objects (kickerStyle, hairlineCardStyle, monoNumStyle, …).
+============================================================ */
+
+/* Hairline play-card variant — 14px radius, flat. */
+.dsgn-play .play-card--hairline {
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-flat);
+}
+
+/* Contribution stat tiles inside the tester-status card. */
+.dsgn-play .play-join__paths-grid--stats { margin-bottom: var(--space-4); }
+.dsgn-play .play-join__stat { padding: var(--space-4); }
+.dsgn-play .play-join__stat-label {
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dsgn-play .play-join__stat-value {
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-feature-settings: var(--num-tabular);
+  font-size: clamp(1.5rem, 2.4vw, 1.9rem);
+  font-weight: var(--fw-medium);
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+/* Mono micro-badge ("You" marker on the current tier card). */
+.dsgn-play .play-badge--mono {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
+  padding: 4px 10px;
+}
+
+/* Card-internal spacing helpers (titles/bodies that lead into forms). */
+.dsgn-play .play-join__path-title--lead { margin-bottom: var(--space-3); }
+.dsgn-play .play-join__path-body--lead  { margin-bottom: var(--space-5); }
+.dsgn-play .play-join__path-body--intro {
+  margin-bottom: var(--space-5);
+  max-width: 56ch;
+}
+
+/* Quiet notes + footnote. */
+.dsgn-play .play-join__note {
+  font-size: var(--fs-body-sm);
+  color: var(--muted);
+  margin-bottom: var(--space-4);
+}
+.dsgn-play .play-join__footnote {
+  font-size: var(--fs-body-sm);
+  line-height: var(--lh-body);
+  color: var(--muted);
+}
+.dsgn-play .play-join__footnote a {
+  color: var(--blue-ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.dsgn-play .play-join__footnote a:hover { color: var(--blue); }
+
+/* ============================================================
+   Submitted confirmation — /join/apply/submitted.
+   Terminates the apply FLOW, so it speaks the flow language:
+   flat neutral paper, Outfit headings at modest sizes, floating
+   white cards with --shadow-card, tinted info box, blue pill CTA.
+============================================================ */
+
+.dsgn-play .play-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(48px, 8vh, 88px) clamp(20px, 5vw, 56px) var(--space-7);
+}
+.dsgn-play .play-done__col {
+  position: relative; /* anchors the confetti burst */
+  width: 100%;
+  max-width: 600px;
+  text-align: center;
+}
+/* Content paints above the confetti layer (which is absolute, z-index 1).
+   :not() keeps the confetti's own absolute positioning untouched. */
+.dsgn-play .play-done__col > :not(.play-confetti) {
+  position: relative;
+  z-index: 2;
+}
+
+/* Sentence-case status tag — flow vocabulary, not mono-caps. */
+.dsgn-play .play-done__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: var(--space-4);
+  padding: 7px 14px;
+  border-radius: var(--r-pill);
+  background: var(--blue-tint);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: var(--fw-semibold);
+  color: var(--blue-ink);
+}
+.dsgn-play .play-done__tag-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--blue);
+}
+
+/* Celebratory mark — SVG check in a tinted blob (no emoji). */
+.dsgn-play .play-done__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 96px;
+  margin: 0 auto var(--space-4);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 38%, var(--blue-tint-2), var(--blue-tint) 70%);
+  color: var(--blue);
+}
+
+.dsgn-play .play-done__h1 {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 4vw, 34px);
+  line-height: 1.15;
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--track-tight);
+  color: var(--ink);
+}
+.dsgn-play .play-done__h1-accent { color: var(--blue-ink); }
+.dsgn-play .play-done__lede {
+  margin: 0 auto;
+  max-width: 46ch;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  color: var(--muted);
+}
+
+/* Floating white card. */
+.dsgn-play .play-done__card {
+  margin-top: var(--space-4);
+  padding: clamp(24px, 4vw, 36px);
+  background: var(--card);
+  border: 1px solid rgba(17, 17, 17, 0.06);
+  border-radius: var(--r-card-lg);
+  box-shadow: var(--shadow-card);
+  text-align: left;
+}
+.dsgn-play .play-done__card-title {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--track-tight);
+  color: var(--ink);
+}
+.dsgn-play .play-done__card p {
+  margin: 0 0 14px;
+  font-size: 15.5px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+.dsgn-play .play-done__card p:last-of-type { margin-bottom: 0; }
+.dsgn-play .play-done__card .play-btn { margin-top: var(--space-3); }
+
+/* Tinted ⓘ info box — the flow's signature helper element. */
+.dsgn-play .play-done__info {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  text-align: left;
+  margin: var(--space-3) auto 0;
+  padding: 12px 16px;
+  background: var(--blue-tint);
+  border-radius: var(--r-card);
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.dsgn-play .play-done__info svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--blue);
+}
+
+.dsgn-play .play-done__cta-row {
+  margin-top: var(--space-5);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.dsgn-play .play-done__foot {
+  margin: var(--space-5) auto 0;
+  font-size: var(--fs-body-sm);
+  line-height: var(--lh-body);
+  color: var(--muted);
 }

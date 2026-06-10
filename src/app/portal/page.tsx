@@ -28,76 +28,104 @@ type StatusTone = "received" | "progress" | "good" | "rest";
 
 // Friendly, warm reads of each status — British spelling, Mission voice.
 // `tone` drives the accent colour so good news feels good and a pause feels calm.
+// `headline` is the human sentence for the card's h2 — the pill keeps the
+// short label, so the most prominent slot no longer repeats the word the
+// user just read in the pill.
 const STATUS_LABELS: Record<
   ApplicationStatus,
-  { label: string; description: string; tone: StatusTone }
+  { label: string; headline: string; description: string; tone: StatusTone }
 > = {
   new: {
     label: "Received",
+    headline: "Your application landed safely.",
     description: "We're reading it. Thank you for taking the time — we read every one properly.",
     tone: "received",
   },
   ai_reviewed: {
     label: "Under review",
+    headline: "Things are moving.",
     description: "We've had a first careful read and your application is in the queue for the team.",
     tone: "progress",
   },
   manual_review: {
     label: "Being read by the team",
+    headline: "A real person is on it.",
     description: "A human is going through your answers now. This is the considered part.",
     tone: "progress",
   },
   shortlisted: {
     label: "Shortlisted",
-    description: "You've stood out. We'd like to take this further — expect to hear from us soon.",
+    headline: "You've stood out.",
+    description: "We'd like to take this further — expect to hear from us soon.",
     tone: "good",
   },
   interview_invited: {
     label: "Interview invited",
-    description: "We'd love to talk. Look out for a note from us with the details below.",
+    headline: "We'd love to talk.",
+    description: "Look out for a note from us with the details below.",
     tone: "good",
   },
   interview_booked: {
     label: "Interview booked",
-    description: "It's in the diary. The time and joining link are below — see you there.",
+    headline: "It's in the diary.",
+    description: "The time and joining link are below — see you there.",
     tone: "good",
   },
   interview_complete: {
     label: "Interview done",
+    headline: "We're reflecting.",
     description: "Thank you for the conversation. We're reflecting and will be back in touch.",
     tone: "progress",
   },
   task_sent: {
     label: "Task sent",
+    headline: "Over to you — no rush.",
     description: "We've sent you something to work on. Take your time — there's no trick to it.",
     tone: "progress",
   },
   offer: {
     label: "Offer",
+    headline: "It's good news.",
     description: "We'd like you to join us. Check your inbox — the details are on their way.",
     tone: "good",
   },
   accepted: {
     label: "You're in",
+    headline: "It's official.",
     description: "Welcome aboard. We're genuinely glad you're here — more very soon.",
     tone: "good",
   },
   waitlisted: {
     label: "On the waitlist",
+    headline: "Not quite yet.",
     description: "Not a no — the timing wasn't quite right. We'll be in touch if a spot opens.",
     tone: "rest",
   },
   rejected: {
     label: "Not this time",
+    headline: "Not the news we like giving.",
     description: "We won't be taking this one forward. It was a genuine pleasure to read — thank you.",
     tone: "rest",
   },
   withdrawn: {
     label: "Withdrawn",
+    headline: "This one's closed.",
     description: "This application has been withdrawn. If that's a surprise, do get in touch.",
     tone: "rest",
   },
 };
+
+// The feedback page only has content once an interview has actually happened.
+// Before these statuses, "View your interview feedback →" is a guaranteed
+// dead end, so we don't show it.
+const FEEDBACK_VISIBLE_STATUSES: ApplicationStatus[] = [
+  "interview_complete",
+  "task_sent",
+  "offer",
+  "accepted",
+  "waitlisted",
+  "rejected",
+];
 
 
 function formatDate(value: string | null): string | null {
@@ -144,7 +172,7 @@ export default async function PortalPage() {
   // we just treat them as a normal applicant in that case.
   const { data: profileRow } = await supabase
     .from("profiles")
-    .select("role, full_name")
+    .select("role")
     .eq("id", user.id)
     .maybeSingle();
   const role =
@@ -217,15 +245,14 @@ export default async function PortalPage() {
 
           {/* Group 7 fix: adopt the shared PortalTopBar so /portal,
               /portal/data, /portal/feedback share one source of truth for
-              brand + notification + sign-out. The previous inline markup was
-              byte-equivalent to PortalTopBar's output (same Link className +
-              aria-label + style, same NotificationBell + sign-out form
-              ordering, same play-portal__brand-sub label), so this is a
-              behaviour-preserving refactor — zero visual diff. */}
+              brand + notification + sign-out.
+              v3: userRole is deliberately NOT passed here — on /portal the
+              admin banner below carries the single "Go to admin →" CTA, so
+              a second topbar "Admin →" would duplicate it. Sub-pages (no
+              banner) keep the topbar link. */}
           <PortalTopBar
             contextLabel={isAdmin ? "Admin portal" : "Your application"}
             rightSlot={<NotificationBell />}
-            userRole={role}
           />
 
           {/* Hero */}
@@ -241,49 +268,32 @@ export default async function PortalPage() {
           </div>
 
           {isAdmin && (
-            // ── Admin welcome card ────────────────────────────────────────
-            // Shown above any application content. Quick-jumps to the
-            // privileged surfaces so super-admins aren't stuck on the
-            // applicant view when they sign in for ops work.
-            <div className="play-portal__status" style={{ marginBottom: "20px" }}>
-              <div className="play-portal__status-row">
-                <span
-                  className="play-portal__status-pill play-portal__status-pill--good"
-                  style={{ textTransform: "uppercase", letterSpacing: "0.16em" }}
-                >
-                  {role === "super_admin" ? "Super admin" : "Admin"}
-                </span>
-              </div>
-              <h2 className="play-portal__status-headline">
-                Welcome back, {profileRow?.full_name?.split(" ")[0] ?? "ops"}.
-              </h2>
-              <p className="play-portal__status-body">
-                You&apos;re signed in as a privileged user. Jump into the admin
-                panel to manage applicants, interviews, contributors, and
-                community. Your own application view is below for reference.
+            // ── Admin banner ──────────────────────────────────────────────
+            // Slim single row: badge, one line, one CTA. (Was a full
+            // status-sized card that duplicated the topbar's Admin and
+            // Account buttons and pushed the application status below the
+            // fold for admin-applicants.)
+            <div className="play-card play-portal__admin-banner">
+              <span className="play-badge play-badge--ink">
+                {role === "super_admin" ? "Super admin" : "Admin"}
+              </span>
+              <p>
+                Welcome back. Your applicant view is below — ops work lives in
+                the admin panel.
               </p>
-              <div
-                className="play-portal__actions"
-                style={{ marginTop: "16px", flexWrap: "wrap", gap: "10px" }}
+              <Link
+                href="/admin"
+                className="play-portal__btn play-portal__btn--primary"
               >
-                <Link
-                  href="/admin"
-                  className="play-portal__btn play-portal__btn--primary"
-                  style={{ background: "var(--ink)", color: "var(--paper)" }}
-                >
-                  Go to admin →
-                </Link>
-                <Link href="/portal/settings" className="play-portal__btn">
-                  Account settings
-                </Link>
-              </div>
+                Go to admin →
+              </Link>
             </div>
           )}
 
           {!application ? (
             // ── Empty state ────────────────────────────────────────────────
             <div className="play-portal__empty">
-              <h2 style={{ fontSize: "clamp(22px, 3vw, 28px)", fontWeight: 800, marginBottom: "12px", color: "var(--ink)" }}>
+              <h2 className="play-portal__empty-title">
                 {isAdmin
                   ? "No application linked to this email."
                   : "We can’t find an application for this email yet."}
@@ -304,6 +314,40 @@ export default async function PortalPage() {
                 </div>
               )}
             </div>
+          ) : application.draft ? (
+            // ── Draft — not sent yet ───────────────────────────────────────
+            // FUNNEL-CRITICAL: drafts have no real status (the row defaults
+            // to "new"), so consulting STATUS_LABELS here used to show
+            // "Received — we're reading it" for an application that was
+            // never submitted. Drafts now branch FIRST and get one honest
+            // card whose primary CTA is resuming the application. The
+            // submitted-status pill/copy, "What happens next" timeline and
+            // feedback link are all suppressed until they actually apply.
+            <div className="play-portal__status">
+              <div className="play-portal__status-row">
+                <span className="play-portal__status-pill play-portal__status-pill--draft">
+                  Draft · not sent yet
+                </span>
+              </div>
+              <h2 className="play-portal__status-headline">
+                You haven&apos;t sent it yet.
+              </h2>
+              <p className="play-portal__status-body">
+                Everything you&apos;ve typed is saved. Pick up where you left
+                off — your answers will be prefilled.
+              </p>
+              <div className="play-portal__actions">
+                <Link href="/join/apply" className="play-btn play-btn-primary">
+                  Resume application →
+                </Link>
+              </div>
+              <div className="play-portal__status-meta">
+                <span>
+                  Started{" "}
+                  <strong>{formatDate(application.created_at) ?? "—"}</strong>
+                </span>
+              </div>
+            </div>
           ) : (
             <>
               {/* Status card */}
@@ -314,53 +358,11 @@ export default async function PortalPage() {
                   </span>
                 </div>
                 <h2 className="play-portal__status-headline">
-                  {status?.label}
+                  {status?.headline}
                 </h2>
                 <p className="play-portal__status-body">
                   {status?.description}
                 </p>
-                {application.draft && (
-                  <div
-                    style={{
-                      marginTop: 16,
-                      padding: "16px 18px",
-                      background: "rgba(255, 152, 0, 0.08)",
-                      border: "1px solid rgba(255, 152, 0, 0.28)",
-                      borderRadius: 12,
-                    }}
-                  >
-                    <p
-                      style={{
-                        margin: 0,
-                        fontSize: 11,
-                        fontWeight: 800,
-                        letterSpacing: "0.16em",
-                        textTransform: "uppercase",
-                        color: "#a16207",
-                      }}
-                    >
-                      Draft saved
-                    </p>
-                    <p
-                      style={{
-                        margin: "8px 0 14px",
-                        fontSize: 15,
-                        lineHeight: 1.55,
-                        color: "var(--ink)",
-                      }}
-                    >
-                      We&apos;ve saved everything you&apos;ve typed. Continue
-                      where you left off — all your answers will be prefilled.
-                    </p>
-                    <Link
-                      href="/join/apply"
-                      className="play-portal__btn play-portal__btn--primary"
-                      style={{ display: "inline-block" }}
-                    >
-                      Resume application →
-                    </Link>
-                  </div>
-                )}
                 <div className="play-portal__status-meta">
                   <span>
                     {submittedOn ? "Submitted" : "Started"}{" "}
@@ -373,7 +375,7 @@ export default async function PortalPage() {
                   submitted AND no interview is arranged yet. This is the
                   "waiting" window where reassurance matters most; once an
                   interview lands, the interview card supersedes it. */}
-              {!application.draft && !interview && (
+              {!interview && (
                 <div
                   className="play-card"
                   style={{ marginBottom: "18px" }}
@@ -390,7 +392,7 @@ export default async function PortalPage() {
                           You&apos;ve sent it
                         </h3>
                         <p className="play-timeline__body">
-                          Your application landed safely. We&apos;ve confirmed it in your inbox too.
+                          Safely received — and we&apos;ve confirmed it in your inbox too.
                         </p>
                         <p className="play-timeline__when">Done</p>
                       </div>
@@ -472,17 +474,20 @@ export default async function PortalPage() {
                 )}
               </div>
 
-              {/* Feedback link — only shown when the applicant has a row, so there's
-                  context for why this link might be relevant. Shown regardless of
-                  whether feedback exists yet; the feedback page handles the empty state. */}
-              <div className="play-portal__actions">
-                <Link
-                  href="/portal/feedback"
-                  className="play-portal__btn"
-                >
-                  View your interview feedback →
-                </Link>
-              </div>
+              {/* Feedback link — gated on post-interview statuses. Before an
+                  interview has happened the feedback page is a guaranteed
+                  empty state, so showing the link earlier only manufactures
+                  a dead end on the page meant to reassure. */}
+              {FEEDBACK_VISIBLE_STATUSES.includes(application.status) && (
+                <div className="play-portal__actions">
+                  <Link
+                    href="/portal/feedback"
+                    className="play-portal__btn"
+                  >
+                    View your interview feedback →
+                  </Link>
+                </div>
+              )}
             </>
           )}
 
@@ -492,16 +497,13 @@ export default async function PortalPage() {
                 undiscoverable from /portal. Surfaced here in the footer
                 using the same inline-link pattern already used by
                 /portal/data's footer link to /privacy. */}
-            <Link
-              href="/portal/data"
-              style={{ color: "var(--blue)", textDecoration: "underline", textUnderlineOffset: "3px", fontWeight: 600 }}
-            >
+            <Link href="/portal/data" className="play-portal__link">
               Your data rights →
             </Link>
             <span>
               We&apos;ll email you whenever something changes — there&apos;s nothing you need
               to check here. Questions? Write to us at{" "}
-              <a href="mailto:hello@accqui.com">
+              <a href="mailto:hello@accqui.com" className="play-portal__link">
                 hello@accqui.com
               </a>
               .

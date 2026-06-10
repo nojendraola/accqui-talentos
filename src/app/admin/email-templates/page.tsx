@@ -1,11 +1,12 @@
 // /admin/email-templates — admin/super-admin can see every transactional email
 // Accqui sends, with rendered previews using sample variables. Click into any
-// template for the full HTML preview + plain-text version + variable docs.
+// template for the full HTML preview + plain-text version + variable docs,
+// plus the editor: override subject/body, pause sends, send a test.
 //
 // Auth: admin/super_admin only (handled by admin/layout.tsx redirect).
 //
-// Editing: not yet — templates live in src/lib/email/templates.ts.
-// DB-backed override layer is a planned follow-up.
+// Code defaults live in src/lib/email/templates.ts; admin edits are stored as
+// DB-backed overrides (see src/lib/email/template-loader.ts).
 
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -23,28 +24,14 @@ export const metadata: Metadata = {
 export default async function EmailTemplatesIndex() {
   const templates = Object.values(EMAIL_TEMPLATES);
   return (
-    <div style={{ padding: "32px 0", maxWidth: 960 }}>
-      <header style={{ marginBottom: 24 }}>
-        <h1
-          style={{
-            margin: 0,
-            fontSize: 28,
-            fontWeight: 800,
-            letterSpacing: "-0.02em",
-          }}
-        >
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight text-[var(--brand-navy)]">
           Email templates
         </h1>
-        <p
-          style={{
-            margin: "8px 0 0",
-            color: "var(--brand-gray-admin)",
-            fontSize: 15,
-          }}
-        >
-          Every email Accqui sends. Click any template for the full preview.
-          Customisation (editing) is rolling out next — for now, contact
-          engineering to change copy.
+        <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
+          Every email Accqui sends. Click any template to preview, edit, pause
+          sends, or send a test.
         </p>
       </header>
 
@@ -65,7 +52,7 @@ export default async function EmailTemplatesIndex() {
           marginTop: 32,
           padding: "20px 24px",
           background: "rgba(12, 35, 72, 0.06)",
-          borderRadius: 16,
+          borderRadius: "var(--radius-card)",
           fontSize: 13,
           color: "var(--brand-gray-admin)",
           lineHeight: 1.6,
@@ -74,11 +61,11 @@ export default async function EmailTemplatesIndex() {
         <strong style={{ color: "var(--brand-ink-admin)" }}>
           What you&apos;re seeing:
         </strong>{" "}
-        Each template is the actual code that ships in production. The
-        preview uses the &quot;sample&quot; variable values declared on each
-        template — real sends substitute the live values (the applicant&apos;s
-        name, the booking URL, etc.). All sends go through Resend on the
-        verified mail.accqui.com domain.
+        Each preview renders the template with the &quot;sample&quot; variable
+        values declared on it — real sends substitute the live values (the
+        applicant&apos;s name, the booking URL, etc.). Click into any template
+        to edit the subject or body, pause sends, or send yourself a test.
+        All sends go through Resend on the verified mail.accqui.com domain.
       </div>
     </div>
   );
@@ -94,7 +81,7 @@ function TemplateRow({ template }: { template: EmailTemplate }) {
         display: "block",
         padding: 22,
         background: "white",
-        borderRadius: 16,
+        borderRadius: "var(--radius-card)",
         border: "1px solid var(--border)",
         textDecoration: "none",
         color: "inherit",
@@ -231,7 +218,7 @@ function TemplateRow({ template }: { template: EmailTemplate }) {
           color: "var(--brand-gold)",
         }}
       >
-        View preview →
+        Preview &amp; edit →
       </div>
     </Link>
   );

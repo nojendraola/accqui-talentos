@@ -55,6 +55,18 @@ export default async function DataRightsPage() {
   const email = user.email ?? "";
   const admin = supabaseAdmin();
 
+  // Role for the topbar's "Admin →" link — without this, an admin's link
+  // silently vanished on sub-pages and reappeared back on /portal.
+  const { data: profileRow } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+  const role =
+    profileRow?.role === "admin" || profileRow?.role === "super_admin"
+      ? (profileRow.role as "admin" | "super_admin")
+      : null;
+
   const { data: applicants } = await admin
     .from("applicants")
     .select("id, full_name, data_deletion_requested_at, data_export_requested_at")
@@ -97,7 +109,7 @@ export default async function DataRightsPage() {
           {/* Phase 2 audit fix: shared PortalTopBar replaces the inline
               topbar so every portal sub-page has a clickable brand link AND
               a sign-out button (previously only /portal had sign-out). */}
-          <PortalTopBar contextLabel="Your data" showBackToPortal />
+          <PortalTopBar contextLabel="Your data" showBackToPortal userRole={role} />
 
 
           {/* Hero */}
@@ -112,7 +124,7 @@ export default async function DataRightsPage() {
 
           {/* Rights summary — mirrors /privacy "Your rights" section */}
           <div className="play-card" style={{ marginBottom: "24px" }}>
-            <div className="play-prose__eyebrow">Your rights</div>
+            <div className="play-eyebrow">Your rights</div>
             {/* Phase 3 audit fix: .play-prose is a full-width article wrapper
                 (720px max-width, generous padding). Applied inside a card here
                 it forces the wrong typographic scale + padding. Replaced with
@@ -144,25 +156,23 @@ export default async function DataRightsPage() {
             </div>
           </div>
 
-          {/* Deletion already requested — surface it clearly */}
+          {/* Deletion already requested — surface it clearly.
+              Semantic --error tokens, not --coral (decorative-only). */}
           {deletionRequestedAt && (
             <div
               className="play-card"
               role="status"
               style={{
                 marginBottom: "24px",
-                borderColor: "var(--coral)",
+                borderColor: "var(--error)",
                 borderWidth: "1.5px",
-                background: "rgba(255, 77, 109, 0.06)",
+                background: "rgba(196, 21, 62, 0.05)",
               }}
             >
               <strong>Deletion requested on {formatDate(deletionRequestedAt)}.</strong>{" "}
               We&apos;ll remove your data within 30 days of that date and send you a
               confirmation. If you have questions, write to{" "}
-              <a
-                href="mailto:hello@accqui.com"
-                style={{ color: "var(--blue)", textDecoration: "underline", textUnderlineOffset: "3px" }}
-              >
+              <a href="mailto:hello@accqui.com" className="play-portal__link">
                 hello@accqui.com
               </a>
               .
@@ -179,17 +189,11 @@ export default async function DataRightsPage() {
           <div className="play-portal__foot">
             <span>
               Questions about how we handle data? Read our{" "}
-              <Link
-                href="/privacy"
-                style={{ color: "var(--blue)", textDecoration: "underline", textUnderlineOffset: "3px", fontWeight: 600 }}
-              >
+              <Link href="/privacy" className="play-portal__link">
                 full privacy notice
               </Link>
               , or write to us at{" "}
-              <a
-                href="mailto:hello@accqui.com"
-                style={{ color: "var(--blue)", textDecoration: "underline", textUnderlineOffset: "3px", fontWeight: 600 }}
-              >
+              <a href="mailto:hello@accqui.com" className="play-portal__link">
                 hello@accqui.com
               </a>
               . You can also complain to the{" "}
@@ -197,7 +201,7 @@ export default async function DataRightsPage() {
                 href="https://ico.org.uk/"
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ color: "var(--blue)", textDecoration: "underline", textUnderlineOffset: "3px" }}
+                className="play-portal__link"
               >
                 ICO
               </a>{" "}

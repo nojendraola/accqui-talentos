@@ -1,33 +1,20 @@
 "use client";
 
-// Mobile admin navigation — hamburger sheet exposing ALL 11 admin destinations.
+// Mobile admin navigation — hamburger sheet exposing every admin destination
+// (the list lives in src/lib/admin/nav.ts, shared with the desktop AdminNav).
 // Replaces the previous flat 3-link row (Home / Apps / Interviews) which left
-// 8 destinations hidden on mobile.
+// most destinations hidden on mobile.
 //
 // Uses native <details>/<summary> for the disclosure — zero JS framework
 // dependencies, keyboard-accessible by default, plays nicely with screen
-// readers. usePathname highlights the active route. Closes the sheet on
-// link click so the user lands on their target without re-tapping.
+// readers. usePathname highlights the active route (shared longest-prefix
+// matcher, so only one item is marked active on nested routes). Closes the
+// sheet on link click so the user lands on their target without re-tapping.
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-
-const LINKS = [
-  { href: "/admin", label: "Dashboard", exact: true },
-  { href: "/admin/intelligence", label: "Intelligence" },
-  { href: "/admin/applications", label: "Applications" },
-  { href: "/admin/interviews", label: "Interviews" },
-  { href: "/admin/interviews/intelligence", label: "Interview intel" },
-  { href: "/admin/contributors", label: "Contributors" },
-  { href: "/admin/ambassadors", label: "Ambassadors" },
-  { href: "/admin/community", label: "Community" },
-  { href: "/admin/bugs", label: "Bug reports" },
-  { href: "/admin/research", label: "Research" },
-  { href: "/admin/email-templates", label: "Email templates" },
-  { href: "/admin/team", label: "Team" },
-  { href: "/admin/settings", label: "Settings" },
-];
+import { ADMIN_NAV_LINKS, isActive } from "@/lib/admin/nav";
 
 export function AdminMobileNav() {
   const pathname = usePathname();
@@ -107,10 +94,8 @@ export function AdminMobileNav() {
         aria-label="Admin"
       >
         <ul className="flex flex-col">
-          {LINKS.map((link) => {
-            const active = link.exact
-              ? pathname === link.href
-              : pathname === link.href || pathname.startsWith(`${link.href}/`);
+          {ADMIN_NAV_LINKS.map((link) => {
+            const active = isActive(pathname, link.href);
             return (
               <li key={link.href}>
                 <Link

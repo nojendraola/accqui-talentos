@@ -49,10 +49,10 @@ export default async function AccountSettingsPage() {
         Skip to content
       </a>
       <main id="main" className="play-portal">
-        <div
-          className="play-portal__container"
-          style={{ maxWidth: 720, margin: "0 auto" }}
-        >
+        {/* Container stays at the shared portal width so the brand and the
+            right-side buttons don't jump horizontally on navigation; only
+            the content column below is narrowed. */}
+        <div className="play-portal__container">
           <PortalTopBar
             contextLabel="Account"
             showBackToPortal
@@ -60,86 +60,70 @@ export default async function AccountSettingsPage() {
             showAccountSettings={false}
           />
 
-          <div className="play-portal__hero" style={{ paddingBottom: 12 }}>
-            <div className="play-portal__greeting">Account settings</div>
-            <h1 className="play-portal__h1">Your account.</h1>
-          </div>
+          <div style={{ maxWidth: 720 }}>
+            <div className="play-portal__hero" style={{ paddingBottom: 12 }}>
+              <div className="play-portal__greeting">Account settings</div>
+              <h1 className="play-portal__h1">Your account.</h1>
+            </div>
 
-          {/* Read-only info card */}
-          <div
-            className="play-card"
-            style={{ padding: 24, marginBottom: 24 }}
-          >
-            <h2 className="play-eyebrow">Account info</h2>
-            <dl
-              style={{
-                display: "grid",
-                gridTemplateColumns: "auto 1fr",
-                gap: "12px 20px",
-                marginTop: 16,
-                marginBottom: 0,
-                fontSize: 15,
-              }}
+            {/* Read-only info card */}
+            <div
+              className="play-card"
+              style={{ padding: 24, marginBottom: 24 }}
             >
-              <dt style={{ color: "var(--muted)", fontWeight: 600 }}>Email</dt>
-              <dd style={{ margin: 0 }}>
-                <code style={{ fontSize: 14 }}>{email}</code>
-              </dd>
-              <dt style={{ color: "var(--muted)", fontWeight: 600 }}>Role</dt>
-              <dd style={{ margin: 0 }}>
-                {role === "super_admin"
-                  ? "Super admin"
-                  : role === "admin"
-                    ? "Admin"
-                    : "Applicant"}
-              </dd>
-            </dl>
-            <p
-              style={{
-                fontSize: 13,
-                color: "var(--muted)",
-                marginTop: 16,
-                marginBottom: 0,
-              }}
-            >
-              Need to change your email? Write to{" "}
-              <a
-                href="mailto:hello@accqui.com"
+              <h2 className="play-eyebrow">Account info</h2>
+              <dl
                 style={{
-                  color: "var(--blue)",
-                  textDecoration: "underline",
-                  textUnderlineOffset: 3,
+                  display: "grid",
+                  gridTemplateColumns: "auto 1fr",
+                  gap: "12px 20px",
+                  marginTop: 16,
+                  marginBottom: 0,
+                  fontSize: 15,
                 }}
               >
-                hello@accqui.com
-              </a>{" "}
-              and we&apos;ll sort it.
-            </p>
-          </div>
+                <dt style={{ color: "var(--muted)", fontWeight: 600 }}>Email</dt>
+                <dd style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>
+                  {email}
+                </dd>
+                <dt style={{ color: "var(--muted)", fontWeight: 600 }}>Role</dt>
+                <dd style={{ margin: 0 }}>
+                  {role === "super_admin"
+                    ? "Super admin"
+                    : role === "admin"
+                      ? "Admin"
+                      : "Applicant"}
+                </dd>
+              </dl>
+              <p
+                style={{
+                  fontSize: 13,
+                  color: "var(--muted)",
+                  marginTop: 16,
+                  marginBottom: 0,
+                }}
+              >
+                Need to change your email? Write to{" "}
+                <a href="mailto:hello@accqui.com" className="play-portal__link">
+                  hello@accqui.com
+                </a>{" "}
+                and we&apos;ll sort it.
+              </p>
+            </div>
 
-          {/* Editable name + password */}
-          <AccountSettingsForm initialName={fullName} />
+            {/* Editable name + password */}
+            <AccountSettingsForm initialName={fullName} />
 
-          {/* Useful links — GDPR data + sign-out hint */}
-          <div
-            className="play-portal__foot"
-            style={{ marginTop: 32, paddingTop: 24 }}
-          >
-            <Link
-              href="/portal/data"
-              style={{
-                color: "var(--blue)",
-                textDecoration: "underline",
-                textUnderlineOffset: "3px",
-                fontWeight: 600,
-              }}
-            >
-              Your data rights →
-            </Link>
-            <span>
-              Sign out from the top bar — your session ends instantly and
-              you&apos;ll need to sign back in.
-            </span>
+            {/* Useful links — GDPR data + sign-out hint */}
+            <div className="play-portal__foot">
+              <Link href="/portal/data" className="play-portal__link">
+                Your data rights →
+              </Link>
+              <span>
+                Sign out from the top bar — your session ends instantly and
+                you&apos;ll need to sign back in.
+              </span>
+            </div>
           </div>
         </div>
       </main>
