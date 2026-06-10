@@ -8,27 +8,31 @@ const supabase = supabaseBrowser();
 export function WaitlistForm() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [email, setEmail] = useState("");
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
     setSubmitting(true);
+    setFailed(false);
 
-    // Optimistic UI — show success immediately, fire writes in background
-    setSubmitted(true);
-
+    // Honest UI: success only renders once the insert actually resolved.
+    // A duplicate email (unique violation) still counts as "on the list".
     const cleanEmail = email.trim();
-    try {
-      await supabase.from("waitlist").insert({
-        email: cleanEmail,
-        source: "signup-cta-talentos",
-        user_agent: navigator.userAgent,
-        referrer: document.referrer || null,
-      });
-    } catch (err) {
-      // 409 duplicates are fine; log everything else
-      console.warn("waitlist insert:", err);
+    const { error } = await supabase.from("waitlist").insert({
+      email: cleanEmail,
+      source: "signup-cta-talentos",
+      user_agent: navigator.userAgent,
+      referrer: document.referrer || null,
+    });
+
+    if (!error || error.code === "23505") {
+      setSubmitted(true);
+    } else {
+      console.warn("waitlist insert:", error);
+      setFailed(true);
+      setSubmitting(false);
     }
   }
 
@@ -76,6 +80,13 @@ export function WaitlistForm() {
       <button type="submit" disabled={submitting}>
         {submitting ? "Joining…" : "Join the list"}
       </button>
+      {failed && (
+        <p role="alert" style={{ marginTop: 10, fontSize: 14, color: "var(--error, #c4153e)" }}>
+          That didn&apos;t go through — please try again, or email{" "}
+          <a href="mailto:hello@accqui.com">hello@accqui.com</a> and we&apos;ll
+          add you ourselves.
+        </p>
+      )}
     </form>
   );
 }

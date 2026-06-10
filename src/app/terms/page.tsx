@@ -125,28 +125,32 @@ export default function TermsPage() {
 
           <h2>Our liability</h2>
           <p>
-            The site is provided as-is while we build. To the extent the law
-            allows, we&apos;re not liable for losses arising from your use of
-            the site, the demos, or the templates — including decisions you
-            make in a tenancy dispute. Nothing in these terms limits
-            liability that cannot lawfully be limited (for example, for
-            fraud, or for death or personal injury caused by negligence).
-            Nothing here affects your statutory rights.
+            The site is provided as-is while we build. We&apos;re responsible
+            for foreseeable loss caused by us breaking these terms — and not
+            for losses that aren&apos;t, including the outcome of decisions
+            you make in a tenancy dispute after using the demos or templates.
+            Nothing in these terms limits liability that cannot lawfully be
+            limited (for example, for fraud, or for death or personal injury
+            caused by negligence). Nothing here affects your statutory
+            rights.
           </p>
 
           <h2>Changes</h2>
           <p>
             When we change these terms we&apos;ll update the version number
-            and date at the top, and for meaningful changes we&apos;ll tell
-            account holders by email. Continuing to use the site after a
-            change means you accept it.
+            and date at the top; for meaningful changes we&apos;ll post a
+            notice on the site and, where we can, email account holders. If
+            you don&apos;t accept a change, stop using the site — and you can
+            ask us to delete your account at any time.
           </p>
 
           <h2>The boring-but-important bit</h2>
           <p>
             These terms are governed by the law of England and Wales, and the
-            courts of England and Wales have jurisdiction. If one part of
-            these terms turns out to be unenforceable, the rest still stands.
+            courts of England and Wales have non-exclusive jurisdiction — if
+            you live in Scotland or Northern Ireland, you can also bring
+            proceedings there. If one part of these terms turns out to be
+            unenforceable, the rest still stands.
           </p>
 
           <footer className="play-prose__meta">

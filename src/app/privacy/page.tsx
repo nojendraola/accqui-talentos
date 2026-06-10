@@ -66,6 +66,7 @@ export default function PrivacyPage() {
             <li><strong>Recruitment</strong> — to evaluate your application and (if relevant) invite you to interview.</li>
             <li><strong>Research</strong> — to understand how renting works for real people, with your explicit consent.</li>
             <li><strong>Community &amp; beta testing</strong> — only if you opt in.</li>
+            <li><strong>Waitlist</strong> — with your consent, to write to you when Accqui opens in your city; kept until launch in your city or until you ask us to remove you.</li>
           </ul>
           <p>
             Legal basis: legitimate interest (recruitment) and your consent
@@ -84,10 +85,12 @@ export default function PrivacyPage() {
           <h2>Your rights</h2>
           <p>You can at any time:</p>
           <ul>
-            <li>Download all data we hold about you.</li>
+            <li>Download the data we hold about you — your application data instantly from your portal; anything beyond it, email us and we&apos;ll compile it.</li>
             <li>Delete your account and the data associated with it.</li>
             <li>Correct anything that&apos;s wrong.</li>
             <li>Withdraw consent for research, community, or beta.</li>
+            <li>Object to, or ask us to restrict, processing based on our legitimate interests — including the recruitment processing described above.</li>
+            <li>Receive the data you gave us in a portable, machine-readable format.</li>
           </ul>
           <p>
             Email <a href="mailto:hello@accqui.com">hello@accqui.com</a> from the address
@@ -148,10 +151,12 @@ export default function PrivacyPage() {
             <li>Resend (transactional email)</li>
             <li>Cal.com (interview scheduling)</li>
             <li>
-              Anthropic (AI-assisted application review — only application
-              content, not contact details; processed in the United States
-              under their data processing terms, which include the standard
-              safeguards for UK–US transfers)
+              Anthropic (AI assistance with application review, interview
+              summaries and — with your consent — feedback drafting; they
+              receive your application answers and your name, plus interview
+              transcripts and notes where you&apos;ve consented — never your
+              email or phone number from our records; processed in the United
+              States under Anthropic&apos;s data-processing agreement)
             </li>
             <li>
               Notion (interview meeting notes and, where you have consented,
@@ -168,7 +173,8 @@ export default function PrivacyPage() {
             offer decision is made by a person, and AI-drafted feedback is
             reviewed and approved by a senior team member before it is sent.
             If you&apos;d like a decision re-checked without any AI
-            assistance, email us and we&apos;ll do exactly that.
+            assistance, email us — a person will re-review your application
+            without using AI tools, normally within 14 days.
           </p>
 
           <h2>Cookies</h2>

@@ -45,7 +45,7 @@ export const MANIFESTO = {
 
 export const VOICES = {
   eyebrow: "Testimony",
-  heading: "For years, renters have been telling us the same stories.",
+  heading: "For years, renters have been telling the same stories.",
   // Provenance shown under the wall — these are public-forum posts, not
   // Accqui customers, and we say so.
   note: "Real posts from public UK forums, lightly edited for length. The faces are illustrations, not the posters. As Leeds opens, these become our own community's voices.",
@@ -73,13 +73,13 @@ export const FEATURES = {
 };
 
 export const SHOWCASE = {
-  eyebrow: "Available first",
+  eyebrow: "First tool · launching 2026",
   heading: "Ten quiet minutes that change everything.",
   body: "Move-in day is the only moment in a tenancy where you have nothing to prove and everything to capture. We've made that moment count.",
   caption: "A MOVE-IN, DOCUMENTED.",
   bullets: [
     "Guided room-by-room walkthrough",
-    "Every photo timestamped, locked against editing",
+    "Photos timestamped and locked against editing",
     "Meter readings against your address",
     "Housemates contribute by code",
     "Delivered as a beautifully composed record",
@@ -111,7 +111,7 @@ export const FOUNDER = {
   eyebrow: "From the founder",
   initial: "O",
   quote: "\"They said wear a jumper. £600 for cleaning. Asked for repairs — got an eviction notice the next week.\"",
-  body: "These are the stories I read every day, and the stories I lived myself. Accqui exists because UK renters deserve the calm, considered tools every other industry takes for granted. We're not promising to fix renting — only to give you the most carefully-made set of instruments any tenant in this country has ever had.",
+  body: "These are the stories I read every day — and versions of them I've lived myself. Accqui exists because UK renters deserve the calm, considered tools every other industry takes for granted. We're not promising to fix renting — only to give you the most carefully-made set of instruments any tenant in this country has ever had.",
   name: "Ola",
   role: "Founder · Leeds",
 };

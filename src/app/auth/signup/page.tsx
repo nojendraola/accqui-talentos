@@ -45,7 +45,9 @@ export default async function SignUpPage({
       legalNote={
         <>
           By creating an account, you agree to our{" "}
-          <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.
+          <Link href="/terms">Terms</Link>. Our{" "}
+          <Link href="/privacy">Privacy notice</Link> explains how we handle
+          your data.
         </>
       }
     >

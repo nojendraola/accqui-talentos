@@ -47,8 +47,9 @@ export default async function SignInPage({
       }
       legalNote={
         <>
-          By signing in, you agree to our{" "}
-          <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.
+          By signing in, you agree to our <Link href="/terms">Terms</Link>.
+          Our <Link href="/privacy">Privacy notice</Link> explains how we
+          handle your data.
         </>
       }
     >
