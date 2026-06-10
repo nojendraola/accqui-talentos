@@ -94,6 +94,15 @@ export async function submitApplication(
     if (!applicant) {
       return { ok: false, error: "We couldn't find that application." };
     }
+    // Submitting is a one-way door: a non-draft row is already decided (or
+    // in review) and re-promoting it would reset its status to "new" and
+    // re-fire side-effects. Reject instead of silently re-submitting.
+    if (!applicant.draft) {
+      return {
+        ok: false,
+        error: "This application has already been submitted.",
+      };
+    }
 
     const { data: answerRows, error: answersError } = await supabase
       .from("candidate_answers")
@@ -106,6 +115,17 @@ export async function submitApplication(
     const answers: Record<string, string> = {};
     for (const row of answerRows ?? []) {
       answers[row.question_key] = row.answer ?? "";
+    }
+
+    // Server-side consent backstop. The wizard gates this client-side, but
+    // the UUID is the only capability an anonymous caller needs — never
+    // promote a row whose stored answers don't carry the explicit GDPR yes.
+    if (answers["gdpr_agreed"] !== "yes") {
+      return {
+        ok: false,
+        error:
+          "We can't submit without your agreement to the privacy notice — please tick the consent box on the final step.",
+      };
     }
 
     // Consents live as candidate_answers ("yes"/""), the wizard maps them to

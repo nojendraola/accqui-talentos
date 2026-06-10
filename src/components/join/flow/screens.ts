@@ -482,7 +482,7 @@ export const SCREENS: ScreenConfig[] = [
     heading: "Did you discover issues after moving in?",
     voice: true,
     optional: true,
-    showIf: (a) => a.property_matched_listing === "no",
+    showIf: (a) => a.ever_rented === "yes" && a.property_matched_listing === "no",
   },
   {
     id: "took_photos_videos",
@@ -506,7 +506,7 @@ export const SCREENS: ScreenConfig[] = [
     options: CAPTURE_TOOL_OPTIONS,
     optional: true,
     autoAdvance: true,
-    showIf: (a) => a.took_photos_videos === "yes",
+    showIf: (a) => a.ever_rented === "yes" && a.took_photos_videos === "yes",
   },
   {
     id: "storage_location",
@@ -517,7 +517,7 @@ export const SCREENS: ScreenConfig[] = [
     heading: "Where were they stored?",
     placeholder: "e.g. my phone, Google Photos, a WhatsApp chat",
     optional: true,
-    showIf: (a) => a.took_photos_videos === "yes",
+    showIf: (a) => a.ever_rented === "yes" && a.took_photos_videos === "yes",
   },
   {
     id: "needed_later",
@@ -529,7 +529,7 @@ export const SCREENS: ScreenConfig[] = [
     options: YESNO,
     optional: true,
     autoAdvance: true,
-    showIf: (a) => a.took_photos_videos === "yes",
+    showIf: (a) => a.ever_rented === "yes" && a.took_photos_videos === "yes",
   },
   {
     id: "easy_to_find",
@@ -541,7 +541,7 @@ export const SCREENS: ScreenConfig[] = [
     options: YESNO,
     optional: true,
     autoAdvance: true,
-    showIf: (a) => a.took_photos_videos === "yes",
+    showIf: (a) => a.ever_rented === "yes" && a.took_photos_videos === "yes",
   },
   {
     id: "unfair_deduction",
@@ -564,7 +564,7 @@ export const SCREENS: ScreenConfig[] = [
     heading: "What was the reason given?",
     voice: true,
     optional: true,
-    showIf: (a) => a.unfair_deduction === "yes",
+    showIf: (a) => a.ever_rented === "yes" && a.unfair_deduction === "yes",
   },
   {
     id: "had_evidence",
@@ -576,7 +576,7 @@ export const SCREENS: ScreenConfig[] = [
     options: YESNO,
     optional: true,
     autoAdvance: true,
-    showIf: (a) => a.unfair_deduction === "yes",
+    showIf: (a) => a.ever_rented === "yes" && a.unfair_deduction === "yes",
   },
   {
     id: "challenge_successful",
@@ -588,7 +588,7 @@ export const SCREENS: ScreenConfig[] = [
     options: YESNO,
     optional: true,
     autoAdvance: true,
-    showIf: (a) => a.unfair_deduction === "yes",
+    showIf: (a) => a.ever_rented === "yes" && a.unfair_deduction === "yes",
   },
   {
     id: "one_problem_to_solve",

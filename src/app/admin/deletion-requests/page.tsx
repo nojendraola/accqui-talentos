@@ -36,11 +36,13 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
-/** Days until the 30-day deadline; negative = overdue. Ceil so a request made
- *  moments ago shows the full 30 and "0" only appears on deadline day. */
+/** Days until the 30-day deadline; negative = overdue. Floor, so "Due today"
+ *  means the deadline falls within the next 24h and overdue trips the moment
+ *  the deadline passes — never a day late. A request made moments ago shows
+ *  29, erring early rather than late on a statutory deadline. */
 function daysRemaining(requestedAt: string, now: number): number {
   const deadline = new Date(requestedAt).getTime() + DEADLINE_DAYS * MS_PER_DAY;
-  return Math.ceil((deadline - now) / MS_PER_DAY);
+  return Math.floor((deadline - now) / MS_PER_DAY);
 }
 
 function deadlineLabel(days: number): string {
@@ -82,7 +84,27 @@ export default async function DeletionRequestsPage() {
     .order("data_deletion_requested_at", { ascending: true });
 
   if (error) {
+    // This page exists to keep eyes on a statutory deadline — a failed read
+    // must never masquerade as an empty queue.
     console.error("admin/deletion-requests read error:", error);
+    return (
+      <div className="space-y-8">
+        <header>
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--brand-navy)]">
+            Deletion requests
+          </h1>
+        </header>
+        <div
+          role="alert"
+          className="rounded-[var(--radius-card)] border border-red-300 bg-red-50 p-6 text-sm text-red-800"
+        >
+          <strong>Couldn&apos;t load the deletion queue.</strong> The database
+          read failed, so this page can&apos;t confirm whether requests are
+          waiting. Reload to retry — if this persists, check the queue
+          directly in Supabase before assuming it&apos;s empty.
+        </div>
+      </div>
+    );
   }
 
   // Per-request server component (force-dynamic): "now" is the request time.

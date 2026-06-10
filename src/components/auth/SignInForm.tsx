@@ -10,7 +10,7 @@
 // Both paths set Supabase cookies server-side and redirect to ?next=…
 // (defaulting to /portal).
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -43,6 +43,17 @@ export function SignInForm() {
   const busy = submitting || redirecting;
   const credentialsError = status.kind === "error" && status.source === "credentials";
 
+  // Back-from-Google restores this page from the bfcache with status still
+  // google_redirecting (form fully disabled). pageshow with persisted=true
+  // is exactly that restore — reset to idle so the form is usable again.
+  useEffect(() => {
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setStatus({ kind: "idle" });
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
   function onPasswordSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -50,16 +61,26 @@ export function SignInForm() {
     setStatus({ kind: "submitting" });
 
     startTransition(async () => {
-      const cleanEmail = email.trim();
-      const r = await signInWithPasswordAction(cleanEmail, password, next);
-      if (!r.ok) {
-        setStatus({ kind: "error", message: r.message, source: "credentials" });
-        return;
+      try {
+        const cleanEmail = email.trim();
+        const r = await signInWithPasswordAction(cleanEmail, password, next);
+        if (!r.ok) {
+          setStatus({ kind: "error", message: r.message, source: "credentials" });
+          return;
+        }
+        // router.refresh() so server components re-render with the session,
+        // then router.push to the next page.
+        router.refresh();
+        router.push(r.redirectTo ?? "/portal");
+      } catch {
+        // The action call itself rejected (offline, deploy skew) — without
+        // this catch, `submitting` would disable the form forever.
+        setStatus({
+          kind: "error",
+          message: "Couldn't reach the server. Check your connection and try again.",
+          source: "credentials",
+        });
       }
-      // router.refresh() so server components re-render with the session,
-      // then router.push to the next page.
-      router.refresh();
-      router.push(r.redirectTo ?? "/portal");
     });
   }
 
@@ -67,16 +88,25 @@ export function SignInForm() {
     if (busy) return;
     setStatus({ kind: "google_redirecting" });
     startTransition(async () => {
-      const r = await signInWithGoogleAction(next);
-      if (!r.ok || !r.redirectTo) {
-        // Must leave google_redirecting here — busy disables the whole form,
-        // and a server-action return resolves (never rejects) this await.
-        setStatus({ kind: "error", message: r.message, source: "google" });
-        return;
+      try {
+        const r = await signInWithGoogleAction(next);
+        if (!r.ok || !r.redirectTo) {
+          // Must leave google_redirecting here — busy disables the whole form.
+          setStatus({ kind: "error", message: r.message, source: "google" });
+          return;
+        }
+        // Supabase's authorize URL is external — router.push can't take it.
+        // Status stays google_redirecting until the full navigation lands.
+        window.location.assign(r.redirectTo);
+      } catch {
+        // A handled failure returns {ok:false}; this catch covers the await
+        // itself rejecting — the path that used to brick the whole form.
+        setStatus({
+          kind: "error",
+          message: "Couldn't start Google sign-in. Check your connection and try again.",
+          source: "google",
+        });
       }
-      // Supabase's authorize URL is external — router.push can't take it.
-      // Status stays google_redirecting until the full navigation lands.
-      window.location.assign(r.redirectTo);
     });
   }
 

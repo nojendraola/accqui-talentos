@@ -307,7 +307,18 @@ function FlowEngine() {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      await flushNow();
+      // Hard gate: once submitApplication flips draft=false, queued answers
+      // become unwritable (saveAnswers rejects non-drafts). Never promote
+      // while the queue holds undrained rows.
+      const drained = await flushNow();
+      if (!drained) {
+        setSubmitError(
+          "Some of your answers haven't reached our servers yet — nothing has been sent. " +
+          "Check your connection and press submit again; your typing is safe in this tab until then.",
+        );
+        setSubmitting(false);
+        return;
+      }
       const res = await submitApplication(applicantId);
       if (res.ok) {
         if (typeof window !== "undefined") localStorage.removeItem(LS_KEY);
