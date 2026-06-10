@@ -9,7 +9,7 @@ export const revalidate = 3600;
 export const metadata: Metadata = buildMetadata({
   title: "Join the movement",
   description:
-    "Apply, contribute, beta-test, or join the Accqui community. One question at a time, about 10 minutes — auto-saved, so you can leave and come back.",
+    "Apply, contribute, beta-test, or join the Accqui community. One question at a time, 25–35 minutes — auto-saved, so you can leave and come back.",
   path: "/join",
 });
 
@@ -111,7 +111,7 @@ export default function JoinLandingPage() {
             </div>
             <div className="play-join__role">
               <div className="play-join__role-dot" />
-              ~10 min — Application time
+              25–35 min — Worth doing properly
             </div>
             <div className="play-join__role">
               <div className="play-join__role-dot" />
@@ -134,8 +134,8 @@ export default function JoinLandingPage() {
             </Link>
           </div>
           <p className="play-join__meta">
-            One question at a time · about 10 minutes · auto-saved, so you can
-            leave and come back
+            One question at a time · 25–35 minutes done properly · auto-saved,
+            so you can leave and come back
           </p>
         </div>
 

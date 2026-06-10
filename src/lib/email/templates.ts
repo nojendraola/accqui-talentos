@@ -118,7 +118,7 @@ const applicationReceived: EmailTemplate = {
       "",
       "Thank you for applying to join us at Accqui. Your application has landed safely, and we're glad you're here.",
       "",
-      "Here's what happens next: we read every single application ourselves — properly, not a keyword scan. It takes us a little time to do that justice, so please bear with us. If your story resonates, we'll be in touch to talk.",
+      "Here's what happens next: a person on the team reads your application properly — we use AI tools to help us organise and summarise, but people make every decision. It takes us a little time to do that justice, so please bear with us. If your story resonates, we'll be in touch to talk.",
       "",
       "You can return to your application any time, and there's nothing more you need to do for now.",
       "",
@@ -138,7 +138,7 @@ const applicationReceived: EmailTemplate = {
         Thank you for applying to join us at Accqui. Your application has landed safely, and we're glad you're here.
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">
-        Here's what happens next: we read every single application ourselves &mdash; properly, not a keyword scan. It takes us a little time to do that justice, so please bear with us. If your story resonates, we'll be in touch to talk.
+        Here's what happens next: a person on the team reads your application properly &mdash; we use AI tools to help us organise and summarise, but people make every decision. It takes us a little time to do that justice, so please bear with us. If your story resonates, we'll be in touch to talk.
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">
         You can return to your application any time, and there's nothing more you need to do for now.

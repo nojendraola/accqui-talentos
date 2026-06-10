@@ -23,6 +23,7 @@ import Link from "next/link";
 import { WaitlistForm } from "../WaitlistForm";
 import { MANIFESTO, HOW, FOUNDER, CTA, FOOTER } from "../landingContent";
 import { IMG } from "../landingImages";
+import { legalLine } from "@/lib/legal";
 
 /* ── Shared constants ─────────────────────────────────────── */
 /* NOTE: per Directive §4.2 these should ultimately come from
@@ -272,10 +273,13 @@ function FounderSection() {
           <div className="cm-founder__frame">
             {/* landingImages.ts: use plain <img> for picsum mocks — next/image
                 would require remote domain config. Swap at launch. */}
+            {/* Placeholder monogram, not a photograph — the alt must not
+                claim otherwise. Swap image + alt together at launch. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={IMG.founder}
-              alt="Ola, founder of Accqui"
+              alt=""
+              role="presentation"
               className="cm-founder__portrait"
               loading="lazy"
               width={900}
@@ -485,9 +489,14 @@ function FooterSection() {
         ))}
       </div>
 
-      {/* Bottom bar */}
+      {/* Bottom bar — copyright line plus the statutory trading
+          disclosure (renders only the identity fields that are real). */}
       <div className="cm-footer__bottom">
-        <span className="cm-footer__copy">{FOOTER.bottomLeft}</span>
+        <span className="cm-footer__copy">
+          {FOOTER.bottomLeft}
+          <br />
+          {legalLine()}
+        </span>
         <a
           href={`mailto:${FOOTER.bottomRight}`}
           className="cm-footer__email"

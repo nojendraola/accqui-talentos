@@ -23,6 +23,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: "/community",   priority: 0.7,  freq: "weekly"  as const },
     { url: "/feedback",    priority: 0.6,  freq: "monthly" as const },
     { url: "/privacy",     priority: 0.3,  freq: "yearly"  as const },
+    { url: "/terms",       priority: 0.3,  freq: "yearly"  as const },
   ];
   return urls.map((u) => ({
     url: `${base}${u.url}`,

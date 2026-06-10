@@ -46,6 +46,9 @@ export const MANIFESTO = {
 export const VOICES = {
   eyebrow: "Testimony",
   heading: "For years, renters have been telling us the same stories.",
+  // Provenance shown under the wall — these are public-forum posts, not
+  // Accqui customers, and we say so.
+  note: "Real posts from public UK forums, lightly edited for length. The faces are illustrations, not the posters. As Leeds opens, these become our own community's voices.",
   items: [
     { marker: "Boiler · Mumsnet", quote: "\"Boiler's been broken three weeks. They said wear a jumper.\"", src: "UK tenant · 2024" },
     { marker: "Deposit · Reddit", quote: "\"£600 for professional cleaning. The flat was already clean.\"", src: "UK tenant · 2025" },
@@ -76,7 +79,7 @@ export const SHOWCASE = {
   caption: "A MOVE-IN, DOCUMENTED.",
   bullets: [
     "Guided room-by-room walkthrough",
-    "Timestamped, cryptographically sealed",
+    "Every photo timestamped, locked against editing",
     "Meter readings against your address",
     "Housemates contribute by code",
     "Delivered as a beautifully composed record",
@@ -86,7 +89,7 @@ export const SHOWCASE = {
 export const HOW = {
   eyebrow: "How it works",
   heading: "Considered, in every detail.",
-  lede: "No accounts. No subscriptions. No paywalls. Open Accqui when you need it — leave it when you don't. Like a beautifully made tool, sitting quietly on a shelf, ready.",
+  lede: "No subscriptions. No paywalls. No clutter. Open Accqui when you need it — leave it when you don't. Like a beautifully made tool, sitting quietly on a shelf, ready.",
   steps: [
     { n: "01", title: ["Begin with", "your home."], body: "Enter your address. Choose your moment — a viewing, a move-in, a dispute." },
     { n: "02", title: ["We do the", "careful work."], body: "Drafting, capturing, tracking — we handle the precision while you stay in the moment." },
@@ -99,7 +102,7 @@ export const TRUST = {
   heading: "The scale of what's at stake — and the absence of anyone doing anything about it.",
   figs: [
     { value: "£5.5", unit: "bn", lbl: "in UK rental deposits sit in protected schemes. Only one per cent gets formally disputed each year.", src: "TDS · 2024" },
-    { value: "814", unit: "k", lbl: "UK renters at risk of losing their homes last winter — one in ten of everyone privately renting.", src: "Shelter · 2024" },
+    { value: "814", unit: "k", lbl: "UK renters were at risk of losing their homes last winter.", src: "Shelter · 2024" },
     { value: "22", unit: "%", lbl: "of UK private rented homes fail the Decent Homes Standard, often without their tenants knowing.", src: "English Housing Survey · 2024" },
   ],
 };
@@ -149,6 +152,7 @@ export const FOOTER = {
         // a void placeholder that scrolled to page top on click. No /press
         // route exists. Re-add this entry if/when a real press page ships.
         { label: "Privacy", href: "/privacy" },
+        { label: "Terms", href: "/terms" },
       ],
     },
   ],

@@ -14,12 +14,34 @@
 // Unknown placeholders are left as-is (good signal during preview).
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { legalLine } from "@/lib/legal";
 import {
   EMAIL_TEMPLATES,
   type EmailTemplateKey,
   type RenderedEmail,
   getTemplate,
 } from "./templates";
+
+// UK trading disclosures (Companies Act 2006 s.82) require the registered
+// identity on business email. Appended here — the single choke point every
+// send passes through — so it applies to code defaults AND admin overrides
+// without each template carrying its own copy.
+function withLegalFooter(rendered: RenderedEmail): RenderedEmail {
+  const line = legalLine();
+  const text = `${rendered.text}\n\n—\n${line}`;
+  const footerHtml = `
+      <p style="margin:32px 0 0;padding-top:16px;border-top:1px solid rgba(17,17,17,0.12);font-size:12px;line-height:1.6;color:#6B675F;text-align:center;">
+        ${line}
+      </p>`;
+  // Inject inside the outer wrapper divs so the footer sits on the email's
+  // paper background; fall back to a plain append if a template ever
+  // changes its closing structure.
+  const m = rendered.html.match(/(\s*<\/div>\s*<\/div>)\s*$/);
+  const html = m
+    ? rendered.html.slice(0, m.index) + footerHtml + m[1]
+    : rendered.html + footerHtml;
+  return { subject: rendered.subject, text, html };
+}
 
 /** Replace {{name}} placeholders with values from `vars`. */
 export function interpolate(
@@ -92,9 +114,9 @@ export async function renderWithOverrides(
   }
 
   const defaultRendered = template.render(vars);
-  if (!override) return defaultRendered;
+  if (!override) return withLegalFooter(defaultRendered);
 
-  return {
+  return withLegalFooter({
     subject:
       override.subject != null
         ? interpolate(override.subject, vars)
@@ -107,7 +129,7 @@ export async function renderWithOverrides(
       override.html_body != null
         ? interpolate(override.html_body, vars)
         : defaultRendered.html,
-  };
+  });
 }
 
 /** All template keys — for the admin index page. */

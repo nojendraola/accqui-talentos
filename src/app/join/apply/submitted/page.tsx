@@ -98,10 +98,11 @@ export default function SubmittedPage() {
           <section className="play-done__card" aria-label="What happens next">
             <h2 className="play-done__card-title">What happens next</h2>
             <p>
-              We read every single application ourselves — properly, not a keyword
-              scan — so it takes us a little time to do yours justice. If your story
-              resonates, we&apos;ll be in touch to talk. Keep an eye on your inbox
-              (a confirmation is on its way there too).
+              A person on the team reads your application properly — we use AI
+              tools to help us organise and summarise, but people make every
+              decision — so it takes us a little time to do yours justice. If
+              your story resonates, we&apos;ll be in touch to talk. Keep an eye
+              on your inbox (a confirmation is on its way there too).
             </p>
             <p>
               There&apos;s nothing more you need to do for now. You can come back any

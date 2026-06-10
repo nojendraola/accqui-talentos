@@ -1,0 +1,163 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { LEGAL, legalLine } from "@/lib/legal";
+import { buildMetadata } from "@/lib/seo";
+import { PublicNav } from "@/components/marketing/PublicNav";
+
+// Terms copy changes only by hand (see LEGAL.documentsUpdated) — daily ISR
+// keeps the page warm without implying daily review.
+export const revalidate = 86400;
+
+export const metadata: Metadata = buildMetadata({
+  title: "Terms of use",
+  description:
+    "The terms for using Accqui — the site, the application process, the community, and the tools we publish along the way.",
+  path: "/terms",
+});
+
+export default function TermsPage() {
+  return (
+    <div className="dsgn-play">
+      <a href="#main" className="play-skip">Skip to content</a>
+      <PublicNav />
+      <main id="main">
+        <article className="play-prose">
+          <header className="play-prose__header">
+            <p className="play-prose__lede">
+              Terms of use · Version 1.0 · last updated {LEGAL.documentsUpdated}
+            </p>
+            <h1 className="play-prose__h1">The deal, in plain English.</h1>
+          </header>
+
+          <p>
+            These terms cover your use of accqui.com and everything on it —
+            the site, the application process, the community, the beta
+            programme, and the tools and templates we publish. By using the
+            site you agree to them. If anything here is unclear, write to{" "}
+            <a href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>{" "}
+            and a human will explain it.
+          </p>
+
+          <h2>Who we are</h2>
+          <p>
+            &quot;Accqui&quot;, &quot;we&quot; and &quot;us&quot; means{" "}
+            {LEGAL.legalName}
+            {LEGAL.companyNumber
+              ? `, registered in ${LEGAL.registeredIn} under company number ${LEGAL.companyNumber}`
+              : ""}
+            {LEGAL.registeredOffice
+              ? `, registered office ${LEGAL.registeredOffice}`
+              : ", based in Leeds, UK"}
+            . We are building tenant-protection tools, launching in Leeds in
+            2026.
+          </p>
+
+          <h2>What Accqui is right now</h2>
+          <p>
+            Accqui is pre-launch. What you can do today: join the waitlist,
+            apply to join the team, take part in the community and beta
+            programme, and use the demos and letter templates we publish.
+            Where the site shows a preview of a future tool, we label it —
+            previews don&apos;t create records, send letters, or store
+            evidence. If we ever say something works before it does, tell us
+            and we&apos;ll fix the words.
+          </p>
+
+          <h2>Your account</h2>
+          <p>
+            Applying to join the team creates an account once you verify your
+            email — that&apos;s how your application is saved and how you get
+            back into it. You&apos;re responsible for keeping your password
+            private. You can change it any time in your portal, and you can
+            ask us to delete the account (and the data with it) whenever you
+            like — see{" "}
+            <Link href="/privacy">our privacy notice</Link> and your{" "}
+            <Link href="/portal/data">data rights page</Link>.
+          </p>
+
+          <h2>Applications</h2>
+          <p>
+            When you apply, you promise the things you tell us are true. We
+            promise to treat your application fairly and to keep it
+            confidential within the team. We use AI tools to help us
+            organise and summarise applications; people — not software —
+            make every decision about them. Submitting an application
+            doesn&apos;t create an employment relationship or any obligation
+            on either side beyond what&apos;s written here.
+          </p>
+
+          <h2>Your content</h2>
+          <p>
+            Things you post to the community, the feedback board, or the bug
+            tracker stay yours. By posting, you give us a non-exclusive
+            licence to display them on the site and use them to improve
+            Accqui. Don&apos;t post anything unlawful, hateful, deliberately
+            misleading, or that isn&apos;t yours to share — we may remove
+            content that breaks this rule and, in serious cases, close
+            accounts.
+          </p>
+
+          <h2>Renting stories and research</h2>
+          <p>
+            If you share your renting experiences with us, we use them only
+            with the consent you gave when you shared them, as set out in the{" "}
+            <Link href="/privacy">privacy notice</Link>. Published insights
+            are aggregated and anonymised.
+          </p>
+
+          <h2>Letters, templates and demos are not legal advice</h2>
+          <p>
+            Accqui is a drafting tool, not a law firm. Templates, letters,
+            demos and any guidance on this site are general information to
+            help you communicate clearly — they are not legal advice, and
+            using them doesn&apos;t create any adviser relationship. For
+            advice on your specific situation, speak to a solicitor, Shelter,
+            Citizens Advice, or your local council.
+          </p>
+
+          <h2>What you may not do</h2>
+          <ul>
+            <li>Break the law, or try to break the site.</li>
+            <li>Probe, scrape, overload, or attack the service, or attempt to access data that isn&apos;t yours.</li>
+            <li>Misrepresent who you are in an application or impersonate anyone else.</li>
+            <li>Use the site to harass anyone — including landlords and agents. Receipts, not revenge.</li>
+          </ul>
+
+          <h2>Our liability</h2>
+          <p>
+            The site is provided as-is while we build. To the extent the law
+            allows, we&apos;re not liable for losses arising from your use of
+            the site, the demos, or the templates — including decisions you
+            make in a tenancy dispute. Nothing in these terms limits
+            liability that cannot lawfully be limited (for example, for
+            fraud, or for death or personal injury caused by negligence).
+            Nothing here affects your statutory rights.
+          </p>
+
+          <h2>Changes</h2>
+          <p>
+            When we change these terms we&apos;ll update the version number
+            and date at the top, and for meaningful changes we&apos;ll tell
+            account holders by email. Continuing to use the site after a
+            change means you accept it.
+          </p>
+
+          <h2>The boring-but-important bit</h2>
+          <p>
+            These terms are governed by the law of England and Wales, and the
+            courts of England and Wales have jurisdiction. If one part of
+            these terms turns out to be unenforceable, the rest still stands.
+          </p>
+
+          <footer className="play-prose__meta">
+            {legalLine()}
+            {" · "}
+            <a href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>
+            {" · "}
+            <Link href="/privacy">Privacy notice</Link>
+          </footer>
+        </article>
+      </main>
+    </div>
+  );
+}

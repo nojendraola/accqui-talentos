@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { RETENTION_POLICY } from "@/lib/constants/uploads";
+import { LEGAL, legalLine } from "@/lib/legal";
 import { buildMetadata } from "@/lib/seo";
 import { PublicNav } from "@/components/marketing/PublicNav";
 
-// Privacy copy rarely changes — revalidate once a day.
+// Privacy copy rarely changes — revalidate once a day. The "last updated"
+// date comes from LEGAL.documentsUpdated and changes only when the words
+// change; never stamp it with new Date() (it destroys the consent trail).
 export const revalidate = 86400;
 
 export const metadata: Metadata = buildMetadata({
@@ -22,18 +25,24 @@ export default function PrivacyPage() {
         <article className="play-prose">
           <header className="play-prose__header">
             <p className="play-prose__lede">
-              Privacy notice · last updated{" "}
-              {new Date().toLocaleDateString("en-GB", { year: "numeric", month: "long" })}
+              Privacy notice · last updated {LEGAL.documentsUpdated}
             </p>
             <h1 className="play-prose__h1">How we handle your data.</h1>
           </header>
 
           <h2>Who we are</h2>
           <p>
-            Accqui Ltd (the &quot;controller&quot;) is a UK rental-technology company
-            building tools for tenants. TalentOS is our internal platform for
-            applicants, contributors, beta testers, and community members.
-            Contact: <a href="mailto:hello@accqui.com">hello@accqui.com</a>.
+            {LEGAL.legalName} (the &quot;controller&quot;) is a UK rental-technology
+            company building tools for tenants
+            {LEGAL.companyNumber
+              ? `, registered in ${LEGAL.registeredIn} under company number ${LEGAL.companyNumber}`
+              : ""}
+            {LEGAL.icoRegistration
+              ? `, ICO registration ${LEGAL.icoRegistration}`
+              : ""}
+            . This notice covers our applicant, contributor, beta, community,
+            and waitlist platforms. Contact:{" "}
+            <a href="mailto:hello@accqui.com">hello@accqui.com</a>.
           </p>
 
           <h2>What we collect</h2>
@@ -42,8 +51,15 @@ export default function PrivacyPage() {
             <li>Optional links: LinkedIn, portfolio, GitHub, X.</li>
             <li>Your answers to our application questions and renting-research questions.</li>
             <li>Optional uploads: CV, portfolio, audio, video.</li>
-            <li>Basic analytics: session, page views, anonymised event counts.</li>
+            <li>If you join the waitlist: your email, plus your browser type and the page that referred you (so we know which cities and channels to prioritise).</li>
+            <li>If you take part in the community or beta programme: your posts, comments, bug reports, and feedback.</li>
           </ul>
+          <p>
+            We currently run <strong>no analytics</strong> — no page-view
+            tracking, no event counters, no marketing pixels. If that
+            changes, we&apos;ll update this notice and ask for your consent
+            first.
+          </p>
 
           <h2>Why we collect it</h2>
           <ul>
@@ -62,7 +78,7 @@ export default function PrivacyPage() {
             <li><strong>Waitlisted applicants</strong>: {RETENTION_POLICY.waitlisted_months} months.</li>
             <li><strong>Accepted contributors</strong>: until you delete your account.</li>
             <li><strong>Research data</strong>: anonymised after {RETENTION_POLICY.research_anonymise_months} months.</li>
-            <li><strong>Audit logs</strong>: {RETENTION_POLICY.audit_logs_years} years (legal requirement).</li>
+            <li><strong>Audit logs</strong>: up to {RETENTION_POLICY.audit_logs_years} years — our chosen limit so security incidents and disputes about decisions can be investigated long after the fact.</li>
           </ul>
 
           <h2>Your rights</h2>
@@ -128,21 +144,40 @@ export default function PrivacyPage() {
           </p>
           <ul>
             <li>Supabase (database + storage, EU region)</li>
-            <li>Vercel (hosting, EU region)</li>
+            <li>Netlify (website hosting)</li>
             <li>Resend (transactional email)</li>
             <li>Cal.com (interview scheduling)</li>
-            <li>Anthropic (AI review — only application content, not contact details)</li>
+            <li>
+              Anthropic (AI-assisted application review — only application
+              content, not contact details; processed in the United States
+              under their data processing terms, which include the standard
+              safeguards for UK–US transfers)
+            </li>
             <li>
               Notion (interview meeting notes and, where you have consented,
               interview transcripts — used internally by the hiring team only)
             </li>
           </ul>
 
+          <h2>How we use AI</h2>
+          <p>
+            We use AI tools (Anthropic&apos;s Claude) to help us organise,
+            summarise, and score applications against a written rubric, and —
+            with your consent — to help draft interview feedback. AI never
+            makes a decision about you: every shortlisting, interview, and
+            offer decision is made by a person, and AI-drafted feedback is
+            reviewed and approved by a senior team member before it is sent.
+            If you&apos;d like a decision re-checked without any AI
+            assistance, email us and we&apos;ll do exactly that.
+          </p>
+
           <h2>Cookies</h2>
           <p>
-            We use one essential cookie to keep you signed in and (with your
-            consent) one analytics cookie to count anonymised page views.
-            No third-party trackers, no marketing pixels.
+            We use essential cookies only — to keep you signed in and your
+            application secure. No analytics cookies run today; the consent
+            banner records your preference in case we add privacy-friendly
+            analytics later, and nothing is set unless and until we do. No
+            third-party trackers, no marketing pixels.
           </p>
 
           <h2>Complaints</h2>
@@ -153,12 +188,11 @@ export default function PrivacyPage() {
           </p>
 
           <footer className="play-prose__meta">
-            Contact: <a href="mailto:hello@accqui.com">hello@accqui.com</a>
+            {legalLine()}
             {" · "}
             <a href="https://ico.org.uk/">ICO complaints</a>
             {" · "}
-            Last updated{" "}
-            {new Date().toLocaleDateString("en-GB", { year: "numeric", month: "long" })}
+            Last updated {LEGAL.documentsUpdated}
           </footer>
         </article>
       </main>

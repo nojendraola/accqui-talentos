@@ -367,6 +367,20 @@ export function VoicesWall() {
           />
         ))}
       </ul>
+
+      {/* Provenance — honesty beats implication. */}
+      <p
+        style={{
+          maxWidth: 560,
+          margin: "32px auto 0",
+          textAlign: "center",
+          fontSize: 13,
+          lineHeight: 1.6,
+          color: "var(--muted)",
+        }}
+      >
+        {VOICES.note}
+      </p>
     </section>
   );
 }

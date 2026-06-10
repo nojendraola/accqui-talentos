@@ -390,10 +390,11 @@ export function MoveInStudio() {
                   >
                     ✦
                   </motion.span>
-                  Sealed — your move-in is on the record
+                  Sealed — that&apos;s how move-in day will feel
                 </div>
                 <div className="play-movein__sealed-body">
-                  Timestamped, cryptographically sealed. Your receipts are ready.
+                  This is a preview. The real thing — timestamped records you
+                  own — launches in Leeds, 2026.
                 </div>
               </motion.div>
             )}

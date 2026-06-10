@@ -537,7 +537,7 @@ export function LettersLab() {
                     whileHover={{ scale: 1.04 }}
                     whileTap={{ scale: 0.97 }}
                   >
-                    <span>Send</span>
+                    <span>Finish draft</span>
                     <motion.span
                       className="ll-send-plane"
                       aria-hidden="true"
