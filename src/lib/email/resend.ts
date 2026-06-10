@@ -57,9 +57,13 @@ async function send(
   }
 
   const resend = new Resend(apiKey);
+  // Template copy invites replies ("write to hello@accqui.com") but the from
+  // address may be a send-only subdomain (e.g. mail.accqui.com) — route
+  // replies to the monitored mailbox so they never bounce.
   const { error } = await resend.emails.send({
     from,
     to,
+    replyTo: "hello@accqui.com",
     subject: rendered.subject,
     text: rendered.text,
     html: rendered.html,

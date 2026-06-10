@@ -29,7 +29,10 @@ export interface ActionResult {
   ok: boolean;
   /** User-facing message (generic on failure, to avoid enumeration). */
   message: string;
-  /** Set when we successfully signed the user in and a redirect should happen client-side. */
+  /**
+   * Set when the client should navigate: a post-sign-in path (router.push)
+   * or, for OAuth init, the absolute authorize URL (window.location.assign).
+   */
   redirectTo?: string;
 }
 
@@ -64,10 +67,14 @@ function getOrigin(): string {
 // after the user consents. The existing /auth/callback/verify route handler
 // then exchanges the code for a session.
 //
-// This action calls supabase.auth.signInWithOAuth which returns a `url` to
-// redirect the browser to (Supabase's authorize endpoint, which itself
-// redirects to Google). We do that redirect via Next's redirect() so the
-// browser sees a single navigation event.
+// This action calls supabase.auth.signInWithOAuth which returns a `url`
+// (Supabase's authorize endpoint, which itself redirects to Google). We
+// return that URL in an ActionResult and the client navigates via
+// window.location.assign. NOT redirect(): a server-action return (the
+// failure path) RESOLVES the client await rather than rejecting it, so a
+// redirect-on-success/return-on-failure split leaves the client unable to
+// distinguish the two — the form stayed disabled in "google_redirecting"
+// forever when OAuth init failed.
 //
 // IMPORTANT: For this to work, the Supabase project must have:
 //   1. Google provider enabled in Authentication → Providers
@@ -76,7 +83,9 @@ function getOrigin(): string {
 //   4. Google Cloud Authorized redirect URI:
 //      https://<project>.supabase.co/auth/v1/callback
 
-export async function signInWithGoogleAction(rawNext?: string): Promise<void> {
+export async function signInWithGoogleAction(
+  rawNext?: string,
+): Promise<ActionResult> {
   const next = safeNext(rawNext);
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.signInWithOAuth({
@@ -87,12 +96,10 @@ export async function signInWithGoogleAction(rawNext?: string): Promise<void> {
   });
   if (error || !data?.url) {
     console.error("[auth] google oauth init failed:", error?.message);
-    // The form catches this — see SignInForm.onGoogleClick. No throw here
-    // because we want a clean catch on the client side.
-    return;
+    // Generic message — no provider/config detail leaks to the client.
+    return { ok: false, message: "Couldn't start Google sign-in. Please try again." };
   }
-  // Throws NEXT_REDIRECT internally — the SignInForm catches and ignores.
-  redirect(data.url);
+  return { ok: true, message: "Redirecting to Google…", redirectTo: data.url };
 }
 
 // ─── MAGIC LINK ─────────────────────────────────────────────────────────────

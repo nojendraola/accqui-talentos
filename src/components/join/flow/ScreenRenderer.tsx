@@ -11,7 +11,7 @@
 //     (availability), roles, location, links, email-otp.
 //   - CANDIDATE fields write via setAnswer → candidate_answers. Everything else.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { VoiceAnswerInput } from "@/components/join/VoiceAnswerInput";
 import { RoleSelector } from "@/components/join/RoleSelector";
 import { UploadField } from "@/components/join/UploadField";
@@ -39,6 +39,7 @@ const CAN_AUTOFOCUS =
 export interface BasicsState {
   full_name: string;
   email: string;
+  phone: string;
   country: string;
   state: string;
   city: string;
@@ -75,6 +76,8 @@ export function ScreenRenderer(props: ScreenRendererProps) {
   switch (screen.kind) {
     case "name":
       return <NameInput {...props} />;
+    case "phone":
+      return <PhoneInput {...props} />;
     case "text":
       return <TextInput {...props} />;
     case "textarea":
@@ -121,6 +124,26 @@ function NameInput({ basics, setBasic }: ScreenRendererProps) {
         autoComplete="name"
         placeholder="Your full name"
         onChange={(e) => setBasic({ full_name: e.target.value })}
+      />
+    </label>
+  );
+}
+
+// Phone is an applicants column (saveDraft), like name — not a candidate
+// answer. No validator anywhere: leaving it blank is fine.
+function PhoneInput({ screen, basics, setBasic }: ScreenRendererProps) {
+  return (
+    <label className="play-field">
+      <span className="play-field__label">Phone number</span>
+      <input
+        type="tel"
+        className="play-input"
+        value={basics.phone}
+        autoFocus={CAN_AUTOFOCUS}
+        autoComplete="tel"
+        inputMode="tel"
+        placeholder={screen.placeholder}
+        onChange={(e) => setBasic({ phone: e.target.value })}
       />
     </label>
   );
@@ -385,12 +408,18 @@ function EmailOtpInput(props: ScreenRendererProps) {
   const [status, setStatus] = useState<"idle" | "sending" | "verifying">("idle");
   const [cooldownUntil, setCooldownUntil] = useState(0);
   const [now, setNow] = useState(() => 0);
+  // Escape-hatch tracking: 2+ resends or a lockout surfaces the manual-
+  // verification help line, so nobody is hard-stuck on this screen.
+  const [sendCount, setSendCount] = useState(0);
+  const [lockedOut, setLockedOut] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
 
   // Tick cooldown
   useTick(cooldownUntil > 0, () => setNow(Date.now()));
   const cooldownLeft = Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
   const emailValid = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(basics.email);
   const canSend = emailValid && status === "idle" && cooldownLeft === 0 && !emailVerified;
+  const showManualHelp = !emailVerified && (lockedOut || sendCount >= 3);
 
   function send() {
     if (!canSend) return;
@@ -401,6 +430,8 @@ function EmailOtpInput(props: ScreenRendererProps) {
       setStatus("idle");
       if (!r.ok) { setOtpError(r.message); return; }
       setOtpSent(true);
+      setSendCount((n) => n + 1);
+      setLockedOut(false); // fresh code resets the server's attempt counter
       setCooldownUntil(Date.now() + 60_000);
       setNow(Date.now());
     })();
@@ -413,14 +444,30 @@ function EmailOtpInput(props: ScreenRendererProps) {
       const r = await onVerifyOtp(basics.email.trim().toLowerCase(), otpCode);
       setStatus("idle");
       if (r.verified) { onVerifiedChange(true); setOtpSent(false); setOtpCode(""); }
-      else setOtpError(r.message);
+      else {
+        setOtpError(r.message);
+        // The server wipes the row after 5 fails — the message is the only
+        // lockout signal it exposes.
+        if (/too many attempts/i.test(r.message)) setLockedOut(true);
+      }
     })();
+  }
+  // Back out of a sent code (wrong address, typo). Client cooldown resets —
+  // the server still rate-limits per address.
+  function editEmail() {
+    setOtpSent(false);
+    setOtpCode("");
+    setOtpError("");
+    setLockedOut(false);
+    setCooldownUntil(0);
+    emailRef.current?.focus();
   }
 
   return (
     <div>
       <div className="play-otp-wrap">
         <input
+          ref={emailRef}
           type="email"
           className={`play-input${emailVerified ? " play-input--verified" : ""}`}
           value={basics.email}
@@ -434,6 +481,7 @@ function EmailOtpInput(props: ScreenRendererProps) {
             setOtpSent(false);
             setOtpCode("");
             setOtpError("");
+            setLockedOut(false);
           }}
         />
         {emailVerified ? (
@@ -476,9 +524,23 @@ function EmailOtpInput(props: ScreenRendererProps) {
           <div className="play-otp-panel__hint">
             {cooldownLeft > 0 ? <span>Resend in {cooldownLeft}s</span> : <button type="button" className="play-otp-resend" onClick={send} disabled={!canSend}>Resend the code</button>}
             <span aria-hidden="true"> · </span>
+            <button type="button" className="play-otp-resend" onClick={editEmail}>
+              Wrong address? Edit your email
+            </button>
+            <span aria-hidden="true"> · </span>
             <span>Code expires in 10 minutes.</span>
           </div>
         </div>
+      )}
+
+      {showManualHelp && (
+        <p className="play-otp-panel__hint" style={{ marginTop: 10 }}>
+          Still nothing? Check spam, or email{" "}
+          <a href="mailto:hello@accqui.com" style={{ textDecoration: "underline", fontWeight: 600, color: "inherit" }}>
+            hello@accqui.com
+          </a>{" "}
+          and we&apos;ll verify you manually.
+        </p>
       )}
     </div>
   );

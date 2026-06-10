@@ -66,21 +66,17 @@ export function SignInForm() {
   function onGoogleClick() {
     if (busy) return;
     setStatus({ kind: "google_redirecting" });
-    // signInWithGoogleAction will redirect() server-side to Supabase's
-    // OAuth start URL — the browser does a full navigation. This async
-    // call doesn't return when successful (server-side redirect throws).
     startTransition(async () => {
-      try {
-        await signInWithGoogleAction(next);
-      } catch (err) {
-        // Real redirect() throws NEXT_REDIRECT which is fine.
-        if (err instanceof Error && err.message.includes("NEXT_REDIRECT")) return;
-        setStatus({
-          kind: "error",
-          message: "Couldn't start Google sign-in. Please try again.",
-          source: "google",
-        });
+      const r = await signInWithGoogleAction(next);
+      if (!r.ok || !r.redirectTo) {
+        // Must leave google_redirecting here — busy disables the whole form,
+        // and a server-action return resolves (never rejects) this await.
+        setStatus({ kind: "error", message: r.message, source: "google" });
+        return;
       }
+      // Supabase's authorize URL is external — router.push can't take it.
+      // Status stays google_redirecting until the full navigation lands.
+      window.location.assign(r.redirectTo);
     });
   }
 

@@ -22,6 +22,7 @@ export type ScreenKind =
   | "voice"
   | "email-otp"
   | "name"
+  | "phone"
   | "yesno"
   | "single"
   | "multi"
@@ -138,6 +139,18 @@ export const SCREENS: ScreenConfig[] = [
     helper: "We'll send a 6-digit code to verify it's really you.",
     placeholder: "you@example.com",
     // Validation handled by the OTP gate in the engine (emailVerified).
+  },
+  {
+    // Basics column (applicants.phone via saveDraft), like name — no
+    // questionKey, no validator: genuinely optional.
+    id: "phone",
+    kind: "phone",
+    chapter: "The basics",
+    legacyStep: 1,
+    heading: "Best number to reach you (optional)",
+    helper: "Only used if we invite you to interview — never marketing.",
+    placeholder: "+44 7700 900123",
+    optional: true,
   },
   {
     id: "roles",
@@ -390,13 +403,10 @@ export const SCREENS: ScreenConfig[] = [
     legacyStep: 4,
     questionKey: "issues_experienced",
     heading: "Have you experienced any of these?",
-    helper: "Pick all that apply.",
+    helper: "Pick any that ring true — or none, if you were lucky.",
     options: ISSUE_OPTIONS,
+    optional: true,
     showIf: (a) => a.ever_rented === "yes",
-    validate: (a) =>
-      a.ever_rented !== "yes" || readArray(a.issues_experienced).length > 0
-        ? null
-        : "Pick any that ring true — or none, if you were lucky.",
   },
   {
     id: "issue_story",
@@ -445,6 +455,7 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "viewing_info_wanted",
     heading: "What information did you wish you had before viewing?",
     voice: true,
+    showIf: (a) => a.ever_rented === "yes",
     validate: nonEmpty(
       "viewing_info_wanted",
       "Anything you'd have wanted to know up front.",
@@ -459,6 +470,7 @@ export const SCREENS: ScreenConfig[] = [
     heading: "Did the property match the listing?",
     options: YESNO,
     autoAdvance: true,
+    showIf: (a) => a.ever_rented === "yes",
     validate: nonEmpty("property_matched_listing", "Yes or no — did it match?"),
   },
   {
@@ -481,6 +493,7 @@ export const SCREENS: ScreenConfig[] = [
     heading: "Did you take photos or videos on move-in day?",
     options: YESNO,
     autoAdvance: true,
+    showIf: (a) => a.ever_rented === "yes",
     validate: nonEmpty("took_photos_videos", "Yes or no?"),
   },
   {
@@ -539,6 +552,7 @@ export const SCREENS: ScreenConfig[] = [
     heading: "Have you experienced an unfair deposit deduction?",
     options: YESNO,
     autoAdvance: true,
+    showIf: (a) => a.ever_rented === "yes",
     validate: nonEmpty("unfair_deduction", "Yes or no?"),
   },
   {

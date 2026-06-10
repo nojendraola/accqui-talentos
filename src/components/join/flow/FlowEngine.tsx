@@ -31,8 +31,13 @@ import { InterstitialScreen } from "./InterstitialScreen";
 
 const LS_KEY = "accqui_talentos_draft_applicant_id";
 
+// Shown wherever a failed basics save blocks or warns — one string so the
+// validate gate and the inline banner never disagree.
+const SAVE_BLOCK_MSG =
+  "We couldn't save your progress — check your connection and try again.";
+
 const EMPTY_BASICS: BasicsState = {
-  full_name: "", email: "", country: "", state: "", city: "",
+  full_name: "", email: "", phone: "", country: "", state: "", city: "",
   university: "", role_interests: [], role_other: "",
   linkedin_url: "", portfolio_url: "", github_url: "", twitter_url: "",
   availability: "",
@@ -52,6 +57,10 @@ function FlowEngine() {
 
   const [applicantId, setApplicantId] = useState<string | null>(null);
   const [basics, setBasics] = useState<BasicsState>(EMPTY_BASICS);
+  // True after the latest saveDraft failed (rejection included). While set
+  // with no applicantId, the email screen blocks advancing — otherwise the
+  // user can finish the whole flow with nothing persisted.
+  const [basicsSaveError, setBasicsSaveError] = useState(false);
   const [bootstrapped, setBootstrapped] = useState(false);
   const [currentId, setCurrentId] = useState<string>(SCREENS[0].id);
   const [error, setError] = useState<string | null>(null);
@@ -97,28 +106,47 @@ function FlowEngine() {
     if (!b.full_name || !b.email) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
-      const res = await saveDraft(applicantIdRef.current, {
-        full_name: b.full_name,
-        email: b.email,
-        country: b.country,
-        state: b.state,
-        city: b.city,
-        university: b.university,
-        role_interests: b.role_interests,
-        role_other: b.role_other,
-        linkedin_url: b.linkedin_url,
-        portfolio_url: b.portfolio_url,
-        github_url: b.github_url,
-        twitter_url: b.twitter_url,
-        availability: b.availability,
-        source: typeof window !== "undefined" ? document.referrer || "direct" : null,
-      });
-      if (res.ok && !applicantIdRef.current) {
-        setApplicantId(res.id);
-        if (typeof window !== "undefined") localStorage.setItem(LS_KEY, res.id);
+      try {
+        const res = await saveDraft(applicantIdRef.current, {
+          full_name: b.full_name,
+          email: b.email,
+          phone: b.phone,
+          country: b.country,
+          state: b.state,
+          city: b.city,
+          university: b.university,
+          role_interests: b.role_interests,
+          role_other: b.role_other,
+          linkedin_url: b.linkedin_url,
+          portfolio_url: b.portfolio_url,
+          github_url: b.github_url,
+          twitter_url: b.twitter_url,
+          availability: b.availability,
+          source: typeof window !== "undefined" ? document.referrer || "direct" : null,
+        });
+        if (!res.ok) {
+          setBasicsSaveError(true);
+          return;
+        }
+        setBasicsSaveError(false);
+        if (!applicantIdRef.current) {
+          setApplicantId(res.id);
+          if (typeof window !== "undefined") localStorage.setItem(LS_KEY, res.id);
+        }
+      } catch (err) {
+        // Server action unreachable (offline / deploy) — surface, don't drop.
+        console.error("[flow] saveDraft threw:", err);
+        setBasicsSaveError(true);
       }
     }, 600);
   }, []);
+
+  // Manual retry for the inline save-failure banner.
+  const basicsRef = useRef(basics);
+  useEffect(() => { basicsRef.current = basics; }, [basics]);
+  const retryBasicsSave = useCallback(() => {
+    persistBasics(basicsRef.current);
+  }, [persistBasics]);
 
   const setBasic = useCallback((patch: Partial<BasicsState>) => {
     setBasics((prev) => {
@@ -148,6 +176,7 @@ function FlowEngine() {
           const b = draft.basics;
           const loadedBasics: BasicsState = {
             full_name: b.full_name ?? "", email: b.email ?? "",
+            phone: b.phone ?? "",
             country: b.country ?? "", state: b.state ?? "", city: b.city ?? "",
             university: b.university ?? "",
             role_interests: b.role_interests ?? [], role_other: b.role_other ?? "",
@@ -196,11 +225,14 @@ function FlowEngine() {
         return "Enter a valid email address.";
       if (!(emailVerified && verifiedEmail === basics.email.trim().toLowerCase()))
         return "Please verify your email — we sent a 6-digit code.";
+      // No applicantId after a failed save ⇒ nothing is persisted yet.
+      // Hold the user here instead of letting them answer into the void.
+      if (!applicantId && basicsSaveError) return SAVE_BLOCK_MSG;
       return null;
     }
     if (s.validate) return s.validate(mergedRef.current);
     return null;
-  }, [current, basics.email, emailVerified, verifiedEmail]);
+  }, [current, basics.email, emailVerified, verifiedEmail, applicantId, basicsSaveError]);
 
   const nextIdAfter = useCallback((id: string): string | null => {
     const vis = visibleScreens(mergedRef.current);
@@ -263,7 +295,13 @@ function FlowEngine() {
   const handleSubmit = useCallback(async () => {
     if (submitting) return;
     if (!applicantId) {
-      setSubmitError("We couldn't find your draft. Refresh — your answers are saved — and try again.");
+      // No draft row exists — nothing has been stored server-side. Don't
+      // claim otherwise.
+      setSubmitError(
+        "Your answers haven't been saved to our servers yet — they only exist in this tab. " +
+        "Check your connection, go back to the email step, and use “Try again” before submitting. " +
+        "Don't refresh or close this tab.",
+      );
       return;
     }
     setSubmitting(true);
@@ -335,7 +373,7 @@ function FlowEngine() {
                   <span className="play-flow__back__arrow" aria-hidden="true">‹</span>
                   Back
                 </button>
-                <SaveDot saving={saving} />
+                <SaveDot saving={basicsSaveError ? "error" : saving} />
               </div>
               <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui — home" />
               <div aria-hidden="true" />
@@ -403,7 +441,30 @@ function FlowEngine() {
                           <span>{current.helper}</span>
                         </p>
                       ) : null}
-                      {error ? <p className="play-flow__error" role="alert">{error}</p> : null}
+                      {/* Persistent save-failure banner with a retry — shown
+                          as soon as a basics save fails, not just on Continue.
+                          The validate gate returns the same string, so skip
+                          the plain error line when both would render. */}
+                      {basicsSaveError ? (
+                        <p className="play-flow__error" role="alert">
+                          {SAVE_BLOCK_MSG}{" "}
+                          <button
+                            type="button"
+                            onClick={retryBasicsSave}
+                            style={{
+                              background: "none", border: 0, padding: 0,
+                              font: "inherit", color: "inherit",
+                              fontWeight: 600, textDecoration: "underline",
+                              cursor: "pointer",
+                            }}
+                          >
+                            Try again
+                          </button>
+                        </p>
+                      ) : null}
+                      {error && !(basicsSaveError && error === SAVE_BLOCK_MSG) ? (
+                        <p className="play-flow__error" role="alert">{error}</p>
+                      ) : null}
                       {usesContinue ? (
                         <div className="play-flow__cta-row">
                           <button type="button" className="play-flow__cta" onClick={goNext}>
