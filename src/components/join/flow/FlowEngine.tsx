@@ -320,21 +320,25 @@ function FlowEngine() {
       <div className="dsgn-play">
         <a href="#flow-main" className="play-skip">Skip to content</a>
         <div className="play-flow">
-          {/* Top bar */}
+          {/* Floating chrome: Back-pill + Saved (left) · logo (centre) ·
+              spacer (right, keeps the logo truly centred via the 3-col grid) */}
           <div className="play-flow__top">
             <div className="play-flow__top-row">
-              <button
-                type="button"
-                className="play-flow__back"
-                onClick={goBack}
-                disabled={currentIndex === 0}
-                aria-label="Back"
-              >
-                <span className="play-flow__back__arrow" aria-hidden="true">←</span>
-                Back
-              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <button
+                  type="button"
+                  className="play-flow__back"
+                  onClick={goBack}
+                  disabled={currentIndex === 0}
+                  aria-label="Back"
+                >
+                  <span className="play-flow__back__arrow" aria-hidden="true">‹</span>
+                  Back
+                </button>
+                <SaveDot saving={saving} />
+              </div>
               <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui — home" />
-              <SaveDot saving={saving} />
+              <div aria-hidden="true" />
             </div>
             <div
               className="play-flow__progress"
@@ -371,9 +375,7 @@ function FlowEngine() {
                     />
                   ) : (
                     <>
-                      <div className="play-flow__chapter">{current.chapter}</div>
                       <h2 className="play-flow__heading">{current.heading}</h2>
-                      {current.helper ? <p className="play-flow__helper">{current.helper}</p> : null}
                       <div className="play-flow__card">
                         <ScreenRenderer
                           screen={current}
@@ -389,11 +391,23 @@ function FlowEngine() {
                           onVerifiedChange={onVerifiedChange}
                         />
                       </div>
+                      {/* Tinted ⓘ info box BELOW the card — the reference's
+                          signature helper pattern. */}
+                      {current.helper ? (
+                        <p className="play-flow__helper">
+                          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5" />
+                            <path d="M8 7.2v4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                            <circle cx="8" cy="4.8" r="0.9" fill="currentColor" />
+                          </svg>
+                          <span>{current.helper}</span>
+                        </p>
+                      ) : null}
                       {error ? <p className="play-flow__error" role="alert">{error}</p> : null}
                       {usesContinue ? (
                         <div className="play-flow__cta-row">
                           <button type="button" className="play-flow__cta" onClick={goNext}>
-                            {optional ? "Continue" : "Continue"}
+                            Continue
                             <span className="play-flow__cta__arrow" aria-hidden="true">→</span>
                           </button>
                           {optional ? (
@@ -401,9 +415,6 @@ function FlowEngine() {
                               Skip this one
                             </button>
                           ) : null}
-                          <p className="play-flow__kbd-hint" aria-hidden="true">
-                            <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>Enter</kbd> to continue
-                          </p>
                         </div>
                       ) : null}
                     </>
@@ -425,7 +436,7 @@ function SubmitScreen({
   return (
     <div className="play-flow__interstitial">
       <div className="play-flow__ix-emoji" aria-hidden="true">🎉</div>
-      <p className="play-flow__ix-eyebrow">Ready when you are</p>
+      <h2 className="play-flow__ix-title">Ready when you are.</h2>
       <p className="play-flow__ix-body">
         That&apos;s everything. Send it our way and we&apos;ll read every word.
       </p>
@@ -446,7 +457,7 @@ function SubmitScreen({
   );
 }
 
-// ── Save dot (mirrors SaveIndicator, compact) ──────────────────────────────
+// ── Save label — quiet sentence-case text beside the Back pill ────────────
 function SaveDot({ saving }: { saving: "idle" | "saving" | "saved" | "error" }) {
   const label =
     saving === "saving" ? "Saving…" : saving === "saved" ? "Saved" : saving === "error" ? "Save failed" : "";
@@ -454,9 +465,10 @@ function SaveDot({ saving }: { saving: "idle" | "saving" | "saved" | "error" }) 
     <span
       aria-live="polite"
       style={{
-        fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.08em",
-        textTransform: "uppercase", color: saving === "error" ? "var(--error)" : "var(--muted)",
-        minWidth: 56, textAlign: "right",
+        fontFamily: "var(--flow-display, var(--font-sans))",
+        fontSize: 13,
+        fontWeight: 500,
+        color: saving === "error" ? "var(--error)" : "var(--muted)",
       }}
     >
       {label}

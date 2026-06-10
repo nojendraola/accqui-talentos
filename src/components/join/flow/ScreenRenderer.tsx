@@ -28,6 +28,14 @@ import type { OtpResult } from "@/app/join/apply/otp-actions";
 import { OptionCard } from "./OptionCard";
 import type { ScreenConfig } from "./screens";
 
+// Only autofocus on devices with a fine pointer — on touch devices the
+// keyboard would pop on every screen transition, hiding half the screen.
+// React applies autoFocus imperatively on mount (no SSR attribute), so a
+// module-level check is hydration-safe.
+const CAN_AUTOFOCUS =
+  typeof window !== "undefined" &&
+  window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
 export interface BasicsState {
   full_name: string;
   email: string;
@@ -99,17 +107,22 @@ export function ScreenRenderer(props: ScreenRendererProps) {
 }
 
 // ── Basics: name + university (plain text → basics) ────────────────────────
+// Single inputs get the same .play-field label anatomy LocationInput uses,
+// so every card reads identically inside.
 function NameInput({ basics, setBasic }: ScreenRendererProps) {
   return (
-    <input
-      type="text"
-      className="play-input"
-      value={basics.full_name}
-      autoFocus
-      autoComplete="name"
-      placeholder="Your full name"
-      onChange={(e) => setBasic({ full_name: e.target.value })}
-    />
+    <label className="play-field">
+      <span className="play-field__label">Full name</span>
+      <input
+        type="text"
+        className="play-input"
+        value={basics.full_name}
+        autoFocus={CAN_AUTOFOCUS}
+        autoComplete="name"
+        placeholder="Your full name"
+        onChange={(e) => setBasic({ full_name: e.target.value })}
+      />
+    </label>
   );
 }
 
@@ -119,12 +132,13 @@ function TextInput(props: ScreenRendererProps) {
   const value = isBasic
     ? basics.university
     : answers[screen.questionKey ?? ""] ?? "";
-  return (
+  const label = isBasic ? "University" : undefined;
+  const input = (
     <input
       type="text"
       className="play-input"
       value={value}
-      autoFocus
+      autoFocus={CAN_AUTOFOCUS}
       placeholder={screen.placeholder}
       onChange={(e) => {
         const v = e.target.value;
@@ -133,6 +147,13 @@ function TextInput(props: ScreenRendererProps) {
           setAnswer(screen.questionKey, v, screen.legacyStep);
       }}
     />
+  );
+  if (!label) return input;
+  return (
+    <label className="play-field">
+      <span className="play-field__label">{label}</span>
+      {input}
+    </label>
   );
 }
 
@@ -168,7 +189,7 @@ function TextareaInput(props: ScreenRendererProps) {
       className="play-textarea"
       value={value}
       rows={isAvailability ? 3 : 6}
-      autoFocus
+      autoFocus={CAN_AUTOFOCUS}
       placeholder={screen.placeholder}
       onChange={(e) => onChange(e.target.value)}
     />
@@ -204,14 +225,11 @@ function SelectInput(props: ScreenRendererProps & { multi: boolean }) {
     );
   }
 
-  // single / yesno — radio semantics, auto-advance
+  // single / yesno — radio semantics, auto-advance, stacked column
+  // (reference stacks all single-choice rows vertically).
   const current = answers[key] ?? "";
-  const yesno = screen.kind === "yesno";
   return (
-    <div
-      className={yesno ? "play-flow__options" : "play-flow__options play-flow__options--grid"}
-      role="radiogroup"
-    >
+    <div className="play-flow__options" role="radiogroup">
       {options.map((o) => (
         <OptionCard
           key={o.id}
@@ -250,7 +268,7 @@ function LocationInput({ basics, setBasic }: ScreenRendererProps) {
         <select
           className="play-input"
           value={basics.country}
-          autoFocus
+          autoFocus={CAN_AUTOFOCUS}
           autoComplete="country-name"
           onChange={(e) =>
             setBasic({ country: e.target.value, state: "", city: "" })
@@ -341,7 +359,7 @@ function LinksInput({ basics, setBasic }: ScreenRendererProps) {
           <input
             type="text"
             className="play-input"
-            autoFocus={i === 0}
+            autoFocus={CAN_AUTOFOCUS && i === 0}
             value={basics[f.key] as string}
             placeholder={f.ph}
             onChange={(e) => setBasic({ [f.key]: e.target.value } as Partial<BasicsState>)}
@@ -406,7 +424,7 @@ function EmailOtpInput(props: ScreenRendererProps) {
           type="email"
           className={`play-input${emailVerified ? " play-input--verified" : ""}`}
           value={basics.email}
-          autoFocus
+          autoFocus={CAN_AUTOFOCUS}
           autoComplete="email"
           readOnly={emailVerified}
           placeholder="you@example.com"
@@ -475,12 +493,13 @@ function FileInput({ screen, applicantId }: ScreenRendererProps) {
       </p>
     );
   }
+  // No helper prop — the engine-level ⓘ info box below the card owns
+  // the helper copy; duplicating it inside the card reads as clutter.
   return (
     <UploadField
       applicantId={applicantId}
       kind={screen.uploadKind ?? "cv"}
       label={screen.uploadKind === "portfolio" ? "Portfolio" : "Your CV"}
-      helper={screen.helper}
     />
   );
 }
