@@ -3,8 +3,9 @@
 // Server Component (the Next 15 default). We read the session via the
 // cookie-backed server client. If the visitor is signed in AND already has a
 // beta_testers row for their email, we show their tester status; otherwise we
-// invite them to opt in via the client JoinForm (which posts to a server
-// action — the browser never writes to the table directly).
+// point them at the waitlist on the home page (/#join) — beta access runs
+// through the waitlist now, so this page no longer opts new people in
+// directly. The bug-report form stays for the existing community.
 //
 // Reads here go through supabaseServer() (the user's own session). The
 // beta_testers table is RLS-protected, so a signed-out visitor sees nothing of
@@ -15,14 +16,13 @@ import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { buildMetadata } from "@/lib/seo";
 import type { Database } from "@/lib/supabase/types";
-import { JoinForm } from "@/components/beta/JoinForm";
 import { BugReportForm } from "@/components/beta/BugReportForm";
 import { PublicNav } from "@/components/marketing/PublicNav";
 
 export const metadata: Metadata = buildMetadata({
   title: "Beta testers",
   description:
-    "Test what we ship before anyone else. Report bugs, send feedback, vote on features — and earn your way from Bronze to Founding Tester.",
+    "Beta access runs through the waitlist, Leeds first. Already on the programme? Report bugs, send feedback, and earn your way from Bronze to Founding Tester.",
   path: "/beta",
 });
 
@@ -138,24 +138,27 @@ export default async function BetaPage() {
           {/* Mono kicker — the 6px blue dot comes from the class ::before. */}
           <div className="play-join__kicker">The beta programme</div>
           <h1 className="play-join__h1">
-            Test it before{" "}
-            <span className="play-join__h1-accent">anyone else.</span>
+            The beta runs through{" "}
+            <span className="play-join__h1-accent">the waitlist.</span>
           </h1>
-          {/* Per directive §6.13: collapse the two paragraphs; if two are
-              kept, tighten the gap to --space-3 (handled by the
-              standfirst + standfirst sibling rule in join.css). Kept as two
-              for clarity — the second paragraph names the climb mechanic
-              that the tier card grid below visualises. */}
+          {/* Two paragraphs kept (gap tightened by the standfirst sibling
+              rule in join.css): the first routes new renters to the
+              waitlist; the second reassures the existing community. */}
           <p className="play-join__standfirst">
             Accqui is being built carefully, in the open, with the people it&apos;s for.
-            Beta testers get every tool the moment it&apos;s ready — rough edges and
-            all — and a direct line to the team building it.
+            When there&apos;s something to test, it goes to renters on the waitlist
+            first — Leeds before anywhere else.
           </p>
           <p className="play-join__standfirst">
-            You&apos;ll report the bugs you trip over, tell us what feels off, and vote
-            on what we build next. The more you put in, the further you climb — from
-            Bronze all the way to Founding Tester.
+            Already on the programme? Your tester status, the levels and the
+            bug-report form are below.
           </p>
+          <div className="play-join__cta-row">
+            <Link href="/#join" className="play-btn play-btn-primary">
+              Join the waitlist{" "}
+              <span className="play-btn__arrow" aria-hidden="true">→</span>
+            </Link>
+          </div>
         </div>
 
         {/* ── What testers do ─────────────────────────────────────────── */}
@@ -251,10 +254,13 @@ export default async function BetaPage() {
                 Put your name down.
               </h2>
               <p className="play-join__path-body play-join__path-body--lead">
-                Opt in below and you&apos;ll start as a Bronze tester. We&apos;ll be in
-                touch the moment there&apos;s something to try.
+                Beta access runs through the waitlist, Leeds first. The waitlist
+                lives on the home page.
               </p>
-              <JoinForm />
+              <Link href="/#join" className="play-btn play-btn-primary">
+                Join the waitlist{" "}
+                <span className="play-btn__arrow" aria-hidden="true">→</span>
+              </Link>
             </section>
           )}
         </div>

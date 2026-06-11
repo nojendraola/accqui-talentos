@@ -51,7 +51,8 @@ export default function PrivacyPage() {
             <li>Optional links: LinkedIn, portfolio, GitHub, X.</li>
             <li>Your answers to our application questions and renting-research questions.</li>
             <li>Optional uploads: CV, portfolio, audio, video.</li>
-            <li>If you join the waitlist: your email, plus your browser type and the page that referred you (so we know which cities and channels to prioritise).</li>
+            <li>If you join the waitlist: your email, plus your browser type and the page that referred you (so we know which cities and channels to prioritise), and — if you tell us — your city.</li>
+            <li>If you share a renting story: the story itself and your answers to the optional follow-up questions, plus the page that referred you; your town or city and an email address only if you choose to give them. Stories are anonymous by default — no account, no name.</li>
             <li>If you take part in the community or beta programme: your posts, comments, bug reports, and feedback.</li>
           </ul>
           <p>

@@ -8,10 +8,12 @@ export const NAV = {
     { label: "Manifesto", href: "#philosophy" },
     { label: "Tools", href: "#product" },
     { label: "How", href: "#how" },
+    { label: "Help build it", href: "/join" },
   ],
   // Returning applicants — entry to /portal via /auth/signin.
   signIn: { label: "Sign in", href: "/auth/signin" },
-  cta: { label: "Apply to join", href: "/join/apply" },
+  // Primary door: the waitlist capture in the closing CTA (section id="join").
+  cta: { label: "Join the waitlist", href: "#join" },
 };
 
 export const HERO = {
@@ -26,8 +28,13 @@ export const HERO = {
   },
   standfirst:
     "A movement, a method, and a tool — for the eleven million UK tenants who deserve better than they've been given. Calm in the face of chaos. Receipts for everything. Dignity, restored.",
-  ctaPrimary: { label: "Apply to join →", href: "/join/apply" },
-  ctaSecondary: { label: "Or just join the list", href: "#join" },
+  // The play hero renders the waitlist capture inline (WaitlistForm compact)
+  // as the primary action; ctaPrimary stays as the data contract for any
+  // layout that renders a button instead.
+  ctaPrimary: { label: "Join the waitlist", href: "#join" },
+  ctaSecondary: { label: "Share your renting story →", href: "/story" },
+  // Quiet third door — rendered as hero small print, visually subordinate.
+  ctaTertiary: { label: "Help build Accqui →", href: "/join" },
   stats: [
     { value: "11M", label: "UK tenants" },
     { value: "£5.5bn", label: "in deposits" },
@@ -41,6 +48,9 @@ export const MANIFESTO = {
   text: "Renting should feel like staying somewhere considered — not fighting for what's already yours. We're building the experience renters deserve. Not in five years. Now.",
   emphases: ["considered", "fighting", "Now."],
   sign: "— Accqui · est. 2026 · Leeds",
+  // Story invitation — the testimony wall's note is plain text, so the
+  // /story door renders here, as a quiet linked line under the manifesto.
+  storyLine: { lead: "Got a renting story of your own?", label: "Share it →", href: "/story" },
 };
 
 export const VOICES = {
@@ -119,7 +129,8 @@ export const FOUNDER = {
 export const CTA = {
   heading: ["Renting,", "on the record."],
   body: "Join the early access list. We'll write to you the moment Accqui opens in your city.",
-  apply: { label: "Or apply for a role →", href: "/join/apply" },
+  // Quiet line under the waitlist form — the build-the-team door.
+  build: { lead: "Want to help build it instead?", label: "Join the team →", href: "/join" },
 };
 
 export const FOOTER = {
@@ -136,11 +147,14 @@ export const FOOTER = {
     },
     {
       heading: "Join us",
+      // Mirrors the three doors: waitlist · story · build. "Beta programme"
+      // removed — beta folds into the waitlist (the /beta page stays live).
       links: [
-        { label: "Apply for a role", href: "/join/apply" },
-        { label: "Beta programme", href: "/beta" },
-        { label: "Feature requests", href: "/feedback" },
+        { label: "Join the waitlist", href: "#join" },
+        { label: "Share your story", href: "/story" },
+        { label: "Help build Accqui", href: "/join" },
         { label: "Community", href: "/community" },
+        { label: "Feature requests", href: "/feedback" },
         { label: "Application portal", href: "/portal" },
       ],
     },

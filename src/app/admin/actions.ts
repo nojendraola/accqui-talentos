@@ -10,6 +10,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/admin/guards";
 import { isApplicationStatus, type ApplicationStatus } from "@/lib/admin/status";
 import { createNotification } from "@/lib/notifications";
+import { sendApplicationDecision } from "@/lib/email/resend";
 
 // Friendly notification copy per status (only the ones worth pinging about).
 const STATUS_NOTIFICATION: Partial<Record<ApplicationStatus, string>> = {
@@ -36,10 +37,10 @@ export async function updateApplicantStatus(
 
   const db = supabaseAdmin();
 
-  // Read the current value for the audit trail (+ email to notify).
+  // Read the current value for the audit trail (+ email/name to notify).
   const { data: current, error: readErr } = await db
     .from("applicants")
-    .select("status, email")
+    .select("status, email, full_name")
     .eq("id", applicantId)
     .maybeSingle();
   if (readErr) throw new Error(readErr.message);
@@ -53,6 +54,16 @@ export async function updateApplicantStatus(
     .eq("id", applicantId);
   if (updateErr) throw new Error(updateErr.message);
 
+  // Decision emails go out only on this human-decision path — an admin chose
+  // the status here. The auto-advance helper bypasses this action on purpose.
+  const decisionKind =
+    status === "rejected"
+      ? ("not_selected" as const)
+      : status === "waitlisted"
+        ? ("waitlisted" as const)
+        : null;
+  const willAttemptDecisionEmail = Boolean(decisionKind && current.email);
+
   // Audit log — best effort; never block the status update on logging.
   await db.from("audit_logs").insert({
     action: "applicant.status.update",
@@ -61,7 +72,9 @@ export async function updateApplicantStatus(
     actor_id: admin.userId,
     actor_email: admin.email,
     before: { status: before },
-    after: { status },
+    after: willAttemptDecisionEmail
+      ? { status, decision_email: "attempted" }
+      : { status },
   });
 
   // Notify the applicant in-app — only if they have a portal account
@@ -79,6 +92,21 @@ export async function updateApplicantStatus(
         title: message,
         url: "/portal",
       });
+    }
+  }
+
+  // Decision email — best effort; never block the status update on email.
+  // The template pause still applies: the loader returns null when an admin
+  // disables the template, and the sender no-ops without a Resend key.
+  if (decisionKind && current.email) {
+    try {
+      await sendApplicationDecision(
+        current.email,
+        current.full_name ?? "",
+        decisionKind,
+      );
+    } catch (emailErr) {
+      console.error("[admin] decision email failed (non-fatal):", emailErr);
     }
   }
 

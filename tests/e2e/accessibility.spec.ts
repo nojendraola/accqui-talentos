@@ -91,4 +91,11 @@ test.describe("Accessibility — public routes (critical + serious only)", () =>
     await page.waitForSelector(".play-flow__heading", { timeout: 10_000 });
     await runAxe(page);
   });
+
+  test("/story has no critical/serious a11y violations", async ({ page }) => {
+    await page.goto("/story");
+    await page.waitForLoadState("networkidle");
+    await page.waitForSelector("h2", { timeout: 10_000 });
+    await runAxe(page);
+  });
 });

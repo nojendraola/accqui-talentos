@@ -89,7 +89,7 @@ export default async function BookInterviewPage({
         <a href="#main" className="play-skip">Skip to content</a>
         <main id="main" className="play-join">
           <div className="play-join__hero">
-            <div className="play-join__kicker">Accqui · TalentOS</div>
+            <div className="play-join__kicker">Accqui · interviews</div>
             <h1 className="play-join__h1">
               We couldn&apos;t find that{" "}
               <span className="play-join__h1-accent">invitation</span>.
@@ -126,7 +126,7 @@ export default async function BookInterviewPage({
       <main id="main" className="play-join">
         <div className="play-join__hero">
           {/* Kicker badge */}
-          <div className="play-join__kicker">Accqui · TalentOS</div>
+          <div className="play-join__kicker">Accqui · interviews</div>
 
           {/* Hero heading */}
           <h1 className="play-join__h1">

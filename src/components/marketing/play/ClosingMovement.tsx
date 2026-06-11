@@ -8,11 +8,7 @@
  * no setState in effects; reduced-motion + touch respected throughout.
  */
 
-import {
-  useRef,
-  useCallback,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
+import { useCallback } from "react";
 import {
   motion,
   useMotionValue,
@@ -36,8 +32,6 @@ const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 // SPRINGS.snap — success/spring overshoot reserved for confirm-only
 const SPRING_FAST = { stiffness: 360, damping: 28, mass: 0.7 };
-// SPRINGS.magnetic — tightened per §4.2 (380/26/0.55)
-const SPRING_MAGNETIC = { stiffness: 380, damping: 26, mass: 0.55 };
 
 /* Colour cycling for HOW step badges — Play tokens via var() resolve
    inside .dsgn-play scope (which this component always renders in). */
@@ -136,6 +130,32 @@ function ManifestoSection() {
             {MANIFESTO.sign}
           </motion.p>
         </div>
+
+        {/* Story invitation — the testimony wall above renders its provenance
+            note as plain text, so the /story door lives here instead. */}
+        <motion.p
+          className="cm-manifesto__story"
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true, amount: 0.5 }}
+          transition={{ duration: 0.5, ease: EASE_OUT, delay: 0.2 }}
+          /* cm-manifesto is a dark section; --muted fails contrast on ink.
+             Alpha lives in the colour (not `opacity`) because whileInView
+             animates the element's opacity to 1. */
+          style={{ marginTop: 20, fontSize: 15, color: "color-mix(in srgb, var(--paper) 70%, transparent)" }}
+        >
+          {MANIFESTO.storyLine.lead}{" "}
+          <Link
+            href={MANIFESTO.storyLine.href}
+            style={{
+              color: "inherit",
+              textDecorationLine: "underline",
+              textUnderlineOffset: 3,
+            }}
+          >
+            {MANIFESTO.storyLine.label}
+          </Link>
+        </motion.p>
       </motion.div>
 
       {/* Decorative lime rule */}
@@ -317,62 +337,7 @@ function FounderSection() {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   MAGNETIC GHOST BUTTON
-   Uses useMotionValue + useSpring to pull the element toward the cursor.
-   Disabled on touch devices (isCoarsePointer) and reduced-motion.
-═══════════════════════════════════════════════════════════════ */
-
-interface MagneticButtonProps {
-  href: string;
-  children: React.ReactNode;
-  className?: string;
-}
-
-function MagneticButton({ href, children, className = "" }: MagneticButtonProps) {
-  const reduced = useReducedMotion();
-  const ref = useRef<HTMLAnchorElement>(null);
-
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-  const sx = useSpring(x, SPRING_MAGNETIC);
-  const sy = useSpring(y, SPRING_MAGNETIC);
-
-  const handlePointerMove = useCallback(
-    (e: ReactPointerEvent<HTMLAnchorElement>) => {
-      if (reduced || isCoarsePointer()) return;
-      const rect = ref.current?.getBoundingClientRect();
-      if (!rect) return;
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      // Magnetic delta tightened from 0.28 → 0.18 (directive §4.3).
-      x.set((e.clientX - cx) * 0.18);
-      y.set((e.clientY - cy) * 0.18);
-    },
-    [reduced, x, y]
-  );
-
-  const handlePointerLeave = useCallback(() => {
-    x.set(0);
-    y.set(0);
-  }, [x, y]);
-
-  return (
-    <motion.a
-      ref={ref}
-      href={href}
-      className={`play-btn play-btn-ghost cm-cta__apply-btn ${className}`}
-      style={{ x: sx, y: sy }}
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
-      aria-label={typeof children === "string" ? children : undefined}
-    >
-      {children}
-    </motion.a>
-  );
-}
-
-/* ═══════════════════════════════════════════════════════════════
-   CTA SECTION — rallying finish, prominent waitlist, magnetic CTA
+   CTA SECTION — rallying finish, prominent waitlist
 ═══════════════════════════════════════════════════════════════ */
 
 function CtaSection() {
@@ -429,18 +394,30 @@ function CtaSection() {
           <WaitlistForm />
         </motion.div>
 
-        {/* Magnetic ghost button */}
-        <motion.div
-          className="cm-cta__apply-wrap"
+        {/* Quiet build-the-team line under the form */}
+        <motion.p
+          className="cm-cta__build"
           initial={{ opacity: 0 }}
           whileInView={{ opacity: 1 }}
           viewport={{ once: true, amount: 0.3 }}
           transition={{ duration: 0.5, ease: EASE_OUT, delay: 0.28 }}
+          /* cm-cta is a dark section; a bare <p> would inherit page ink.
+             Matches cm-cta__body (paper at 0.7); alpha lives in the colour
+             because whileInView animates the element's opacity to 1. */
+          style={{ marginTop: 18, fontSize: 15, color: "color-mix(in srgb, var(--paper) 70%, transparent)" }}
         >
-          <MagneticButton href={CTA.apply.href}>
-            {CTA.apply.label}
-          </MagneticButton>
-        </motion.div>
+          {CTA.build.lead}{" "}
+          <Link
+            href={CTA.build.href}
+            style={{
+              color: "inherit",
+              textDecorationLine: "underline",
+              textUnderlineOffset: 3,
+            }}
+          >
+            {CTA.build.label}
+          </Link>
+        </motion.p>
       </div>
     </section>
   );

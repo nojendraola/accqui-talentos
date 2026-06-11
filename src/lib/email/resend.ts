@@ -165,6 +165,30 @@ export async function sendOtpCode(
   );
 }
 
+/** Welcome a new waitlist member. Best-effort. */
+export async function sendWaitlistWelcome(to: string): Promise<void> {
+  const origin =
+    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "https://accqui.com";
+  await send("waitlist-welcome", to, { storyUrl: `${origin}/story` });
+}
+
+/** Thank a storyteller who left an email with their story. Best-effort. */
+export async function sendStoryThanks(to: string): Promise<void> {
+  await send("story-thanks", to, {});
+}
+
+/** Send the human-decision outcome email when an admin marks an application
+ *  rejected (not_selected) or waitlisted. Best-effort. */
+export async function sendApplicationDecision(
+  to: string,
+  fullName: string,
+  kind: "not_selected" | "waitlisted",
+): Promise<void> {
+  const key: EmailTemplateKey =
+    kind === "not_selected" ? "application-not-selected" : "application-waitlisted";
+  await send(key, to, { fullName });
+}
+
 /** Send admin-APPROVED interview feedback to a candidate. Best-effort. */
 export async function sendCandidateInterviewFeedback(
   to: string,

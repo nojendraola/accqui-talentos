@@ -62,7 +62,12 @@ export type EmailTemplateKey =
   | "candidate-feedback"
   | "otp-code"
   | "admin-invite"
-  | "welcome-temp-password";
+  | "welcome-temp-password"
+  | "waitlist-welcome"
+  | "story-thanks"
+  | "application-not-selected"
+  | "application-waitlisted"
+  | "beta-invite";
 
 export interface TemplateVariable {
   name: string;
@@ -129,7 +134,7 @@ const applicationReceived: EmailTemplate = {
     const html = `
   <div style="margin:0;padding:0;background:${PAPER};">
     <div style="max-width:560px;margin:0 auto;padding:40px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${INK};">
-      ${emailHeader("Accqui · TalentOS", RUST)}
+      ${emailHeader("Accqui · your application", RUST)}
       <h1 style="margin:0 0 24px;font-size:30px;line-height:1.1;font-weight:700;color:${INK};">
         We've got your application.
       </h1>
@@ -198,7 +203,7 @@ const interviewInvite: EmailTemplate = {
     const html = `
   <div style="margin:0;padding:0;background:${PAPER};">
     <div style="max-width:560px;margin:0 auto;padding:40px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${INK};">
-      ${emailHeader("Accqui · TalentOS", RUST)}
+      ${emailHeader("Accqui · interviews", RUST)}
       <h1 style="margin:0 0 24px;font-size:30px;line-height:1.1;font-weight:700;color:${INK};">
         Let's talk.
       </h1>
@@ -451,7 +456,7 @@ const candidateFeedback: EmailTemplate = {
     const html = `
   <div style="margin:0;padding:0;background:${PAPER};">
     <div style="max-width:560px;margin:0 auto;padding:40px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${INK};">
-      ${emailHeader("Accqui · TalentOS", RUST)}
+      ${emailHeader("Accqui · your feedback", RUST)}
       <h1 style="margin:0 0 24px;font-size:28px;line-height:1.15;font-weight:700;color:${INK};">
         Thank you for interviewing with us.
       </h1>
@@ -722,6 +727,321 @@ const welcomeTempPassword: EmailTemplate = {
   },
 };
 
+const waitlistWelcome: EmailTemplate = {
+  key: "waitlist-welcome",
+  name: "Waitlist welcome",
+  description:
+    "Confirmation sent when someone joins the early access waitlist. No product-capability claims — only what the landing page already says.",
+  when:
+    "Triggered by joinWaitlistAction after a fresh waitlist insert (not re-sent when a duplicate email signs up again).",
+  criticality: "best-effort",
+  variables: [
+    {
+      name: "storyUrl",
+      description: "Absolute URL to the /story page.",
+      sample: "https://accqui.com/story",
+    },
+  ],
+  render: (vars) => {
+    const storyUrl = String(vars.storyUrl ?? "https://accqui.com/story");
+    const subject = "You're on the list — Leeds first";
+    const text = [
+      "Hi,",
+      "",
+      "You're on the Accqui early access list — thank you.",
+      "",
+      "What you've joined: we're building tools for tenants, and Leeds opens first, in 2026. We'll write to you the moment Accqui opens in your city.",
+      "",
+      "Between now and then, we write when something real happens — not weekly.",
+      "",
+      "While you wait, make your story count — tell us what renting has been like for you:",
+      storyUrl,
+      "",
+      "Want off the list? Reply to this email and we'll remove you.",
+      "",
+      "— Team Accqui",
+    ].join("\n");
+    const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · early access", PLAY_BLUE)}
+      <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        You&rsquo;re on the list.
+      </h1>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Hi,
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        You&rsquo;re on the Accqui early access list &mdash; thank you.
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        What you&rsquo;ve joined: we&rsquo;re building tools for tenants, and Leeds opens first, in 2026. We&rsquo;ll write to you the moment Accqui opens in your city.
+      </p>
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Between now and then, we write when something real happens &mdash; not weekly.
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        While you wait, make your story count &mdash; tell us what renting has been like for you.
+      </p>
+      <p style="margin:0 0 28px;">
+        <a href="${storyUrl}" style="display:inline-block;background:${PLAY_INK};color:${PLAY_PAPER};text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
+          Tell your story &rarr;
+        </a>
+      </p>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        Want off the list? Reply to this email and we&rsquo;ll remove you.
+      </p>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        &mdash; Team Accqui
+      </p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
+const storyThanks: EmailTemplate = {
+  key: "story-thanks",
+  name: "Story thanks",
+  description:
+    "Plain thanks to a storyteller who chose to leave an email with their story. Deliberately date-free.",
+  when:
+    "Triggered after a /story submission that included an email address. Never sent for anonymous submissions.",
+  criticality: "best-effort",
+  variables: [],
+  render: () => {
+    const subject = "Thank you for your story";
+    const text = [
+      "Hi,",
+      "",
+      "Thank you for telling us your story, and for trusting us with it.",
+      "",
+      "A person on the team reads every story we receive — yours included.",
+      "",
+      "As we learn what renting in Leeds is really like, you'll be among the first to hear what we find.",
+      "",
+      "Change your mind? Reply to this email and we'll remove your address.",
+      "",
+      "— Team Accqui",
+    ].join("\n");
+    const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · your story", PLAY_BLUE)}
+      <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        Thank you.
+      </h1>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Hi,
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Thank you for telling us your story, and for trusting us with it.
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        A person on the team reads every story we receive &mdash; yours included.
+      </p>
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        As we learn what renting in Leeds is really like, you&rsquo;ll be among the first to hear what we find.
+      </p>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        Change your mind? Reply to this email and we&rsquo;ll remove your address.
+      </p>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        &mdash; Team Accqui
+      </p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
+const applicationNotSelected: EmailTemplate = {
+  key: "application-not-selected",
+  name: "Application — not selected",
+  description:
+    "Warm, dignified decision email when an admin marks an application rejected. Generic by default — admins can tailor it via the email-templates editor.",
+  when:
+    "Triggered by updateApplicantStatus when an admin sets status to 'rejected' (the human-decision path; auto-advance does not send this).",
+  criticality: "best-effort",
+  variables: [
+    {
+      name: "fullName",
+      description: "Applicant's full name (we use only the first word).",
+      sample: "Nisarg Shah",
+    },
+  ],
+  render: (vars) => {
+    const fullName = String(vars.fullName ?? "");
+    const firstName = fullName.trim().split(/\s+/)[0] || "there";
+    const subject = "An update on your Accqui application";
+    const text = [
+      `Hi ${firstName},`,
+      "",
+      "Thank you for applying to Accqui, and for the time and story you put into your application. A person on the team read it properly.",
+      "",
+      "After careful review, we won't be moving forward on this occasion. We know that's not the news you wanted.",
+      "",
+      "We'd like to keep your details in case a future role is a better fit. If you'd rather we didn't, just reply to this email and we'll remove you.",
+      "",
+      "Thank you for wanting to help fix renting in Britain. We wish you well.",
+      "",
+      "— Team Accqui",
+    ].join("\n");
+    const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · your application", PLAY_BLUE)}
+      <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        An update on your application.
+      </h1>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">Hi ${escapeHtml(firstName)},</p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Thank you for applying to Accqui, and for the time and story you put into your application. A person on the team read it properly.
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        After careful review, we won&rsquo;t be moving forward on this occasion. We know that&rsquo;s not the news you wanted.
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        We&rsquo;d like to keep your details in case a future role is a better fit. If you&rsquo;d rather we didn&rsquo;t, just reply to this email and we&rsquo;ll remove you.
+      </p>
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Thank you for wanting to help fix renting in Britain. We wish you well.
+      </p>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        &mdash; Team Accqui
+      </p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
+const applicationWaitlisted: EmailTemplate = {
+  key: "application-waitlisted",
+  name: "Application — waitlisted",
+  description:
+    "Honest holding email when an admin waitlists an application — a genuine yes-not-now, never a soft rejection. Includes the opt-out line.",
+  when:
+    "Triggered by updateApplicantStatus when an admin sets status to 'waitlisted' (the human-decision path; auto-advance does not send this).",
+  criticality: "best-effort",
+  variables: [
+    {
+      name: "fullName",
+      description: "Applicant's full name (we use only the first word).",
+      sample: "Nisarg Shah",
+    },
+  ],
+  render: (vars) => {
+    const fullName = String(vars.fullName ?? "");
+    const firstName = fullName.trim().split(/\s+/)[0] || "there";
+    const subject = "Your Accqui application — waitlisted";
+    const text = [
+      `Hi ${firstName},`,
+      "",
+      "Thank you for applying to Accqui, and for the time and story you put into your application.",
+      "",
+      "We've placed you on our waitlist. We know \"waitlisted\" often means a polite no — here it's genuinely a yes-not-now. We don't have the right place for you at this moment, and we'd rather hold your application honestly than close it.",
+      "",
+      "If that changes, we'll write to you. We won't promise a date, because we don't know one.",
+      "",
+      "If you'd rather not wait, just reply to this email and we'll remove you.",
+      "",
+      "— Team Accqui",
+    ].join("\n");
+    const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · your application", PLAY_BLUE)}
+      <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        A yes &mdash; not now.
+      </h1>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">Hi ${escapeHtml(firstName)},</p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Thank you for applying to Accqui, and for the time and story you put into your application.
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        We&rsquo;ve placed you on our waitlist. We know &ldquo;waitlisted&rdquo; often means a polite no &mdash; here it&rsquo;s genuinely a yes-not-now. We don&rsquo;t have the right place for you at this moment, and we&rsquo;d rather hold your application honestly than close it.
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        If that changes, we&rsquo;ll write to you. We won&rsquo;t promise a date, because we don&rsquo;t know one.
+      </p>
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        If you&rsquo;d rather not wait, just reply to this email and we&rsquo;ll remove you.
+      </p>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        &mdash; Team Accqui
+      </p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
+const betaInvite: EmailTemplate = {
+  key: "beta-invite",
+  name: "Beta invite (dormant)",
+  description:
+    "Invites a waitlist member to the first Leeds cohort. DORMANT — defined here as a foundation, but no sender is wired anywhere yet.",
+  when:
+    "NOT WIRED — nothing sends this yet. Foundation for inviting waitlist members to the Leeds beta in a follow-up sprint.",
+  criticality: "best-effort",
+  variables: [
+    {
+      name: "inviteUrl",
+      description: "Absolute URL the invitee uses to accept their place.",
+      sample: "https://accqui.com/beta",
+    },
+  ],
+  render: (vars) => {
+    const inviteUrl = String(vars.inviteUrl ?? "");
+    const subject = "Your invitation to the Accqui Leeds beta";
+    const text = [
+      "Hi,",
+      "",
+      "You joined the Accqui early access list — thank you for waiting.",
+      "",
+      "We're opening Accqui to a small first group in Leeds, and we'd like you to be part of it.",
+      "",
+      "Accept your invitation here:",
+      inviteUrl,
+      "",
+      "If now isn't the right time, you can ignore this email — your place on the list stays.",
+      "",
+      "— Team Accqui",
+    ].join("\n");
+    const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · Leeds beta", PLAY_BLUE)}
+      <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        Leeds is opening &mdash; you&rsquo;re invited.
+      </h1>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Hi,
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        You joined the Accqui early access list &mdash; thank you for waiting.
+      </p>
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        We&rsquo;re opening Accqui to a small first group in Leeds, and we&rsquo;d like you to be part of it.
+      </p>
+      <p style="margin:0 0 28px;">
+        <a href="${inviteUrl}" style="display:inline-block;background:${PLAY_INK};color:${PLAY_PAPER};text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
+          Accept your invitation &rarr;
+        </a>
+      </p>
+      <p style="margin:0 0 28px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        If now isn&rsquo;t the right time, you can ignore this email &mdash; your place on the list stays.
+      </p>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        &mdash; Team Accqui
+      </p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
 // ─── Registry ─────────────────────────────────────────────────────────────
 
 export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
@@ -733,6 +1053,11 @@ export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
   "otp-code": otpCode,
   "admin-invite": adminInvite,
   "welcome-temp-password": welcomeTempPassword,
+  "waitlist-welcome": waitlistWelcome,
+  "story-thanks": storyThanks,
+  "application-not-selected": applicationNotSelected,
+  "application-waitlisted": applicationWaitlisted,
+  "beta-invite": betaInvite,
 };
 
 export function getTemplate(key: EmailTemplateKey): EmailTemplate {

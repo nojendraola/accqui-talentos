@@ -9,7 +9,7 @@ export const revalidate = 3600;
 export const metadata: Metadata = buildMetadata({
   title: "Join the movement",
   description:
-    "Apply, contribute, beta-test, or join the Accqui community. One question at a time, 25–35 minutes — auto-saved, so you can leave and come back.",
+    "Apply for a role, contribute to a project, or join the Accqui community. One question at a time, 25–35 minutes — auto-saved, so you can leave and come back.",
   path: "/join",
 });
 
@@ -44,6 +44,15 @@ export default function JoinLandingPage() {
               Sign in to your portal
             </Link>
           </div>
+          {/* Reverse door: renters land here from search and socials looking
+              for the product. Route them to the waitlist before the builder
+              copy starts. Footnote class wins the cascade (later in join.css)
+              for size/colour and styles the link; standfirst supplies the
+              margin-top the Tailwind preflight would otherwise zero. */}
+          <p className="play-join__standfirst play-join__footnote">
+            Renting, and here for the product?{" "}
+            <Link href="/#join">You want the waitlist →</Link>
+          </p>
         </div>
 
         {/* WAYS TO GET INVOLVED */}
@@ -74,13 +83,15 @@ export default function JoinLandingPage() {
               </p>
               <span className="play-join__path-cta">Apply as a contributor</span>
             </Link>
-            <Link href="/beta" className="play-join__path play-join__path--lime">
+            {/* Builders don't beta-test; renters do — this card is the
+                renter's door out of the builder journey. */}
+            <Link href="/#join" className="play-join__path play-join__path--lime">
               <div className="play-join__path-num">3</div>
-              <h3 className="play-join__path-title">Join the beta</h3>
+              <h3 className="play-join__path-title">Test it as a renter</h3>
               <p className="play-join__path-body">
-                Test the move-in record and everything we ship after. Bug reports, feedback, suggestions.
+                The beta runs through the waitlist, Leeds first.
               </p>
-              <span className="play-join__path-cta">Join the beta</span>
+              <span className="play-join__path-cta">Join the waitlist</span>
             </Link>
             <Link href="/community" className="play-join__path">
               <div className="play-join__path-num">4</div>
@@ -101,7 +112,7 @@ export default function JoinLandingPage() {
               Renting should feel like staying somewhere considered — not fighting for what&apos;s already yours.
             </h2>
             <p className="play-join__roles-lede">
-              Accqui is the Truth Layer for Renting, and TalentOS is the operating system for everyone helping us build it.
+              Accqui is building tenant-protection tools for UK renters, launching in Leeds in 2026. Joining means helping build them.
             </p>
           </div>
           <div className="play-join__role-grid">
@@ -119,8 +130,45 @@ export default function JoinLandingPage() {
             </div>
             <div className="play-join__role play-join__role--coral">
               <div className="play-join__role-dot" />
-              Free — Always
+              Every application — Read by a person
             </div>
+          </div>
+        </div>
+
+        {/* WHAT HAPPENS NEXT — deliberately modest, true at deploy: a person
+            reads every application, and the decision emails ship in this
+            sprint. No response-time promises beyond "days, not hours". */}
+        <div className="play-join__paths">
+          <div className="play-eyebrow">What happens next</div>
+          <div className="play-join__paths-grid">
+            {[
+              [
+                "You submit",
+                "One question at a time, auto-saved as you go. Send it when it's done.",
+              ],
+              [
+                "A person reads it",
+                "Properly — which takes days, not hours.",
+              ],
+              [
+                "You get an answer",
+                "Whatever it is. Silence isn't a status here.",
+              ],
+            ].map(([title, body], i) => {
+              const num = String(i + 1).padStart(2, "0");
+              return (
+                <div
+                  key={title}
+                  className="play-join__path play-join__path--hairline"
+                >
+                  <div className="play-join__path-num play-join__path-num--mono">
+                    {num}
+                  </div>
+                  <h3 className="play-join__path-title">{title}</h3>
+                  <p className="play-join__path-body">{body}</p>
+                </div>
+              );
+            })}
           </div>
         </div>
 

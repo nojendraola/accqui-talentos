@@ -2,7 +2,7 @@
 //
 // Pins items 1.3, 1.5, 1.6, 2.4, 2.5, 4.5, 5.11, 16.1 from the QA matrix:
 //   - Homepage brand link to /
-//   - Homepage primary CTA "Apply to join" → /join/apply
+//   - Homepage primary nav CTA "Join the waitlist" → #join (Sprint 3)
 //   - Homepage hash anchors target existing DOM ids
 //   - Footer Contact = mailto:, Privacy = /privacy
 //   - PublicNav present on 5 non-homepage public routes
@@ -23,18 +23,20 @@ test.describe("Homepage navigation", () => {
     await expect(brand).toHaveAttribute("href", "/");
   });
 
-  test('primary nav CTA "Apply to join →" links to /join/apply', async ({ page }) => {
+  test('primary nav CTA "Join the waitlist" anchors to #join', async ({ page }) => {
+    // Sprint 3 Three-Doors contract: the nav's bold action is the tenant
+    // waitlist, not the contributor funnel.
     await page.goto("/");
-    const cta = page.getByRole("link", { name: "Apply to join →" }).first();
+    const cta = page.getByRole("link", { name: /join the waitlist/i }).first();
     await expect(cta).toBeVisible();
-    await expect(cta).toHaveAttribute("href", "/join/apply");
+    await expect(cta).toHaveAttribute("href", "#join");
   });
 
   test("hash anchors target existing DOM ids", async ({ page }) => {
     await page.goto("/");
-    // NAV.links from landingContent.ts → ['#philosophy', '#product', '#how'].
+    // NAV.links from landingContent.ts + the waitlist CTA anchor (#join).
     // Each id must exist somewhere on the page or the anchor scroll is a no-op.
-    for (const id of ["philosophy", "product", "how"]) {
+    for (const id of ["philosophy", "product", "how", "join"]) {
       const target = page.locator(`#${id}`);
       // visible isn't required — just present in the DOM (some are deep down).
       expect(await target.count()).toBeGreaterThan(0);

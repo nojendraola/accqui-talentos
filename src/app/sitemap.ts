@@ -19,6 +19,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: "/",            priority: 1.0,  freq: "weekly"  as const },
     { url: "/join",        priority: 0.9,  freq: "weekly"  as const },
     { url: "/join/apply",  priority: 0.95, freq: "weekly"  as const },
+    { url: "/story",       priority: 0.8,  freq: "monthly" as const },
     { url: "/beta",        priority: 0.7,  freq: "monthly" as const },
     { url: "/community",   priority: 0.7,  freq: "weekly"  as const },
     { url: "/feedback",    priority: 0.6,  freq: "monthly" as const },

@@ -801,6 +801,7 @@ export type Database = {
       }
       waitlist: {
         Row: {
+          city: string | null
           created_at: string
           email: string
           id: string
@@ -809,6 +810,7 @@ export type Database = {
           user_agent: string | null
         }
         Insert: {
+          city?: string | null
           created_at?: string
           email: string
           id?: string
@@ -817,6 +819,44 @@ export type Database = {
           user_agent?: string | null
         }
         Update: Partial<Database["public"]["Tables"]["waitlist"]["Insert"]>
+        Relationships: []
+      }
+      story_submissions: {
+        Row: {
+          challenged: string | null
+          city: string | null
+          consent_publish: boolean
+          consent_research: boolean
+          created_at: string
+          email: string | null
+          ever_rented: string | null
+          honeypot_tripped: boolean
+          id: string
+          issues: string[] | null
+          source: string | null
+          story: string
+          wants_updates: boolean
+          wished_existed: string | null
+        }
+        Insert: {
+          challenged?: string | null
+          city?: string | null
+          consent_publish?: boolean
+          consent_research: boolean
+          created_at?: string
+          email?: string | null
+          ever_rented?: string | null
+          honeypot_tripped?: boolean
+          id?: string
+          issues?: string[] | null
+          source?: string | null
+          story: string
+          wants_updates?: boolean
+          wished_existed?: string | null
+        }
+        Update: Partial<
+          Database["public"]["Tables"]["story_submissions"]["Insert"]
+        >
         Relationships: []
       }
       community_posts: {

@@ -23,6 +23,7 @@ import { motion, useMotionValue, useSpring, useReducedMotion } from "motion/reac
 import Link from "next/link";
 import { CountUp } from "../CountUp";
 import { CursorGlow } from "../extreme/CursorGlow";
+import { WaitlistForm } from "../WaitlistForm";
 import { NAV, HERO } from "../landingContent";
 
 /* ─── Constants ──────────────────────────────────────────────────── */
@@ -347,7 +348,7 @@ function PlayNav() {
         {/* Right side: secondary Sign-in link + primary magnetic CTA. The
             sign-in link is a quiet text-style link so the primary CTA still
             dominates, but returning applicants now have a clear entry to
-            their portal that doesn't compete visually with "Apply to join". */}
+            their portal that doesn't compete visually with the waitlist CTA. */}
         <div className="play-nav__actions">
           <Link
             href={NAV.signIn.href}
@@ -485,23 +486,24 @@ function PlayHero() {
           {HERO.standfirst}
         </motion.p>
 
-        {/* ── CTAs — magnetic ── */}
+        {/* ── CTAs — inline waitlist capture + story link ── */}
         <motion.div
           className="play-hero__ctas"
           initial={reduced ? undefined : { opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.52 }}
         >
-          <MagneticLink
-            href={HERO.ctaPrimary.href}
-            className="play-btn play-btn-primary"
+          {/* Primary action — email-only waitlist capture, embedded so the
+              first door needs no navigation. `compact` is the email-only,
+              small variant of WaitlistForm. The max-width cap stops the
+              centred hero column sizing this block to max-content and
+              overflowing small screens (40px = the inner's side padding). */}
+          <div
+            className="play-hero__waitlist"
+            style={{ maxWidth: "calc(100vw - 40px)" }}
           >
-            {/* Preserve exact label text "Apply to join →" (test contract).
-                The label already carries the "→" glyph; the .play-btn__arrow
-                modifier on this button enables the hover-translate effect on
-                the embedded arrow via CSS letter-spacing/transform. */}
-            {HERO.ctaPrimary.label}
-          </MagneticLink>
+            <WaitlistForm compact />
+          </div>
           <MagneticLink
             href={HERO.ctaSecondary.href}
             className="play-btn play-btn-ghost"
@@ -509,6 +511,26 @@ function PlayHero() {
             {HERO.ctaSecondary.label}
           </MagneticLink>
         </motion.div>
+
+        {/* ── Tertiary — quiet build-the-team door, hero small print ── */}
+        <motion.p
+          className="play-hero__tertiary"
+          initial={reduced ? undefined : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.6 }}
+          style={{ marginTop: 16, fontSize: 14 }}
+        >
+          <Link
+            href={HERO.ctaTertiary.href}
+            style={{
+              color: "var(--muted)",
+              textDecorationLine: "underline",
+              textUnderlineOffset: 3,
+            }}
+          >
+            {HERO.ctaTertiary.label}
+          </Link>
+        </motion.p>
 
         {/* ── Stats row ──
             3-column grid with a single hairline rule above. Stat values render

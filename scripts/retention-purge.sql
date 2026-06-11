@@ -120,6 +120,15 @@ where created_at < now() - interval '7 years';
 -- where applicant_id is not null
 --   and created_at < now() - interval '24 months';
 
+-- B2b. Anonymise renting stories older than 24 months (Sprint 3 table —
+--      same published policy as research data: strip the only identifying
+--      fields, keep the anonymous story for analysis).
+--
+-- update public.story_submissions
+-- set email = null, wants_updates = false
+-- where email is not null
+--   and created_at < now() - interval '24 months';
+
 -- B3. Delete audit logs older than 7 years.
 --
 -- delete from public.audit_logs
