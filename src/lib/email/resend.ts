@@ -5,35 +5,104 @@
 // (single source of truth that the admin /admin/email-templates UI reads
 // to show every email Accqui sends).
 //
+// SEND-LOG TRUTH LAYER: every attempt — success, failure or skip — is
+// recorded in the email_sends table AFTER the provider attempt with its true
+// outcome, never before. Logging is best-effort and must never throw or
+// change the send result.
+//
 // Server-only: this reads RESEND_API_KEY and must never be bundled for the
 // browser. It is imported only from server actions, which keeps it
 // server-side.
 
 import { Resend } from "resend";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import { type EmailTemplateKey, type RenderedEmail } from "./templates";
 import { renderWithOverrides } from "./template-loader";
 
-interface SendOpts {
+/** Optional entity context recorded on the email_sends row so a send can be
+ *  traced back to the applicant/interview/etc. it relates to. */
+export interface SendContext {
+  entityType?: string;
+  entityId?: string;
+}
+
+interface SendOpts extends SendContext {
   /** When true, throw if RESEND_API_KEY is missing. Default: false (warn + no-op). */
   requireKey?: boolean;
 }
 
-/** Centralised send. All public senders below call this. */
-async function send(
+type SendLogStatus = "sent" | "failed" | "skipped_disabled" | "skipped_no_key";
+
+// One retry on a provider failure, after a short pause. Transient Resend
+// hiccups (rate-limit blips, network wobbles) usually clear immediately;
+// anything that fails twice is logged as failed and surfaced to the caller.
+const RETRY_DELAY_MS = 2_000;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Record the TRUE outcome of a send in email_sends. Called AFTER the provider
+ * attempt (or after the decision to skip) — never before — so a row never
+ * claims an outcome that hasn't happened. Best-effort: failures here are
+ * reported to the console and must never throw or affect the send result.
+ * Deliberately does NOT store template vars (they can contain OTP codes and
+ * temporary passwords).
+ */
+async function logEmailSend(entry: {
+  templateKey: string;
+  to: string;
+  status: SendLogStatus;
+  error?: string | null;
+  resendId?: string | null;
+  context?: SendContext;
+}): Promise<void> {
+  try {
+    const db = supabaseAdmin();
+    const { error } = await db.from("email_sends").insert({
+      template_key: entry.templateKey,
+      to_email: entry.to,
+      status: entry.status,
+      error: entry.error ?? null,
+      resend_id: entry.resendId ?? null,
+      entity_type: entry.context?.entityType ?? null,
+      entity_id: entry.context?.entityId ?? null,
+    });
+    if (error) {
+      console.error(
+        `[email] could not record email_sends row for ${entry.templateKey}: ${error.message}`,
+      );
+    }
+  } catch (err) {
+    console.error("[email] email_sends logging failed (non-fatal):", err);
+  }
+}
+
+type CoreOutcome =
+  | { kind: "sent"; rendered: RenderedEmail }
+  | { kind: "skipped_no_key" }
+  | { kind: "skipped_disabled" }
+  | { kind: "failed"; error: Error };
+
+/**
+ * The single choke point: render (with admin overrides), attempt delivery
+ * (one retry on provider failure), then log the true outcome to email_sends.
+ * Both send() and sendByTemplateKey() wrap this — do not add another path.
+ */
+async function sendCore(
   templateKey: EmailTemplateKey,
   to: string,
   vars: Record<string, unknown>,
-  opts: SendOpts = {},
-): Promise<RenderedEmail | null> {
+  context: SendContext,
+): Promise<CoreOutcome> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
-    if (opts.requireKey) {
-      throw new Error("RESEND_API_KEY is not set");
-    }
     console.warn(
       `[email] RESEND_API_KEY not set — skipping ${templateKey} email (no-op in dev).`,
     );
-    return null;
+    await logEmailSend({ templateKey, to, status: "skipped_no_key", context });
+    return { kind: "skipped_no_key" };
   }
   // From-address with a friendly display name so Gmail/Outlook show
   // "Accqui" in the inbox sender column instead of just "hello".
@@ -53,25 +122,125 @@ async function send(
   // the admin UI — skip send entirely (still no-throw to keep callers happy).
   const rendered = await renderWithOverrides(templateKey, vars);
   if (!rendered) {
-    return null;
+    await logEmailSend({ templateKey, to, status: "skipped_disabled", context });
+    return { kind: "skipped_disabled" };
   }
 
   const resend = new Resend(apiKey);
   // Template copy invites replies ("write to hello@accqui.com") but the from
   // address may be a send-only subdomain (e.g. mail.accqui.com) — route
   // replies to the monitored mailbox so they never bounce.
-  const { error } = await resend.emails.send({
+  const payload = {
     from,
     to,
     replyTo: "hello@accqui.com",
     subject: rendered.subject,
     text: rendered.text,
     html: rendered.html,
-  });
-  if (error) {
-    throw new Error(`Resend failed: ${error.message ?? String(error)}`);
+  };
+
+  let lastError: Error = new Error("Resend failed: unknown error");
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (attempt > 0) await sleep(RETRY_DELAY_MS);
+    try {
+      const { data, error } = await resend.emails.send(payload);
+      if (error) {
+        lastError = new Error(`Resend failed: ${error.message ?? String(error)}`);
+        continue;
+      }
+      // Logged AFTER the provider accepted the message — with its Resend id
+      // so deliveries can be cross-checked in the Resend dashboard.
+      await logEmailSend({
+        templateKey,
+        to,
+        status: "sent",
+        resendId: data?.id ?? null,
+        context,
+      });
+      return { kind: "sent", rendered };
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+    }
   }
-  return rendered;
+
+  await logEmailSend({
+    templateKey,
+    to,
+    status: "failed",
+    error: lastError.message,
+    context,
+  });
+  return { kind: "failed", error: lastError };
+}
+
+/** Centralised send. All public senders below call this. Contract (callers
+ *  rely on it): resolves the rendered email on success, null when the send
+ *  was skipped (template paused via admin UI, or no API key without
+ *  requireKey), and throws on provider failure — or on a missing key when
+ *  requireKey is set. */
+async function send(
+  templateKey: EmailTemplateKey,
+  to: string,
+  vars: Record<string, unknown>,
+  opts: SendOpts = {},
+): Promise<RenderedEmail | null> {
+  const outcome = await sendCore(templateKey, to, vars, {
+    entityType: opts.entityType,
+    entityId: opts.entityId,
+  });
+  switch (outcome.kind) {
+    case "sent":
+      return outcome.rendered;
+    case "skipped_disabled":
+      return null;
+    case "skipped_no_key":
+      if (opts.requireKey) {
+        throw new Error("RESEND_API_KEY is not set");
+      }
+      return null;
+    case "failed":
+      throw outcome.error;
+  }
+}
+
+/**
+ * Outbox-dispatcher entry point: send any template by key, returning a plain
+ * outcome instead of throwing. Renders via renderWithOverrides, sends and
+ * logs through the exact same choke point as send(). "skipped" covers both
+ * an admin-paused template and a missing API key — in both cases nothing was
+ * delivered, and the email_sends row records which one it was.
+ */
+export async function sendByTemplateKey(
+  templateKey: EmailTemplateKey,
+  to: string,
+  vars: Record<string, unknown>,
+  opts?: { entityType?: string; entityId?: string },
+): Promise<"sent" | "failed" | "skipped"> {
+  let outcome: CoreOutcome;
+  try {
+    outcome = await sendCore(templateKey, to, vars, opts ?? {});
+  } catch (err) {
+    // A render-time crash (e.g. an unknown template key from a stale outbox
+    // row) must surface as an honest, logged failure — never an unlogged
+    // exception that the dispatcher might misread.
+    const error = err instanceof Error ? err : new Error(String(err));
+    await logEmailSend({
+      templateKey,
+      to,
+      status: "failed",
+      error: error.message,
+      context: opts,
+    });
+    return "failed";
+  }
+  switch (outcome.kind) {
+    case "sent":
+      return "sent";
+    case "failed":
+      return "failed";
+    default:
+      return "skipped";
+  }
 }
 
 // ─── Public senders ───────────────────────────────────────────────────────
@@ -80,8 +249,9 @@ async function send(
 export async function sendApplicationReceived(
   to: string,
   fullName: string,
+  opts?: SendContext,
 ): Promise<void> {
-  await send("application-received", to, { fullName });
+  await send("application-received", to, { fullName }, opts);
 }
 
 /** Invite a shortlisted candidate to book an interview. Best-effort. */
@@ -89,21 +259,27 @@ export async function sendInterviewInvite(
   to: string,
   fullName: string,
   bookingUrl: string,
+  opts?: SendContext,
 ): Promise<void> {
-  await send("interview-invite", to, { fullName, bookingUrl });
+  await send("interview-invite", to, { fullName, bookingUrl }, opts);
 }
 
 /** Send a sign-in magic link. Critical: throws if not configured. */
-export async function sendMagicLink(to: string, linkUrl: string): Promise<void> {
-  await send("magic-link", to, { linkUrl }, { requireKey: true });
+export async function sendMagicLink(
+  to: string,
+  linkUrl: string,
+  opts?: SendContext,
+): Promise<void> {
+  await send("magic-link", to, { linkUrl }, { requireKey: true, ...opts });
 }
 
 /** Send a password-reset link. Critical: throws if not configured. */
 export async function sendPasswordResetLink(
   to: string,
   linkUrl: string,
+  opts?: SendContext,
 ): Promise<void> {
-  await send("password-reset", to, { linkUrl }, { requireKey: true });
+  await send("password-reset", to, { linkUrl }, { requireKey: true, ...opts });
 }
 
 export interface FeedbackEmailSections {
@@ -121,6 +297,7 @@ export async function sendWelcomeTempPassword(
   fullName: string,
   tempPassword: string,
   signInUrl?: string,
+  opts?: SendContext,
 ): Promise<void> {
   const origin =
     process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "https://accqui.com";
@@ -132,7 +309,7 @@ export async function sendWelcomeTempPassword(
       tempPassword,
       signInUrl: signInUrl ?? `${origin}/auth/signin`,
     },
-    { requireKey: true },
+    { requireKey: true, ...opts },
   );
 }
 
@@ -142,12 +319,13 @@ export async function sendAdminInvite(
   inviterName: string,
   acceptUrl: string,
   expiresInDays = 7,
+  opts?: SendContext,
 ): Promise<void> {
   await send(
     "admin-invite",
     to,
     { inviterName, acceptUrl, expiresInDays },
-    { requireKey: true },
+    { requireKey: true, ...opts },
   );
 }
 
@@ -156,37 +334,49 @@ export async function sendOtpCode(
   to: string,
   code: string,
   expiresMinutes = 10,
+  opts?: SendContext,
 ): Promise<void> {
   await send(
     "otp-code",
     to,
     { code, expiresMinutes },
-    { requireKey: true },
+    { requireKey: true, ...opts },
   );
 }
 
 /** Welcome a new waitlist member. Best-effort. */
-export async function sendWaitlistWelcome(to: string): Promise<void> {
+export async function sendWaitlistWelcome(
+  to: string,
+  opts?: SendContext,
+): Promise<void> {
   const origin =
     process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "https://accqui.com";
-  await send("waitlist-welcome", to, { storyUrl: `${origin}/story` });
+  await send("waitlist-welcome", to, { storyUrl: `${origin}/story` }, opts);
 }
 
 /** Thank a storyteller who left an email with their story. Best-effort. */
-export async function sendStoryThanks(to: string): Promise<void> {
-  await send("story-thanks", to, {});
+export async function sendStoryThanks(
+  to: string,
+  opts?: SendContext,
+): Promise<void> {
+  await send("story-thanks", to, {}, opts);
 }
 
 /** Send the human-decision outcome email when an admin marks an application
- *  rejected (not_selected) or waitlisted. Best-effort. */
+ *  rejected (not_selected) or waitlisted. Best-effort at call sites.
+ *
+ *  Returns "sent" or "skipped" (template paused / no API key) so the caller
+ *  can audit the TRUE outcome; a provider failure throws as before. */
 export async function sendApplicationDecision(
   to: string,
   fullName: string,
   kind: "not_selected" | "waitlisted",
-): Promise<void> {
+  opts?: SendContext,
+): Promise<"sent" | "skipped"> {
   const key: EmailTemplateKey =
     kind === "not_selected" ? "application-not-selected" : "application-waitlisted";
-  await send(key, to, { fullName });
+  const rendered = await send(key, to, { fullName }, opts);
+  return rendered ? "sent" : "skipped";
 }
 
 /** Invite someone to the Leeds beta cohort with their one-time accept URL.
@@ -195,8 +385,9 @@ export async function sendApplicationDecision(
 export async function sendBetaInvite(
   to: string,
   inviteUrl: string,
+  opts?: SendContext,
 ): Promise<void> {
-  await send("beta-invite", to, { inviteUrl });
+  await send("beta-invite", to, { inviteUrl }, opts);
 }
 
 /** Confirm a tenant's move-in record exists and hand them its URL.
@@ -204,16 +395,18 @@ export async function sendBetaInvite(
 export async function sendRecordCreated(
   to: string,
   recordUrl: string,
+  opts?: SendContext,
 ): Promise<void> {
-  await send("record-created", to, { recordUrl });
+  await send("record-created", to, { recordUrl }, opts);
 }
 
 /** Manually triggered feedback request to a beta cohort member. Best-effort. */
 export async function sendFeedbackRequest(
   to: string,
   firstName?: string,
+  opts?: SendContext,
 ): Promise<void> {
-  await send("feedback-request", to, { firstName: firstName ?? "" });
+  await send("feedback-request", to, { firstName: firstName ?? "" }, opts);
 }
 
 export interface HeardEditionEmailVars {
@@ -229,12 +422,18 @@ export interface HeardEditionEmailVars {
 export async function sendHeardEdition(
   to: string,
   vars: HeardEditionEmailVars,
+  opts?: SendContext,
 ): Promise<void> {
-  await send("heard-edition", to, {
-    number: vars.number,
-    title: vars.title,
-    url: vars.url,
-  });
+  await send(
+    "heard-edition",
+    to,
+    {
+      number: vars.number,
+      title: vars.title,
+      url: vars.url,
+    },
+    opts,
+  );
 }
 
 /**
@@ -250,14 +449,20 @@ export async function sendCandidateInterviewFeedback(
   fullName: string,
   roleAppliedFor: string,
   sections: FeedbackEmailSections,
+  opts?: SendContext,
 ): Promise<"sent" | "skipped"> {
-  const rendered = await send("candidate-feedback", to, {
-    fullName,
-    roleAppliedFor,
-    strengths: sections.strengths,
-    improvementAreas: sections.improvementAreas,
-    suggestedNextSteps: sections.suggestedNextSteps,
-    portalUrl: sections.portalUrl,
-  });
+  const rendered = await send(
+    "candidate-feedback",
+    to,
+    {
+      fullName,
+      roleAppliedFor,
+      strengths: sections.strengths,
+      improvementAreas: sections.improvementAreas,
+      suggestedNextSteps: sections.suggestedNextSteps,
+      portalUrl: sections.portalUrl,
+    },
+    opts,
+  );
   return rendered ? "sent" : "skipped";
 }

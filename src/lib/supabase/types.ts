@@ -875,6 +875,74 @@ export type Database = {
         >
         Relationships: []
       }
+      email_sends: {
+        Row: {
+          created_at: string
+          entity_id: string | null
+          entity_type: string | null
+          error: string | null
+          id: string
+          resend_id: string | null
+          status: string
+          template_key: string
+          to_email: string
+        }
+        Insert: {
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string | null
+          error?: string | null
+          id?: string
+          resend_id?: string | null
+          status: string
+          template_key: string
+          to_email: string
+        }
+        Update: Partial<
+          Database["public"]["Tables"]["email_sends"]["Insert"]
+        >
+        Relationships: []
+      }
+      email_outbox: {
+        Row: {
+          attempts: number
+          batch_id: string
+          created_at: string
+          created_by: string | null
+          entity_id: string | null
+          entity_type: string | null
+          error: string | null
+          id: string
+          next_attempt_at: string | null
+          scheduled_for: string
+          sent_at: string | null
+          status: string
+          template_key: string
+          to_email: string
+          vars: Json
+        }
+        Insert: {
+          attempts?: number
+          batch_id: string
+          created_at?: string
+          created_by?: string | null
+          entity_id?: string | null
+          entity_type?: string | null
+          error?: string | null
+          id?: string
+          next_attempt_at?: string | null
+          scheduled_for?: string
+          sent_at?: string | null
+          status?: string
+          template_key: string
+          to_email: string
+          vars?: Json
+        }
+        Update: Partial<
+          Database["public"]["Tables"]["email_outbox"]["Insert"]
+        >
+        Relationships: []
+      }
       heard_editions: {
         Row: {
           created_at: string

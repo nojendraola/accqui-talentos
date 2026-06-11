@@ -58,6 +58,7 @@ export const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
       { href: "/admin/bugs", label: "Bug reports" },
       { href: "/admin/deletion-requests", label: "Deletion requests" },
       { href: "/admin/email-templates", label: "Email templates" },
+      { href: "/admin/emails", label: "Email health" },
       { href: "/admin/team", label: "Team" },
       { href: "/admin/settings", label: "Settings" },
     ],

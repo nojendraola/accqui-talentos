@@ -4,22 +4,32 @@
 // latest founder note. Reads use supabaseServer() (RLS admin-read), except
 // signed-URL generation which needs the service role (supabaseAdmin).
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { authorizeAdmin } from "@/lib/admin/guards";
 import { ROLE_LABELS } from "@/lib/constants/roles";
 import { StatusControl } from "@/components/admin/StatusControl";
 import { NotesEditor } from "@/components/admin/NotesEditor";
 import { RunAiReviewButton } from "@/components/admin/RunAiReviewButton";
+import { StatusTimeline } from "@/components/admin/StatusTimeline";
 import {
   SCORE_DIMENSIONS,
   humaniseQuestionKey,
+  isApplicationStatus,
   type ApplicationStatus,
 } from "@/lib/admin/status";
 import { InterviewWorkspace } from "@/components/admin/interview/InterviewWorkspace";
 
 export const metadata: Metadata = { title: "Candidate" };
+
+// Live pipeline data + signed upload URLs — never serve a cached render.
+export const dynamic = "force-dynamic";
+
+function firstParam(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
 
 const dateFmt = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -42,10 +52,42 @@ function roleList(roleInterests: string[] | null): string[] {
 
 export default async function CandidateProfilePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // The /admin layout gates the tree, but this page also reads via the
+  // service role (signed upload URLs), so re-check the admin session here.
+  const auth = await authorizeAdmin();
+  if (!auth.ok) redirect("/");
+
   const { id } = await params;
+  const sp = await searchParams;
+
+  // List context (status/q/sort/page) handed over by the pipeline list so the
+  // back-link and next/previous links keep the founder inside the same
+  // filtered, sorted view. Mirrors listHref() composition in ../page.tsx.
+  const ctxStatusParam = firstParam(sp.status);
+  const ctxStatus =
+    ctxStatusParam && isApplicationStatus(ctxStatusParam)
+      ? ctxStatusParam
+      : undefined;
+  const ctxQ = (firstParam(sp.q) ?? "").trim().slice(0, 200) || undefined;
+  const ctxSort = firstParam(sp.sort) === "score" ? "score" : "submitted";
+  const ctxPageParam = Number.parseInt(firstParam(sp.page) ?? "1", 10);
+  const ctxPage =
+    Number.isFinite(ctxPageParam) && ctxPageParam >= 1 ? ctxPageParam : 1;
+
+  const ctxParams = new URLSearchParams();
+  if (ctxStatus) ctxParams.set("status", ctxStatus);
+  if (ctxQ) ctxParams.set("q", ctxQ);
+  if (ctxSort === "score") ctxParams.set("sort", "score");
+  if (ctxPage > 1) ctxParams.set("page", String(ctxPage));
+  const ctxQs = ctxParams.toString();
+  const ctxSuffix = ctxQs ? `?${ctxQs}` : "";
+  const backHref = `/admin/applications${ctxSuffix}`;
+
   const supabase = await supabaseServer();
 
   const { data: applicant } = await supabase
@@ -55,6 +97,50 @@ export default async function CandidateProfilePage({
     .maybeSingle();
 
   if (!applicant) notFound();
+
+  // Next/previous applicant within the same status filter, walking the list's
+  // canonical order (submitted_at DESC NULLS LAST, id ASC). Keyset, not
+  // offset: two indexed lookups regardless of pipeline size. Applicants with
+  // a null submitted_at can't anchor a keyset, so the nav simply hides.
+  // Timestamps/uuids are double-quoted so PostgREST's or() parser treats the
+  // `+`/`:` characters inside them as data.
+  let prevId: string | null = null;
+  let nextId: string | null = null;
+  let adjacentFailed = false;
+  if (applicant.submitted_at) {
+    const ts = applicant.submitted_at;
+    const neighbourQuery = () => {
+      let nq = supabase.from("applicants").select("id").eq("draft", false);
+      if (ctxStatus) nq = nq.eq("status", ctxStatus);
+      return nq;
+    };
+    const [nextRes, prevRes] = await Promise.all([
+      neighbourQuery()
+        .or(`submitted_at.lt."${ts}",and(submitted_at.eq."${ts}",id.gt."${id}")`)
+        .order("submitted_at", { ascending: false, nullsFirst: false })
+        .order("id", { ascending: true })
+        .limit(1)
+        .maybeSingle(),
+      neighbourQuery()
+        .or(`submitted_at.gt."${ts}",and(submitted_at.eq."${ts}",id.lt."${id}")`)
+        .order("submitted_at", { ascending: true })
+        .order("id", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+    if (nextRes.error || prevRes.error) {
+      // Quiet affordance, loud truth: say the nav failed rather than
+      // pretending this candidate is the start/end of the list.
+      console.error(
+        "admin/applications/[id] adjacent read error:",
+        nextRes.error ?? prevRes.error,
+      );
+      adjacentFailed = true;
+    } else {
+      nextId = nextRes.data?.id ?? null;
+      prevId = prevRes.data?.id ?? null;
+    }
+  }
 
   // Parallel: answers, uploads, score, interview, latest founder note.
   const [answersRes, uploadsRes, scoreRes, interviewRes, noteRes] =
@@ -194,12 +280,56 @@ export default async function CandidateProfilePage({
   return (
     <div className="space-y-8">
       <div>
-        <Link
-          href="/admin/applications"
-          className="text-xs font-medium text-[var(--brand-gray-admin)] transition-colors hover:text-[var(--brand-navy)]"
-        >
-          ← Applications
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <Link
+            href={backHref}
+            className="text-xs font-medium text-[var(--brand-gray-admin)] transition-colors hover:text-[var(--brand-navy)]"
+          >
+            ← Applications
+          </Link>
+          {/* Quiet next/previous within the same status filter + sort context. */}
+          {adjacentFailed ? (
+            <p className="text-xs text-[var(--brand-gray-admin)]">
+              Couldn&apos;t load adjacent applicants.
+            </p>
+          ) : prevId || nextId ? (
+            <nav
+              aria-label="Adjacent applicants"
+              className="flex items-center gap-3 text-xs font-medium"
+            >
+              {prevId ? (
+                <Link
+                  href={`/admin/applications/${prevId}${ctxSuffix}`}
+                  className="text-[var(--brand-gray-admin)] transition-colors hover:text-[var(--brand-navy)]"
+                >
+                  ← Previous
+                </Link>
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="text-[var(--brand-gray-admin)]/40"
+                >
+                  ← Previous
+                </span>
+              )}
+              {nextId ? (
+                <Link
+                  href={`/admin/applications/${nextId}${ctxSuffix}`}
+                  className="text-[var(--brand-gray-admin)] transition-colors hover:text-[var(--brand-navy)]"
+                >
+                  Next →
+                </Link>
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="text-[var(--brand-gray-admin)]/40"
+                >
+                  Next →
+                </span>
+              )}
+            </nav>
+          ) : null}
+        </div>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--brand-navy)]">
           {applicant.full_name || "Unnamed candidate"}
         </h1>
@@ -489,6 +619,8 @@ export default async function CandidateProfilePage({
               lastSavedAt={noteSavedAt}
             />
           </Card>
+          {/* Status history — async Server Component; renders its own panel. */}
+          <StatusTimeline applicantId={id} />
         </div>
       </div>
     </div>

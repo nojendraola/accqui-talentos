@@ -372,7 +372,7 @@ export function HeardEditor({
                 disabled={sendStatus.kind === "busy"}
                 className="cursor-pointer rounded-[var(--radius-md)] bg-[var(--brand-navy)] px-4 py-2 text-sm font-medium text-[var(--brand-cream-admin)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
               >
-                {sendStatus.kind === "busy" ? "Sending…" : "Yes, send it"}
+                {sendStatus.kind === "busy" ? "Queueing…" : "Yes, send it"}
               </button>
               <button
                 type="button"
@@ -401,7 +401,7 @@ export function HeardEditor({
               aria-live="polite"
               className="text-xs text-[var(--brand-gray-admin)]"
             >
-              {sendStatus.kind === "busy" && "Sending…"}
+              {sendStatus.kind === "busy" && "Queueing…"}
               {sendStatus.kind === "ok" && sendStatus.message}
               {sendStatus.kind === "error" && (
                 <span className="text-[#8A2C2C]">{sendStatus.message}</span>

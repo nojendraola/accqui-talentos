@@ -184,7 +184,9 @@ export default function PrivacyPage() {
           <p>
             We use AI tools (Anthropic&apos;s Claude) to help us organise,
             summarise, and score applications against a written rubric, and —
-            with your consent — to help draft interview feedback. AI never
+            with your consent — to help draft interview feedback. Our tools
+            may organise and summarise an application automatically when it
+            arrives; a person makes every decision. AI never
             makes a decision about you: every shortlisting, interview, and
             offer decision is made by a person, and AI-drafted feedback is
             reviewed and approved by a senior team member before it is sent.

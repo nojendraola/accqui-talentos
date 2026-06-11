@@ -9,11 +9,14 @@
 // there's no authed session to satisfy RLS, and the orchestrator gates this
 // path. See BUILD_CONTRACT.md (anonymous draft flow note).
 
+import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import { RESEARCH_SECTIONS } from "@/lib/constants/research-questions";
 import { RETENTION_POLICY } from "@/lib/constants/uploads";
 import { sendApplicationReceived } from "@/lib/email/resend";
+import { runAiReview } from "@/lib/ai/run-review";
+import { logAudit } from "@/lib/audit";
 
 type ResearchCategory = Database["public"]["Enums"]["research_category"];
 
@@ -248,9 +251,36 @@ export async function submitApplication(
     // Never let an email failure fail the submission — the data is already
     // committed by this point.
     try {
-      await sendApplicationReceived(applicant.email, applicant.full_name);
+      await sendApplicationReceived(applicant.email, applicant.full_name, {
+        entityType: "applicant",
+        entityId: applicantId,
+      });
     } catch (emailErr) {
       console.error("[submit] confirmation email failed:", emailErr);
+    }
+
+    // ---- Auto AI review (best-effort, dark-deploy gated) --------------
+    // Runs the same pipeline as the admin "Run AI review" button, but only
+    // when AUTO_AI_ENABLED === "true" AND a key is configured. Scheduled
+    // with after() from next/server (stable since 15.1): the callback runs
+    // once the response has been sent, so it can never block or fail the
+    // submission. Serverless caveat: after() relies on the host runtime's
+    // waitUntil — Netlify's Next adapter provides it, but if a runtime
+    // drops the invocation early the review simply doesn't happen and the
+    // applicant stays 'new' (visibly unreviewed in admin; the manual button
+    // is the retry). AI never decides — it only scores; founder decisions
+    // remain founder decisions.
+    if (
+      process.env.AUTO_AI_ENABLED === "true" &&
+      process.env.ANTHROPIC_API_KEY
+    ) {
+      after(() =>
+        runAutoAiReview(applicantId).catch((err) => {
+          // runAutoAiReview already catches everything; this is belt-and-
+          // braces so nothing can ever propagate out of the after() callback.
+          console.error("[submit] auto AI review wrapper failed:", err);
+        }),
+      );
     }
 
     return { ok: true };
@@ -259,5 +289,48 @@ export async function submitApplication(
     const message =
       err instanceof Error ? err.message : "Something went wrong on our end.";
     return { ok: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------
+// Auto AI review runner (not exported — "use server" files may only export
+// async server actions, and this must never be callable from the client).
+//
+// Failure contract: runAiReview only advances status AFTER the score row is
+// saved, so any failure here leaves the applicant in status 'new' — visibly
+// unreviewed in the admin pipeline, where "Run AI review" is the retry. We
+// record the failure as an ai.review.auto_failed audit row so nothing is
+// silently skipped; logAudit itself never throws.
+// ---------------------------------------------------------------------
+async function runAutoAiReview(applicantId: string): Promise<void> {
+  try {
+    const result = await runAiReview(applicantId, "auto");
+    if (!result.ok) {
+      console.error(
+        `[submit] auto AI review failed for ${applicantId}:`,
+        result.error,
+      );
+      await logAudit({
+        action: "ai.review.auto_failed",
+        entityType: "applicant",
+        entityId: applicantId,
+        applicantId,
+        metadata: { trigger: "auto", error: result.error ?? "Unknown error" },
+      });
+    }
+  } catch (err) {
+    // runAiReview returns errors rather than throwing, but guard anyway —
+    // an unexpected throw must still leave an audit trail.
+    console.error(`[submit] auto AI review threw for ${applicantId}:`, err);
+    await logAudit({
+      action: "ai.review.auto_failed",
+      entityType: "applicant",
+      entityId: applicantId,
+      applicantId,
+      metadata: {
+        trigger: "auto",
+        error: err instanceof Error ? err.message : String(err),
+      },
+    });
   }
 }

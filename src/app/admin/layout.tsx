@@ -40,6 +40,28 @@ export default async function AdminLayout({
 
   const displayName = profile.full_name?.trim() || profile.email;
 
+  // Paused-template banner — a paused email template skips every send
+  // silently, so the fact must be visible on every admin page, not only on
+  // /admin/emails. Read via the user's session (admins have an RLS read
+  // policy on email_template_overrides). Resilient by design: a failed read
+  // renders no banner rather than crashing the whole admin shell — the Email
+  // health page still surfaces the resulting skipped sends.
+  let pausedTemplateKeys: string[] = [];
+  try {
+    const { data: pausedRows, error: pausedError } = await supabase
+      .from("email_template_overrides")
+      .select("template_key")
+      .eq("disabled", true)
+      .order("template_key", { ascending: true });
+    if (pausedError) {
+      console.error("admin/layout paused-templates read error:", pausedError);
+    } else {
+      pausedTemplateKeys = (pausedRows ?? []).map((r) => r.template_key);
+    }
+  } catch (err) {
+    console.error("admin/layout paused-templates read threw:", err);
+  }
+
   return (
     <div
       data-brand="admin"
@@ -130,6 +152,32 @@ export default async function AdminLayout({
           <NotificationBell tone="admin" />
         </header>
         <main id="main-content" className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:pb-12 md:pt-6">
+          {/* Slim amber strip: paused templates skip sends silently, so the
+              state is announced on every admin page until it is resolved. */}
+          {pausedTemplateKeys.length > 0 && (
+            <div
+              role="status"
+              className="mb-6 rounded-[var(--radius-md)] border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+            >
+              <strong>
+                {pausedTemplateKeys.length === 1
+                  ? "1 email template paused"
+                  : `${pausedTemplateKeys.length} email templates paused`}
+              </strong>
+              :{" "}
+              <span className="font-mono text-xs">
+                {pausedTemplateKeys.join(", ")}
+              </span>
+              . Paused templates skip sends silently — re-enable in{" "}
+              <Link
+                href="/admin/email-templates"
+                className="font-medium underline underline-offset-2 hover:text-amber-700"
+              >
+                Email templates
+              </Link>
+              .
+            </div>
+          )}
           {children}
         </main>
       </div>

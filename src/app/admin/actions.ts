@@ -10,6 +10,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/admin/guards";
 import { isApplicationStatus, type ApplicationStatus } from "@/lib/admin/status";
 import { createNotification } from "@/lib/notifications";
+import { logAudit } from "@/lib/audit";
 import { sendApplicationDecision } from "@/lib/email/resend";
 
 // Friendly notification copy per status (only the ones worth pinging about).
@@ -62,9 +63,11 @@ export async function updateApplicantStatus(
       : status === "waitlisted"
         ? ("waitlisted" as const)
         : null;
-  const willAttemptDecisionEmail = Boolean(decisionKind && current.email);
 
   // Audit log — best effort; never block the status update on logging.
+  // Deliberately says nothing about the decision email here: the email hasn't
+  // been attempted yet, and the audit must never claim an outcome that hasn't
+  // happened. The true email outcome is recorded AFTER the send, below.
   await db.from("audit_logs").insert({
     action: "applicant.status.update",
     entity_type: "applicant",
@@ -72,9 +75,7 @@ export async function updateApplicantStatus(
     actor_id: admin.userId,
     actor_email: admin.email,
     before: { status: before },
-    after: willAttemptDecisionEmail
-      ? { status, decision_email: "attempted" }
-      : { status },
+    after: { status },
   });
 
   // Notify the applicant in-app — only if they have a portal account
@@ -99,15 +100,30 @@ export async function updateApplicantStatus(
   // The template pause still applies: the loader returns null when an admin
   // disables the template, and the sender no-ops without a Resend key.
   if (decisionKind && current.email) {
+    let emailOutcome: "sent" | "skipped" | "failed";
     try {
-      await sendApplicationDecision(
+      emailOutcome = await sendApplicationDecision(
         current.email,
         current.full_name ?? "",
         decisionKind,
+        { entityType: "applicant", entityId: applicantId },
       );
     } catch (emailErr) {
       console.error("[admin] decision email failed (non-fatal):", emailErr);
+      emailOutcome = "failed";
     }
+    // Recorded AFTER the attempt with the TRUE result — never a pre-claimed
+    // "attempted". logAudit never throws, so a logging hiccup can't make the
+    // action fail after the email has actually gone out.
+    await logAudit({
+      action: "applicant.decision_email",
+      entityType: "applicant",
+      entityId: applicantId,
+      actorId: admin.userId,
+      actorEmail: admin.email,
+      after: { kind: decisionKind, outcome: emailOutcome },
+      metadata: { to: current.email },
+    });
   }
 
   revalidatePath(`/admin/applications/${applicantId}`);

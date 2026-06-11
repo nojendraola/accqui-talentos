@@ -16,7 +16,8 @@
 //   setEditionForStory(storyId, editionId|null) — file a candidate story under
 //                                                  an edition (or unfile it)
 //   sendEditionToOptIns(editionId)        — SEPARATE, explicit, published-only;
-//                                            emails distinct storytellers who set
+//                                            queues ONE email-outbox batch for
+//                                            distinct storytellers who set
 //                                            wants_updates. Never automatic.
 //
 // Reads use supabaseAdmin (service role) so admins can see story CONTENT in the
@@ -27,7 +28,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { logAudit } from "@/lib/audit";
-import { sendHeardEdition } from "@/lib/email/resend";
+import { enqueueBatch } from "@/lib/email/outbox";
 
 function getOrigin(): string {
   return (
@@ -363,20 +364,35 @@ export async function getOptInCount(): Promise<number | null> {
 // ─── Send (explicit, never automatic) ────────────────────────────────────────
 
 export interface SendEditionResult extends EditionActionResult {
-  /** Number of recipients actually emailed (best-effort successes). */
+  /** Number of recipients queued in the outbox batch (the dispatcher sends
+   *  them within minutes; per-recipient outcomes land in email_sends). */
   sent: number;
 }
 
-/** Email a PUBLISHED edition to everyone who asked to hear what we learn —
+/** Queue a PUBLISHED edition for everyone who asked to hear what we learn —
  *  distinct story_submissions.email where wants_updates = true and email is not
- *  null. Best-effort per recipient: one bad address never stops the loop. This
- *  is deliberately a SEPARATE action from publish, triggered by hand. */
+ *  null. One atomic email-outbox batch (delay 0 — publishing was already an
+ *  explicit, confirmed act) drained by the dispatcher, so one bad address
+ *  never blocks the rest and every outcome is recorded. This is deliberately
+ *  a SEPARATE action from publish, triggered by hand. */
 export async function sendEditionToOptIns(
   editionId: string,
 ): Promise<SendEditionResult> {
   const ctx = await requireAdmin();
   if (!editionId || typeof editionId !== "string") {
     return { ok: false, message: "Bad edition id.", sent: 0 };
+  }
+
+  // Dark-deploy guard: with the outbox switched off, the batch would queue
+  // and never send — the founder would believe people were told when nobody
+  // was. Refuse loudly instead.
+  if (process.env.OUTBOX_ENABLED !== "true") {
+    return {
+      ok: false,
+      message:
+        "Email queueing is switched off (OUTBOX_ENABLED is not set). Nothing was queued.",
+      sent: 0,
+    };
   }
 
   const admin = supabaseAdmin();
@@ -427,22 +443,36 @@ export async function sendEditionToOptIns(
     };
   }
 
+  // ONE outbox batch instead of an inline send loop. The insert is atomic —
+  // either every opted-in address is queued or none are — and the dispatcher
+  // handles per-recipient retries and failure records, so one bad address
+  // never strands the rest. delayMinutes 0: publishing was already an
+  // explicit confirmed act, so there is no undo window to honour here.
   const url = `${getOrigin()}/heard`;
-  let sent = 0;
-  const failures: string[] = [];
-  for (const to of recipients) {
-    try {
-      await sendHeardEdition(to, {
-        number: edition.number,
-        title: edition.title,
-        url,
-      });
-      sent += 1;
-    } catch (err) {
-      // Best-effort: log and carry on so one failure doesn't strand the rest.
-      console.error(`[heard] sendHeardEdition to ${to} failed:`, err);
-      failures.push(to);
-    }
+  let batchId: string;
+  let queued: number;
+  try {
+    const res = await enqueueBatch({
+      templateKey: "heard-edition",
+      recipients: recipients.map((to) => ({
+        to,
+        vars: { number: edition.number, title: edition.title, url },
+        entityType: "heard_edition",
+        entityId: editionId,
+      })),
+      createdBy: ctx.userId,
+      delayMinutes: 0,
+    });
+    batchId = res.batchId;
+    queued = res.count;
+  } catch (err) {
+    // Atomic failure: nothing was queued, so say exactly that.
+    console.error("[heard] sendEditionToOptIns enqueue failed:", err);
+    return {
+      ok: false,
+      message: "Couldn't queue the emails — nothing was queued. Try again.",
+      sent: 0,
+    };
   }
 
   await logAudit({
@@ -454,17 +484,17 @@ export async function sendEditionToOptIns(
     metadata: {
       number: edition.number,
       recipients: recipients.length,
-      sent,
-      failed: failures.length,
+      batchId,
+      queued,
     },
   });
 
   revalidatePath("/admin/heard");
   revalidatePath(`/admin/heard/${editionId}`);
 
-  const message =
-    failures.length === 0
-      ? `Sent to ${sent} ${sent === 1 ? "person" : "people"}.`
-      : `Sent to ${sent} of ${recipients.length}. ${failures.length} ${failures.length === 1 ? "address" : "addresses"} couldn't be reached — check the logs.`;
-  return { ok: true, message, sent };
+  return {
+    ok: true,
+    message: `Queued for ${queued} ${queued === 1 ? "person" : "people"}.`,
+    sent: queued,
+  };
 }

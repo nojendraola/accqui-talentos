@@ -151,7 +151,10 @@ export async function approveForInterview(
     // the admin can always re-send by copying the booking link from the UI.
     try {
       const bookingUrl = `${getAppBaseUrl()}${getCandidateBookingPath(interviewId)}`;
-      await sendInterviewInvite(applicant.email, applicant.full_name, bookingUrl);
+      await sendInterviewInvite(applicant.email, applicant.full_name, bookingUrl, {
+        entityType: "applicant",
+        entityId: applicantId,
+      });
     } catch (e) {
       console.error("approveForInterview: invite email failed:", e);
     }

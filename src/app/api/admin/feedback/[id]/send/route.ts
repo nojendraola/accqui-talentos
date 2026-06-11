@@ -76,6 +76,7 @@ export async function POST(
         suggestedNextSteps: asArray(report.suggested_next_steps),
         portalUrl,
       },
+      { entityType: "applicant", entityId: report.applicant_id },
     );
     if (outcome === "skipped") {
       return json(
