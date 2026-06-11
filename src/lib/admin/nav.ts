@@ -35,6 +35,7 @@ export const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
     links: [
       { href: "/admin/intelligence", label: "Intelligence" },
       { href: "/admin/research", label: "Research" },
+      { href: "/admin/stories", label: "Stories" },
     ],
   },
   {
