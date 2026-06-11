@@ -24,16 +24,18 @@ export const NAV = {
 export const HERO = {
   tag: "Coming · Leeds · 2026",
   // Headline rendered in parts so each design can style the emphasis its own way.
-  // Full sentence: "Renting in Britain is broken. We're fixing it."
-  // The ambition lives HERE and only here — everything beneath it listens.
+  // Full sentence: "Renting in Britain is broken. We're listening first."
+  // Founder decision (Sprint 5 deploy review): "We're fixing it" was the
+  // page's last marketing claim — the strike-through visual stays, the
+  // posture under it becomes the true one.
   headline: {
     lead: "Renting in Britain is",
     strike: "broken", // shown struck-through in the original
     afterLead: "We're",
-    accent: "fixing it.",
+    accent: "listening first.",
   },
   standfirst:
-    "For the eleven million people who rent in Britain. We're building tenant protection the slow way — listening first, Leeds first. Nothing to sell you yet. A lot to ask you.",
+    "For the eleven million people who rent in Britain. We're building tenant protection the slow way — Leeds first. Nothing to sell you yet. A lot to ask you.",
   // The play hero renders the waitlist capture inline (WaitlistForm compact)
   // as the primary action; ctaPrimary stays as the data contract for any
   // layout that renders a button instead.
@@ -164,18 +166,22 @@ export const TRUST = {
 // misattribution). surname / photoSrc / historyLines are REAL-FACTS SLOTS:
 // they render only when the founder supplies them — never placeholders
 // (same doctrine as src/lib/legal.ts).
+// Founder-supplied, verbatim (Sprint 5 deploy review): no startup story,
+// no grand vision, just facts. The superlative quote was removed by the
+// founder's own call — everything else on the site became evidence-based
+// and humble, and that sentence belonged to an older Accqui.
 export const FOUNDER = {
   eyebrow: "From the founder",
-  initial: "O",
+  initial: "N",
   quote:
-    "\"We're not promising to fix renting — only to give you the most carefully-made set of instruments any tenant in this country has ever had.\"",
-  body: "I read renters' stories every day — and I've lived versions of them myself. Accqui exists because renting here runs on missing information and unanswered messages, and I think tenants deserve calm, considered help — not another company shouting at them. So we're starting by listening. If you've rented, you know things we need to know. Tell me what happened. I read every story that comes in.",
-  name: "Ola",
+    "\"We're not promising to fix renting. We're trying to build something genuinely useful for tenants.\"",
+  body: "I'm Nojendra Ola. I've rented homes in different cities and spent years hearing the same frustrations from tenants. Accqui started because I kept seeing people make decisions that would affect months or years of their lives with very little information and very little protection. If you've rented, you know things we need to know — tell me what happened. I read every story that comes in.",
+  name: "Nojendra",
   /** Real surname — renders beside the name when supplied. Never fabricate. */
-  surname: "",
+  surname: "Ola",
   /** Real photograph path — the monogram renders until this exists. */
   photoSrc: "",
-  /** Up to three true lines of renting history, founder-supplied. */
+  /** Renting history now lives in the body, founder-supplied. */
   historyLines: [] as string[],
   role: "Founder · Leeds",
 };
