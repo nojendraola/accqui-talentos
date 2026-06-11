@@ -69,7 +69,8 @@ export type EmailTemplateKey =
   | "application-waitlisted"
   | "beta-invite"
   | "record-created"
-  | "feedback-request";
+  | "feedback-request"
+  | "heard-edition";
 
 export interface TemplateVariable {
   name: string;
@@ -129,7 +130,7 @@ const applicationReceived: EmailTemplate = {
       "",
       "You can return to your application any time, and there's nothing more you need to do for now.",
       "",
-      "Thank you for wanting to help us fix renting in Britain. It matters.",
+      "Thank you for wanting to help build something genuinely useful for tenants. It matters.",
       "",
       "— Team Accqui",
     ].join("\n");
@@ -151,7 +152,7 @@ const applicationReceived: EmailTemplate = {
         You can return to your application any time, and there's nothing more you need to do for now.
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;">
-        Thank you for wanting to help us fix renting in Britain. It matters.
+        Thank you for wanting to help build something genuinely useful for tenants. It matters.
       </p>
       <p style="margin:0;font-size:16px;line-height:1.6;color:${RUST};font-weight:600;">
         &mdash; Team Accqui
@@ -890,7 +891,7 @@ const applicationNotSelected: EmailTemplate = {
       "",
       "We'd like to keep your details in case a future role is a better fit. If you'd rather we didn't, just reply to this email and we'll remove you.",
       "",
-      "Thank you for wanting to help fix renting in Britain. We wish you well.",
+      "Thank you for wanting to help build something better for tenants. We wish you well.",
       "",
       "— Team Accqui",
     ].join("\n");
@@ -912,7 +913,7 @@ const applicationNotSelected: EmailTemplate = {
         We&rsquo;d like to keep your details in case a future role is a better fit. If you&rsquo;d rather we didn&rsquo;t, just reply to this email and we&rsquo;ll remove you.
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        Thank you for wanting to help fix renting in Britain. We wish you well.
+        Thank you for wanting to help build something better for tenants. We wish you well.
       </p>
       <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
         &mdash; Team Accqui
@@ -1193,6 +1194,89 @@ const feedbackRequest: EmailTemplate = {
   },
 };
 
+const heardEdition: EmailTemplate = {
+  key: "heard-edition",
+  name: "What we heard — new edition",
+  description:
+    "Manually sent, only for a published edition, only to storytellers who asked to hear what we learn. Points to the public /heard edition; no insights are duplicated in the email.",
+  when:
+    "Sent by hand from /admin/heard when the founder chooses to share a published edition. Never automatic on publish.",
+  criticality: "best-effort",
+  variables: [
+    {
+      name: "number",
+      description: "The edition's number.",
+      sample: 1,
+    },
+    {
+      name: "title",
+      description: "The edition's title.",
+      sample: "What renters told us this winter",
+    },
+    {
+      name: "url",
+      description: "Absolute URL to the published edition on /heard.",
+      sample: "https://accqui.com/heard",
+    },
+  ],
+  render: (vars) => {
+    const number = String(vars.number ?? "");
+    const title = String(vars.title ?? "");
+    const url = String(vars.url ?? "https://accqui.com/heard");
+    const subject = `What we heard — edition ${number}`;
+    const text = [
+      "Hi,",
+      "",
+      "You asked to hear what we learn from the stories renters share. We've just published a new edition of What we heard.",
+      "",
+      `Edition ${number}: ${title}`,
+      "",
+      "Read it here:",
+      url,
+      "",
+      "Thank you for telling us your story. It's part of what this is drawn from.",
+      "",
+      "Reply and we'll stop sending these.",
+      "",
+      "— Team Accqui",
+    ].join("\n");
+    const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · what we heard", PLAY_BLUE)}
+      <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        What we heard.
+      </h1>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Hi,
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        You asked to hear what we learn from the stories renters share. We&rsquo;ve just published a new edition of What we heard.
+      </p>
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        <strong>Edition ${escapeHtml(number)}: ${escapeHtml(title)}</strong>
+      </p>
+      <p style="margin:0 0 28px;">
+        <a href="${url}" style="display:inline-block;background:${PLAY_INK};color:${PLAY_PAPER};text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
+          Read this edition &rarr;
+        </a>
+      </p>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        Or paste this link into your browser:<br>
+        <a href="${url}" style="color:${PLAY_BLUE};word-break:break-all;text-decoration:underline;">${url}</a>
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Thank you for telling us your story. It&rsquo;s part of what this is drawn from.
+      </p>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        Reply and we&rsquo;ll stop sending these.
+      </p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
 // ─── Registry ─────────────────────────────────────────────────────────────
 
 export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
@@ -1211,6 +1295,7 @@ export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
   "beta-invite": betaInvite,
   "record-created": recordCreated,
   "feedback-request": feedbackRequest,
+  "heard-edition": heardEdition,
 };
 
 export function getTemplate(key: EmailTemplateKey): EmailTemplate {

@@ -142,7 +142,7 @@ export const OWE = {
   items: [
     { n: "01", title: ["Truth before", "marketing."], body: "If we can't prove a claim, we delete the claim. We run that check against our own website — words that fail it don't ship." },
     { n: "02", title: ["Tenants", "only."], body: "No landlord money. No agent money. The day that changes, stop trusting us." },
-    { n: "03", title: ["Your data is", "yours."], body: "Export it or delete it whenever you like. Those buttons exist today — not at launch." },
+    { n: "03", title: ["Your data is", "yours."], body: "Got an account? Export or delete it yourself, anytime — the buttons are there now. No account? One email and it's done." },
     { n: "04", title: ["Real news", "only."], body: "We write when something real happens — not weekly, and never \"exciting announcements\". One reply removes you." },
   ],
 };

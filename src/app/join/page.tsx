@@ -24,8 +24,8 @@ export default function JoinLandingPage() {
         <div className="play-join__hero">
           <div className="play-join__kicker">Coming · Leeds · 2026</div>
           <h1 className="play-join__h1">
-            Help us fix renting in{" "}
-            <span className="play-join__h1-accent">Britain.</span>
+            Help us build the tools{" "}
+            <span className="play-join__h1-accent">renting deserves.</span>
           </h1>
           <p className="play-join__standfirst">
             Eleven million people rent privately in the UK. The tools they

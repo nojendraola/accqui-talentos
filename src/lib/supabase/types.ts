@@ -823,6 +823,7 @@ export type Database = {
       }
       story_submissions: {
         Row: {
+          archived_at: string | null
           challenged: string | null
           city: string | null
           consent_publish: boolean
@@ -831,17 +832,22 @@ export type Database = {
           discovered_after: string | null
           email: string | null
           ever_rented: string | null
+          founder_note: string | null
           honeypot_tripped: boolean
           id: string
+          included_in_edition_id: string | null
+          insight_candidate: boolean
           issues: string[] | null
           read_at: string | null
           replied_at: string | null
           source: string | null
           story: string
+          themes: string[] | null
           wants_updates: boolean
           wished_existed: string | null
         }
         Insert: {
+          archived_at?: string | null
           challenged?: string | null
           city?: string | null
           consent_publish?: boolean
@@ -850,18 +856,58 @@ export type Database = {
           discovered_after?: string | null
           email?: string | null
           ever_rented?: string | null
+          founder_note?: string | null
           honeypot_tripped?: boolean
           id?: string
+          included_in_edition_id?: string | null
+          insight_candidate?: boolean
           issues?: string[] | null
           read_at?: string | null
           replied_at?: string | null
           source?: string | null
           story: string
+          themes?: string[] | null
           wants_updates?: boolean
           wished_existed?: string | null
         }
         Update: Partial<
           Database["public"]["Tables"]["story_submissions"]["Insert"]
+        >
+        Relationships: []
+      }
+      heard_editions: {
+        Row: {
+          created_at: string
+          id: string
+          number: number
+          published_at: string | null
+          recurring_themes: string | null
+          status: string
+          story_count: number | null
+          title: string
+          updated_at: string
+          what_changed_thinking: string | null
+          what_next: string | null
+          what_renters_told_us: string | null
+          what_surprised_us: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          number: number
+          published_at?: string | null
+          recurring_themes?: string | null
+          status?: string
+          story_count?: number | null
+          title: string
+          updated_at?: string
+          what_changed_thinking?: string | null
+          what_next?: string | null
+          what_renters_told_us?: string | null
+          what_surprised_us?: string | null
+        }
+        Update: Partial<
+          Database["public"]["Tables"]["heard_editions"]["Insert"]
         >
         Relationships: []
       }

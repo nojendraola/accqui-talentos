@@ -216,6 +216,27 @@ export async function sendFeedbackRequest(
   await send("feedback-request", to, { firstName: firstName ?? "" });
 }
 
+export interface HeardEditionEmailVars {
+  number: number;
+  title: string;
+  /** Absolute URL to the published edition on /heard. */
+  url: string;
+}
+
+/** Share a published "What we heard" edition with a storyteller who asked to
+ *  hear what we learn. Best-effort gating (like sendWaitlistWelcome) so one
+ *  bad address never blocks the rest of the send loop. */
+export async function sendHeardEdition(
+  to: string,
+  vars: HeardEditionEmailVars,
+): Promise<void> {
+  await send("heard-edition", to, {
+    number: vars.number,
+    title: vars.title,
+    url: vars.url,
+  });
+}
+
 /** Send admin-APPROVED interview feedback to a candidate. Best-effort. */
 export async function sendCandidateInterviewFeedback(
   to: string,

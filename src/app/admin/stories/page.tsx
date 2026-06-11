@@ -18,7 +18,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { authorizeAdmin } from "@/lib/admin/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { markStoryRead, markStoryReplied } from "./actions";
+import { StoryOpsControls } from "@/components/admin/StoryOpsControls";
+import { markStoryRead } from "./actions";
 
 export const metadata: Metadata = { title: "Stories" };
 
@@ -81,12 +82,56 @@ interface StoryRow {
   honeypot_tripped: boolean;
   read_at: string | null;
   replied_at: string | null;
+  // Founder's working layer (migration 0014).
+  themes: string[] | null;
+  founder_note: string | null;
+  insight_candidate: boolean;
+  included_in_edition_id: string | null;
+  archived_at: string | null;
 }
 
-function StoryCard({ row }: { row: StoryRow }) {
+/** Display status for a story, derived purely from its own fields. The order
+ *  mirrors the working life of a story: each later state supersedes the
+ *  earlier ones, so we test from most-advanced to least. Pure — no time,
+ *  no randomness — so it's stable across renders. */
+type StoryStatus =
+  | "New"
+  | "Read"
+  | "Categorised"
+  | "Replied"
+  | "In an edition"
+  | "Archived";
+
+function storyStatus(row: StoryRow): StoryStatus {
+  if (row.archived_at) return "Archived";
+  if (row.included_in_edition_id) return "In an edition";
+  if (row.replied_at) return "Replied";
+  if ((row.themes?.length ?? 0) > 0) return "Categorised";
+  if (row.read_at) return "Read";
+  return "New";
+}
+
+const STATUS_TONE: Record<StoryStatus, "gold" | "navy" | "muted"> = {
+  New: "gold",
+  Read: "navy",
+  Categorised: "navy",
+  Replied: "navy",
+  "In an edition": "gold",
+  Archived: "muted",
+};
+
+/** A story is awaiting a reply when the writer left an email, hasn't heard
+ *  back, and the row hasn't been archived out of the queue. */
+function isAwaitingReply(row: StoryRow): boolean {
+  return Boolean(row.email) && !row.replied_at && !row.archived_at;
+}
+
+function StoryCard({ row, ops = false }: { row: StoryRow; ops?: boolean }) {
   const long = row.story.length > PREVIEW_CHARS;
-  // Unread rows carry a quiet gold edge — the queue shows its own debt.
-  const unread = !row.read_at;
+  // Unread rows carry a quiet gold edge — but only while live in the queue;
+  // an archived row shouldn't keep flagging itself as unread debt.
+  const unread = !row.read_at && !row.archived_at;
+  const status = storyStatus(row);
   return (
     <li
       className={`px-5 py-4 md:px-6 md:py-5 ${
@@ -102,6 +147,10 @@ function StoryCard({ row }: { row: StoryRow }) {
         >
           {dateFmt.format(new Date(row.created_at))}
         </time>
+        {ops && <Badge tone={STATUS_TONE[status]}>{status}</Badge>}
+        {ops && row.insight_candidate && (
+          <Badge tone="gold">Insight candidate</Badge>
+        )}
         {row.ever_rented && (
           <Badge tone="navy">
             {EVER_RENTED_LABELS[row.ever_rented] ?? row.ever_rented}
@@ -186,9 +235,9 @@ function StoryCard({ row }: { row: StoryRow }) {
         )}
       </div>
 
-      {/* Loop memory — when this story was read, and (only when the writer
-          left an email) when they heard back. Each date is set once by the
-          server action and never editable after. */}
+      {/* Loop memory — when this story was read. Set once by the server
+          action and never editable after. "Replied" lives in the founder
+          controls below (it needs an email to mean anything). */}
       <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-[var(--brand-gray-admin)]">
         {row.read_at ? (
           <span>
@@ -208,26 +257,22 @@ function StoryCard({ row }: { row: StoryRow }) {
             </button>
           </form>
         )}
-        {row.email &&
-          (row.replied_at ? (
-            <span>
-              Replied{" "}
-              <time dateTime={row.replied_at}>
-                {dateFmt.format(new Date(row.replied_at))}
-              </time>
-            </span>
-          ) : (
-            <form action={markStoryReplied}>
-              <input type="hidden" name="storyId" value={row.id} />
-              <button
-                type="submit"
-                className="rounded-full border border-[var(--border)] bg-white px-3 py-1 font-medium text-[var(--brand-navy)] hover:border-[var(--brand-navy)]/40"
-              >
-                Mark replied
-              </button>
-            </form>
-          ))}
       </div>
+
+      {/* The founder's working layer — themes, note, insight flag, replied,
+          archive. Never shown for spam rows. Edits the founder's operational
+          fields only; the story text above stays untouched testimony. */}
+      {ops && (
+        <StoryOpsControls
+          storyId={row.id}
+          hasEmail={Boolean(row.email)}
+          repliedAt={row.replied_at}
+          archivedAt={row.archived_at}
+          initialThemes={row.themes ?? []}
+          initialNote={row.founder_note ?? ""}
+          initialInsightCandidate={row.insight_candidate}
+        />
+      )}
     </li>
   );
 }
@@ -244,7 +289,7 @@ export default async function StoriesPage() {
   const { data, error } = await admin
     .from("story_submissions")
     .select(
-      "id, created_at, ever_rented, city, story, discovered_after, issues, challenged, wished_existed, consent_publish, email, wants_updates, honeypot_tripped, read_at, replied_at",
+      "id, created_at, ever_rented, city, story, discovered_after, issues, challenged, wished_existed, consent_publish, email, wants_updates, honeypot_tripped, read_at, replied_at, themes, founder_note, insight_candidate, included_in_edition_id, archived_at",
     )
     .order("created_at", { ascending: false });
 
@@ -276,10 +321,32 @@ export default async function StoriesPage() {
   const rows = (data ?? []) as StoryRow[];
   const real = rows.filter((r) => !r.honeypot_tripped);
   const spam = rows.filter((r) => r.honeypot_tripped);
-  const publishable = real.filter((r) => r.consent_publish).length;
-  // Loop memory: how much of the queue has actually been read.
-  const readCount = real.filter((r) => r.read_at).length;
-  const awaiting = real.length - readCount;
+
+  // Archived rows drop out of the main queue into a collapsed section.
+  const active = real.filter((r) => !r.archived_at);
+  const archived = real.filter((r) => r.archived_at);
+
+  const publishable = active.filter((r) => r.consent_publish).length;
+
+  // Honest counts for the header. "Awaiting reply" = left an email, no reply
+  // yet, not archived — derived once and reused for the reminder surface.
+  const readCount = active.filter((r) => r.read_at).length;
+  const unreadCount = active.length - readCount;
+  const repliedCount = active.filter((r) => r.replied_at).length;
+  const awaitingReply = active.filter(isAwaitingReply);
+
+  // Oldest waiting story, for the reminder line. force-dynamic means this
+  // render runs per-request; the purity rule guards client re-renders, which
+  // can't happen here (mirrors admin/deletion-requests/page.tsx).
+  // eslint-disable-next-line react-hooks/purity
+  const now = Date.now();
+  const MS_PER_DAY = 24 * 60 * 60 * 1000;
+  // awaitingReply preserves the query's newest-first order, so the last entry
+  // is the oldest. Floor of elapsed whole days; 0 reads as "today".
+  const oldestWaiting = awaitingReply[awaitingReply.length - 1];
+  const oldestWaitingDays = oldestWaiting
+    ? Math.floor((now - new Date(oldestWaiting.created_at).getTime()) / MS_PER_DAY)
+    : 0;
 
   return (
     <div className="space-y-8">
@@ -291,29 +358,78 @@ export default async function StoriesPage() {
           Stories
         </h1>
         <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
-          {real.length === 0
+          {active.length === 0
             ? "No stories yet. When someone shares one at /story, it appears here."
-            : `${real.length} ${real.length === 1 ? "story" : "stories"} — ${readCount} read, ${awaiting} awaiting · ${publishable} cleared for anonymised publication. We promise a person reads every one; this page is that person's queue.`}
+            : `${active.length} ${active.length === 1 ? "story" : "stories"} in the queue · ${publishable} cleared for anonymised publication. We promise a person reads every one; this page is that person's queue.`}
         </p>
       </header>
 
-      {/* The queue */}
+      {/* Honest counts. A failed read never reaches here — the error state
+          above returns first — so these are real numbers, not zeros. */}
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          { label: "Unread", value: unreadCount },
+          { label: "Read", value: readCount },
+          { label: "Replied", value: repliedCount },
+          { label: "Awaiting reply", value: awaitingReply.length },
+        ].map((stat) => (
+          <div
+            key={stat.label}
+            className="rounded-[var(--radius-card)] border border-[var(--border)] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(12,35,72,0.04)]"
+          >
+            <p className="text-2xl font-semibold tabular-nums text-[var(--brand-navy)]">
+              {stat.value}
+            </p>
+            <p className="mt-0.5 text-xs font-medium text-[var(--brand-gray-admin)]">
+              {stat.label}
+            </p>
+          </div>
+        ))}
+      </section>
+
+      {/* Reply reminder — only when someone is actually waiting. No sending,
+          no templates: the founder replies from their own inbox; this tracks. */}
+      {awaitingReply.length > 0 && (
+        <div className="rounded-[var(--radius-card)] border border-[var(--brand-gold)]/40 bg-[var(--brand-gold)]/[0.06] px-5 py-4 text-sm text-[var(--brand-ink-admin)]">
+          {awaitingReply.length === 1
+            ? `1 renter left an email and is still waiting — ${oldestWaitingDays === 0 ? "they wrote in today" : `the oldest ${oldestWaitingDays} ${oldestWaitingDays === 1 ? "day" : "days"} ago`}.`
+            : `${awaitingReply.length} renters left an email and are still waiting — the oldest ${oldestWaitingDays === 0 ? "wrote in today" : `${oldestWaitingDays} ${oldestWaitingDays === 1 ? "day" : "days"} ago`}.`}{" "}
+          Reply from your own inbox; mark each replied below once you have.
+        </div>
+      )}
+
+      {/* The queue — archived stories are kept out, in the section below. */}
       <section className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
-        {real.length === 0 ? (
+        {active.length === 0 ? (
           <p className="px-6 py-10 text-center text-sm text-[var(--brand-gray-admin)]">
             Stories submitted through /story land here, newest first —
             anonymous unless the writer chose to leave an email.
           </p>
         ) : (
           <ul className="divide-y divide-[var(--border)]">
-            {real.map((row) => (
-              <StoryCard key={row.id} row={row} />
+            {active.map((row) => (
+              <StoryCard key={row.id} row={row} ops />
             ))}
           </ul>
         )}
       </section>
 
-      {/* Honeypot catches — collapsed; bots fill the hidden field. */}
+      {/* Archived — collapsed; restored individually from each row's controls. */}
+      {archived.length > 0 && (
+        <details className="rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
+          <summary className="cursor-pointer px-6 py-4 text-sm font-medium text-[var(--brand-gray-admin)]">
+            Archived ({archived.length}) — set aside, kept out of the queue
+          </summary>
+          <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
+            {archived.map((row) => (
+              <StoryCard key={row.id} row={row} ops />
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {/* Honeypot catches — collapsed; bots fill the hidden field. No founder
+          controls: spam isn't testimony to triage. */}
       {spam.length > 0 && (
         <details className="rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
           <summary className="cursor-pointer px-6 py-4 text-sm font-medium text-[var(--brand-gray-admin)]">

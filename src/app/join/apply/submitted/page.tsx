@@ -150,7 +150,8 @@ export default function SubmittedPage() {
           </div>
 
           <p className="play-done__foot">
-            Thank you for helping us fix renting in Britain.
+            Thank you for wanting to help build something genuinely useful for
+            tenants.
           </p>
         </div>
       </main>
