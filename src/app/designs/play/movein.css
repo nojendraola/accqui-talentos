@@ -186,7 +186,7 @@
 }
 
 /* ── Celebration state ──────────────────────────────────────── */
-.dsgn-play .play-movein__sealed {
+.dsgn-play .play-movein__done {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -197,7 +197,7 @@
   width: fit-content;
 }
 
-.dsgn-play .play-movein__sealed-title {
+.dsgn-play .play-movein__done-title {
   font-size: 1rem;
   font-weight: 800;
   color: var(--lime);
@@ -207,7 +207,7 @@
   gap: 8px;
 }
 
-.dsgn-play .play-movein__sealed-body {
+.dsgn-play .play-movein__done-body {
   font-size: 0.8rem;
   color: rgba(247, 246, 243, 0.6);
   line-height: 1.5;
@@ -596,7 +596,7 @@
   font-weight: 900;
 }
 
-/* ── Record footer with sealed state ───────────────────────── */
+/* ── Record footer with all-done state ─────────────────────── */
 .dsgn-play .play-movein__record-footer {
   padding: 12px 16px;
   display: flex;
@@ -629,7 +629,7 @@
   background: rgba(17, 17, 17, 0.06);
   color: var(--muted);
 }
-.dsgn-play .play-movein__record-status--sealed {
+.dsgn-play .play-movein__record-status--done {
   background: rgba(198, 242, 78, 0.18);
   color: #4a7c00;
   border: 1px solid rgba(198, 242, 78, 0.4);

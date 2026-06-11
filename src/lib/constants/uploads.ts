@@ -23,6 +23,13 @@ export const UPLOAD_LIMITS = {
     label: "MP4, MOV, WEBM · up to 200 MB · 1–3 min",
     maxDurationSec: 3 * 60,
   },
+  movein: {
+    bucket: "move-in-photos",
+    maxBytes: 15 * 1024 * 1024,      // 15 MB — mirrors the bucket limit in 0012
+    // HEIC/HEIF included deliberately: it's what iPhones produce by default.
+    accept: ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"],
+    label: "JPEG, PNG, WEBP, HEIC · up to 15 MB each",
+  },
 } as const;
 
 export const RETENTION_POLICY = {

@@ -67,7 +67,9 @@ export type EmailTemplateKey =
   | "story-thanks"
   | "application-not-selected"
   | "application-waitlisted"
-  | "beta-invite";
+  | "beta-invite"
+  | "record-created"
+  | "feedback-request";
 
 export interface TemplateVariable {
   name: string;
@@ -979,33 +981,36 @@ const applicationWaitlisted: EmailTemplate = {
 
 const betaInvite: EmailTemplate = {
   key: "beta-invite",
-  name: "Beta invite (dormant)",
+  name: "Beta invite",
   description:
-    "Invites a waitlist member to the first Leeds cohort. DORMANT — defined here as a foundation, but no sender is wired anywhere yet.",
+    "Invites someone to the first Leeds cohort, with a one-time link to accept their place. Copy is deliberately waitlist-agnostic — admins can also invite an email that never joined the waitlist.",
   when:
-    "NOT WIRED — nothing sends this yet. Foundation for inviting waitlist members to the Leeds beta in a follow-up sprint.",
+    "Triggered from /admin/beta-cohort when an admin sends (or resends) a beta invite.",
   criticality: "best-effort",
   variables: [
     {
       name: "inviteUrl",
-      description: "Absolute URL the invitee uses to accept their place.",
-      sample: "https://accqui.com/beta",
+      description:
+        "Absolute URL the invitee uses to accept their place — /record/accept/<one-time-token>.",
+      sample: "https://accqui.com/record/accept/k4f3p9-very-long-random-token",
     },
   ],
   render: (vars) => {
-    const inviteUrl = String(vars.inviteUrl ?? "");
+    // Fall back to the real accept path shape, never an empty href — an
+    // empty href would render a button that links to the email itself.
+    const inviteUrl = String(vars.inviteUrl ?? "https://accqui.com/record/accept");
     const subject = "Your invitation to the Accqui Leeds beta";
     const text = [
       "Hi,",
       "",
-      "You joined the Accqui early access list — thank you for waiting.",
-      "",
       "We're opening Accqui to a small first group in Leeds, and we'd like you to be part of it.",
+      "",
+      "The first tool is a move-in record for your tenancy — rooms, notes, and photos that are timestamped the moment they reach us. It's yours to export or delete at any time.",
       "",
       "Accept your invitation here:",
       inviteUrl,
       "",
-      "If now isn't the right time, you can ignore this email — your place on the list stays.",
+      "The invitation expires in 14 days. If now isn't the right time, you can ignore this email — no harm done.",
       "",
       "— Team Accqui",
     ].join("\n");
@@ -1020,18 +1025,159 @@ const betaInvite: EmailTemplate = {
         Hi,
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        You joined the Accqui early access list &mdash; thank you for waiting.
+        We&rsquo;re opening Accqui to a small first group in Leeds, and we&rsquo;d like you to be part of it.
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        We&rsquo;re opening Accqui to a small first group in Leeds, and we&rsquo;d like you to be part of it.
+        The first tool is a move-in record for your tenancy &mdash; rooms, notes, and photos that are timestamped the moment they reach us. It&rsquo;s yours to export or delete at any time.
       </p>
       <p style="margin:0 0 28px;">
         <a href="${inviteUrl}" style="display:inline-block;background:${PLAY_INK};color:${PLAY_PAPER};text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
           Accept your invitation &rarr;
         </a>
       </p>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        Or paste this link into your browser:<br>
+        <a href="${inviteUrl}" style="color:${PLAY_BLUE};word-break:break-all;text-decoration:underline;">${inviteUrl}</a>
+      </p>
       <p style="margin:0 0 28px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
-        If now isn&rsquo;t the right time, you can ignore this email &mdash; your place on the list stays.
+        The invitation expires in 14 days. If now isn&rsquo;t the right time, you can ignore this email &mdash; no harm done.
+      </p>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        &mdash; Team Accqui
+      </p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
+const recordCreated: EmailTemplate = {
+  key: "record-created",
+  name: "Move-in record created",
+  description:
+    "Confirms a tenant's move-in record exists and hands them its URL. Single transactional send — deliberately no opt-out line, because it implies no ongoing contact.",
+  when:
+    "Triggered once when a tenant creates their move-in record at /record.",
+  criticality: "best-effort",
+  variables: [
+    {
+      name: "recordUrl",
+      description: "Absolute URL of the tenant's move-in record.",
+      sample: "https://accqui.com/record",
+    },
+  ],
+  render: (vars) => {
+    const recordUrl = String(vars.recordUrl ?? "https://accqui.com/record");
+    const subject = "Your move-in record is live";
+    const text = [
+      "Hi,",
+      "",
+      "Your move-in record is live. It lives here:",
+      "",
+      recordUrl,
+      "",
+      "Come back to it any time — add rooms, photos, and notes as you go.",
+      "",
+      "Every photo you add is timestamped the moment it reaches us — that's the time it arrives with us, not the time it was taken.",
+      "",
+      "You can export your record or delete it entirely, whenever you choose. It's yours.",
+      "",
+      "— Team Accqui",
+    ].join("\n");
+    const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · move-in record", PLAY_BLUE)}
+      <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        Your move-in record is live.
+      </h1>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Hi,
+      </p>
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Your move-in record is live. Come back to it any time &mdash; add rooms, photos, and notes as you go.
+      </p>
+      <p style="margin:0 0 28px;">
+        <a href="${recordUrl}" style="display:inline-block;background:${PLAY_INK};color:${PLAY_PAPER};text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
+          Open your record &rarr;
+        </a>
+      </p>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        Or paste this link into your browser:<br>
+        <a href="${recordUrl}" style="color:${PLAY_BLUE};word-break:break-all;text-decoration:underline;">${recordUrl}</a>
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Every photo you add is timestamped the moment it reaches us &mdash; that&rsquo;s the time it arrives with us, not the time it was taken.
+      </p>
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        You can export your record or delete it entirely, whenever you choose. It&rsquo;s yours.
+      </p>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        &mdash; Team Accqui
+      </p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
+const feedbackRequest: EmailTemplate = {
+  key: "feedback-request",
+  name: "Beta feedback request",
+  description:
+    "Warm, manually sent note asking a beta cohort member three questions about the move-in record. Replies come straight back to the monitored mailbox.",
+  when:
+    "Sent manually by an admin when a cohort member has had time with the product. Never automated.",
+  criticality: "best-effort",
+  variables: [
+    {
+      name: "firstName",
+      description: "Recipient's first name. Optional — greeting falls back to plain 'Hi,'.",
+      sample: "Nisarg",
+    },
+  ],
+  render: (vars) => {
+    const firstName = String(vars.firstName ?? "").trim();
+    const greeting = firstName ? `Hi ${firstName},` : "Hi,";
+    const subject = "Three quick questions from Accqui";
+    const text = [
+      greeting,
+      "",
+      "You're one of the first people to use Accqui, and what you make of it genuinely shapes what we build next. Three questions — answer as briefly or as fully as you like:",
+      "",
+      "1. What was confusing?",
+      "2. What was missing?",
+      "3. Would you trust it — and if not, what would change that?",
+      "",
+      "Just reply to this email. A person on the team reads every reply.",
+      "",
+      "Thank you for being early. It matters.",
+      "",
+      "— Team Accqui",
+    ].join("\n");
+    const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · Leeds beta", PLAY_BLUE)}
+      <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        Three quick questions.
+      </h1>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        ${escapeHtml(greeting)}
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        You&rsquo;re one of the first people to use Accqui, and what you make of it genuinely shapes what we build next. Three questions &mdash; answer as briefly or as fully as you like:
+      </p>
+      <ol style="margin:0 0 18px;padding-left:22px;">
+        <li style="margin:0 0 8px;font-size:16px;line-height:1.6;color:${PLAY_INK};">What was confusing?</li>
+        <li style="margin:0 0 8px;font-size:16px;line-height:1.6;color:${PLAY_INK};">What was missing?</li>
+        <li style="margin:0;font-size:16px;line-height:1.6;color:${PLAY_INK};">Would you trust it &mdash; and if not, what would change that?</li>
+      </ol>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Just reply to this email. A person on the team reads every reply.
+      </p>
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Thank you for being early. It matters.
       </p>
       <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
         &mdash; Team Accqui
@@ -1058,6 +1204,8 @@ export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
   "application-not-selected": applicationNotSelected,
   "application-waitlisted": applicationWaitlisted,
   "beta-invite": betaInvite,
+  "record-created": recordCreated,
+  "feedback-request": feedbackRequest,
 };
 
 export function getTemplate(key: EmailTemplateKey): EmailTemplate {

@@ -9,6 +9,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import { NotificationBell } from "@/components/NotificationBell";
 import { HashSessionHandler } from "@/components/portal/HashSessionHandler";
@@ -181,6 +182,25 @@ export default async function PortalPage() {
       : null;
   const isAdmin = role !== null;
 
+  // ── Leeds beta: has this user accepted a beta invite? ──────────────────
+  // beta_invites is admin-RLS-only, so this is a service-role read scoped to
+  // the signed-in user's own id — it reveals nothing beyond "their invite
+  // exists". Failure is non-fatal (same posture as the role fetch above):
+  // the record card simply doesn't render this visit, and /record itself
+  // remains reachable directly.
+  let hasBetaRecordAccess = false;
+  try {
+    const { data: betaInvite } = await supabaseAdmin()
+      .from("beta_invites")
+      .select("id")
+      .eq("accepted_by", user.id)
+      .limit(1)
+      .maybeSingle();
+    hasBetaRecordAccess = Boolean(betaInvite);
+  } catch (err) {
+    console.error("portal beta-invite check failed:", err);
+  }
+
   // ── Signed in: find this applicant's row(s) ────────────────────────────
   // An anonymous draft submitted before sign-in won't carry user_id, so we
   // also match on the email the magic link was issued to. `or` covers both.
@@ -287,6 +307,32 @@ export default async function PortalPage() {
               >
                 Go to admin →
               </Link>
+            </div>
+          )}
+
+          {hasBetaRecordAccess && (
+            // ── Move-in record card (Leeds beta) ──────────────────────────
+            // Quiet card for users who accepted a beta invite. Sits above the
+            // application branch because it applies whatever their hiring
+            // application state is — many beta members have none at all.
+            <div
+              className="play-card"
+              style={{ marginBottom: "18px" }}
+              aria-label="Your move-in record"
+            >
+              <p className="play-eyebrow" style={{ marginBottom: "12px" }}>
+                Your move-in record
+              </p>
+              <p className="play-portal__status-body">
+                Rooms, photos, and notes for your tenancy. Photos are
+                timestamped the moment they reach us, and the record is yours
+                to export or delete at any time.
+              </p>
+              <div className="play-portal__actions" style={{ marginTop: "14px" }}>
+                <Link href="/record" className="play-portal__btn">
+                  Open your record →
+                </Link>
+              </div>
             </div>
           )}
 

@@ -189,6 +189,33 @@ export async function sendApplicationDecision(
   await send(key, to, { fullName });
 }
 
+/** Invite someone to the Leeds beta cohort with their one-time accept URL.
+ *  Best-effort gating; the calling action treats a thrown send failure as
+ *  reason to revoke the half-created invite. */
+export async function sendBetaInvite(
+  to: string,
+  inviteUrl: string,
+): Promise<void> {
+  await send("beta-invite", to, { inviteUrl });
+}
+
+/** Confirm a tenant's move-in record exists and hand them its URL.
+ *  Single transactional send. Best-effort. */
+export async function sendRecordCreated(
+  to: string,
+  recordUrl: string,
+): Promise<void> {
+  await send("record-created", to, { recordUrl });
+}
+
+/** Manually triggered feedback request to a beta cohort member. Best-effort. */
+export async function sendFeedbackRequest(
+  to: string,
+  firstName?: string,
+): Promise<void> {
+  await send("feedback-request", to, { firstName: firstName ?? "" });
+}
+
 /** Send admin-APPROVED interview feedback to a candidate. Best-effort. */
 export async function sendCandidateInterviewFeedback(
   to: string,

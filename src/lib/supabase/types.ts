@@ -859,6 +859,112 @@ export type Database = {
         >
         Relationships: []
       }
+      beta_invites: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          invited_by: string | null
+          revoked_at: string | null
+          token_hash: string
+          waitlist_id: string | null
+        }
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          email: string
+          expires_at?: string
+          id?: string
+          invited_by?: string | null
+          revoked_at?: string | null
+          token_hash: string
+          waitlist_id?: string | null
+        }
+        Update: Partial<Database["public"]["Tables"]["beta_invites"]["Insert"]>
+        Relationships: []
+      }
+      move_in_records: {
+        Row: {
+          address_line: string
+          city: string | null
+          created_at: string
+          id: string
+          last_exported_at: string | null
+          move_in_date: string | null
+          notes: string | null
+          postcode: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          address_line: string
+          city?: string | null
+          created_at?: string
+          id?: string
+          last_exported_at?: string | null
+          move_in_date?: string | null
+          notes?: string | null
+          postcode?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: Partial<
+          Database["public"]["Tables"]["move_in_records"]["Insert"]
+        >
+        Relationships: []
+      }
+      move_in_rooms: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          notes: string | null
+          position: number
+          record_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          notes?: string | null
+          position?: number
+          record_id: string
+        }
+        Update: Partial<Database["public"]["Tables"]["move_in_rooms"]["Insert"]>
+        Relationships: []
+      }
+      move_in_photos: {
+        Row: {
+          created_at: string
+          exif_taken_at: string | null
+          id: string
+          mime: string | null
+          note: string | null
+          record_id: string
+          room_id: string
+          size_bytes: number | null
+          storage_path: string
+        }
+        Insert: {
+          created_at?: string
+          exif_taken_at?: string | null
+          id?: string
+          mime?: string | null
+          note?: string | null
+          record_id: string
+          room_id: string
+          size_bytes?: number | null
+          storage_path: string
+        }
+        Update: Partial<
+          Database["public"]["Tables"]["move_in_photos"]["Insert"]
+        >
+        Relationships: []
+      }
       community_posts: {
         Row: {
           id: string

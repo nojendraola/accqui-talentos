@@ -47,6 +47,10 @@ export const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
     ],
   },
   {
+    title: "Leeds beta",
+    links: [{ href: "/admin/beta-cohort", label: "Beta cohort" }],
+  },
+  {
     title: "System",
     links: [
       { href: "/admin/bugs", label: "Bug reports" },

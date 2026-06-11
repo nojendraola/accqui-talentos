@@ -54,7 +54,22 @@ export default function PrivacyPage() {
             <li>If you join the waitlist: your email, plus your browser type and the page that referred you (so we know which cities and channels to prioritise), and — if you tell us — your city.</li>
             <li>If you share a renting story: the story itself and your answers to the optional follow-up questions, plus the page that referred you; your town or city and an email address only if you choose to give them. Stories are anonymous by default — no account, no name.</li>
             <li>If you take part in the community or beta programme: your posts, comments, bug reports, and feedback.</li>
+            <li>If you create a Move-In Record (Leeds beta): the property address and move-in date you enter, your room notes, and the photos you upload — photographs of the inside of your home, which we treat accordingly (see below).</li>
           </ul>
+
+          <h2>Your Move-In Record</h2>
+          <p>
+            Your record belongs to you. Its contents — the photos, notes,
+            address and dates — are readable only by your account: our staff
+            can count how many records and photos exist, but cannot read or
+            view them. If you ask us for help with your record, the access we
+            make to assist you is logged, and we&apos;ll tell you about it.
+            Each photo is timestamped at the moment it reaches our servers,
+            and nothing in a record can be edited afterwards except your own
+            notes. You can export your record as a PDF or delete it whenever
+            you like — deleting removes the photos and the data immediately,
+            and we keep it until you do.
+          </p>
           <p>
             We currently run <strong>no analytics</strong> — no page-view
             tracking, no event counters, no marketing pixels. If that

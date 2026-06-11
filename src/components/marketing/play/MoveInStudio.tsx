@@ -10,7 +10,7 @@
  * Right: A live "MOVE-IN RECORD" report card that builds as items are captured.
  *        Each row shows icon + label + fake timestamp + thumbnail crop.
  *        A circular SVG progress ring + "X / 6 documented" counter.
- *        When all 6 are captured: "Sealed ✓" celebration with confetti.
+ *        When all 6 are captured: "On the record ✓" celebration with confetti.
  *
  * Framing copy: SHOWCASE.eyebrow, SHOWCASE.heading (.play-h2),
  *               SHOWCASE.body, SHOWCASE.bullets, SHOWCASE.caption.
@@ -369,11 +369,11 @@ export function MoveInStudio() {
             </div>
           </motion.div>
 
-          {/* Sealed state */}
+          {/* All-done state */}
           <AnimatePresence>
             {allDone && (
               <motion.div
-                className="play-movein__sealed"
+                className="play-movein__done"
                 initial={{ opacity: 0, scale: 0.88, y: 12 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.9, y: 8 }}
@@ -381,7 +381,7 @@ export function MoveInStudio() {
                 role="status"
                 aria-live="polite"
               >
-                <div className="play-movein__sealed-title">
+                <div className="play-movein__done-title">
                   <motion.span
                     initial={{ rotate: -20, scale: 0 }}
                     animate={{ rotate: 0, scale: 1 }}
@@ -390,9 +390,9 @@ export function MoveInStudio() {
                   >
                     ✦
                   </motion.span>
-                  Sealed — that&apos;s how move-in day will feel
+                  On the record — that&apos;s how move-in day will feel
                 </div>
-                <div className="play-movein__sealed-body">
+                <div className="play-movein__done-body">
                   This is a preview. The real thing — timestamped records you
                   own — launches in Leeds, 2026.
                 </div>
@@ -621,11 +621,11 @@ export function MoveInStudio() {
               <div
                 className={`play-movein__record-status ${
                   allDone
-                    ? "play-movein__record-status--sealed"
+                    ? "play-movein__record-status--done"
                     : "play-movein__record-status--pending"
                 }`}
               >
-                {allDone ? "✓ Sealed" : "Pending"}
+                {allDone ? "✓ On the record" : "Pending"}
               </div>
             </div>
           </div>
