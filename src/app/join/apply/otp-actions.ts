@@ -252,16 +252,27 @@ export async function verifyOtpAction(
       });
 
     if (createErr) {
+      // GoTrue error codes are the stable contract; the message regex is a
+      // fallback only (wording varies across versions).
+      const code = (createErr as { code?: string }).code ?? "";
       const msg = createErr.message ?? "";
       const isExisting =
-        /already (registered|exists)/i.test(msg) || /duplicate/i.test(msg);
+        code === "email_exists" ||
+        /already (registered|exists)/i.test(msg) ||
+        /duplicate/i.test(msg);
       if (isExisting) {
         // Returning user — look up their id, leave password alone.
-        const { data: list } = await admin.auth.admin.listUsers();
-        const found = list?.users?.find(
-          (u) => (u.email ?? "").toLowerCase() === email,
+        // O(1) RPC against GoTrue's email index (migration 0015). The old
+        // listUsers() call read only page 1 (50 users), silently breaking
+        // account linking for every returning user past that.
+        const { data: existingId, error: rpcErr } = await admin.rpc(
+          "get_user_id_by_email",
+          { p_email: email },
         );
-        userId = found?.id ?? null;
+        if (rpcErr) {
+          console.error("[otp] get_user_id_by_email failed:", rpcErr.message);
+        }
+        userId = (existingId as string | null) ?? null;
         isNewUser = false;
       } else {
         console.error("[otp] createUser failed:", msg);

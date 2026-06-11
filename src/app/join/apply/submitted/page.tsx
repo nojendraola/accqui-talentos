@@ -17,7 +17,7 @@ import { PlayConfetti } from "@/components/ui/play/PlayConfetti";
 import { PublicNav } from "@/components/marketing/PublicNav";
 
 export const metadata: Metadata = buildMetadata({
-  title: "You're in",
+  title: "It's sent",
   description: "Your application has been received.",
   path: "/join/apply/submitted",
 });
@@ -88,7 +88,7 @@ export default function SubmittedPage() {
           </div>
 
           <h1 className="play-done__h1">
-            You&apos;re <span className="play-done__h1-accent">in.</span>
+            It&apos;s <span className="play-done__h1-accent">sent.</span>
           </h1>
 
           <p className="play-done__lede">

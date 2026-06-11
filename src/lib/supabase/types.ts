@@ -1125,6 +1125,10 @@ export type Database = {
         Args: { request_id: string }
         Returns: number
       }
+      get_user_id_by_email: {
+        Args: { p_email: string }
+        Returns: string | null
+      }
     }
     Enums: {
       application_status:

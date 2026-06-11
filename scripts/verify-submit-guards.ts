@@ -93,7 +93,46 @@ async function main() {
   console.log(`  verdict       : ${t2Rejected && t2Unmutated ? "PASS — rejected, zero mutation" : "FAIL"}`);
   if (!(t2Rejected && t2Unmutated)) failures++;
 
+  // ── Test 3 (Sprint 8A): concurrent double-submit race ─────────────────
+  // Reset the probe to a CONSENTED draft (gdpr_agreed answer present), then
+  // fire two submits simultaneously. The compare-and-set on draft=true must
+  // let exactly one through; the loser gets the honest already-submitted
+  // message and no duplicate side-effects exist.
+  await db
+    .from("applicants")
+    .update({ draft: true, status: "new", submitted_at: null })
+    .eq("id", probe.id);
+  await db.from("candidate_answers").insert({
+    applicant_id: probe.id,
+    question_key: "gdpr_agreed",
+    answer: "yes",
+    step: 6,
+  });
+  const [ra, rb] = await Promise.all([
+    submitApplication(probe.id),
+    submitApplication(probe.id),
+  ]);
+  const successes = [ra, rb].filter((r) => r.ok).length;
+  const loserHonest = [ra, rb].some(
+    (r) => !r.ok && /already been submitted/i.test(r.error ?? ""),
+  );
+  const { count: auditCount } = await db
+    .from("audit_logs")
+    .select("id", { count: "exact", head: true })
+    .eq("entity_id", probe.id)
+    .eq("action", "applicant.submitted");
+  const t3 = successes === 1 && loserHonest && (auditCount ?? 0) <= 1;
+  console.log(`\nTEST 3 — concurrent double-submit (Promise.all)`);
+  console.log(`  results       : a.ok=${ra.ok} b.ok=${rb.ok} → successes=${successes}`);
+  console.log(`  loser message : honest=${loserHonest}`);
+  console.log(`  audit rows    : ${auditCount ?? "?"} applicant.submitted`);
+  console.log(`  verdict       : ${t3 ? "PASS — exactly one promotion, no duplicate side-effects" : "FAIL"}`);
+  if (!t3) failures++;
+
   // ── Cleanup ────────────────────────────────────────────────────────────
+  await db.from("candidate_answers").delete().eq("applicant_id", probe.id);
+  await db.from("research_responses").delete().eq("applicant_id", probe.id);
+  await db.from("audit_logs").delete().eq("entity_id", probe.id);
   const { error: delErr } = await db.from("applicants").delete().eq("id", probe.id);
   console.log(`\nprobe deleted: ${delErr ? `FAILED — ${delErr.message}` : "yes"}`);
 

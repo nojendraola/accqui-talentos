@@ -427,6 +427,9 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "wished_existed",
     heading: "What do you wish existed that would have made renting easier?",
     voice: true,
+    // Presumes renting experience — never-renters were force-fed this
+    // (Sprint 8A; the Sprint-2 fix gated 4 of 7 such screens).
+    showIf: (a) => a.ever_rented === "yes",
     validate: nonEmpty(
       "wished_existed",
       "Dream a little — what would have helped?",
@@ -440,6 +443,7 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "ai_assistant_wish",
     heading: "If you had an AI assistant helping you rent, what would you want it to do?",
     voice: true,
+    showIf: (a) => a.ever_rented === "yes",
     validate: nonEmpty(
       "ai_assistant_wish",
       "Tell us what it would take off your plate.",
@@ -598,6 +602,7 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "one_problem_to_solve",
     heading: "If Accqui could solve one renting problem for you, what would it be?",
     voice: true,
+    showIf: (a) => a.ever_rented === "yes",
     validate: nonEmpty(
       "one_problem_to_solve",
       "Just one — the one that matters most.",

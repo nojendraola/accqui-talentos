@@ -237,14 +237,21 @@ export async function sendHeardEdition(
   });
 }
 
-/** Send admin-APPROVED interview feedback to a candidate. Best-effort. */
+/**
+ * Send admin-APPROVED interview feedback to a candidate.
+ *
+ * Returns "sent" or "skipped" — the caller MUST distinguish them. A paused
+ * template (admin kill-switch) makes send() resolve null without sending;
+ * the feedback route previously treated that as success and marked the
+ * report sent while the candidate received nothing.
+ */
 export async function sendCandidateInterviewFeedback(
   to: string,
   fullName: string,
   roleAppliedFor: string,
   sections: FeedbackEmailSections,
-): Promise<void> {
-  await send("candidate-feedback", to, {
+): Promise<"sent" | "skipped"> {
+  const rendered = await send("candidate-feedback", to, {
     fullName,
     roleAppliedFor,
     strengths: sections.strengths,
@@ -252,4 +259,5 @@ export async function sendCandidateInterviewFeedback(
     suggestedNextSteps: sections.suggestedNextSteps,
     portalUrl: sections.portalUrl,
   });
+  return rendered ? "sent" : "skipped";
 }

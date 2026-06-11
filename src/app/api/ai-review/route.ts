@@ -147,11 +147,20 @@ export async function POST(request: Request): Promise<Response> {
     model,
     prompt_tokens: promptTokens,
     completion_tokens: completionTokens,
+    // Explicit so a re-run reads as fresh (upsert keeps the original row's
+    // created_at otherwise). Run history lives in audit_logs, not here.
+    created_at: new Date().toISOString(),
   };
 
+  // One score row per applicant: upsert against 0016's unique index. A
+  // re-run replaces the previous score instead of inserting a duplicate
+  // (duplicates broke the workspace's .maybeSingle() and skewed the
+  // intelligence dashboard's averages).
+  // ROLLBACK COUPLING: reverting this to insert requires dropping
+  // candidate_scores_applicant_uniq in the same step, and vice versa.
   const { data: scoreRow, error: insertError } = await admin
     .from("candidate_scores")
-    .insert(scoreInsert)
+    .upsert(scoreInsert, { onConflict: "applicant_id" })
     .select("id")
     .single();
 

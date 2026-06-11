@@ -162,12 +162,22 @@ export async function submitApplication(
       data_retention_until: dataRetentionUntil,
     };
 
-    const { error: updateError } = await supabase
+    // Compare-and-set on draft=true: under READ COMMITTED two concurrent
+    // submits serialize on the row lock and the loser matches zero rows —
+    // closing the double-click race that produced duplicate research rows,
+    // audit entries, and confirmation emails. The line-100 read guard alone
+    // is TOCTOU; this is the authoritative gate.
+    const { data: promoted, error: updateError } = await supabase
       .from("applicants")
       .update(applicantPatch)
-      .eq("id", applicantId);
+      .eq("id", applicantId)
+      .eq("draft", true)
+      .select("id");
 
     if (updateError) throw updateError;
+    if (!promoted || promoted.length === 0) {
+      return { ok: false, error: "This application has already been submitted." };
+    }
 
     // ---- Fan research answers into research_responses ----------------
     // One row per non-empty answer whose key belongs to a research section.

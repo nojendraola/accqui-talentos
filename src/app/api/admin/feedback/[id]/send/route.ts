@@ -61,10 +61,12 @@ export async function POST(
   const base = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "";
   const portalUrl = `${base}/portal/feedback`;
 
-  // Send the email. Env-gated: a no-op (no key) returns void and we proceed; a
-  // real provider error throws and we DO NOT mark it sent.
+  // Send the email. A provider error throws (502, not marked sent). A PAUSED
+  // template resolves "skipped" — previously that path was indistinguishable
+  // from success, so the report was marked sent while the candidate received
+  // nothing. Now it's an honest 409.
   try {
-    await sendCandidateInterviewFeedback(
+    const outcome = await sendCandidateInterviewFeedback(
       applicant.email,
       applicant.full_name,
       report.role_applied_for ?? "",
@@ -75,6 +77,15 @@ export async function POST(
         portalUrl,
       },
     );
+    if (outcome === "skipped") {
+      return json(
+        {
+          error:
+            "The candidate-feedback email template is paused in Email templates — re-enable it, then send again. Nothing was sent and the report is NOT marked sent.",
+        },
+        409,
+      );
+    }
   } catch (err) {
     console.error("[feedback send] email failed:", err);
     return json(

@@ -17,6 +17,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { legalLine } from "@/lib/legal";
 import {
   EMAIL_TEMPLATES,
+  escapeHtml,
   type EmailTemplateKey,
   type RenderedEmail,
   getTemplate,
@@ -43,11 +44,22 @@ function withLegalFooter(rendered: RenderedEmail): RenderedEmail {
   return { subject: rendered.subject, text, html };
 }
 
-/** Replace {{name}} placeholders with values from `vars`. */
+/**
+ * Replace {{name}} placeholders with values from `vars`.
+ *
+ * `html: true` escapes every substituted VALUE for an HTML context. The code
+ * templates escape their own vars, but DB-override html_body interpolation
+ * previously injected raw values — an applicant-controlled fullName like
+ * `<img onerror=…>` would land unescaped in an admin-edited template. The
+ * override TEMPLATE itself stays raw (admins legitimately write HTML); only
+ * the substituted values are escaped.
+ */
 export function interpolate(
   template: string,
   vars: Record<string, unknown>,
+  opts: { html?: boolean } = {},
 ): string {
+  const enc = (s: string) => (opts.html ? escapeHtml(s) : s);
   return template.replace(/\{\{(\w+)\}\}/g, (match, name: string) => {
     if (Object.prototype.hasOwnProperty.call(vars, name)) {
       const v = vars[name];
@@ -55,9 +67,9 @@ export function interpolate(
         // For array vars used in plain text (e.g. bullets), render as a simple
         // bullet list. Authors editing the text version of candidate-feedback
         // can use {{strengths}} to get a bulleted list.
-        return v.map((item) => `• ${String(item)}`).join("\n");
+        return v.map((item) => `• ${enc(String(item))}`).join(opts.html ? "<br>" : "\n");
       }
-      return String(v ?? "");
+      return enc(String(v ?? ""));
     }
     return match; // unknown placeholder — keep as-is
   });
@@ -127,7 +139,7 @@ export async function renderWithOverrides(
         : defaultRendered.text,
     html:
       override.html_body != null
-        ? interpolate(override.html_body, vars)
+        ? interpolate(override.html_body, vars, { html: true })
         : defaultRendered.html,
   });
 }

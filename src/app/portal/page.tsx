@@ -45,7 +45,8 @@ const STATUS_LABELS: Record<
   ai_reviewed: {
     label: "Under review",
     headline: "Things are moving.",
-    description: "We've had a first careful read and your application is in the queue for the team.",
+    description:
+      "Your application has had a first organising pass — our tools help us sort and summarise — and it's in the queue for a person to read properly.",
     tone: "progress",
   },
   manual_review: {
@@ -447,10 +448,13 @@ export default async function PortalPage() {
                       <span className="play-timeline__num" aria-hidden="true">2</span>
                       <div>
                         <h3 className="play-timeline__title">
-                          We read it ourselves
+                          A person reads it
                         </h3>
                         <p className="play-timeline__body">
-                          Every application is read by us — properly, not a keyword scan. It takes a little time to do yours justice.
+                          We use AI tools to help us organise and summarise —
+                          but a person reads your application properly, and
+                          people make every decision. It takes a little time
+                          to do yours justice.
                         </p>
                         <p className="play-timeline__when">Usually within a week</p>
                       </div>

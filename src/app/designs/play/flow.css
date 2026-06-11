@@ -107,13 +107,9 @@
   text-align: center;
 }
 
-@keyframes flow-fade-up {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .dsgn-play .play-flow__screen { animation: flow-fade-up 440ms var(--ease-out-expo) backwards; }
-}
+/* Screen entrance/exit is owned entirely by Framer's AnimatePresence in
+   FlowEngine — the CSS keyframe that used to run here fought it on every
+   transition (Sprint 8A, motion audit). */
 
 /* Question — modest, confident. The card is the hero. */
 .dsgn-play .play-flow__heading {

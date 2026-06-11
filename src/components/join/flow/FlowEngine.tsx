@@ -95,7 +95,18 @@ function FlowEngine() {
   const visible = useMemo(() => visibleScreens(merged), [merged]);
   const currentIndex = Math.max(0, visible.findIndex((s) => s.id === currentId));
   const current: ScreenConfig = visible[currentIndex] ?? visible[0];
-  const progress = visible.length > 1 ? (currentIndex + 1) / visible.length : 0;
+  // Monotonic progress: answering "yes" to ever_rented grows the visible
+  // denominator, which used to make the bar visibly retreat mid-flow —
+  // punishing exactly the honest answers the research wants. The bar may
+  // pause; it never goes backwards. (Going Back holds rather than rewinds,
+  // Linear-style.) Implemented with React's sanctioned adjust-state-during-
+  // render pattern — the guarded set runs only when the high-water mark
+  // actually rises.
+  const rawProgress =
+    visible.length > 1 ? (currentIndex + 1) / visible.length : 0;
+  const [maxProgress, setMaxProgress] = useState(0);
+  if (rawProgress > maxProgress) setMaxProgress(rawProgress);
+  const progress = Math.max(rawProgress, maxProgress);
 
   // ── Debounced saveDraft for basics ──────────────────────────────────────
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

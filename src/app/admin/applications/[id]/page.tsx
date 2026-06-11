@@ -70,7 +70,17 @@ export default async function CandidateProfilePage({
         .select("id, kind, bucket, path, filename, mime_type, size_bytes")
         .eq("applicant_id", id)
         .order("created_at", { ascending: true }),
-      supabase.from("candidate_scores").select("*").eq("applicant_id", id).maybeSingle(),
+      // Newest-first + limit(1): .maybeSingle() ERRORS on >1 row, and a
+      // duplicate row (or, below, a second interview) used to make the whole
+      // panel silently vanish. 0016's unique index prevents new score
+      // duplicates; the limit is belt-and-braces.
+      supabase
+        .from("candidate_scores")
+        .select("*")
+        .eq("applicant_id", id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
       // Select all interview columns needed for the workspace.
       // New columns were added in migration 0003_voice_interview_feedback.
       // The select string must be a string literal so Supabase can infer the type.
@@ -79,6 +89,7 @@ export default async function CandidateProfilePage({
         .select("id, scheduled_at, duration_minutes, meeting_url, outcome, notes, transcript_text, transcript_source, transcript_file_id, notion_source_url, ai_summary, ai_strengths, ai_weaknesses, ai_risk_flags, ai_recommended_next_step, ai_suggested_follow_up_questions, ai_interview_score, interviewer_notes, reviewed_by, reviewed_at, interview_recording_consent, interview_transcript_consent, feedback_processing_consent, consent_timestamp, feedback_generated, feedback_sent, feedback_report_id, approved_at, approved_by, cal_booking_id, scorecard, updated_at, created_at, applicant_id")
         .eq("applicant_id", id)
         .order("created_at", { ascending: false })
+        .limit(1)
         .maybeSingle(),
       supabase
         .from("audit_logs")
