@@ -7,6 +7,7 @@
 
 import { HeroPlay } from "../play/HeroPlay";
 import { TheStakes } from "../play/TheStakes";
+import { BeliefSection } from "../play/BeliefSection";
 import { MoveInStudio } from "../play/MoveInStudio";
 import { Toolkit } from "../play/Toolkit";
 import { LettersLab } from "../play/LettersLab";
@@ -29,6 +30,10 @@ export function DesignPlay() {
       {/* Everything below the nav lives inside a semantic <main> landmark. */}
       <main id="main">
         <TheStakes />
+        {/* The founding belief ("why") — sits between the stakes and the
+            product movements: the page states the problem, takes a breath,
+            then shows what's being built. */}
+        <BeliefSection />
         <MoveInStudio />
         <Toolkit />
         <LettersLab />

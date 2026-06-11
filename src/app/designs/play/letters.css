@@ -37,6 +37,21 @@
   max-width: 540px;
 }
 
+/* ── Gift framing ───────────────────────────────────────────── */
+
+.dsgn-play .play-letters .ll-gift {
+  margin-top: 22px;
+  max-width: 560px;
+  padding: 16px 20px;
+  border-left: 3px solid var(--lime);
+  background: rgba(198, 242, 78, 0.14);
+  border-radius: 0 14px 14px 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.65;
+  color: var(--ink);
+}
+
 /* ── Problem chips ──────────────────────────────────────────── */
 
 .dsgn-play .play-letters .ll-chips {
@@ -310,6 +325,75 @@
   padding-left: 12px;
 }
 
+/* ── Paper foot: copy affordance ────────────────────────────── */
+
+.dsgn-play .play-letters .ll-paper-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  padding: 0 32px 26px;
+}
+
+.dsgn-play .play-letters .ll-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px; /* touch-target minimum */
+  padding: 10px 22px;
+  border-radius: 999px;
+  border: 2px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    transform 0.15s ease;
+}
+
+.dsgn-play .play-letters .ll-copy-btn:hover {
+  background: var(--ink);
+  color: var(--card);
+  transform: translateY(-1px);
+}
+
+.dsgn-play .play-letters .ll-copy-btn:active {
+  transform: translateY(0);
+}
+
+.dsgn-play .play-letters .ll-copy-btn:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+
+.dsgn-play .play-letters .ll-copy-status {
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.5;
+  max-width: 420px;
+}
+
+.dsgn-play .play-letters .ll-copy-status--ok {
+  color: var(--success);
+}
+
+.dsgn-play .play-letters .ll-copy-status--err {
+  color: var(--error);
+}
+
+/* ── Preview-parity note ────────────────────────────────────── */
+
+.dsgn-play .play-letters .ll-preview-note {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  line-height: 1.6;
+  max-width: 540px;
+}
+
 /* ── Blinking caret ─────────────────────────────────────────── */
 
 .dsgn-play .play-letters .ll-caret {
@@ -411,6 +495,10 @@
 
   .dsgn-play .play-letters .ll-body-wrap {
     padding: 18px 20px 28px;
+  }
+
+  .dsgn-play .play-letters .ll-paper-foot {
+    padding: 0 20px 22px;
   }
 
   .dsgn-play .play-letters .ll-body-text {

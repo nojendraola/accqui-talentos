@@ -4,13 +4,14 @@
  * LETTERS LAB — Tool #02 interactive drafter
  * "Cited, dated, structured correspondence that gets landlords to respond."
  *
- * Typewriter approach: the full target text is stored in React state (selectedProblem →
- * derivedTargetText). When the user clicks a chip, we start a setInterval inside the
- * click handler, advance a ref-tracked index, and write directly to the DOM node via
- * textContent — zero React state updates inside the interval tick, so it is fully
- * lint-safe under React 19 strict mode. The interval is cleared via a ref whenever a
- * new chip is selected or the component unmounts. prefers-reduced-motion shows the full
- * letter instantly without animation.
+ * Typewriter approach: the full target text lives in a ref (targetRef). Selecting a
+ * chip stores the letter and lets the <pre>'s ref callback (attachPre) start a
+ * setInterval once the node mounts — AnimatePresence mode="wait" delays that mount
+ * until the previous panel's exit animation finishes, so an immediate start would
+ * find no node. The tick advances a ref-tracked index and writes via textContent —
+ * zero React state updates inside the interval, fully lint-safe under React 19
+ * strict mode. The interval is cleared whenever a new chip is selected or the
+ * component unmounts. prefers-reduced-motion shows the full letter instantly.
  */
 
 import { useRef, useEffect, useState, useCallback, useSyncExternalStore } from "react";
@@ -54,7 +55,7 @@ First, the deduction for [item, e.g. professional cleaning] of £[amount] is not
 
 Second, any landlord claiming deductions bears the evidential burden of demonstrating that the tenant caused the loss. No such evidence has been provided. I respectfully request that you supply itemised contractor invoices, pre- and post-tenancy photographs, and the signed check-in inventory within 14 days.
 
-Should these items not be forthcoming, or should we be unable to reach agreement, I intend to raise a formal dispute with [scheme name] using their free adjudication service, as is my right under the Housing Act 2004 and the relevant scheme's rules.
+Should these items not be forthcoming, or should we be unable to reach agreement, I intend to raise a formal dispute with [scheme name] using the free adjudication service the scheme is required to offer under the Housing Act 2004 and its own rules.
 
 I look forward to your prompt response within 14 days of the date of this letter.
 
@@ -87,7 +88,7 @@ I reported this verbally / by message on [date]. To date, no repair has been com
 
 I ask that you arrange a qualified engineer to attend and remedy the fault within 24–48 hours of receiving this letter, or within 7 days at the absolute latest. Please confirm the appointment date and time in writing.
 
-If no satisfactory repair is arranged within this period, I reserve the right to contact my local council's environmental health team under the Housing Health and Safety Rating System (HHSRS), which classifies lack of heating as a Category 1 hazard in colder months.
+If no satisfactory repair is arranged within this period, I reserve the right to contact my local council's environmental health team under the Housing Health and Safety Rating System (HHSRS), under which excess cold can be assessed as a Category 1 hazard.
 
 Please treat this as a formal, dated record of my report.
 
@@ -184,7 +185,7 @@ Re: Query regarding charge of £[amount] — [property address]
 
 I am writing to query a charge of £[amount] that has been deducted from / requested in addition to my tenancy agreement, described as [fee description, e.g. "administration fee" / "inventory fee" / "renewal fee"].
 
-Under the Tenant Fees Act 2019, which came into force on 1 June 2019, the range of permitted payments a landlord or agent may charge a tenant is strictly defined. Permitted payments are limited to: rent, a refundable tenancy deposit (capped at five weeks' rent), a refundable holding deposit (capped at one week's rent), payments in the event of a default, payments associated with early termination if requested by the tenant, payments for utilities and council tax, and a fee for changing the tenancy at the tenant's request (capped at £50).
+Under the Tenant Fees Act 2019, which came into force on 1 June 2019, the range of permitted payments a landlord or agent may charge a tenant is strictly defined. Permitted payments are limited to: rent, a refundable tenancy deposit (capped at five weeks' rent where the annual rent is under £50,000), a refundable holding deposit (capped at one week's rent), payments in the event of a default, payments associated with early termination if requested by the tenant, payments for utilities and council tax, and a fee for changing the tenancy at the tenant's request (capped at £50, or reasonable costs incurred if higher).
 
 The charge described above does not appear to fall within any of the above categories. If it does, I would be grateful if you could explain which category applies and provide the relevant statutory basis in writing.
 
@@ -249,9 +250,12 @@ const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
    LETTERS LAB
 ══════════════════════════════════════════════════════════════════ */
 
+type CopyStatus = "idle" | "copied" | "failed";
+
 export function LettersLab() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
   const reducedMotion = useSyncExternalStore(
     (cb) => {
       const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -333,17 +337,38 @@ export function LettersLab() {
   const handleChipClick = useCallback(
     (problem: Problem) => {
       setSent(false);
-      setSelectedId(problem.id);
-      // Cancel any previously-queued rAF so rapid clicks don't interleave
-      if (rafRef.current !== null) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
+      setCopyStatus("idle");
+      // Stop any in-flight typing immediately
+      if (intervalRef.current !== null) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
       }
-      // Schedule typewriter for next frame so the letter panel has rendered
-      rafRef.current = requestAnimationFrame(() => {
-        rafRef.current = null;
-        startTypewriter(problem.letter);
-      });
+      targetRef.current = problem.letter;
+      if (problem.id === selectedId) {
+        // Same chip re-clicked: the <pre> stays mounted (same AnimatePresence
+        // key), so attachPre won't re-fire — restart directly on next frame.
+        if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+        rafRef.current = requestAnimationFrame(() => {
+          rafRef.current = null;
+          startTypewriter(problem.letter);
+        });
+      } else {
+        // New panel: AnimatePresence mode="wait" mounts the new <pre> only
+        // after the exit animation completes, so a next-frame rAF would find
+        // textNodeRef null and bail (letter stayed blank forever). Typing is
+        // instead started by attachPre the moment the node mounts.
+        setSelectedId(problem.id);
+      }
+    },
+    [selectedId, startTypewriter],
+  );
+
+  /* Ref callback on the letter <pre> — fires when the node mounts, which
+     with AnimatePresence mode="wait" is the earliest safe moment to type */
+  const attachPre = useCallback(
+    (node: HTMLPreElement | null) => {
+      textNodeRef.current = node;
+      if (node && targetRef.current) startTypewriter(targetRef.current);
     },
     [startTypewriter],
   );
@@ -364,6 +389,23 @@ export function LettersLab() {
       srLiveRef.current.textContent = targetRef.current;
     }
     setSent(true);
+  }, [selectedId]);
+
+  /* Copy the letter's plain text — sourced from the same PROBLEMS data the
+     typewriter renders, so copying mid-type still yields the whole letter.
+     Clipboard access happens here in the handler, never in render. */
+  const handleCopy = useCallback(async () => {
+    const problem = PROBLEMS.find((p) => p.id === selectedId);
+    if (!problem) return;
+    try {
+      // Clipboard API is absent on http / older browsers — fall through
+      // to the honest select-the-text hint rather than failing silently.
+      if (!navigator.clipboard?.writeText) throw new Error("clipboard unavailable");
+      await navigator.clipboard.writeText(problem.letter);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("failed");
+    }
   }, [selectedId]);
 
   const selectedProblem = PROBLEMS.find((p) => p.id === selectedId) ?? null;
@@ -395,6 +437,12 @@ export function LettersLab() {
         <p className="ll-lede">
           Letters that get read — because they are calm, structured, and cite the right
           law. Choose a situation below and we&apos;ll draft your opening move.
+        </p>
+        {/* The gift — quiet, confident, no strings */}
+        <p className="ll-gift">
+          These six letters are free, today. Copy one, adapt it, send it — no account,
+          no email, no catch. They cite the actual law because we checked the actual
+          law.
         </p>
       </div>
 
@@ -507,7 +555,7 @@ export function LettersLab() {
               {/* Letter body — written to by typewriter via DOM ref */}
               <div className="ll-body-wrap">
                 <pre
-                  ref={textNodeRef}
+                  ref={attachPre}
                   className="ll-body-text"
                   aria-label="Letter draft"
                 />
@@ -518,6 +566,33 @@ export function LettersLab() {
                   aria-hidden="true"
                   style={{ display: "none" }}
                 />
+              </div>
+
+              {/* Copy affordance — lives on the letter itself */}
+              <div className="ll-paper-foot">
+                <button
+                  type="button"
+                  className="ll-copy-btn"
+                  onClick={handleCopy}
+                >
+                  Copy this letter
+                </button>
+                {/* role=status announces copy outcome to screen readers */}
+                <span
+                  className={`ll-copy-status ${
+                    copyStatus === "copied"
+                      ? "ll-copy-status--ok"
+                      : copyStatus === "failed"
+                        ? "ll-copy-status--err"
+                        : ""
+                  }`}
+                  role="status"
+                >
+                  {copyStatus === "copied" &&
+                    "Copied — adapt it and send it from your own email."}
+                  {copyStatus === "failed" &&
+                    "Copying didn't work in this browser — select the letter text above and copy it by hand."}
+                </span>
               </div>
             </div>
 
@@ -572,6 +647,13 @@ export function LettersLab() {
                   </motion.div>
                 )}
               </AnimatePresence>
+
+              {/* Truth-review parity with the move-in demo: name what is
+                  simulated and what is real */}
+              <p className="ll-preview-note">
+                This is a preview of the letters tool — but the letters themselves are
+                real, and yours.
+              </p>
 
               <p className="ll-disclaimer">
                 A drafting tool, not legal advice. Every tenancy is different — always

@@ -317,46 +317,8 @@
   letter-spacing: 0.012em;
 }
 
-/* ── Stats row ──
-   3-column grid sitting beneath a single hairline rule. All numerics
-   render in JetBrains Mono with tabular figures (font-feature-settings
-   "tnum" + "lnum") so CountUp digits don't shift width while animating.
-   Labels render in mono uppercase 11px, --track-mono. */
-.dsgn-play .play-hero__stats {
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  align-items: end;
-  gap: var(--space-4);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--line);
-}
-
-.dsgn-play .play-hero__stat {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.dsgn-play .play-hero__stat-val {
-  font-family: var(--font-mono);
-  font-size: clamp(1.6rem, 2.8vw, 2.2rem);
-  font-weight: var(--fw-medium);
-  font-feature-settings: var(--num-tabular);
-  letter-spacing: -0.01em;
-  color: var(--ink);
-  line-height: 1;
-}
-
-.dsgn-play .play-hero__stat-lbl {
-  font-family: var(--font-mono);
-  font-size: var(--fs-mono-xs);
-  font-weight: var(--fw-medium);
-  color: var(--muted);
-  letter-spacing: var(--track-mono);
-  text-transform: uppercase;
-}
+/* Hero stats removed (Sprint 5) — unsourced numbers duplicated the sourced
+   TRUST figures in TheStakes; the stats grid rules went with the markup. */
 
 /* ── Scroll cue ── */
 .dsgn-play .play-hero__scroll-cue {
@@ -413,19 +375,6 @@
     justify-content: center;
     font-size: 0.95rem;
     padding: 14px 24px;
-  }
-
-  /* Stats collapse to a single column on phones so the mono numerics keep
-     their alignment instead of squeezing into 3 cramped cells. */
-  .dsgn-play .play-hero__stats {
-    grid-template-columns: 1fr;
-    gap: var(--space-3);
-  }
-
-  .dsgn-play .play-hero__stat {
-    flex-direction: row;
-    align-items: baseline;
-    gap: var(--space-2);
   }
 }
 

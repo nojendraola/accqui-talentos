@@ -1,18 +1,15 @@
 "use client";
 
 /**
- * Toolkit — Accqui's six tools for a whole tenancy.
- * Interactive cards with 3D tilt, staggered scroll entrance, accent colour cycling,
- * and a scenario-quote reveal on hover. Fully responsive (3→2→1 cols). Lint-safe.
+ * Toolkit — what Accqui is building, in the order renting hurts.
+ * Interactive text cards with 3D tilt, staggered scroll entrance, and accent
+ * colour cycling. Fully responsive (3→2→1 cols). Lint-safe.
  *
- * Refined per the unified design directives (§6.4):
- *  - Numbered mono section eyebrow (03 / THE TOOLKIT).
- *  - 3D tilt clamped to 6deg max; spring matches SPRINGS.tilt from the shared
- *    motion module (280 / 26 / 0.85).
- *  - Mono `0N / TOOL` label above each card title.
- *  - Shared EASE_OUT constant used for the only "easeOut" literal that remained.
- *  - Spacing / typography tokens are applied via inline styles where the CSS
- *    file (toolkit.css) is out of scope for this agent.
+ * Sprint 5: fake feature thumbnails removed — the tools are unshipped, so
+ * mock screenshots were a quiet capability claim. Cards are now type-only;
+ * the scenario quote renders in the body (it was hover-hidden over the
+ * image). Stage labels (First / Next / Later / Researching) are quiet mono
+ * text, not pricing-style chips — direction without deadlines.
  */
 
 import {
@@ -22,7 +19,6 @@ import {
 } from "react";
 import { motion, useMotionValue, useSpring, useReducedMotion } from "motion/react";
 import { FEATURES } from "../landingContent";
-import { IMG } from "../landingImages";
 
 /* ── Motion config ────────────────────────────────────────────
    Mirrors `src/lib/play-motion.ts` (SPRINGS.tilt + EASE_OUT). When that
@@ -37,18 +33,16 @@ const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 const TILT_MAX_DEG = 6;
 
 /* ── Accent colour cycle: blue / coral / lime per card ──────────
-   Backgrounds + text colours use Play tokens via `var()` (resolves
-   inside the .dsgn-play scope this component renders in). Shadows
-   stay as rgb literals because rgba() can't compose CSS variables
-   without per-token --*-rgb helpers — same paint, just expressed
-   inline. */
+   Decorative only (accent bar + big number) — Play tokens via `var()`
+   resolve inside the .dsgn-play scope this component renders in.
+   The stage label deliberately takes NO accent: it reads as meta. */
 const ACCENTS = [
-  { bg: "var(--blue)",  text: "var(--paper)", shadow: "rgba(45,91,255,0.35)",  name: "blue"  },
-  { bg: "var(--coral)", text: "var(--paper)", shadow: "rgba(255,77,109,0.35)", name: "coral" },
-  { bg: "var(--lime)",  text: "var(--ink)",   shadow: "rgba(198,242,78,0.45)", name: "lime"  },
-  { bg: "var(--blue)",  text: "var(--paper)", shadow: "rgba(45,91,255,0.35)",  name: "blue"  },
-  { bg: "var(--coral)", text: "var(--paper)", shadow: "rgba(255,77,109,0.35)", name: "coral" },
-  { bg: "var(--lime)",  text: "var(--ink)",   shadow: "rgba(198,242,78,0.45)", name: "lime"  },
+  { bg: "var(--blue)",  name: "blue"  },
+  { bg: "var(--coral)", name: "coral" },
+  { bg: "var(--lime)",  name: "lime"  },
+  { bg: "var(--blue)",  name: "blue"  },
+  { bg: "var(--coral)", name: "coral" },
+  { bg: "var(--lime)",  name: "lime"  },
 ] as const;
 
 /* ── Stagger animation ────────────────────────────────────────── */
@@ -78,10 +72,9 @@ function cardVariants(i: number, reduced: boolean) {
 interface ToolCardProps {
   item: (typeof FEATURES.items)[number];
   index: number;
-  thumbSrc: string;
 }
 
-function ToolCard({ item, index, thumbSrc }: ToolCardProps) {
+function ToolCard({ item, index }: ToolCardProps) {
   const reduced = useReducedMotion();
 
   /* Touch detection — read once at mount, safe to keep in a ref or const */
@@ -155,33 +148,6 @@ function ToolCard({ item, index, thumbSrc }: ToolCardProps) {
           aria-hidden="true"
         />
 
-        {/* ── Image with scenario overlay ──────────────────── */}
-        {/*
-          BUG B FIX: aria-hidden removed from img-wrap — the scenario quote
-          inside is real content that becomes visible on touch/reduced-motion,
-          so it must not be hidden from assistive tech.
-          BUG C FIX: width/height added (matches picsum 1000×760) to prevent CLS.
-          BUG E FIX: eslint-disable suppresses the next/image warning; landingImages.ts
-          explicitly documents using plain <img> for these mock placeholders.
-        */}
-        <div className="tk-card__img-wrap">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={thumbSrc}
-            alt={`${item.title[0]} ${item.title[1]}`}
-            loading="lazy"
-            width={1000}
-            height={760}
-            className="tk-card__img"
-          />
-          {/* Scenario quote — hidden until hover, slides up */}
-          <div className="tk-card__scenario-overlay" aria-hidden="true">
-            <span className="tk-card__scenario-text">{item.scenario}</span>
-          </div>
-          {/* Gradient so text is readable */}
-          <div className="tk-card__img-gradient" aria-hidden="true" />
-        </div>
-
         {/* ── Body ─────────────────────────────────────────── */}
         <div className="tk-card__body">
           {/* Mono "0N / TOOL" label — the Accqui section-chrome signal
@@ -221,23 +187,16 @@ function ToolCard({ item, index, thumbSrc }: ToolCardProps) {
             <span className="tk-card__title-line2">{item.title[1]}</span>
           </h3>
 
+          {/* Scenario quote — was hover-hidden over the (removed) mock
+              thumbnail; now plain in-card type, visible to everyone. */}
+          <p className="tk-card__scenario">{item.scenario}</p>
+
           {/* Body copy */}
           <p className="tk-card__desc">{item.body}</p>
 
-          {/* Stage badge */}
-          <div
-            className="tk-card__stage"
-            style={{
-              background: accent.bg,
-              color: accent.text,
-              boxShadow: `0 4px 16px ${accent.shadow}`,
-              fontFamily: "var(--font-mono)",
-              letterSpacing: "var(--track-mono)",
-              fontWeight: "var(--fw-medium)",
-            }}
-          >
-            {item.stage}
-          </div>
+          {/* Stage label — quiet mono text, deliberately not a chip.
+              First / Next / Later / Researching: order, never dates. */}
+          <p className="tk-card__stage">{item.stage}</p>
         </div>
       </motion.div>
     </motion.div>
@@ -283,14 +242,21 @@ export function Toolkit() {
       <ul className="tk-grid" role="list">
         {FEATURES.items.map((item, i) => (
           <li key={item.num} className="tk-grid__item" role="listitem">
-            <ToolCard
-              item={item}
-              index={i}
-              thumbSrc={IMG.featureThumbs[i]}
-            />
+            <ToolCard item={item} index={i} />
           </li>
         ))}
       </ul>
+
+      {/* Honest-undated footnote — centred, quiet, under the grid */}
+      <motion.p
+        className="tk-footnote"
+        initial={{ opacity: 0 }}
+        whileInView={{ opacity: 1 }}
+        viewport={{ once: true, amount: 0.4 }}
+        transition={{ duration: 0.5, ease: EASE_OUT, delay: 0.1 }}
+      >
+        {FEATURES.footnote}
+      </motion.p>
     </section>
   );
 }

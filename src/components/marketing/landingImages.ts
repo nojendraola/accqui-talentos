@@ -38,7 +38,9 @@ export const IMG = {
   founder: "/placeholders/founder.svg",
   // Section sets
   featureThumbs: Array.from({ length: 6 }, (_, i) => `/placeholders/feature-${i + 1}.svg`),
-  avatars: Array.from({ length: 6 }, (_, i) => `/placeholders/avatar-${i + 1}.svg`),
+  // Testimony avatars removed (Sprint 5): the discs invented personhood the
+  // provenance note had to disclaim. The avatar-*.svg files stay on disk,
+  // unreferenced, in case real, permissioned portraits replace them later.
   // Cohesive monochrome variants (for premium / editorial looks)
   heroMono: "/placeholders/hero-mono.svg",
   interiorMono: "/placeholders/interior-mono.svg",

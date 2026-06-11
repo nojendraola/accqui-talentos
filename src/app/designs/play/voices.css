@@ -119,23 +119,13 @@
 .dsgn-play .play-voices .vw-wall li:nth-child(2) .vw-card__pin { background: var(--coral); }
 .dsgn-play .play-voices .vw-wall li:nth-child(3) .vw-card__pin { background: var(--lime); box-shadow: 0 2px 8px rgba(198,242,78,0.5); }
 
-/* ── Top row: avatar + marker ───────────────────────────────── */
+/* ── Top row: source marker ─────────────────────────────────────
+   Avatar discs removed (Sprint 5) — the marker now stands alone. */
 
 .dsgn-play .play-voices .vw-card__top {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.dsgn-play .play-voices .vw-card__avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 2px solid var(--line);
-  flex-shrink: 0;
-  /* grayscale — these are strangers' pain, not stock smiles */
-  filter: grayscale(1) contrast(1.05);
 }
 
 .dsgn-play .play-voices .vw-card__marker {

@@ -240,6 +240,22 @@ export function TheStakes() {
               </div>
             ))}
           </div>
+
+          {/* Allies — the sector doing this work today. Quiet line under the
+              figures, in the same muted small register as the source lines.
+              Inline-styled: stakes.css belongs to another surface owner. */}
+          <motion.p
+            {...fadeUp(0.2)}
+            style={{
+              fontSize: "var(--fs-body-sm)",
+              lineHeight: "var(--lh-body)",
+              color: "var(--muted)",
+              maxWidth: 440,
+              margin: "var(--space-4) 0 0",
+            }}
+          >
+            {TRUST.allies}
+          </motion.p>
         </div>
 
         {/* The 1% grid — signature interactive moment */}

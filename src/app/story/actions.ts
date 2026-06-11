@@ -37,6 +37,10 @@ export interface StoryPayload {
   ever_rented: string | null;
   city: string | null;
   story: string;
+  /** Optional — the founding-belief question ("What did you only find out
+   *  after you'd moved in?"). Capped at FOLLOWUP_MAX like the other
+   *  follow-ups; column added in migration 0013. */
+  discovered_after: string | null;
   issues: string[];
   challenged: string | null;
   wished_existed: string | null;
@@ -64,9 +68,14 @@ export async function submitStory(
     return { ok: false, message: `That's longer than we can store — please trim it to ${STORY_MAX.toLocaleString("en-GB")} characters.` };
   }
 
+  const discoveredAfter = (payload.discovered_after ?? "").trim();
   const challenged = (payload.challenged ?? "").trim();
   const wished = (payload.wished_existed ?? "").trim();
-  if (challenged.length > FOLLOWUP_MAX || wished.length > FOLLOWUP_MAX) {
+  if (
+    discoveredAfter.length > FOLLOWUP_MAX ||
+    challenged.length > FOLLOWUP_MAX ||
+    wished.length > FOLLOWUP_MAX
+  ) {
     return { ok: false, message: `Each follow-up answer needs to fit in ${FOLLOWUP_MAX.toLocaleString("en-GB")} characters.` };
   }
 
@@ -95,6 +104,7 @@ export async function submitStory(
     ever_rented: everRented,
     city,
     story,
+    discovered_after: discoveredAfter || null,
     issues: issues.length ? issues : null,
     challenged: challenged || null,
     wished_existed: wished || null,

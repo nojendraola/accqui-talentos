@@ -73,6 +73,12 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Banned lexicon (trust gate)
+        # "Truth before marketing … words that fail it don't ship" — the
+        # homepage makes this claim, so the check must be a CI gate, not a
+        # manual practice. See scripts/banned-lexicon.sh.
+        run: bash scripts/banned-lexicon.sh
+
       - name: Typecheck (app)
         run: npx tsc --noEmit
 

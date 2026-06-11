@@ -828,11 +828,14 @@ export type Database = {
           consent_publish: boolean
           consent_research: boolean
           created_at: string
+          discovered_after: string | null
           email: string | null
           ever_rented: string | null
           honeypot_tripped: boolean
           id: string
           issues: string[] | null
+          read_at: string | null
+          replied_at: string | null
           source: string | null
           story: string
           wants_updates: boolean
@@ -844,11 +847,14 @@ export type Database = {
           consent_publish?: boolean
           consent_research: boolean
           created_at?: string
+          discovered_after?: string | null
           email?: string | null
           ever_rented?: string | null
           honeypot_tripped?: boolean
           id?: string
           issues?: string[] | null
+          read_at?: string | null
+          replied_at?: string | null
           source?: string | null
           story: string
           wants_updates?: boolean

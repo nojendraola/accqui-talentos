@@ -88,77 +88,10 @@
   flex-shrink: 0;
 }
 
-/* ── Image wrapper ────────────────────────────────────────── */
-
-.dsgn-play .play-toolkit .tk-card__img-wrap {
-  position: relative;
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.dsgn-play .play-toolkit .tk-card__img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  /* Subtle scale on hover — driven via CSS, card handles the 3D */
-  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.dsgn-play .play-toolkit .tk-card:hover .tk-card__img {
-  transform: scale(1.06);
-}
-
-/* Gradient overlay so white stage badge is readable */
-.dsgn-play .play-toolkit .tk-card__img-gradient {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    transparent 45%,
-    rgba(17, 17, 17, 0.42) 100%
-  );
-  pointer-events: none;
-}
-
-/* ── Scenario quote overlay ───────────────────────────────── */
-/*
-   Hidden by default; slides up from the bottom on :hover.
-   Using translate + opacity so no layout reflow.
-*/
-
-.dsgn-play .play-toolkit .tk-card__scenario-overlay {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 20px 20px 16px;
-  z-index: 2;
-
-  /* Start position: pushed down below the fold */
-  transform: translateY(110%);
-  opacity: 0;
-  transition:
-    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.3s ease;
-}
-
-.dsgn-play .play-toolkit .tk-card:hover .tk-card__scenario-overlay {
-  transform: translateY(0);
-  opacity: 1;
-}
-
-.dsgn-play .play-toolkit .tk-card__scenario-text {
-  display: block;
-  font-size: 0.9rem;
-  font-style: italic;
-  font-weight: 600;
-  color: #fff;
-  line-height: 1.5;
-  /* Slight text shadow for legibility over the photo */
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-}
+/* Sprint 5: the mock feature thumbnails are gone (unshipped tools must
+   not wear screenshots), so the image-wrap / gradient / hover-overlay
+   rules went with them. The scenario quote now lives in the card body
+   (.tk-card__scenario) — visible to everyone, no hover required. */
 
 /* ── Body ─────────────────────────────────────────────────── */
 
@@ -208,6 +141,17 @@
   color: var(--ink);
 }
 
+/* ── Scenario quote — in-body italic line (renter's voice) ── */
+
+.dsgn-play .play-toolkit .tk-card__scenario {
+  font-size: 0.9rem;
+  font-style: italic;
+  font-weight: var(--fw-medium);
+  line-height: 1.5;
+  color: var(--ink-2);
+  margin: 0;
+}
+
 /* ── Body copy ────────────────────────────────────────────── */
 
 .dsgn-play .play-toolkit .tk-card__desc {
@@ -218,25 +162,20 @@
   flex: 1;
 }
 
-/* ── Stage badge ──────────────────────────────────────────── */
+/* ── Stage label ──────────────────────────────────────────── */
+/* Quiet mono text — deliberately NOT a pricing-style chip. The
+   stages (First / Next / Later / Researching) are an order, not an
+   offer, so they get meta treatment: no background, no shadow. */
 
 .dsgn-play .play-toolkit .tk-card__stage {
-  display: inline-flex;
-  align-items: center;
   align-self: flex-start;
-  padding: 5px 13px;
-  border-radius: 999px;
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  margin: 4px 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--track-mono);
   text-transform: uppercase;
-  /* background, color, box-shadow set inline from accent */
-  margin-top: 4px;
-  transition: transform 0.2s ease;
-}
-
-.dsgn-play .play-toolkit .tk-card:hover .tk-card__stage {
-  transform: translateY(-2px);
+  color: var(--muted);
 }
 
 /* ── Responsive: 3 → 2 → 1 columns ──────────────────────── */
@@ -267,40 +206,24 @@
   }
 }
 
-/*
-  BUG A FIX: Scenario overlay on touch devices at ALL widths (not just <=640px).
-  A tablet at 768px with a coarse pointer (iPad, etc.) has no hover capability —
-  the overlay was permanently hidden for those users because the original fix only
-  targeted the narrow mobile breakpoint.
-  @media (hover: none) matches any primary pointer that cannot hover — coarse or fine.
-*/
-@media (hover: none) {
-  .dsgn-play .play-toolkit .tk-card__scenario-overlay {
-    transform: translateY(0);
-    opacity: 1;
-  }
+/* ── Footnote — centred quiet line under the grid ─────────── */
+
+.dsgn-play .play-toolkit .tk-footnote {
+  margin: 48px auto 0;
+  max-width: 560px;
+  text-align: center;
+  font-size: var(--fs-body-sm);
+  line-height: var(--lh-body);
+  color: var(--muted);
 }
 
-/* ── Reduced motion: remove tilt + slide transitions ─────── */
+/* ── Reduced motion: remove tilt transitions ──────────────── */
+/* (Hover-overlay fallbacks removed with the thumbnails — the
+   scenario quote is now always-visible body type.) */
 
 @media (prefers-reduced-motion: reduce) {
   .dsgn-play .play-toolkit .tk-card {
     will-change: auto;
     transition: box-shadow 0.15s ease;
-  }
-
-  .dsgn-play .play-toolkit .tk-card__img {
-    transition: none;
-  }
-
-  .dsgn-play .play-toolkit .tk-card__scenario-overlay {
-    /* Always visible — no slide */
-    transform: translateY(0);
-    opacity: 1;
-    transition: none;
-  }
-
-  .dsgn-play .play-toolkit .tk-card__stage {
-    transition: none;
   }
 }

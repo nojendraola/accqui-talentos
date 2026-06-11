@@ -10,7 +10,9 @@
  * Right: A live "MOVE-IN RECORD" report card that builds as items are captured.
  *        Each row shows icon + label + fake timestamp + thumbnail crop.
  *        A circular SVG progress ring + "X / 6 documented" counter.
- *        When all 6 are captured: "On the record ✓" celebration with confetti.
+ *        When all 6 are captured: the status flips to "On the record ✓".
+ *        No confetti (Sprint 5) — completion should feel like relief,
+ *        not a party.
  *
  * Framing copy: SHOWCASE.eyebrow, SHOWCASE.heading (.play-h2),
  *               SHOWCASE.body, SHOWCASE.bullets, SHOWCASE.caption.
@@ -45,14 +47,6 @@ interface CapturedItem {
   capturedAt: number;
 }
 
-interface ConfettiPiece {
-  id: number;
-  x: number;
-  color: string;
-  delay: number;
-  rotate: number;
-}
-
 /* ─── Constants ─────────────────────────────────────────────── */
 
 const TOTAL = 6;
@@ -76,18 +70,6 @@ function fakeTimestamp(index: number): string {
   const m = index % 2 === 0 ? 24 : 47;
   const s = [7, 31, 52, 19, 43, 8][index] ?? 0;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
-
-const CONFETTI_COLORS = ["#C6F24E", "#2D5BFF", "#FF4D6D", "#ffffff", "#C6F24E"];
-
-function generateConfetti(): ConfettiPiece[] {
-  return Array.from({ length: 28 }, (_, i) => ({
-    id: i,
-    x: Math.random() * 100,
-    color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-    delay: Math.random() * 0.4,
-    rotate: Math.random() * 360,
-  }));
 }
 
 /* ─── Spring / ease presets ─────────────────────────────────── */
@@ -127,30 +109,6 @@ function Ripple() {
       animate={{ scale: 3.8, opacity: 0 }}
       transition={{ duration: 0.65, ease: "easeOut" }}
       aria-hidden="true"
-    />
-  );
-}
-
-/* ─── Single confetti particle ──────────────────────────────── */
-
-interface ConfettiParticleProps {
-  piece: ConfettiPiece;
-}
-
-function ConfettiParticle({ piece }: ConfettiParticleProps) {
-  return (
-    <motion.div
-      className="play-movein__confetti-particle"
-      style={{ left: `${piece.x}%`, backgroundColor: piece.color, top: "-10px" }}
-      initial={{ y: -10, opacity: 1, rotate: piece.rotate, scale: 1 }}
-      animate={{ y: 320, opacity: 0, rotate: piece.rotate + 360, scale: 0.5 }}
-      transition={{
-        duration: 1.4,
-        ease: [0.25, 0.46, 0.45, 0.94],
-        delay: piece.delay,
-      }}
-      aria-hidden="true"
-      tabIndex={-1}
     />
   );
 }
@@ -221,7 +179,6 @@ export function MoveInStudio() {
   /* All state updated only from event handlers — lint-safe */
   const [captured, setCaptured] = useState<Map<string, CapturedItem>>(new Map());
   const [ripples, setRipples] = useState<Map<string, number>>(new Map());
-  const [confetti, setConfetti] = useState<ConfettiPiece[] | null>(null);
 
   /**
    * Stable date string computed once on mount to avoid SSR/hydration mismatch.
@@ -266,19 +223,13 @@ export function MoveInStudio() {
       if (!reduced) {
         setRipples((prev) => new Map(prev).set(spot.id, Date.now()));
       }
-
-      /* Trigger confetti when this is the last item */
-      if (count + 1 === TOTAL && !reduced) {
-        setConfetti(generateConfetti());
-      }
     },
-    [captured, count, reduced],
+    [captured, reduced],
   );
 
   const handleReset = useCallback(() => {
     setCaptured(new Map());
     setRipples(new Map());
-    setConfetti(null);
   }, []);
 
   /* Ordered list of captured items for the record panel */
@@ -392,9 +343,10 @@ export function MoveInStudio() {
                   </motion.span>
                   On the record — that&apos;s how move-in day will feel
                 </div>
+                {/* No dates outside the hero tag — the waitlist hears first. */}
                 <div className="play-movein__done-body">
                   This is a preview. The real thing — timestamped records you
-                  own — launches in Leeds, 2026.
+                  own — launches in Leeds, and the waitlist hears first.
                 </div>
               </motion.div>
             )}
@@ -488,7 +440,7 @@ export function MoveInStudio() {
                   - Positions are clamped (5%–90%) so hotspots don't escape image bounds
                     on any aspect ratio. The CSS uses translate(-50%,-50%) centering, so
                     5% left keeps the rightmost edge of the 46px button within frame. */}
-              {HOTSPOTS.map((spot, spotIndex) => {
+              {HOTSPOTS.map((spot) => {
                 const done = captured.has(spot.id);
                 const rippleKey = ripples.get(spot.id);
 
@@ -548,24 +500,6 @@ export function MoveInStudio() {
               })}
             </div>
 
-            {/* Confetti overlay — only when all done.
-                tabIndex={-1} on particles prevents confetti from entering tab order. */}
-            <AnimatePresence>
-              {confetti && (
-                <motion.div
-                  className="play-movein__confetti-wrap"
-                  initial={{ opacity: 1 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.5, delay: 1.2 }}
-                  aria-hidden="true"
-                >
-                  {confetti.map((piece) => (
-                    <ConfettiParticle key={piece.id} piece={piece} />
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
           </div>
 
           {/* Live "MOVE-IN RECORD" report card */}

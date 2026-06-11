@@ -123,20 +123,21 @@
 }
 
 /* ═══════════════════════════════════════════════════════════
-   HOW — numbered steps, playful badges, hover pop
+   OWE — numbered commitments, playful badges, hover pop
+   (formerly HOW; the section keeps the #how anchor in TSX)
 ═══════════════════════════════════════════════════════════ */
 
-.dsgn-play .play-closing .cm-how {
+.dsgn-play .play-closing .cm-owe {
   background: var(--card);
 }
 
-.dsgn-play .play-closing .cm-how__header {
+.dsgn-play .play-closing .cm-owe__header {
   max-width: 680px;
   margin-bottom: clamp(var(--space-5), 7vw, var(--space-7));
 }
 
-/* HOW heading — drop play-h2 800 stomp, go to weight 600 + display tracking */
-.dsgn-play .play-closing .cm-how__heading {
+/* OWE heading — drop play-h2 800 stomp, go to weight 600 + display tracking */
+.dsgn-play .play-closing .cm-owe__heading {
   font-family: var(--font-sans);
   font-size: var(--fs-h2);
   font-weight: var(--fw-semibold);
@@ -145,7 +146,7 @@
   margin: 0;
 }
 
-.dsgn-play .play-closing .cm-how__lede {
+.dsgn-play .play-closing .cm-owe__lede {
   margin-top: var(--space-3);
   font-size: var(--fs-body-lg);
   line-height: var(--lh-prose);
@@ -153,7 +154,7 @@
   max-width: 560px;
 }
 
-.dsgn-play .play-closing .cm-how__steps {
+.dsgn-play .play-closing .cm-owe__items {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 0;
@@ -163,7 +164,7 @@
   position: relative;
 }
 
-.dsgn-play .play-closing .cm-how__step {
+.dsgn-play .play-closing .cm-owe__item {
   position: relative;
   padding: 0 var(--space-4) 0 0;
   display: flex;
@@ -172,7 +173,7 @@
 }
 
 /* Playful large-number badge */
-.dsgn-play .play-closing .cm-how__badge {
+.dsgn-play .play-closing .cm-owe__badge {
   width: 52px;
   height: 52px;
   border-radius: 50%;
@@ -193,7 +194,7 @@
 }
 
 /* Horizontal connector line — hidden on last step */
-.dsgn-play .play-closing .cm-how__connector {
+.dsgn-play .play-closing .cm-owe__connector {
   position: absolute;
   top: 26px;
   left: 52px;
@@ -207,12 +208,12 @@
   z-index: 0;
 }
 
-.dsgn-play .play-closing .cm-how__step:last-child .cm-how__connector {
+.dsgn-play .play-closing .cm-owe__item:last-child .cm-owe__connector {
   display: none;
 }
 
-/* Step title — weight 600, sans, drop 800 */
-.dsgn-play .play-closing .cm-how__step-title {
+/* Commitment title — weight 600, sans, drop 800 */
+.dsgn-play .play-closing .cm-owe__item-title {
   font-family: var(--font-sans);
   font-size: var(--fs-h3);
   font-weight: var(--fw-semibold);
@@ -222,7 +223,7 @@
   margin: 0;
 }
 
-.dsgn-play .play-closing .cm-how__step-body {
+.dsgn-play .play-closing .cm-owe__item-body {
   font-size: var(--fs-body-sm);
   line-height: var(--lh-body);
   color: var(--muted);
@@ -333,6 +334,27 @@
   line-height: var(--lh-prose);
   color: var(--ink-2);
   max-width: 600px;
+}
+
+/* True renting-history lines — REAL-FACTS SLOT: the list only exists
+   when FOUNDER.historyLines is non-empty, so these rules stay dormant
+   until real facts land. Quiet by design — meta, not a feature list. */
+.dsgn-play .play-closing .cm-founder__history {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-left: 2px solid var(--line);
+}
+
+.dsgn-play .play-closing .cm-founder__history-line {
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-sm);
+  letter-spacing: var(--track-mono);
+  line-height: var(--lh-body);
+  color: var(--muted);
 }
 
 .dsgn-play .play-closing .cm-founder__sig {
@@ -675,16 +697,16 @@
    RESPONSIVE
 ═══════════════════════════════════════════════════════════ */
 
-/* HOW: 4-col → 2-col → 1-col */
+/* OWE: 4-col → 2-col → 1-col */
 @media (max-width: 1024px) {
-  .dsgn-play .play-closing .cm-how__steps {
+  .dsgn-play .play-closing .cm-owe__items {
     grid-template-columns: repeat(2, 1fr);
     gap: var(--space-5) var(--space-4);
   }
-  .dsgn-play .play-closing .cm-how__step {
+  .dsgn-play .play-closing .cm-owe__item {
     padding-right: 0;
   }
-  .dsgn-play .play-closing .cm-how__connector {
+  .dsgn-play .play-closing .cm-owe__connector {
     display: none;
   }
 
@@ -709,8 +731,8 @@
     padding: var(--space-5) var(--space-4);
   }
 
-  /* HOW */
-  .dsgn-play .play-closing .cm-how__steps {
+  /* OWE */
+  .dsgn-play .play-closing .cm-owe__items {
     grid-template-columns: 1fr;
     gap: var(--space-5);
   }

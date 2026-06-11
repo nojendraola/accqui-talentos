@@ -37,6 +37,14 @@ scan "\bverified\b|\bguarantee[ds]?\b" \
   src/components/marketing src/components/record src/app/record \
   src/app/page.tsx
 
+# Startup vocabulary (Sprint 5 brief) — banned on renter-facing pitch
+# surfaces. Deliberately NOT scanned in privacy/terms, where "platform" is
+# legitimate legal description.
+scan "\bplatform\b|\becosystem\b|revolutionar|disrupt|AI[- ]powered|cutting[- ]edge|game[- ]chang" \
+  src/components/marketing src/components/story src/components/record \
+  src/app/page.tsx src/app/story src/app/join src/app/beta src/app/heard \
+  src/lib/email/templates.ts
+
 if [ "$FAIL" -eq 0 ]; then
   echo "✅ banned-lexicon scan clean"
 fi

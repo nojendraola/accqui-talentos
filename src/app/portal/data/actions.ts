@@ -59,10 +59,24 @@ export async function exportMyData(): Promise<
     //    rows created before sign-in, which have no user_id yet).
     const orFilter = `user_id.eq.${user.id},email.eq.${email}`;
 
-    const [profileResult, applicantsResult] = await Promise.all([
-      admin.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-      admin.from("applicants").select("*").or(orFilter),
-    ]);
+    const [profileResult, applicantsResult, waitlistResult, storiesResult] =
+      await Promise.all([
+        admin.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+        admin.from("applicants").select("*").or(orFilter),
+        // The homepage's primary audience: waitlist rows match on email.
+        admin
+          .from("waitlist")
+          .select("id, email, city, source, referrer, created_at")
+          .eq("email", email),
+        // Stories are anonymous unless an email was left — only those rows
+        // are matchable (and exportable) by definition.
+        admin
+          .from("story_submissions")
+          .select(
+            "id, created_at, ever_rented, city, story, discovered_after, issues, challenged, wished_existed, consent_research, consent_publish, wants_updates, email",
+          )
+          .eq("email", email),
+      ]);
 
     const applicantRows = applicantsResult.data ?? [];
     const applicantIds = applicantRows.map((a) => a.id);
@@ -152,6 +166,12 @@ export async function exportMyData(): Promise<
       // Feedback reports — only those that have been approved and sent.
       // Internal notes, AI scores, and admin-only fields are excluded.
       interview_feedback: feedbackResult.data ?? [],
+      // The homepage's own primary CTA must be covered by its own promise:
+      // "your data is yours" includes a bare waitlist signup.
+      waitlist: waitlistResult.data ?? [],
+      // Renting stories that carry this email (anonymous stories cannot be
+      // matched to anyone — that's the point of them).
+      renting_stories: storiesResult.data ?? [],
     };
 
     const jsonString = JSON.stringify(payload, null, 2);
@@ -226,6 +246,24 @@ export async function requestDeletion(): Promise<
       if (updateErr) throw updateErr;
     }
 
+    // Waitlist rows and story emails don't need the 30-day manual runbook —
+    // neither carries retention obligations, so the promise is kept
+    // immediately: the signup is deleted, the story is anonymised (the
+    // anonymous story itself stays — that's what consent_research covers;
+    // the EMAIL was only ever for the insights opt-in).
+    const { data: deletedWaitlist, error: wlErr } = await admin
+      .from("waitlist")
+      .delete()
+      .eq("email", email)
+      .select("id");
+    if (wlErr) throw wlErr;
+    const { data: anonymisedStories, error: stErr } = await admin
+      .from("story_submissions")
+      .update({ email: null, wants_updates: false })
+      .eq("email", email)
+      .select("id");
+    if (stErr) throw stErr;
+
     // Audit log — written even if no applicant rows exist, so the founder
     // knows the request came in.
     await writeAuditLog({
@@ -236,7 +274,9 @@ export async function requestDeletion(): Promise<
       entity_id: applicantIds[0] ?? null,
       context: {
         applicant_count: applicantIds.length,
-        note: "Soft-flag only. Founder to hard-delete within 30 days per GDPR policy.",
+        waitlist_rows_deleted: (deletedWaitlist ?? []).length,
+        story_emails_anonymised: (anonymisedStories ?? []).length,
+        note: "Applicant rows soft-flagged (founder hard-deletes within 30 days). Waitlist deleted + story emails anonymised immediately.",
       },
     });
 

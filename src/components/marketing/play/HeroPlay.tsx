@@ -10,10 +10,10 @@
  *                     Pure rAF + refs, zero setState. Paused when off-screen
  *                     (IntersectionObserver) or tab hidden (visibilitychange).
  *                     Hidden on prefers-reduced-motion and coarse-pointer devices.
- *  • Headline words — Framer whileHover lift/wobble (motion.span).
+ *  • Headline words — entrance stagger only. No hover wobble: the gravest
+ *                     sentence on the page must not be bouncy (Sprint 5).
  *  • Magnetic CTAs  — buttons drift toward the cursor via useMotionValue +
  *                     useSpring set in pointer handlers (no setState in effects).
- *  • CountUp stats  — DOM writes via refs, triggered once on inView.
  *  • Scroll cue     — bouncing chevron, CSS-animated, reduced-motion aware.
  *  • StickCanvasy nav     — frosted-glass on scroll (DOM class toggle via ref).
  */
@@ -21,7 +21,6 @@
 import { useRef, useEffect, useCallback, type PointerEvent as ReactPointerEvent } from "react";
 import { motion, useMotionValue, useSpring, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { CountUp } from "../CountUp";
 import { CursorGlow } from "../extreme/CursorGlow";
 import { WaitlistForm } from "../WaitlistForm";
 import { NAV, HERO } from "../landingContent";
@@ -36,32 +35,6 @@ const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 // Magnetic delta — reduced from 0.28 → 0.18 per directive (subtler pull).
 const MAG_DELTA = 0.18;
-
-/* ─── Stat parsing ───────────────────────────────────────────────── */
-
-interface ParsedStat {
-  prefix: string;
-  value: number;
-  decimals: number;
-  suffix: string;
-}
-
-function parseStat(raw: string): ParsedStat {
-  // "11M"  → { prefix:"", value:11, decimals:0, suffix:"M" }
-  // "£5.5bn" → { prefix:"£", value:5.5, decimals:1, suffix:"bn" }
-  // "1%"   → { prefix:"", value:1, decimals:0, suffix:"%" }
-  const prefix = raw.startsWith("£") ? "£" : "";
-  const stripped = raw.replace("£", "");
-  const match = stripped.match(/^([\d.]+)([A-Za-z%]*)$/);
-  if (!match) return { prefix, value: 0, decimals: 0, suffix: "" };
-  const num = parseFloat(match[1]);
-  return {
-    prefix,
-    value: num,
-    decimals: match[1].includes(".") ? 1 : 0,
-    suffix: match[2] ?? "",
-  };
-}
 
 /* ══════════════════════════════════════════════════════════════════
    CANVAS — drifting dots that repel from the pointer
@@ -370,7 +343,7 @@ function PlayNav() {
 }
 
 /* ══════════════════════════════════════════════════════════════════
-   HERO — canvas + animated headline + magnetic CTAs + stat chips
+   HERO — canvas + animated headline + magnetic CTAs
 ══════════════════════════════════════════════════════════════════ */
 
 function PlayHero() {
@@ -424,12 +397,11 @@ function PlayHero() {
             {HERO.headline.lead}
           </motion.span>{" "}
 
-          {/* "broken" — coral hand-drawn strikethrough */}
+          {/* "broken" — coral hand-drawn strikethrough. Entrance only; no
+              hover wobble — this sentence carries the page's weight. */}
           <motion.span
             className="play-hero__word play-hero__strike-wrap"
             {...wordAnim(0.10)}
-            whileHover={reduced ? {} : { y: -6, rotate: 1 }}
-            transition={{ type: "spring", stiffness: 450, damping: 22 }}
           >
             <span className="play-hero__strike" aria-hidden="true">
               {HERO.headline.strike}
@@ -456,12 +428,7 @@ function PlayHero() {
           <br />
 
           {/* "We're" */}
-          <motion.span
-            className="play-hero__word"
-            {...wordAnim(0.15)}
-            whileHover={reduced ? {} : { y: -4, rotate: -1 }}
-            transition={{ type: "spring", stiffness: 380, damping: 20 }}
-          >
+          <motion.span className="play-hero__word" {...wordAnim(0.15)}>
             {HERO.headline.afterLead}
           </motion.span>{" "}
 
@@ -469,8 +436,6 @@ function PlayHero() {
           <motion.span
             className="play-hero__word play-hero__accent"
             {...wordAnim(0.20)}
-            whileHover={reduced ? {} : { y: -8, scale: 1.03, rotate: 0.5 }}
-            transition={{ type: "spring", stiffness: 420, damping: 18 }}
           >
             {HERO.headline.accent}
           </motion.span>
@@ -531,37 +496,6 @@ function PlayHero() {
             {HERO.ctaTertiary.label}
           </Link>
         </motion.p>
-
-        {/* ── Stats row ──
-            3-column grid with a single hairline rule above. Stat values render
-            in JetBrains Mono with tabular figures so the digits don't jitter
-            while CountUp is counting. Stat labels render in mono uppercase.
-            Replaces the old per-stat dividers (cleaner, more editorial). */}
-        <motion.div
-          className="play-hero__stats"
-          initial={reduced ? undefined : { opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.66 }}
-          aria-label="Key statistics"
-        >
-          {HERO.stats.map((stat) => {
-            const p = parseStat(stat.value);
-            return (
-              <div key={stat.label} className="play-hero__stat">
-                <span className="play-hero__stat-val" aria-label={`${stat.value} — ${stat.label}`}>
-                  <CountUp
-                    prefix={p.prefix}
-                    value={p.value}
-                    decimals={p.decimals}
-                    suffix={p.suffix}
-                    duration={2}
-                  />
-                </span>
-                <span className="play-hero__stat-lbl">{stat.label}</span>
-              </div>
-            );
-          })}
-        </motion.div>
 
         {/* ── Scroll cue — decorative, not interactive ── */}
         <div className="play-hero__scroll-cue" aria-hidden="true">

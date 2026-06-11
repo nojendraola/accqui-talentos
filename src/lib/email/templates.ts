@@ -754,6 +754,8 @@ const waitlistWelcome: EmailTemplate = {
       "",
       "What you've joined: we're building tools for tenants, and Leeds opens first, in 2026. We'll write to you the moment Accqui opens in your city.",
       "",
+      "Leeds first isn't Leeds only — telling us your city is how city two gets chosen.",
+      "",
       "Between now and then, we write when something real happens — not weekly.",
       "",
       "While you wait, make your story count — tell us what renting has been like for you:",
@@ -761,7 +763,7 @@ const waitlistWelcome: EmailTemplate = {
       "",
       "Want off the list? Reply to this email and we'll remove you.",
       "",
-      "— Team Accqui",
+      "— Ola, founder",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
@@ -779,6 +781,9 @@ const waitlistWelcome: EmailTemplate = {
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
         What you&rsquo;ve joined: we&rsquo;re building tools for tenants, and Leeds opens first, in 2026. We&rsquo;ll write to you the moment Accqui opens in your city.
       </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Leeds first isn&rsquo;t Leeds only &mdash; telling us your city is how city two gets chosen.
+      </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
         Between now and then, we write when something real happens &mdash; not weekly.
       </p>
@@ -794,7 +799,7 @@ const waitlistWelcome: EmailTemplate = {
         Want off the list? Reply to this email and we&rsquo;ll remove you.
       </p>
       <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
-        &mdash; Team Accqui
+        &mdash; Ola, founder
       </p>
     </div>
   </div>`;

@@ -29,8 +29,8 @@ import {
   useSpring,
   useReducedMotion,
 } from "motion/react";
+import Link from "next/link";
 import { VOICES } from "../landingContent";
-import { IMG } from "../landingImages";
 
 /* ── Motion constants ──────────────────────────────────────────────
    Inlined from the design directive §4.2. Will be replaced with an
@@ -129,10 +129,9 @@ const CARD_STYLE: CSSProperties = {
 interface VoiceCardProps {
   item: (typeof VOICES.items)[number];
   index: number;
-  avatarSrc: string;
 }
 
-function VoiceCard({ item, index, avatarSrc }: VoiceCardProps) {
+function VoiceCard({ item, index }: VoiceCardProps) {
   const reduced = useReducedMotion();
 
   /* Detect coarse pointer (touch) once — safe outside effects */
@@ -227,16 +226,10 @@ function VoiceCard({ item, index, avatarSrc }: VoiceCardProps) {
          * <blockquote>, in the <figcaption>, not inside it.
          */}
         <figure className="vw-card__figure">
-          {/* ── Source marker row ────────────────────────── */}
+          {/* ── Source marker row ────────────────────────────
+              Avatar discs removed (Sprint 5): they invented personhood the
+              provenance note then had to disclaim. The marker stands alone. */}
           <div className="vw-card__top">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={avatarSrc}
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-              className="vw-card__avatar"
-            />
             <span className="vw-card__marker" style={MARKER_STYLE}>
               {item.marker}
             </span>
@@ -344,12 +337,7 @@ export function VoicesWall() {
       {/* ── Wall — row 1 ───────────────────────────────────── */}
       <ul className="vw-wall" role="list" aria-label="Renter testimonies, first row">
         {row1.map((item, i) => (
-          <VoiceCard
-            key={item.marker}
-            item={item}
-            index={i}
-            avatarSrc={IMG.avatars[i]}
-          />
+          <VoiceCard key={item.marker} item={item} index={i} />
         ))}
       </ul>
 
@@ -359,12 +347,7 @@ export function VoicesWall() {
       {/* ── Wall — row 2 ───────────────────────────────────── */}
       <ul className="vw-wall" role="list" aria-label="Renter testimonies, second row">
         {row2.map((item, i) => (
-          <VoiceCard
-            key={item.marker}
-            item={item}
-            index={i + 3}
-            avatarSrc={IMG.avatars[i + 3]}
-          />
+          <VoiceCard key={item.marker} item={item} index={i + 3} />
         ))}
       </ul>
 
@@ -380,6 +363,31 @@ export function VoicesWall() {
         }}
       >
         {VOICES.note}
+      </p>
+
+      {/* The wall's closing question — the research instrument as an
+          invitation, in the same quiet register as the provenance note. */}
+      <p
+        style={{
+          maxWidth: 560,
+          margin: "16px auto 0",
+          textAlign: "center",
+          fontSize: 13,
+          lineHeight: 1.6,
+          color: "var(--muted)",
+        }}
+      >
+        {VOICES.question.lead}{" "}
+        <Link
+          href={VOICES.question.href}
+          style={{
+            color: "var(--ink-2)",
+            textDecorationLine: "underline",
+            textUnderlineOffset: 3,
+          }}
+        >
+          {VOICES.question.label}
+        </Link>
       </p>
     </section>
   );

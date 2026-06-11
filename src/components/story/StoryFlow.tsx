@@ -40,6 +40,7 @@ type StepId =
   | "rented"
   | "city"
   | "story"
+  | "discovered"
   | "issues"
   | "challenged"
   | "wished"
@@ -49,6 +50,7 @@ const STEPS: StepId[] = [
   "rented",
   "city",
   "story",
+  "discovered",
   "issues",
   "challenged",
   "wished",
@@ -59,6 +61,9 @@ const HEADINGS: Record<StepId, string> = {
   rented: "Have you rented in the UK?",
   city: "Roughly where?",
   story: "Tell us what happened.",
+  // The founding-belief research question — optional, mirrors the testimony
+  // wall's closing invitation on the homepage.
+  discovered: "What did you only find out after you'd moved in?",
   issues: "Which of these did you experience?",
   challenged: "Did you challenge it? What happened?",
   wished: "What should exist that doesn't?",
@@ -85,6 +90,7 @@ export function StoryFlow() {
   const [everRented, setEverRented] = useState("");
   const [city, setCity] = useState("");
   const [story, setStory] = useState("");
+  const [discoveredAfter, setDiscoveredAfter] = useState("");
   const [issues, setIssues] = useState<string[]>([]);
   const [challenged, setChallenged] = useState("");
   const [wished, setWished] = useState("");
@@ -164,6 +170,7 @@ export function StoryFlow() {
         ever_rented: everRented || null,
         city: city.trim() || null,
         story: story.trim(),
+        discovered_after: discoveredAfter.trim() || null,
         issues,
         challenged: challenged.trim() || null,
         wished_existed: wished.trim() || null,
@@ -187,11 +194,15 @@ export function StoryFlow() {
     }
   }, [
     submitting, consentResearch, email, wantsUpdates, everRented, city,
-    story, issues, challenged, wished, consentPublish, website,
+    story, discoveredAfter, issues, challenged, wished, consentPublish, website,
   ]);
 
   const showSkip =
-    step === "city" || step === "issues" || step === "challenged" || step === "wished";
+    step === "city" ||
+    step === "discovered" ||
+    step === "issues" ||
+    step === "challenged" ||
+    step === "wished";
 
   return (
     <div className="dsgn-play">
@@ -315,6 +326,15 @@ export function StoryFlow() {
                       value={story}
                       max={STORY_MAX}
                       onChange={(v) => { setStory(v); setError(null); }}
+                    />
+                  )}
+
+                  {step === "discovered" && (
+                    <StoryTextarea
+                      label="What you found out"
+                      value={discoveredAfter}
+                      max={FOLLOWUP_MAX}
+                      onChange={setDiscoveredAfter}
                     />
                   )}
 
@@ -461,6 +481,12 @@ export function StoryFlow() {
                   <p className="play-flow__helper">
                     <InfoIcon />
                     <span>As much or as little as you like. This is the bit that matters.</span>
+                  </p>
+                ) : null}
+                {step === "discovered" ? (
+                  <p className="play-flow__helper">
+                    <InfoIcon />
+                    <span>The thing the viewing didn&apos;t show you.</span>
                   </p>
                 ) : null}
                 {step === "issues" ? (

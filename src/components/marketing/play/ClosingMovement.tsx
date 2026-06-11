@@ -2,7 +2,7 @@
 
 /**
  * ClosingMovement — Accqui's homepage closing arc.
- * Manifesto · How · Founder · CTA · Footer
+ * Manifesto · Owe · Founder · CTA · Footer
  * Warm, activist, rallying — calm in tone, urgent in intent.
  * Lint-safe: motion values only in pointer handlers; whileInView for reveals;
  * no setState in effects; reduced-motion + touch respected throughout.
@@ -17,7 +17,7 @@ import {
 } from "motion/react";
 import Link from "next/link";
 import { WaitlistForm } from "../WaitlistForm";
-import { MANIFESTO, HOW, FOUNDER, CTA, FOOTER } from "../landingContent";
+import { MANIFESTO, OWE, FOUNDER, CTA, FOOTER } from "../landingContent";
 import { IMG } from "../landingImages";
 import { legalLine } from "@/lib/legal";
 
@@ -33,9 +33,9 @@ const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 // SPRINGS.snap — success/spring overshoot reserved for confirm-only
 const SPRING_FAST = { stiffness: 360, damping: 28, mass: 0.7 };
 
-/* Colour cycling for HOW step badges — Play tokens via var() resolve
-   inside .dsgn-play scope (which this component always renders in). */
-const STEP_ACCENTS = [
+/* Colour cycling for OWE commitment badges — Play tokens via var()
+   resolve inside .dsgn-play scope (which this component renders in). */
+const COMMITMENT_ACCENTS = [
   { bg: "var(--blue)",  text: "var(--paper)" },
   { bg: "var(--coral)", text: "var(--paper)" },
   { bg: "var(--lime)",  text: "var(--ink)"   },
@@ -165,16 +165,18 @@ function ManifestoSection() {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   HOW SECTION — 4 numbered steps, lively badges, hover pop
+   OWE SECTION — 4 numbered commitments, lively badges, hover pop
+   (replaces the old "How it works"; keeps id="how" — nav + footer
+   links target that anchor)
 ═══════════════════════════════════════════════════════════════ */
 
-interface HowStepProps {
-  step: (typeof HOW.steps)[number];
+interface OweItemProps {
+  item: (typeof OWE.items)[number];
   index: number;
 }
 
-function HowStep({ step, index }: HowStepProps) {
-  const accent = STEP_ACCENTS[index];
+function OweItem({ item, index }: OweItemProps) {
+  const accent = COMMITMENT_ACCENTS[index];
   const reduced = useReducedMotion();
 
   const scale = useMotionValue(1);
@@ -190,7 +192,7 @@ function HowStep({ step, index }: HowStepProps) {
 
   return (
     <motion.li
-      className="cm-how__step"
+      className="cm-owe__item"
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.2 }}
@@ -198,31 +200,31 @@ function HowStep({ step, index }: HowStepProps) {
     >
       {/* Number badge with spring pop on hover */}
       <motion.div
-        className="cm-how__badge"
+        className="cm-owe__badge"
         style={{ scale: sScale, background: accent.bg, color: accent.text }}
         onPointerEnter={handleEnter}
         onPointerLeave={handleLeave}
         aria-hidden="true"
       >
-        {step.n}
+        {item.n}
       </motion.div>
 
       {/* Connector (hidden on last item via CSS) */}
-      <div className="cm-how__connector" aria-hidden="true" />
+      <div className="cm-owe__connector" aria-hidden="true" />
 
-      <h3 className="cm-how__step-title">
-        {step.title[0]}&nbsp;{step.title[1]}
+      <h3 className="cm-owe__item-title">
+        {item.title[0]}&nbsp;{item.title[1]}
       </h3>
-      <p className="cm-how__step-body">{step.body}</p>
+      <p className="cm-owe__item-body">{item.body}</p>
     </motion.li>
   );
 }
 
-function HowSection() {
+function OweSection() {
   return (
-    <section className="cm-how" id="how" aria-label={HOW.heading}>
-      <div className="play-section cm-how__inner">
-        <div className="cm-how__header">
+    <section className="cm-owe" id="how" aria-label={OWE.heading}>
+      <div className="play-section cm-owe__inner">
+        <div className="cm-owe__header">
           <motion.span
             className="play-eyebrow"
             initial={{ opacity: 0 }}
@@ -230,33 +232,33 @@ function HowSection() {
             viewport={{ once: true, amount: 0.4 }}
             transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
           >
-            {HOW.eyebrow}
+            {OWE.eyebrow}
           </motion.span>
 
           <motion.h2
-            className="play-h2 cm-how__heading"
+            className="play-h2 cm-owe__heading"
             initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
             transition={{ duration: 0.56, ease: EASE_OUT_EXPO, delay: 0.06 }}
           >
-            {HOW.heading}
+            {OWE.heading}
           </motion.h2>
 
           <motion.p
-            className="cm-how__lede"
+            className="cm-owe__lede"
             initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
             transition={{ duration: 0.56, ease: EASE_OUT_EXPO, delay: 0.12 }}
           >
-            {HOW.lede}
+            {OWE.lede}
           </motion.p>
         </div>
 
-        <ol className="cm-how__steps" role="list">
-          {HOW.steps.map((step, i) => (
-            <HowStep key={step.n} step={step} index={i} />
+        <ol className="cm-owe__items" role="list">
+          {OWE.items.map((item, i) => (
+            <OweItem key={item.n} item={item} index={i} />
           ))}
         </ol>
       </div>
@@ -269,6 +271,13 @@ function HowSection() {
 ═══════════════════════════════════════════════════════════════ */
 
 function FounderSection() {
+  /* REAL-FACTS SLOTS (landingContent doctrine): surname, photoSrc and
+     historyLines render only when the founder supplies them — the page
+     never shows placeholder facts. Pure derivation, safe in render. */
+  const fullName = FOUNDER.surname
+    ? `${FOUNDER.name} ${FOUNDER.surname}`
+    : FOUNDER.name;
+
   return (
     <section className="cm-founder play-section" aria-label={FOUNDER.eyebrow}>
       <motion.span
@@ -291,20 +300,31 @@ function FounderSection() {
           transition={{ duration: 0.56, ease: EASE_OUT_EXPO, delay: 0.06 }}
         >
           <div className="cm-founder__frame">
-            {/* landingImages.ts: use plain <img> for picsum mocks — next/image
-                would require remote domain config. Swap at launch. */}
-            {/* Placeholder monogram, not a photograph — the alt must not
-                claim otherwise. Swap image + alt together at launch. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={IMG.founder}
-              alt=""
-              role="presentation"
-              className="cm-founder__portrait"
-              loading="lazy"
-              width={900}
-              height={900}
-            />
+            {FOUNDER.photoSrc ? (
+              /* Real photograph, founder-supplied — alt names the person. */
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={FOUNDER.photoSrc}
+                alt={fullName}
+                className="cm-founder__portrait"
+                loading="lazy"
+                width={900}
+                height={900}
+              />
+            ) : (
+              /* Placeholder monogram, not a photograph — the alt must not
+                 claim otherwise. The real photo lands via FOUNDER.photoSrc. */
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={IMG.founder}
+                alt=""
+                role="presentation"
+                className="cm-founder__portrait"
+                loading="lazy"
+                width={900}
+                height={900}
+              />
+            )}
           </div>
           {/* Playful initial badge */}
           <div className="cm-founder__initial-badge" aria-hidden="true">
@@ -322,12 +342,28 @@ function FounderSection() {
           viewport={{ once: true, amount: 0.15 }}
           transition={{ duration: 0.56, ease: EASE_OUT_EXPO, delay: 0.12 }}
         >
+          {/* Pull-quote — the founder's own sentence (FOUNDER.quote),
+              no longer recycled testimony. */}
           <blockquote className="cm-founder__quote">
             {FOUNDER.quote}
           </blockquote>
           <p className="cm-founder__body">{FOUNDER.body}</p>
+
+          {/* True renting-history lines — quiet list, founder-supplied.
+              Empty array ⇒ nothing renders. Never placeholder lines. */}
+          {FOUNDER.historyLines.length > 0 && (
+            <ul className="cm-founder__history" role="list">
+              {FOUNDER.historyLines.map((line) => (
+                <li key={line} className="cm-founder__history-line">
+                  {line}
+                </li>
+              ))}
+            </ul>
+          )}
+
           <div className="cm-founder__sig">
-            <span className="cm-founder__name">{FOUNDER.name}</span>
+            {/* Surname renders only when supplied (real-facts slot). */}
+            <span className="cm-founder__name">{fullName}</span>
             <span className="cm-founder__role">{FOUNDER.role}</span>
           </div>
         </motion.div>
@@ -394,17 +430,36 @@ function CtaSection() {
           <WaitlistForm />
         </motion.div>
 
-        {/* Quiet build-the-team line under the form */}
+        {/* Quiet city line under the form — the non-Leeds dead end,
+            turned into participation. */}
+        <motion.p
+          className="cm-cta__city"
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.5, ease: EASE_OUT, delay: 0.24 }}
+          /* cm-cta is a dark section; a bare <p> would inherit page ink.
+             Matches cm-cta__body (paper at 0.7); alpha lives in the colour
+             because whileInView animates the element's opacity to 1. */
+          style={{
+            marginTop: 14,
+            fontSize: 15,
+            maxWidth: 480,
+            color: "color-mix(in srgb, var(--paper) 70%, transparent)",
+          }}
+        >
+          {CTA.cityLine}
+        </motion.p>
+
+        {/* Quiet build-the-team line under the city line */}
         <motion.p
           className="cm-cta__build"
           initial={{ opacity: 0 }}
           whileInView={{ opacity: 1 }}
           viewport={{ once: true, amount: 0.3 }}
           transition={{ duration: 0.5, ease: EASE_OUT, delay: 0.28 }}
-          /* cm-cta is a dark section; a bare <p> would inherit page ink.
-             Matches cm-cta__body (paper at 0.7); alpha lives in the colour
-             because whileInView animates the element's opacity to 1. */
-          style={{ marginTop: 18, fontSize: 15, color: "color-mix(in srgb, var(--paper) 70%, transparent)" }}
+          /* Same dark-section colour rule as cm-cta__city above. */
+          style={{ marginTop: 0, fontSize: 15, color: "color-mix(in srgb, var(--paper) 70%, transparent)" }}
         >
           {CTA.build.lead}{" "}
           <Link
@@ -493,7 +548,7 @@ export function ClosingMovement() {
   return (
     <div className="play-closing">
       <ManifestoSection />
-      <HowSection />
+      <OweSection />
       <FounderSection />
       <CtaSection />
       <FooterSection />

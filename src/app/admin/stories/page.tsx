@@ -9,12 +9,16 @@
 // layout gates the tree and we re-check authorizeAdmin() since the read
 // bypasses RLS.
 //
-// Deliberately READ-ONLY: no edit, no delete. Stories are testimony —
-// corrections or removals are a deliberate service-role act, never a button.
+// Story CONTENT is deliberately read-only: no edit, no delete. Stories are
+// testimony — corrections or removals are a deliberate service-role act,
+// never a button. The only writes here are the two loop-memory timestamps
+// (read_at / replied_at, set once each via actions.ts) — the queue's own
+// receipt that the "a person reads every story" promise is being kept.
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { authorizeAdmin } from "@/lib/admin/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { markStoryRead, markStoryReplied } from "./actions";
 
 export const metadata: Metadata = { title: "Stories" };
 
@@ -67,6 +71,7 @@ interface StoryRow {
   ever_rented: string | null;
   city: string | null;
   story: string;
+  discovered_after: string | null;
   issues: string[] | null;
   challenged: string | null;
   wished_existed: string | null;
@@ -74,12 +79,22 @@ interface StoryRow {
   email: string | null;
   wants_updates: boolean;
   honeypot_tripped: boolean;
+  read_at: string | null;
+  replied_at: string | null;
 }
 
 function StoryCard({ row }: { row: StoryRow }) {
   const long = row.story.length > PREVIEW_CHARS;
+  // Unread rows carry a quiet gold edge — the queue shows its own debt.
+  const unread = !row.read_at;
   return (
-    <li className="px-5 py-4 md:px-6 md:py-5">
+    <li
+      className={`px-5 py-4 md:px-6 md:py-5 ${
+        unread
+          ? "border-l-2 border-l-[var(--brand-gold)] bg-[var(--brand-gold)]/[0.04]"
+          : ""
+      }`}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <time
           dateTime={row.created_at}
@@ -118,9 +133,20 @@ function StoryCard({ row }: { row: StoryRow }) {
         </p>
       )}
 
-      {/* Optional follow-ups, only when answered. */}
-      {(row.challenged || row.wished_existed) && (
+      {/* Optional follow-ups, only when answered. discovered_after leads —
+          it's the founding-belief question; the reader must never miss it. */}
+      {(row.discovered_after || row.challenged || row.wished_existed) && (
         <dl className="mt-3 space-y-2 border-l-2 border-[var(--border)] pl-3 text-sm">
+          {row.discovered_after && (
+            <div>
+              <dt className="text-xs font-medium uppercase tracking-wide text-[var(--brand-gray-admin)]">
+                What they only found out after moving in
+              </dt>
+              <dd className="mt-0.5 whitespace-pre-wrap leading-relaxed text-[var(--brand-ink-admin)]">
+                {row.discovered_after}
+              </dd>
+            </div>
+          )}
           {row.challenged && (
             <div>
               <dt className="text-xs font-medium uppercase tracking-wide text-[var(--brand-gray-admin)]">
@@ -159,6 +185,49 @@ function StoryCard({ row }: { row: StoryRow }) {
           </a>
         )}
       </div>
+
+      {/* Loop memory — when this story was read, and (only when the writer
+          left an email) when they heard back. Each date is set once by the
+          server action and never editable after. */}
+      <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-[var(--brand-gray-admin)]">
+        {row.read_at ? (
+          <span>
+            Read{" "}
+            <time dateTime={row.read_at}>
+              {dateFmt.format(new Date(row.read_at))}
+            </time>
+          </span>
+        ) : (
+          <form action={markStoryRead}>
+            <input type="hidden" name="storyId" value={row.id} />
+            <button
+              type="submit"
+              className="rounded-full border border-[var(--border)] bg-white px-3 py-1 font-medium text-[var(--brand-navy)] hover:border-[var(--brand-navy)]/40"
+            >
+              Mark read
+            </button>
+          </form>
+        )}
+        {row.email &&
+          (row.replied_at ? (
+            <span>
+              Replied{" "}
+              <time dateTime={row.replied_at}>
+                {dateFmt.format(new Date(row.replied_at))}
+              </time>
+            </span>
+          ) : (
+            <form action={markStoryReplied}>
+              <input type="hidden" name="storyId" value={row.id} />
+              <button
+                type="submit"
+                className="rounded-full border border-[var(--border)] bg-white px-3 py-1 font-medium text-[var(--brand-navy)] hover:border-[var(--brand-navy)]/40"
+              >
+                Mark replied
+              </button>
+            </form>
+          ))}
+      </div>
     </li>
   );
 }
@@ -175,7 +244,7 @@ export default async function StoriesPage() {
   const { data, error } = await admin
     .from("story_submissions")
     .select(
-      "id, created_at, ever_rented, city, story, issues, challenged, wished_existed, consent_publish, email, wants_updates, honeypot_tripped",
+      "id, created_at, ever_rented, city, story, discovered_after, issues, challenged, wished_existed, consent_publish, email, wants_updates, honeypot_tripped, read_at, replied_at",
     )
     .order("created_at", { ascending: false });
 
@@ -208,6 +277,9 @@ export default async function StoriesPage() {
   const real = rows.filter((r) => !r.honeypot_tripped);
   const spam = rows.filter((r) => r.honeypot_tripped);
   const publishable = real.filter((r) => r.consent_publish).length;
+  // Loop memory: how much of the queue has actually been read.
+  const readCount = real.filter((r) => r.read_at).length;
+  const awaiting = real.length - readCount;
 
   return (
     <div className="space-y-8">
@@ -221,7 +293,7 @@ export default async function StoriesPage() {
         <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
           {real.length === 0
             ? "No stories yet. When someone shares one at /story, it appears here."
-            : `${real.length} ${real.length === 1 ? "story" : "stories"} — ${publishable} cleared for anonymised publication. We promise a person reads every one; this page is that person's queue.`}
+            : `${real.length} ${real.length === 1 ? "story" : "stories"} — ${readCount} read, ${awaiting} awaiting · ${publishable} cleared for anonymised publication. We promise a person reads every one; this page is that person's queue.`}
         </p>
       </header>
 
