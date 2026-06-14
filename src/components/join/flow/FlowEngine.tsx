@@ -82,6 +82,9 @@ function FlowEngine() {
     ...answers,
     full_name: basics.full_name,
     email: basics.email,
+    // Phone lives in basics (applicants.phone) but the phone screen now has a
+    // validate() gate, so it must be readable in the merged map like name.
+    phone: basics.phone,
     role_interests: writeArray(basics.role_interests),
     availability: basics.availability,
     university: basics.university,
@@ -207,6 +210,9 @@ function FlowEngine() {
           const mergedLoaded: AnswerMap = {
             ...(draft.answers ?? {}),
             full_name: loadedBasics.full_name, email: loadedBasics.email,
+            // Required phone: resumeIndex must see the saved value so a
+            // returning applicant isn't stopped on an already-filled screen.
+            phone: loadedBasics.phone,
             role_interests: writeArray(loadedBasics.role_interests),
             availability: loadedBasics.availability, university: loadedBasics.university,
             country: loadedBasics.country, state: loadedBasics.state, city: loadedBasics.city,

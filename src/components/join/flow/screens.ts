@@ -142,15 +142,28 @@ export const SCREENS: ScreenConfig[] = [
   },
   {
     // Basics column (applicants.phone via saveDraft), like name — no
-    // questionKey, no validator: genuinely optional.
+    // questionKey (it's an applicants column, not a candidate_answer).
+    // Required: validate() reads `phone` from the merged map (FlowEngine
+    // folds basics.phone in), so Continue is blocked until it looks like a
+    // real number.
     id: "phone",
     kind: "phone",
     chapter: "The basics",
     legacyStep: 1,
-    heading: "Best number to reach you (optional)",
+    heading: "Best number to reach you",
     helper: "Only used if we invite you to interview — never marketing.",
     placeholder: "+44 7700 900123",
-    optional: true,
+    validate: (a) => {
+      const raw = (a.phone ?? "").trim();
+      if (!raw) return "We need a phone number to reach you if we invite you to interview.";
+      // Strip spaces/()-./ then require an optional leading + and 7–15 digits
+      // (E.164) — lenient enough for any UK or international number, strict
+      // enough to reject junk.
+      const digits = raw.replace(/[\s().\-/]/g, "");
+      return /^\+?\d{7,15}$/.test(digits)
+        ? null
+        : "That doesn't look like a phone number — include the full number, e.g. +44 7700 900123.";
+    },
   },
   {
     id: "roles",
