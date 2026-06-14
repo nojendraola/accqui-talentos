@@ -547,7 +547,7 @@ function EmailOtpInput(props: ScreenRendererProps) {
 }
 
 // ── File upload ────────────────────────────────────────────────────────────
-function FileInput({ screen, applicantId }: ScreenRendererProps) {
+function FileInput({ screen, applicantId, setAnswer }: ScreenRendererProps) {
   if (!applicantId) {
     return (
       <p className="play-flow__helper">
@@ -555,13 +555,19 @@ function FileInput({ screen, applicantId }: ScreenRendererProps) {
       </p>
     );
   }
+  const kind = screen.uploadKind ?? "cv";
   // No helper prop — the engine-level ⓘ info box below the card owns
   // the helper copy; duplicating it inside the card reads as clutter.
   return (
     <UploadField
       applicantId={applicantId}
-      kind={screen.uploadKind ?? "cv"}
-      label={screen.uploadKind === "portfolio" ? "Portfolio" : "Your CV"}
+      kind={kind}
+      label={kind === "portfolio" ? "Portfolio" : "Your CV"}
+      // Record presence in the answer map so a required file screen's
+      // validate() (e.g. nonEmpty("cv_present", …)) can see the upload.
+      onPresenceChange={(present) =>
+        setAnswer(`${kind}_present`, present ? "yes" : "", screen.legacyStep)
+      }
     />
   );
 }

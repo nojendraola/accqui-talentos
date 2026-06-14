@@ -93,6 +93,11 @@ const YESNO: ScreenOption[] = [
   { id: "no", label: "No" },
 ];
 
+// "None — I was lucky" lets a renter with no problems answer honestly while
+// the question stays mandatory; it also gates the "describe what happened"
+// follow-up so a lucky renter is never forced to describe a non-issue.
+const NO_ISSUES = "None — I was lucky";
+
 const ISSUE_OPTIONS: ScreenOption[] = [
   "Deposit disputes",
   "Maintenance issues",
@@ -101,6 +106,8 @@ const ISSUE_OPTIONS: ScreenOption[] = [
   "Guarantor problems",
   "Utility setup problems",
   "Poor communication",
+  "Other",
+  NO_ISSUES,
 ].map((s) => ({ id: s, label: s }));
 
 const CAPTURE_TOOL_OPTIONS: ScreenOption[] = [
@@ -189,7 +196,7 @@ export const SCREENS: ScreenConfig[] = [
     helper:
       "Full-time, part-time, hours per week, a start date — whatever fits.",
     placeholder: "e.g. 15 hrs/week from September, full-time from January",
-    optional: true,
+    validate: nonEmpty("availability", "Tell us when you could start and how much time."),
   },
   {
     id: "location",
@@ -198,7 +205,10 @@ export const SCREENS: ScreenConfig[] = [
     legacyStep: 1,
     heading: "Where are you based?",
     helper: "Country first — we'll narrow it down from there.",
-    optional: true,
+    validate: (a) =>
+      (a.country ?? "").trim().length > 0
+        ? null
+        : "Tell us where you're based — country at least.",
   },
   {
     id: "university",
@@ -209,7 +219,7 @@ export const SCREENS: ScreenConfig[] = [
     heading: "Where did you study?",
     helper: "Or the last place you studied. Type any name.",
     placeholder: "e.g. University of Leeds, IIT Bombay, NYU…",
-    optional: true,
+    validate: nonEmpty("university", "Where did you study? Any name works."),
   },
   {
     id: "links",
@@ -231,7 +241,7 @@ export const SCREENS: ScreenConfig[] = [
     interstitial: {
       emoji: "✨",
       eyebrow: "Nicely done",
-      body: "That's the admin out of the way. Now the part we actually care about — how you think.",
+      body: "That's the admin out of the way. Now the part we actually care about — how you think. We're building something for real people, and we're interested in how you think, learn, and solve problems.",
     },
   },
 
@@ -272,7 +282,7 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "about_hard_problem",
     heading: "Describe a hard problem you solved, and how you cracked it.",
     voice: true,
-    optional: true,
+    validate: nonEmpty("about_hard_problem", "Tell us about one hard problem and how you cracked it."),
   },
   {
     id: "about_motivation",
@@ -296,8 +306,8 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "about_startup",
     heading: "Have you worked at, or started, a startup before?",
     options: YESNO,
-    optional: true,
     autoAdvance: true,
+    validate: nonEmpty("about_startup", "Let us know — yes or no."),
   },
   {
     id: "about_startup_detail",
@@ -307,8 +317,8 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "about_startup_detail",
     heading: "Tell us about it.",
     voice: true,
-    optional: true,
     showIf: (a) => a.about_startup === "yes",
+    validate: nonEmpty("about_startup_detail", "Tell us a little about it."),
   },
 
   // ════════ CHAPTER C — What you've built (step 3) ════════
@@ -346,7 +356,7 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "built_involvement",
     heading: "Clubs, societies, side projects, communities you've been part of?",
     voice: true,
-    optional: true,
+    validate: nonEmpty("built_involvement", "Anything counts — even one."),
   },
   {
     id: "cv",
@@ -355,8 +365,8 @@ export const SCREENS: ScreenConfig[] = [
     legacyStep: 3,
     uploadKind: "cv",
     heading: "Got a CV?",
-    helper: "Optional. PDF preferred · up to 25 MB.",
-    optional: true,
+    helper: "PDF preferred · up to 25 MB.",
+    validate: nonEmpty("cv_present", "Attach your CV to continue — PDF preferred."),
   },
   {
     id: "portfolio",
@@ -416,10 +426,10 @@ export const SCREENS: ScreenConfig[] = [
     legacyStep: 4,
     questionKey: "issues_experienced",
     heading: "Have you experienced any of these?",
-    helper: "Pick any that ring true — or none, if you were lucky.",
+    helper: "Pick any that ring true — “Other” if yours isn't listed, or “None” if you were lucky.",
     options: ISSUE_OPTIONS,
-    optional: true,
     showIf: (a) => a.ever_rented === "yes",
+    validate: nonEmptyArray("issues_experienced", "Pick at least one — or “None — I was lucky”."),
   },
   {
     id: "issue_story",
@@ -429,8 +439,12 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "issue_story",
     heading: "Please describe what happened.",
     voice: true,
-    optional: true,
-    showIf: (a) => a.ever_rented === "yes",
+    // Only when they picked a real issue (not "None — I was lucky") — a lucky
+    // renter is never asked to describe a problem they didn't have.
+    showIf: (a) =>
+      a.ever_rented === "yes" &&
+      readArray(a.issues_experienced).some((v) => v !== NO_ISSUES),
+    validate: nonEmpty("issue_story", "Tell us what happened."),
   },
   {
     id: "wished_existed",
@@ -454,7 +468,7 @@ export const SCREENS: ScreenConfig[] = [
     chapter: "Your renting story",
     legacyStep: 4,
     questionKey: "ai_assistant_wish",
-    heading: "If you had an AI assistant helping you rent, what would you want it to do?",
+    heading: "If you had a company helping you rent, what would you want it to do?",
     voice: true,
     showIf: (a) => a.ever_rented === "yes",
     validate: nonEmpty(
@@ -498,8 +512,8 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "issues_after_moving",
     heading: "Did you discover issues after moving in?",
     voice: true,
-    optional: true,
     showIf: (a) => a.ever_rented === "yes" && a.property_matched_listing === "no",
+    validate: nonEmpty("issues_after_moving", "What did you find?"),
   },
   {
     id: "took_photos_videos",
@@ -521,9 +535,9 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "capture_tool",
     heading: "What did you use?",
     options: CAPTURE_TOOL_OPTIONS,
-    optional: true,
     autoAdvance: true,
     showIf: (a) => a.ever_rented === "yes" && a.took_photos_videos === "yes",
+    validate: nonEmpty("capture_tool", "Which one?"),
   },
   {
     id: "storage_location",
@@ -533,8 +547,8 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "storage_location",
     heading: "Where were they stored?",
     placeholder: "e.g. my phone, Google Photos, a WhatsApp chat",
-    optional: true,
     showIf: (a) => a.ever_rented === "yes" && a.took_photos_videos === "yes",
+    validate: nonEmpty("storage_location", "Where did they live — phone, cloud, a chat?"),
   },
   {
     id: "needed_later",
@@ -544,9 +558,9 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "needed_later",
     heading: "Did you need them later?",
     options: YESNO,
-    optional: true,
     autoAdvance: true,
     showIf: (a) => a.ever_rented === "yes" && a.took_photos_videos === "yes",
+    validate: nonEmpty("needed_later", "Yes or no?"),
   },
   {
     id: "easy_to_find",
@@ -556,9 +570,9 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "easy_to_find",
     heading: "Could you find them easily?",
     options: YESNO,
-    optional: true,
     autoAdvance: true,
     showIf: (a) => a.ever_rented === "yes" && a.took_photos_videos === "yes",
+    validate: nonEmpty("easy_to_find", "Yes or no?"),
   },
   {
     id: "unfair_deduction",
@@ -580,8 +594,8 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "deduction_reason",
     heading: "What was the reason given?",
     voice: true,
-    optional: true,
     showIf: (a) => a.ever_rented === "yes" && a.unfair_deduction === "yes",
+    validate: nonEmpty("deduction_reason", "What reason were you given?"),
   },
   {
     id: "had_evidence",
@@ -591,9 +605,9 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "had_evidence",
     heading: "Did you have evidence?",
     options: YESNO,
-    optional: true,
     autoAdvance: true,
     showIf: (a) => a.ever_rented === "yes" && a.unfair_deduction === "yes",
+    validate: nonEmpty("had_evidence", "Yes or no?"),
   },
   {
     id: "challenge_successful",
@@ -603,9 +617,9 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "challenge_successful",
     heading: "Were you successful in challenging it?",
     options: YESNO,
-    optional: true,
     autoAdvance: true,
     showIf: (a) => a.ever_rented === "yes" && a.unfair_deduction === "yes",
+    validate: nonEmpty("challenge_successful", "Yes or no?"),
   },
   {
     id: "one_problem_to_solve",
@@ -654,7 +668,7 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "intro_note",
     heading: "Anything else you'd like us to know?",
     voice: true,
-    optional: true,
+    validate: nonEmpty("intro_note", "Anything at all — even a line."),
   },
   {
     id: "video",

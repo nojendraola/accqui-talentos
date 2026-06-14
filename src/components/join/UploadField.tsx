@@ -42,6 +42,9 @@ export function UploadField(props: {
   kind: "cv" | "portfolio" | "evidence";
   label: string;
   helper?: string;
+  /** Fired true once a file is successfully recorded — lets a required file
+   *  screen (e.g. the mandatory CV) gate Continue on an actual upload. */
+  onPresenceChange?: (present: boolean) => void;
 }) {
   const [state, setState] = useState<UploadState>({ phase: "idle" });
   const inputRef = useRef<HTMLInputElement>(null);
@@ -109,6 +112,7 @@ export function UploadField(props: {
       }
 
       setState({ phase: "done", filename: file.name });
+      props.onPresenceChange?.(true);
     } catch {
       setState({
         phase: "error",
