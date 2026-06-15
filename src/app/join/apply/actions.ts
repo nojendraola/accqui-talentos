@@ -15,6 +15,7 @@ import type { Database } from "@/lib/supabase/types";
 import { RESEARCH_SECTIONS } from "@/lib/constants/research-questions";
 import { RETENTION_POLICY } from "@/lib/constants/uploads";
 import { sendApplicationReceived } from "@/lib/email/resend";
+import { ensurePortalAccess } from "@/lib/auth/portalAccess";
 import { runAiReview } from "@/lib/ai/run-review";
 import { logAudit } from "@/lib/audit";
 
@@ -257,6 +258,20 @@ export async function submitApplication(
       });
     } catch (emailErr) {
       console.error("[submit] confirmation email failed:", emailErr);
+    }
+
+    // ---- Portal access (best-effort) ---------------------------------
+    // Email the applicant working sign-in credentials so they can log in and
+    // track their application. Creates the account if needed, or resets the
+    // temp password for an account that has never signed in — never clobbers a
+    // password the applicant chose. Never fails the submission.
+    try {
+      await ensurePortalAccess(applicant.email, applicant.full_name, {
+        entityType: "applicant",
+        entityId: applicantId,
+      });
+    } catch (accessErr) {
+      console.error("[submit] portal access provisioning failed:", accessErr);
     }
 
     // ---- Auto AI review (best-effort, dark-deploy gated) --------------

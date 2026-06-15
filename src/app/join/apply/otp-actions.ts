@@ -32,7 +32,7 @@
 //     attempt cap).
 
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { sendOtpCode, sendWelcomeTempPassword } from "@/lib/email/resend";
+import { sendOtpCode } from "@/lib/email/resend";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 /** Generate a strong 16-char temp password the applicant can use to sign in
@@ -236,12 +236,12 @@ export async function verifyOtpAction(
   // 5. Burn the OTP row.
 
   let userId: string | null = null;
-  let isNewUser = false;
-  let tempPassword: string | null = null;
 
   try {
-    // Generate a temp password up-front. If the user already exists we'll
-    // discard it (we won't reset their existing password).
+    // Create the account with a throwaway initial password. The applicant
+    // never sees it — working credentials are issued later, at submission, by
+    // ensurePortalAccess(). We only need the account here so user_id linking
+    // and cross-device resume work.
     const candidatePassword = genTempPassword();
 
     const { data: createData, error: createErr } =
@@ -273,7 +273,6 @@ export async function verifyOtpAction(
           console.error("[otp] get_user_id_by_email failed:", rpcErr.message);
         }
         userId = (existingId as string | null) ?? null;
-        isNewUser = false;
       } else {
         console.error("[otp] createUser failed:", msg);
         // Not fatal — verification still succeeded. They can request a
@@ -281,8 +280,6 @@ export async function verifyOtpAction(
       }
     } else if (createData?.user) {
       userId = createData.user.id;
-      isNewUser = true;
-      tempPassword = candidatePassword;
     }
   } catch (err) {
     console.error("[otp] createUser threw (non-fatal):", err);
@@ -308,28 +305,12 @@ export async function verifyOtpAction(
   // Burn the OTP row.
   await admin.from("email_otp_codes").delete().eq("email", email);
 
-  // Send the welcome + temp password email — only for FRESHLY created users.
-  // Returning users keep their existing password; no need to email anything.
-  if (isNewUser && tempPassword) {
-    try {
-      // Pull the applicant's name if we have it (for the greeting).
-      const { data: applicant } = await admin
-        .from("applicants")
-        .select("full_name")
-        .eq("email", email)
-        .eq("draft", true)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      const fullName = applicant?.full_name ?? "";
-      await sendWelcomeTempPassword(email, fullName, tempPassword);
-    } catch (err) {
-      console.error("[otp] sendWelcomeTempPassword failed (non-fatal):", err);
-      // Don't fail verification on email send failure — the user is still
-      // verified + has a Supabase account; they can use password-reset to
-      // regain access if the welcome email never arrives.
-    }
-  }
+  // Credentials email is intentionally NOT sent here. Portal login details
+  // (email + temp password) are emailed once, at submission, by
+  // ensurePortalAccess() — the "you're in, here's your access" moment, when
+  // there is actually progress to track. Sending here would be premature and
+  // could collide with the submission email (two passwords). The account is
+  // still created above so user_id linking + resume work.
 
   return { ok: true, verified: true, message: "Email verified." };
 }

@@ -110,29 +110,14 @@ export default function SubmittedPage() {
             </p>
           </section>
 
-          {/* Move-in demo CTA — surfacing the product at peak intent.
-              They've just applied; show them the product. */}
-          <section className="play-done__card" aria-label="Try the product">
-            <h2 className="play-done__card-title">Try the Move-in tool yourself</h2>
-            <p>
-              The renting-tech we&apos;re building, in your hands. Walk through the
-              move-in demo on the homepage and seal your own record in under a
-              minute.
-            </p>
-            <Link href="/#tools" className="play-btn play-btn-ghost play-btn--sm">
-              See the demo{" "}
-              <span className="play-btn__arrow" aria-hidden="true">→</span>
-            </Link>
-          </section>
-
-          {/* Explicit sign-in vs sign-up disambiguation. Many applicants
-              don't yet have a password — magic link works straight away
-              with the email they applied with. */}
+          {/* Credentials are emailed at submission by ensurePortalAccess():
+              the applicant's email + a temporary password. */}
           <p className="play-done__info">
             <InfoIcon />
             <span>
-              Use the same email you just applied with — we&apos;ll send you a
-              magic link, no password needed.
+              We&apos;ve emailed your portal login — the email you applied with
+              and a temporary password. Sign in to follow where your
+              application stands.
             </span>
           </p>
 
