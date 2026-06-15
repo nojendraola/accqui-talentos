@@ -56,6 +56,12 @@ export default function PrivacyPage() {
             <li>If you take part in the community or beta programme: your posts, comments, bug reports, and feedback.</li>
             <li>If you create a Move-In Record (Leeds beta): the property address and move-in date you enter, your room notes, and the photos you upload — photographs of the inside of your home, which we treat accordingly (see below).</li>
           </ul>
+          <p>
+            Where our application forms save your progress as you go, authorised
+            Accqui administrators may view your saved draft responses before
+            final submission, for operational and support purposes. You can ask
+            us to delete an unsubmitted draft at any time.
+          </p>
 
           <h2>Your Move-In Record</h2>
           <p>

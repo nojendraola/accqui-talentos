@@ -26,6 +26,7 @@ export const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
     links: [
       { href: "/admin", label: "Dashboard", exact: true },
       { href: "/admin/applications", label: "Applications" },
+      { href: "/admin/applications/in-progress", label: "In progress", child: true },
       { href: "/admin/interviews", label: "Interviews" },
       { href: "/admin/interviews/intelligence", label: "Interview intel", child: true },
     ],

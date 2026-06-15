@@ -279,6 +279,16 @@ export default async function CandidateProfilePage({
 
   return (
     <div className="space-y-8">
+      {applicant.draft && (
+        <div
+          role="note"
+          className="rounded-[var(--radius-card)] border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          <strong className="font-semibold">In progress application.</strong>{" "}
+          This applicant has not submitted yet. Answers shown here are saved
+          drafts.
+        </div>
+      )}
       <div>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <Link
