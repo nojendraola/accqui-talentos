@@ -27,11 +27,13 @@
 import { requireAdmin, type AdminContext } from "@/lib/admin/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sendApplicationFollowUp } from "@/lib/email/resend";
+import { createResumeUrl } from "@/lib/auth/resumeToken";
 import { logAudit } from "@/lib/audit";
 
-/** Where the applicant returns to sign in and continue. Cross-device safe:
- *  the resume card lives behind /portal, so this is always the same URL. */
-const RESUME_URL = "https://accqui.com/portal";
+/** Fallback if a one-click token can't be minted (e.g. before the
+ *  resume_tokens migration is applied): the auth-gated portal, where the
+ *  applicant signs in and uses the resume card. Cross-device safe. */
+const PORTAL_FALLBACK_URL = "https://accqui.com/portal";
 
 export type FollowUpResult = { applicantId: string; ok: boolean; error?: string };
 
@@ -66,8 +68,13 @@ async function followUpOne(
 
   const firstName = (applicant.full_name ?? "").trim().split(/\s+/)[0] || "there";
 
+  // One-click resume link: a token validated server-side at
+  // /join/apply/resume. Falls back to the auth-gated portal if it can't be
+  // minted (so a follow-up email is never blocked).
+  const resumeUrl = (await createResumeUrl(applicantId)) ?? PORTAL_FALLBACK_URL;
+
   try {
-    await sendApplicationFollowUp(email, firstName, RESUME_URL, {
+    await sendApplicationFollowUp(email, firstName, resumeUrl, {
       entityType: "applicant",
       entityId: applicantId,
     });
