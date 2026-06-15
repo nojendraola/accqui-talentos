@@ -16,7 +16,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { recordUpload } from "@/app/join/apply/draft-actions";
+import { createUploadUrl, recordUpload } from "@/app/join/apply/draft-actions";
 import { UPLOAD_LIMITS } from "@/lib/constants/uploads";
 
 type Tab = "record" | "upload";
@@ -196,17 +196,29 @@ export function MediaCapture(props: {
   async function uploadBlob(blob: Blob, filename: string) {
     setStatus({ phase: "uploading" });
     try {
-      const supabase = supabaseBrowser();
       const ext = filename.includes(".")
         ? filename.slice(filename.lastIndexOf(".") + 1).toLowerCase()
         : extForMime(blob.type || recordedMimeRef.current);
-      const path = `${props.applicantId}/${mode}-${Date.now()}.${ext}`;
 
+      // Get a one-time signed upload URL from the server — works for BOTH anon
+      // and signed-in applicants (a direct upload to the <applicantId>/ folder
+      // is blocked by storage RLS when the user is signed in).
+      const signed = await createUploadUrl({
+        applicantId: props.applicantId,
+        kind, // "audio" | "video"
+        bucket: limits.bucket,
+        ext,
+      });
+      if (!signed.ok) {
+        setStatus({ phase: "error", message: "Upload didn't go through. Have another go in a moment?" });
+        return;
+      }
+
+      const supabase = supabaseBrowser();
       const { error: uploadError } = await supabase.storage
         .from(limits.bucket)
-        .upload(path, blob, {
+        .uploadToSignedUrl(signed.path, signed.token, blob, {
           contentType: blob.type || recordedMimeRef.current || undefined,
-          upsert: false,
         });
 
       if (uploadError) {
@@ -214,14 +226,12 @@ export function MediaCapture(props: {
         return;
       }
 
-      // Record via a server action (service-role) — a direct browser insert
-      // fails once OTP has stamped user_id on the draft (the applicant is no
-      // longer anon-visible to the uploads RLS check).
+      // Record via a server action (service-role).
       const rec = await recordUpload({
         applicantId: props.applicantId,
         kind, // "audio" | "video"
         bucket: limits.bucket,
-        path,
+        path: signed.path,
         filename,
         mimeType: blob.type || recordedMimeRef.current || null,
         sizeBytes: blob.size,

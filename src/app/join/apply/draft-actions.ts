@@ -166,6 +166,68 @@ export async function saveAnswers(
   }
 }
 
+/**
+ * Mint a one-time signed upload URL for a draft applicant's file.
+ *
+ * Why this exists: the storage buckets let ANON write any path, but an
+ * AUTHENTICATED user may only write to a folder named after their auth.uid().
+ * The flow names objects `<applicantId>/…`, so a signed-in applicant's direct
+ * upload is rejected by storage RLS ("Upload didn't go through"). A signed
+ * upload URL is pre-authorised by the service role, so the browser can upload
+ * regardless of its auth state — anon or signed-in, one code path.
+ *
+ * The server computes the path (the client can't target another location) and
+ * only mints URLs for an in-progress draft.
+ */
+export async function createUploadUrl(input: {
+  applicantId: string;
+  kind: UploadKind;
+  bucket: string;
+  ext: string;
+}): Promise<
+  { ok: true; path: string; token: string } | { ok: false; error: string }
+> {
+  const { applicantId, kind, bucket } = input;
+  const ext = (input.ext || "bin").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10) || "bin";
+
+  if (!applicantId || !UUID_RE.test(applicantId)) {
+    return { ok: false, error: "Bad applicant id." };
+  }
+  if (!UPLOAD_KINDS.includes(kind)) {
+    return { ok: false, error: "Unsupported upload kind." };
+  }
+  if (!UPLOAD_BUCKETS.includes(bucket as UploadBucket)) {
+    return { ok: false, error: "Unsupported bucket." };
+  }
+
+  const supabase = supabaseAdmin();
+  try {
+    // Guard: only mint URLs for an in-progress draft.
+    const { data: app } = await supabase
+      .from("applicants")
+      .select("draft")
+      .eq("id", applicantId)
+      .maybeSingle();
+    if (!app) return { ok: false, error: "Draft not found." };
+    if (!app.draft) {
+      return { ok: false, error: "This application has already been submitted." };
+    }
+
+    // Server-owned path so the client can't point the upload elsewhere.
+    const path = `${applicantId}/${kind}-${Date.now()}.${ext}`;
+    const { data, error } = await supabase.storage
+      .from(bucket)
+      .createSignedUploadUrl(path);
+    if (error || !data) {
+      return { ok: false, error: "Couldn't prepare the upload. Please try again." };
+    }
+    return { ok: true, path, token: data.token };
+  } catch (err) {
+    console.error("createUploadUrl error:", err);
+    return { ok: false, error: "Couldn't prepare the upload. Please try again." };
+  }
+}
+
 export interface RecordUploadInput {
   applicantId: string;
   kind: UploadKind;

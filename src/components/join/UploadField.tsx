@@ -15,7 +15,7 @@
 
 import { useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { recordUpload } from "@/app/join/apply/draft-actions";
+import { createUploadUrl, recordUpload } from "@/app/join/apply/draft-actions";
 import { UPLOAD_LIMITS } from "@/lib/constants/uploads";
 
 type UploadState =
@@ -73,16 +73,32 @@ export function UploadField(props: {
     setState({ phase: "uploading" });
 
     try {
-      const supabase = supabaseBrowser();
       const ext = extOf(file.name);
-      const path = `${props.applicantId}/${props.kind}-${Date.now()}.${ext}`;
 
-      // 2. Upload the bytes directly to the candidate-files bucket.
+      // 2. Get a one-time signed upload URL from the server. This works for
+      //    BOTH anon and signed-in applicants — a direct browser upload to the
+      //    <applicantId>/ folder is rejected by storage RLS when the user is
+      //    signed in (the folder must match their auth.uid()).
+      const signed = await createUploadUrl({
+        applicantId: props.applicantId,
+        kind: props.kind,
+        bucket: BUCKET,
+        ext,
+      });
+      if (!signed.ok) {
+        setState({
+          phase: "error",
+          message: "Upload didn't go through. Have another go in a moment?",
+        });
+        return;
+      }
+
+      // 3. Upload the bytes straight to storage via the signed URL.
+      const supabase = supabaseBrowser();
       const { error: uploadError } = await supabase.storage
         .from(BUCKET)
-        .upload(path, file, {
+        .uploadToSignedUrl(signed.path, signed.token, file, {
           contentType: file.type,
-          upsert: false,
         });
 
       if (uploadError) {
@@ -93,14 +109,12 @@ export function UploadField(props: {
         return;
       }
 
-      // 3. Record the upload via a server action (service-role). A direct
-      //    browser insert fails once OTP has stamped user_id on the draft —
-      //    the applicant is no longer anon-visible to the uploads RLS check.
+      // 4. Record the upload via a server action (service-role).
       const rec = await recordUpload({
         applicantId: props.applicantId,
         kind: props.kind,
         bucket: BUCKET,
-        path,
+        path: signed.path,
         filename: file.name,
         mimeType: file.type,
         sizeBytes: file.size,
