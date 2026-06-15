@@ -66,6 +66,10 @@ export default function PrivacyPage() {
             If you start an application and return later, we may use your saved
             answers to let you continue from where you left off.
           </p>
+          <p>
+            If you start but do not finish an application, we may contact you
+            with a reminder and a link to continue your saved application.
+          </p>
 
           <h2>Your Move-In Record</h2>
           <p>

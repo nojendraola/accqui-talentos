@@ -11,21 +11,19 @@
 // max(candidate_answers.step) (1–6, the flow's legacyStep), and "last active"
 // is the latest of the applicant row's updated_at and their newest answer.
 
-import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { SCREENS } from "@/components/join/flow/screens";
 import { LiveRefresh } from "@/components/admin/LiveRefresh";
+import {
+  InProgressFollowUp,
+  type InProgressRow,
+} from "@/components/admin/InProgressFollowUp";
 
 export const dynamic = "force-dynamic"; // always reflect live draft state
 
-// Step → chapter label + total, derived from the flow's own registry so the
-// denominator ("of 6") never drifts from the real funnel.
+// Total steps, derived from the flow's own registry so the denominator
+// ("of 6") never drifts from the real funnel.
 const TOTAL_STEPS = Math.max(...SCREENS.map((s) => s.legacyStep));
-const STEP_CHAPTERS: Record<number, string> = (() => {
-  const m: Record<number, string> = {};
-  for (const s of SCREENS) if (!(s.legacyStep in m)) m[s.legacyStep] = s.chapter;
-  return m;
-})();
 
 function timeAgo(ms: number): string {
   if (!ms) return "—";
@@ -68,24 +66,69 @@ export default async function InProgressPage() {
     agg.set(a.applicant_id, cur);
   }
 
-  const rows = (drafts ?? [])
+  // CV presence — read-only lookup of the uploads table (kind = 'cv'). Used only
+  // for a small "CV uploaded" hint; this page never writes uploads.
+  const { data: cvUploads } =
+    ids.length > 0
+      ? await supabase
+          .from("uploads")
+          .select("applicant_id")
+          .eq("kind", "cv")
+          .in("applicant_id", ids)
+      : { data: [] as { applicant_id: string | null }[] };
+  const cvByApplicant = new Set<string>();
+  for (const u of cvUploads ?? []) {
+    if (u.applicant_id) cvByApplicant.add(u.applicant_id);
+  }
+
+  // Most-recent follow-up per applicant — read from the EXISTING email_sends
+  // table (no new table), filtered to this feature's template key. Reduced to a
+  // map of entity_id → max(created_at). Read-only.
+  const { data: followUps } =
+    ids.length > 0
+      ? await supabase
+          .from("email_sends")
+          .select("entity_id, created_at")
+          .eq("template_key", "application-follow-up")
+          .in("entity_id", ids)
+      : { data: [] as { entity_id: string | null; created_at: string }[] };
+  const lastFollowUpByApplicant = new Map<string, number>();
+  for (const f of followUps ?? []) {
+    if (!f.entity_id) continue;
+    const t = f.created_at ? Date.parse(f.created_at) : 0;
+    const prev = lastFollowUpByApplicant.get(f.entity_id) ?? 0;
+    if (t > prev) lastFollowUpByApplicant.set(f.entity_id, t);
+  }
+
+  // Build the serializable DTO the client island renders. All relative-time
+  // labels are pre-formatted server-side so the prop stays plain data; the most
+  // recent activity drives the sort, then the field is dropped from the row.
+  const rows: InProgressRow[] = (drafts ?? [])
     .map((d) => {
       const a = agg.get(d.id);
       // Every draft has at least basics saved (step 1), so floor at 1.
       const furthestStep = a && a.furthest > 0 ? a.furthest : 1;
       const updatedMs = d.updated_at ? Date.parse(d.updated_at) : 0;
+      const lastActiveMs = Math.max(updatedMs, a?.lastAnswer ?? 0);
+      const followUpMs = lastFollowUpByApplicant.get(d.id) ?? 0;
       return {
-        id: d.id,
-        name: (d.full_name ?? "").trim() || "Unnamed applicant",
-        email: d.email,
-        furthestStep,
-        chapter: STEP_CHAPTERS[furthestStep] ?? "",
-        answersFilled: a?.count ?? 0,
-        verified: d.email_verified_at != null,
-        lastActiveMs: Math.max(updatedMs, a?.lastAnswer ?? 0),
+        row: {
+          id: d.id,
+          name: (d.full_name ?? "").trim() || "Unnamed applicant",
+          email: d.email,
+          furthestStep,
+          totalSteps: TOTAL_STEPS,
+          answersFilled: a?.count ?? 0,
+          cvUploaded: cvByApplicant.has(d.id),
+          emailVerified: d.email_verified_at != null,
+          lastActiveLabel: timeAgo(lastActiveMs),
+          lastFollowUpLabel: followUpMs ? timeAgo(followUpMs) : "—",
+        } satisfies InProgressRow,
+        lastActiveMs,
       };
     })
-    .sort((x, y) => y.lastActiveMs - x.lastActiveMs);
+    .sort((x, y) => y.lastActiveMs - x.lastActiveMs)
+    .map((r) => r.row);
 
   return (
     <div className="space-y-8">
@@ -94,9 +137,7 @@ export default async function InProgressPage() {
           In progress
         </h1>
         <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
-          {draftsErr
-            ? "Couldn’t load in-progress applications."
-            : `${rows.length} ${rows.length === 1 ? "applicant" : "applicants"} started but not yet submitted · updates live`}
+          Follow up with applicants who started but have not submitted yet.
         </p>
       </header>
 
@@ -119,76 +160,7 @@ export default async function InProgressPage() {
           </p>
         </section>
       ) : (
-        <section className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[680px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-[var(--border)] text-left text-xs uppercase tracking-[0.08em] text-[var(--brand-gray-admin)]">
-                  <th scope="col" className="px-5 py-3 font-medium">Applicant</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Progress</th>
-                  <th scope="col" className="hidden px-4 py-3 text-right font-medium sm:table-cell">Answers</th>
-                  <th scope="col" className="hidden px-4 py-3 font-medium md:table-cell">Email</th>
-                  <th scope="col" className="px-4 py-3 text-right font-medium">Last active</th>
-                  <th scope="col" className="px-5 py-3 text-right font-medium">
-                    <span className="sr-only">Open</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border)]">
-                {rows.map((r) => (
-                  <tr key={r.id} className="group transition-colors hover:bg-[var(--brand-navy)]/[0.02]">
-                    <td className="px-5 py-3.5">
-                      <Link href={`/admin/applications/${r.id}`} className="block">
-                        <span className="font-medium text-[var(--brand-ink-admin)] group-hover:text-[var(--brand-navy)]">
-                          {r.name}
-                        </span>
-                        <span className="block truncate text-xs text-[var(--brand-gray-admin)] md:hidden">
-                          {r.email}
-                        </span>
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3.5 text-[var(--brand-ink-admin)]">
-                      <span className="font-medium tabular-nums">
-                        Step {r.furthestStep} of {TOTAL_STEPS}
-                      </span>
-                      {r.chapter && (
-                        <span className="block text-xs text-[var(--brand-gray-admin)]">
-                          {r.chapter}
-                        </span>
-                      )}
-                    </td>
-                    <td className="hidden px-4 py-3.5 text-right tabular-nums text-[var(--brand-gray-admin)] sm:table-cell">
-                      {r.answersFilled}
-                    </td>
-                    <td className="hidden px-4 py-3.5 text-[var(--brand-gray-admin)] md:table-cell">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span
-                          aria-hidden="true"
-                          className={[
-                            "h-1.5 w-1.5 rounded-full",
-                            r.verified ? "bg-emerald-500" : "bg-[var(--brand-gray-admin)]/40",
-                          ].join(" ")}
-                        />
-                        {r.verified ? "Verified" : "Unverified"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-right text-[var(--brand-gray-admin)]">
-                      {timeAgo(r.lastActiveMs)}
-                    </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <Link
-                        href={`/admin/applications/${r.id}`}
-                        className="text-xs font-medium text-[var(--brand-navy)] underline underline-offset-2 hover:text-[var(--brand-gold)]"
-                      >
-                        View →
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+        <InProgressFollowUp rows={rows} />
       )}
     </div>
   );

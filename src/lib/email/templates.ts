@@ -71,7 +71,8 @@ export type EmailTemplateKey =
   | "beta-invite"
   | "record-created"
   | "feedback-request"
-  | "heard-edition";
+  | "heard-edition"
+  | "application-follow-up";
 
 export interface TemplateVariable {
   name: string;
@@ -809,6 +810,86 @@ const waitlistWelcome: EmailTemplate = {
   },
 };
 
+const applicationFollowUp: EmailTemplate = {
+  key: "application-follow-up",
+  name: "Application follow-up",
+  description:
+    "Warm, calm nudge to an applicant whose application is still in progress (draft). Reassures them their progress is saved and points them back to /portal to continue. Never implies failure or blame.",
+  when:
+    "Sent manually by an admin from /admin/applications/in-progress for a draft application that has an email on file. Never automated.",
+  criticality: "best-effort",
+  variables: [
+    {
+      name: "firstName",
+      description: "Applicant's first name (we use only the first word of full_name).",
+      sample: "Nisarg",
+    },
+    {
+      name: "resumeUrl",
+      description: "Absolute URL the applicant returns to so they can sign in and continue.",
+      sample: "https://accqui.com/portal",
+    },
+  ],
+  render: (vars) => {
+    const firstName = String(vars.firstName ?? "").trim() || "there";
+    const resumeUrl = String(vars.resumeUrl ?? "https://accqui.com/portal");
+    const subject = "Your Accqui application is saved";
+    const text = [
+      `Hi ${firstName},`,
+      "",
+      "Thanks for starting your Accqui application.",
+      "",
+      "Your progress has been saved, so you do not need to start again. You can return to the application and continue from where you left off.",
+      "",
+      "Continue your application:",
+      resumeUrl,
+      "",
+      "We're reviewing applications as they come in, so it would be worth finishing yours soon while everything is still fresh.",
+      "",
+      "If anything gets in the way, just reply to this email and we'll help.",
+      "",
+      "Warmly,",
+      "The Accqui team",
+    ].join("\n");
+    const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · your application", PLAY_BLUE)}
+      <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        Your application is saved.
+      </h1>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">Hi ${escapeHtml(firstName)},</p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Thanks for starting your Accqui application.
+      </p>
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Your progress has been saved, so you do not need to start again. You can return to the application and continue from where you left off.
+      </p>
+      <p style="margin:0 0 28px;">
+        <a href="${resumeUrl}" style="display:inline-block;background:${PLAY_INK};color:${PLAY_PAPER};text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
+          Continue your application &rarr;
+        </a>
+      </p>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        Or paste this link into your browser:<br>
+        <a href="${resumeUrl}" style="color:${PLAY_BLUE};word-break:break-all;text-decoration:underline;">${resumeUrl}</a>
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        We&rsquo;re reviewing applications as they come in, so it would be worth finishing yours soon while everything is still fresh.
+      </p>
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        If anything gets in the way, just reply to this email and we&rsquo;ll help.
+      </p>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        Warmly,<br>
+        The Accqui team
+      </p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
 const storyThanks: EmailTemplate = {
   key: "story-thanks",
   name: "Story thanks",
@@ -1297,6 +1378,7 @@ export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
   "record-created": recordCreated,
   "feedback-request": feedbackRequest,
   "heard-edition": heardEdition,
+  "application-follow-up": applicationFollowUp,
 };
 
 export function getTemplate(key: EmailTemplateKey): EmailTemplate {

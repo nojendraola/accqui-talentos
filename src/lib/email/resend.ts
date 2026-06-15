@@ -354,6 +354,23 @@ export async function sendWaitlistWelcome(
   await send("waitlist-welcome", to, { storyUrl: `${origin}/story` }, opts);
 }
 
+/** Nudge an applicant whose application is still in progress (draft) — their
+ *  progress is saved and they can continue from /portal. Critical key gating
+ *  mirrors the other manual admin sends; throws if not configured. */
+export async function sendApplicationFollowUp(
+  to: string,
+  firstName: string,
+  resumeUrl: string,
+  opts?: SendContext,
+): Promise<void> {
+  await send(
+    "application-follow-up",
+    to,
+    { firstName, resumeUrl },
+    { requireKey: true, ...opts },
+  );
+}
+
 /** Thank a storyteller who left an email with their story. Best-effort. */
 export async function sendStoryThanks(
   to: string,
