@@ -28,6 +28,7 @@ import { requireAdmin, type AdminContext } from "@/lib/admin/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sendApplicationFollowUp } from "@/lib/email/resend";
 import { createResumeUrl } from "@/lib/auth/resumeToken";
+import { enqueueBatch } from "@/lib/email/outbox";
 import { logAudit } from "@/lib/audit";
 
 /** Fallback if a one-click token can't be minted (e.g. before the
@@ -115,17 +116,78 @@ export async function sendBulkFollowUpEmails(
   applicantIds: string[],
 ): Promise<FollowUpResult[]> {
   const ctx = await requireAdmin();
+  const admin = supabaseAdmin();
 
+  // One read for the whole selection.
+  const { data: applicants } = await admin
+    .from("applicants")
+    .select("id, full_name, email, draft")
+    .in("id", applicantIds);
+  const byId = new Map((applicants ?? []).map((a) => [a.id, a]));
+
+  // Build the eligible recipients (mint one resume token each) and record a
+  // per-id result. ok = "queued" here — the outbox dispatcher does the actual
+  // send. Skipped rows (not found / submitted / no email) are marked failed.
+  const recipients: Array<{
+    to: string;
+    vars: Record<string, unknown>;
+    entityType: string;
+    entityId: string;
+  }> = [];
   const results: FollowUpResult[] = [];
+
   for (const applicantId of applicantIds) {
+    const a = byId.get(applicantId);
+    if (!a) {
+      results.push({ applicantId, ok: false, error: "Applicant not found" });
+      continue;
+    }
+    if (a.draft !== true) {
+      results.push({ applicantId, ok: false, error: "Already submitted" });
+      continue;
+    }
+    const email = (a.email ?? "").trim();
+    if (!email) {
+      results.push({ applicantId, ok: false, error: "No email on file" });
+      continue;
+    }
+    const firstName = (a.full_name ?? "").trim().split(/\s+/)[0] || "there";
+    const resumeUrl = (await createResumeUrl(applicantId)) ?? PORTAL_FALLBACK_URL;
+    recipients.push({
+      to: email,
+      vars: { firstName, resumeUrl },
+      entityType: "applicant",
+      entityId: applicantId,
+    });
+    results.push({ applicantId, ok: true });
+  }
+
+  // Queue the whole eligible set in ONE outbox batch. The scheduled dispatcher
+  // sends them individually + paced (every ~5 min), so a large selection can
+  // never time out the request the way the old synchronous loop did — which
+  // looked like "0 sent, N failed" even while emails were going out.
+  if (recipients.length > 0) {
     try {
-      results.push(await followUpOne(ctx, applicantId));
+      await enqueueBatch({
+        templateKey: "application-follow-up",
+        recipients,
+        createdBy: ctx.userId,
+        delayMinutes: 1,
+      });
+      await logAudit({
+        action: "applicant.followup_queued",
+        entityType: "applicant",
+        actorId: ctx.userId,
+        actorEmail: ctx.email,
+        metadata: { queued: recipients.length },
+      });
     } catch (err) {
-      // followUpOne is already total (it catches send failures), but guard the
-      // loop anyway so an unexpected throw on one id can never abort the batch.
+      // If queueing itself fails, surface it on the eligible rows so the admin
+      // isn't told they were queued when they weren't.
       const message = err instanceof Error ? err.message : String(err);
-      results.push({ applicantId, ok: false, error: message });
+      return results.map((r) => (r.ok ? { applicantId: r.applicantId, ok: false, error: message } : r));
     }
   }
+
   return results;
 }

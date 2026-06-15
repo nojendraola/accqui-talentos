@@ -245,14 +245,14 @@ export function InProgressFollowUp({ rows }: { rows: InProgressRow[] }) {
             role="status"
             className={[
               "text-sm font-medium",
-              bulkFailed.length === 0
+              bulkSucceeded.length > 0
                 ? "text-[var(--brand-ink-admin)]"
                 : "text-red-800",
             ].join(" ")}
           >
             {bulkFailed.length === 0
-              ? "Follow-up emails sent."
-              : `${bulkSucceeded.length} sent, ${bulkFailed.length} failed.`}
+              ? "Follow-up emails queued — they'll send over the next few minutes."
+              : `${bulkSucceeded.length} queued, ${bulkFailed.length} skipped — queued emails send over the next few minutes.`}
           </p>
           <ul className="divide-y divide-[var(--border)] rounded-[var(--radius-md)] border border-[var(--border)]">
             {bulkResults.map((r) => (
@@ -269,11 +269,11 @@ export function InProgressFollowUp({ rows }: { rows: InProgressRow[] }) {
                       aria-hidden="true"
                       className="h-1.5 w-1.5 rounded-full bg-emerald-500"
                     />
-                    Sent
+                    Queued
                   </span>
                 ) : (
-                  <span className="max-w-[60%] shrink-0 truncate text-xs text-red-700">
-                    Failed{r.error ? `: ${r.error}` : ""}
+                  <span className="max-w-[60%] shrink-0 truncate text-xs text-[var(--brand-gray-admin)]">
+                    Skipped{r.error ? `: ${r.error}` : ""}
                   </span>
                 )}
               </li>
@@ -641,7 +641,7 @@ function BulkConfirmModal({
         ))}
       </ul>
       <p className="mt-3 text-xs text-[var(--brand-gray-admin)]">
-        Emails are sent individually.
+        Emails are queued and sent individually over the next few minutes.
       </p>
 
       <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
