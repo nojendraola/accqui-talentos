@@ -157,14 +157,8 @@ export function SignUpForm() {
       >
         {sending ? "Creating account…" : "Create account"}
       </button>
-
-      <p className="play-auth__legal">
-        By creating an account you agree to our{" "}
-        <a href="/privacy" className="play-auth__textlink play-auth__textlink--inline">
-          privacy policy
-        </a>
-        . We&apos;ll never sell your data.
-      </p>
+      {/* The single legal notice lives in AuthShell's legalNote (signup/page.tsx)
+          — Terms + Privacy. The duplicate inline notice was removed. */}
     </form>
   );
 }

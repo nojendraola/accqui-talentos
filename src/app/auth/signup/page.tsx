@@ -32,7 +32,7 @@ export default async function SignUpPage({
 
   return (
     <AuthShell
-      title={<>Create your <span className="play-auth__h1-accent">accqui</span> account.</>}
+      title={<>Create your Accqui account</>}
       subtitle={
         <>
           Already have an account?{" "}

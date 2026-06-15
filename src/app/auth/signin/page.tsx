@@ -35,7 +35,7 @@ export default async function SignInPage({
 
   return (
     <AuthShell
-      title={<>Sign in to <span className="play-auth__h1-accent">accqui</span>.</>}
+      title={<>Sign in to Accqui</>}
       subtitle={
         <>
           Don&apos;t have an account?{" "}

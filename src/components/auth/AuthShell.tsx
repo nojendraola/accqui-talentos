@@ -13,7 +13,6 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Logo } from "@/components/ui/Logo";
 
 interface AuthShellProps {
   /** H1 — usually "Sign in to accqui." or "Pick a new password." etc. */
@@ -49,7 +48,9 @@ export function AuthShell({ title, subtitle, children, legalNote }: AuthShellPro
           {/* Centred brand mark + headline */}
           <div className="play-auth__hero">
             <div className="play-auth__brand-mark" aria-hidden="true">
-              <Logo variant="square" size="xl" />
+              {/* New app-icon mark (flattened square → clean rounded chip). */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/apple-touch-icon.png" alt="" width={64} height={64} style={{ display: "block", width: 64, height: 64 }} />
             </div>
             <h1 className="play-auth__h1">{title}</h1>
             {subtitle ? <p className="play-auth__subtitle">{subtitle}</p> : null}

@@ -19,7 +19,6 @@ import Link from "next/link";
 import { WaitlistForm } from "../WaitlistForm";
 import { MANIFESTO, OWE, FOUNDER, BUILD, CTA, FOOTER } from "../landingContent";
 import { IMG } from "../landingImages";
-import { Logo } from "@/components/ui/Logo";
 import { legalLine } from "@/lib/legal";
 
 /* ── Shared constants ─────────────────────────────────────── */
@@ -521,13 +520,9 @@ function FooterSection() {
             readable on narrow viewports. */}
         <div className="cm-footer__brand-col">
           {/* Dark footer: the cream-background wide logo can't go here, so we
-              render the adaptive SVG mark (currentColor) + the Accqui wordmark
-              in paper — crisp on the dark ink, no cream rectangle. */}
-          <div
-            className="cm-footer__wordmark"
-            style={{ display: "inline-flex", alignItems: "center", gap: 12, marginBottom: 16, color: "var(--paper)" }}
-          >
-            <Logo variant="mark" size="lg" ariaLabel={`${FOOTER.brand} — home`} />
+              render the Accqui wordmark in paper — crisp on the dark ink, no
+              cream rectangle (mark removed per founder; wordmark only). */}
+          <div className="cm-footer__wordmark" style={{ marginBottom: 16 }}>
             <span style={{ fontWeight: 800, fontSize: 30, letterSpacing: "-0.025em", lineHeight: 1, color: "var(--paper)" }}>
               {FOOTER.brand}
             </span>
