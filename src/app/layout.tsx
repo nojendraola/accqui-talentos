@@ -52,7 +52,7 @@ export const metadata: Metadata = {
   // "TalentOS" is the internal tooling name — it never faces the public
   // (Sprint 3 truth review R3/R7). Tabs and SERPs say Accqui, full stop.
   title: {
-    default: "Accqui — Join the movement",
+    default: "Accqui — Renting in Britain is broken. We're listening first.",
     template: "%s · Accqui",
   },
   description:
@@ -63,7 +63,7 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_SITE_URL ?? "https://accqui.com",
   ),
   openGraph: {
-    title: "Accqui — Join the movement",
+    title: "Accqui — Renting in Britain is broken. We're listening first.",
     description:
       "Join the waitlist, share your renting story, or help build Accqui.",
     type: "website",

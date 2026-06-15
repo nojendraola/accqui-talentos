@@ -7,7 +7,7 @@ import { PublicNav } from "@/components/marketing/PublicNav";
 export const revalidate = 3600;
 
 export const metadata: Metadata = buildMetadata({
-  title: "Join the movement",
+  title: "Help build Accqui",
   description:
     "Apply for a role, contribute to a project, or join the Accqui community. One question at a time, 25–35 minutes — auto-saved, so you can leave and come back.",
   path: "/join",
@@ -61,7 +61,7 @@ export default function JoinLandingPage() {
             <div className="play-eyebrow">Four ways to join</div>
             <h2 className="play-join__roles-h2">
               Different paths in.<br />
-              Same mission.
+              Same problem we&apos;re here for.
             </h2>
           </div>
           {/* Each path card is a real <Link> — they looked clickable (hover
@@ -71,7 +71,7 @@ export default function JoinLandingPage() {
               <div className="play-join__path-num">1</div>
               <h3 className="play-join__path-title">Apply for a role</h3>
               <p className="play-join__path-body">
-                Engineering, design, content, ops, research, community, partnerships — full-time and intern positions across the team.
+                Engineering, design, content, ops, research, community, partnerships — full-time and intern roles.
               </p>
               <span className="play-join__path-cta">Start your application</span>
             </Link>

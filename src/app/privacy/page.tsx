@@ -136,12 +136,14 @@ export default function PrivacyPage() {
           <ul>
             <li>
               <strong>Recording</strong> — a copy of the call is stored
-              securely so the team can revisit it while making a decision.
+              securely so the people who review your application can revisit
+              it while making a decision.
             </li>
             <li>
               <strong>Transcript</strong> — we may convert the recording to
-              text. The transcript is used internally to help the team review
-              your interview fairly, with consistent notes for every candidate.
+              text. The transcript is used internally to help the people who
+              review your application assess your interview fairly, with
+              consistent notes for every candidate.
             </li>
             <li>
               <strong>Feedback</strong> — if you&apos;re not selected and
@@ -176,7 +178,8 @@ export default function PrivacyPage() {
             </li>
             <li>
               Notion (interview meeting notes and, where you have consented,
-              interview transcripts — used internally by the hiring team only)
+              interview transcripts — used internally by the people who review
+              your application only)
             </li>
           </ul>
 
@@ -189,7 +192,7 @@ export default function PrivacyPage() {
             arrives; a person makes every decision. AI never
             makes a decision about you: every shortlisting, interview, and
             offer decision is made by a person, and AI-drafted feedback is
-            reviewed and approved by a senior team member before it is sent.
+            reviewed and approved by a senior reviewer before it is sent.
             If you&apos;d like a decision re-checked without any AI
             assistance, email us — a person will re-review your application
             without using AI tools, normally within 14 days.

@@ -432,7 +432,7 @@ function PlayHero() {
             {HERO.headline.afterLead}
           </motion.span>{" "}
 
-          {/* "fixing it." — electric blue */}
+          {/* "listening first." — electric blue */}
           <motion.span
             className="play-hero__word play-hero__accent"
             {...wordAnim(0.20)}
@@ -475,27 +475,16 @@ function PlayHero() {
           >
             {HERO.ctaSecondary.label}
           </MagneticLink>
-        </motion.div>
-
-        {/* ── Tertiary — quiet build-the-team door, hero small print ── */}
-        <motion.p
-          className="play-hero__tertiary"
-          initial={reduced ? undefined : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.6 }}
-          style={{ marginTop: 16, fontSize: 14 }}
-        >
-          <Link
+          {/* Third door — a real peer button, equal geometry to Story, so the
+              contributor path is visible on the first screen (and on mobile,
+              where the nav links collapse). */}
+          <MagneticLink
             href={HERO.ctaTertiary.href}
-            style={{
-              color: "var(--muted)",
-              textDecorationLine: "underline",
-              textUnderlineOffset: 3,
-            }}
+            className="play-btn play-btn-ghost"
           >
             {HERO.ctaTertiary.label}
-          </Link>
-        </motion.p>
+          </MagneticLink>
+        </motion.div>
 
         {/* ── Scroll cue — decorative, not interactive ── */}
         <div className="play-hero__scroll-cue" aria-hidden="true">

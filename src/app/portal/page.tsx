@@ -50,7 +50,7 @@ const STATUS_LABELS: Record<
     tone: "progress",
   },
   manual_review: {
-    label: "Being read by the team",
+    label: "Being read by a person",
     headline: "A real person is on it.",
     description: "A human is going through your answers now. This is the considered part.",
     tone: "progress",
@@ -88,7 +88,7 @@ const STATUS_LABELS: Record<
   offer: {
     label: "Offer",
     headline: "It's good news.",
-    description: "We'd like you to join us. Check your inbox — the details are on their way.",
+    description: "We'd love to have you involved. Check your inbox — the details are on their way.",
     tone: "good",
   },
   accepted: {

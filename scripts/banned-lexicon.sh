@@ -25,6 +25,29 @@ scan() {
   fi
 }
 
+# Like scan(), but drops pure code-comment lines before judging. Used for the
+# recruitment/"movement" vocabulary where the WORD legitimately survives inside
+# code comments and identifiers (e.g. "Mission brand" brand note, the
+# prefers-reduced-motion JSDoc, the "no startup vocabulary" provenance note) —
+# only the rendered renter/contributor-facing copy is a real violation. The
+# comment heuristic strips lines whose first non-space char begins a `//`, `/*`
+# or `*` (JSDoc continuation) comment. JSX `{/* … */}` comment bodies start with
+# `*`/`/*` once trimmed, so they're covered too.
+scan_no_comments() {
+  local pattern="$1"; shift
+  local hits
+  hits=$(grep -rniE "$pattern" "$@" 2>/dev/null \
+    | grep -v "banned-lexicon" \
+    | grep -v "// truth review" \
+    | grep -vE ':[0-9]+:[[:space:]]*(//|/?\*)' \
+    || true)
+  if [ -n "$hits" ]; then
+    echo "❌ banned term /$pattern/:"
+    echo "$hits"
+    FAIL=1
+  fi
+}
+
 # Absolute bans everywhere user-facing.
 scan "sealed|cryptographic|tamper[- ]?proof|court[- ]?admissible|legally protected|certified" \
   src/components/marketing src/components/record src/components/story \
@@ -43,6 +66,29 @@ scan "\bverified\b|\bguarantee[ds]?\b" \
 scan "\bplatform\b|\becosystem\b|revolutionar|disrupt|AI[- ]powered|cutting[- ]edge|game[- ]chang" \
   src/components/marketing src/components/story src/components/record \
   src/app/page.tsx src/app/story src/app/join src/app/beta src/app/heard \
+  src/lib/email/templates.ts
+
+# Mission/movement + recruitment framing (Sprints 5–8 voice: listening-first,
+# never startup/movement/recruitment language in renter- or contributor-facing
+# copy). Contributor door is "Help build Accqui" → /join, never "Join the
+# team / our mission / the movement", "Careers", "We're hiring".
+#
+# Word boundaries are load-bearing: \bmission\b must NOT match "submission",
+# \bmovement\b must NOT match "movements" / the <ClosingMovement> component name
+# / "prefers-reduced-motion", \bstartup\b must NOT match "startups". Pure code
+# comments are stripped (scan_no_comments) so retained provenance notes survive:
+#   - the "Mission brand" route comment in src/app/beta/page.tsx
+#   - the prefers-reduced-motion JSDoc in marketing/play/Toolkit.tsx
+#   - the "no startup vocabulary / no startup story" notes in landingContent.ts
+# The application flow's FACTUAL question "…started, a startup before?" lives in
+# src/components/join/flow/screens.ts, which is deliberately OUT of scope here.
+# "platform"/"ecosystem"/"disrupt"/"revolutionar" already covered above (with the
+# privacy/terms legal carve-out via scope); not repeated.
+scan_no_comments \
+  "\bmission\b|\bmovement\b|\brevolution\b|\bstartup\b|join us|\bcareers?\b|we'?re hiring|we are hiring|change the world|team accqui|join the team" \
+  src/components/marketing src/components/story src/components/record \
+  src/app/page.tsx src/app/story src/app/join src/app/beta src/app/heard \
+  src/app/community src/app/feedback src/app/portal src/app/waitlist-actions.ts \
   src/lib/email/templates.ts
 
 if [ "$FAIL" -eq 0 ]; then

@@ -199,7 +199,7 @@ export default async function AcceptInvitePage({
   // Path 1 — signed in correctly. Show the accept button.
   return (
     <AuthShell
-      title={<>Welcome to the team.</>}
+      title={<>Welcome aboard.</>}
       subtitle={
         <>
           You&apos;ve been invited to be an admin at Accqui. Tap accept to

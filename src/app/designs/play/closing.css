@@ -590,6 +590,127 @@
 }
 
 /* ═══════════════════════════════════════════════════════════
+   BUILD SECTION — light, "Help build Accqui", sits between the
+   Founder section and the dark three-door CTA. Inherits page paper.
+═══════════════════════════════════════════════════════════ */
+.dsgn-play .play-closing .cm-build__inner {
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-4);
+}
+.dsgn-play .play-closing .cm-build__heading {
+  max-width: 20ch;
+  margin: 0;
+}
+.dsgn-play .play-closing .cm-build__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 58ch;
+}
+.dsgn-play .play-closing .cm-build__body p {
+  font-family: var(--font-sans);
+  font-size: var(--fs-body-lg);
+  line-height: var(--lh-prose);
+  color: var(--muted);
+  margin: 0;
+}
+.dsgn-play .play-closing .cm-build__cta {
+  margin-top: var(--space-2);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   THREE-DOOR FORK — equal-weight doors inside the dark CTA.
+═══════════════════════════════════════════════════════════ */
+/* Widen the CTA inner to hold three doors (was 640px for the lone form). */
+.dsgn-play .play-closing .cm-cta:has(.cm-doors) .cm-cta__inner {
+  max-width: 1080px;
+}
+.dsgn-play .play-closing .cm-cta__doors-heading {
+  font-size: clamp(2rem, 4.5vw, 3.1rem);
+  text-align: center;
+}
+.dsgn-play .play-closing .cm-doors {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-4);
+  align-items: stretch;
+}
+.dsgn-play .play-closing .cm-door {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /* Keep the 1fr columns truly equal — the inline waitlist form in door 1
+     would otherwise force that column wider than its peers. */
+  min-width: 0;
+  padding: var(--space-4);
+  border-radius: 18px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.dsgn-play .play-closing .cm-door__title {
+  font-family: var(--font-sans);
+  font-size: 1.25rem;
+  font-weight: var(--fw-semibold);
+  color: var(--paper);
+  margin: 0;
+}
+.dsgn-play .play-closing .cm-door__who {
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  text-transform: uppercase;
+  letter-spacing: var(--track-mono);
+  color: var(--lime);
+  margin: 0;
+}
+.dsgn-play .play-closing .cm-door__line {
+  font-size: var(--fs-body);
+  line-height: var(--lh-prose);
+  color: rgba(247, 246, 243, 0.7);
+  margin: 0;
+  /* Push the action to the card bottom so all three align. */
+  flex: 1 1 auto;
+}
+.dsgn-play .play-closing .cm-door__action {
+  margin-top: 6px;
+}
+/* Door buttons (story + build) reuse .cm-cta__apply-btn; ensure a 44px
+   target and full-width within the card. */
+.dsgn-play .play-closing .cm-door .cm-cta__apply-btn {
+  align-self: flex-start;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+/* Door 1's inline waitlist form fills the card and left-aligns. */
+.dsgn-play .play-closing .cm-door .cm-cta__form-wrap {
+  max-width: 100%;
+}
+.dsgn-play .play-closing .cm-door .cm-cta__form-wrap form {
+  justify-content: flex-start;
+}
+.dsgn-play .play-closing .cm-door__city {
+  font-size: 13px;
+  line-height: var(--lh-prose);
+  color: rgba(247, 246, 243, 0.55);
+  margin: 8px 0 0;
+}
+/* Mobile — stack the doors into one column. */
+@media (max-width: 860px) {
+  .dsgn-play .play-closing .cm-doors {
+    grid-template-columns: 1fr;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════
    FOOTER
 ═══════════════════════════════════════════════════════════ */
 

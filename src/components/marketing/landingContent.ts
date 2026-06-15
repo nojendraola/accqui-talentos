@@ -186,14 +186,51 @@ export const FOUNDER = {
   role: "Founder · Leeds",
 };
 
+// The closing arc's invitation to help build (Sprint 8C.5). Lives between the
+// Founder section and the three-door CTA — a first-class contributor moment,
+// equal in weight to the waitlist. Founder-supplied copy, verbatim.
+export const BUILD = {
+  eyebrow: "Help build Accqui",
+  heading: "Some of this still needs building. Maybe by you.",
+  body: [
+    "We're building Accqui carefully, one problem at a time.",
+    "We're short of people who notice the small print. The people who ask why something works that way, and whether it could work better.",
+    "Researchers. Designers. Engineers. Writers. Students. People who care about renters.",
+    "You don't need to have done this before.",
+    "You need to believe the problem is real.",
+    "If you've ever looked at renting and thought, “surely this could be better than this,” we'd like to hear from you.",
+  ],
+  cta: { label: "Help build Accqui →", href: "/join" },
+};
+
+// The closing CTA is now a genuine three-door fork — equal weight, no
+// "instead", no footnote. Door 1 keeps the inline waitlist capture.
 export const CTA = {
-  heading: ["Renting,", "on the record."],
-  body: "Join the early access list. We'll write to you the moment Accqui opens in your city.",
-  // The non-Leeds dead end, turned into participation.
+  doorsHeading: "Three ways in. No wrong one.",
+  doors: {
+    waitlist: {
+      title: "Join the waitlist",
+      who: "For renters.",
+      line: "Be first to hear when Accqui opens in your city.",
+    },
+    story: {
+      title: "Share your renting story",
+      who: "For people who've lived it.",
+      line: "Tell us what a viewing hides — what you only found out after you'd moved in.",
+      href: "/story",
+      cta: "Share your renting story →",
+    },
+    build: {
+      title: "Help build Accqui",
+      who: "For people who want to help create something better.",
+      line: "Researchers. Designers. Engineers. Writers. Students. The careful and the curious.",
+      href: "/join",
+      cta: "Help build Accqui →",
+    },
+  },
+  // The non-Leeds dead end, turned into participation (sits under door 1).
   cityLine:
     "Leeds first isn't Leeds only — telling us your city is how city two gets chosen.",
-  // Quiet line under the waitlist form — the build-the-team door.
-  build: { lead: "Want to help build it instead?", label: "Join the team →", href: "/join" },
 };
 
 export const FOOTER = {
@@ -210,7 +247,7 @@ export const FOOTER = {
       ],
     },
     {
-      heading: "Join us",
+      heading: "Ways in",
       // Mirrors the three doors: waitlist · story · build. "Beta programme"
       // removed — beta folds into the waitlist (the /beta page stays live).
       links: [

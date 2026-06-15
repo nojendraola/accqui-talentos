@@ -86,7 +86,7 @@ export function BugReportForm() {
           We&apos;ll look into it.
         </p>
         <p style={{ fontSize: "14px", lineHeight: "1.6", color: "rgba(247, 246, 243, 0.78)" }}>
-          Your bug report is with the team. We triage everything that comes in
+          Your bug report is with us. We triage everything that comes in
           — if you left an email, we&apos;ll follow up once we&apos;ve had a look.
           Genuinely, thank you.
         </p>

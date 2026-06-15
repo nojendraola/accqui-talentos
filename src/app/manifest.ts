@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Accqui — Renting on the Record",
     short_name: "Accqui",
     description:
-      "A movement, a method, and a tool — for the eleven million UK tenants who deserve better. Coming to Leeds, 2026.",
+      "Tenant protection, built slowly and carefully. Listening first. Leeds first.",
     start_url: "/",
     display: "standalone",
     background_color: "#F7F6F3", // --paper

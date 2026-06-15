@@ -94,7 +94,7 @@ export function organizationLD(): OrgLD {
     email: "hello@accqui.com",
     logo: `${origin}/icon-512.png`,
     description:
-      "A movement, a method, and a tool — for UK tenants who deserve better. Coming to Leeds, 2026.",
+      "Tenant protection, built slowly and carefully. Listening first. Leeds first.",
     foundingDate: "2026",
     foundingLocation: { "@type": "Place", name: "Leeds, United Kingdom" },
   };

@@ -98,9 +98,9 @@ export default function SubmittedPage() {
           <section className="play-done__card" aria-label="What happens next">
             <h2 className="play-done__card-title">What happens next</h2>
             <p>
-              A person on the team reads your application properly — we use AI
-              tools to help us organise and summarise, but people make every
-              decision — so it takes us a little time to do yours justice. If
+              A person reads your application properly — we use AI tools to
+              help us organise and summarise, but people make every decision —
+              so it takes us a little time to do yours justice. If
               your story resonates, we&apos;ll be in touch to talk. Keep an eye
               on your inbox (a confirmation is on its way there too).
             </p>
@@ -111,7 +111,7 @@ export default function SubmittedPage() {
           </section>
 
           {/* Move-in demo CTA — surfacing the product at peak intent.
-              The candidate just bought into the mission; show them the product. */}
+              They've just applied; show them the product. */}
           <section className="play-done__card" aria-label="Try the product">
             <h2 className="play-done__card-title">Try the Move-in tool yourself</h2>
             <p>

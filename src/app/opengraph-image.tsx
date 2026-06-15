@@ -114,7 +114,7 @@ export default function OG() {
           }}
         >
           <span style={{ fontSize: 20, color: "#6B675F" }}>
-            A movement, a method, and a tool — for 11M UK tenants.
+            Tenant protection, built slowly and carefully. Listening first. Leeds first.
           </span>
           <span style={{ fontSize: 18, color: "#2D5BFF", fontWeight: 700 }}>
             accqui.com

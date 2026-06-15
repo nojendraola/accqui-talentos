@@ -55,7 +55,7 @@ export default function TermsPage() {
           <h2>What Accqui is right now</h2>
           <p>
             Accqui is pre-launch. What you can do today: join the waitlist,
-            apply to join the team, take part in the community and beta
+            apply to help build Accqui, take part in the community and beta
             programme, and use the demos and letter templates we publish.
             Where the site shows a preview of a future tool, we label it —
             previews don&apos;t create records, send letters, or store
@@ -65,7 +65,7 @@ export default function TermsPage() {
 
           <h2>Your account</h2>
           <p>
-            Applying to join the team creates an account once you verify your
+            Applying to help build Accqui creates an account once you verify your
             email — that&apos;s how your application is saved and how you get
             back into it. You&apos;re responsible for keeping your password
             private. You can change it any time in your portal, and you can
@@ -79,7 +79,7 @@ export default function TermsPage() {
           <p>
             When you apply, you promise the things you tell us are true. We
             promise to treat your application fairly and to keep it
-            confidential within the team. We use AI tools to help us
+            to the people who review it. We use AI tools to help us
             organise and summarise applications; people — not software —
             make every decision about them. Submitting an application
             doesn&apos;t create an employment relationship or any obligation
