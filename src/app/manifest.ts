@@ -14,12 +14,8 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#1c2233", // matches the icon's navy background for native chrome
     lang: "en-GB",
     icons: [
-      // Vector master — used wherever the browser supports it (modern Safari,
-      // Chrome, Firefox, Edge). Crisp at any size.
-      { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
-      // Raster fallbacks for older browsers + native app contexts (PWA install,
-      // Android home-screen, etc.). Apple specifically wants the
-      // apple-touch-icon to be a separate file.
+      // The app icon (final logo) is a raster PNG; PWA install / home-screen
+      // use the generated PNG set below.
       { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       // Maskable variant — Android/PWA will crop to a safe-area circle, so the

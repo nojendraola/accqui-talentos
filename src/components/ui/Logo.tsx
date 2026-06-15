@@ -42,6 +42,9 @@ interface LogoProps {
   wordmark?: string;
   /** Hide the "." accent (only used by "lockup"). Default false. */
   hideDot?: boolean;
+  /** Hide the square icon, rendering the wordmark alone (only used by
+   *  "lockup"). The nav uses this to show just "Accqui". */
+  hideMark?: boolean;
   /** Inline style override for the wrapper. */
   style?: React.CSSProperties;
   /** Additional className passed to the outer element. */
@@ -59,8 +62,9 @@ export function Logo({
   asLink,
   href = "/",
   ariaLabel,
-  wordmark = "accqui",
-  hideDot = false,
+  wordmark = "Accqui",
+  hideDot = true,
+  hideMark = false,
   style,
   className,
 }: LogoProps) {
@@ -114,13 +118,15 @@ export function Logo({
   const linkify = asLink ?? true;
   const inner = (
     <>
-      <img
-        src="/icon.svg"
-        alt=""
-        width={px}
-        height={px}
-        style={{ display: "inline-block", borderRadius: Math.round(px * 0.22) }}
-      />
+      {!hideMark && (
+        <img
+          src="/icon.svg"
+          alt=""
+          width={px}
+          height={px}
+          style={{ display: "inline-block", borderRadius: Math.round(px * 0.22) }}
+        />
+      )}
       <span
         style={{
           fontWeight: 800,
@@ -128,7 +134,7 @@ export function Logo({
           letterSpacing: "-0.025em",
           lineHeight: 1,
           color: "var(--ink, currentColor)",
-          textTransform: "lowercase",
+          textTransform: "none",
         }}
       >
         {wordmark}

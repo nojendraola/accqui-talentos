@@ -71,12 +71,14 @@ export const metadata: Metadata = {
   },
   // Promote social cards to large preview (Twitter/X, LinkedIn, iMessage)
   twitter: { card: "summary_large_image" },
-  // Favicon stack — SVG first for modern browsers (crisp at any size),
-  // raster fallbacks for older clients + native app contexts.
+  // Favicon stack — the new app-icon mark (final logo) is a raster PNG, so the
+  // browser-tab icon is the generated PNG/ICO set (no SVG favicon entry). The
+  // old icon.svg remains a file for inline nav use; icon-mark.svg stays the
+  // Safari pinned-tab mark.
   icons: {
     icon: [
-      { url: "/icon.svg", type: "image/svg+xml" },
       { url: "/favicon.ico", sizes: "16x16 32x32 48x48", type: "image/x-icon" },
+      { url: "/icon-32.png", sizes: "32x32", type: "image/png" },
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
     ],

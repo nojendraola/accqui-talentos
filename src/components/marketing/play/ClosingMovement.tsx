@@ -19,6 +19,7 @@ import Link from "next/link";
 import { WaitlistForm } from "../WaitlistForm";
 import { MANIFESTO, OWE, FOUNDER, BUILD, CTA, FOOTER } from "../landingContent";
 import { IMG } from "../landingImages";
+import { Logo } from "@/components/ui/Logo";
 import { legalLine } from "@/lib/legal";
 
 /* ── Shared constants ─────────────────────────────────────── */
@@ -519,15 +520,17 @@ function FooterSection() {
             icon + text combo it replaces. Constrained max-width keeps it
             readable on narrow viewports. */}
         <div className="cm-footer__brand-col">
-          <div className="cm-footer__wordmark" style={{ display: "block", marginBottom: 16 }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logo-wide-480.png"
-              alt={FOOTER.brand}
-              width={200}
-              height={100}
-              style={{ display: "block", maxWidth: 200, height: "auto" }}
-            />
+          {/* Dark footer: the cream-background wide logo can't go here, so we
+              render the adaptive SVG mark (currentColor) + the Accqui wordmark
+              in paper — crisp on the dark ink, no cream rectangle. */}
+          <div
+            className="cm-footer__wordmark"
+            style={{ display: "inline-flex", alignItems: "center", gap: 12, marginBottom: 16, color: "var(--paper)" }}
+          >
+            <Logo variant="mark" size="lg" ariaLabel={`${FOOTER.brand} — home`} />
+            <span style={{ fontWeight: 800, fontSize: 30, letterSpacing: "-0.025em", lineHeight: 1, color: "var(--paper)" }}>
+              {FOOTER.brand}
+            </span>
           </div>
           <p className="cm-footer__blurb">{FOOTER.blurb}</p>
         </div>

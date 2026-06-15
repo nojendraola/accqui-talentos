@@ -301,10 +301,8 @@ function PlayNav() {
       <div className="play-nav__inner">
         {/* Wordmark — icon + lockup. The icon is a tiny app-style square
             so the nav reads as a real brand mark, not just typography. */}
-        <Link href="/" className="play-nav__brand" aria-label="Accqui home" style={{ display: "inline-flex", alignItems: "center", gap: 10, textDecoration: "none" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon.svg" alt="" aria-hidden width={28} height={28} style={{ display: "block", borderRadius: 6 }} />
-          <span>{NAV.brand}.</span>
+        <Link href="/" className="play-nav__brand" aria-label="Accqui home" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
+          <span>{NAV.brand}</span>
         </Link>
 
         {/* Links */}

@@ -8,7 +8,7 @@
 // spine is the founder's claim — understanding before promises.
 
 export const NAV = {
-  brand: "accqui",
+  brand: "Accqui",
   links: [
     { label: "Why we exist", href: "#why" },
     { label: "What's coming", href: "#product" },
