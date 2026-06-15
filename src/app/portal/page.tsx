@@ -14,7 +14,13 @@ import type { Database } from "@/lib/supabase/types";
 import { NotificationBell } from "@/components/NotificationBell";
 import { HashSessionHandler } from "@/components/portal/HashSessionHandler";
 import { PortalTopBar } from "@/components/portal/PortalTopBar";
+import { ResumeCard } from "@/components/portal/ResumeCard";
+import { SCREENS } from "@/components/join/flow/screens";
 import { buildMetadata } from "@/lib/seo";
+
+// The progress denominator: how many legacy steps the flow has (currently 6).
+// Derived from the screen registry so it stays in sync if the flow changes.
+const TOTAL_STEPS = Math.max(...SCREENS.map((s) => s.legacyStep));
 
 export const metadata: Metadata = buildMetadata({
   title: "Your application",
@@ -154,6 +160,27 @@ function formatDateTime(value: string | null): string | null {
   }).format(date);
 }
 
+// A small, dependency-free relative-time label ("12 minutes ago", "yesterday").
+// Used by the saved-draft ResumeCard so "last saved" reads warmly. Falls back
+// to an absolute date for anything older than ~a week, and returns null for
+// missing/invalid input so the caller can simply omit the bit.
+function formatRelativeTime(value: string | null): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const diffMs = Date.now() - date.getTime();
+  const sec = Math.round(diffMs / 1000);
+  if (sec < 45) return "just now";
+  const min = Math.round(sec / 60);
+  if (min < 60) return `${min} minute${min === 1 ? "" : "s"} ago`;
+  const hr = Math.round(min / 60);
+  if (hr < 24) return `${hr} hour${hr === 1 ? "" : "s"} ago`;
+  const day = Math.round(hr / 24);
+  if (day === 1) return "yesterday";
+  if (day < 7) return `${day} days ago`;
+  return formatDate(value);
+}
+
 export default async function PortalPage() {
   const supabase = await supabaseServer();
   const {
@@ -213,13 +240,24 @@ export default async function PortalPage() {
   const { data: applicants } = await supabase
     .from("applicants")
     .select(
-      "id, full_name, email, role_interests, status, submitted_at, created_at, draft",
+      "id, full_name, email, role_interests, status, submitted_at, created_at, draft, email_verified_at, updated_at",
     )
     .or(orFilters)
     .order("submitted_at", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: false });
 
-  const application = applicants?.[0] ?? null;
+  // The most-recent submitted row drives the existing status/interview/feedback
+  // surface. A SAVED draft (draft = true, never submitted) drives the
+  // ResumeCard. Splitting them here is the fix for the misleading-status bug:
+  // a draft-only applicant must NOT see a fake "submitted" status, and a
+  // submitted applicant keeps every bit of their existing experience.
+  const submittedApp = applicants?.find((a) => !a.draft) ?? null;
+  const draftApp = applicants?.find((a) => a.draft) ?? null;
+
+  // `application` is retained for the bits that legitimately apply to ANY row
+  // (the hero greeting name, the empty-state branch). The submitted-status
+  // section below is driven by `submittedApp`, not this.
+  const application = submittedApp ?? draftApp ?? null;
 
   // Any role(s) they applied for, gathered across all matched rows so we don't
   // drop one if they applied more than once. role_interests is a text[] column.
@@ -241,18 +279,71 @@ export default async function PortalPage() {
       >
     | null = null;
 
-  if (application) {
+  // Interviews only ever belong to a SUBMITTED application, so key this on
+  // `submittedApp` — a draft-only applicant skips this round-trip entirely.
+  if (submittedApp) {
     const { data: interviews } = await supabase
       .from("interviews")
       .select("scheduled_at, meeting_url, duration_minutes")
-      .eq("applicant_id", application.id)
+      .eq("applicant_id", submittedApp.id)
       .order("scheduled_at", { ascending: false, nullsFirst: false })
       .limit(1);
     interview = interviews?.[0] ?? null;
   }
 
-  const status = application ? STATUS_LABELS[application.status] : null;
-  const submittedOn = formatDate(application?.submitted_at ?? null);
+  // ── Saved-draft progress (only fetched when there IS a draft) ──────────────
+  // Mirrors the aggregation the admin in-progress view does: furthest step
+  // (floored at 1, since basics are always saved), how many answers exist, and
+  // when the most recent answer landed. Plus whether a CV is on file. Scoped to
+  // THIS applicant's own draft id only — same RLS boundary as everything else.
+  let draftFurthestStep = 1;
+  let draftAnswersFilled = 0;
+  let draftCvUploaded = false;
+  let draftLastSavedLabel: string | null = null;
+
+  if (draftApp) {
+    const [{ data: answers }, { count: cvCount }] = await Promise.all([
+      supabase
+        .from("candidate_answers")
+        .select("step, updated_at")
+        .eq("applicant_id", draftApp.id),
+      supabase
+        .from("uploads")
+        .select("id", { count: "exact", head: true })
+        .eq("applicant_id", draftApp.id)
+        .eq("kind", "cv"),
+    ]);
+
+    draftAnswersFilled = answers?.length ?? 0;
+    draftCvUploaded = (cvCount ?? 0) > 0;
+
+    let lastAnswerMs = 0;
+    for (const a of answers ?? []) {
+      if (typeof a.step === "number") {
+        draftFurthestStep = Math.max(draftFurthestStep, a.step);
+      }
+      const t = a.updated_at ? Date.parse(a.updated_at) : 0;
+      if (!Number.isNaN(t) && t > lastAnswerMs) lastAnswerMs = t;
+    }
+
+    // lastSaved = the more recent of the draft row's own updated_at and the
+    // latest answer write, so it reflects any kind of edit they made.
+    const draftUpdatedMs = draftApp.updated_at
+      ? Date.parse(draftApp.updated_at)
+      : 0;
+    const lastSavedMs = Math.max(
+      Number.isNaN(draftUpdatedMs) ? 0 : draftUpdatedMs,
+      lastAnswerMs,
+    );
+    draftLastSavedLabel = lastSavedMs
+      ? formatRelativeTime(new Date(lastSavedMs).toISOString())
+      : null;
+  }
+
+  // The submitted-status surface is driven STRICTLY by `submittedApp` so a
+  // draft-only applicant never sees a misleading "you submitted" status.
+  const status = submittedApp ? STATUS_LABELS[submittedApp.status] : null;
+  const submittedOn = formatDate(submittedApp?.submitted_at ?? null);
   const interviewWhen = formatDateTime(interview?.scheduled_at ?? null);
 
   return (
@@ -337,9 +428,29 @@ export default async function PortalPage() {
             </div>
           )}
 
-          {!application ? (
-            // ── Empty state ────────────────────────────────────────────────
-            <div className="play-portal__empty">
+          {draftApp && (
+            // ── Saved draft — top of the application area ───────────────────
+            // FUNNEL-CRITICAL: a saved draft (never submitted) gets its own
+            // calm "pick up where you left off" card at the top. It sits ABOVE
+            // any submitted status (an applicant can have both: an in-flight
+            // draft and an earlier submitted application), and its CTA reuses
+            // the existing server-backed resume in FlowEngine via /join/apply.
+            <ResumeCard
+              furthestStep={draftFurthestStep}
+              totalSteps={TOTAL_STEPS}
+              answersFilled={draftAnswersFilled}
+              lastSavedLabel={draftLastSavedLabel}
+              cvUploaded={draftCvUploaded}
+              emailVerified={Boolean(draftApp.email_verified_at)}
+            />
+          )}
+
+          {!submittedApp ? (
+            !draftApp ? (
+              // ── Empty state ──────────────────────────────────────────────
+              // Only when there is NO submitted application AND NO saved draft.
+              // (A draft-only applicant sees the ResumeCard above instead.)
+              <div className="play-portal__empty">
               <h2 className="play-portal__empty-title">
                 {isAdmin
                   ? "No application linked to this email."
@@ -360,41 +471,12 @@ export default async function PortalPage() {
                   </Link>
                 </div>
               )}
-            </div>
-          ) : application.draft ? (
-            // ── Draft — not sent yet ───────────────────────────────────────
-            // FUNNEL-CRITICAL: drafts have no real status (the row defaults
-            // to "new"), so consulting STATUS_LABELS here used to show
-            // "Received — we're reading it" for an application that was
-            // never submitted. Drafts now branch FIRST and get one honest
-            // card whose primary CTA is resuming the application. The
-            // submitted-status pill/copy, "What happens next" timeline and
-            // feedback link are all suppressed until they actually apply.
-            <div className="play-portal__status">
-              <div className="play-portal__status-row">
-                <span className="play-portal__status-pill play-portal__status-pill--draft">
-                  Draft · not sent yet
-                </span>
               </div>
-              <h2 className="play-portal__status-headline">
-                You haven&apos;t sent it yet.
-              </h2>
-              <p className="play-portal__status-body">
-                Everything you&apos;ve typed is saved. Pick up where you left
-                off — your answers will be prefilled.
-              </p>
-              <div className="play-portal__actions">
-                <Link href="/join/apply" className="play-btn play-btn-primary">
-                  Resume application →
-                </Link>
-              </div>
-              <div className="play-portal__status-meta">
-                <span>
-                  Started{" "}
-                  <strong>{formatDate(application.created_at) ?? "—"}</strong>
-                </span>
-              </div>
-            </div>
+            ) : (
+              // Draft-only applicant: the ResumeCard above is the whole story.
+              // No submitted status, timeline, interview or feedback applies yet.
+              null
+            )
           ) : (
             <>
               {/* Status card */}
@@ -413,7 +495,7 @@ export default async function PortalPage() {
                 <div className="play-portal__status-meta">
                   <span>
                     {submittedOn ? "Submitted" : "Started"}{" "}
-                    <strong>{submittedOn ?? formatDate(application.created_at) ?? "—"}</strong>
+                    <strong>{submittedOn ?? formatDate(submittedApp.created_at) ?? "—"}</strong>
                   </span>
                 </div>
               </div>
@@ -528,7 +610,7 @@ export default async function PortalPage() {
                   interview has happened the feedback page is a guaranteed
                   empty state, so showing the link earlier only manufactures
                   a dead end on the page meant to reassure. */}
-              {FEEDBACK_VISIBLE_STATUSES.includes(application.status) && (
+              {FEEDBACK_VISIBLE_STATUSES.includes(submittedApp.status) && (
                 <div className="play-portal__actions">
                   <Link
                     href="/portal/feedback"

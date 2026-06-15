@@ -26,6 +26,11 @@ type UploadState =
 
 const BUCKET = UPLOAD_LIMITS.candidate.bucket; // "candidate-files"
 
+// How long we'll wait on the signed-URL upload before treating it as a hung
+// connection. The storage SDK gives no progress events, so without this a
+// stalled upload spins forever; we surface a retryable error instead.
+const UPLOAD_TIMEOUT_MS = 60_000;
+
 // Pull a sensible file extension from the filename, falling back to "bin".
 function extOf(filename: string): string {
   const dot = filename.lastIndexOf(".");
@@ -62,7 +67,14 @@ export function UploadField(props: {
       });
       return;
     }
-    if (!(limits.accept as readonly string[]).includes(file.type)) {
+    // Some valid PDFs report an empty file.type (no OS MIME mapping). Treat an
+    // empty type as application/pdf when the filename ends in ".pdf"; we use
+    // this resolved type for the accept check and the upload contentType below.
+    const isEmptyTypePdf =
+      file.type === "" && file.name.toLowerCase().endsWith(".pdf");
+    const resolvedType = isEmptyTypePdf ? "application/pdf" : file.type;
+
+    if (!(limits.accept as readonly string[]).includes(resolvedType)) {
       setState({
         phase: "error",
         message: "That file type isn't supported. PDFs and images (PNG, JPEG, WEBP, HEIC) work best.",
@@ -93,20 +105,44 @@ export function UploadField(props: {
         return;
       }
 
-      // 3. Upload the bytes straight to storage via the signed URL.
+      // 3. Upload the bytes straight to storage via the signed URL. The SDK
+      //    surfaces no progress and no built-in timeout, so we race it against
+      //    a 60s deadline: a hung connection rejects with TIMEOUT below and
+      //    becomes a retryable error instead of an endless spinner.
       const supabase = supabaseBrowser();
-      const { error: uploadError } = await supabase.storage
-        .from(BUCKET)
-        .uploadToSignedUrl(signed.path, signed.token, file, {
-          contentType: file.type,
-        });
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const { error: uploadError } = await Promise.race([
+          supabase.storage
+            .from(BUCKET)
+            .uploadToSignedUrl(signed.path, signed.token, file, {
+              contentType: resolvedType,
+            }),
+          new Promise<never>((_, reject) => {
+            timeoutId = setTimeout(() => reject(new Error("TIMEOUT")), UPLOAD_TIMEOUT_MS);
+          }),
+        ]);
 
-      if (uploadError) {
+        if (uploadError) {
+          setState({
+            phase: "error",
+            message: "Upload didn't go through. Have another go in a moment?",
+          });
+          return;
+        }
+      } catch (err) {
+        // Timeout (or any thrown upload failure): always return to a usable
+        // error state — never leave the input stuck in "uploading".
         setState({
           phase: "error",
-          message: "Upload didn't go through. Have another go in a moment?",
+          message:
+            err instanceof Error && err.message === "TIMEOUT"
+              ? "That took too long — check your connection and tap to try again."
+              : "Upload didn't go through. Have another go in a moment?",
         });
         return;
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
       }
 
       // 4. Record the upload via a server action (service-role).
@@ -251,6 +287,21 @@ export function UploadField(props: {
             </span>
             <span style={{ fontSize: "12px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--muted)" }}>
               Tap to try again
+            </span>
+            {/* Support-only fallback. Does NOT advance the flow, set cv_present,
+                or offer a skip path — the CV stays mandatory. The mailto link
+                sits inside the <label>, so we stop the click from re-opening
+                the picker and let the browser handle the mailto instead. */}
+            <span style={{ fontSize: "12px", color: "var(--muted)" }}>
+              If your CV won&apos;t upload, email it to{" "}
+              <a
+                href="mailto:hello@accqui.com"
+                onClick={(e) => e.stopPropagation()}
+                style={{ color: "var(--blue)", textDecoration: "underline" }}
+              >
+                hello@accqui.com
+              </a>{" "}
+              and we&apos;ll help you finish.
             </span>
           </>
         )}

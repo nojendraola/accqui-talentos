@@ -62,6 +62,10 @@ export default function PrivacyPage() {
             final submission, for operational and support purposes. You can ask
             us to delete an unsubmitted draft at any time.
           </p>
+          <p>
+            If you start an application and return later, we may use your saved
+            answers to let you continue from where you left off.
+          </p>
 
           <h2>Your Move-In Record</h2>
           <p>
