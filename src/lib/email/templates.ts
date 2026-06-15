@@ -72,7 +72,8 @@ export type EmailTemplateKey =
   | "record-created"
   | "feedback-request"
   | "heard-edition"
-  | "application-follow-up";
+  | "application-follow-up"
+  | "application-status-update";
 
 export interface TemplateVariable {
   name: string;
@@ -1359,6 +1360,87 @@ const heardEdition: EmailTemplate = {
   },
 };
 
+// Forward-milestone copy, keyed by the new status. Rejected/waitlisted keep
+// their own dedicated templates; these cover the "good news" path.
+const APPLICATION_STATUS_COPY: Record<
+  string,
+  { subject: string; headline: string; body: string[] }
+> = {
+  shortlisted: {
+    subject: "Good news about your Accqui application",
+    headline: "You've been shortlisted.",
+    body: [
+      "Your application stood out — a person read it properly and wanted to take it further. You've been shortlisted.",
+      "We'll be in touch soon with what happens next. There's nothing you need to do right now.",
+    ],
+  },
+  interview_invited: {
+    subject: "We'd like to interview you — Accqui",
+    headline: "We'd like to talk.",
+    body: [
+      "We've really liked what we've seen, and we'd like to invite you to interview.",
+      "We'll follow up shortly with a link to book a time that suits you — keep an eye on your inbox.",
+    ],
+  },
+  offer: {
+    subject: "An offer from Accqui",
+    headline: "There's an offer for you.",
+    body: [
+      "We'd like to offer you a place helping build Accqui — we were genuinely impressed by your application.",
+      "We'll be in touch with the details. We really hope you'll say yes.",
+    ],
+  },
+  accepted: {
+    subject: "Welcome to Accqui",
+    headline: "You're in — welcome aboard.",
+    body: [
+      "It's official: welcome to Accqui. We're genuinely glad you're joining us.",
+      "We'll be in touch shortly with what happens next.",
+    ],
+  },
+};
+
+const applicationStatusUpdate: EmailTemplate = {
+  key: "application-status-update",
+  name: "Application — status update",
+  description:
+    "Warm milestone email when an admin moves an application forward (shortlisted, interview invited, offer, accepted). The copy is chosen by the `status` variable. Rejected/waitlisted use their own templates.",
+  when:
+    "Triggered by updateApplicantStatus when an admin sets a forward status (the human-decision path; auto-advance does not send this).",
+  criticality: "best-effort",
+  variables: [
+    { name: "fullName", description: "Applicant's full name (first word used).", sample: "Nisarg Shah" },
+    { name: "status", description: "The new status driving the copy.", sample: "interview_invited" },
+  ],
+  render: (vars) => {
+    const fullName = String(vars.fullName ?? "");
+    const firstName = fullName.trim().split(/\s+/)[0] || "there";
+    const status = String(vars.status ?? "");
+    const copy = APPLICATION_STATUS_COPY[status] ?? APPLICATION_STATUS_COPY.shortlisted;
+    const subject = copy.subject;
+    const text = [`Hi ${firstName},`, "", ...copy.body, "", "— Accqui"].join("\n");
+    const bodyHtml = copy.body
+      .map(
+        (p) =>
+          `<p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">${escapeHtml(p)}</p>`,
+      )
+      .join("\n      ");
+    const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · your application", PLAY_BLUE)}
+      <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        ${escapeHtml(copy.headline)}
+      </h1>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">Hi ${escapeHtml(firstName)},</p>
+      ${bodyHtml}
+      <p style="margin:28px 0 0;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">&mdash; Accqui</p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
 // ─── Registry ─────────────────────────────────────────────────────────────
 
 export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
@@ -1379,6 +1461,7 @@ export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
   "feedback-request": feedbackRequest,
   "heard-edition": heardEdition,
   "application-follow-up": applicationFollowUp,
+  "application-status-update": applicationStatusUpdate,
 };
 
 export function getTemplate(key: EmailTemplateKey): EmailTemplate {

@@ -396,6 +396,21 @@ export async function sendApplicationDecision(
   return rendered ? "sent" : "skipped";
 }
 
+/**
+ * Warm "your application moved forward" email for the forward milestones
+ * (shortlisted / interview_invited / offer / accepted). Copy is chosen inside
+ * the template by `status`. Best-effort; returns the true outcome to audit.
+ */
+export async function sendApplicationStatusUpdate(
+  to: string,
+  fullName: string,
+  status: string,
+  opts?: SendContext,
+): Promise<"sent" | "skipped"> {
+  const rendered = await send("application-status-update", to, { fullName, status }, opts);
+  return rendered ? "sent" : "skipped";
+}
+
 /** Invite someone to the Leeds beta cohort with their one-time accept URL.
  *  Best-effort gating; the calling action treats a thrown send failure as
  *  reason to revoke the half-created invite. */

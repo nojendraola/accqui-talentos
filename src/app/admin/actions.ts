@@ -11,7 +11,18 @@ import { requireAdmin } from "@/lib/admin/guards";
 import { isApplicationStatus, type ApplicationStatus } from "@/lib/admin/status";
 import { createNotification } from "@/lib/notifications";
 import { logAudit } from "@/lib/audit";
-import { sendApplicationDecision } from "@/lib/email/resend";
+import { sendApplicationDecision, sendApplicationStatusUpdate } from "@/lib/email/resend";
+
+// Forward milestones an admin can set that warrant a "good news" email to the
+// applicant. Internal states (new / ai_reviewed / manual_review / interview_
+// booked / interview_complete / task_sent / withdrawn) deliberately send NO
+// email. Rejected/waitlisted go through sendApplicationDecision below.
+const FORWARD_EMAIL_STATUSES = new Set<ApplicationStatus>([
+  "shortlisted",
+  "interview_invited",
+  "offer",
+  "accepted",
+]);
 
 // Friendly notification copy per status (only the ones worth pinging about).
 const STATUS_NOTIFICATION: Partial<Record<ApplicationStatus, string>> = {
@@ -99,7 +110,9 @@ export async function updateApplicantStatus(
   // Decision email — best effort; never block the status update on email.
   // The template pause still applies: the loader returns null when an admin
   // disables the template, and the sender no-ops without a Resend key.
-  if (decisionKind && current.email) {
+  // `before !== status` guards against re-emailing when the status didn't
+  // actually change (e.g. an admin re-selects the same value).
+  if (decisionKind && before !== status && current.email) {
     let emailOutcome: "sent" | "skipped" | "failed";
     try {
       emailOutcome = await sendApplicationDecision(
@@ -122,6 +135,38 @@ export async function updateApplicantStatus(
       actorId: admin.userId,
       actorEmail: admin.email,
       after: { kind: decisionKind, outcome: emailOutcome },
+      metadata: { to: current.email },
+    });
+  }
+
+  // Forward-milestone email — shortlisted / interview_invited / offer / accepted.
+  // Best effort; only when the status actually changed to a forward milestone
+  // and they have an email. (Interview invites that need a booking link still
+  // go through the dedicated interview action — this is the lightweight ping.)
+  if (
+    FORWARD_EMAIL_STATUSES.has(status) &&
+    before !== status &&
+    current.email
+  ) {
+    let emailOutcome: "sent" | "skipped" | "failed";
+    try {
+      emailOutcome = await sendApplicationStatusUpdate(
+        current.email,
+        current.full_name ?? "",
+        status,
+        { entityType: "applicant", entityId: applicantId },
+      );
+    } catch (emailErr) {
+      console.error("[admin] status email failed (non-fatal):", emailErr);
+      emailOutcome = "failed";
+    }
+    await logAudit({
+      action: "applicant.status_email",
+      entityType: "applicant",
+      entityId: applicantId,
+      actorId: admin.userId,
+      actorEmail: admin.email,
+      after: { status, outcome: emailOutcome },
       metadata: { to: current.email },
     });
   }
