@@ -13,6 +13,11 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { MAX_ROLE_SELECTIONS } from "@/lib/constants/roles";
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UPLOAD_KINDS = ["cv", "portfolio", "evidence", "audio", "video", "other"] as const;
+const UPLOAD_BUCKETS = ["candidate-files", "video-submissions", "audio-submissions"] as const;
+type UploadKind = (typeof UPLOAD_KINDS)[number];
+type UploadBucket = (typeof UPLOAD_BUCKETS)[number];
 
 export interface DraftBasics {
   full_name: string;
@@ -158,6 +163,87 @@ export async function saveAnswers(
   } catch (err) {
     console.error("saveAnswers error:", err);
     return { ok: false, error: "Couldn't save answers." };
+  }
+}
+
+export interface RecordUploadInput {
+  applicantId: string;
+  kind: UploadKind;
+  bucket: string;
+  path: string;
+  filename: string;
+  mimeType?: string | null;
+  sizeBytes?: number | null;
+}
+
+/**
+ * Persist a row in `uploads` after the browser has uploaded the bytes to
+ * storage. The browser uploads directly (the anon storage policy permits it),
+ * then calls this to record the file — via the service-role client, like every
+ * other write in this flow.
+ *
+ * Why this MUST be server-side: once OTP stamps `user_id` on the draft, the
+ * applicant is no longer anon-visible (the anon SELECT policy is
+ * `draft = true AND user_id IS NULL`), so the anon `uploads` INSERT RLS check
+ * can no longer find it and the insert is denied — the "Uploaded, but we
+ * couldn't save the record" error. Writing here removes that dependency and
+ * works for every session state (anon, OTP-stamped, signed-in).
+ *
+ * Security: the unguessable applicant UUID is the capability. We additionally
+ * require the storage path to live under that applicant's own folder and the
+ * applicant to still be an in-progress draft — equivalent to, or stronger than,
+ * the anon RLS it replaces.
+ */
+export async function recordUpload(
+  input: RecordUploadInput,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { applicantId, kind, bucket, path, filename } = input;
+
+  if (!applicantId || !UUID_RE.test(applicantId)) {
+    return { ok: false, error: "Bad applicant id." };
+  }
+  if (!UPLOAD_KINDS.includes(kind)) {
+    return { ok: false, error: "Unsupported upload kind." };
+  }
+  if (!UPLOAD_BUCKETS.includes(bucket as UploadBucket)) {
+    return { ok: false, error: "Unsupported bucket." };
+  }
+  // Defense in depth: the object path must live under this applicant's folder
+  // (matches how UploadField/MediaCapture name their objects).
+  if (!path || !path.startsWith(`${applicantId}/`)) {
+    return { ok: false, error: "Bad upload path." };
+  }
+  if (!filename || filename.length > 500) {
+    return { ok: false, error: "Bad filename." };
+  }
+
+  const supabase = supabaseAdmin();
+  try {
+    // Guard: only attach files to an in-progress draft.
+    const { data: app } = await supabase
+      .from("applicants")
+      .select("draft")
+      .eq("id", applicantId)
+      .maybeSingle();
+    if (!app) return { ok: false, error: "Draft not found." };
+    if (!app.draft) {
+      return { ok: false, error: "This application has already been submitted." };
+    }
+
+    const { error } = await supabase.from("uploads").insert({
+      applicant_id: applicantId,
+      kind,
+      bucket,
+      path,
+      filename,
+      mime_type: input.mimeType ?? null,
+      size_bytes: input.sizeBytes ?? null,
+    });
+    if (error) throw error;
+    return { ok: true };
+  } catch (err) {
+    console.error("recordUpload error:", err);
+    return { ok: false, error: "Couldn't save the file record. Please try again." };
   }
 }
 

@@ -16,6 +16,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { recordUpload } from "@/app/join/apply/draft-actions";
 import { UPLOAD_LIMITS } from "@/lib/constants/uploads";
 
 type Tab = "record" | "upload";
@@ -213,17 +214,20 @@ export function MediaCapture(props: {
         return;
       }
 
-      const { error: rowError } = await supabase.from("uploads").insert({
-        applicant_id: props.applicantId,
+      // Record via a server action (service-role) — a direct browser insert
+      // fails once OTP has stamped user_id on the draft (the applicant is no
+      // longer anon-visible to the uploads RLS check).
+      const rec = await recordUpload({
+        applicantId: props.applicantId,
         kind, // "audio" | "video"
         bucket: limits.bucket,
         path,
         filename,
-        mime_type: blob.type || recordedMimeRef.current || null,
-        size_bytes: blob.size,
+        mimeType: blob.type || recordedMimeRef.current || null,
+        sizeBytes: blob.size,
       });
 
-      if (rowError) {
+      if (!rec.ok) {
         setStatus({ phase: "error", message: "Uploaded, but we couldn't save the record. Try again?" });
         return;
       }

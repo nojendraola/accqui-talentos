@@ -15,6 +15,7 @@
 
 import { useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { recordUpload } from "@/app/join/apply/draft-actions";
 import { UPLOAD_LIMITS } from "@/lib/constants/uploads";
 
 type UploadState =
@@ -92,18 +93,20 @@ export function UploadField(props: {
         return;
       }
 
-      // 3. Record the upload so it can be found later.
-      const { error: rowError } = await supabase.from("uploads").insert({
-        applicant_id: props.applicantId,
+      // 3. Record the upload via a server action (service-role). A direct
+      //    browser insert fails once OTP has stamped user_id on the draft —
+      //    the applicant is no longer anon-visible to the uploads RLS check.
+      const rec = await recordUpload({
+        applicantId: props.applicantId,
         kind: props.kind,
         bucket: BUCKET,
         path,
         filename: file.name,
-        mime_type: file.type,
-        size_bytes: file.size,
+        mimeType: file.type,
+        sizeBytes: file.size,
       });
 
-      if (rowError) {
+      if (!rec.ok) {
         setState({
           phase: "error",
           message: "Uploaded, but we couldn't save the record. Try again?",
