@@ -17,6 +17,7 @@
 //   • a row that already has a recorded follow-up (lastFollowUpLabel ≠ "—")
 //     requires an extra "send again" confirm step before it can be re-sent.
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   sendFollowUpEmail,
@@ -34,8 +35,11 @@ export type InProgressRow = {
   cvUploaded: boolean;
   emailVerified: boolean;
   lastActiveLabel: string;
-  /** Relative "last follow-up sent" label, or "—" when none recorded. */
+  /** Relative "last follow-up sent" label, or "—" when none recorded.
+   *  Used for the re-send guard + shown as the hover tooltip. */
   lastFollowUpLabel: string;
+  /** Exact "last follow-up sent" timestamp (e.g. "15 Jun 2026, 23:18"), or "—". */
+  lastFollowUpExact: string;
 };
 
 // The exact resume link every reminder points at (mirrors the email contract).
@@ -366,12 +370,18 @@ export function InProgressFollowUp({ rows }: { rows: InProgressRow[] }) {
                       />
                     </td>
                     <td className="px-3 py-3.5">
-                      <span className="font-medium text-[var(--brand-ink-admin)]">
-                        {row.name}
-                      </span>
-                      <span className="block truncate text-xs text-[var(--brand-gray-admin)] md:hidden">
-                        {row.email}
-                      </span>
+                      <Link
+                        href={`/admin/applications/${row.id}`}
+                        className="block"
+                        title="View saved answers + where they left off"
+                      >
+                        <span className="font-medium text-[var(--brand-ink-admin)] group-hover:text-[var(--brand-navy)] group-hover:underline">
+                          {row.name}
+                        </span>
+                        <span className="block truncate text-xs text-[var(--brand-gray-admin)] md:hidden">
+                          {row.email}
+                        </span>
+                      </Link>
                     </td>
                     <td className="px-4 py-3.5 text-[var(--brand-ink-admin)]">
                       <span className="font-medium tabular-nums">
@@ -408,32 +418,45 @@ export function InProgressFollowUp({ rows }: { rows: InProgressRow[] }) {
                         <span className="text-[var(--brand-ink-admin)]">
                           Just sent
                         </span>
+                      ) : row.lastFollowUpExact !== "—" ? (
+                        <span className="tabular-nums" title={row.lastFollowUpLabel}>
+                          {row.lastFollowUpExact}
+                        </span>
                       ) : (
-                        row.lastFollowUpLabel
+                        "—"
                       )}
                     </td>
                     <td className="px-5 py-3.5 text-right">
-                      {alreadySentSession ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs text-[var(--brand-gray-admin)]">
-                          <span
-                            aria-hidden="true"
-                            className="h-1.5 w-1.5 rounded-full bg-emerald-500"
-                          />
-                          Sent
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSingleMsg(null);
-                            setPreviewRow(row);
-                          }}
-                          disabled={pending}
-                          className="cursor-pointer rounded-[var(--radius-md)] border border-[var(--brand-navy)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--brand-navy)] transition-colors hover:bg-[var(--brand-cream-admin)] disabled:cursor-not-allowed disabled:opacity-45"
+                      <div className="inline-flex items-center justify-end gap-3">
+                        <Link
+                          href={`/admin/applications/${row.id}`}
+                          className="text-xs font-medium text-[var(--brand-navy)] underline-offset-2 hover:underline"
+                          title="See their saved answers + where they left off"
                         >
-                          {previouslySent ? "Send again" : "Send follow-up"}
-                        </button>
-                      )}
+                          View
+                        </Link>
+                        {alreadySentSession ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs text-[var(--brand-gray-admin)]">
+                            <span
+                              aria-hidden="true"
+                              className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+                            />
+                            Sent
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSingleMsg(null);
+                              setPreviewRow(row);
+                            }}
+                            disabled={pending}
+                            className="cursor-pointer rounded-[var(--radius-md)] border border-[var(--brand-navy)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--brand-navy)] transition-colors hover:bg-[var(--brand-cream-admin)] disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            {previouslySent ? "Send again" : "Send follow-up"}
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );

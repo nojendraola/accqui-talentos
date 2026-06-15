@@ -37,6 +37,19 @@ function timeAgo(ms: number): string {
   return `${d} day${d === 1 ? "" : "s"} ago`;
 }
 
+// Exact local timestamp for the "Last follow-up" column, e.g. "15 Jun 2026, 23:18".
+const EXACT_FMT = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+function formatExact(ms: number): string {
+  return ms ? EXACT_FMT.format(new Date(ms)) : "—";
+}
+
 export default async function InProgressPage() {
   const supabase = await supabaseServer();
 
@@ -123,6 +136,7 @@ export default async function InProgressPage() {
           emailVerified: d.email_verified_at != null,
           lastActiveLabel: timeAgo(lastActiveMs),
           lastFollowUpLabel: followUpMs ? timeAgo(followUpMs) : "—",
+          lastFollowUpExact: formatExact(followUpMs),
         } satisfies InProgressRow,
         lastActiveMs,
       };
