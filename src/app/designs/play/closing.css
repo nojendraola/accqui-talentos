@@ -688,12 +688,15 @@
   display: inline-flex;
   align-items: center;
 }
-/* Door 1's inline waitlist form fills the card and left-aligns. */
-.dsgn-play .play-closing .cm-door .cm-cta__form-wrap {
-  max-width: 100%;
+/* Door 1's inline COMPACT waitlist form: it carries its own inline styling,
+   so it must NOT inherit the wide .cm-cta__form-wrap CSS (that turned it into
+   a flex container and pushed the button outside the card). It just fills the
+   card width; the form's own flex row (input flex:1 + button) fits inside. */
+.dsgn-play .play-closing .cm-door__form {
+  width: 100%;
 }
-.dsgn-play .play-closing .cm-door .cm-cta__form-wrap form {
-  justify-content: flex-start;
+.dsgn-play .play-closing .cm-door__form .waitlist-form {
+  max-width: 100%;
 }
 .dsgn-play .play-closing .cm-door__city {
   font-size: 13px;

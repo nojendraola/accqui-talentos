@@ -463,7 +463,7 @@ function CtaSection() {
             <h3 className="cm-door__title">{CTA.doors.waitlist.title}</h3>
             <p className="cm-door__who">{CTA.doors.waitlist.who}</p>
             <p className="cm-door__line">{CTA.doors.waitlist.line}</p>
-            <div className="cm-cta__form-wrap cm-door__action">
+            <div className="cm-door__action cm-door__form">
               <WaitlistForm compact />
             </div>
             <p className="cm-door__city">{CTA.cityLine}</p>
