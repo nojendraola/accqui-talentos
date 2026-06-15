@@ -178,7 +178,18 @@ export async function submitApplication(
       .eq("draft", true)
       .select("id");
 
-    if (updateError) throw updateError;
+    if (updateError) {
+      // 23505 = unique violation on applicants_email_unique: this email already
+      // has a SUBMITTED application. The applicant is already on file, so a
+      // duplicate submit is treated as a graceful success (the client routes to
+      // the "It's sent" page) rather than surfacing a raw database error. The
+      // duplicate draft simply stays a draft; the original submission stands.
+      // Anything else still bubbles up exactly as before.
+      if (updateError.code === "23505") {
+        return { ok: true };
+      }
+      throw updateError;
+    }
     if (!promoted || promoted.length === 0) {
       return { ok: false, error: "This application has already been submitted." };
     }
