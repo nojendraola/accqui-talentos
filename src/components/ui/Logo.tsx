@@ -64,7 +64,10 @@ export function Logo({
   ariaLabel,
   wordmark = "Accqui",
   hideDot = true,
-  hideMark = false,
+  // Chrome lockups are wordmark-only by default (the brand mark is reserved
+  // for the favicon / app icon / auth badge). Pass hideMark={false} to bring
+  // the square mark back for a specific lockup.
+  hideMark = true,
   style,
   className,
 }: LogoProps) {
@@ -120,7 +123,7 @@ export function Logo({
     <>
       {!hideMark && (
         <img
-          src="/icon.svg"
+          src="/apple-touch-icon.png"
           alt=""
           width={px}
           height={px}

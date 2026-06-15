@@ -403,7 +403,7 @@ function FlowEngine() {
                 </button>
                 <SaveDot saving={basicsSaveError ? "error" : saving} />
               </div>
-              <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui — home" />
+              <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui — home" hideMark={false} />
               <div aria-hidden="true" />
             </div>
             <div
