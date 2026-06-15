@@ -2,7 +2,7 @@
 //
 // Pins items 1.3, 1.5, 1.6, 2.4, 2.5, 4.5, 5.11, 16.1 from the QA matrix:
 //   - Homepage brand link to /
-//   - Homepage primary nav CTA "Join the waitlist" → #join (Sprint 3)
+//   - Homepage primary nav CTA "Help build Accqui" → /join
 //   - Homepage hash anchors target existing DOM ids
 //   - Footer Contact = mailto:, Privacy = /privacy
 //   - PublicNav present on 5 non-homepage public routes
@@ -23,13 +23,14 @@ test.describe("Homepage navigation", () => {
     await expect(brand).toHaveAttribute("href", "/");
   });
 
-  test('primary nav CTA "Join the waitlist" anchors to #join', async ({ page }) => {
-    // Sprint 3 Three-Doors contract: the nav's bold action is the tenant
-    // waitlist, not the contributor funnel.
+  test('primary nav CTA "Help build Accqui" links to /join', async ({ page }) => {
+    // The nav's bold action is now the contributor path (founder change).
+    // The waitlist still lives in the hero form, the closing three-door, and
+    // the footer.
     await page.goto("/");
-    const cta = page.getByRole("link", { name: /join the waitlist/i }).first();
+    const cta = page.getByRole("link", { name: /help build accqui/i }).first();
     await expect(cta).toBeVisible();
-    await expect(cta).toHaveAttribute("href", "#join");
+    await expect(cta).toHaveAttribute("href", "/join");
   });
 
   test("hash anchors target existing DOM ids", async ({ page }) => {

@@ -13,12 +13,14 @@ export const NAV = {
     { label: "Why we exist", href: "#why" },
     { label: "What's coming", href: "#product" },
     { label: "What we owe you", href: "#how" },
-    { label: "Help build it", href: "/join" },
+    // "Help build it" text link removed — the nav CTA below now carries the
+    // contributor path prominently (one door, one name: Help build Accqui).
   ],
   // Returning applicants — entry to /portal via /auth/signin.
   signIn: { label: "Sign in", href: "/auth/signin" },
-  // Primary door: the waitlist capture in the closing CTA (section id="join").
-  cta: { label: "Join the waitlist", href: "#join" },
+  // Primary nav button → the contributor path. (The waitlist still lives in
+  // the hero inline form, the closing three-door, and the footer.)
+  cta: { label: "Help build Accqui", href: "/join" },
 };
 
 export const HERO = {
