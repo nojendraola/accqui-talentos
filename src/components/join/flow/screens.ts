@@ -85,8 +85,13 @@ export interface ScreenConfig {
    *  grouping is pure layout, no data path changes. A field's `heading` is shown
    *  as its sub-question; set it to "" for fields whose renderer already draws
    *  its own label (phone / location / links / university). Fields inside a group
-   *  must NOT set autoAdvance (that advances the whole flow) and govern their
-   *  visibility via the GROUP's showIf, not per-field. */
+   *  must NOT set autoAdvance (that would advance the whole flow). Visibility
+   *  works at two levels: the GROUP may have its own showIf to gate the whole
+   *  card, AND a sub-field MAY have a PER-FIELD showIf for an inline conditional
+   *  reveal (e.g. about_startup_detail when about_startup==='yes'). GroupInput
+   *  filters visible sub-fields by their showIf against the merged map, and
+   *  screenError skips a hidden sub-field's validate — so a hidden inline
+   *  follow-up never blocks Continue. */
   fields?: ScreenConfig[];
 }
 
