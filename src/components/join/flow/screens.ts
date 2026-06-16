@@ -18,6 +18,8 @@ import { readArray } from "@/components/join/types";
 
 export type ScreenKind =
   | "text"
+  | "date"
+  | "select"
   | "textarea"
   | "voice"
   | "email-otp"
@@ -133,6 +135,26 @@ const CAPTURE_TOOL_OPTIONS: ScreenOption[] = [
   "Other",
 ].map((s) => ({ id: s, label: s }));
 
+// Section 1 dropdowns — the option id IS the label, so the stored
+// candidate_answers value reads naturally in admin.
+const YEAR_OF_STUDY_OPTIONS: ScreenOption[] = [
+  "Year 1",
+  "Year 2",
+  "Year 3",
+  "Year 4",
+  "Master's",
+  "PhD",
+  "Graduated",
+  "Other",
+].map((s) => ({ id: s, label: s }));
+
+const INTERNSHIP_DURATION_OPTIONS: ScreenOption[] = [
+  "1–3 months",
+  "3–6 months",
+  "6–12 months",
+  "Flexible",
+].map((s) => ({ id: s, label: s }));
+
 // ── The sequence ──────────────────────────────────────────────────────────
 
 export const SCREENS: ScreenConfig[] = [
@@ -162,22 +184,73 @@ export const SCREENS: ScreenConfig[] = [
     placeholder: "you@example.com",
     // Validation handled by the OTP gate in the engine (emailVerified).
   },
-  // Grouped basics — phone + location + university on ONE card. Each sub-field
-  // keeps its own kind/questionKey/legacyStep, so it writes to the exact same
-  // applicants column as before; this is pure layout. Sub-headings are "" because
-  // PhoneInput / LocationInput / TextInput(university) each draw their own label.
+  // ════════ SECTION 1 — Basic information ════════
+  // Country of living — reuses the location renderer (country + city).
   {
-    id: "basics-details",
-    kind: "group",
-    chapter: "The basics",
+    id: "location",
+    kind: "location",
+    chapter: "Basic information",
     legacyStep: 1,
-    heading: "A few quick details",
+    heading: "Where are you currently living?",
+    helper: "Country first — we'll narrow it down from there.",
+    validate: (a) =>
+      (a.country ?? "").trim().length > 0
+        ? null
+        : "Tell us where you're based — country at least.",
+  },
+  // Study details on one card — university + course + year.
+  {
+    id: "basics-study",
+    kind: "group",
+    chapter: "Basic information",
+    legacyStep: 1,
+    heading: "Where are you studying?",
+    fields: [
+      {
+        id: "university",
+        kind: "text",
+        chapter: "Basic information",
+        legacyStep: 1,
+        questionKey: "university",
+        heading: "",
+        placeholder: "e.g. University of Leeds, IIT Bombay, NYU…",
+        validate: nonEmpty("university", "Where did you study? Any name works."),
+      },
+      {
+        id: "course",
+        kind: "text",
+        chapter: "Basic information",
+        legacyStep: 1,
+        questionKey: "course",
+        heading: "Course / field of study",
+        placeholder: "e.g. Computer Science, Law, Marketing",
+        validate: nonEmpty("course", "What are you studying?"),
+      },
+      {
+        id: "year_of_study",
+        kind: "select",
+        chapter: "Basic information",
+        legacyStep: 1,
+        questionKey: "year_of_study",
+        heading: "Current year of study",
+        options: YEAR_OF_STUDY_OPTIONS,
+        validate: nonEmpty("year_of_study", "Pick your current year of study."),
+      },
+    ],
+  },
+  // Logistics on one card — phone + available start date + duration.
+  {
+    id: "basics-logistics",
+    kind: "group",
+    chapter: "Basic information",
+    legacyStep: 1,
+    heading: "A few quick logistics",
     helper: "Your phone is only used if we invite you to interview — never marketing.",
     fields: [
       {
         id: "phone",
         kind: "phone",
-        chapter: "The basics",
+        chapter: "Basic information",
         legacyStep: 1,
         heading: "",
         placeholder: "+44 7700 900123",
@@ -194,70 +267,61 @@ export const SCREENS: ScreenConfig[] = [
         },
       },
       {
-        id: "location",
-        kind: "location",
-        chapter: "The basics",
+        id: "available_start_date",
+        kind: "date",
+        chapter: "Basic information",
         legacyStep: 1,
-        heading: "",
-        validate: (a) =>
-          (a.country ?? "").trim().length > 0
-            ? null
-            : "Tell us where you're based — country at least.",
+        questionKey: "available_start_date",
+        heading: "Available start date",
+        validate: nonEmpty("available_start_date", "When could you start?"),
       },
       {
-        id: "university",
-        kind: "text",
-        chapter: "The basics",
+        id: "internship_duration",
+        kind: "select",
+        chapter: "Basic information",
         legacyStep: 1,
-        questionKey: "university",
-        heading: "",
-        placeholder: "e.g. University of Leeds, IIT Bombay, NYU…",
-        validate: nonEmpty("university", "Where did you study? Any name works."),
+        questionKey: "internship_duration",
+        heading: "Internship duration",
+        options: INTERNSHIP_DURATION_OPTIONS,
+        validate: nonEmpty("internship_duration", "Pick a duration."),
       },
     ],
   },
-  // Grouped basics — roles + availability + links on ONE card. roles/availability
-  // renderers draw no question label, so their sub-headings carry the question;
-  // LinksInput draws its own four labels under the group sub-heading.
+  // Links — optional.
   {
-    id: "basics-fit",
-    kind: "group",
-    chapter: "The basics",
+    id: "links",
+    kind: "links",
+    chapter: "Basic information",
     legacyStep: 1,
-    heading: "What pulls you in — and when could you start?",
-    fields: [
-      {
-        id: "roles",
-        kind: "roles",
-        chapter: "The basics",
-        legacyStep: 1,
-        questionKey: "role_interests",
-        heading: "What kind of work pulls you in? Pick up to three.",
-        max: 3,
-        validate: nonEmptyArray(
-          "role_interests",
-          "Pick at least one role — up to three.",
-        ),
-      },
-      {
-        id: "availability",
-        kind: "textarea",
-        chapter: "The basics",
-        legacyStep: 1,
-        questionKey: "availability",
-        heading: "When could you start, and how much time?",
-        placeholder: "e.g. 15 hrs/week from September, full-time from January",
-        validate: nonEmpty("availability", "Tell us when you could start and how much time."),
-      },
-      {
-        id: "links",
-        kind: "links",
-        chapter: "The basics",
-        legacyStep: 1,
-        heading: "Anywhere we can see more of you? All optional.",
-        optional: true,
-      },
-    ],
+    heading: "Anywhere we can see more of you?",
+    helper: "All optional — LinkedIn, a portfolio, GitHub, X.",
+    optional: true,
+  },
+  // CV / résumé — required (UploadField provides the skip escape hatch).
+  {
+    id: "cv",
+    kind: "file",
+    chapter: "Basic information",
+    legacyStep: 1,
+    uploadKind: "cv",
+    heading: "Upload your CV / résumé",
+    helper: "PDF or Word doc · up to 25 MB.",
+    validate: nonEmpty("cv_present", "Attach your CV to continue — PDF or Word doc."),
+  },
+  // ════════ SECTION 2 — What pulls you in? ════════
+  {
+    id: "roles",
+    kind: "roles",
+    chapter: "What pulls you in",
+    legacyStep: 1,
+    questionKey: "role_interests",
+    heading: "What kind of work pulls you in?",
+    helper: "Pick up to three. There's an “other” if none quite fit.",
+    max: 3,
+    validate: nonEmptyArray(
+      "role_interests",
+      "Pick at least one role — up to three.",
+    ),
   },
 
   // ════════ INTERSTITIAL 1 ════════
@@ -274,157 +338,206 @@ export const SCREENS: ScreenConfig[] = [
     },
   },
 
-  // ════════ CHAPTER B — Your story (candidate_answers, step 2) ════════
+  // ════════ SECTION 3 — About you (candidate_answers, step 2) ════════
   {
-    id: "about_leadership",
-    kind: "voice",
-    chapter: "Your story",
-    legacyStep: 2,
-    questionKey: "about_leadership",
-    heading: "Tell us about a time you led something.",
-    helper:
-      "A team, a project, a society, a group chat that got organised — anything. What did you do, what happened?",
-    voice: true,
-    validate: nonEmpty(
-      "about_leadership",
-      "We'd love to hear one example — anything counts.",
-    ),
-  },
-  {
-    id: "about_proud",
-    kind: "voice",
-    chapter: "Your story",
-    legacyStep: 2,
-    questionKey: "about_proud",
-    heading: "What have you made or done that you're proud of?",
-    voice: true,
-    validate: nonEmpty(
-      "about_proud",
-      "Pick one thing you're proud of and tell us about it.",
-    ),
-  },
-  {
-    id: "about_hard_problem",
-    kind: "voice",
-    chapter: "Your story",
-    legacyStep: 2,
-    questionKey: "about_hard_problem",
-    heading: "Describe a hard problem you solved, and how you cracked it.",
-    voice: true,
-    validate: nonEmpty("about_hard_problem", "Tell us about one hard problem and how you cracked it."),
-  },
-  {
-    id: "about_motivation",
-    kind: "voice",
-    chapter: "Your story",
-    legacyStep: 2,
-    questionKey: "about_motivation",
-    heading: "Why Accqui? Why now?",
-    helper: "Be honest. We read every answer.",
-    voice: true,
-    validate: nonEmpty(
-      "about_motivation",
-      "Tell us, in your own words. There's no wrong answer.",
-    ),
-  },
-  // Startup yes/no + its detail on one card — the "tell us about it" follow-up
-  // reveals inline (per-field showIf) when they answer yes, instead of being a
-  // separate screen.
-  {
-    id: "story-startup",
+    id: "about-you-1",
     kind: "group",
-    chapter: "Your story",
+    chapter: "About you",
     legacyStep: 2,
-    heading: "Startup experience",
+    heading: "About you",
     fields: [
       {
-        id: "about_startup",
-        kind: "yesno",
-        chapter: "Your story",
+        id: "about_built_proud",
+        kind: "voice",
+        chapter: "About you",
         legacyStep: 2,
-        questionKey: "about_startup",
-        heading: "Have you worked at, or started, a startup before?",
-        options: YESNO,
-        validate: nonEmpty("about_startup", "Let us know — yes or no."),
+        questionKey: "about_built_proud",
+        heading: "Tell us about something you've built, created, improved, or contributed to that you're genuinely proud of.",
+        voice: true,
+        validate: nonEmpty("about_built_proud", "Tell us about one thing you're proud of."),
       },
       {
-        id: "about_startup_detail",
+        id: "about_self_taught",
         kind: "voice",
-        chapter: "Your story",
+        chapter: "About you",
         legacyStep: 2,
-        questionKey: "about_startup_detail",
-        heading: "Tell us about it.",
+        questionKey: "about_self_taught",
+        heading: "What's something you've taught yourself in the last 12 months?",
         voice: true,
-        showIf: (a) => a.about_startup === "yes",
-        validate: nonEmpty("about_startup_detail", "Tell us a little about it."),
+        validate: nonEmpty("about_self_taught", "Anything you picked up on your own counts."),
       },
     ],
   },
-
-  // ════════ CHAPTER C — What you've built (step 3) ════════
-  // "What you've built" + its links on one card (links is the optional follow-on).
   {
-    id: "built-work",
+    id: "about-you-2",
     kind: "group",
-    chapter: "What you've built",
-    legacyStep: 3,
-    heading: "What you've built",
-    helper: "A project, a product, a design, a piece of writing, an event you ran. Anything that's yours.",
+    chapter: "About you",
+    legacyStep: 2,
+    heading: "Beyond the CV",
     fields: [
       {
-        id: "built_what",
+        id: "about_outside_studies",
         kind: "voice",
-        chapter: "What you've built",
-        legacyStep: 3,
-        questionKey: "built_what",
-        heading: "What have you built or made? Tell us about one thing in detail.",
+        chapter: "About you",
+        legacyStep: 2,
+        questionKey: "about_outside_studies",
+        heading: "What have you been involved in outside your studies or work?",
+        helper:
+          "Societies, sports, volunteering, hackathons, open-source, freelancing, content, side projects, communities — anything.",
         voice: true,
-        validate: nonEmpty(
-          "built_what",
-          "Tell us about one thing you've made — anything that's yours.",
-        ),
+        validate: nonEmpty("about_outside_studies", "Even one thing — what have you been part of?"),
       },
       {
-        id: "built_links",
+        id: "about_representative",
         kind: "voice",
-        chapter: "What you've built",
-        legacyStep: 3,
-        questionKey: "built_links",
-        heading: "Links to it? Drop them here — GitHub, a live URL, a doc. (optional)",
+        chapter: "About you",
+        legacyStep: 2,
+        questionKey: "about_representative",
+        heading: "Is there a project, achievement, community, or experience that best represents who you are? (optional)",
         voice: true,
         optional: true,
       },
     ],
   },
+
+  // ════════ SECTION 4 — Startup thinking (candidate_answers, step 3) ════════
   {
-    id: "built_involvement",
-    kind: "voice",
-    chapter: "What you've built",
+    id: "startup-1",
+    kind: "group",
+    chapter: "Startup thinking",
     legacyStep: 3,
-    questionKey: "built_involvement",
-    heading: "Clubs, societies, side projects, communities you've been part of?",
-    voice: true,
-    validate: nonEmpty("built_involvement", "Anything counts — even one."),
+    heading: "Startup thinking",
+    fields: [
+      {
+        id: "startup_first_focus",
+        kind: "voice",
+        chapter: "Startup thinking",
+        legacyStep: 3,
+        questionKey: "startup_first_focus",
+        heading: "You're joining a startup with no customers, no funding, and a very small team. What would you focus on first, and why?",
+        voice: true,
+        validate: nonEmpty("startup_first_focus", "Tell us where you'd start."),
+      },
+      {
+        id: "startup_common_mistake",
+        kind: "voice",
+        chapter: "Startup thinking",
+        legacyStep: 3,
+        questionKey: "startup_common_mistake",
+        heading: "What's one mistake you think most startups make when launching products? (optional)",
+        voice: true,
+        optional: true,
+      },
+      {
+        id: "startup_100_30",
+        kind: "voice",
+        chapter: "Startup thinking",
+        legacyStep: 3,
+        questionKey: "startup_100_30",
+        heading: "If you had £100 and 30 days to help Accqui grow, what would you do?",
+        voice: true,
+        validate: nonEmpty("startup_100_30", "What would you do with £100 and 30 days?"),
+      },
+    ],
   },
   {
-    id: "cv",
-    kind: "file",
-    chapter: "What you've built",
+    id: "startup-2",
+    kind: "group",
+    chapter: "Startup thinking",
     legacyStep: 3,
-    uploadKind: "cv",
-    heading: "Got a CV?",
-    helper: "PDF or Word doc · up to 25 MB.",
-    validate: nonEmpty("cv_present", "Attach your CV to continue — PDF or Word doc."),
+    heading: "A bit more",
+    fields: [
+      {
+        id: "startup_solved_undirected",
+        kind: "voice",
+        chapter: "Startup thinking",
+        legacyStep: 3,
+        questionKey: "startup_solved_undirected",
+        heading: "Tell us about a time you solved a problem without being told exactly what to do.",
+        voice: true,
+        validate: nonEmpty("startup_solved_undirected", "Tell us about one time."),
+      },
+      {
+        id: "startup_why_earlystage",
+        kind: "voice",
+        chapter: "Startup thinking",
+        legacyStep: 3,
+        questionKey: "startup_why_earlystage",
+        heading: "Why are you interested in working with an early-stage startup?",
+        voice: true,
+        validate: nonEmpty("startup_why_earlystage", "Be honest — why this?"),
+      },
+    ],
+  },
+
+  // ════════ SECTION 5 — Accqui (candidate_answers, step 3) ════════
+  {
+    id: "accqui-1",
+    kind: "group",
+    chapter: "Accqui",
+    legacyStep: 3,
+    heading: "About Accqui",
+    fields: [
+      {
+        id: "accqui_attention",
+        kind: "voice",
+        chapter: "Accqui",
+        legacyStep: 3,
+        questionKey: "accqui_attention",
+        heading: "What caught your attention about Accqui?",
+        voice: true,
+        validate: nonEmpty("accqui_attention", "What drew you in?"),
+      },
+      {
+        id: "accqui_one_improvement",
+        kind: "voice",
+        chapter: "Accqui",
+        legacyStep: 3,
+        questionKey: "accqui_one_improvement",
+        heading: "After exploring Accqui, what is one thing you would improve?",
+        voice: true,
+        validate: nonEmpty("accqui_one_improvement", "One thing you'd improve."),
+      },
+      {
+        id: "accqui_renter_struggle",
+        kind: "voice",
+        chapter: "Accqui",
+        legacyStep: 3,
+        questionKey: "accqui_renter_struggle",
+        heading: "What do you think renters struggle with the most today?",
+        voice: true,
+        validate: nonEmpty("accqui_renter_struggle", "What's the biggest struggle?"),
+      },
+    ],
   },
   {
-    id: "portfolio",
-    kind: "file",
-    chapter: "What you've built",
+    id: "accqui-2",
+    kind: "group",
+    chapter: "Accqui",
     legacyStep: 3,
-    uploadKind: "portfolio",
-    heading: "Portfolio or work samples?",
-    helper: "Optional. PDF or images · up to 25 MB.",
-    optional: true,
+    heading: "If you joined",
+    fields: [
+      {
+        id: "accqui_first_thing",
+        kind: "voice",
+        chapter: "Accqui",
+        legacyStep: 3,
+        questionKey: "accqui_first_thing",
+        heading: "If you joined Accqui tomorrow, what would be the first thing you'd work on?",
+        voice: true,
+        validate: nonEmpty("accqui_first_thing", "Where would you start?"),
+      },
+      {
+        id: "accqui_learning_goal",
+        kind: "voice",
+        chapter: "Accqui",
+        legacyStep: 3,
+        questionKey: "accqui_learning_goal",
+        heading: "What do you want to learn from this internship? (optional)",
+        voice: true,
+        optional: true,
+      },
+    ],
   },
 
   // ════════ CHAPTER D — Your renting story (step 4) ════════
@@ -700,6 +813,196 @@ export const SCREENS: ScreenConfig[] = [
     ),
   },
 
+  // ════════ SECTION 6 — Role-specific (candidate_answers, step 6) ════════
+  // Each block renders ONLY when a matching role id is in role_interests
+  // (folded into the merged map by FlowEngine). At most 3 blocks ever show; an
+  // "other"-only applicant sees none and goes straight to the final question.
+  {
+    id: "role-engineering",
+    kind: "group",
+    chapter: "Role questions",
+    legacyStep: 6,
+    heading: "A few engineering questions",
+    showIf: (a) =>
+      readArray(a.role_interests).some((r) =>
+        ["software-engineering-intern", "full-stack-engineer"].includes(r),
+      ),
+    fields: [
+      { id: "eng_wellbuilt_product", kind: "voice", chapter: "Role questions", legacyStep: 6, questionKey: "eng_wellbuilt_product", heading: "Describe a product you've used recently that felt exceptionally well-built. What made it stand out?", voice: true, validate: nonEmpty("eng_wellbuilt_product", "Tell us about one.") },
+      { id: "eng_one_week_build", kind: "voice", chapter: "Role questions", legacyStep: 6, questionKey: "eng_one_week_build", heading: "If you had one week to improve Accqui, what would you build first?", voice: true, validate: nonEmpty("eng_one_week_build", "What would you build?") },
+      { id: "eng_github_project", kind: "voice", chapter: "Role questions", legacyStep: 6, questionKey: "eng_github_project", heading: "Share a GitHub or technical project you're proud of.", voice: true, validate: nonEmpty("eng_github_project", "A link or a description works.") },
+    ],
+  },
+  {
+    id: "role-ai",
+    kind: "group",
+    chapter: "Role questions",
+    legacyStep: 6,
+    heading: "A few AI questions",
+    showIf: (a) => readArray(a.role_interests).some((r) => ["ai-engineer"].includes(r)),
+    fields: [
+      { id: "ai_useful_product", kind: "voice", chapter: "Role questions", legacyStep: 6, questionKey: "ai_useful_product", heading: "What AI product do you think is genuinely useful, and why?", voice: true, validate: nonEmpty("ai_useful_product", "Tell us about one.") },
+      { id: "ai_automate_process", kind: "voice", chapter: "Role questions", legacyStep: 6, questionKey: "ai_automate_process", heading: "If you could automate one process at Accqui today, what would it be?", voice: true, validate: nonEmpty("ai_automate_process", "What would you automate?") },
+      { id: "ai_built_with_llms", kind: "voice", chapter: "Role questions", legacyStep: 6, questionKey: "ai_built_with_llms", heading: "Have you built anything using LLMs, agents, automation tools, or machine learning?", voice: true, validate: nonEmpty("ai_built_with_llms", "Tell us what you've built — or that you haven't yet.") },
+    ],
+  },
+  {
+    id: "role-founding",
+    kind: "group",
+    chapter: "Role questions",
+    legacyStep: 6,
+    heading: "Founding engineer",
+    showIf: (a) => readArray(a.role_interests).some((r) => ["founding-engineer"].includes(r)),
+    fields: [
+      { id: "founding_handle_ambiguity", kind: "voice", chapter: "Role questions", legacyStep: 6, questionKey: "founding_handle_ambiguity", heading: "Startups move fast and often have incomplete requirements. How do you handle ambiguity?", voice: true, validate: nonEmpty("founding_handle_ambiguity", "How do you handle it?") },
+      { id: "founding_built_from_scratch", kind: "voice", chapter: "Role questions", legacyStep: 6, questionKey: "founding_built_from_scratch", heading: "Tell us about a time you built something from scratch.", voice: true, validate: nonEmpty("founding_built_from_scratch", "Tell us about one time.") },
+    ],
+  },
+  {
+    id: "role-design",
+    kind: "group",
+    chapter: "Role questions",
+    legacyStep: 6,
+    heading: "A few design questions",
+    showIf: (a) =>
+      readArray(a.role_interests).some((r) =>
+        ["ui-ux-designer", "product-designer", "graphic-designer"].includes(r),
+      ),
+    fields: [
+      { id: "design_proud_of", kind: "voice", chapter: "Role questions", legacyStep: 6, questionKey: "design_proud_of", heading: "Share a design you've created that you're proud of.", voice: true, validate: nonEmpty("design_proud_of", "A link or a description works.") },
+      { id: "design_exceptional_example", kind: "voice", chapter: "Role questions", legacyStep: 6, questionKey: "design_exceptional_example", heading: "Show us one website or app with exceptional design and explain why.", voice: true, validate: nonEmpty("design_exceptional_example", "Which one, and why?") },
+      { id: "design_first_improvement", kind: "voice", chapter: "Role questions", legacyStep: 6, questionKey: "design_first_improvement", heading: "After exploring Accqui, what's the first design improvement you'd make?", voice: true, validate: nonEmpty("design_first_improvement", "What would you change first?") },
+    ],
+  },
+  {
+    id: "role-carousel",
+    kind: "textarea",
+    chapter: "Role questions",
+    legacyStep: 6,
+    questionKey: "carousel_concept",
+    heading: "Describe a 3-slide carousel concept explaining a problem renters face.",
+    showIf: (a) => readArray(a.role_interests).some((r) => ["carousel-designer"].includes(r)),
+    validate: nonEmpty("carousel_concept", "Outline the three slides."),
+  },
+  {
+    id: "role-content",
+    kind: "textarea",
+    chapter: "Role questions",
+    legacyStep: 6,
+    questionKey: "content_linkedin_post",
+    heading: "Write a LinkedIn post introducing Accqui to someone hearing about it for the first time.",
+    showIf: (a) => readArray(a.role_interests).some((r) => ["content-creator", "content-head"].includes(r)),
+    validate: nonEmpty("content_linkedin_post", "Write the post."),
+  },
+  {
+    id: "role-script",
+    kind: "textarea",
+    chapter: "Role questions",
+    legacyStep: 6,
+    questionKey: "script_reel",
+    heading: "Write a 30-second Instagram Reel script about a frustrating rental experience.",
+    showIf: (a) => readArray(a.role_interests).some((r) => ["script-writer"].includes(r)),
+    validate: nonEmpty("script_reel", "Write the script."),
+  },
+  {
+    id: "role-social",
+    kind: "textarea",
+    chapter: "Role questions",
+    legacyStep: 6,
+    questionKey: "social_grow_ig",
+    heading: "How would you grow Accqui's Instagram account from 0 to 1,000 followers?",
+    showIf: (a) => readArray(a.role_interests).some((r) => ["social-media-creator"].includes(r)),
+    validate: nonEmpty("social_grow_ig", "Walk us through your plan."),
+  },
+  {
+    id: "role-video",
+    kind: "textarea",
+    chapter: "Role questions",
+    legacyStep: 6,
+    questionKey: "video_idea",
+    heading: "Describe a video idea that could help renters immediately relate to Accqui.",
+    showIf: (a) => readArray(a.role_interests).some((r) => ["video-creator"].includes(r)),
+    validate: nonEmpty("video_idea", "Pitch the idea."),
+  },
+  {
+    id: "role-productops",
+    kind: "voice",
+    chapter: "Role questions",
+    legacyStep: 6,
+    questionKey: "ops_identify_inefficiencies",
+    heading: "How would you identify inefficiencies in a process you've never seen before?",
+    voice: true,
+    showIf: (a) => readArray(a.role_interests).some((r) => ["product-ops-intern", "operations-intern"].includes(r)),
+    validate: nonEmpty("ops_identify_inefficiencies", "How would you approach it?"),
+  },
+  {
+    id: "role-strategy",
+    kind: "voice",
+    chapter: "Role questions",
+    legacyStep: 6,
+    questionKey: "strategy_trusted_brand",
+    heading: "What would you focus on first to help Accqui become a trusted brand across UK universities?",
+    voice: true,
+    showIf: (a) => readArray(a.role_interests).some((r) => ["business-strategy-intern"].includes(r)),
+    validate: nonEmpty("strategy_trusted_brand", "Where would you start?"),
+  },
+  {
+    id: "role-community",
+    kind: "voice",
+    chapter: "Role questions",
+    legacyStep: 6,
+    questionKey: "community_build_engaged",
+    heading: "How would you build an engaged community around Accqui?",
+    voice: true,
+    showIf: (a) => readArray(a.role_interests).some((r) => ["community-manager"].includes(r)),
+    validate: nonEmpty("community_build_engaged", "How would you build it?"),
+  },
+  {
+    id: "role-ambassador",
+    kind: "voice",
+    chapter: "Role questions",
+    legacyStep: 6,
+    questionKey: "ambassador_intro_campus",
+    heading: "How would you introduce Accqui to students on your campus?",
+    voice: true,
+    showIf: (a) => readArray(a.role_interests).some((r) => ["university-ambassador"].includes(r)),
+    validate: nonEmpty("ambassador_intro_campus", "What's your approach?"),
+  },
+  {
+    id: "role-research",
+    kind: "group",
+    chapter: "Role questions",
+    legacyStep: 6,
+    heading: "A few research questions",
+    showIf: (a) => readArray(a.role_interests).some((r) => ["research-intern", "research-lead"].includes(r)),
+    fields: [
+      { id: "research_worth_solving", kind: "voice", chapter: "Role questions", legacyStep: 6, questionKey: "research_worth_solving", heading: "How would you determine whether a problem is worth solving?", voice: true, validate: nonEmpty("research_worth_solving", "How would you decide?") },
+      { id: "research_methods", kind: "voice", chapter: "Role questions", legacyStep: 6, questionKey: "research_methods", heading: "What research methods would you use to understand renters better?", voice: true, validate: nonEmpty("research_methods", "Which methods, and why?") },
+    ],
+  },
+  {
+    id: "role-partnership",
+    kind: "voice",
+    chapter: "Role questions",
+    legacyStep: 6,
+    questionKey: "partnership_orgs_first",
+    heading: "Which organisations would you approach first to help Accqui grow, and why?",
+    voice: true,
+    showIf: (a) => readArray(a.role_interests).some((r) => ["partnership-intern"].includes(r)),
+    validate: nonEmpty("partnership_orgs_first", "Who, and why?"),
+  },
+  {
+    id: "role-legal",
+    kind: "voice",
+    chapter: "Role questions",
+    legacyStep: 6,
+    questionKey: "legal_tenant_challenge",
+    heading: "What do you think is the biggest challenge tenants face from a legal or policy perspective?",
+    voice: true,
+    showIf: (a) => readArray(a.role_interests).some((r) => ["legal-policy-intern"].includes(r)),
+    validate: nonEmpty("legal_tenant_challenge", "What's the biggest one?"),
+  },
+
   // ════════ CHAPTER F — Community & beta (step 6) ════════
   // The "stay involved" consents screen was removed — research / community /
   // beta are now covered by agreeing to the privacy policy + T&C (the gdpr step),
@@ -711,7 +1014,7 @@ export const SCREENS: ScreenConfig[] = [
     chapter: "Almost there",
     legacyStep: 6,
     questionKey: "intro_note",
-    heading: "Anything else you'd like us to know?",
+    heading: "Is there anything about you that wouldn't appear on a CV that you think we should know?",
     voice: true,
     validate: nonEmpty("intro_note", "Anything at all — even a line."),
   },

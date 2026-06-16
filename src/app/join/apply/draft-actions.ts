@@ -167,6 +167,52 @@ export async function saveAnswers(
 }
 
 /**
+ * Capture the OPTIONAL post-submission "everyday frustration" reflection shown on
+ * /join/apply/submitted. This runs AFTER submit, when the row is no longer a
+ * draft — the INVERSE of saveAnswers' guard (it requires draft === false). The
+ * question_key is hard-coded server-side (never trusted from the client), step 7
+ * keeps it in its own admin group, and the write is an idempotent upsert so
+ * re-answering on a reload overwrites rather than erroring on the unique index.
+ */
+export async function savePostSubmitFrustration(
+  applicantId: string,
+  answer: string,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!applicantId || !UUID_RE.test(applicantId)) {
+    return { ok: false, error: "Bad applicant id." };
+  }
+  const trimmed = (answer ?? "").trim().slice(0, 5000);
+  if (!trimmed) return { ok: true }; // nothing to save — quietly ok
+  const supabase = supabaseAdmin();
+  try {
+    // Guard: only on a SUBMITTED (non-draft) applicant. Prevents this
+    // single-key action from being used to scribble on in-progress drafts.
+    const { data: app } = await supabase
+      .from("applicants")
+      .select("draft")
+      .eq("id", applicantId)
+      .maybeSingle();
+    if (!app) return { ok: false, error: "Not found." };
+    if (app.draft) return { ok: false, error: "Not submitted yet." };
+
+    const { error } = await supabase.from("candidate_answers").upsert(
+      {
+        applicant_id: applicantId,
+        question_key: "everyday_frustration",
+        answer: trimmed,
+        step: 7,
+      },
+      { onConflict: "applicant_id,question_key" },
+    );
+    if (error) throw error;
+    return { ok: true };
+  } catch (err) {
+    console.error("savePostSubmitFrustration error:", err);
+    return { ok: false, error: "Couldn't save right now." };
+  }
+}
+
+/**
  * Mint a one-time signed upload URL for a draft applicant's file.
  *
  * Why this exists: the storage buckets let ANON write any path, but an

@@ -89,6 +89,10 @@ export function ScreenRenderer(props: ScreenRendererProps) {
       return <PhoneInput {...props} />;
     case "text":
       return <TextInput {...props} />;
+    case "date":
+      return <DateInput {...props} />;
+    case "select":
+      return <DropdownInput {...props} />;
     case "textarea":
     case "voice":
       return <TextareaInput {...props} />;
@@ -214,6 +218,46 @@ function TextInput(props: ScreenRendererProps) {
       <span className="play-field__label">{label}</span>
       {input}
     </label>
+  );
+}
+
+// ── Date (→ candidate answers). Native date picker; stores an ISO yyyy-mm-dd
+//    string. Used by Section 1 "Available start date". ─────────────────────
+function DateInput(props: ScreenRendererProps) {
+  const { screen, answers, setAnswer } = props;
+  const key = screen.questionKey ?? "";
+  return (
+    <input
+      type="date"
+      className="play-input"
+      value={answers[key] ?? ""}
+      autoFocus={CAN_AUTOFOCUS && !props.noAutoFocus}
+      onChange={(e) => key && setAnswer(key, e.target.value, screen.legacyStep)}
+    />
+  );
+}
+
+// ── Dropdown select (→ candidate answers). Compact <select> for option lists
+//    (Year of study, Internship duration). Option ids ARE the stored labels,
+//    so the admin answers card reads naturally. ──────────────────────────────
+function DropdownInput(props: ScreenRendererProps) {
+  const { screen, answers, setAnswer } = props;
+  const key = screen.questionKey ?? "";
+  const options = screen.options ?? [];
+  return (
+    <select
+      className="play-input"
+      value={answers[key] ?? ""}
+      autoFocus={CAN_AUTOFOCUS && !props.noAutoFocus}
+      onChange={(e) => key && setAnswer(key, e.target.value, screen.legacyStep)}
+    >
+      <option value="">Select…</option>
+      {options.map((o) => (
+        <option key={o.id} value={o.id}>
+          {o.label}
+        </option>
+      ))}
+    </select>
   );
 }
 

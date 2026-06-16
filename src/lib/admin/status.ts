@@ -64,13 +64,74 @@ export const STATUS_BADGE: Record<ApplicationStatus, BadgeStyle> = {
   withdrawn: { bg: "#F1F2F4", fg: "#5C6470", ring: "#D7DBE1" },
 };
 
-// Build a flat lookup of question_key → prompt from the research sections so
-// the candidate profile can render readable questions for steps 4–6.
-export const QUESTION_PROMPTS: Record<string, string> = Object.fromEntries(
-  RESEARCH_SECTIONS.flatMap((section) =>
-    section.questions.map((q) => [q.key, q.prompt]),
+// Friendly prompts for the non-research application questions (Sections 1/3/4/5/6
+// + the post-submit reflection). Research keys come from RESEARCH_SECTIONS below;
+// these cover everything the candidate profile would otherwise show as a
+// title-cased slug. Keys are candidate_answers question_keys (see screens.ts).
+const APPLICATION_QUESTION_PROMPTS: Record<string, string> = {
+  // Section 1
+  course: "Course / field of study",
+  year_of_study: "Current year of study",
+  available_start_date: "Available start date",
+  internship_duration: "Internship duration",
+  // Section 3 — About you
+  about_built_proud: "Something you've built, created, improved or are proud of",
+  about_self_taught: "Something you've taught yourself in the last 12 months",
+  about_outside_studies: "What you've been involved in outside studies or work",
+  about_representative: "A project/achievement/community that best represents you",
+  // Section 4 — Startup thinking
+  startup_first_focus: "Startup with no customers/funding/team — what you'd focus on first, and why",
+  startup_common_mistake: "One mistake most startups make when launching products",
+  startup_100_30: "£100 and 30 days to help Accqui grow — what you'd do",
+  startup_solved_undirected: "A time you solved a problem without being told exactly what to do",
+  startup_why_earlystage: "Why you're interested in an early-stage startup",
+  // Section 5 — Accqui
+  accqui_attention: "What caught your attention about Accqui",
+  accqui_one_improvement: "One thing you'd improve about Accqui",
+  accqui_renter_struggle: "What renters struggle with the most today",
+  accqui_first_thing: "First thing you'd work on if you joined tomorrow",
+  accqui_learning_goal: "What you want to learn from this internship",
+  // Section 6 — Role-specific
+  eng_wellbuilt_product: "A well-built product you've used recently, and why",
+  eng_one_week_build: "One week to improve Accqui — what you'd build first",
+  eng_github_project: "A GitHub / technical project you're proud of",
+  ai_useful_product: "A genuinely useful AI product, and why",
+  ai_automate_process: "One process at Accqui you'd automate",
+  ai_built_with_llms: "Anything built with LLMs / agents / automation / ML",
+  founding_handle_ambiguity: "How you handle ambiguity / incomplete requirements",
+  founding_built_from_scratch: "A time you built something from scratch",
+  design_proud_of: "A design you're proud of",
+  design_exceptional_example: "A website/app with exceptional design, and why",
+  design_first_improvement: "First design improvement you'd make to Accqui",
+  carousel_concept: "A 3-slide carousel concept for a renter problem",
+  content_linkedin_post: "A LinkedIn post introducing Accqui",
+  script_reel: "A 30-second Instagram Reel script about renting",
+  social_grow_ig: "How you'd grow Accqui's Instagram 0 → 1,000",
+  video_idea: "A video idea to help renters relate to Accqui",
+  ops_identify_inefficiencies: "Identifying inefficiencies in an unfamiliar process",
+  strategy_trusted_brand: "Making Accqui a trusted brand across UK universities",
+  community_build_engaged: "Building an engaged community around Accqui",
+  ambassador_intro_campus: "Introducing Accqui to students on campus",
+  research_worth_solving: "How you'd judge whether a problem is worth solving",
+  research_methods: "Research methods to understand renters better",
+  partnership_orgs_first: "Which organisations you'd approach first, and why",
+  legal_tenant_challenge: "Biggest legal/policy challenge tenants face",
+  // Final + post-submit
+  intro_note: "Anything about you that wouldn't appear on a CV",
+  everyday_frustration: "One everyday frustration most people simply accept (post-submit)",
+};
+
+// Build a flat lookup of question_key → prompt: the research sections (steps 4–6
+// renting block) plus the application prompts above. Research keys win on any
+// overlap (there is none today).
+export const QUESTION_PROMPTS: Record<string, string> = {
+  ...APPLICATION_QUESTION_PROMPTS,
+  ...Object.fromEntries(
+    RESEARCH_SECTIONS.flatMap((section) =>
+      section.questions.map((q) => [q.key, q.prompt]),
+    ),
   ),
-);
+};
 
 // Turn a raw question_key into something legible even if it isn't in the
 // research set (e.g. Step 2/3 keys we don't have prompt text for here).

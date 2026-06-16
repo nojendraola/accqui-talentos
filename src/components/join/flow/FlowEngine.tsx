@@ -351,7 +351,13 @@ function FlowEngine() {
       }
       const res = await submitApplication(applicantId);
       if (res.ok) {
-        if (typeof window !== "undefined") localStorage.removeItem(LS_KEY);
+        if (typeof window !== "undefined") {
+          // Hand the just-submitted id to the submitted page (for the optional
+          // post-submission reflection), THEN clear the draft capability key.
+          // sessionStorage, not the URL — the id is the draft write-capability.
+          try { sessionStorage.setItem("accqui_post_submit_aid", applicantId); } catch { /* ignore */ }
+          localStorage.removeItem(LS_KEY);
+        }
         router.push("/join/apply/submitted");
       } else {
         setSubmitError(res.error ?? "Something went wrong. Please try again.");
