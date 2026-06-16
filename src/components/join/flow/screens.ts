@@ -322,55 +322,74 @@ export const SCREENS: ScreenConfig[] = [
       "Tell us, in your own words. There's no wrong answer.",
     ),
   },
+  // Startup yes/no + its detail on one card — the "tell us about it" follow-up
+  // reveals inline (per-field showIf) when they answer yes, instead of being a
+  // separate screen.
   {
-    id: "about_startup",
-    kind: "yesno",
+    id: "story-startup",
+    kind: "group",
     chapter: "Your story",
     legacyStep: 2,
-    questionKey: "about_startup",
-    heading: "Have you worked at, or started, a startup before?",
-    options: YESNO,
-    autoAdvance: true,
-    validate: nonEmpty("about_startup", "Let us know — yes or no."),
-  },
-  {
-    id: "about_startup_detail",
-    kind: "voice",
-    chapter: "Your story",
-    legacyStep: 2,
-    questionKey: "about_startup_detail",
-    heading: "Tell us about it.",
-    voice: true,
-    showIf: (a) => a.about_startup === "yes",
-    validate: nonEmpty("about_startup_detail", "Tell us a little about it."),
+    heading: "Startup experience",
+    fields: [
+      {
+        id: "about_startup",
+        kind: "yesno",
+        chapter: "Your story",
+        legacyStep: 2,
+        questionKey: "about_startup",
+        heading: "Have you worked at, or started, a startup before?",
+        options: YESNO,
+        validate: nonEmpty("about_startup", "Let us know — yes or no."),
+      },
+      {
+        id: "about_startup_detail",
+        kind: "voice",
+        chapter: "Your story",
+        legacyStep: 2,
+        questionKey: "about_startup_detail",
+        heading: "Tell us about it.",
+        voice: true,
+        showIf: (a) => a.about_startup === "yes",
+        validate: nonEmpty("about_startup_detail", "Tell us a little about it."),
+      },
+    ],
   },
 
   // ════════ CHAPTER C — What you've built (step 3) ════════
+  // "What you've built" + its links on one card (links is the optional follow-on).
   {
-    id: "built_what",
-    kind: "voice",
+    id: "built-work",
+    kind: "group",
     chapter: "What you've built",
     legacyStep: 3,
-    questionKey: "built_what",
-    heading: "What have you built or made? Tell us about one thing in detail.",
-    helper:
-      "A project, a product, a design, a piece of writing, an event you ran. Anything that's yours.",
-    voice: true,
-    validate: nonEmpty(
-      "built_what",
-      "Tell us about one thing you've made — anything that's yours.",
-    ),
-  },
-  {
-    id: "built_links",
-    kind: "voice",
-    chapter: "What you've built",
-    legacyStep: 3,
-    questionKey: "built_links",
-    heading: "Links to it? Drop them here.",
-    helper: "GitHub, Behance, a live URL, a Google Doc — whatever shows it best.",
-    voice: true,
-    optional: true,
+    heading: "What you've built",
+    helper: "A project, a product, a design, a piece of writing, an event you ran. Anything that's yours.",
+    fields: [
+      {
+        id: "built_what",
+        kind: "voice",
+        chapter: "What you've built",
+        legacyStep: 3,
+        questionKey: "built_what",
+        heading: "What have you built or made? Tell us about one thing in detail.",
+        voice: true,
+        validate: nonEmpty(
+          "built_what",
+          "Tell us about one thing you've made — anything that's yours.",
+        ),
+      },
+      {
+        id: "built_links",
+        kind: "voice",
+        chapter: "What you've built",
+        legacyStep: 3,
+        questionKey: "built_links",
+        heading: "Links to it? Drop them here — GitHub, a live URL, a doc. (optional)",
+        voice: true,
+        optional: true,
+      },
+    ],
   },
   {
     id: "built_involvement",
@@ -415,115 +434,130 @@ export const SCREENS: ScreenConfig[] = [
     autoAdvance: true,
     validate: nonEmpty("ever_rented", "Let us know — yes or no."),
   },
+  // Renting experience on one card — the "describe what happened" follow-up
+  // reveals inline only when a REAL issue is picked. Group showIf gates the whole
+  // card to renters, so sub-fields no longer need the ever_rented check.
   {
-    id: "most_frustrating_part",
-    kind: "voice",
+    id: "renting-experience",
+    kind: "group",
     chapter: "Your renting story",
     legacyStep: 4,
-    questionKey: "most_frustrating_part",
-    heading: "What was the most frustrating part of renting?",
-    voice: true,
+    heading: "Your renting experience",
     showIf: (a) => a.ever_rented === "yes",
-    validate: (a) =>
-      a.ever_rented !== "yes" || (a.most_frustrating_part ?? "").trim().length > 0
-        ? null
-        : "Tell us what got under your skin.",
+    fields: [
+      {
+        id: "most_frustrating_part",
+        kind: "voice",
+        chapter: "Your renting story",
+        legacyStep: 4,
+        questionKey: "most_frustrating_part",
+        heading: "What was the most frustrating part of renting?",
+        voice: true,
+        validate: nonEmpty("most_frustrating_part", "Tell us what got under your skin."),
+      },
+      {
+        id: "issues_experienced",
+        kind: "multi",
+        chapter: "Your renting story",
+        legacyStep: 4,
+        questionKey: "issues_experienced",
+        heading: "Have you experienced any of these? Pick any — or “None — I was lucky”.",
+        options: ISSUE_OPTIONS,
+        validate: nonEmptyArray("issues_experienced", "Pick at least one — or “None — I was lucky”."),
+      },
+      {
+        id: "issue_story",
+        kind: "voice",
+        chapter: "Your renting story",
+        legacyStep: 4,
+        questionKey: "issue_story",
+        heading: "Please describe what happened.",
+        voice: true,
+        showIf: (a) => readArray(a.issues_experienced).some((v) => v !== NO_ISSUES),
+        validate: nonEmpty("issue_story", "Tell us what happened."),
+      },
+    ],
   },
+  // The two near-duplicate "what would help?" prompts on one card, both optional
+  // (you keep the data when given; you no longer hard-block on near-duplicates).
   {
-    id: "issues_experienced",
-    kind: "multi",
+    id: "renting-wishes",
+    kind: "group",
     chapter: "Your renting story",
     legacyStep: 4,
-    questionKey: "issues_experienced",
-    heading: "Have you experienced any of these?",
-    helper: "Pick any that ring true — “Other” if yours isn't listed, or “None” if you were lucky.",
-    options: ISSUE_OPTIONS,
+    heading: "What would have made it better?",
     showIf: (a) => a.ever_rented === "yes",
-    validate: nonEmptyArray("issues_experienced", "Pick at least one — or “None — I was lucky”."),
-  },
-  {
-    id: "issue_story",
-    kind: "voice",
-    chapter: "Your renting story",
-    legacyStep: 4,
-    questionKey: "issue_story",
-    heading: "Please describe what happened.",
-    voice: true,
-    // Only when they picked a real issue (not "None — I was lucky") — a lucky
-    // renter is never asked to describe a problem they didn't have.
-    showIf: (a) =>
-      a.ever_rented === "yes" &&
-      readArray(a.issues_experienced).some((v) => v !== NO_ISSUES),
-    validate: nonEmpty("issue_story", "Tell us what happened."),
-  },
-  {
-    id: "wished_existed",
-    kind: "voice",
-    chapter: "Your renting story",
-    legacyStep: 4,
-    questionKey: "wished_existed",
-    heading: "What do you wish existed that would have made renting easier?",
-    voice: true,
-    // Presumes renting experience — never-renters were force-fed this
-    // (Sprint 8A; the Sprint-2 fix gated 4 of 7 such screens).
-    showIf: (a) => a.ever_rented === "yes",
-    validate: nonEmpty(
-      "wished_existed",
-      "Dream a little — what would have helped?",
-    ),
-  },
-  {
-    id: "ai_assistant_wish",
-    kind: "voice",
-    chapter: "Your renting story",
-    legacyStep: 4,
-    questionKey: "ai_assistant_wish",
-    heading: "If you had a company helping you rent, what would you want it to do?",
-    voice: true,
-    showIf: (a) => a.ever_rented === "yes",
-    validate: nonEmpty(
-      "ai_assistant_wish",
-      "Tell us what it would take off your plate.",
-    ),
+    fields: [
+      {
+        id: "wished_existed",
+        kind: "voice",
+        chapter: "Your renting story",
+        legacyStep: 4,
+        questionKey: "wished_existed",
+        heading: "What do you wish existed that would have made renting easier? (optional)",
+        voice: true,
+        optional: true,
+      },
+      {
+        id: "ai_assistant_wish",
+        kind: "voice",
+        chapter: "Your renting story",
+        legacyStep: 4,
+        questionKey: "ai_assistant_wish",
+        heading: "If you had a company helping you rent, what would you want it to do? (optional)",
+        voice: true,
+        optional: true,
+      },
+    ],
   },
 
   // ════════ CHAPTER E — Move-in & moving on (step 5) ════════
+  // Move-in context on one card — viewing wishes + whether it matched, with the
+  // "issues after moving" follow-up revealing inline (and optional) only when it
+  // did NOT match.
   {
-    id: "viewing_info_wanted",
-    kind: "voice",
+    id: "movein-context",
+    kind: "group",
     chapter: "Move-in & moving on",
     legacyStep: 5,
-    questionKey: "viewing_info_wanted",
-    heading: "What information did you wish you had before viewing?",
-    voice: true,
+    heading: "Before & after move-in",
     showIf: (a) => a.ever_rented === "yes",
-    validate: nonEmpty(
-      "viewing_info_wanted",
-      "Anything you'd have wanted to know up front.",
-    ),
-  },
-  {
-    id: "property_matched_listing",
-    kind: "yesno",
-    chapter: "Move-in & moving on",
-    legacyStep: 5,
-    questionKey: "property_matched_listing",
-    heading: "Did the property match the listing?",
-    options: YESNO,
-    autoAdvance: true,
-    showIf: (a) => a.ever_rented === "yes",
-    validate: nonEmpty("property_matched_listing", "Yes or no — did it match?"),
-  },
-  {
-    id: "issues_after_moving",
-    kind: "voice",
-    chapter: "Move-in & moving on",
-    legacyStep: 5,
-    questionKey: "issues_after_moving",
-    heading: "Did you discover issues after moving in?",
-    voice: true,
-    showIf: (a) => a.ever_rented === "yes" && a.property_matched_listing === "no",
-    validate: nonEmpty("issues_after_moving", "What did you find?"),
+    fields: [
+      {
+        id: "viewing_info_wanted",
+        kind: "voice",
+        chapter: "Move-in & moving on",
+        legacyStep: 5,
+        questionKey: "viewing_info_wanted",
+        heading: "What information did you wish you had before viewing?",
+        voice: true,
+        validate: nonEmpty(
+          "viewing_info_wanted",
+          "Anything you'd have wanted to know up front.",
+        ),
+      },
+      {
+        id: "property_matched_listing",
+        kind: "yesno",
+        chapter: "Move-in & moving on",
+        legacyStep: 5,
+        questionKey: "property_matched_listing",
+        heading: "Did the property match the listing?",
+        options: YESNO,
+        validate: nonEmpty("property_matched_listing", "Yes or no — did it match?"),
+      },
+      {
+        id: "issues_after_moving",
+        kind: "voice",
+        chapter: "Move-in & moving on",
+        legacyStep: 5,
+        questionKey: "issues_after_moving",
+        heading: "Did you discover issues after moving in? (optional)",
+        voice: true,
+        showIf: (a) => a.property_matched_listing === "no",
+        optional: true,
+      },
+    ],
   },
   {
     id: "took_photos_videos",
@@ -662,24 +696,34 @@ export const SCREENS: ScreenConfig[] = [
   },
 
   // ════════ CHAPTER F — Community & beta (step 6) ════════
+  // Closing card — the optional "stay involved" toggles + the free-text note on
+  // one screen.
   {
-    id: "consents",
-    kind: "consents",
+    id: "staying-involved",
+    kind: "group",
     chapter: "Almost there",
     legacyStep: 6,
-    heading: "How would you like to stay involved?",
-    helper: "All optional — pick whatever feels right.",
-    optional: true,
-  },
-  {
-    id: "intro_note",
-    kind: "voice",
-    chapter: "Almost there",
-    legacyStep: 6,
-    questionKey: "intro_note",
-    heading: "Anything else you'd like us to know?",
-    voice: true,
-    validate: nonEmpty("intro_note", "Anything at all — even a line."),
+    heading: "Staying involved",
+    fields: [
+      {
+        id: "consents",
+        kind: "consents",
+        chapter: "Almost there",
+        legacyStep: 6,
+        heading: "How would you like to stay involved? All optional.",
+        optional: true,
+      },
+      {
+        id: "intro_note",
+        kind: "voice",
+        chapter: "Almost there",
+        legacyStep: 6,
+        questionKey: "intro_note",
+        heading: "Anything else you'd like us to know?",
+        voice: true,
+        validate: nonEmpty("intro_note", "Anything at all — even a line."),
+      },
+    ],
   },
   {
     id: "video",
@@ -732,6 +776,10 @@ export function visibleScreens(answers: AnswerMap): ScreenConfig[] {
 export function screenError(s: ScreenConfig, answers: AnswerMap): string | null {
   if (s.kind === "group") {
     for (const f of s.fields ?? []) {
+      // A field with a showIf only counts when its predicate holds — an inline
+      // follow-up (e.g. issue_story under issues_experienced) must not block
+      // Continue while it is hidden.
+      if (f.showIf && !f.showIf(answers)) continue;
       if (f.validate) {
         const err = f.validate(answers);
         if (err) return err;

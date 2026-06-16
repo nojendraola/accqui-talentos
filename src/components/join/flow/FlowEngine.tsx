@@ -463,6 +463,7 @@ function FlowEngine() {
                           basics={basics}
                           setBasic={setBasic}
                           applicantId={applicantId}
+                          merged={merged}
                           onAutoAdvance={onAutoAdvance}
                           onFileSkip={skipCv}
                           emailVerified={emailVerified && verifiedEmail === basics.email.trim().toLowerCase()}

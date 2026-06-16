@@ -16,7 +16,7 @@ import { VoiceAnswerInput } from "@/components/join/VoiceAnswerInput";
 import { RoleSelector } from "@/components/join/RoleSelector";
 import { UploadField } from "@/components/join/UploadField";
 import { MediaCapture } from "@/components/join/MediaCapture";
-import { readArray, writeArray } from "@/components/join/types";
+import { readArray, writeArray, type AnswerMap } from "@/components/join/types";
 import {
   COUNTRIES,
   UK_CITIES,
@@ -70,6 +70,9 @@ export interface ScreenRendererProps {
   // Set by GroupInput for every field after the first, so a grouped card doesn't
   // mount with focus on its LAST field (multiple autoFocus → last wins).
   noAutoFocus?: boolean;
+  // Merged answer map (candidate answers + basics) — lets a group evaluate each
+  // sub-field's showIf for inline conditional follow-ups.
+  merged?: AnswerMap;
   // OTP
   emailVerified: boolean;
   onRequestOtp: (email: string) => Promise<OtpResult>;
@@ -126,9 +129,14 @@ export function ScreenRenderer(props: ScreenRendererProps) {
 // screen={f}` ORDER MATTERS — screen={f} must win over props.screen.
 function GroupInput(props: ScreenRendererProps) {
   const fields = props.screen.fields ?? [];
+  // Inline conditional follow-ups: a field with showIf only renders when its
+  // predicate holds against the merged map (candidate answers + basics). Reading
+  // `merged` keeps it reactive — answering the gate reveals the follow-up.
+  const map = props.merged ?? props.answers;
+  const visible = fields.filter((f) => !f.showIf || f.showIf(map));
   return (
     <div className="play-flow__group">
-      {fields.map((f, i) => (
+      {visible.map((f, i) => (
         <div className="play-flow__group-field" key={f.id}>
           {f.heading ? <span className="play-flow__group-q">{f.heading}</span> : null}
           <ScreenRenderer {...props} screen={f} noAutoFocus={i > 0} />
