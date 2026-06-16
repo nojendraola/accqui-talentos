@@ -99,15 +99,14 @@ export default function SubmittedPage() {
           <section className="play-done__card" aria-label="What happens next">
             <h2 className="play-done__card-title">What happens next</h2>
             <p>
-              A person reads your application properly — we use AI tools to
-              help us organise and summarise, but people make every decision —
-              so it takes us a little time to do yours justice. If
-              your story resonates, we&apos;ll be in touch to talk. Keep an eye
-              on your inbox (a confirmation is on its way there too).
+              A real person reads every application and makes the call, so it
+              takes us a little time to give yours the attention it deserves. If
+              your story speaks to us, we&apos;ll get in touch for a chat. Keep
+              an eye on your inbox too; a confirmation is already on its way.
             </p>
             <p>
-              There&apos;s nothing more you need to do for now. You can come back any
-              time to check where things stand.
+              There&apos;s nothing else you need to do right now. You can come
+              back any time to see where things stand.
             </p>
           </section>
 
@@ -120,8 +119,8 @@ export default function SubmittedPage() {
           <p className="play-done__info">
             <InfoIcon />
             <span>
-              We&apos;ve emailed your portal login — the email you applied with
-              and a temporary password. Sign in to follow where your
+              We&apos;ve emailed your portal login: the email you applied with,
+              plus a temporary password. Sign in to follow where your
               application stands.
             </span>
           </p>

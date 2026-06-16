@@ -49,6 +49,9 @@ export interface VoiceAnswerInputProps {
   questionKey?: string;
   step?: number;
   disabled?: boolean;
+  /** Suppress the "your voice is only used…" privacy note so it shows ONCE per
+   *  screen (the first voice field on a grouped card renders it; the rest hide it). */
+  hideVoiceNote?: boolean;
 }
 
 export function VoiceAnswerInput({
@@ -60,6 +63,7 @@ export function VoiceAnswerInput({
   questionKey,
   step = 0,
   disabled,
+  hideVoiceNote,
 }: VoiceAnswerInputProps) {
   const consent = useVoiceConsent();
   const svc = useMemo(() => new VoiceTranscriptionService({ provider: "browser" }), []);
@@ -305,7 +309,7 @@ export function VoiceAnswerInput({
         </p>
       )}
 
-      {supported && (
+      {supported && !hideVoiceNote && (
         <p
           id={questionKey ? `${questionKey}-voice-note` : undefined}
           className="play-field__helper"

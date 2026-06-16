@@ -73,6 +73,9 @@ export interface ScreenRendererProps {
   // Merged answer map (candidate answers + basics) — lets a group evaluate each
   // sub-field's showIf for inline conditional follow-ups.
   merged?: AnswerMap;
+  // Set by GroupInput for every voice field AFTER the first, so the "your voice
+  // is only used…" note shows once per screen rather than per question.
+  hideVoiceNote?: boolean;
   // OTP
   emailVerified: boolean;
   onRequestOtp: (email: string) => Promise<OtpResult>;
@@ -138,12 +141,20 @@ function GroupInput(props: ScreenRendererProps) {
   // `merged` keeps it reactive — answering the gate reveals the follow-up.
   const map = props.merged ?? props.answers;
   const visible = fields.filter((f) => !f.showIf || f.showIf(map));
+  // The voice privacy note shows once per screen: only the FIRST visible voice
+  // field renders it; later voice fields hide it.
+  const firstVoiceIdx = visible.findIndex((f) => f.voice === true);
   return (
     <div className="play-flow__group">
       {visible.map((f, i) => (
         <div className="play-flow__group-field" key={f.id}>
           {f.heading ? <span className="play-flow__group-q">{f.heading}</span> : null}
-          <ScreenRenderer {...props} screen={f} noAutoFocus={i > 0} />
+          <ScreenRenderer
+            {...props}
+            screen={f}
+            noAutoFocus={i > 0}
+            hideVoiceNote={f.voice === true && i !== firstVoiceIdx}
+          />
         </div>
       ))}
     </div>
@@ -285,6 +296,7 @@ function TextareaInput(props: ScreenRendererProps) {
         applicantId={applicantId ?? undefined}
         questionKey={key}
         step={screen.legacyStep}
+        hideVoiceNote={props.hideVoiceNote}
       />
     );
   }

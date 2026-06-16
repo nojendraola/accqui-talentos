@@ -428,16 +428,6 @@ export const SCREENS: ScreenConfig[] = [
         voice: true,
         optional: true,
       },
-      {
-        id: "startup_100_30",
-        kind: "voice",
-        chapter: "Startup thinking",
-        legacyStep: 3,
-        questionKey: "startup_100_30",
-        heading: "If you had £100 and 30 days to help Accqui grow, what would you do?",
-        voice: true,
-        validate: nonEmpty("startup_100_30", "What would you do with £100 and 30 days?"),
-      },
     ],
   },
   {
