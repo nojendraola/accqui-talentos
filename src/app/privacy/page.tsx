@@ -94,13 +94,16 @@ export default function PrivacyPage() {
           <h2>Why we collect it</h2>
           <ul>
             <li><strong>Recruitment</strong> — to evaluate your application and (if relevant) invite you to interview.</li>
-            <li><strong>Research</strong> — to understand how renting works for real people, with your explicit consent.</li>
-            <li><strong>Community &amp; beta testing</strong> — only if you opt in.</li>
+            <li><strong>Research</strong> — to understand how renting works for real people. When you submit an application (agreeing to this notice and our terms) you consent to us using your answers, anonymised, for this research. You can withdraw at any time.</li>
+            <li><strong>Community &amp; beta testing</strong> — we may invite applicants to take part in our community and beta programme. You can opt out at any time.</li>
             <li><strong>Waitlist</strong> — with your consent, to write to you when Accqui opens in your city; kept until launch in your city or until you ask us to remove you.</li>
           </ul>
           <p>
-            Legal basis: legitimate interest (recruitment) and your consent
-            (research, community, beta). You can withdraw consent at any time.
+            Legal basis: legitimate interest (recruitment) and your consent —
+            given when you submit your application and accept this notice and our
+            terms — for research, community, and beta. You can withdraw that
+            consent at any time by emailing{" "}
+            <a href="mailto:hello@accqui.com">hello@accqui.com</a>.
           </p>
 
           <h2>How long we keep it</h2>

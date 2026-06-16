@@ -661,11 +661,16 @@ function GdprInput({ answers, setAnswer }: ScreenRendererProps) {
         aria-required="true"
       />
       <span className="play-checkbox__label">
-        I&apos;ve read the{" "}
+        I agree to the{" "}
         <a href="/privacy" target="_blank" rel="noreferrer" style={{ textDecoration: "underline", fontWeight: 600, color: "var(--blue-ink)" }}>
           privacy notice
         </a>{" "}
-        and agree to Accqui storing my application.
+        and{" "}
+        <a href="/terms" target="_blank" rel="noreferrer" style={{ textDecoration: "underline", fontWeight: 600, color: "var(--blue-ink)" }}>
+          terms
+        </a>
+        , including Accqui storing my application and using my anonymised answers
+        to improve Accqui and for research. You can withdraw any time.
         <span style={{ marginLeft: 4, color: "var(--coral)" }}>*</span>
       </span>
     </label>
