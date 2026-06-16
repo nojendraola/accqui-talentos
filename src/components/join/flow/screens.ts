@@ -696,34 +696,19 @@ export const SCREENS: ScreenConfig[] = [
   },
 
   // ════════ CHAPTER F — Community & beta (step 6) ════════
-  // Closing card — the optional "stay involved" toggles + the free-text note on
-  // one screen.
+  // The "stay involved" consents screen was removed — research / community /
+  // beta are now covered by agreeing to the privacy policy + T&C (the gdpr step),
+  // and granted on submit in submitApplication. The free-text note stays as its
+  // own short screen.
   {
-    id: "staying-involved",
-    kind: "group",
+    id: "intro_note",
+    kind: "voice",
     chapter: "Almost there",
     legacyStep: 6,
-    heading: "Staying involved",
-    fields: [
-      {
-        id: "consents",
-        kind: "consents",
-        chapter: "Almost there",
-        legacyStep: 6,
-        heading: "How would you like to stay involved? All optional.",
-        optional: true,
-      },
-      {
-        id: "intro_note",
-        kind: "voice",
-        chapter: "Almost there",
-        legacyStep: 6,
-        questionKey: "intro_note",
-        heading: "Anything else you'd like us to know?",
-        voice: true,
-        validate: nonEmpty("intro_note", "Anything at all — even a line."),
-      },
-    ],
+    questionKey: "intro_note",
+    heading: "Anything else you'd like us to know?",
+    voice: true,
+    validate: nonEmpty("intro_note", "Anything at all — even a line."),
   },
   {
     id: "video",

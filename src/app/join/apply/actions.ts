@@ -132,11 +132,14 @@ export async function submitApplication(
       };
     }
 
-    // Consents live as candidate_answers ("yes"/""), the wizard maps them to
-    // the applicants.consent_* booleans here on submit.
-    const consentResearch = answers["consent_research"] === "yes";
-    const consentCommunity = answers["consent_community"] === "yes";
-    const consentBeta = answers["consent_beta"] === "yes";
+    // The standalone "stay involved" consents screen was removed: research /
+    // community / beta are now covered by agreeing to the privacy policy + T&C.
+    // We've already returned above unless gdpr_agreed === "yes", so reaching here
+    // means the applicant agreed — grant all three. (Honour an explicit stored
+    // "yes" too, for any older draft that still carried the answers.)
+    const consentResearch = true;
+    const consentCommunity = true;
+    const consentBeta = true;
 
     const now = new Date().toISOString();
     // Default retention is the rejected policy (12 months); the admin pipeline
