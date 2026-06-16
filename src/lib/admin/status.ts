@@ -80,7 +80,7 @@ const APPLICATION_QUESTION_PROMPTS: Record<string, string> = {
   about_outside_studies: "What you've been involved in outside studies or work",
   about_representative: "A project/achievement/community that best represents you",
   // Section 4 — Startup thinking
-  startup_first_focus: "Startup with no customers/funding/team: what you'd focus on first, and why",
+  startup_first_focus: "Startup with no customers: what you'd focus on first, and why",
   startup_common_mistake: "One mistake most startups make when launching products",
   startup_100_30: "£100 and 30 days to help Accqui grow: what you'd do",
   startup_solved_undirected: "A time you solved a problem without being told exactly what to do",
