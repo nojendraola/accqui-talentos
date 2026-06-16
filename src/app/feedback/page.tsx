@@ -139,7 +139,7 @@ export default async function FeedbackPage() {
               className="play-thread__lede"
               style={{ fontSize: "var(--fs-body-lg)", color: "var(--muted)" }}
             >
-              You know what renting actually needs — you live it. Tell us the tool
+              You know what renting actually needs. You live it. Tell us the tool
               you wish existed, vote up the ideas that ring true, and watch what we
               ship. No accounts, no faff. Just say the thing.
             </p>
@@ -177,7 +177,7 @@ export default async function FeedbackPage() {
             <div className="play-thread__empty" role="status">
               <h2>Nothing on the board yet.</h2>
               <p>
-                Be the first to put an idea up there — whatever&apos;s been bugging
+                Be the first to put an idea up there, whatever&apos;s been bugging
                 you about renting. We&apos;re listening.
               </p>
             </div>
@@ -283,7 +283,7 @@ export default async function FeedbackPage() {
             }}
           >
             This board is read by the people building Accqui. We can&apos;t promise
-            to build everything — but we promise to read everything. Questions?
+            to build everything, but we promise to read everything. Questions?
             Write to us at{" "}
             <a
               href="mailto:hello@accqui.com"

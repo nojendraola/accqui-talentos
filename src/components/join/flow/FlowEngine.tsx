@@ -35,7 +35,7 @@ const LS_KEY = "accqui_talentos_draft_applicant_id";
 // Shown wherever a failed basics save blocks or warns — one string so the
 // validate gate and the inline banner never disagree.
 const SAVE_BLOCK_MSG =
-  "We couldn't save your progress — check your connection and try again.";
+  "We couldn't save your progress. Check your connection and try again.";
 
 const EMPTY_BASICS: BasicsState = {
   full_name: "", email: "", phone: "", country: "", state: "", city: "",
@@ -242,7 +242,7 @@ function FlowEngine() {
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(basics.email))
         return "Enter a valid email address.";
       if (!(emailVerified && verifiedEmail === basics.email.trim().toLowerCase()))
-        return "Please verify your email — we sent a 6-digit code.";
+        return "Please verify your email. We sent a 6-digit code.";
       // No applicantId after a failed save ⇒ nothing is persisted yet.
       // Hold the user here instead of letting them answer into the void.
       if (!applicantId && basicsSaveError) return SAVE_BLOCK_MSG;
@@ -328,7 +328,7 @@ function FlowEngine() {
       // No draft row exists — nothing has been stored server-side. Don't
       // claim otherwise.
       setSubmitError(
-        "Your answers haven't been saved to our servers yet — they only exist in this tab. " +
+        "Your answers haven't been saved to our servers yet. They only exist in this tab. " +
         "Check your connection, go back to the email step, and use “Try again” before submitting. " +
         "Don't refresh or close this tab.",
       );
@@ -343,7 +343,7 @@ function FlowEngine() {
       const drained = await flushNow();
       if (!drained) {
         setSubmitError(
-          "Some of your answers haven't reached our servers yet — nothing has been sent. " +
+          "Some of your answers haven't reached our servers yet. Nothing has been sent. " +
           "Check your connection and press submit again; your typing is safe in this tab until then.",
         );
         setSubmitting(false);
@@ -422,13 +422,13 @@ function FlowEngine() {
                 </button>
                 <SaveDot saving={basicsSaveError ? "error" : saving} />
               </div>
-              <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui — home" hideMark={false} />
+              <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui, home" hideMark={false} />
               <div aria-hidden="true" />
             </div>
             <div
               className="play-flow__progress"
               role="progressbar"
-              aria-label={`Application progress — ${current.chapter}`}
+              aria-label={`Application progress: ${current.chapter}`}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(progress * 100)}

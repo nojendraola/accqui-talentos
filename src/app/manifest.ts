@@ -4,7 +4,7 @@ import type { MetadataRoute } from "next";
 // address-bar chrome, and lets users "Add to Home Screen".
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Accqui — Renting on the Record",
+    name: "Accqui, Renting on the Record",
     short_name: "Accqui",
     description:
       "Tenant protection, built slowly and carefully. Listening first. Leeds first.",

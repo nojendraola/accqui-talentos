@@ -136,7 +136,7 @@ export default async function BookInterviewPage({
 
           {/* Standfirst */}
           <p className="play-join__standfirst">
-            We&apos;ve read your application properly — and we&apos;d love a proper
+            We&apos;ve read your application, and we&apos;d love a proper
             conversation
             {roles.length > 0 ? (
               <>
@@ -197,7 +197,7 @@ export default async function BookInterviewPage({
               <div className="play-card play-card--muted">
                 <p style={{ fontSize: "16px", lineHeight: "1.6", color: "var(--ink)" }}>
                   We&apos;re lining up a few times to offer you and will email them
-                  across shortly. Nothing more to do for now — keep an eye on your
+                  across shortly. Nothing more to do for now. Keep an eye on your
                   inbox.
                 </p>
               </div>
@@ -206,7 +206,7 @@ export default async function BookInterviewPage({
 
           {bookingUrl && (
             <p style={{ marginTop: "12px", fontSize: "14px", color: "var(--muted)" }}>
-              Opens our booking page in a new tab. Pick whatever genuinely suits
+              Opens our booking page in a new tab. Pick whatever suits
               you.
             </p>
           )}
@@ -248,7 +248,7 @@ function Signature() {
         fontFamily: "Georgia, 'Times New Roman', serif",
       }}
     >
-      — Ola, Accqui
+      Ola, Accqui
     </p>
   );
 }

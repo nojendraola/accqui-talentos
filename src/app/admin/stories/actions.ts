@@ -82,7 +82,7 @@ export async function markStoryReplied(formData: FormData): Promise<void> {
   // covers anyone calling the action directly.
   if (!current.email) {
     throw new Error(
-      "This story was shared without an email — there is nobody to reply to.",
+      "This story was shared without an email. There is nobody to reply to.",
     );
   }
 

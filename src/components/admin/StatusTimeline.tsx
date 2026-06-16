@@ -148,8 +148,8 @@ function EntryRow({ entry }: { entry: TimelineEntry }) {
                 <span className="font-medium">AI review completed</span>
               )}
               <span className="text-[var(--brand-gray-admin)]">
-                {" "}
-                — {entry.who}
+                {", "}
+                {entry.who}
                 {entry.aiReview && entry.from !== null
                   ? " (AI review)"
                   : ""}
@@ -159,7 +159,7 @@ function EntryRow({ entry }: { entry: TimelineEntry }) {
           )}
           {entry.kind === "quiet" && (
             <p className="text-sm leading-snug text-[var(--brand-gray-admin)]">
-              {entry.text} — {entry.who}
+              {entry.text}, {entry.who}
             </p>
           )}
           {entry.kind === "email" && (
@@ -167,8 +167,7 @@ function EntryRow({ entry }: { entry: TimelineEntry }) {
               Email:{" "}
               <code className="rounded bg-[var(--brand-cream-admin)] px-1 py-0.5 text-xs text-[var(--brand-ink-admin)]">
                 {entry.templateKey}
-              </code>{" "}
-              —{" "}
+              </code>{", "}
               <span
                 className={
                   entry.outcome === "failed"
@@ -302,7 +301,7 @@ export async function StatusTimeline({ applicantId }: { applicantId: string }) {
         >
           <strong>Couldn&apos;t load the audit history.</strong> The database
           read failed, so this timeline can&apos;t confirm what has happened to
-          this application. Reload to retry — don&apos;t assume no decisions
+          this application. Reload to retry. Don&apos;t assume no decisions
           were made.
         </div>
       )}
@@ -311,7 +310,7 @@ export async function StatusTimeline({ applicantId }: { applicantId: string }) {
           rather than implying no emails were sent. */}
       {emailRes.error && (
         <p className="mx-5 mt-4 rounded-lg border border-[var(--border)] bg-[var(--brand-cream-admin)] px-4 py-3 text-sm text-[var(--brand-gray-admin)] md:mx-6">
-          Email history unavailable — sent emails can&apos;t be shown right
+          Email history unavailable. Sent emails can&apos;t be shown right
           now, but the decisions below are unaffected.
         </p>
       )}
@@ -319,7 +318,7 @@ export async function StatusTimeline({ applicantId }: { applicantId: string }) {
       {entries.length === 0 ? (
         !auditRes.error && (
           <p className="px-5 py-8 text-center text-sm text-[var(--brand-gray-admin)] md:px-6">
-            No history yet — this application hasn&apos;t been touched.
+            No history yet. This application hasn&apos;t been touched.
           </p>
         )
       ) : (

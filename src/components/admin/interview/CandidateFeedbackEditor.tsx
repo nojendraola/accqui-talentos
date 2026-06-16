@@ -600,7 +600,7 @@ export function CandidateFeedbackEditor({
           onClick={handleGenerate}
           disabled={anyBusy}
           className={secondaryBtn}
-          title="Regenerate from scratch — this will overwrite the current draft"
+          title="Regenerate from scratch. This will overwrite the current draft"
         >
           {isGenerating ? "Regenerating…" : "Regenerate"}
         </button>

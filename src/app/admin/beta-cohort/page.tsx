@@ -59,7 +59,7 @@ export default async function BetaCohortPage() {
         </h1>
         <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
           Invite the first Leeds group to the move-in record, and watch how
-          it&apos;s going. Record contents and photos are owner-only — this
+          it&apos;s going. Record contents and photos are owner-only. This
           page counts them, it can never read them.
         </p>
 
@@ -82,7 +82,7 @@ export default async function BetaCohortPage() {
         </dl>
         {anyCountFailed && (
           <p role="alert" className="mt-2 text-sm font-medium text-red-700">
-            A dash means that count couldn&apos;t be read just now — reload to
+            A dash means that count couldn&apos;t be read just now. Reload to
             retry. It does not mean zero.
           </p>
         )}

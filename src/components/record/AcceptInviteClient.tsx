@@ -64,7 +64,7 @@ export function AcceptInviteClient({ token }: Props) {
         {status.kind === "busy"
           ? "Unlocking…"
           : status.kind === "ok"
-            ? "Unlocked — taking you to your record"
+            ? "Unlocked. Taking you to your record"
             : "Unlock my record"}
       </button>
       {status.kind === "error" && (

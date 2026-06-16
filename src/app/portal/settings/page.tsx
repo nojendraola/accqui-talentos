@@ -120,7 +120,7 @@ export default async function AccountSettingsPage() {
                 Your data rights →
               </Link>
               <span>
-                Sign out from the top bar — your session ends instantly and
+                Sign out from the top bar. Your session ends instantly and
                 you&apos;ll need to sign back in.
               </span>
             </div>

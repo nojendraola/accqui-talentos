@@ -237,7 +237,7 @@ export default async function TemplatePreviewPage({
         <h2 style={sectionHeading}>Variables ({template.variables.length})</h2>
         {template.variables.length === 0 ? (
           <p style={{ color: "var(--brand-gray-admin)", fontSize: 14 }}>
-            This template uses no variables — it&apos;s the same for every recipient.
+            This template uses no variables. It&apos;s the same for every recipient.
           </p>
         ) : (
           <div

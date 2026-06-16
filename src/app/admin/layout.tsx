@@ -81,7 +81,7 @@ export default async function AdminLayout({
           <div className="px-6 pt-6 pb-5">
             <Link
               href="/"
-              aria-label="Accqui — public site"
+              aria-label="Accqui, public site"
               className="flex items-center gap-2.5 rounded-md transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] focus-visible:outline-offset-2"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -168,7 +168,7 @@ export default async function AdminLayout({
               <span className="font-mono text-xs">
                 {pausedTemplateKeys.join(", ")}
               </span>
-              . Paused templates skip sends silently — re-enable in{" "}
+              . Paused templates skip sends silently. Re-enable in{" "}
               <Link
                 href="/admin/email-templates"
                 className="font-medium underline underline-offset-2 hover:text-amber-700"

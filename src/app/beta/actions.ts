@@ -34,7 +34,7 @@ export async function joinBeta(
     return { ok: false, error: "Please enter a valid email." };
   }
   if (cleanName.length > 200) {
-    return { ok: false, error: "That name's a little long — could you shorten it?" };
+    return { ok: false, error: "That name's a little long, could you shorten it?" };
   }
 
   const supabase = supabaseAdmin();

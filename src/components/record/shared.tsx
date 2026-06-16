@@ -58,7 +58,7 @@ export type SaveState = "idle" | "saving" | "saved" | "error";
 export type SaveResult = { ok: true } | { ok: false; message: string };
 
 const GENERIC_SAVE_FAIL =
-  "We couldn't save just then — your words are still in this tab. Try again in a moment.";
+  "We couldn't save just then. Your words are still in this tab. Try again in a moment.";
 
 /**
  * Debounce a server-action save. `save` MUST be referentially stable

@@ -316,7 +316,7 @@ async function processPhoto(
     return {
       kind: "placeholder",
       message: isHeic(photo.mime)
-        ? "HEIC photo — view online"
+        ? "HEIC photo: view online"
         : "This photo couldn't be converted for PDF. It is still in your record online.",
     };
   }

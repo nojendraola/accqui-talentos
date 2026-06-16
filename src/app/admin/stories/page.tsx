@@ -310,7 +310,7 @@ export default async function StoriesPage() {
         >
           <strong>Couldn&apos;t load the stories queue.</strong> The database
           read failed, so this page can&apos;t confirm whether stories are
-          waiting. Reload to retry — if this persists, check
+          waiting. Reload to retry. If this persists, check
           story_submissions directly in Supabase before assuming it&apos;s
           empty.
         </div>
@@ -392,8 +392,8 @@ export default async function StoriesPage() {
       {awaitingReply.length > 0 && (
         <div className="rounded-[var(--radius-card)] border border-[var(--brand-gold)]/40 bg-[var(--brand-gold)]/[0.06] px-5 py-4 text-sm text-[var(--brand-ink-admin)]">
           {awaitingReply.length === 1
-            ? `1 renter left an email and is still waiting — ${oldestWaitingDays === 0 ? "they wrote in today" : `the oldest ${oldestWaitingDays} ${oldestWaitingDays === 1 ? "day" : "days"} ago`}.`
-            : `${awaitingReply.length} renters left an email and are still waiting — the oldest ${oldestWaitingDays === 0 ? "wrote in today" : `${oldestWaitingDays} ${oldestWaitingDays === 1 ? "day" : "days"} ago`}.`}{" "}
+            ? `1 renter left an email and is still waiting. ${oldestWaitingDays === 0 ? "They wrote in today" : `The oldest wrote ${oldestWaitingDays} ${oldestWaitingDays === 1 ? "day" : "days"} ago`}.`
+            : `${awaitingReply.length} renters left an email and are still waiting. The oldest ${oldestWaitingDays === 0 ? "wrote in today" : `wrote ${oldestWaitingDays} ${oldestWaitingDays === 1 ? "day" : "days"} ago`}.`}{" "}
           Reply from your own inbox; mark each replied below once you have.
         </div>
       )}
@@ -402,7 +402,7 @@ export default async function StoriesPage() {
       <section className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
         {active.length === 0 ? (
           <p className="px-6 py-10 text-center text-sm text-[var(--brand-gray-admin)]">
-            Stories submitted through /story land here, newest first —
+            Stories submitted through /story land here, newest first,
             anonymous unless the writer chose to leave an email.
           </p>
         ) : (
@@ -418,7 +418,7 @@ export default async function StoriesPage() {
       {archived.length > 0 && (
         <details className="rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
           <summary className="cursor-pointer px-6 py-4 text-sm font-medium text-[var(--brand-gray-admin)]">
-            Archived ({archived.length}) — set aside, kept out of the queue
+            Archived ({archived.length}): set aside, kept out of the queue
           </summary>
           <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
             {archived.map((row) => (
@@ -433,7 +433,7 @@ export default async function StoriesPage() {
       {spam.length > 0 && (
         <details className="rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
           <summary className="cursor-pointer px-6 py-4 text-sm font-medium text-[var(--brand-gray-admin)]">
-            Likely spam ({spam.length}) — the hidden honeypot field was
+            Likely spam ({spam.length}): the hidden honeypot field was
             filled
           </summary>
           <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">

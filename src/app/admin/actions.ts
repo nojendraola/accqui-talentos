@@ -26,11 +26,11 @@ const FORWARD_EMAIL_STATUSES = new Set<ApplicationStatus>([
 
 // Friendly notification copy per status (only the ones worth pinging about).
 const STATUS_NOTIFICATION: Partial<Record<ApplicationStatus, string>> = {
-  shortlisted: "Good news — you've been shortlisted.",
+  shortlisted: "Good news: you've been shortlisted.",
   interview_invited: "We'd like to interview you. Details inside.",
   interview_booked: "Your interview is booked.",
   offer: "There's an offer waiting for you.",
-  accepted: "Welcome aboard — you're in.",
+  accepted: "Welcome aboard. You're in.",
   waitlisted: "An update on your application.",
   rejected: "An update on your application.",
 };

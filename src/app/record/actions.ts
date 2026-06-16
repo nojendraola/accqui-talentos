@@ -44,7 +44,7 @@ const UUID_RE =
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const SIGNED_OUT_MSG =
-  "You've been signed out. Sign in again to carry on — everything already saved is untouched.";
+  "You've been signed out. Sign in again to carry on. Everything already saved is untouched.";
 const NO_ACCESS_MSG =
   "This account doesn't have beta access to the move-in record.";
 const RECORD_NOT_FOUND_MSG = "We couldn't find that record on your account.";
@@ -114,7 +114,7 @@ function optionalText(
   if (trimmed.length > max) {
     return {
       ok: false,
-      message: `That's longer than we can store — please keep it to ${max.toLocaleString("en-GB")} characters.`,
+      message: `That's longer than we can store. Please keep it to ${max.toLocaleString("en-GB")} characters.`,
     };
   }
   return { ok: true, value: trimmed };
@@ -127,7 +127,7 @@ function optionalDate(
   const trimmed = (value ?? "").trim();
   if (trimmed.length === 0) return { ok: true, value: null };
   if (!DATE_RE.test(trimmed) || Number.isNaN(Date.parse(trimmed))) {
-    return { ok: false, message: "That date doesn't look right — try the date picker again." };
+    return { ok: false, message: "That date doesn't look right. Try the date picker again." };
   }
   return { ok: true, value: trimmed };
 }
@@ -175,7 +175,7 @@ export async function createRecord(
     console.error("[record] createRecord lookup failed:", existingErr.message);
     return {
       ok: false,
-      message: "We couldn't create your record — nothing was saved. Give it a moment and try again.",
+      message: "We couldn't create your record. Nothing was saved. Give it a moment and try again.",
     };
   }
   if (existing) return { ok: true, record: existing, created: false };
@@ -212,7 +212,7 @@ export async function createRecord(
     console.error("[record] createRecord insert failed:", error?.message);
     return {
       ok: false,
-      message: "We couldn't create your record — nothing was saved. Give it a moment and try again.",
+      message: "We couldn't create your record. Nothing was saved. Give it a moment and try again.",
     };
   }
 
@@ -265,7 +265,7 @@ export async function updateRecord(
   if (input.address_line !== undefined) {
     const address = input.address_line.trim();
     if (address.length === 0) {
-      return { ok: false, message: "The address can't be empty — the last saved address still stands." };
+      return { ok: false, message: "The address can't be empty. The last saved address still stands." };
     }
     if (address.length > ADDRESS_MAX) {
       return {
@@ -307,7 +307,7 @@ export async function updateRecord(
     console.error("[record] updateRecord failed:", error.message);
     return {
       ok: false,
-      message: "We couldn't save your changes — they're still here in this tab, just not saved with us yet.",
+      message: "We couldn't save your changes. They're still here in this tab, just not saved with us yet.",
     };
   }
   return { ok: true };
@@ -330,7 +330,7 @@ export async function addRoom(
 
   const trimmed = (name ?? "").trim();
   if (trimmed.length === 0) {
-    return { ok: false, message: "Give the room a name — even just \"Hall\" works." };
+    return { ok: false, message: "Give the room a name. Even just \"Hall\" works." };
   }
   if (trimmed.length > ROOM_NAME_MAX) {
     return {
@@ -358,7 +358,7 @@ export async function addRoom(
     console.error("[record] addRoom failed:", error?.message);
     return {
       ok: false,
-      message: "We couldn't add that room — nothing was saved. Try again in a moment.",
+      message: "We couldn't add that room. Nothing was saved. Try again in a moment.",
     };
   }
   return { ok: true, room };
@@ -386,7 +386,7 @@ export async function updateRoomNotes(
     console.error("[record] updateRoomNotes failed:", error.message);
     return {
       ok: false,
-      message: "We couldn't save these notes — they're still here in this tab, just not saved with us yet.",
+      message: "We couldn't save these notes. They're still here in this tab, just not saved with us yet.",
     };
   }
   return { ok: true };
@@ -413,7 +413,7 @@ export async function deleteRoom(roomId: string): Promise<DeleteRoomResult> {
     .eq("room_id", room.id);
   if (photosErr) {
     console.error("[record] deleteRoom photo lookup failed:", photosErr.message);
-    return { ok: false, message: "We couldn't remove this room — it's untouched. Try again in a moment." };
+    return { ok: false, message: "We couldn't remove this room. It's untouched. Try again in a moment." };
   }
 
   const paths = (photoRows ?? []).map((p) => p.storage_path);
@@ -478,7 +478,7 @@ export async function updatePhotoNote(
     console.error("[record] updatePhotoNote failed:", updateErr.message);
     return {
       ok: false,
-      message: "This note didn't save — it's still here in this tab. Try again in a moment.",
+      message: "This note didn't save. It's still here in this tab. Try again in a moment.",
     };
   }
   return { ok: true };
@@ -527,7 +527,7 @@ export async function deleteRecord(
     console.error("[record] deleteRecord photo lookup failed:", photosErr.message);
     return {
       ok: false,
-      message: "We couldn't start the deletion — your record is untouched. Try again in a moment.",
+      message: "We couldn't start the deletion. Your record is untouched. Try again in a moment.",
     };
   }
   const rowCount = photoRows?.length ?? 0;

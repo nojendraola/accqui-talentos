@@ -91,7 +91,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   if (rateLimited(applicantId)) {
-    return json({ error: "Too many requests — please wait a moment." }, 429);
+    return json({ error: "Too many requests. Please wait a moment." }, 429);
   }
 
   const admin = supabaseAdmin();

@@ -74,7 +74,7 @@ export function RoomSection({
     } catch (err) {
       console.error("[record] deleteRoom threw:", err);
       setRemoveError(
-        "We couldn't remove this room — it's untouched. Try again in a moment.",
+        "We couldn't remove this room. It's untouched. Try again in a moment.",
       );
       setRemoveStep("confirm");
     }
@@ -309,7 +309,7 @@ function PhotoCard({
       ) : (
         <div
           role="img"
-          aria-label={`Photo in ${roomName}, added ${addedAt} — preview unavailable`}
+          aria-label={`Photo in ${roomName}, added ${addedAt}, preview unavailable`}
           style={{
             width: "100%",
             aspectRatio: "4 / 3",
@@ -325,7 +325,7 @@ function PhotoCard({
             padding: 8,
           }}
         >
-          Preview unavailable — the photo itself is saved.
+          Preview unavailable. The photo itself is saved.
         </div>
       )}
       <figcaption

@@ -75,8 +75,8 @@ function ErrorState({ detail }: { detail: string }) {
         className="rounded-[var(--radius-card)] border border-red-300 bg-red-50 p-6 text-sm text-red-800"
       >
         <strong>Couldn&apos;t load the waitlist figures.</strong> {detail} The
-        numbers below would be misleading, so none are shown. Reload to retry —
-        if this persists, check the waitlist table directly in Supabase before
+        numbers below would be misleading, so none are shown. Reload to retry.
+        If this persists, check the waitlist table directly in Supabase before
         assuming it&apos;s empty.
       </div>
     </div>
@@ -202,7 +202,7 @@ export default async function WaitlistPage() {
         <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
           {total === 0
             ? "No one on the waitlist yet. When someone joins, the shape of it shows up here."
-            : "The shape of the waitlist — counts only, no individual emails. Windows are measured from now."}
+            : "The shape of the waitlist: counts only, no individual emails. Windows are measured from now."}
         </p>
       </header>
 
@@ -339,12 +339,12 @@ export default async function WaitlistPage() {
             : `${numberFmt.format(sharedCities)} ${sharedCities === 1 ? "city appears" : "cities appear"} in both the stories and the waitlist.`}
         </p>
         <p className="mt-2 text-sm text-[var(--brand-ink-admin)]">
-          Last 30 days — stories: {numberFmt.format(stories30)} · waitlist
+          Last 30 days. Stories: {numberFmt.format(stories30)} · waitlist
           joins: {numberFmt.format(joins30)}.
         </p>
         <p className="mt-3 text-xs leading-relaxed text-[var(--brand-gray-admin)]">
           This is a coarse signal, not attribution. We don&apos;t track whether
-          a person who shared a story went on to join — these are two separate
+          a person who shared a story went on to join. These are two separate
           counts placed side by side. Read them as a hint about whether
           story-sharing and joining move together, nothing more.
         </p>

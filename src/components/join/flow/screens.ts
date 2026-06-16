@@ -110,10 +110,10 @@ const YESNO: ScreenOption[] = [
   { id: "no", label: "No" },
 ];
 
-// "None — I was lucky" lets a renter with no problems answer honestly while
+// "None, I was lucky" lets a renter with no problems answer honestly while
 // the question stays mandatory; it also gates the "describe what happened"
 // follow-up so a lucky renter is never forced to describe a non-issue.
-const NO_ISSUES = "None — I was lucky";
+const NO_ISSUES = "None, I was lucky";
 
 const ISSUE_OPTIONS: ScreenOption[] = [
   "Deposit disputes",
@@ -149,9 +149,9 @@ const YEAR_OF_STUDY_OPTIONS: ScreenOption[] = [
 ].map((s) => ({ id: s, label: s }));
 
 const INTERNSHIP_DURATION_OPTIONS: ScreenOption[] = [
-  "1–3 months",
-  "3–6 months",
-  "6–12 months",
+  "1 to 3 months",
+  "3 to 6 months",
+  "6 to 12 months",
   "Flexible",
 ].map((s) => ({ id: s, label: s }));
 
@@ -165,13 +165,13 @@ export const SCREENS: ScreenConfig[] = [
     chapter: "The basics",
     legacyStep: 1,
     questionKey: "full_name",
-    heading: "First things first — what's your name?",
+    heading: "First things first. What's your name?",
     helper: "Whatever you'd like us to call you.",
     placeholder: "Your full name",
     validate: (a) =>
       (a.full_name ?? "").trim().length >= 2
         ? null
-        : "Your name, please — at least two characters.",
+        : "Your name, please. At least two characters.",
   },
   {
     id: "email",
@@ -192,11 +192,11 @@ export const SCREENS: ScreenConfig[] = [
     chapter: "Basic information",
     legacyStep: 1,
     heading: "Where are you currently living?",
-    helper: "Country first — we'll narrow it down from there.",
+    helper: "Country first, then we'll narrow it down from there.",
     validate: (a) =>
       (a.country ?? "").trim().length > 0
         ? null
-        : "Tell us where you're based — country at least.",
+        : "Tell us where you're based, at least the country.",
   },
   // Study details on one card — university + course + year.
   {
@@ -245,7 +245,7 @@ export const SCREENS: ScreenConfig[] = [
     chapter: "Basic information",
     legacyStep: 1,
     heading: "A few quick logistics",
-    helper: "Your phone is only used if we invite you to interview — never marketing.",
+    helper: "Your phone is only used if we invite you to interview, never for marketing.",
     fields: [
       {
         id: "phone",
@@ -263,7 +263,7 @@ export const SCREENS: ScreenConfig[] = [
           const digits = raw.replace(/[\s().\-/]/g, "");
           return /^\+?\d{7,15}$/.test(digits)
             ? null
-            : "That doesn't look like a phone number — include the full number, e.g. +44 7700 900123.";
+            : "That doesn't look like a phone number. Include the full number, e.g. +44 7700 900123.";
         },
       },
       {
@@ -294,7 +294,7 @@ export const SCREENS: ScreenConfig[] = [
     chapter: "Basic information",
     legacyStep: 1,
     heading: "Anywhere we can see more of you?",
-    helper: "All optional — LinkedIn, a portfolio, GitHub, X.",
+    helper: "All optional: LinkedIn, a portfolio, GitHub, X.",
     optional: true,
   },
   // CV / résumé — required (UploadField provides the skip escape hatch).
@@ -306,7 +306,7 @@ export const SCREENS: ScreenConfig[] = [
     uploadKind: "cv",
     heading: "Upload your CV / résumé",
     helper: "PDF or Word doc · up to 25 MB.",
-    validate: nonEmpty("cv_present", "Attach your CV to continue — PDF or Word doc."),
+    validate: nonEmpty("cv_present", "Attach your CV to continue. PDF or Word doc."),
   },
   // ════════ SECTION 2 — What pulls you in? ════════
   {
@@ -320,7 +320,7 @@ export const SCREENS: ScreenConfig[] = [
     max: 3,
     validate: nonEmptyArray(
       "role_interests",
-      "Pick at least one role — up to three.",
+      "Pick at least one role, up to three.",
     ),
   },
 
@@ -334,7 +334,7 @@ export const SCREENS: ScreenConfig[] = [
     interstitial: {
       emoji: "✨",
       eyebrow: "Nicely done",
-      body: "That's the admin out of the way. Now the part we actually care about — how you think. We're building something for real people, and we're interested in how you think, learn, and solve problems.",
+      body: "That's the admin out of the way. Now for the part we actually care about: how you think. We want to understand how you learn and how you solve problems.",
     },
   },
 
@@ -383,9 +383,9 @@ export const SCREENS: ScreenConfig[] = [
         questionKey: "about_outside_studies",
         heading: "What have you been involved in outside your studies or work?",
         helper:
-          "Societies, sports, volunteering, hackathons, open-source, freelancing, content, side projects, communities — anything.",
+          "Societies, sports, volunteering, hackathons, open-source, freelancing, content, side projects, communities, anything at all.",
         voice: true,
-        validate: nonEmpty("about_outside_studies", "Even one thing — what have you been part of?"),
+        validate: nonEmpty("about_outside_studies", "Even one thing. What have you been part of?"),
       },
       {
         id: "about_representative",
@@ -455,7 +455,7 @@ export const SCREENS: ScreenConfig[] = [
         questionKey: "startup_why_earlystage",
         heading: "Why are you interested in working with an early-stage startup?",
         voice: true,
-        validate: nonEmpty("startup_why_earlystage", "Be honest — why this?"),
+        validate: nonEmpty("startup_why_earlystage", "Be honest, why this?"),
       },
     ],
   },
@@ -540,7 +540,7 @@ export const SCREENS: ScreenConfig[] = [
     heading: "Have you rented accommodation before?",
     options: YESNO,
     autoAdvance: true,
-    validate: nonEmpty("ever_rented", "Let us know — yes or no."),
+    validate: nonEmpty("ever_rented", "Let us know, yes or no."),
   },
   // Renting experience on one card — the "describe what happened" follow-up
   // reveals inline only when a REAL issue is picked. Group showIf gates the whole
@@ -569,9 +569,9 @@ export const SCREENS: ScreenConfig[] = [
         chapter: "Your renting story",
         legacyStep: 4,
         questionKey: "issues_experienced",
-        heading: "Have you experienced any of these? Pick any — or “None — I was lucky”.",
+        heading: "Have you experienced any of these? Pick any, or pick “None, I was lucky”.",
         options: ISSUE_OPTIONS,
-        validate: nonEmptyArray("issues_experienced", "Pick at least one — or “None — I was lucky”."),
+        validate: nonEmptyArray("issues_experienced", "Pick at least one, or pick “None, I was lucky”."),
       },
       {
         id: "issue_story",
@@ -652,7 +652,7 @@ export const SCREENS: ScreenConfig[] = [
         questionKey: "property_matched_listing",
         heading: "Did the property match the listing?",
         options: YESNO,
-        validate: nonEmpty("property_matched_listing", "Yes or no — did it match?"),
+        validate: nonEmpty("property_matched_listing", "Yes or no, did it match?"),
       },
       {
         id: "issues_after_moving",
@@ -709,7 +709,7 @@ export const SCREENS: ScreenConfig[] = [
         questionKey: "storage_location",
         heading: "Where were they stored?",
         placeholder: "e.g. my phone, Google Photos, a WhatsApp chat",
-        validate: nonEmpty("storage_location", "Where did they live — phone, cloud, a chat?"),
+        validate: nonEmpty("storage_location", "Where did they live? Phone, cloud, a chat?"),
       },
       {
         id: "needed_later",
@@ -799,7 +799,7 @@ export const SCREENS: ScreenConfig[] = [
     showIf: (a) => a.ever_rented === "yes",
     validate: nonEmpty(
       "one_problem_to_solve",
-      "Just one — the one that matters most.",
+      "Just one, the one that matters most.",
     ),
   },
 
@@ -833,7 +833,7 @@ export const SCREENS: ScreenConfig[] = [
     fields: [
       { id: "ai_useful_product", kind: "voice", chapter: "Role questions", legacyStep: 6, questionKey: "ai_useful_product", heading: "What AI product do you think is genuinely useful, and why?", voice: true, validate: nonEmpty("ai_useful_product", "Tell us about one.") },
       { id: "ai_automate_process", kind: "voice", chapter: "Role questions", legacyStep: 6, questionKey: "ai_automate_process", heading: "If you could automate one process at Accqui today, what would it be?", voice: true, validate: nonEmpty("ai_automate_process", "What would you automate?") },
-      { id: "ai_built_with_llms", kind: "voice", chapter: "Role questions", legacyStep: 6, questionKey: "ai_built_with_llms", heading: "Have you built anything using LLMs, agents, automation tools, or machine learning?", voice: true, validate: nonEmpty("ai_built_with_llms", "Tell us what you've built — or that you haven't yet.") },
+      { id: "ai_built_with_llms", kind: "voice", chapter: "Role questions", legacyStep: 6, questionKey: "ai_built_with_llms", heading: "Have you built anything using LLMs, agents, automation tools, or machine learning?", voice: true, validate: nonEmpty("ai_built_with_llms", "Tell us what you've built, or that you haven't yet.") },
     ],
   },
   {
@@ -1006,7 +1006,7 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "intro_note",
     heading: "Is there anything about you that wouldn't appear on a CV that you think we should know?",
     voice: true,
-    validate: nonEmpty("intro_note", "Anything at all — even a line."),
+    validate: nonEmpty("intro_note", "Anything at all, even a line."),
   },
   {
     id: "video",

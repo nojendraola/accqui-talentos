@@ -45,7 +45,7 @@ export function CookieBanner() {
         aria-label="Cookie consent"
       >
         <p className="play-cookies__msg">
-          We use essential cookies to keep your application secure — nothing
+          We use essential cookies to keep your application secure. Nothing
           else runs today. With your OK we may add privacy-friendly analytics
           later. No third-party trackers.{" "}
           <a href="/privacy">Privacy notice</a>.

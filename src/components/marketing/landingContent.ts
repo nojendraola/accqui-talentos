@@ -37,7 +37,7 @@ export const HERO = {
     accent: "listening first.",
   },
   standfirst:
-    "For the eleven million people who rent in Britain. We're building tenant protection the slow way — Leeds first. Nothing to sell you yet. A lot to ask you.",
+    "For the eleven million people who rent in Britain. We're building tenant protection the slow way, Leeds first. Nothing to sell you yet. A lot to ask you.",
   // The play hero renders the waitlist capture inline (WaitlistForm compact)
   // as the primary action; ctaPrimary stays as the data contract for any
   // layout that renders a button instead.
@@ -61,8 +61,8 @@ export const BELIEF = {
   heading: "Fifteen minutes.",
   paragraphs: [
     "You'll live with this decision for years. You got about fifteen minutes to make it.",
-    "A viewing shows a home at its best hour — you'll live in all the others. The noise. The neighbours. Whether anyone comes when the boiler dies. The things that decide whether a home is good tend to arrive after you've signed.",
-    "We think that's the wrong way round. We're not claiming to fix it yet. We're starting by collecting what the photographs leave out — from the people who already lived it.",
+    "A viewing shows a home at its best hour. You'll live in all the others. The noise. The neighbours. Whether anyone comes when the boiler dies. The things that decide whether a home is good tend to arrive after you've signed.",
+    "We think that's the wrong way round. We're not claiming to fix it yet. We're starting by collecting what the photographs leave out, from the people who already lived it.",
   ],
   cta: { label: "Share your renting story →", href: "/story" },
 };
@@ -70,9 +70,9 @@ export const BELIEF = {
 export const MANIFESTO = {
   label: "The manifesto",
   // "considered", "fighting", "listening." are emphasised (italic).
-  text: "Renting should feel like staying somewhere considered — not fighting for what's already yours. We're building the experience renters deserve. Not someday. Starting now — by listening.",
+  text: "Renting should feel like staying somewhere considered, not fighting for what's already yours. We're building the experience renters deserve. Not someday. Starting now, by listening.",
   emphases: ["considered", "fighting", "listening."],
-  sign: "— Accqui · est. 2026 · Leeds",
+  sign: "Accqui · est. 2026 · Leeds",
   // Story invitation — the testimony wall's note is plain text, so the
   // /story door renders here, as a quiet linked line under the manifesto.
   storyLine: { lead: "Got a renting story of your own?", label: "Share it →", href: "/story" },
@@ -84,7 +84,7 @@ export const VOICES = {
   // Provenance shown under the wall — these are public-forum posts, not
   // Accqui customers, and we say so. (Avatar discs removed in Sprint 5:
   // they invented personhood the note then had to disclaim.)
-  note: "Real posts from public UK forums, lightly edited for length. As Leeds opens, these become our own community's voices — with their permission, in their words.",
+  note: "Real posts from public UK forums, lightly edited for length. As Leeds opens, these become our own community's voices, with their permission, in their words.",
   // The wall's closing question — the research instrument, as an invitation.
   question: {
     lead: "What did you only find out after you'd moved in?",
@@ -103,20 +103,20 @@ export const VOICES = {
 
 export const FEATURES = {
   eyebrow: "What's coming",
-  heading: "What we're building — in the order renting hurts.",
+  heading: "What we're building, in the order renting hurts.",
   // Stages are deliberately undated: First / Next / Later / Researching.
   // Quarter-dates were on-page promises that would visibly slip — the exact
   // behaviour renters get from landlords. Direction without deadlines.
   items: [
     { num: "01", title: ["Move-in,", "documented."], scenario: "\"Proof of every wall, floor, and meter.\"", body: "A guided ten-minute walkthrough. Timestamped photos. Beautifully exported.", stage: "First" },
     { num: "02", title: ["Letters that", "work."], scenario: "\"The response that lands.\"", body: "Cited, dated, structured correspondence for deductions, repairs, disputes.", stage: "Next" },
-    { num: "03", title: ["Deadlines,", "tracked."], scenario: "\"We start the clock for you.\"", body: "Every clock the rental system runs — quietly monitored.", stage: "Later" },
+    { num: "03", title: ["Deadlines,", "tracked."], scenario: "\"We start the clock for you.\"", body: "Every clock the rental system runs, quietly monitored.", stage: "Later" },
     { num: "04", title: ["Notice,", "understood."], scenario: "\"We check it's valid before you pack.\"", body: "When a notice arrives, we read it carefully. We check it's valid.", stage: "Later" },
     { num: "05", title: ["Your tenancy,", "remembered."], scenario: "\"Yours, across every home.\"", body: "A private record of every home you've lived in. Never sold.", stage: "Researching" },
-    { num: "06", title: ["When all else", "fails."], scenario: "\"We help you escalate properly.\"", body: "The right next steps — calmly, carefully, with everything documented.", stage: "Researching" },
+    { num: "06", title: ["When all else", "fails."], scenario: "\"We help you escalate properly.\"", body: "The right next steps: calmly, carefully, with everything documented.", stage: "Researching" },
   ],
   footnote:
-    "No dates you can hold against us — we'd rather build it right than announce it twice. The waitlist hears first.",
+    "No dates you can hold against us. We'd rather build it right than announce it twice. The waitlist hears first.",
 };
 
 export const SHOWCASE = {
@@ -127,10 +127,10 @@ export const SHOWCASE = {
   // Design commitments, not capability claims — the tool is unshipped.
   bullets: [
     "A guided room-by-room walkthrough",
-    "Photos timestamped on arrival — never editable, by design",
+    "Photos timestamped on arrival, never editable, by design",
     "Meter readings tied to your address",
     "Housemates contribute by code",
-    "A record that's yours — export it, keep it",
+    "A record that's yours: export it, keep it",
   ],
 };
 
@@ -142,15 +142,15 @@ export const OWE = {
   heading: "What we owe you.",
   lede: "Not features. Not promises about next year. Four commitments you can check today.",
   items: [
-    { n: "01", title: ["Truth before", "marketing."], body: "If we can't prove a claim, we delete the claim. We run that check against our own website — words that fail it don't ship." },
+    { n: "01", title: ["Truth before", "marketing."], body: "If we can't prove a claim, we delete the claim. We run that check against our own website. Words that fail it don't ship." },
     { n: "02", title: ["Tenants", "only."], body: "No landlord money. No agent money. The day that changes, stop trusting us." },
-    { n: "03", title: ["Your data is", "yours."], body: "Got an account? Export or delete it yourself, anytime — the buttons are there now. No account? One email and it's done." },
-    { n: "04", title: ["Real news", "only."], body: "We write when something real happens — not weekly, and never \"exciting announcements\". One reply removes you." },
+    { n: "03", title: ["Your data is", "yours."], body: "Got an account? Export or delete it yourself, anytime. The buttons are there now. No account? One email and it's done." },
+    { n: "04", title: ["Real news", "only."], body: "We write when something real happens, not weekly, and never \"exciting announcements\". One reply removes you." },
   ],
 };
 
 export const TRUST = {
-  heading: "The scale of what's at stake — and how little of it is ever challenged.",
+  heading: "The scale of what's at stake, and how little of it is ever challenged.",
   figs: [
     { value: "£5.5", unit: "bn", lbl: "in UK rental deposits sit in protected schemes. Only one per cent gets formally disputed each year.", src: "TDS · 2024" },
     { value: "814", unit: "k", lbl: "UK renters were at risk of losing their homes last winter.", src: "Shelter · 2024" },
@@ -176,8 +176,8 @@ export const FOUNDER = {
   eyebrow: "From the founder",
   initial: "N",
   quote:
-    "\"We're not promising to fix renting. We're trying to build something genuinely useful for tenants.\"",
-  body: "I'm Nojendra Ola. I've rented homes in different cities and spent years hearing the same frustrations from tenants. Accqui started because I kept seeing people make decisions that would affect months or years of their lives with very little information and very little protection. If you've rented, you know things we need to know — tell me what happened. I read every story that comes in.",
+    "\"We're not promising to fix renting. We're trying to build something useful for tenants.\"",
+  body: "I'm Nojendra Ola. I've rented homes in different cities and spent years hearing the same frustrations from tenants. Accqui started because I kept seeing people make decisions that would affect months or years of their lives with very little information and very little protection. If you've rented, you know things we need to know. Tell me what happened. I read every story that comes in.",
   name: "Nojendra",
   /** Real surname — renders beside the name when supplied. Never fabricate. */
   surname: "Ola",
@@ -218,7 +218,7 @@ export const CTA = {
     story: {
       title: "Share your renting story",
       who: "For people who've lived it.",
-      line: "Tell us what a viewing hides — what you only found out after you'd moved in.",
+      line: "Tell us what a viewing hides: what you only found out after you'd moved in.",
       href: "/story",
       cta: "Share your renting story →",
     },
@@ -232,7 +232,7 @@ export const CTA = {
   },
   // The non-Leeds dead end, turned into participation (sits under door 1).
   cityLine:
-    "Leeds first isn't Leeds only — telling us your city is how city two gets chosen.",
+    "Leeds first isn't Leeds only. Telling us your city is how city two gets chosen.",
 };
 
 export const FOOTER = {

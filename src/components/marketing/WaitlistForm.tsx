@@ -61,7 +61,7 @@ export function WaitlistForm({ compact = false }: { compact?: boolean }) {
           You&apos;re <span className="ochre">on the list.</span>
         </div>
         <div className="cta-success-body">
-          We&apos;ll be in touch the moment Accqui opens in your city. Until then —
+          We&apos;ll be in touch the moment Accqui opens in your city. Until then,
           be well.
         </div>
       </div>
@@ -78,7 +78,7 @@ export function WaitlistForm({ compact = false }: { compact?: boolean }) {
         flexBasis: "100%",
       }}
     >
-      That didn&apos;t go through — please try again, or email{" "}
+      That didn&apos;t go through. Please try again, or email{" "}
       <a href="mailto:hello@accqui.com">hello@accqui.com</a> and we&apos;ll
       add you ourselves.
     </p>
@@ -171,7 +171,7 @@ export function WaitlistForm({ compact = false }: { compact?: boolean }) {
           CSS only targets input[type="email"]. */}
       <div style={{ flexBasis: "100%", marginTop: 10, textAlign: "left" }}>
         <label htmlFor={cityId} style={labelStyle}>
-          City — so we know where to open next (optional)
+          City, so we know where to open next (optional)
         </label>
         <input
           id={cityId}

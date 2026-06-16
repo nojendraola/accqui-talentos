@@ -89,7 +89,7 @@ export default async function CommunityPage() {
                 A space for the people building this.
               </h1>
               <p className="play-thread__lede">
-                The community is for members only — announcements, open discussions,
+                The community is for members only: announcements, open discussions,
                 and upcoming events, all in one place. Sign in to join the conversation.
               </p>
             </div>
@@ -181,7 +181,7 @@ export default async function CommunityPage() {
             <h2 className="play-thread__section-h2">Announcements</h2>
             {announcements.length === 0 ? (
               <div className="play-thread__empty">
-                Nothing to announce just yet — check back soon.
+                Nothing to announce just yet. Check back soon.
               </div>
             ) : (
               <ul className="play-thread__list">
@@ -218,7 +218,7 @@ export default async function CommunityPage() {
 
             {discussions.length === 0 ? (
               <div className="play-thread__empty">
-                No discussions yet — start one below.
+                No discussions yet. Start one below.
               </div>
             ) : (
               <ul className="play-thread__list" style={{ marginBottom: "28px" }}>
@@ -261,7 +261,7 @@ export default async function CommunityPage() {
             <h2 className="play-thread__section-h2">Upcoming events</h2>
             {events.length === 0 ? (
               <div className="play-thread__empty">
-                No upcoming events scheduled — we&apos;ll announce them here when
+                No upcoming events scheduled. We&apos;ll announce them here when
                 they&apos;re confirmed.
               </div>
             ) : (

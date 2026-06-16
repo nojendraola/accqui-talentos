@@ -52,18 +52,18 @@ export const metadata: Metadata = {
   // "TalentOS" is the internal tooling name — it never faces the public
   // (Sprint 3 truth review R3/R7). Tabs and SERPs say Accqui, full stop.
   title: {
-    default: "Accqui — Renting in Britain is broken. We're listening first.",
+    default: "Accqui: Renting in Britain is broken. We're listening first.",
     template: "%s · Accqui",
   },
   description:
-    "Join the waitlist, share your renting story, or help build Accqui — tenant-protection tools, launching in Leeds in 2026.",
+    "Join the waitlist, share your renting story, or help build Accqui: tenant-protection tools, launching in Leeds in 2026.",
   // Phase 6 audit fix: production fallback changed to accqui.com (was the
   // legacy join.accqui.com subdomain which isn't the canonical host).
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ?? "https://accqui.com",
   ),
   openGraph: {
-    title: "Accqui — Renting in Britain is broken. We're listening first.",
+    title: "Accqui: Renting in Britain is broken. We're listening first.",
     description:
       "Join the waitlist, share your renting story, or help build Accqui.",
     type: "website",

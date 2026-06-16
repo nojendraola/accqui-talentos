@@ -30,7 +30,7 @@ export function PublicNav({
   return (
     <nav className="play-publicnav" aria-label="Site navigation">
       <div className="play-publicnav__inner">
-        <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui — home" hideMark />
+        <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui, home" hideMark />
         {!hideSignIn && (
           <Link href={signInHref} className="play-publicnav__signin">
             {signInLabel} <span aria-hidden>→</span>

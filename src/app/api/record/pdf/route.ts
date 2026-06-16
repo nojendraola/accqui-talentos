@@ -54,7 +54,7 @@ export async function GET(): Promise<Response> {
   if (recordError) {
     console.error("[record/pdf] record load failed:", recordError);
     return json(
-      { error: "We couldn't load your record just now. Nothing has changed — please try again." },
+      { error: "We couldn't load your record just now. Nothing has changed. Please try again." },
       500,
     );
   }
@@ -75,7 +75,7 @@ export async function GET(): Promise<Response> {
   if (photosError) {
     console.error("[record/pdf] photos load failed:", photosError);
     return json(
-      { error: "We couldn't load your photos just now. Nothing has changed — please try again." },
+      { error: "We couldn't load your photos just now. Nothing has changed. Please try again." },
       500,
     );
   }
@@ -94,7 +94,7 @@ export async function GET(): Promise<Response> {
   if (roomsError) {
     console.error("[record/pdf] rooms load failed:", roomsError);
     return json(
-      { error: "We couldn't load your rooms just now. Nothing has changed — please try again." },
+      { error: "We couldn't load your rooms just now. Nothing has changed. Please try again." },
       500,
     );
   }
@@ -161,7 +161,7 @@ export async function GET(): Promise<Response> {
     return json(
       {
         error:
-          "We couldn't generate your PDF this time. Your record is unchanged — please try again.",
+          "We couldn't generate your PDF this time. Your record is unchanged. Please try again.",
       },
       500,
     );

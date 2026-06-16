@@ -68,6 +68,6 @@ function tryParse(candidate: string): NormalizeResult {
       (parsed.hash || "");
     return { url: cleaned };
   } catch {
-    return { url: null, error: "That doesn't look quite right — try the full link." };
+    return { url: null, error: "That doesn't look quite right. Try the full link." };
   }
 }

@@ -644,7 +644,7 @@ function FileInput({ screen, applicantId, setAnswer, onFileSkip }: ScreenRendere
   if (!applicantId) {
     return (
       <p className="play-flow__helper">
-        Add your name + verified email first — then you can attach files.
+        Add your name and verified email first, then you can attach files.
       </p>
     );
   }
@@ -672,7 +672,7 @@ function VideoInput({ applicantId }: ScreenRendererProps) {
   if (!applicantId) {
     return (
       <p className="play-flow__helper">
-        Add your name + verified email first — then you can record a hello.
+        Add your name and verified email first, then you can record a hello.
       </p>
     );
   }

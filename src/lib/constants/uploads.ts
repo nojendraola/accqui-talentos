@@ -24,14 +24,14 @@ export const UPLOAD_LIMITS = {
     bucket: "audio-submissions",
     maxBytes: 50 * 1024 * 1024,      // 50 MB
     accept: ["audio/webm", "audio/mpeg", "audio/wav", "audio/mp4", "audio/ogg"],
-    label: "MP3, WAV, OGG, M4A · up to 50 MB · 3–5 min",
+    label: "MP3, WAV, OGG, M4A · up to 50 MB · 3 to 5 min",
     maxDurationSec: 5 * 60,
   },
   video: {
     bucket: "video-submissions",
     maxBytes: 200 * 1024 * 1024,     // 200 MB
     accept: ["video/webm", "video/mp4", "video/quicktime", "video/x-matroska"],
-    label: "MP4, MOV, WEBM · up to 200 MB · 1–3 min",
+    label: "MP4, MOV, WEBM · up to 200 MB · 1 to 3 min",
     maxDurationSec: 3 * 60,
   },
   movein: {

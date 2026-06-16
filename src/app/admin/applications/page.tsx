@@ -326,7 +326,7 @@ export default async function ApplicationsPage({
         >
           <strong>Couldn&apos;t load applications.</strong> The database read
           failed, so this page can&apos;t show the pipeline right now. Reload
-          to retry — if this persists, check Supabase before assuming the list
+          to retry. If this persists, check Supabase before assuming the list
           is empty.
         </div>
       ) : total === 0 ? (
@@ -359,7 +359,7 @@ export default async function ApplicationsPage({
           {/* Pagination — links preserve search, status and sort. */}
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--brand-gray-admin)]">
             <p>
-              Showing {showFrom}–{showTo} of {total}
+              Showing {showFrom} to {showTo} of {total}
             </p>
             <div className="flex items-center gap-2">
               {page > 1 ? (

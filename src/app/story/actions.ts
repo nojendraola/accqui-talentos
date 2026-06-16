@@ -62,10 +62,10 @@ export async function submitStory(
 ): Promise<SubmitStoryResult> {
   const story = (payload.story ?? "").trim();
   if (story.length < 1) {
-    return { ok: false, message: "The story itself is the one thing we need — a sentence is plenty." };
+    return { ok: false, message: "The story itself is the one thing we need. A sentence is plenty." };
   }
   if (story.length > STORY_MAX) {
-    return { ok: false, message: `That's longer than we can store — please trim it to ${STORY_MAX.toLocaleString("en-GB")} characters.` };
+    return { ok: false, message: `That's longer than we can store. Please trim it to ${STORY_MAX.toLocaleString("en-GB")} characters.` };
   }
 
   const discoveredAfter = (payload.discovered_after ?? "").trim();
@@ -80,14 +80,14 @@ export async function submitStory(
   }
 
   if (payload.consent_research !== true) {
-    return { ok: false, message: "We can only keep your story with your permission — please tick the consent box." };
+    return { ok: false, message: "We can only keep your story with your permission. Please tick the consent box." };
   }
 
   const honeypotTripped = (payload.website ?? "").trim().length > 0;
 
   const email = (payload.email ?? "").trim().toLowerCase();
   if (email && (email.length > 254 || !EMAIL_RE.test(email))) {
-    return { ok: false, message: "That email doesn't look right — check it, or untick the email box." };
+    return { ok: false, message: "That email doesn't look right. Check it, or untick the email box." };
   }
 
   const everRented =
@@ -122,7 +122,7 @@ export async function submitStory(
     if (error) throw error;
   } catch (err) {
     console.error("submitStory error:", err);
-    return { ok: false, message: "We couldn't save your story just then. Give it a moment and try again — your words are still in this tab." };
+    return { ok: false, message: "We couldn't save your story just then. Give it a moment and try again. Your words are still in this tab." };
   }
 
   // Bots get a quiet ok — the row is flagged, no email goes out.

@@ -82,7 +82,7 @@ export function InterviewConsentForm({
       </h2>
       <p style={{ marginTop: "12px", fontSize: "15px", lineHeight: 1.6, color: "var(--muted)", maxWidth: "56ch" }}>
         All three are optional. We&apos;ll only record or transcribe your
-        interview if you say it&apos;s fine — and you can change your mind
+        interview if you say it&apos;s fine. And you can change your mind
         at any time by emailing us.
       </p>
 

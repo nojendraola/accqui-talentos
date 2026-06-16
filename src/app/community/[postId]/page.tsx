@@ -23,7 +23,7 @@ export async function generateMetadata({
     .select("title, body")
     .eq("id", postId)
     .maybeSingle();
-  const title = data?.title ? `${data.title} — Community` : "Discussion";
+  const title = data?.title ? `${data.title}: Community` : "Discussion";
   const description = data?.body
     ? data.body.slice(0, 160).replace(/\s+/g, " ").trim()
     : "An Accqui community discussion.";
@@ -217,7 +217,7 @@ export default async function CommunityPostPage({
 
           {isAnnouncement && (
             <p style={{ fontSize: "14px", color: "var(--muted)" }}>
-              This is an announcement — replies aren&apos;t open on this post.
+              This is an announcement. Replies aren&apos;t open on this post.
             </p>
           )}
 

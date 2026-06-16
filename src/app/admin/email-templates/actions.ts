@@ -249,8 +249,8 @@ export async function toggleTemplateDisabledAction(
   return {
     ok: true,
     message: disable
-      ? "Template paused — sends will be skipped until re-enabled."
-      : "Template re-enabled — sends will resume.",
+      ? "Template paused. Sends will be skipped until re-enabled."
+      : "Template re-enabled. Sends will resume.",
   };
 }
 

@@ -10,10 +10,10 @@ import { submitBugReport } from "@/app/beta/bug-actions";
 type Status = "idle" | "submitting" | "sent" | "error";
 
 const SEVERITY_OPTIONS = [
-  { value: "low", label: "Low — cosmetic or minor inconvenience" },
-  { value: "medium", label: "Medium — something noticeably wrong" },
-  { value: "high", label: "High — a feature is broken" },
-  { value: "critical", label: "Critical — can't use the app at all" },
+  { value: "low", label: "Low: cosmetic or minor inconvenience" },
+  { value: "medium", label: "Medium: something noticeably wrong" },
+  { value: "high", label: "High: a feature is broken" },
+  { value: "critical", label: "Critical: can't use the app at all" },
 ] as const;
 
 export function BugReportForm() {
@@ -32,7 +32,7 @@ export function BugReportForm() {
     // Client-side guard before hitting the server.
     if (title.trim().length < 3) {
       setStatus("error");
-      setErrorMessage("Please give the bug a title — at least 3 characters.");
+      setErrorMessage("Please give the bug a title, at least 3 characters.");
       return;
     }
     if (!severity) {
@@ -71,7 +71,7 @@ export function BugReportForm() {
         style={{ background: "var(--ink)", borderColor: "var(--ink)", color: "var(--paper)" }}
       >
         <div className="play-badge play-badge--lime" style={{ marginBottom: "16px" }}>
-          Report received — thank you
+          Report received, thank you
         </div>
         <p
           style={{
@@ -86,9 +86,9 @@ export function BugReportForm() {
           We&apos;ll look into it.
         </p>
         <p style={{ fontSize: "14px", lineHeight: "1.6", color: "rgba(247, 246, 243, 0.78)" }}>
-          Your bug report is with us. We triage everything that comes in
-          — if you left an email, we&apos;ll follow up once we&apos;ve had a look.
-          Genuinely, thank you.
+          Your bug report is with us. We triage everything that comes in.
+          If you left an email, we&apos;ll follow up once we&apos;ve had a look.
+          Thank you.
         </p>
       </div>
     );
@@ -119,7 +119,7 @@ export function BugReportForm() {
           style={isSubmitting ? { opacity: 0.6 } : undefined}
         />
         <p id="bug-title-hint" className="play-field__helper">
-          Keep it brief — one sentence is perfect.
+          Keep it brief. One sentence is perfect.
         </p>
       </div>
 
@@ -161,7 +161,7 @@ export function BugReportForm() {
           id="bug-description"
           name="description"
           rows={4}
-          placeholder="Steps to reproduce, what you expected to happen, what actually happened — whatever feels useful."
+          placeholder="Steps to reproduce, what you expected to happen, what actually happened, whatever feels useful."
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           disabled={isSubmitting}
@@ -196,7 +196,7 @@ export function BugReportForm() {
         <label htmlFor="bug-email" className="play-field__label">
           Your email{" "}
           <span style={{ fontWeight: 500, textTransform: "none", letterSpacing: "normal" }}>
-            (optional — for follow-ups)
+            (optional, for follow-ups)
           </span>
         </label>
         <input

@@ -78,7 +78,7 @@ export function UploadField(props: {
     if (file.size > limits.maxBytes) {
       setState({
         phase: "error",
-        message: `That file is ${prettyBytes(file.size)} — the limit is 25 MB. Try a smaller version.`,
+        message: `That file is ${prettyBytes(file.size)}. The limit is 25 MB. Try a smaller version.`,
       });
       return;
     }
@@ -157,7 +157,7 @@ export function UploadField(props: {
           phase: "error",
           message:
             err instanceof Error && err.message === "TIMEOUT"
-              ? "That took too long — check your connection and tap to try again."
+              ? "That took too long. Check your connection and tap to try again."
               : "Upload didn't go through. Have another go in a moment?",
         });
         return;

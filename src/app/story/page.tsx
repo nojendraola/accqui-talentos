@@ -8,7 +8,7 @@ import { buildMetadata } from "@/lib/seo";
 export const metadata: Metadata = buildMetadata({
   title: "Share your renting story",
   description:
-    "What has renting in the UK actually been like for you? Tell us anonymously — no account, no name needed. A person reads every story.",
+    "What has renting in the UK actually been like for you? Tell us anonymously, no account, no name needed. A person reads every story.",
   path: "/story",
 });
 

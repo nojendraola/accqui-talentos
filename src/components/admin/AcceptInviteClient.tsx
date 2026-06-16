@@ -57,7 +57,7 @@ export function AcceptInviteClient({ token }: Props) {
         {status.kind === "busy"
           ? "Accepting…"
           : status.kind === "ok"
-            ? "✓ Welcome — taking you to /admin"
+            ? "✓ Welcome. Taking you to /admin"
             : "Accept invite →"}
       </button>
       {status.kind === "error" && (

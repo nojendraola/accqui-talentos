@@ -48,7 +48,7 @@ export async function importFileTranscript(
     // the orchestrator must approve).
     throw new TranscriptImportError(
       "unsupported_format",
-      "PDF import isn't supported yet — paste the transcript text, or import from Notion.",
+      "PDF import isn't supported yet. Paste the transcript text, or import from Notion.",
     );
   }
 
@@ -61,7 +61,7 @@ export async function importFileTranscript(
     // the orchestrator must approve).
     throw new TranscriptImportError(
       "unsupported_format",
-      "DOCX import isn't supported yet — paste the transcript text, or import from Notion.",
+      "DOCX import isn't supported yet. Paste the transcript text, or import from Notion.",
     );
   }
 

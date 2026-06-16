@@ -146,7 +146,7 @@ export function InterviewScorecard({
               value={fields[key]}
               disabled={isPending}
               onChange={(e) => setField(key, e.target.value)}
-              placeholder="0–10"
+              placeholder="0 to 10"
               className={inputClass}
             />
           </div>
@@ -156,7 +156,7 @@ export function InterviewScorecard({
       {/* Overall score */}
       <div className="max-w-xs">
         <label htmlFor="sc-overall" className={labelClass}>
-          Overall score (0–100, optional)
+          Overall score (0 to 100, optional)
         </label>
         <input
           id="sc-overall"
@@ -168,7 +168,7 @@ export function InterviewScorecard({
           value={fields.overall_score}
           disabled={isPending}
           onChange={(e) => setField("overall_score", e.target.value)}
-          placeholder="0–100"
+          placeholder="0 to 100"
           className={inputClass}
         />
       </div>
@@ -184,7 +184,7 @@ export function InterviewScorecard({
           value={fields.recommendation}
           disabled={isPending}
           onChange={(e) => setField("recommendation", e.target.value)}
-          placeholder="e.g. Strong hire — move to offer stage"
+          placeholder="e.g. Strong hire, move to offer stage"
           className={inputClass}
         />
       </div>

@@ -225,7 +225,7 @@ export function InterviewRecordControls({
           value={note}
           rows={3}
           disabled={pending}
-          placeholder="How did it go? Private — only admins see this."
+          placeholder="How did it go? Private, only admins see this."
           onChange={(e) => setNote(e.target.value)}
           className={`${inputClass} resize-y leading-relaxed placeholder:text-[var(--brand-gray-admin)]/70`}
         />

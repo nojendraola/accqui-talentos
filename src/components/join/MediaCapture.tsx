@@ -265,7 +265,7 @@ export function MediaCapture(props: {
       const maxMb = limits.maxBytes / (1024 * 1024);
       setStatus({
         phase: "error",
-        message: `That file is ${prettyBytes(file.size)} — the limit is ${maxMb} MB.`,
+        message: `That file is ${prettyBytes(file.size)}. The limit is ${maxMb} MB.`,
       });
       return;
     }
@@ -332,7 +332,7 @@ export function MediaCapture(props: {
             {status.phase === "idle" && (
               <>
                 <p style={{ fontSize: "14px", color: "var(--muted)" }}>
-                  Up to {fmtTime(maxDurationSec)}. Take your time — you can re-record.
+                  Up to {fmtTime(maxDurationSec)}. Take your time, you can re-record.
                 </p>
                 <button
                   type="button"

@@ -25,7 +25,7 @@ import { PortalTopBar } from "@/components/portal/PortalTopBar";
 export const metadata: Metadata = buildMetadata({
   title: "Your interview feedback",
   description:
-    "Read the personalised feedback from your Accqui interview — what went well, where to grow, and what comes next.",
+    "Read the personalised feedback from your Accqui interview: what went well, where to grow, and what comes next.",
   path: "/portal/feedback",
 });
 
@@ -204,7 +204,7 @@ export default async function FeedbackPage() {
               </h2>
               <p className="play-portal__status-body">
                 When we&apos;ve had your interview and prepared your feedback,
-                it&apos;ll appear here. We take care to make it thoughtful — it
+                it&apos;ll appear here. We take care to get it right, so it
                 won&apos;t be long.
               </p>
             </div>

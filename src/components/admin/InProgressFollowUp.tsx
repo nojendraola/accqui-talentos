@@ -52,7 +52,7 @@ function previewBody(firstName: string): string[] {
   const hello = firstName ? `Hi ${firstName},` : "Hi,";
   return [
     hello,
-    "Your Accqui application is saved and waiting — you started it but haven't submitted yet.",
+    "Your Accqui application is saved and waiting. You started it but haven't submitted yet.",
     "When you're ready, pick up exactly where you left off using your secure link below. Nothing you've entered has been lost.",
     "Continue your application: " + RESUME_URL,
   ];
@@ -205,7 +205,7 @@ export function InProgressFollowUp({ rows }: { rows: InProgressRow[] }) {
     <div className="space-y-4">
       {/* Guidance — follow-ups are a privilege, not a broadcast tool. */}
       <p className="text-xs leading-relaxed text-[var(--brand-gray-admin)]">
-        Use follow-ups carefully — applicants should only receive useful
+        Use follow-ups carefully. Applicants should only receive useful
         reminders about applications they started.
       </p>
 
@@ -255,8 +255,8 @@ export function InProgressFollowUp({ rows }: { rows: InProgressRow[] }) {
             ].join(" ")}
           >
             {bulkFailed.length === 0
-              ? "Follow-up emails queued — they'll send over the next few minutes."
-              : `${bulkSucceeded.length} queued, ${bulkFailed.length} skipped — queued emails send over the next few minutes.`}
+              ? "Follow-up emails queued. They'll send over the next few minutes."
+              : `${bulkSucceeded.length} queued, ${bulkFailed.length} skipped. Queued emails send over the next few minutes.`}
           </p>
           <ul className="divide-y divide-[var(--border)] rounded-[var(--radius-md)] border border-[var(--border)]">
             {bulkResults.map((r) => (

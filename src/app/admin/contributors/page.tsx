@@ -136,7 +136,7 @@ export default async function ContributorsPage({
         {rows.length === 0 ? (
           <div className="px-8 py-14 text-center">
             <p className="text-sm font-medium text-[var(--brand-navy)]">
-              No contributors yet — accepted applicants become contributors.
+              No contributors yet. Accepted applicants become contributors.
             </p>
             <p className="mt-1.5 text-xs text-[var(--brand-gray-admin)]">
               Move an application to &ldquo;Accepted&rdquo; to add them here.

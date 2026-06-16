@@ -39,7 +39,7 @@ const UUID_RE =
 // Failure copy shared by the catch paths. Truthful: the row didn't save, so
 // the photo is not part of the record yet.
 const SAVE_FAILED =
-  "The photo uploaded, but we couldn't add it to your record — so it isn't saved yet. Try again.";
+  "The photo uploaded, but we couldn't add it to your record, so it isn't saved yet. Try again.";
 
 /**
  * Verify ownership, best-effort-extract the EXIF capture time, and insert

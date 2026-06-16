@@ -30,7 +30,7 @@ export async function submitFeatureRequest(
   const cleanDescription = (description ?? "").trim();
 
   if (cleanTitle.length < TITLE_MIN) {
-    return { ok: false, error: "Give it a title — a few words is plenty." };
+    return { ok: false, error: "Give it a title. A few words is plenty." };
   }
   if (cleanTitle.length > TITLE_MAX) {
     return { ok: false, error: `Titles are capped at ${TITLE_MAX} characters.` };
@@ -38,7 +38,7 @@ export async function submitFeatureRequest(
   if (cleanDescription.length > DESCRIPTION_MAX) {
     return {
       ok: false,
-      error: `That's a touch long — keep the detail under ${DESCRIPTION_MAX} characters.`,
+      error: `That's a touch long. Keep the detail under ${DESCRIPTION_MAX} characters.`,
     };
   }
 

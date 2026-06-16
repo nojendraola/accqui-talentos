@@ -259,7 +259,7 @@ export function HeardEditor({
         <Section
           id="what-surprised-us"
           label="What surprised us"
-          help="What you didn't expect — the things that changed how you saw it."
+          help="What you didn't expect: the things that changed how you saw it."
           value={fields.what_surprised_us}
           onChange={(v) => set("what_surprised_us", v)}
         />
@@ -312,8 +312,8 @@ export function HeardEditor({
         </h2>
         <p className="text-sm text-[var(--brand-gray-admin)]">
           {published
-            ? "It's on the public /heard page. Unpublishing takes it back to a private draft — it disappears from /heard straight away."
-            : "Publishing puts this edition on the public /heard page. You need at least “What renters told us” and “What we're doing next” written first. Save your changes before publishing — publish reads what's saved."}
+            ? "It's on the public /heard page. Unpublishing takes it back to a private draft. It disappears from /heard straight away."
+            : "Publishing puts this edition on the public /heard page. You need at least “What renters told us” and “What we're doing next” written first. Save your changes before publishing. Publish reads what's saved."}
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <button
@@ -351,7 +351,7 @@ export function HeardEditor({
         </h2>
         <p className="text-sm text-[var(--brand-gray-admin)]">
           Storytellers who asked to hear what you learn can be emailed a link to
-          this edition. This is never automatic — you choose when, and you can
+          this edition. This is never automatic: you choose when, and you can
           only send a published edition.
         </p>
         {!published ? (

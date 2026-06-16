@@ -16,13 +16,13 @@ export const revalidate = 3600;
 // "fix" it back to the template.
 export const metadata: Metadata = {
   ...buildMetadata({
-    title: "Accqui — Renting in Britain is broken. We're listening first.",
+    title: "Accqui: Renting in Britain is broken. We're listening first.",
     description:
-      "Tenant protection, built the slow way — by listening to renters first. Share your renting story, use the free letters, join the Leeds waitlist. Nothing to sell you yet.",
+      "Tenant protection, built the slow way, by listening to renters first. Share your renting story, use the free letters, join the Leeds waitlist. Nothing to sell you yet.",
     path: "/",
   }),
   title: {
-    absolute: "Accqui — Renting in Britain is broken. We're listening first.",
+    absolute: "Accqui: Renting in Britain is broken. We're listening first.",
   },
 };
 

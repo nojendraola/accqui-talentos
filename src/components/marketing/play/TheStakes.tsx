@@ -74,7 +74,7 @@ function StatBlock({ fig, index }: StatBlockProps) {
     <motion.div
       className="stakes-stat"
       role="group"
-      aria-label={`${fig.value}${fig.unit} — ${fig.lbl}`}
+      aria-label={`${fig.value}${fig.unit}, ${fig.lbl}`}
       {...fadeRest}
       transition={mergedTransition}
       whileHover={{ scale: 1.03 }}

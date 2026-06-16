@@ -87,7 +87,7 @@ function LoadFailedScreen() {
         <div className="play-flow__top">
           <div className="play-flow__top-row">
             <div aria-hidden="true" />
-            <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui — home" />
+            <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui home" />
             <div aria-hidden="true" />
           </div>
         </div>
@@ -98,7 +98,7 @@ function LoadFailedScreen() {
                 We couldn&apos;t load your record just now.
               </h1>
               <p className="play-flow__ix-body">
-                Nothing has changed — your record and photos are as you left
+                Nothing has changed. Your record and photos are as you left
                 them. Refresh to try again.
               </p>
               <div className="play-flow__cta-row">
@@ -126,7 +126,7 @@ function HoldingScreen() {
         <div className="play-flow__top">
           <div className="play-flow__top-row">
             <div aria-hidden="true" />
-            <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui — home" />
+            <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui home" />
             <div aria-hidden="true" />
           </div>
         </div>

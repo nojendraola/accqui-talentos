@@ -59,12 +59,12 @@ export function PostSubmitFrustration() {
       <h2 className="play-done__card-title">Before you go</h2>
       <p>
         What&apos;s one thing in everyday life that frustrates you that most
-        people simply accept? (Optional — but we read every answer.)
+        people simply accept? (Optional, but we read every answer.)
       </p>
 
       {status === "saved" ? (
         <p style={{ marginTop: 4, color: "var(--ink)" }}>
-          Thanks — noted.{" "}
+          Thanks, noted.{" "}
           <button
             type="button"
             onClick={() => setStatus("idle")}
@@ -114,7 +114,7 @@ export function PostSubmitFrustration() {
             </button>
             {status === "error" && (
               <span role="alert" style={{ fontSize: 14, color: "var(--error)" }}>
-                Couldn&apos;t save — try again.
+                Couldn&apos;t save. Try again.
               </span>
             )}
           </div>

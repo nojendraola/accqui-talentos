@@ -71,7 +71,7 @@ export default async function HeardEditionsPage() {
         >
           <strong>Couldn&apos;t load the editions.</strong> The database read
           failed, so this page can&apos;t confirm whether editions exist. Reload
-          to retry — if this persists, check heard_editions directly in Supabase
+          to retry. If this persists, check heard_editions directly in Supabase
           before assuming it&apos;s empty.
         </div>
       </div>
@@ -94,7 +94,7 @@ export default async function HeardEditionsPage() {
           <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
             {editions.length === 0
               ? "No editions yet. Start one when the stories have something to say."
-              : `${editions.length} ${editions.length === 1 ? "edition" : "editions"} — ${publishedCount} published. Drafts stay private until you publish them.`}
+              : `${editions.length} ${editions.length === 1 ? "edition" : "editions"}, ${publishedCount} published. Drafts stay private until you publish them.`}
           </p>
         </div>
         <NewEditionButton />
@@ -104,8 +104,8 @@ export default async function HeardEditionsPage() {
         {editions.length === 0 ? (
           <p className="px-6 py-10 text-center text-sm text-[var(--brand-gray-admin)]">
             An edition is your honest write-up of what renters&apos; stories
-            taught us. When you have something true to say, create the first one
-            — nothing appears on the public page until you publish it.
+            taught us. When you have something true to say, create the first one.
+            Nothing appears on the public page until you publish it.
           </p>
         ) : (
           <ul className="divide-y divide-[var(--border)]">

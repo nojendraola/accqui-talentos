@@ -47,7 +47,7 @@ export async function postAnnouncement(
 
   if (error) {
     console.error("postAnnouncement error:", error);
-    return { ok: false, error: "Something went wrong — please try again." };
+    return { ok: false, error: "Something went wrong. Please try again." };
   }
 
   // Audit log — best effort
@@ -107,7 +107,7 @@ export async function createEvent(fields: {
 
   if (error) {
     console.error("createEvent error:", error);
-    return { ok: false, error: "Something went wrong — please try again." };
+    return { ok: false, error: "Something went wrong. Please try again." };
   }
 
   // Audit log — best effort
@@ -150,7 +150,7 @@ export async function deletePost(
 
   if (error) {
     console.error("deletePost error:", error);
-    return { ok: false, error: "Something went wrong — please try again." };
+    return { ok: false, error: "Something went wrong. Please try again." };
   }
 
   // Audit log — best effort
@@ -189,7 +189,7 @@ export async function deleteEvent(
 
   if (error) {
     console.error("deleteEvent error:", error);
-    return { ok: false, error: "Something went wrong — please try again." };
+    return { ok: false, error: "Something went wrong. Please try again." };
   }
 
   await db.from("audit_logs").insert({
@@ -223,7 +223,7 @@ export async function setPinned(
 
   if (error) {
     console.error("setPinned error:", error);
-    return { ok: false, error: "Something went wrong — please try again." };
+    return { ok: false, error: "Something went wrong. Please try again." };
   }
 
   await db.from("audit_logs").insert({

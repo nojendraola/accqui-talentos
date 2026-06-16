@@ -6,7 +6,7 @@ import { ImageResponse } from "next/og";
 
 export const runtime = "edge";
 export const alt =
-  "Accqui — Renting in Britain is broken. We're listening first.";
+  "Accqui. Renting in Britain is broken. We're listening first.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

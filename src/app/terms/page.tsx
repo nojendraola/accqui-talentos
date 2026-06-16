@@ -11,7 +11,7 @@ export const revalidate = 86400;
 export const metadata: Metadata = buildMetadata({
   title: "Terms of use",
   description:
-    "The terms for using Accqui — the site, the application process, the community, and the tools we publish along the way.",
+    "The terms for using Accqui: the site, the application process, the community, and the tools we publish along the way.",
   path: "/terms",
 });
 
@@ -30,7 +30,7 @@ export default function TermsPage() {
           </header>
 
           <p>
-            These terms cover your use of accqui.com and everything on it —
+            These terms cover your use of accqui.com and everything on it:
             the site, the application process, the community, the beta
             programme, and the tools and templates we publish. By using the
             site you agree to them. If anything here is unclear, write to{" "}
@@ -57,8 +57,8 @@ export default function TermsPage() {
             Accqui is pre-launch. What you can do today: join the waitlist,
             apply to help build Accqui, take part in the community and beta
             programme, and use the demos and letter templates we publish.
-            Where the site shows a preview of a future tool, we label it —
-            previews don&apos;t create records, send letters, or store
+            Where the site shows a preview of a future tool, we label it.
+            Previews don&apos;t create records, send letters, or store
             evidence. If we ever say something works before it does, tell us
             and we&apos;ll fix the words.
           </p>
@@ -66,11 +66,11 @@ export default function TermsPage() {
           <h2>Your account</h2>
           <p>
             Applying to help build Accqui creates an account once you verify your
-            email — that&apos;s how your application is saved and how you get
+            email. That&apos;s how your application is saved and how you get
             back into it. You&apos;re responsible for keeping your password
             private. You can change it any time in your portal, and you can
             ask us to delete the account (and the data with it) whenever you
-            like — see{" "}
+            like: see{" "}
             <Link href="/privacy">our privacy notice</Link> and your{" "}
             <Link href="/portal/data">data rights page</Link>.
           </p>
@@ -80,7 +80,7 @@ export default function TermsPage() {
             When you apply, you promise the things you tell us are true. We
             promise to treat your application fairly and to keep it
             to the people who review it. We use AI tools to help us
-            organise and summarise applications; people — not software —
+            organise and summarise applications; people, not software,
             make every decision about them. Submitting an application
             doesn&apos;t create an employment relationship or any obligation
             on either side beyond what&apos;s written here.
@@ -92,7 +92,7 @@ export default function TermsPage() {
             tracker stay yours. By posting, you give us a non-exclusive
             licence to display them on the site and use them to improve
             Accqui. Don&apos;t post anything unlawful, hateful, deliberately
-            misleading, or that isn&apos;t yours to share — we may remove
+            misleading, or that isn&apos;t yours to share. We may remove
             content that breaks this rule and, in serious cases, close
             accounts.
           </p>
@@ -109,7 +109,7 @@ export default function TermsPage() {
           <p>
             Accqui is a drafting tool, not a law firm. Templates, letters,
             demos and any guidance on this site are general information to
-            help you communicate clearly — they are not legal advice, and
+            help you communicate clearly. They are not legal advice, and
             using them doesn&apos;t create any adviser relationship. For
             advice on your specific situation, speak to a solicitor, Shelter,
             Citizens Advice, or your local council.
@@ -120,13 +120,13 @@ export default function TermsPage() {
             <li>Break the law, or try to break the site.</li>
             <li>Probe, scrape, overload, or attack the service, or attempt to access data that isn&apos;t yours.</li>
             <li>Misrepresent who you are in an application or impersonate anyone else.</li>
-            <li>Use the site to harass anyone — including landlords and agents. Receipts, not revenge.</li>
+            <li>Use the site to harass anyone, including landlords and agents. Receipts, not revenge.</li>
           </ul>
 
           <h2>Our liability</h2>
           <p>
             The site is provided as-is while we build. We&apos;re responsible
-            for foreseeable loss caused by us breaking these terms — and not
+            for foreseeable loss caused by us breaking these terms, and not
             for losses that aren&apos;t, including the outcome of decisions
             you make in a tenancy dispute after using the demos or templates.
             Nothing in these terms limits liability that cannot lawfully be
@@ -140,14 +140,14 @@ export default function TermsPage() {
             When we change these terms we&apos;ll update the version number
             and date at the top; for meaningful changes we&apos;ll post a
             notice on the site and, where we can, email account holders. If
-            you don&apos;t accept a change, stop using the site — and you can
+            you don&apos;t accept a change, stop using the site, and you can
             ask us to delete your account at any time.
           </p>
 
           <h2>The boring-but-important bit</h2>
           <p>
             These terms are governed by the law of England and Wales, and the
-            courts of England and Wales have non-exclusive jurisdiction — if
+            courts of England and Wales have non-exclusive jurisdiction. If
             you live in Scotland or Northern Ireland, you can also bring
             proceedings there. If one part of these terms turns out to be
             unenforceable, the rest still stands.

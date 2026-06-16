@@ -70,7 +70,7 @@ export function TranscriptInput({
         setSaveMessage({
           kind: "ok",
           text: data.wordCount
-            ? `Saved — ${data.wordCount.toLocaleString()} words.`
+            ? `Saved. ${data.wordCount.toLocaleString()} words.`
             : "Transcript saved.",
         });
         router.refresh();
@@ -113,7 +113,7 @@ export function TranscriptInput({
         setSaveMessage({
           kind: "ok",
           text: data.wordCount
-            ? `Uploaded — ${data.wordCount.toLocaleString()} words.`
+            ? `Uploaded. ${data.wordCount.toLocaleString()} words.`
             : "File uploaded.",
         });
         // Reset the file input so the same file can be re-selected.

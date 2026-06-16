@@ -106,7 +106,7 @@ export async function bulkDecide(
   // bulk decision is exactly the "nothing silently skipped" failure mode.
   if (ids.length > MAX_BULK_IDS) {
     return emptyResult(
-      `Bulk decisions are capped at ${MAX_BULK_IDS} applicants at a time — ${ids.length} were selected. Split the selection and run it again.`,
+      `Bulk decisions are capped at ${MAX_BULK_IDS} applicants at a time, and ${ids.length} were selected. Split the selection and run it again.`,
     );
   }
 
@@ -267,17 +267,17 @@ export async function bulkDecide(
   );
   if (queuedEmails > 0) {
     parts.push(
-      `${queuedEmails} ${queuedEmails === 1 ? "email" : "emails"} queued — sending in ${UNDO_WINDOW_MINUTES} minutes.`,
+      `${queuedEmails} ${queuedEmails === 1 ? "email" : "emails"} queued, sending in ${UNDO_WINDOW_MINUTES} minutes.`,
     );
   }
   if (noEmailCount > 0) {
     parts.push(
-      `${noEmailCount} ${noEmailCount === 1 ? "has" : "have"} no email address — status changed only.`,
+      `${noEmailCount} ${noEmailCount === 1 ? "has" : "have"} no email address, so status changed only.`,
     );
   }
   if (skippedTerminal > 0) {
     parts.push(
-      `${skippedTerminal} skipped (already accepted or rejected — bulk actions never overwrite those).`,
+      `${skippedTerminal} skipped (already accepted or rejected; bulk actions never overwrite those).`,
     );
   }
   if (notFound > 0) {
@@ -285,7 +285,7 @@ export async function bulkDecide(
   }
   if (failedUpdates > 0) {
     parts.push(
-      `${failedUpdates} ${failedUpdates === 1 ? "update" : "updates"} FAILED — those statuses are unchanged. Check and retry.`,
+      `${failedUpdates} ${failedUpdates === 1 ? "update" : "updates"} FAILED. Those statuses are unchanged. Check and retry.`,
     );
   }
   if (enqueueError) {
@@ -333,7 +333,7 @@ export async function cancelBulkBatch(
     return {
       ok: false,
       message:
-        "Couldn't cancel the batch — the emails may still send. Try again now; the undo window is finite.",
+        "Couldn't cancel the batch. The emails may still send. Try again now; the undo window is finite.",
       cancelled: 0,
     };
   }
@@ -353,7 +353,7 @@ export async function cancelBulkBatch(
     ok: true,
     message:
       cancelled === 0
-        ? "No queued emails were left to cancel — they may already have been sent or were cancelled earlier."
+        ? "No queued emails were left to cancel. They may already have been sent or were cancelled earlier."
         : `Cancelled ${cancelled} queued ${cancelled === 1 ? "email" : "emails"}. Statuses stay changed; only the emails were cancelled.`,
     cancelled,
   };

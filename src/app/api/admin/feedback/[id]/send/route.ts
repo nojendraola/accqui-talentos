@@ -82,7 +82,7 @@ export async function POST(
       return json(
         {
           error:
-            "The candidate-feedback email template is paused in Email templates — re-enable it, then send again. Nothing was sent and the report is NOT marked sent.",
+            "The candidate-feedback email template is paused in Email templates. Re-enable it, then send again. Nothing was sent and the report is NOT marked sent.",
         },
         409,
       );

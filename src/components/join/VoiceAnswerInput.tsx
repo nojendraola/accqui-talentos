@@ -280,7 +280,7 @@ export function VoiceAnswerInput({
           </button>
         ) : (
           <span className="play-field__helper">
-            Voice input isn&apos;t available in this browser — please type your answer.
+            Voice input isn&apos;t available in this browser. Please type your answer.
           </span>
         )}
 

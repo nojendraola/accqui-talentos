@@ -51,10 +51,10 @@ export default function PrivacyPage() {
             <li>Optional links: LinkedIn, portfolio, GitHub, X.</li>
             <li>Your answers to our application questions and renting-research questions.</li>
             <li>Optional uploads: CV, portfolio, audio, video.</li>
-            <li>If you join the waitlist: your email, plus your browser type and the page that referred you (so we know which cities and channels to prioritise), and — if you tell us — your city.</li>
-            <li>If you share a renting story: the story itself and your answers to the optional follow-up questions, plus the page that referred you; your town or city and an email address only if you choose to give them. Stories are anonymous by default — no account, no name.</li>
+            <li>If you join the waitlist: your email, plus your browser type and the page that referred you (so we know which cities and channels to prioritise), and, if you tell us, your city.</li>
+            <li>If you share a renting story: the story itself and your answers to the optional follow-up questions, plus the page that referred you; your town or city and an email address only if you choose to give them. Stories are anonymous by default: no account, no name.</li>
             <li>If you take part in the community or beta programme: your posts, comments, bug reports, and feedback.</li>
-            <li>If you create a Move-In Record (Leeds beta): the property address and move-in date you enter, your room notes, and the photos you upload — photographs of the inside of your home, which we treat accordingly (see below).</li>
+            <li>If you create a Move-In Record (Leeds beta): the property address and move-in date you enter, your room notes, and the photos you upload: photographs of the inside of your home, which we treat accordingly (see below).</li>
           </ul>
           <p>
             Where our application forms save your progress as you go, authorised
@@ -73,19 +73,19 @@ export default function PrivacyPage() {
 
           <h2>Your Move-In Record</h2>
           <p>
-            Your record belongs to you. Its contents — the photos, notes,
-            address and dates — are readable only by your account: our staff
+            Your record belongs to you. Its contents, the photos, notes,
+            address and dates, are readable only by your account: our staff
             can count how many records and photos exist, but cannot read or
             view them. If you ask us for help with your record, the access we
             make to assist you is logged, and we&apos;ll tell you about it.
             Each photo is timestamped at the moment it reaches our servers,
             and nothing in a record can be edited afterwards except your own
             notes. You can export your record as a PDF or delete it whenever
-            you like — deleting removes the photos and the data immediately,
+            you like. Deleting removes the photos and the data immediately,
             and we keep it until you do.
           </p>
           <p>
-            We currently run <strong>no analytics</strong> — no page-view
+            We currently run <strong>no analytics</strong>: no page-view
             tracking, no event counters, no marketing pixels. If that
             changes, we&apos;ll update this notice and ask for your consent
             first.
@@ -93,15 +93,15 @@ export default function PrivacyPage() {
 
           <h2>Why we collect it</h2>
           <ul>
-            <li><strong>Recruitment</strong> — to evaluate your application and (if relevant) invite you to interview.</li>
-            <li><strong>Research</strong> — to understand how renting works for real people. When you submit an application (agreeing to this notice and our terms) you consent to us using your answers, anonymised, for this research. You can withdraw at any time.</li>
-            <li><strong>Community &amp; beta testing</strong> — we may invite applicants to take part in our community and beta programme. You can opt out at any time.</li>
-            <li><strong>Waitlist</strong> — with your consent, to write to you when Accqui opens in your city; kept until launch in your city or until you ask us to remove you.</li>
+            <li><strong>Recruitment</strong>: to evaluate your application and (if relevant) invite you to interview.</li>
+            <li><strong>Research</strong>: to understand how renting works for real people. When you submit an application (agreeing to this notice and our terms) you consent to us using your answers, anonymised, for this research. You can withdraw at any time.</li>
+            <li><strong>Community &amp; beta testing</strong>: we may invite applicants to take part in our community and beta programme. You can opt out at any time.</li>
+            <li><strong>Waitlist</strong>: with your consent, to write to you when Accqui opens in your city; kept until launch in your city or until you ask us to remove you.</li>
           </ul>
           <p>
-            Legal basis: legitimate interest (recruitment) and your consent —
+            Legal basis: legitimate interest (recruitment) and your consent,
             given when you submit your application and accept this notice and our
-            terms — for research, community, and beta. You can withdraw that
+            terms, for research, community, and beta. You can withdraw that
             consent at any time by emailing{" "}
             <a href="mailto:hello@accqui.com">hello@accqui.com</a>.
           </p>
@@ -112,17 +112,17 @@ export default function PrivacyPage() {
             <li><strong>Waitlisted applicants</strong>: {RETENTION_POLICY.waitlisted_months} months.</li>
             <li><strong>Accepted contributors</strong>: until you delete your account.</li>
             <li><strong>Research data</strong>: anonymised after {RETENTION_POLICY.research_anonymise_months} months.</li>
-            <li><strong>Audit logs</strong>: up to {RETENTION_POLICY.audit_logs_years} years — our chosen limit so security incidents and disputes about decisions can be investigated long after the fact.</li>
+            <li><strong>Audit logs</strong>: up to {RETENTION_POLICY.audit_logs_years} years. This is our chosen limit so security incidents and disputes about decisions can be investigated long after the fact.</li>
           </ul>
 
           <h2>Your rights</h2>
           <p>You can at any time:</p>
           <ul>
-            <li>Download the data we hold about you — your application data instantly from your portal; anything beyond it, email us and we&apos;ll compile it.</li>
+            <li>Download the data we hold about you: your application data instantly from your portal; anything beyond it, email us and we&apos;ll compile it.</li>
             <li>Delete your account and the data associated with it.</li>
             <li>Correct anything that&apos;s wrong.</li>
             <li>Withdraw consent for research, community, or beta.</li>
-            <li>Object to, or ask us to restrict, processing based on our legitimate interests — including the recruitment processing described above.</li>
+            <li>Object to, or ask us to restrict, processing based on our legitimate interests, including the recruitment processing described above.</li>
             <li>Receive the data you gave us in a portable, machine-readable format.</li>
           </ul>
           <p>
@@ -135,14 +135,14 @@ export default function PrivacyPage() {
             Some browsers let you speak your application answers rather than
             type them. If you use this feature, your audio is sent to your
             browser&apos;s built-in speech service (provided by your browser
-            or operating system) to convert it to text — we do not send the
+            or operating system) to convert it to text. We do not send the
             audio to our servers, and we don&apos;t store it unless you
             separately tell us you&apos;re happy for us to.
           </p>
           <p>
             The final text you save is what we hold, not the audio. You can
-            always edit the transcript before saving, or just type instead —
-            voice is entirely optional.
+            always edit the transcript before saving, or just type instead.
+            Voice is entirely optional.
           </p>
 
           <h2>Interview recordings and transcripts</h2>
@@ -152,20 +152,20 @@ export default function PrivacyPage() {
           </p>
           <ul>
             <li>
-              <strong>Recording</strong> — a copy of the call is stored
+              <strong>Recording</strong>: a copy of the call is stored
               securely so the people who review your application can revisit
               it while making a decision.
             </li>
             <li>
-              <strong>Transcript</strong> — we may convert the recording to
+              <strong>Transcript</strong>: we may convert the recording to
               text. The transcript is used internally to help the people who
               review your application assess your interview fairly, with
               consistent notes for every candidate.
             </li>
             <li>
-              <strong>Feedback</strong> — if you&apos;re not selected and
+              <strong>Feedback</strong>: if you&apos;re not selected and
               you&apos;ve also consented to feedback processing, we may use
-              your transcript and interviewer notes to write you a thoughtful,
+              your transcript and interviewer notes to write you a
               personalised piece of feedback. A super-admin reviews and approves
               this before it is ever sent to you.
             </li>
@@ -187,15 +187,15 @@ export default function PrivacyPage() {
             <li>Cal.com (interview scheduling)</li>
             <li>
               Anthropic (AI assistance with application review, interview
-              summaries and — with your consent — feedback drafting; they
+              summaries and, with your consent, feedback drafting; they
               receive your application answers and your name, plus interview
-              transcripts and notes where you&apos;ve consented — never your
+              transcripts and notes where you&apos;ve consented, never your
               email or phone number from our records; processed in the United
               States under Anthropic&apos;s data-processing agreement)
             </li>
             <li>
               Notion (interview meeting notes and, where you have consented,
-              interview transcripts — used internally by the people who review
+              interview transcripts, used internally by the people who review
               your application only)
             </li>
           </ul>
@@ -203,21 +203,21 @@ export default function PrivacyPage() {
           <h2>How we use AI</h2>
           <p>
             We use AI tools (Anthropic&apos;s Claude) to help us organise,
-            summarise, and score applications against a written rubric, and —
-            with your consent — to help draft interview feedback. Our tools
+            summarise, and score applications against a written rubric, and,
+            with your consent, to help draft interview feedback. Our tools
             may organise and summarise an application automatically when it
             arrives; a person makes every decision. AI never
             makes a decision about you: every shortlisting, interview, and
             offer decision is made by a person, and AI-drafted feedback is
             reviewed and approved by a senior reviewer before it is sent.
             If you&apos;d like a decision re-checked without any AI
-            assistance, email us — a person will re-review your application
+            assistance, email us. A person will re-review your application
             without using AI tools, normally within 14 days.
           </p>
 
           <h2>Cookies</h2>
           <p>
-            We use essential cookies only — to keep you signed in and your
+            We use essential cookies only, to keep you signed in and your
             application secure. No analytics cookies run today; the consent
             banner records your preference in case we add privacy-friendly
             analytics later, and nothing is set unless and until we do. No

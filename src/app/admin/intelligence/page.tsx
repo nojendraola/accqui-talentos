@@ -251,7 +251,7 @@ export default async function IntelligencePage() {
           Intelligence
         </h1>
         <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
-          The whole business on one screen — pipeline, renter signal, talent and
+          The whole business on one screen: pipeline, renter signal, talent and
           community. Every number answers a question.
         </p>
       </header>
@@ -320,7 +320,7 @@ export default async function IntelligencePage() {
 
         <Section
           question="What are renters actually struggling with?"
-          hint="Research responses grouped by problem area — the core renter intelligence."
+          hint="Research responses grouped by problem area: the core renter intelligence."
         >
           {problems.length === 0 ? (
             <Empty>No research responses yet.</Empty>
@@ -367,7 +367,7 @@ export default async function IntelligencePage() {
           question="Which universities are we reaching?"
           hint={
             distinctUniversities > 0
-              ? `${numberFmt.format(distinctUniversities)} universities represented — top 10 shown.`
+              ? `${numberFmt.format(distinctUniversities)} universities represented. Top 10 shown.`
               : "Top 10 by applicant count."
           }
         >
@@ -443,7 +443,7 @@ export default async function IntelligencePage() {
             How healthy is the community?
           </h2>
           <p className="mt-1 text-xs text-[var(--brand-gray-admin)]">
-            The people building alongside us — testers, contributors and
+            The people building alongside us: testers, contributors and
             ambassadors.
           </p>
         </div>

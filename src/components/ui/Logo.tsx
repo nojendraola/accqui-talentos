@@ -72,7 +72,7 @@ export function Logo({
   className,
 }: LogoProps) {
   const px = SIZE_PX[size];
-  const label = ariaLabel ?? "Accqui — home";
+  const label = ariaLabel ?? "Accqui, home";
 
   if (variant === "square") {
     return (

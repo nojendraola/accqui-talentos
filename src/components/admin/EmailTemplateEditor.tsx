@@ -201,7 +201,7 @@ export function EmailTemplateEditor({
             }}
           >
             {disabled
-              ? "This template is currently paused — any call to send it will be skipped with a warn-level log. Toggle to resume."
+              ? "This template is currently paused. Any call to send it will be skipped with a warn-level log. Toggle to resume."
               : "Pause sends without redeploying. Useful when copy is broken or a flow is mid-investigation."}
           </p>
         </div>
@@ -255,8 +255,8 @@ export function EmailTemplateEditor({
         }}
       >
         Leave a field empty to keep the code default. Use{" "}
-        <code style={{ fontSize: 12 }}>{"{{variableName}}"}</code> placeholders
-        — they&apos;ll be substituted at send time. Array variables (e.g.{" "}
+        <code style={{ fontSize: 12 }}>{"{{variableName}}"}</code> placeholders.
+        They&apos;ll be substituted at send time. Array variables (e.g.{" "}
         <code style={{ fontSize: 12 }}>{"{{strengths}}"}</code>) render as a
         bulleted list in plain text. <code style={{ fontSize: 12 }}>{"<script>"}</code>,{" "}
         <code style={{ fontSize: 12 }}>{"<iframe>"}</code> and{" "}
@@ -309,7 +309,7 @@ export function EmailTemplateEditor({
         <FieldWithDiff
           id={`edit-${templateKey}-html`}
           label="HTML body override"
-          help='Raw HTML — your responsibility to be valid. Use inline styles only (most email clients strip <style>). Empty = use code default. Script tags + on* handlers are stripped on save as defence-in-depth.'
+          help='Raw HTML: your responsibility to be valid. Use inline styles only (most email clients strip <style>). Empty = use code default. Script tags + on* handlers are stripped on save as defence-in-depth.'
           rows={14}
           value={htmlBody}
           onChange={setHtmlBody}
@@ -438,7 +438,7 @@ export function EmailTemplateEditor({
           <code style={{ fontSize: 12 }}>hello@mail.accqui.com</code>.{" "}
           {disabled && (
             <strong style={{ color: "#b00020" }}>
-              This template is currently paused — re-enable it before
+              This template is currently paused. Re-enable it before
               sending a test.
             </strong>
           )}

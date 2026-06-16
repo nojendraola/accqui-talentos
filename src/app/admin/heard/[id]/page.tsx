@@ -73,7 +73,7 @@ export default async function EditionEditorPage({
           className="rounded-[var(--radius-card)] border border-red-300 bg-red-50 p-6 text-sm text-red-800"
         >
           <strong>Couldn&apos;t load this edition.</strong> The database read
-          failed. Reload to retry — if this persists, check heard_editions
+          failed. Reload to retry. If this persists, check heard_editions
           directly in Supabase before assuming it&apos;s gone.
         </div>
       </div>
@@ -136,7 +136,7 @@ export default async function EditionEditorPage({
           <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
             Stories a person flagged as worth drawing on. Read them, then file
             the ones that fed this edition. Filing changes nothing in the story
-            itself — it only records what shaped your write-up.
+            itself. It only records what shaped your write-up.
           </p>
         </div>
 
@@ -146,7 +146,7 @@ export default async function EditionEditorPage({
             className="rounded-[var(--radius-card)] border border-red-300 bg-red-50 p-6 text-sm text-red-800"
           >
             <strong>Couldn&apos;t load the candidate stories.</strong> The read
-            failed — check story_submissions in Supabase rather than assuming
+            failed. Check story_submissions in Supabase rather than assuming
             the pool is empty.
           </div>
         ) : pool.length === 0 ? (

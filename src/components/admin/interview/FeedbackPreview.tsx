@@ -52,7 +52,7 @@ export function FeedbackPreview({ report }: FeedbackPreviewProps) {
       aria-label="Candidate-facing preview"
     >
       <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--brand-gold)]">
-        Preview — what the candidate will see
+        Preview: what the candidate will see
       </p>
 
       {/* Thank-you */}

@@ -67,7 +67,7 @@ const HEADINGS: Record<StepId, string> = {
   issues: "Which of these did you experience?",
   challenged: "Did you challenge it? What happened?",
   wished: "What should exist that doesn't?",
-  consent: "Last thing — your permission.",
+  consent: "Last thing: your permission.",
 };
 
 // Visually-hidden styles for the honeypot field. Kept off-screen rather than
@@ -143,7 +143,7 @@ export function StoryFlow() {
 
   const onContinue = useCallback(() => {
     if (step === "story" && story.trim().length === 0) {
-      setError("We need the story itself — a sentence is plenty.");
+      setError("We need the story itself. A sentence is plenty.");
       return;
     }
     goNext();
@@ -160,7 +160,7 @@ export function StoryFlow() {
     if (!consentResearch) return; // button is disabled, but belt-and-braces
     const cleanEmail = email.trim().toLowerCase();
     if (wantsUpdates && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
-      setError("That email doesn't look right — check it, or untick the email box.");
+      setError("That email doesn't look right. Check it, or untick the email box.");
       return;
     }
     setSubmitting(true);
@@ -189,7 +189,7 @@ export function StoryFlow() {
       }
     } catch (err) {
       console.error("[story] submit threw:", err);
-      setError("We couldn't save your story just then. Give it a moment and try again — your words are still in this tab.");
+      setError("We couldn't save your story just then. Give it a moment and try again. Your words are still in this tab.");
       setSubmitting(false);
     }
   }, [
@@ -222,7 +222,7 @@ export function StoryFlow() {
               <span className="play-flow__back__arrow" aria-hidden="true">‹</span>
               Back
             </button>
-            <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui — home" />
+            <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui, home" />
             <div aria-hidden="true" />
           </div>
           <div
@@ -254,7 +254,7 @@ export function StoryFlow() {
                   Thank you. Truly.
                 </h2>
                 <p className="play-flow__ix-body">
-                  A person reads every story — yours included.
+                  A person reads every story, yours included.
                   {wantsUpdates && email.trim()
                     ? " You left an email, so you'll be among the first to hear what we learn."
                     : ""}
@@ -404,7 +404,7 @@ export function StoryFlow() {
                             applies to publication and the 24-month purge, so
                             the label must scope the claim to publication. */}
                         <span className="play-checkbox__label">
-                          Store and analyse my story — anonymised in anything
+                          Store and analyse my story, anonymised in anything
                           we publish
                           <span style={{ marginLeft: 4, color: "var(--coral)" }} aria-label="required">*</span>
                         </span>
@@ -474,7 +474,7 @@ export function StoryFlow() {
                 {step === "rented" ? (
                   <p className="play-flow__helper">
                     <InfoIcon />
-                    <span>Anonymous — no account, no name needed.</span>
+                    <span>Anonymous. No account, no name needed.</span>
                   </p>
                 ) : null}
                 {step === "story" ? (
@@ -492,7 +492,7 @@ export function StoryFlow() {
                 {step === "issues" ? (
                   <p className="play-flow__helper">
                     <InfoIcon />
-                    <span>Pick any that apply — or skip if none did.</span>
+                    <span>Pick any that apply, or skip if none did.</span>
                   </p>
                 ) : null}
 

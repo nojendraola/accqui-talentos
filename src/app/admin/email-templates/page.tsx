@@ -62,7 +62,7 @@ export default async function EmailTemplatesIndex() {
           What you&apos;re seeing:
         </strong>{" "}
         Each preview renders the template with the &quot;sample&quot; variable
-        values declared on it — real sends substitute the live values (the
+        values declared on it. Real sends substitute the live values (the
         applicant&apos;s name, the booking URL, etc.). Click into any template
         to edit the subject or body, pause sends, or send yourself a test.
         All sends go through Resend on the verified mail.accqui.com domain.

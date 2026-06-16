@@ -96,7 +96,7 @@ function PanelError({ what }: { what: string }) {
       className="border-t border-red-300 bg-red-50 px-5 py-5 text-sm text-red-800 md:px-6"
     >
       <strong>Couldn&apos;t load {what}.</strong> The database read failed, so
-      this panel can&apos;t confirm what&apos;s there — nothing is shown rather
+      this panel can&apos;t confirm what&apos;s there. Nothing is shown rather
       than a misleading empty list. Reload to retry; if this persists, check
       the table directly in Supabase before assuming it&apos;s healthy.
     </div>
@@ -249,7 +249,7 @@ export default async function EmailHealthPage() {
           Email health
         </h1>
         <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
-          Every email attempt and its true outcome — failures, silently skipped
+          Every email attempt and its true outcome: failures, silently skipped
           sends, recent successes, and the state of the bulk-send outbox.
         </p>
       </header>
@@ -261,14 +261,14 @@ export default async function EmailHealthPage() {
             Failed sends
           </h2>
           <p className="mt-0.5 text-xs text-[var(--brand-gray-admin)]">
-            The provider attempted these and they did not go out — last{" "}
+            The provider attempted these and they did not go out. Last{" "}
             {PANEL_LIMIT}, newest first.
           </p>
         </div>
         {failedRes.error ? (
           <PanelError what="the failed sends" />
         ) : failed.length === 0 ? (
-          <PanelEmpty>No failures — good.</PanelEmpty>
+          <PanelEmpty>No failures. Good.</PanelEmpty>
         ) : (
           <table className="w-full text-sm">
             <thead>
@@ -318,7 +318,7 @@ export default async function EmailHealthPage() {
             Skipped sends
           </h2>
           <p className="mt-0.5 text-xs text-[var(--brand-gray-admin)]">
-            Never attempted — dropped by a paused template or a missing API
+            Never attempted: dropped by a paused template or a missing API
             key. The recipient received nothing. Last {PANEL_LIMIT}, newest
             first.
           </p>
@@ -362,7 +362,7 @@ export default async function EmailHealthPage() {
                     {row.error?.trim() && (
                       <span className="text-[var(--brand-gray-admin)]">
                         {" "}
-                        — {row.error}
+                        : {row.error}
                       </span>
                     )}
                   </td>
@@ -386,7 +386,7 @@ export default async function EmailHealthPage() {
             Recent sends
           </h2>
           <p className="mt-0.5 text-xs text-[var(--brand-gray-admin)]">
-            Successfully handed to the provider — last {PANEL_LIMIT}, newest
+            Successfully handed to the provider. Last {PANEL_LIMIT}, newest
             first.
           </p>
         </div>
@@ -444,7 +444,7 @@ export default async function EmailHealthPage() {
           <PanelError what="the outbox" />
         ) : batches.length === 0 ? (
           <PanelEmpty>
-            No active batches — nothing queued, sending, or failed.
+            No active batches. Nothing queued, sending, or failed.
           </PanelEmpty>
         ) : (
           <>
@@ -498,7 +498,7 @@ export default async function EmailHealthPage() {
                 className="border-t border-amber-300 bg-amber-50 px-5 py-3 text-xs text-amber-900 md:px-6"
               >
                 The outbox read hit its {numberFmt.format(OUTBOX_ROW_CAP)}-row
-                cap — the counts above may be partial. Check email_outbox
+                cap, so the counts above may be partial. Check email_outbox
                 directly in Supabase for the full picture.
               </p>
             )}

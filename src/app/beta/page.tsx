@@ -47,7 +47,7 @@ const LEVELS: {
     level: "silver",
     name: "Silver",
     blurb:
-      "For testers who keep showing up — a handful of solid bug reports or a steady trickle of feedback.",
+      "For testers who keep showing up: a handful of solid bug reports or a steady trickle of feedback.",
     variant: "play-join__path--coral",
   },
   {
@@ -147,7 +147,7 @@ export default async function BetaPage() {
           <p className="play-join__standfirst">
             Accqui is being built carefully, in the open, with the people it&apos;s for.
             When there&apos;s something to test, it goes to renters on the waitlist
-            first — Leeds before anywhere else.
+            first. Leeds before anywhere else.
           </p>
           <p className="play-join__standfirst">
             Already on the programme? Your tester status, the levels and the
@@ -167,7 +167,7 @@ export default async function BetaPage() {
             {[
               [
                 "Bug reports",
-                "When something breaks, you tell us — clearly, with what you were doing. We fix it and you get the credit.",
+                "When something breaks, you tell us, clearly, with what you were doing. We fix it and you get the credit.",
               ],
               [
                 "Honest feedback",
@@ -209,7 +209,7 @@ export default async function BetaPage() {
                 {LEVEL_COPY[tester.level]}
               </p>
               <p className="play-join__path-body play-join__path-body--lead">
-                Thank you for testing — genuinely. People like you are how this gets
+                Thank you for testing. People like you are how this gets
                 good before it gets big.
               </p>
 
@@ -269,7 +269,7 @@ export default async function BetaPage() {
         <div className="play-join__paths">
           <div className="play-eyebrow">The tester levels</div>
           <p className="play-join__path-body play-join__path-body--intro">
-            Levels aren&apos;t bought or applied for — they&apos;re earned, by turning
+            Levels aren&apos;t bought or applied for. They&apos;re earned, by turning
             up and helping. Here&apos;s the climb.
           </p>
           <div className="play-join__paths-grid">
@@ -311,7 +311,7 @@ export default async function BetaPage() {
               Found something broken?
             </h2>
             <p className="play-join__path-body play-join__path-body--lead">
-              Tell us exactly what went wrong. A clear report gets a fast fix — and
+              Tell us exactly what went wrong. A clear report gets a fast fix, and
               every bug you find earns you credit towards your tester level.
             </p>
             <BugReportForm />

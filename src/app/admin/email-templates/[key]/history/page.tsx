@@ -92,7 +92,7 @@ export default async function TemplateHistoryPage({
             letterSpacing: "-0.02em",
           }}
         >
-          Change history — {template.name}
+          Change history: {template.name}
         </h1>
         <p
           style={{

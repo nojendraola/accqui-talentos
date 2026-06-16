@@ -27,7 +27,7 @@ export function SubmitForm() {
 
     const t = title.trim();
     if (t.length < 3) {
-      setError("Give it a title — a few words is plenty.");
+      setError("Give it a title. A few words is plenty.");
       return;
     }
 
@@ -53,10 +53,10 @@ export function SubmitForm() {
         aria-live="polite"
       >
         <p className="play-thread__new-title">
-          Got it — <span style={{ color: "var(--blue)" }}>thank you.</span>
+          Got it. <span style={{ color: "var(--blue)" }}>Thank you.</span>
         </p>
         <p style={{ fontSize: "15px", lineHeight: "1.55", color: "var(--muted)" }}>
-          Your idea is on the board below. We read every one — properly. Vote on
+          Your idea is on the board below. We read every one, properly. Vote on
           it, or add another if something else is on your mind.
         </p>
         <div className="play-thread__new-actions">

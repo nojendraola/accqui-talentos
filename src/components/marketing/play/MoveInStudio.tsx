@@ -341,12 +341,12 @@ export function MoveInStudio() {
                   >
                     ✦
                   </motion.span>
-                  On the record — that&apos;s how move-in day will feel
+                  On the record. That&apos;s how move-in day will feel
                 </div>
                 {/* No dates outside the hero tag — the waitlist hears first. */}
                 <div className="play-movein__done-body">
-                  This is a preview. The real thing — timestamped records you
-                  own — launches in Leeds, and the waitlist hears first.
+                  This is a preview. The real thing, timestamped records you
+                  own, launches in Leeds, and the waitlist hears first.
                 </div>
               </motion.div>
             )}
@@ -369,7 +369,7 @@ export function MoveInStudio() {
                 className="play-movein__reset"
                 type="button"
                 onClick={handleReset}
-                aria-label="Reset demo — start again"
+                aria-label="Reset demo, start again"
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 8 }}
@@ -390,7 +390,7 @@ export function MoveInStudio() {
           <div
             className="play-movein__room-frame"
             role="region"
-            aria-label="Room photo — click or press Enter on each hotspot to document it"
+            aria-label="Room photo. Click or press Enter on each hotspot to document it"
           >
             <div className="play-movein__room-bezel">
 
@@ -404,7 +404,7 @@ export function MoveInStudio() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={IMG.interiorWide}
-                alt="Room interior — click the labelled hotspots to document each area"
+                alt="Room interior. Click the labelled hotspots to document each area"
                 loading="lazy"
                 width={960}
                 height={600}
@@ -451,7 +451,7 @@ export function MoveInStudio() {
                     style={{ left: spot.x, top: spot.y }}
                     onClick={() => handleCapture(spot)}
                     /* Keyboard: Enter/Space activate via native button behaviour */
-                    aria-label={`Document ${spot.label}${done ? " — captured" : ""}`}
+                    aria-label={`Document ${spot.label}${done ? ", captured" : ""}`}
                     aria-pressed={done}
                     /* Phase 5 audit fix (WCAG 2.4.3): removed positive
                        tabIndex which pulled these 6 marketing hotspots
@@ -506,7 +506,7 @@ export function MoveInStudio() {
           <div
             className="play-movein__record"
             role="region"
-            aria-label="Move-in record — live documentation"
+            aria-label="Move-in record, live documentation"
             aria-live="polite"
           >
             {/* Header bar */}
@@ -537,7 +537,7 @@ export function MoveInStudio() {
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                   >
-                    No areas documented yet — tap the hotspots above to begin.
+                    No areas documented yet. Tap the hotspots above to begin.
                   </motion.div>
                 ) : (
                   capturedList.map((item, i) => (

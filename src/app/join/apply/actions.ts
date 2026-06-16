@@ -128,7 +128,7 @@ export async function submitApplication(
       return {
         ok: false,
         error:
-          "We can't submit without your agreement to the privacy notice — please tick the consent box on the final step.",
+          "We can't submit without your agreement to the privacy notice. Please tick the consent box on the final step.",
       };
     }
 

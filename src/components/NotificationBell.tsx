@@ -271,7 +271,7 @@ export function NotificationBell({ tone = "mission" }: Props) {
         type="button"
         aria-label={
           unreadCount > 0
-            ? `Notifications — ${unreadCount} unread`
+            ? `Notifications, ${unreadCount} unread`
             : "Notifications"
         }
         aria-haspopup="dialog"
@@ -396,7 +396,7 @@ export function NotificationBell({ tone = "mission" }: Props) {
                       [
                         isUnread ? "Unread: " : "",
                         n.title,
-                        n.body ? ` — ${n.body}` : "",
+                        n.body ? `. ${n.body}` : "",
                       ].join("")
                     }
                   >

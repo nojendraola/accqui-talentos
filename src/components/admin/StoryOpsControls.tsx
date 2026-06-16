@@ -201,7 +201,7 @@ export function StoryOpsControls({
   return (
     <div className="mt-4 space-y-4 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--brand-cream-admin)]/40 p-4">
       <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-[var(--brand-gray-admin)]">
-        Founder working notes — private, never shown to the writer
+        Founder working notes: private, never shown to the writer
       </p>
 
       {/* Theme tags */}
@@ -289,7 +289,7 @@ export function StoryOpsControls({
           value={note}
           onChange={(e) => setNote(e.target.value)}
           rows={3}
-          placeholder="A private working note on this story — what to follow up, where it might fit."
+          placeholder="A private working note on this story: what to follow up, where it might fit."
           className="w-full resize-y rounded-[var(--radius-md)] border border-[var(--border)] bg-white px-3 py-2 text-sm leading-relaxed text-[var(--brand-ink-admin)] placeholder:text-[var(--brand-gray-admin)]/70 focus:border-[var(--brand-navy)] focus:outline-none focus:ring-2 focus:ring-[var(--brand-gold)]/40"
         />
         <div className="flex items-center justify-between gap-3">

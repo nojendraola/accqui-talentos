@@ -45,7 +45,7 @@ ${TODAY}
 
 Dear [Landlord / Agent name],
 
-Re: Dispute of deposit deduction — [property address]
+Re: Dispute of deposit deduction, [property address]
 
 I am writing regarding the deductions proposed from my tenancy deposit of £[amount], held under [scheme name, e.g. DPS / TDS / mydeposits] with protection reference [XXXXXXXX].
 
@@ -63,8 +63,8 @@ Yours sincerely,
 
 [Your name]
 
-—
-Draft only — not legal advice. Accqui · accqui.com`,
+···
+Draft only. Not legal advice. Accqui · accqui.com`,
   },
   {
     id: "broken-boiler",
@@ -78,15 +78,15 @@ ${TODAY}
 
 Dear [Landlord / Agent name],
 
-Re: Urgent repair — boiler failure at [property address]
+Re: Urgent repair, boiler failure at [property address]
 
 I am writing to formally notify you of a failure of the central heating and hot water system at the above address, which has been without function since [date]. This constitutes a serious disrepair matter requiring urgent attention.
 
 Under Section 11 of the Landlord and Tenant Act 1985, you are legally obliged to keep in repair and proper working order the installations in the dwelling for the supply of water, gas, electricity, and for space heating and water heating. A broken boiler plainly falls within this duty.
 
-I reported this verbally / by message on [date]. To date, no repair has been completed and no confirmed appointment has been provided. Given that this property lacks heating and hot water — essential services — the repair is urgent in nature.
+I reported this verbally / by message on [date]. To date, no repair has been completed and no confirmed appointment has been provided. Given that this property lacks heating and hot water, essential services, the repair is urgent in nature.
 
-I ask that you arrange a qualified engineer to attend and remedy the fault within 24–48 hours of receiving this letter, or within 7 days at the absolute latest. Please confirm the appointment date and time in writing.
+I ask that you arrange a qualified engineer to attend and remedy the fault within 24 to 48 hours of receiving this letter, or within 7 days at the absolute latest. Please confirm the appointment date and time in writing.
 
 If no satisfactory repair is arranged within this period, I reserve the right to contact my local council's environmental health team under the Housing Health and Safety Rating System (HHSRS), under which excess cold can be assessed as a Category 1 hazard.
 
@@ -96,8 +96,8 @@ Yours sincerely,
 
 [Your name]
 
-—
-Draft only — not legal advice. Accqui · accqui.com`,
+···
+Draft only. Not legal advice. Accqui · accqui.com`,
   },
   {
     id: "mould-damp",
@@ -111,13 +111,13 @@ ${TODAY}
 
 Dear [Landlord / Agent name],
 
-Re: Formal notice of damp and mould — [property address]
+Re: Formal notice of damp and mould, [property address]
 
 I write to formally bring to your attention a persistent and serious issue of damp and mould affecting the property at the above address, which I have been experiencing since approximately [date].
 
 The affected areas include [e.g. bedroom ceiling, bathroom walls, kitchen windowsill]. I have attached / can provide photographs taken on [date] as evidence of the condition.
 
-I want to be clear that this is not a result of lifestyle condensation. The mould is located on external walls and in areas with inadequate ventilation, consistent with penetrating or rising damp — a structural defect for which the landlord holds responsibility under Section 11 of the Landlord and Tenant Act 1985 and the Homes (Fitness for Human Habitation) Act 2018.
+I want to be clear that this is not a result of lifestyle condensation. The mould is located on external walls and in areas with inadequate ventilation, consistent with penetrating or rising damp: a structural defect for which the landlord holds responsibility under Section 11 of the Landlord and Tenant Act 1985 and the Homes (Fitness for Human Habitation) Act 2018.
 
 Mould growth of this nature presents a genuine risk to health, particularly for children, the elderly, and those with respiratory conditions. Under the Housing Health and Safety Rating System (HHSRS), damp and mould are classified as a potential Category 1 hazard.
 
@@ -129,8 +129,8 @@ Yours sincerely,
 
 [Your name]
 
-—
-Draft only — not legal advice. Accqui · accqui.com`,
+···
+Draft only. Not legal advice. Accqui · accqui.com`,
   },
   {
     id: "repairs-ignored",
@@ -144,13 +144,13 @@ ${TODAY}
 
 Dear [Landlord / Agent name],
 
-Re: Outstanding repairs — formal notice — [property address]
+Re: Outstanding repairs, formal notice, [property address]
 
 This letter serves as formal, dated notice that the following repairs, reported on the date(s) indicated, remain outstanding and unaddressed.
 
-Issue 1: [Description, e.g. broken extractor fan in bathroom] — first reported [date]
-Issue 2: [Description, e.g. loose banister on staircase] — first reported [date]
-Issue 3: [Description, e.g. faulty window latch in bedroom] — first reported [date]
+Issue 1: [Description, e.g. broken extractor fan in bathroom], first reported [date]
+Issue 2: [Description, e.g. loose banister on staircase], first reported [date]
+Issue 3: [Description, e.g. faulty window latch in bedroom], first reported [date]
 
 I have previously raised these matters by [message / email / telephone] on [dates]. I have received no confirmation of appointment, no timescale for repair, and no explanation for the delay.
 
@@ -166,8 +166,8 @@ Yours sincerely,
 
 [Your name]
 
-—
-Draft only — not legal advice. Accqui · accqui.com`,
+···
+Draft only. Not legal advice. Accqui · accqui.com`,
   },
   {
     id: "hidden-fees",
@@ -181,7 +181,7 @@ ${TODAY}
 
 Dear [Landlord / Agent name],
 
-Re: Query regarding charge of £[amount] — [property address]
+Re: Query regarding charge of £[amount], [property address]
 
 I am writing to query a charge of £[amount] that has been deducted from / requested in addition to my tenancy agreement, described as [fee description, e.g. "administration fee" / "inventory fee" / "renewal fee"].
 
@@ -197,8 +197,8 @@ Yours sincerely,
 
 [Your name]
 
-—
-Draft only — not legal advice. Accqui · accqui.com`,
+···
+Draft only. Not legal advice. Accqui · accqui.com`,
   },
   {
     id: "deposit-unprotected",
@@ -212,7 +212,7 @@ ${TODAY}
 
 Dear [Landlord / Agent name],
 
-Re: Tenancy deposit protection — [property address]
+Re: Tenancy deposit protection, [property address]
 
 I am writing regarding my tenancy deposit of £[amount], paid on [date] at the commencement of my tenancy at the above address.
 
@@ -232,8 +232,8 @@ Yours sincerely,
 
 [Your name]
 
-—
-Draft only — not legal advice. Accqui · accqui.com`,
+···
+Draft only. Not legal advice. Accqui · accqui.com`,
   },
 ];
 
@@ -435,12 +435,12 @@ export function LettersLab() {
           <span className="ll-heading-accent">Watch the letter write itself.</span>
         </h2>
         <p className="ll-lede">
-          Letters that get read — because they are calm, structured, and cite the right
+          Letters that get read, because they are calm, structured, and cite the right
           law. Choose a situation below and we&apos;ll draft your opening move.
         </p>
         {/* The gift — quiet, confident, no strings */}
         <p className="ll-gift">
-          These six letters are free, today. Copy one, adapt it, send it — no account,
+          These six letters are free, today. Copy one, adapt it, send it. No account,
           no email, no catch. They cite the actual law because we checked the actual
           law.
         </p>
@@ -589,9 +589,9 @@ export function LettersLab() {
                   role="status"
                 >
                   {copyStatus === "copied" &&
-                    "Copied — adapt it and send it from your own email."}
+                    "Copied. Adapt it and send it from your own email."}
                   {copyStatus === "failed" &&
-                    "Copying didn't work in this browser — select the letter text above and copy it by hand."}
+                    "Copying didn't work in this browser. Select the letter text above and copy it by hand."}
                 </span>
               </div>
             </div>
@@ -642,7 +642,7 @@ export function LettersLab() {
                       ✈
                     </motion.span>
                     <span className="ll-sent-text">
-                      Draft ready — copy, adapt, and send on your terms.
+                      Draft ready. Copy, adapt, and send on your terms.
                     </span>
                   </motion.div>
                 )}
@@ -651,12 +651,12 @@ export function LettersLab() {
               {/* Truth-review parity with the move-in demo: name what is
                   simulated and what is real */}
               <p className="ll-preview-note">
-                This is a preview of the letters tool — but the letters themselves are
+                This is a preview of the letters tool, but the letters themselves are
                 real, and yours.
               </p>
 
               <p className="ll-disclaimer">
-                A drafting tool, not legal advice. Every tenancy is different — always
+                A drafting tool, not legal advice. Every tenancy is different, so always
                 check your specific situation before sending.
               </p>
             </div>

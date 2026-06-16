@@ -140,17 +140,17 @@ export default async function DataRightsPage() {
               <p>
                 Under UK GDPR you have the right to know what data we hold, to download
                 a copy, to have it corrected, and to have it deleted. We take these
-                rights seriously — they are not a tick-box, they are yours.
+                rights seriously. They are not a tick-box, they are yours.
               </p>
               <ul>
                 <li>
-                  <strong>Download</strong> — a complete JSON export of your application data, ready now.
+                  <strong>Download</strong>: a complete JSON export of your application data, ready now.
                 </li>
                 <li>
-                  <strong>Delete</strong> — request removal of all personal data; we act within 30 days.
+                  <strong>Delete</strong>: request removal of all personal data; we act within 30 days.
                 </li>
                 <li>
-                  <strong>Correct / withdraw consent</strong> — email us and we&apos;ll update it within 30 days.
+                  <strong>Correct / withdraw consent</strong>: email us and we&apos;ll update it within 30 days.
                 </li>
               </ul>
             </div>

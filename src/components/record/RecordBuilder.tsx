@@ -45,7 +45,7 @@ const SUGGESTED_ROOMS = [
 ] as const;
 
 const PDF_FAIL_MSG =
-  "The PDF didn't generate — your record and photos are safe and unchanged. Try again in a moment.";
+  "The PDF didn't generate. Your record and photos are safe and unchanged. Try again in a moment.";
 
 interface RecordBuilderProps {
   userId: string;
@@ -138,7 +138,7 @@ export function RecordBuilder({
     } catch (err) {
       console.error("[record] createRecord threw:", err);
       setCreateError(
-        "We couldn't create your record — nothing was saved. Give it a moment and try again.",
+        "We couldn't create your record. Nothing was saved. Give it a moment and try again.",
       );
     } finally {
       setCreating(false);
@@ -155,7 +155,7 @@ export function RecordBuilder({
       if (!record || addingRoom) return;
       const trimmed = name.trim();
       if (!trimmed) {
-        setAddRoomError('Give the room a name — even just "Hall" works.');
+        setAddRoomError('Give the room a name. Even just "Hall" works.');
         return;
       }
       setAddingRoom(true);
@@ -171,7 +171,7 @@ export function RecordBuilder({
       } catch (err) {
         console.error("[record] addRoom threw:", err);
         setAddRoomError(
-          "We couldn't add that room — nothing was saved. Try again in a moment.",
+          "We couldn't add that room. Nothing was saved. Try again in a moment.",
         );
       } finally {
         setAddingRoom(false);
@@ -242,7 +242,7 @@ export function RecordBuilder({
         setMoveInDate("");
         setDeletedNote(
           res.mismatch
-            ? `The record is deleted. We removed ${res.filesRemoved} photo files where we expected ${res.photoRows} — the difference is logged on our side.`
+            ? `The record is deleted. We removed ${res.filesRemoved} photo files where we expected ${res.photoRows}. The difference is logged on our side.`
             : res.photoRows > 0
               ? `Deleted. The record and its ${res.photoRows} photo${res.photoRows === 1 ? "" : "s"} are gone.`
               : "Deleted. The record is gone.",
@@ -254,7 +254,7 @@ export function RecordBuilder({
     } catch (err) {
       console.error("[record] deleteRecord threw:", err);
       setDeleteError(
-        "Deleting didn't finish — refresh the page to see where things stand.",
+        "Deleting didn't finish. Refresh the page to see where things stand.",
       );
       setDeleteStep("confirm");
     }
@@ -279,7 +279,7 @@ export function RecordBuilder({
             >
               Your record
             </span>
-            <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui — home" />
+            <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui home" />
             <div aria-hidden="true" />
           </div>
         </div>
@@ -388,7 +388,7 @@ export function RecordBuilder({
           </svg>
           <span>
             Photograph your home as you found it, room by room. Every photo is
-            timestamped the moment it reaches us — that&apos;s the time we can
+            timestamped the moment it reaches us. That&apos;s the time we can
             vouch for.
           </span>
         </div>
@@ -448,7 +448,7 @@ export function RecordBuilder({
               color: "var(--muted)",
             }}
           >
-            No rooms yet. Kitchen is a good place to start — add a room and
+            No rooms yet. Kitchen is a good place to start. Add a room and
             start photographing.
           </p>
         )}
@@ -526,7 +526,7 @@ export function RecordBuilder({
             role="alert"
             style={{ maxWidth: "none", margin: "12px 0 0", textAlign: "left" }}
           >
-            Photo previews didn&apos;t load — refresh the page to try again.
+            Photo previews didn&apos;t load. Refresh the page to try again.
             The photos themselves are safe and unchanged.
           </p>
         )}
@@ -723,7 +723,7 @@ function DetailsCard({ record }: { record: RecordRow }) {
         return {
           ok: false as const,
           message:
-            "The address can't be empty — the last saved address still stands.",
+            "The address can't be empty. The last saved address still stands.",
         };
       }
       return updateRecord({
@@ -825,7 +825,7 @@ function DetailsCard({ record }: { record: RecordRow }) {
             className="play-textarea"
             value={fields.notes}
             maxLength={8000}
-            placeholder="Anything that isn't tied to one room — meter readings, keys, how you found the place…"
+            placeholder="Anything that isn't tied to one room: meter readings, keys, how you found the place…"
             onChange={(e) => update({ notes: e.target.value })}
           />
         </label>

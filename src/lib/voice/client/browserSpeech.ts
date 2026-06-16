@@ -156,7 +156,7 @@ function friendlyErrorMessage(code: string): string {
     case "permission-denied":
       return "Microphone access was denied. Please allow microphone use and try again.";
     case "no-speech":
-      return "We didn't catch anything — please speak clearly and try again.";
+      return "We didn't catch anything. Please speak clearly and try again.";
     case "audio-capture":
       return "We couldn't access your microphone. Check it's connected and not in use by another app.";
     case "network":

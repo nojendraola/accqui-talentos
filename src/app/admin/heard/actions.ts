@@ -470,7 +470,7 @@ export async function sendEditionToOptIns(
     console.error("[heard] sendEditionToOptIns enqueue failed:", err);
     return {
       ok: false,
-      message: "Couldn't queue the emails — nothing was queued. Try again.",
+      message: "Couldn't queue the emails. Nothing was queued. Try again.",
       sent: 0,
     };
   }

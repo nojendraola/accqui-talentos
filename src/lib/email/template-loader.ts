@@ -29,7 +29,7 @@ import {
 // without each template carrying its own copy.
 function withLegalFooter(rendered: RenderedEmail): RenderedEmail {
   const line = legalLine();
-  const text = `${rendered.text}\n\n—\n${line}`;
+  const text = `${rendered.text}\n\n···\n${line}`;
   const footerHtml = `
       <p style="margin:32px 0 0;padding-top:16px;border-top:1px solid rgba(17,17,17,0.12);font-size:12px;line-height:1.6;color:#6B675F;text-align:center;">
         ${line}

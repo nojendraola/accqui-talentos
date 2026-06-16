@@ -58,7 +58,7 @@ export async function createDiscussion(
 
   if (error) {
     console.error("createDiscussion error:", error);
-    return { ok: false, error: "Something went wrong — please try again." };
+    return { ok: false, error: "Something went wrong. Please try again." };
   }
 
   revalidatePath("/community");
@@ -101,7 +101,7 @@ export async function addComment(
 
   if (error) {
     console.error("addComment error:", error);
-    return { ok: false, error: "Something went wrong — please try again." };
+    return { ok: false, error: "Something went wrong. Please try again." };
   }
 
   revalidatePath(`/community/${postId}`);

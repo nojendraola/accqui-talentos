@@ -81,7 +81,7 @@ export default async function ResearchPage() {
             ? "No research responses yet."
             : `${numberFmt.format(total)} ${total === 1 ? "response" : "responses"} from renters${
                 topLabel ? `, led by ${topLabel.toLowerCase()}` : ""
-              }. Quotes are anonymised — we show the words and the date, never who said them.`}
+              }. Quotes are anonymised. We show the words and the date, never who said them.`}
         </p>
       </header>
 

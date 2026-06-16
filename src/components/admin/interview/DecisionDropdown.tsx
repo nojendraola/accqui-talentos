@@ -96,7 +96,7 @@ export function DecisionDropdown({
           onChange={(e) => setDecision(e.target.value as InterviewDecision | "")}
           className={inputClass}
         >
-          <option value="">— select a decision —</option>
+          <option value="">Select a decision</option>
           {INTERVIEW_DECISIONS.map((d) => (
             <option key={d} value={d}>
               {INTERVIEW_DECISION_LABELS[d]}

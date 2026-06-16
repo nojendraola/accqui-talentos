@@ -96,7 +96,7 @@ export function VoteButton({ id, votes }: { id: string; votes: number }) {
       onClick={onVote}
       disabled={voted || pending}
       aria-pressed={voted}
-      aria-label={voted ? `Voted — ${count} votes` : `Upvote — currently ${count} votes`}
+      aria-label={voted ? `Voted: ${count} votes` : `Upvote: currently ${count} votes`}
       className="play-vote"
     >
       <span aria-hidden className="play-vote__arrow">↑</span>

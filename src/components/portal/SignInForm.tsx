@@ -62,7 +62,7 @@ export function SignInForm() {
         <p style={{ fontSize: "14px", lineHeight: 1.55, color: "var(--muted)", margin: 0 }}>
           We&apos;ve sent a link to <strong>{sentTo}</strong>. Open it on this
           device and you&apos;ll come straight back to your application. The
-          link is good for one use — if it expires, just ask for another.
+          link is good for one use. If it expires, just ask for another.
         </p>
         <button
           type="button"

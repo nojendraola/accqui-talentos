@@ -100,7 +100,7 @@ export default async function DeletionRequestsPage() {
         >
           <strong>Couldn&apos;t load the deletion queue.</strong> The database
           read failed, so this page can&apos;t confirm whether requests are
-          waiting. Reload to retry — if this persists, check the queue
+          waiting. Reload to retry. If this persists, check the queue
           directly in Supabase before assuming it&apos;s empty.
         </div>
       </div>
@@ -134,7 +134,7 @@ export default async function DeletionRequestsPage() {
             ? "No open deletion requests."
             : `${requests.length} ${requests.length === 1 ? "request" : "requests"} awaiting manual deletion` +
               (overdueCount > 0
-                ? ` — ${overdueCount} past the ${DEADLINE_DAYS}-day deadline.`
+                ? `. ${overdueCount} past the ${DEADLINE_DAYS}-day deadline.`
                 : `. Our privacy notice promises action within ${DEADLINE_DAYS} days.`)}
         </p>
       </header>

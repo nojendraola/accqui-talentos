@@ -9,7 +9,7 @@ export const revalidate = 3600;
 export const metadata: Metadata = buildMetadata({
   title: "Help build Accqui",
   description:
-    "Apply for a role, contribute to a project, or join the Accqui community. One question at a time, 25–35 minutes — auto-saved, so you can leave and come back.",
+    "Apply for a role, contribute to a project, or join the Accqui community. One question at a time, 25 to 35 minutes. Auto-saved, so you can leave and come back.",
   path: "/join",
 });
 
@@ -29,7 +29,7 @@ export default function JoinLandingPage() {
           </h1>
           <p className="play-join__standfirst">
             Eleven million people rent privately in the UK. The tools they
-            deserve don&apos;t exist yet. We&apos;re building them — and we&apos;re
+            deserve don&apos;t exist yet. We&apos;re building them, and we&apos;re
             looking for the people who&apos;ll build alongside us.
           </p>
           <div className="play-join__cta-row">
@@ -71,7 +71,7 @@ export default function JoinLandingPage() {
               <div className="play-join__path-num">1</div>
               <h3 className="play-join__path-title">Apply for a role</h3>
               <p className="play-join__path-body">
-                Engineering, design, content, ops, research, community, partnerships — full-time and intern roles.
+                Engineering, design, content, ops, research, community, partnerships. Full-time and intern roles.
               </p>
               <span className="play-join__path-cta">Start your application</span>
             </Link>
@@ -109,7 +109,7 @@ export default function JoinLandingPage() {
           <div className="play-join__roles-head">
             <div className="play-eyebrow">Why this exists</div>
             <h2 className="play-join__roles-h2">
-              Renting should feel like staying somewhere considered — not fighting for what&apos;s already yours.
+              Renting should feel like staying somewhere considered, not fighting for what&apos;s already yours.
             </h2>
             <p className="play-join__roles-lede">
               Accqui is building tenant-protection tools for UK renters, launching in Leeds in 2026. Joining means helping build them.
@@ -118,19 +118,19 @@ export default function JoinLandingPage() {
           <div className="play-join__role-grid">
             <div className="play-join__role">
               <div className="play-join__role-dot" />
-              One question — At a time
+              One question: At a time
             </div>
             <div className="play-join__role">
               <div className="play-join__role-dot" />
-              25–35 min — Worth doing properly
+              25 to 35 min: Worth doing
             </div>
             <div className="play-join__role">
               <div className="play-join__role-dot" />
-              Auto-saved — Leave &amp; come back
+              Auto-saved: Leave &amp; come back
             </div>
             <div className="play-join__role play-join__role--coral">
               <div className="play-join__role-dot" />
-              Every application — Read by a person
+              Every application: Read by a person
             </div>
           </div>
         </div>
@@ -148,7 +148,7 @@ export default function JoinLandingPage() {
               ],
               [
                 "A person reads it",
-                "Properly — which takes days, not hours.",
+                "Properly. Which takes days, not hours.",
               ],
               [
                 "You get an answer",
@@ -182,7 +182,7 @@ export default function JoinLandingPage() {
             </Link>
           </div>
           <p className="play-join__meta">
-            One question at a time · 25–35 minutes done properly · auto-saved,
+            One question at a time · 25 to 35 minutes done properly · auto-saved,
             so you can leave and come back
           </p>
         </div>

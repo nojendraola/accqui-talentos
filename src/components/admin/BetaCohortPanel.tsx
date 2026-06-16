@@ -192,7 +192,7 @@ export function BetaCohortPanel({ invites, waitlistCandidates }: Props) {
                 disabled={inviteStatus.kind === "busy"}
                 style={inputStyle}
               >
-                <option value="">— pick someone, or type an email below —</option>
+                <option value="">Pick someone, or type an email below</option>
                 {waitlistCandidates.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.email} · joined {dateFmt.format(new Date(c.created_at))}
@@ -209,7 +209,7 @@ export function BetaCohortPanel({ invites, waitlistCandidates }: Props) {
                 color: "var(--brand-gray-admin)",
               }}
             >
-              No Leeds waitlist members are waiting for an invite — everyone
+              No Leeds waitlist members are waiting for an invite. Everyone
               with a Leeds signup already has a live one.
             </p>
           )}

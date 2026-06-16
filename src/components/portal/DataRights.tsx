@@ -95,7 +95,7 @@ export function DataRights({ deletionRequestedAt, exportRequestedAt }: DataRight
         <p style={{ fontSize: "16px", lineHeight: 1.6, color: "var(--muted)", marginBottom: "20px" }}>
           This produces a JSON file of everything we hold: your application, answers,
           research responses, and a list of any files you uploaded. File bytes are not
-          included — write to{" "}
+          included. Write to{" "}
           <a
             href="mailto:hello@accqui.com"
             style={{ color: "var(--blue)", textDecoration: "underline", textUnderlineOffset: "3px" }}
@@ -118,7 +118,7 @@ export function DataRights({ deletionRequestedAt, exportRequestedAt }: DataRight
           {exportDone ? (
             <span className="play-saveindicator play-saveindicator--saved">
               <span className="play-saveindicator__dot" aria-hidden />
-              Your file has downloaded. Keep it somewhere safe — it contains personal
+              Your file has downloaded. Keep it somewhere safe: it contains personal
               information. You can download again at any time.
             </span>
           ) : (
@@ -217,7 +217,7 @@ export function DataRights({ deletionRequestedAt, exportRequestedAt }: DataRight
           <div>
             <p style={{ fontSize: "16px", lineHeight: 1.6, color: "var(--muted)", marginBottom: "20px" }}>
               Under UK GDPR you have the right to have your personal data removed.
-              Requesting deletion here flags your account — we action it within 30
+              Requesting deletion here flags your account. We action it within 30
               days and send you a confirmation. We may retain anonymised analytics
               and legally required audit records.
             </p>

@@ -99,7 +99,7 @@ export function BulkActionsBar({
         setError(
           e instanceof Error
             ? e.message
-            : "Couldn't cancel the emails — they may still send.",
+            : "Couldn't cancel the emails. They may still send.",
         );
       }
     });
@@ -128,7 +128,7 @@ export function BulkActionsBar({
           <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--brand-gold)]/40 bg-[var(--brand-gold)]/[0.06] p-4">
             <p className="text-sm font-medium text-[var(--brand-ink-admin)]">
               {result.queuedEmails}{" "}
-              {result.queuedEmails === 1 ? "email" : "emails"} queued — sending
+              {result.queuedEmails === 1 ? "email" : "emails"} queued, sending
               in 15 minutes.
             </p>
             <p className="text-xs text-[var(--brand-gray-admin)]">
@@ -195,7 +195,7 @@ export function BulkActionsBar({
           {count} {count === 1 ? "application" : "applications"} selected
         </h2>
         <p className="text-xs text-[var(--brand-gray-admin)]">
-          Reject or waitlist only — acceptance is never a bulk action. Decision
+          Reject or waitlist only. Acceptance is never a bulk action. Decision
           emails are queued with a 15-minute window to cancel them.
         </p>
       </header>
@@ -216,7 +216,7 @@ export function BulkActionsBar({
               </span>
             ) : (
               <span className="shrink-0 text-xs italic text-[var(--brand-gray-admin)]">
-                no email — status only
+                no email, status only
               </span>
             )}
           </li>
@@ -225,7 +225,7 @@ export function BulkActionsBar({
       {noEmailCount > 0 && (
         <p className="text-xs text-[var(--brand-gray-admin)]">
           {noEmailCount} of {count} {noEmailCount === 1 ? "has" : "have"} no
-          email address — their status will change but no email will be queued.
+          email address, so their status will change but no email will be queued.
         </p>
       )}
 

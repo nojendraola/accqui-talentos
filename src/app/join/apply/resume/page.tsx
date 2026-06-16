@@ -43,7 +43,7 @@ export default async function ResumePage({
             This link has expired
           </h1>
           <p style={{ color: "var(--muted, #667)", lineHeight: 1.6, marginBottom: 24 }}>
-            No problem — your application is still saved. Sign in to your portal
+            No problem. Your application is still saved. Sign in to your portal
             and you can pick up right where you left off.
           </p>
           <Link

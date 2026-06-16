@@ -8,7 +8,7 @@ import { buildMetadata } from "@/lib/seo";
 export const metadata: Metadata = buildMetadata({
   title: "Apply to join",
   description:
-    "Tell us about you, what you've built, and your renting story — one question at a time. No CV-speak.",
+    "Tell us about you, what you've built, and your renting story, one question at a time. No CV-speak.",
   path: "/join/apply",
 });
 

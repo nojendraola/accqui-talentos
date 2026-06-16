@@ -46,7 +46,7 @@ export function JoinForm() {
         style={{ background: "var(--ink)", borderColor: "var(--ink)", color: "var(--paper)" }}
       >
         <div className="play-badge play-badge--lime" style={{ marginBottom: "16px" }}>
-          You&apos;re on the beta list — Bronze tester
+          You&apos;re on the beta list. Bronze tester
         </div>
         <p
           style={{

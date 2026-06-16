@@ -45,14 +45,14 @@ const STATUS_LABELS: Record<
   new: {
     label: "Received",
     headline: "Your application landed safely.",
-    description: "We're reading it. Thank you for taking the time — we read every one properly.",
+    description: "We're reading it. Thank you for taking the time. We read every one properly.",
     tone: "received",
   },
   ai_reviewed: {
     label: "Under review",
     headline: "Things are moving.",
     description:
-      "Your application has had a first organising pass — our tools help us sort and summarise — and it's in the queue for a person to read properly.",
+      "Your application has had a first organising pass (our tools help us sort and summarise) and it's in the queue for a person to read properly.",
     tone: "progress",
   },
   manual_review: {
@@ -64,7 +64,7 @@ const STATUS_LABELS: Record<
   shortlisted: {
     label: "Shortlisted",
     headline: "You've stood out.",
-    description: "We'd like to take this further — expect to hear from us soon.",
+    description: "We'd like to take this further. Expect to hear from us soon.",
     tone: "good",
   },
   interview_invited: {
@@ -76,7 +76,7 @@ const STATUS_LABELS: Record<
   interview_booked: {
     label: "Interview booked",
     headline: "It's in the diary.",
-    description: "The time and joining link are below — see you there.",
+    description: "The time and joining link are below. See you there.",
     tone: "good",
   },
   interview_complete: {
@@ -87,32 +87,32 @@ const STATUS_LABELS: Record<
   },
   task_sent: {
     label: "Task sent",
-    headline: "Over to you — no rush.",
-    description: "We've sent you something to work on. Take your time — there's no trick to it.",
+    headline: "Over to you, no rush.",
+    description: "We've sent you something to work on. Take your time, there's no trick to it.",
     tone: "progress",
   },
   offer: {
     label: "Offer",
     headline: "It's good news.",
-    description: "We'd love to have you involved. Check your inbox — the details are on their way.",
+    description: "We'd love to have you involved. Check your inbox: the details are on their way.",
     tone: "good",
   },
   accepted: {
     label: "You're in",
     headline: "It's official.",
-    description: "Welcome aboard. We're genuinely glad you're here — more very soon.",
+    description: "Welcome aboard. We're so glad you're here. More very soon.",
     tone: "good",
   },
   waitlisted: {
     label: "On the waitlist",
     headline: "Not quite yet.",
-    description: "Not a no — the timing wasn't quite right. We'll be in touch if a spot opens.",
+    description: "Not a no. The timing wasn't quite right. We'll be in touch if a spot opens.",
     tone: "rest",
   },
   rejected: {
     label: "Not this time",
     headline: "Not the news we like giving.",
-    description: "We won't be taking this one forward. It was a genuine pleasure to read — thank you.",
+    description: "We won't be taking this one forward. It was a genuine pleasure to read. Thank you.",
     tone: "rest",
   },
   withdrawn: {
@@ -390,7 +390,7 @@ export default async function PortalPage() {
                 {role === "super_admin" ? "Super admin" : "Admin"}
               </span>
               <p>
-                Welcome back. Your applicant view is below — ops work lives in
+                Welcome back. Your applicant view is below. Ops work lives in
                 the admin panel.
               </p>
               <Link
@@ -458,8 +458,8 @@ export default async function PortalPage() {
               </h2>
               <p className="play-portal__status-body" style={{ marginBottom: "24px" }}>
                 {isAdmin
-                  ? "This is your admin user — you don’t have an applicant record. Use the admin panel above for ops work."
-                  : "If you applied with a different address, sign out and try that one. Otherwise, we’d love to hear from you — it only takes a few minutes."}
+                  ? "This is your admin user. You don’t have an applicant record. Use the admin panel above for ops work."
+                  : "If you applied with a different address, sign out and try that one. Otherwise, we’d love to hear from you. It only takes a few minutes."}
               </p>
               {!isAdmin && (
                 <div className="play-portal__actions">
@@ -521,7 +521,7 @@ export default async function PortalPage() {
                           You&apos;ve sent it
                         </h3>
                         <p className="play-timeline__body">
-                          Safely received — and we&apos;ve confirmed it in your inbox too.
+                          Safely received, and we&apos;ve confirmed it in your inbox too.
                         </p>
                         <p className="play-timeline__when">Done</p>
                       </div>
@@ -533,10 +533,10 @@ export default async function PortalPage() {
                           A person reads it
                         </h3>
                         <p className="play-timeline__body">
-                          We use AI tools to help us organise and summarise —
-                          but a person reads your application properly, and
+                          We use AI tools to help us organise and summarise.
+                          But a person reads your application properly, and
                           people make every decision. It takes a little time
-                          to do yours justice.
+                          to read yours carefully.
                         </p>
                         <p className="play-timeline__when">Usually within a week</p>
                       </div>
@@ -633,7 +633,7 @@ export default async function PortalPage() {
               Your data rights →
             </Link>
             <span>
-              We&apos;ll email you whenever something changes — there&apos;s nothing you need
+              We&apos;ll email you whenever something changes. There&apos;s nothing you need
               to check here. Questions? Write to us at{" "}
               <a href="mailto:hello@accqui.com" className="play-portal__link">
                 hello@accqui.com

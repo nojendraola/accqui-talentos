@@ -38,7 +38,7 @@ export async function submitBugReport(
     return { ok: false, error: "Please give the bug a title of at least 3 characters." };
   }
   if (title.length > 200) {
-    return { ok: false, error: "Title is a touch long — please keep it under 200 characters." };
+    return { ok: false, error: "Title is a touch long. Please keep it under 200 characters." };
   }
 
   if (!isBugSeverity(input.severity)) {
