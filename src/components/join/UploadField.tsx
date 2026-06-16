@@ -16,7 +16,11 @@
 import { useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { createUploadUrl, recordUpload } from "@/app/join/apply/draft-actions";
-import { UPLOAD_LIMITS } from "@/lib/constants/uploads";
+import {
+  UPLOAD_LIMITS,
+  CANDIDATE_EXT_TO_MIME,
+  CANDIDATE_ACCEPT_ATTR,
+} from "@/lib/constants/uploads";
 
 type UploadState =
   | { phase: "idle" }
@@ -51,8 +55,19 @@ export function UploadField(props: {
   /** Fired true once a file is successfully recorded — lets a required file
    *  screen (e.g. the mandatory CV) gate Continue on an actual upload. */
   onPresenceChange?: (present: boolean) => void;
+  /** When provided, a "Continue without a CV" escape hatch is offered once the
+   *  applicant has actually tried to attach a file (the picker was opened, or an
+   *  upload errored). Lets a genuinely-stuck applicant proceed instead of being
+   *  hard-blocked — wired only for the required CV screen. */
+  onSkip?: () => void;
 }) {
   const [state, setState] = useState<UploadState>({ phase: "idle" });
+  // True once the applicant has opened the file picker at least once. Drives the
+  // skip affordance: we only offer "continue without a CV" to someone who has
+  // tried — this also covers in-app browsers whose picker silently fails to open
+  // (the click fires, no file is ever selected, no error — but we still know
+  // they tried).
+  const [attempted, setAttempted] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const inputId = `upload-${props.kind}`;
 
@@ -67,17 +82,24 @@ export function UploadField(props: {
       });
       return;
     }
-    // Some valid PDFs report an empty file.type (no OS MIME mapping). Treat an
-    // empty type as application/pdf when the filename ends in ".pdf"; we use
-    // this resolved type for the accept check and the upload contentType below.
-    const isEmptyTypePdf =
-      file.type === "" && file.name.toLowerCase().endsWith(".pdf");
-    const resolvedType = isEmptyTypePdf ? "application/pdf" : file.type;
+    // Resolve a usable MIME type. Browsers — especially mobile in-app browsers —
+    // routinely report an empty or generic "application/octet-stream" type, and
+    // some Android pickers mislabel .docx. Prefer the browser's type when it's
+    // already acceptable; otherwise fall back to the type our extension map
+    // implies. This is what makes Word docs and mobile uploads actually work.
+    const ext = extOf(file.name);
+    const acceptList = limits.accept as readonly string[];
+    const extType = CANDIDATE_EXT_TO_MIME[ext];
+    const resolvedType =
+      file.type && acceptList.includes(file.type)
+        ? file.type
+        : (extType ?? file.type);
 
-    if (!(limits.accept as readonly string[]).includes(resolvedType)) {
+    if (!acceptList.includes(resolvedType)) {
       setState({
         phase: "error",
-        message: "That file type isn't supported. PDFs and images (PNG, JPEG, WEBP, HEIC) work best.",
+        message:
+          "That file type isn't supported. PDF, Word (.doc/.docx) or an image (PNG, JPEG, WEBP, HEIC) work best.",
       });
       return;
     }
@@ -85,8 +107,6 @@ export function UploadField(props: {
     setState({ phase: "uploading" });
 
     try {
-      const ext = extOf(file.name);
-
       // 2. Get a one-time signed upload URL from the server. This works for
       //    BOTH anon and signed-in applicants — a direct browser upload to the
       //    <applicantId>/ folder is rejected by storage RLS when the user is
@@ -152,7 +172,7 @@ export function UploadField(props: {
         bucket: BUCKET,
         path: signed.path,
         filename: file.name,
-        mimeType: file.type,
+        mimeType: resolvedType || file.type,
         sizeBytes: file.size,
       });
 
@@ -194,7 +214,8 @@ export function UploadField(props: {
         ref={inputRef}
         id={inputId}
         type="file"
-        accept={UPLOAD_LIMITS.candidate.accept.join(",")}
+        accept={CANDIDATE_ACCEPT_ATTR}
+        onClick={() => setAttempted(true)}
         onChange={onInputChange}
         disabled={uploading}
         className="sr-only"
@@ -202,7 +223,7 @@ export function UploadField(props: {
 
       <label
         htmlFor={inputId}
-        className={`play-card${state.phase === "idle" || state.phase === "error" ? " play-card--dashed" : ""} flex flex-col items-center justify-center gap-3 w-full text-center cursor-pointer transition-colors`}
+        className={`play-upload-drop play-card${state.phase === "idle" || state.phase === "error" ? " play-card--dashed" : ""} flex flex-col items-center justify-center gap-3 w-full text-center cursor-pointer transition-colors`}
         style={{
           padding: "28px 24px",
           borderRadius: "22px",
@@ -288,10 +309,9 @@ export function UploadField(props: {
             <span style={{ fontSize: "12px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.1em", color: "var(--muted)" }}>
               Tap to try again
             </span>
-            {/* Support-only fallback. Does NOT advance the flow, set cv_present,
-                or offer a skip path — the CV stays mandatory. The mailto link
-                sits inside the <label>, so we stop the click from re-opening
-                the picker and let the browser handle the mailto instead. */}
+            {/* Support fallback alongside the skip below. The mailto link sits
+                inside the <label>, so we stop the click from re-opening the
+                picker and let the browser handle the mailto instead. */}
             <span style={{ fontSize: "12px", color: "var(--muted)" }}>
               If your CV won&apos;t upload, email it to{" "}
               <a
@@ -310,6 +330,26 @@ export function UploadField(props: {
       {props.helper && state.phase !== "error" && (
         <p className="play-field__helper">{props.helper}</p>
       )}
+
+      {/* Escape hatch — only for a required CV (onSkip provided), and only once
+          the applicant has actually tried (picker opened or an upload errored)
+          and hasn't already got a file in. Lives OUTSIDE the <label> so a click
+          can never re-open the picker. Lets a genuinely-stuck applicant — a
+          broken file, an in-app browser whose picker won't open — continue
+          rather than being hard-blocked. */}
+      {props.onSkip &&
+      attempted &&
+      !uploading &&
+      state.phase !== "done" ? (
+        <button
+          type="button"
+          onClick={props.onSkip}
+          className="play-flow__skip"
+          style={{ marginTop: "12px" }}
+        >
+          Having trouble? Continue without a CV →
+        </button>
+      ) : null}
     </div>
   );
 }

@@ -365,8 +365,8 @@ export const SCREENS: ScreenConfig[] = [
     legacyStep: 3,
     uploadKind: "cv",
     heading: "Got a CV?",
-    helper: "PDF preferred · up to 25 MB.",
-    validate: nonEmpty("cv_present", "Attach your CV to continue — PDF preferred."),
+    helper: "PDF or Word doc · up to 25 MB.",
+    validate: nonEmpty("cv_present", "Attach your CV to continue — PDF or Word doc."),
   },
   {
     id: "portfolio",

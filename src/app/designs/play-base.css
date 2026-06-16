@@ -247,6 +247,15 @@
 .dsgn-play .play-card--muted  { background: var(--paper-2); }
 .dsgn-play .play-card--dashed { border-style: dashed; background: transparent; }
 
+/* File-upload dropzone: a <label> wrapping an sr-only file input. The native
+   focus ring renders off-screen on the hidden input, so reflect keyboard focus
+   onto the visible card (WCAG 2.4.7 Focus Visible). Scoped to .play-upload-drop
+   so no other .play-card surface is affected. */
+.dsgn-play .play-upload-drop:focus-within {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
 /* PlayBadge primitive — kicker/status pills */
 .dsgn-play .play-badge {
   display: inline-flex;

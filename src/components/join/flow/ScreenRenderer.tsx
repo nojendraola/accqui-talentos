@@ -64,6 +64,9 @@ export interface ScreenRendererProps {
   applicantId: string | null;
   // Auto-advance (yes/no + single)
   onAutoAdvance: () => void;
+  // Skip the required CV step (escape hatch when upload won't work). Only the
+  // CV file screen offers it; marks cv_present="skipped" and advances.
+  onFileSkip?: () => void;
   // OTP
   emailVerified: boolean;
   onRequestOtp: (email: string) => Promise<OtpResult>;
@@ -547,7 +550,7 @@ function EmailOtpInput(props: ScreenRendererProps) {
 }
 
 // ── File upload ────────────────────────────────────────────────────────────
-function FileInput({ screen, applicantId, setAnswer }: ScreenRendererProps) {
+function FileInput({ screen, applicantId, setAnswer, onFileSkip }: ScreenRendererProps) {
   if (!applicantId) {
     return (
       <p className="play-flow__helper">
@@ -568,6 +571,8 @@ function FileInput({ screen, applicantId, setAnswer }: ScreenRendererProps) {
       onPresenceChange={(present) =>
         setAnswer(`${kind}_present`, present ? "yes" : "", screen.legacyStep)
       }
+      // Only the required CV offers a skip; the portfolio is already optional.
+      onSkip={kind === "cv" ? onFileSkip : undefined}
     />
   );
 }

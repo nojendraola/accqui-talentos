@@ -290,6 +290,17 @@ function FlowEngine() {
     }, reducedMotion ? 0 : 260);
   }, [validateCurrent, nextIdAfter, currentId, reducedMotion]);
 
+  // Skip the required CV (escape hatch surfaced by UploadField only once the
+  // applicant has tried and it isn't working). Mark cv_present="skipped" so the
+  // nonEmpty gate passes AND the admin can see no CV was attached, then advance.
+  // We deliberately bypass validateCurrent — we just satisfied the gate here.
+  const skipCv = useCallback(() => {
+    setAnswer("cv_present", "skipped", current.legacyStep);
+    setError(null);
+    const nid = nextIdAfter(currentId);
+    if (nid) { setDirection(1); setCurrentId(nid); }
+  }, [setAnswer, current.legacyStep, nextIdAfter, currentId]);
+
   // ── OTP callbacks ───────────────────────────────────────────────────────
   const onRequestOtp = useCallback(async (email: string) => {
     const fd = new FormData(); fd.set("email", email);
@@ -451,6 +462,7 @@ function FlowEngine() {
                           setBasic={setBasic}
                           applicantId={applicantId}
                           onAutoAdvance={onAutoAdvance}
+                          onFileSkip={skipCv}
                           emailVerified={emailVerified && verifiedEmail === basics.email.trim().toLowerCase()}
                           onRequestOtp={onRequestOtp}
                           onVerifyOtp={onVerifyOtp}

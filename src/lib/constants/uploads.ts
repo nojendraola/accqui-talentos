@@ -6,8 +6,19 @@ export const UPLOAD_LIMITS = {
   candidate: {
     bucket: "candidate-files",
     maxBytes: 25 * 1024 * 1024,      // 25 MB
-    accept: ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/heic"],
-    label: "PDF or image · up to 25 MB",
+    // PDF, Word (.doc/.docx) and images. The two Word MIME types must ALSO be
+    // in the bucket's allowed_mime_types (see 0019_candidate_files_mime.sql)
+    // or storage rejects the PUT with a 400 even though the client allowed it.
+    accept: [
+      "application/pdf",
+      "application/msword", // .doc
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document", // .docx
+      "image/png",
+      "image/jpeg",
+      "image/webp",
+      "image/heic",
+    ],
+    label: "PDF, Word doc, or image · up to 25 MB",
   },
   audio: {
     bucket: "audio-submissions",
@@ -31,6 +42,31 @@ export const UPLOAD_LIMITS = {
     label: "JPEG, PNG, WEBP, HEIC · up to 15 MB each",
   },
 } as const;
+
+// Extension → canonical MIME for candidate (CV/portfolio) uploads. Mobile
+// in-app browsers (Instagram, LinkedIn, Gmail, the Files app) routinely hand us
+// a File with an empty or generic "application/octet-stream" type — and some
+// Android pickers mislabel .docx as application/zip. We recover the real type
+// from the extension so the client validate check passes AND the storage
+// contentType is one the bucket accepts.
+export const CANDIDATE_EXT_TO_MIME: Record<string, string> = {
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  heic: "image/heic",
+  heif: "image/heic",
+};
+
+// `accept` for the <input type=file>. Extensions FIRST — mobile pickers honour
+// them far more reliably than MIME types — followed by the canonical MIME list.
+export const CANDIDATE_ACCEPT_ATTR = [
+  ".pdf", ".doc", ".docx", ".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif",
+  ...UPLOAD_LIMITS.candidate.accept,
+].join(",");
 
 export const RETENTION_POLICY = {
   rejected_months: 12,
