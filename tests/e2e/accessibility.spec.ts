@@ -24,7 +24,36 @@ import AxeBuilder from "@axe-core/playwright";
 const FAILING_IMPACTS = new Set(["critical", "serious"]);
 const REPORT_ONLY_IMPACTS = new Set(["moderate", "minor"]);
 
+// Wait for framer-motion entrance animations to finish before axe samples the
+// page. Several containers (the hero CTAs, the nav) fade from opacity 0 → 1; if
+// axe runs mid-fade it measures e.g. the dark "Join the list" button composited
+// at fractional opacity over the paper background, which reads as a phantom
+// (and intermittent) contrast violation that does NOT exist in the settled
+// state. We poll until every present entrance container is fully opaque. Absent
+// selectors (other routes) resolve immediately. Combined with the reduced-motion
+// emulation below — which the hero honours by rendering opaque from first paint —
+// this makes the audit deterministic and faithful to what users actually see.
+async function waitForEntranceSettled(page: import("@playwright/test").Page) {
+  try {
+    await page.waitForFunction(
+      () => {
+        const sels = [".play-hero__ctas", ".play-nav", ".play-hero__inner"];
+        return sels.every((s) => {
+          const el = document.querySelector(s);
+          if (!el) return true; // not on this route
+          return parseFloat(getComputedStyle(el).opacity || "1") >= 0.99;
+        });
+      },
+      { timeout: 5000 },
+    );
+  } catch {
+    // Best-effort: if a container never reports settled (unexpected), fall
+    // through and let axe run rather than failing the test on the wait itself.
+  }
+}
+
 async function runAxe(page: import("@playwright/test").Page) {
+  await waitForEntranceSettled(page);
   // Default rules are WCAG 2.1 A + AA. We disable the page-has-heading-one
   // rule on routes where the visible h1 lives inside a client component
   // that hasn't hydrated yet at the moment axe runs — handled per-route below.
@@ -64,6 +93,13 @@ async function runAxe(page: import("@playwright/test").Page) {
 }
 
 test.describe("Accessibility — public routes (critical + serious only)", () => {
+  // Audit the settled, motion-reduced page. The hero honours reduced-motion by
+  // rendering its content opaque from first paint (no opacity-0 entrance), which
+  // removes the transient half-faded frames that made axe intermittently flag a
+  // phantom contrast violation on the "Join the list" CTA. This also reflects
+  // how motion-sensitive users actually experience the page.
+  test.use({ reducedMotion: "reduce" });
+
   test("homepage has no critical/serious a11y violations", async ({ page }) => {
     await page.goto("/");
     // Wait for client hydration so axe sees the live DOM (motion.nav etc.).
