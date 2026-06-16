@@ -33,6 +33,7 @@ export type ScreenKind =
   | "video"
   | "consents"
   | "gdpr"
+  | "group"
   | "interstitial"
   | "submit";
 
@@ -78,6 +79,15 @@ export interface ScreenConfig {
   validate?: (a: AnswerMap) => string | null;
   /** Interstitial-only encouragement copy. */
   interstitial?: { eyebrow: string; body: string; emoji: string };
+  /** group-only: the sub-fields rendered together on one card. Each field is a
+   *  normal ScreenConfig (its own questionKey / legacyStep / validate / kind),
+   *  so it writes to the EXACT same store as it would as a standalone screen —
+   *  grouping is pure layout, no data path changes. A field's `heading` is shown
+   *  as its sub-question; set it to "" for fields whose renderer already draws
+   *  its own label (phone / location / links / university). Fields inside a group
+   *  must NOT set autoAdvance (that advances the whole flow) and govern their
+   *  visibility via the GROUP's showIf, not per-field. */
+  fields?: ScreenConfig[];
 }
 
 // ── Validation helpers ──────────────────────────────────────────────────
@@ -147,88 +157,102 @@ export const SCREENS: ScreenConfig[] = [
     placeholder: "you@example.com",
     // Validation handled by the OTP gate in the engine (emailVerified).
   },
+  // Grouped basics — phone + location + university on ONE card. Each sub-field
+  // keeps its own kind/questionKey/legacyStep, so it writes to the exact same
+  // applicants column as before; this is pure layout. Sub-headings are "" because
+  // PhoneInput / LocationInput / TextInput(university) each draw their own label.
   {
-    // Basics column (applicants.phone via saveDraft), like name — no
-    // questionKey (it's an applicants column, not a candidate_answer).
-    // Required: validate() reads `phone` from the merged map (FlowEngine
-    // folds basics.phone in), so Continue is blocked until it looks like a
-    // real number.
-    id: "phone",
-    kind: "phone",
+    id: "basics-details",
+    kind: "group",
     chapter: "The basics",
     legacyStep: 1,
-    heading: "Best number to reach you",
-    helper: "Only used if we invite you to interview — never marketing.",
-    placeholder: "+44 7700 900123",
-    validate: (a) => {
-      const raw = (a.phone ?? "").trim();
-      if (!raw) return "We need a phone number to reach you if we invite you to interview.";
-      // Strip spaces/()-./ then require an optional leading + and 7–15 digits
-      // (E.164) — lenient enough for any UK or international number, strict
-      // enough to reject junk.
-      const digits = raw.replace(/[\s().\-/]/g, "");
-      return /^\+?\d{7,15}$/.test(digits)
-        ? null
-        : "That doesn't look like a phone number — include the full number, e.g. +44 7700 900123.";
-    },
+    heading: "A few quick details",
+    helper: "Your phone is only used if we invite you to interview — never marketing.",
+    fields: [
+      {
+        id: "phone",
+        kind: "phone",
+        chapter: "The basics",
+        legacyStep: 1,
+        heading: "",
+        placeholder: "+44 7700 900123",
+        validate: (a) => {
+          const raw = (a.phone ?? "").trim();
+          if (!raw) return "We need a phone number to reach you if we invite you to interview.";
+          // Strip spaces/()-./ then require an optional leading + and 7–15 digits
+          // (E.164) — lenient enough for any UK or international number, strict
+          // enough to reject junk.
+          const digits = raw.replace(/[\s().\-/]/g, "");
+          return /^\+?\d{7,15}$/.test(digits)
+            ? null
+            : "That doesn't look like a phone number — include the full number, e.g. +44 7700 900123.";
+        },
+      },
+      {
+        id: "location",
+        kind: "location",
+        chapter: "The basics",
+        legacyStep: 1,
+        heading: "",
+        validate: (a) =>
+          (a.country ?? "").trim().length > 0
+            ? null
+            : "Tell us where you're based — country at least.",
+      },
+      {
+        id: "university",
+        kind: "text",
+        chapter: "The basics",
+        legacyStep: 1,
+        questionKey: "university",
+        heading: "",
+        placeholder: "e.g. University of Leeds, IIT Bombay, NYU…",
+        validate: nonEmpty("university", "Where did you study? Any name works."),
+      },
+    ],
   },
+  // Grouped basics — roles + availability + links on ONE card. roles/availability
+  // renderers draw no question label, so their sub-headings carry the question;
+  // LinksInput draws its own four labels under the group sub-heading.
   {
-    id: "roles",
-    kind: "roles",
+    id: "basics-fit",
+    kind: "group",
     chapter: "The basics",
     legacyStep: 1,
-    questionKey: "role_interests",
-    heading: "What kind of work pulls you in?",
-    helper: "Pick up to three. There's an “other” if none quite fit.",
-    max: 3,
-    validate: nonEmptyArray(
-      "role_interests",
-      "Pick at least one role — up to three.",
-    ),
-  },
-  {
-    id: "availability",
-    kind: "textarea",
-    chapter: "The basics",
-    legacyStep: 1,
-    questionKey: "availability",
-    heading: "When could you start, and how much time?",
-    helper:
-      "Full-time, part-time, hours per week, a start date — whatever fits.",
-    placeholder: "e.g. 15 hrs/week from September, full-time from January",
-    validate: nonEmpty("availability", "Tell us when you could start and how much time."),
-  },
-  {
-    id: "location",
-    kind: "location",
-    chapter: "The basics",
-    legacyStep: 1,
-    heading: "Where are you based?",
-    helper: "Country first — we'll narrow it down from there.",
-    validate: (a) =>
-      (a.country ?? "").trim().length > 0
-        ? null
-        : "Tell us where you're based — country at least.",
-  },
-  {
-    id: "university",
-    kind: "text",
-    chapter: "The basics",
-    legacyStep: 1,
-    questionKey: "university",
-    heading: "Where did you study?",
-    helper: "Or the last place you studied. Type any name.",
-    placeholder: "e.g. University of Leeds, IIT Bombay, NYU…",
-    validate: nonEmpty("university", "Where did you study? Any name works."),
-  },
-  {
-    id: "links",
-    kind: "links",
-    chapter: "The basics",
-    legacyStep: 1,
-    heading: "Anywhere we can see more of you?",
-    helper: "All optional — LinkedIn, a portfolio, GitHub, X.",
-    optional: true,
+    heading: "What pulls you in — and when could you start?",
+    fields: [
+      {
+        id: "roles",
+        kind: "roles",
+        chapter: "The basics",
+        legacyStep: 1,
+        questionKey: "role_interests",
+        heading: "What kind of work pulls you in? Pick up to three.",
+        max: 3,
+        validate: nonEmptyArray(
+          "role_interests",
+          "Pick at least one role — up to three.",
+        ),
+      },
+      {
+        id: "availability",
+        kind: "textarea",
+        chapter: "The basics",
+        legacyStep: 1,
+        questionKey: "availability",
+        heading: "When could you start, and how much time?",
+        placeholder: "e.g. 15 hrs/week from September, full-time from January",
+        validate: nonEmpty("availability", "Tell us when you could start and how much time."),
+      },
+      {
+        id: "links",
+        kind: "links",
+        chapter: "The basics",
+        legacyStep: 1,
+        heading: "Anywhere we can see more of you? All optional.",
+        optional: true,
+      },
+    ],
   },
 
   // ════════ INTERSTITIAL 1 ════════
@@ -379,20 +403,6 @@ export const SCREENS: ScreenConfig[] = [
     optional: true,
   },
 
-  // ════════ INTERSTITIAL 2 ════════
-  {
-    id: "ix-after-built",
-    kind: "interstitial",
-    chapter: "What you've built",
-    legacyStep: 3,
-    heading: "",
-    interstitial: {
-      emoji: "🚀",
-      eyebrow: "That's the hard part done",
-      body: "The rest is your renting story — the thing we're really building Accqui around. Speak freely.",
-    },
-  },
-
   // ════════ CHAPTER D — Your renting story (step 4) ════════
   {
     id: "ever_rented",
@@ -527,52 +537,59 @@ export const SCREENS: ScreenConfig[] = [
     showIf: (a) => a.ever_rented === "yes",
     validate: nonEmpty("took_photos_videos", "Yes or no?"),
   },
+  // Grouped photo branch — the 4 micro-questions on ONE card. The GROUP's showIf
+  // gates the whole branch (only photo-takers see it); sub-fields drop their own
+  // showIf + autoAdvance (a group field must never advance the whole flow). Each
+  // keeps its questionKey/validate, so candidate_answers writes are unchanged.
   {
-    id: "capture_tool",
-    kind: "single",
+    id: "movein-photos",
+    kind: "group",
     chapter: "Move-in & moving on",
     legacyStep: 5,
-    questionKey: "capture_tool",
-    heading: "What did you use?",
-    options: CAPTURE_TOOL_OPTIONS,
-    autoAdvance: true,
+    heading: "About those move-in photos",
     showIf: (a) => a.ever_rented === "yes" && a.took_photos_videos === "yes",
-    validate: nonEmpty("capture_tool", "Which one?"),
-  },
-  {
-    id: "storage_location",
-    kind: "text",
-    chapter: "Move-in & moving on",
-    legacyStep: 5,
-    questionKey: "storage_location",
-    heading: "Where were they stored?",
-    placeholder: "e.g. my phone, Google Photos, a WhatsApp chat",
-    showIf: (a) => a.ever_rented === "yes" && a.took_photos_videos === "yes",
-    validate: nonEmpty("storage_location", "Where did they live — phone, cloud, a chat?"),
-  },
-  {
-    id: "needed_later",
-    kind: "yesno",
-    chapter: "Move-in & moving on",
-    legacyStep: 5,
-    questionKey: "needed_later",
-    heading: "Did you need them later?",
-    options: YESNO,
-    autoAdvance: true,
-    showIf: (a) => a.ever_rented === "yes" && a.took_photos_videos === "yes",
-    validate: nonEmpty("needed_later", "Yes or no?"),
-  },
-  {
-    id: "easy_to_find",
-    kind: "yesno",
-    chapter: "Move-in & moving on",
-    legacyStep: 5,
-    questionKey: "easy_to_find",
-    heading: "Could you find them easily?",
-    options: YESNO,
-    autoAdvance: true,
-    showIf: (a) => a.ever_rented === "yes" && a.took_photos_videos === "yes",
-    validate: nonEmpty("easy_to_find", "Yes or no?"),
+    fields: [
+      {
+        id: "capture_tool",
+        kind: "single",
+        chapter: "Move-in & moving on",
+        legacyStep: 5,
+        questionKey: "capture_tool",
+        heading: "What did you use?",
+        options: CAPTURE_TOOL_OPTIONS,
+        validate: nonEmpty("capture_tool", "Which one?"),
+      },
+      {
+        id: "storage_location",
+        kind: "text",
+        chapter: "Move-in & moving on",
+        legacyStep: 5,
+        questionKey: "storage_location",
+        heading: "Where were they stored?",
+        placeholder: "e.g. my phone, Google Photos, a WhatsApp chat",
+        validate: nonEmpty("storage_location", "Where did they live — phone, cloud, a chat?"),
+      },
+      {
+        id: "needed_later",
+        kind: "yesno",
+        chapter: "Move-in & moving on",
+        legacyStep: 5,
+        questionKey: "needed_later",
+        heading: "Did you need them later?",
+        options: YESNO,
+        validate: nonEmpty("needed_later", "Yes or no?"),
+      },
+      {
+        id: "easy_to_find",
+        kind: "yesno",
+        chapter: "Move-in & moving on",
+        legacyStep: 5,
+        questionKey: "easy_to_find",
+        heading: "Could you find them easily?",
+        options: YESNO,
+        validate: nonEmpty("easy_to_find", "Yes or no?"),
+      },
+    ],
   },
   {
     id: "unfair_deduction",
@@ -586,40 +603,48 @@ export const SCREENS: ScreenConfig[] = [
     showIf: (a) => a.ever_rented === "yes",
     validate: nonEmpty("unfair_deduction", "Yes or no?"),
   },
+  // Grouped deduction branch — reason + evidence + outcome on ONE card. GROUP
+  // showIf gates it to renters who hit a deduction; sub-fields keep their keys
+  // and validators, drop their own showIf + autoAdvance.
   {
-    id: "deduction_reason",
-    kind: "voice",
+    id: "movein-deduction",
+    kind: "group",
     chapter: "Move-in & moving on",
     legacyStep: 5,
-    questionKey: "deduction_reason",
-    heading: "What was the reason given?",
-    voice: true,
+    heading: "About that deposit deduction",
     showIf: (a) => a.ever_rented === "yes" && a.unfair_deduction === "yes",
-    validate: nonEmpty("deduction_reason", "What reason were you given?"),
-  },
-  {
-    id: "had_evidence",
-    kind: "yesno",
-    chapter: "Move-in & moving on",
-    legacyStep: 5,
-    questionKey: "had_evidence",
-    heading: "Did you have evidence?",
-    options: YESNO,
-    autoAdvance: true,
-    showIf: (a) => a.ever_rented === "yes" && a.unfair_deduction === "yes",
-    validate: nonEmpty("had_evidence", "Yes or no?"),
-  },
-  {
-    id: "challenge_successful",
-    kind: "yesno",
-    chapter: "Move-in & moving on",
-    legacyStep: 5,
-    questionKey: "challenge_successful",
-    heading: "Were you successful in challenging it?",
-    options: YESNO,
-    autoAdvance: true,
-    showIf: (a) => a.ever_rented === "yes" && a.unfair_deduction === "yes",
-    validate: nonEmpty("challenge_successful", "Yes or no?"),
+    fields: [
+      {
+        id: "deduction_reason",
+        kind: "voice",
+        chapter: "Move-in & moving on",
+        legacyStep: 5,
+        questionKey: "deduction_reason",
+        heading: "What was the reason given?",
+        voice: true,
+        validate: nonEmpty("deduction_reason", "What reason were you given?"),
+      },
+      {
+        id: "had_evidence",
+        kind: "yesno",
+        chapter: "Move-in & moving on",
+        legacyStep: 5,
+        questionKey: "had_evidence",
+        heading: "Did you have evidence?",
+        options: YESNO,
+        validate: nonEmpty("had_evidence", "Yes or no?"),
+      },
+      {
+        id: "challenge_successful",
+        kind: "yesno",
+        chapter: "Move-in & moving on",
+        legacyStep: 5,
+        questionKey: "challenge_successful",
+        heading: "Were you successful in challenging it?",
+        options: YESNO,
+        validate: nonEmpty("challenge_successful", "Yes or no?"),
+      },
+    ],
   },
   {
     id: "one_problem_to_solve",
@@ -634,20 +659,6 @@ export const SCREENS: ScreenConfig[] = [
       "one_problem_to_solve",
       "Just one — the one that matters most.",
     ),
-  },
-
-  // ════════ INTERSTITIAL 3 ════════
-  {
-    id: "ix-before-community",
-    kind: "interstitial",
-    chapter: "Almost there",
-    legacyStep: 6,
-    heading: "",
-    interstitial: {
-      emoji: "💜",
-      eyebrow: "Thank you — genuinely",
-      body: "You've told us more than most ever do. Two short bits left, then you're done.",
-    },
   },
 
   // ════════ CHAPTER F — Community & beta (step 6) ════════
@@ -711,6 +722,28 @@ export function visibleScreens(answers: AnswerMap): ScreenConfig[] {
 }
 
 /**
+ * The blocking error for a screen given the current answers, or null if it
+ * passes. Single source of truth used by BOTH the engine's Continue gate and
+ * resumeIndex, so a grouped screen is gated identically wherever it's checked.
+ * For a group, every sub-field's validate must pass (first failure wins). The
+ * email-otp gate is engine-special (needs verification state) and handled in
+ * FlowEngine, not here — those screens have no validate() so they return null.
+ */
+export function screenError(s: ScreenConfig, answers: AnswerMap): string | null {
+  if (s.kind === "group") {
+    for (const f of s.fields ?? []) {
+      if (f.validate) {
+        const err = f.validate(answers);
+        if (err) return err;
+      }
+    }
+    return null;
+  }
+  if (s.validate) return s.validate(answers);
+  return null;
+}
+
+/**
  * Find the screen index a returning applicant should resume at: the first
  * visible screen whose validate() fails (i.e. first unanswered required
  * question). Interstitials/submit are skipped in the scan. If everything
@@ -721,10 +754,7 @@ export function resumeIndex(answers: AnswerMap): number {
   for (let i = 0; i < vis.length; i++) {
     const s = vis[i];
     if (s.kind === "interstitial" || s.kind === "submit") continue;
-    if (s.validate) {
-      const err = s.validate(answers);
-      if (err) return i;
-    }
+    if (screenError(s, answers)) return i;
   }
   // All required answered — land on submit (last screen).
   return Math.max(0, vis.length - 1);

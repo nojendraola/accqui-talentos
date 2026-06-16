@@ -67,6 +67,9 @@ export interface ScreenRendererProps {
   // Skip the required CV step (escape hatch when upload won't work). Only the
   // CV file screen offers it; marks cv_present="skipped" and advances.
   onFileSkip?: () => void;
+  // Set by GroupInput for every field after the first, so a grouped card doesn't
+  // mount with focus on its LAST field (multiple autoFocus → last wins).
+  noAutoFocus?: boolean;
   // OTP
   emailVerified: boolean;
   onRequestOtp: (email: string) => Promise<OtpResult>;
@@ -107,9 +110,32 @@ export function ScreenRenderer(props: ScreenRendererProps) {
       return <ConsentsInput {...props} />;
     case "gdpr":
       return <GdprInput {...props} />;
+    case "group":
+      return <GroupInput {...props} />;
     default:
       return null;
   }
+}
+
+// ── Group: several sub-fields on one card ──────────────────────────────────
+// Pure layout: each field is a normal ScreenConfig rendered through the SAME
+// per-kind dispatch above, so every field writes to the exact store it would as
+// a standalone screen (setBasic for basics, setAnswer for candidate answers).
+// A field's `heading` is shown as its sub-question; "" suppresses it for renderers
+// that draw their own label (phone / location / links / university). `{...props}
+// screen={f}` ORDER MATTERS — screen={f} must win over props.screen.
+function GroupInput(props: ScreenRendererProps) {
+  const fields = props.screen.fields ?? [];
+  return (
+    <div className="play-flow__group">
+      {fields.map((f, i) => (
+        <div className="play-flow__group-field" key={f.id}>
+          {f.heading ? <span className="play-flow__group-q">{f.heading}</span> : null}
+          <ScreenRenderer {...props} screen={f} noAutoFocus={i > 0} />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 // ── Basics: name + university (plain text → basics) ────────────────────────
@@ -134,7 +160,7 @@ function NameInput({ basics, setBasic }: ScreenRendererProps) {
 
 // Phone is an applicants column (saveDraft), like name — not a candidate
 // answer. No validator anywhere: leaving it blank is fine.
-function PhoneInput({ screen, basics, setBasic }: ScreenRendererProps) {
+function PhoneInput({ screen, basics, setBasic, noAutoFocus }: ScreenRendererProps) {
   return (
     <label className="play-field">
       <span className="play-field__label">Phone number</span>
@@ -142,7 +168,7 @@ function PhoneInput({ screen, basics, setBasic }: ScreenRendererProps) {
         type="tel"
         className="play-input"
         value={basics.phone}
-        autoFocus={CAN_AUTOFOCUS}
+        autoFocus={CAN_AUTOFOCUS && !noAutoFocus}
         autoComplete="tel"
         inputMode="tel"
         placeholder={screen.placeholder}
@@ -164,7 +190,7 @@ function TextInput(props: ScreenRendererProps) {
       type="text"
       className="play-input"
       value={value}
-      autoFocus={CAN_AUTOFOCUS}
+      autoFocus={CAN_AUTOFOCUS && !props.noAutoFocus}
       placeholder={screen.placeholder}
       onChange={(e) => {
         const v = e.target.value;
@@ -215,7 +241,7 @@ function TextareaInput(props: ScreenRendererProps) {
       className="play-textarea"
       value={value}
       rows={isAvailability ? 3 : 6}
-      autoFocus={CAN_AUTOFOCUS}
+      autoFocus={CAN_AUTOFOCUS && !props.noAutoFocus}
       placeholder={screen.placeholder}
       onChange={(e) => onChange(e.target.value)}
     />
@@ -284,7 +310,7 @@ function RolesInput({ basics, setBasic }: ScreenRendererProps) {
 }
 
 // ── Location: country → state(IN) → city (→ basics) ────────────────────────
-function LocationInput({ basics, setBasic }: ScreenRendererProps) {
+function LocationInput({ basics, setBasic, noAutoFocus }: ScreenRendererProps) {
   const isIndia = basics.country === "India";
   const isUK = basics.country === "United Kingdom";
   return (
@@ -294,7 +320,7 @@ function LocationInput({ basics, setBasic }: ScreenRendererProps) {
         <select
           className="play-input"
           value={basics.country}
-          autoFocus={CAN_AUTOFOCUS}
+          autoFocus={CAN_AUTOFOCUS && !noAutoFocus}
           autoComplete="country-name"
           onChange={(e) =>
             setBasic({ country: e.target.value, state: "", city: "" })
@@ -370,7 +396,7 @@ function LocationInput({ basics, setBasic }: ScreenRendererProps) {
 }
 
 // ── Links: 4 URL inputs (→ basics, with normalize-on-blur) ─────────────────
-function LinksInput({ basics, setBasic }: ScreenRendererProps) {
+function LinksInput({ basics, setBasic, noAutoFocus }: ScreenRendererProps) {
   const fields: { key: keyof BasicsState; label: string; platform: Platform; ph: string }[] = [
     { key: "linkedin_url", label: "LinkedIn", platform: "linkedin", ph: "linkedin.com/in/you  or  @yourhandle" },
     { key: "portfolio_url", label: "Portfolio / personal site", platform: "portfolio", ph: "yoursite.com" },
@@ -385,7 +411,7 @@ function LinksInput({ basics, setBasic }: ScreenRendererProps) {
           <input
             type="text"
             className="play-input"
-            autoFocus={CAN_AUTOFOCUS && i === 0}
+            autoFocus={CAN_AUTOFOCUS && i === 0 && !noAutoFocus}
             value={basics[f.key] as string}
             placeholder={f.ph}
             onChange={(e) => setBasic({ [f.key]: e.target.value } as Partial<BasicsState>)}

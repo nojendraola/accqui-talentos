@@ -24,6 +24,7 @@ import {
   SCREENS,
   visibleScreens,
   resumeIndex,
+  screenError,
   type ScreenConfig,
 } from "./screens";
 import { ScreenRenderer, type BasicsState } from "./ScreenRenderer";
@@ -247,8 +248,9 @@ function FlowEngine() {
       if (!applicantId && basicsSaveError) return SAVE_BLOCK_MSG;
       return null;
     }
-    if (s.validate) return s.validate(mergedRef.current);
-    return null;
+    // Regular screens AND grouped screens both route through screenError, so a
+    // group's Continue is blocked until every sub-field validates.
+    return screenError(s, mergedRef.current);
   }, [current, basics.email, emailVerified, verifiedEmail, applicantId, basicsSaveError]);
 
   const nextIdAfter = useCallback((id: string): string | null => {

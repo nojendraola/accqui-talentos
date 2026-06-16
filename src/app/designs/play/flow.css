@@ -165,6 +165,17 @@
   color: var(--ink);
 }
 
+/* ── Grouped fields — several sub-questions stacked on one card ──────────── */
+.dsgn-play .play-flow__group { display: grid; gap: 28px; text-align: left; }
+.dsgn-play .play-flow__group-field { display: grid; gap: 10px; }
+.dsgn-play .play-flow__group-q {
+  font-family: var(--flow-display);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
 /* Helper — tinted ⓘ info box BELOW the card (signature element). */
 .dsgn-play .play-flow__helper {
   display: flex;
