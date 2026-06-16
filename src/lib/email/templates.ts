@@ -1,4 +1,4 @@
-// Email template registry — the source of truth for every email Accqui
+// Email template registry: the source of truth for every email Accqui
 // sends. Each template declares its metadata (name, when it's sent,
 // variables) and its rendering functions for subject, plain text, and HTML.
 //
@@ -123,19 +123,19 @@ const applicationReceived: EmailTemplate = {
   render: (vars) => {
     const fullName = String(vars.fullName ?? "");
     const firstName = fullName.trim().split(/\s+/)[0] || "there";
-    const subject = "We've got your application — thank you";
+    const subject = "We've got your application";
     const text = [
       `Hi ${firstName},`,
       "",
       "Thank you for applying to help build Accqui. Your application has landed safely, and we're glad you're here.",
       "",
-      "Here's what happens next: a person reads your application properly — we use AI tools to help us organise and summarise, but people make every decision. It takes us a little time to do that justice, so please bear with us. If your story resonates, we'll be in touch to talk.",
+      "Here's what happens next: a real person reads every application and makes the call, so it takes us a little time to give yours the attention it deserves. If it speaks to us, we'll be in touch for a chat.",
       "",
       "You can return to your application any time, and there's nothing more you need to do for now.",
       "",
-      "Thank you for wanting to help build something genuinely useful for tenants. It matters.",
+      "Thank you for wanting to help build something useful for tenants. It means a lot.",
       "",
-      "— Accqui",
+      "The Accqui team",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PAPER};">
@@ -149,16 +149,16 @@ const applicationReceived: EmailTemplate = {
         Thank you for applying to help build Accqui. Your application has landed safely, and we're glad you're here.
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">
-        Here's what happens next: a person reads your application properly &mdash; we use AI tools to help us organise and summarise, but people make every decision. It takes us a little time to do that justice, so please bear with us. If your story resonates, we'll be in touch to talk.
+        Here's what happens next: a real person reads every application and makes the call, so it takes us a little time to give yours the attention it deserves. If it speaks to us, we'll be in touch for a chat.
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">
         You can return to your application any time, and there's nothing more you need to do for now.
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;">
-        Thank you for wanting to help build something genuinely useful for tenants. It matters.
+        Thank you for wanting to help build something useful for tenants. It means a lot.
       </p>
       <p style="margin:0;font-size:16px;line-height:1.6;color:${RUST};font-weight:600;">
-        &mdash; Accqui
+        The Accqui team
       </p>
     </div>
   </div>`;
@@ -189,7 +189,7 @@ const interviewInvite: EmailTemplate = {
     const fullName = String(vars.fullName ?? "");
     const bookingUrl = String(vars.bookingUrl ?? "");
     const firstName = fullName.trim().split(/\s+/)[0] || "there";
-    const subject = "Let's talk — book a time with us";
+    const subject = "Let's talk, book a time with us";
     const text = [
       `Hi ${firstName},`,
       "",
@@ -198,13 +198,13 @@ const interviewInvite: EmailTemplate = {
       "Pick a time that suits you here:",
       bookingUrl,
       "",
-      "It's an honest conversation, not an interrogation — we want to understand how you think and what you'd want to build with us. Come as you are.",
+      "It's an honest conversation, not an interrogation. We want to understand how you think and what you'd want to build with us. Come as you are.",
       "",
       "If none of the times work, just reply to this email and we'll find something that does.",
       "",
       "Looking forward to it.",
       "",
-      "— Accqui",
+      "The Accqui team",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PAPER};">
@@ -226,13 +226,13 @@ const interviewInvite: EmailTemplate = {
         </a>
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">
-        It's an honest conversation, not an interrogation &mdash; we want to understand how you think and what you'd want to build with us. Come as you are.
+        It's an honest conversation, not an interrogation. We want to understand how you think and what you'd want to build with us. Come as you are.
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;">
         If none of the times work, just reply to this email and we'll find something that does.
       </p>
       <p style="margin:0;font-size:16px;line-height:1.6;color:${RUST};font-weight:600;">
-        &mdash; Accqui
+        The Accqui team
       </p>
     </div>
   </div>`;
@@ -244,7 +244,7 @@ const magicLink: EmailTemplate = {
   key: "magic-link",
   name: "Magic-link sign-in",
   description:
-    "One-time sign-in link. Click → land at /portal authenticated. Backwards-compatible — magic-link UI was removed but this template still ships for fallback/internal use.",
+    "One-time sign-in link. Click to land at /portal authenticated. Backwards compatible: the magic-link UI was removed but this template still ships for fallback or internal use.",
   when: "Triggered by /auth/signin magic-link request (if re-enabled).",
   criticality: "critical",
   variables: [
@@ -265,10 +265,10 @@ const magicLink: EmailTemplate = {
       "",
       linkUrl,
       "",
-      "The link is good for a single use — if it expires, just request another from /portal.",
+      "The link is good for a single use. If it expires, just request another from /portal.",
       "If you didn't ask for this, you can safely ignore this email.",
       "",
-      "— Accqui",
+      "The Accqui team",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
@@ -291,7 +291,7 @@ const magicLink: EmailTemplate = {
       </p>
       <hr style="border:none;height:1px;background:rgba(17,17,17,0.12);margin:28px 0;">
       <p style="margin:0;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">
-        If you didn't ask for this link, you can safely ignore this email &mdash; nobody can sign in without it.
+        If you didn't ask for this link, you can safely ignore this email. Nobody can sign in without it.
       </p>
     </div>
   </div>`;
@@ -324,9 +324,9 @@ const passwordReset: EmailTemplate = {
       "",
       linkUrl,
       "",
-      "The link is good for a single use and expires in an hour. If you didn't ask for this, you can safely ignore this email — your password won't be changed.",
+      "The link is good for a single use and expires in an hour. If you didn't ask for this, you can safely ignore this email. Your password won't be changed.",
       "",
-      "— Accqui",
+      "The Accqui team",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
@@ -349,7 +349,7 @@ const passwordReset: EmailTemplate = {
       </p>
       <hr style="border:none;height:1px;background:rgba(17,17,17,0.12);margin:28px 0;">
       <p style="margin:0;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">
-        If you didn't ask to reset your password, you can safely ignore this email — your password won't change.
+        If you didn't ask to reset your password, you can safely ignore this email. Your password won't change.
       </p>
     </div>
   </div>`;
@@ -361,7 +361,7 @@ const candidateFeedback: EmailTemplate = {
   key: "candidate-feedback",
   name: "Candidate interview feedback",
   description:
-    "Admin-approved, super-admin-sent feedback to a candidate who was not selected after interview. Highly sensitive — only sent after safety check passes.",
+    "Admin-approved, super-admin-sent feedback to a candidate who was not selected after interview. Highly sensitive: only sent after the safety check passes.",
   when:
     "Triggered when a super-admin clicks 'Send' on an approved feedback report.",
   criticality: "best-effort",
@@ -378,22 +378,22 @@ const candidateFeedback: EmailTemplate = {
     },
     {
       name: "strengths",
-      description: "Array of bullet points — what stood out.",
+      description: "Array of bullet points: what stood out.",
       sample: [
         "Clear, structured thinking under pressure.",
-        "Strong communication — your written answers were precise.",
+        "Strong communication. Your written answers were precise.",
       ],
     },
     {
       name: "improvementAreas",
-      description: "Array of bullet points — areas to keep building.",
+      description: "Array of bullet points: areas to keep building.",
       sample: [
         "More hands-on experience shipping production systems would strengthen the next conversation.",
       ],
     },
     {
       name: "suggestedNextSteps",
-      description: "Array of bullet points — concrete next steps.",
+      description: "Array of bullet points: concrete next steps.",
       sample: [
         "Build a small open-source tool you'd want to use yourself and document the decisions.",
       ],
@@ -446,7 +446,7 @@ const candidateFeedback: EmailTemplate = {
       "We'd be happy to keep you in mind for future opportunities where there may be a stronger fit.",
       "",
       "Thank you again,",
-      "— Accqui",
+      "The Accqui team",
     ].join("\n");
 
     const htmlList = (items: string[]) =>
@@ -488,7 +488,7 @@ const candidateFeedback: EmailTemplate = {
         We'd be happy to keep you in mind for future opportunities where there may be a stronger fit.
       </p>
       <p style="margin:0;font-size:16px;line-height:1.6;color:${RUST};font-weight:600;">
-        &mdash; Accqui
+        The Accqui team
       </p>
     </div>
   </div>`;
@@ -527,9 +527,9 @@ const otpCode: EmailTemplate = {
       "",
       `Enter it on the application page to confirm your email. The code expires in ${expiresMinutes} minutes.`,
       "",
-      "If you didn't request this, you can safely ignore this email — nobody can verify the account without it.",
+      "If you didn't request this, you can safely ignore this email. Nobody can verify the account without it.",
       "",
-      "— Accqui",
+      "The Accqui team",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
@@ -551,7 +551,7 @@ const otpCode: EmailTemplate = {
       </p>
       <hr style="border:none;height:1px;background:rgba(17,17,17,0.12);margin:28px 0;">
       <p style="margin:0;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">
-        If you didn't request this code, you can safely ignore this email &mdash; nobody can verify the account without it.
+        If you didn't request this code, you can safely ignore this email. Nobody can verify the account without it.
       </p>
     </div>
   </div>`;
@@ -593,14 +593,14 @@ const adminInvite: EmailTemplate = {
       "",
       `${inviterName} has invited you to be an admin at Accqui.`,
       "",
-      "Admins can review applications, run interviews, and help shape who joins the team. It's a real responsibility — and it's one we're glad to share with you.",
+      "Admins can review applications, run interviews, and help shape who joins the team. It's a real responsibility, and one we're glad to share with you.",
       "",
       "Click here to accept the invite and set up your account:",
       acceptUrl,
       "",
       `The invite expires in ${expiresInDays} days. If you didn't expect this, you can safely ignore it.`,
       "",
-      "— Accqui",
+      "The Accqui team",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
@@ -616,7 +616,7 @@ const adminInvite: EmailTemplate = {
         <strong>${escapeHtml(inviterName)}</strong> has invited you to be an admin at Accqui.
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        Admins can review applications, run interviews, and help shape who joins the team. It&rsquo;s a real responsibility &mdash; and one we&rsquo;re glad to share with you.
+        Admins can review applications, run interviews, and help shape who joins the team. It&rsquo;s a real responsibility, and one we&rsquo;re glad to share with you.
       </p>
       <p style="margin:0 0 28px;">
         <a href="${acceptUrl}" style="display:inline-block;background:${PLAY_INK};color:${PLAY_PAPER};text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
@@ -666,13 +666,13 @@ const welcomeTempPassword: EmailTemplate = {
     const firstName = fullName.trim().split(/\s+/)[0] || "there";
     const tempPassword = String(vars.tempPassword ?? "");
     const signInUrl = String(vars.signInUrl ?? "https://accqui.com/auth/signin");
-    const subject = "Welcome to Accqui — your temporary password";
+    const subject = "Welcome to Accqui, your temporary password";
     const text = [
       `Hi ${firstName},`,
       "",
       "Thank you for verifying your email. You're now set up to apply to Accqui.",
       "",
-      "Your application is being saved as you go. If you leave and come back later, just sign in and we'll pick up exactly where you left off — nothing lost.",
+      "Your application is being saved as you go. If you leave and come back later, just sign in and we'll pick up exactly where you left off. Nothing lost.",
       "",
       "Here's a temporary password so you can sign in any time:",
       "",
@@ -684,7 +684,7 @@ const welcomeTempPassword: EmailTemplate = {
       "",
       "Looking forward to reading your application.",
       "",
-      "— Accqui",
+      "The Accqui team",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
@@ -700,7 +700,7 @@ const welcomeTempPassword: EmailTemplate = {
       </p>
 
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        Your application is being saved as you go. If you leave and come back later, just sign in and we&rsquo;ll pick up <strong>exactly where you left off</strong> &mdash; nothing lost.
+        Your application is being saved as you go. If you leave and come back later, just sign in and we&rsquo;ll pick up <strong>exactly where you left off</strong>. Nothing lost.
       </p>
 
       <div style="margin:0 0 18px;padding:14px 18px;background:#ffffff;border:1px solid rgba(17,17,17,0.10);border-radius:12px;">
@@ -725,7 +725,7 @@ const welcomeTempPassword: EmailTemplate = {
 
       <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_INK};">
         Looking forward to reading your application.<br>
-        <span style="color:${PLAY_MUTED};">— Accqui</span>
+        <span style="color:${PLAY_MUTED};">The Accqui team</span>
       </p>
     </div>
   </div>`;
@@ -737,7 +737,7 @@ const waitlistWelcome: EmailTemplate = {
   key: "waitlist-welcome",
   name: "Waitlist welcome",
   description:
-    "Confirmation sent when someone joins the early access waitlist. No product-capability claims — only what the landing page already says.",
+    "Confirmation sent when someone joins the early access waitlist. No product-capability claims, only what the landing page already says.",
   when:
     "Triggered by joinWaitlistAction after a fresh waitlist insert (not re-sent when a duplicate email signs up again).",
   criticality: "best-effort",
@@ -750,24 +750,24 @@ const waitlistWelcome: EmailTemplate = {
   ],
   render: (vars) => {
     const storyUrl = String(vars.storyUrl ?? "https://accqui.com/story");
-    const subject = "You're on the list — Leeds first";
+    const subject = "You're on the list, Leeds first";
     const text = [
       "Hi,",
       "",
-      "You're on the Accqui early access list — thank you.",
+      "You're on the Accqui early access list. Thank you.",
       "",
       "What you've joined: we're building tools for tenants, and Leeds opens first, in 2026. We'll write to you the moment Accqui opens in your city.",
       "",
-      "Leeds first isn't Leeds only — telling us your city is how city two gets chosen.",
+      "Leeds first isn't Leeds only. Telling us your city is how city two gets chosen.",
       "",
-      "Between now and then, we write when something real happens — not weekly.",
+      "Between now and then, we write when something real happens, not weekly.",
       "",
-      "While you wait, make your story count — tell us what renting has been like for you:",
+      "While you wait, make your story count. Tell us what renting has been like for you:",
       storyUrl,
       "",
       "Want off the list? Reply to this email and we'll remove you.",
       "",
-      "— Nojendra Ola",
+      "Nojendra Ola",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
@@ -780,19 +780,19 @@ const waitlistWelcome: EmailTemplate = {
         Hi,
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        You&rsquo;re on the Accqui early access list &mdash; thank you.
+        You&rsquo;re on the Accqui early access list. Thank you.
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
         What you&rsquo;ve joined: we&rsquo;re building tools for tenants, and Leeds opens first, in 2026. We&rsquo;ll write to you the moment Accqui opens in your city.
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        Leeds first isn&rsquo;t Leeds only &mdash; telling us your city is how city two gets chosen.
+        Leeds first isn&rsquo;t Leeds only. Telling us your city is how city two gets chosen.
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        Between now and then, we write when something real happens &mdash; not weekly.
+        Between now and then, we write when something real happens, not weekly.
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        While you wait, make your story count &mdash; tell us what renting has been like for you.
+        While you wait, make your story count. Tell us what renting has been like for you.
       </p>
       <p style="margin:0 0 28px;">
         <a href="${storyUrl}" style="display:inline-block;background:${PLAY_INK};color:${PLAY_PAPER};text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
@@ -803,7 +803,7 @@ const waitlistWelcome: EmailTemplate = {
         Want off the list? Reply to this email and we&rsquo;ll remove you.
       </p>
       <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
-        &mdash; Nojendra Ola
+        Nojendra Ola
       </p>
     </div>
   </div>`;
@@ -907,13 +907,13 @@ const storyThanks: EmailTemplate = {
       "",
       "Thank you for telling us your story, and for trusting us with it.",
       "",
-      "A person reads every story we receive — yours included.",
+      "A person reads every story we receive, yours included.",
       "",
       "As we learn what renting in Leeds is really like, you'll be among the first to hear what we find.",
       "",
       "Change your mind? Reply to this email and we'll remove your address.",
       "",
-      "— Accqui",
+      "The Accqui team",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
@@ -929,7 +929,7 @@ const storyThanks: EmailTemplate = {
         Thank you for telling us your story, and for trusting us with it.
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        A person reads every story we receive &mdash; yours included.
+        A person reads every story we receive, yours included.
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
         As we learn what renting in Leeds is really like, you&rsquo;ll be among the first to hear what we find.
@@ -938,7 +938,7 @@ const storyThanks: EmailTemplate = {
         Change your mind? Reply to this email and we&rsquo;ll remove your address.
       </p>
       <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
-        &mdash; Accqui
+        The Accqui team
       </p>
     </div>
   </div>`;
@@ -948,9 +948,9 @@ const storyThanks: EmailTemplate = {
 
 const applicationNotSelected: EmailTemplate = {
   key: "application-not-selected",
-  name: "Application — not selected",
+  name: "Application: not selected",
   description:
-    "Warm, dignified decision email when an admin marks an application rejected. Generic by default — admins can tailor it via the email-templates editor.",
+    "Warm, dignified decision email when an admin marks an application rejected. Generic by default; admins can tailor it via the email-templates editor.",
   when:
     "Triggered by updateApplicantStatus when an admin sets status to 'rejected' (the human-decision path; auto-advance does not send this).",
   criticality: "best-effort",
@@ -976,7 +976,7 @@ const applicationNotSelected: EmailTemplate = {
       "",
       "Thank you for wanting to help build something better for tenants. We wish you well.",
       "",
-      "— Accqui",
+      "The Accqui team",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
@@ -999,7 +999,7 @@ const applicationNotSelected: EmailTemplate = {
         Thank you for wanting to help build something better for tenants. We wish you well.
       </p>
       <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
-        &mdash; Accqui
+        The Accqui team
       </p>
     </div>
   </div>`;
@@ -1009,9 +1009,9 @@ const applicationNotSelected: EmailTemplate = {
 
 const applicationWaitlisted: EmailTemplate = {
   key: "application-waitlisted",
-  name: "Application — waitlisted",
+  name: "Application: waitlisted",
   description:
-    "Honest holding email when an admin waitlists an application — a genuine yes-not-now, never a soft rejection. Includes the opt-out line.",
+    "Honest holding email when an admin waitlists an application. A real yes, just not now, never a soft rejection. Includes the opt-out line.",
   when:
     "Triggered by updateApplicantStatus when an admin sets status to 'waitlisted' (the human-decision path; auto-advance does not send this).",
   criticality: "best-effort",
@@ -1025,33 +1025,33 @@ const applicationWaitlisted: EmailTemplate = {
   render: (vars) => {
     const fullName = String(vars.fullName ?? "");
     const firstName = fullName.trim().split(/\s+/)[0] || "there";
-    const subject = "Your Accqui application — waitlisted";
+    const subject = "An update on your Accqui application";
     const text = [
       `Hi ${firstName},`,
       "",
       "Thank you for applying to Accqui, and for the time and story you put into your application.",
       "",
-      "We've placed you on our waitlist. We know \"waitlisted\" often means a polite no — here it's genuinely a yes-not-now. We don't have the right place for you at this moment, and we'd rather hold your application honestly than close it.",
+      "We've placed you on our waitlist. We know \"waitlisted\" often means a polite no. Here it's a real yes, just not right now. We don't have the right place for you at this moment, and we'd rather hold your application honestly than close it.",
       "",
       "If that changes, we'll write to you. We won't promise a date, because we don't know one.",
       "",
       "If you'd rather not wait, just reply to this email and we'll remove you.",
       "",
-      "— Accqui",
+      "The Accqui team",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
     <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
       ${emailHeader("Accqui · your application", PLAY_BLUE)}
       <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
-        A yes &mdash; not now.
+        A yes, just not now.
       </h1>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">Hi ${escapeHtml(firstName)},</p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
         Thank you for applying to Accqui, and for the time and story you put into your application.
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        We&rsquo;ve placed you on our waitlist. We know &ldquo;waitlisted&rdquo; often means a polite no &mdash; here it&rsquo;s genuinely a yes-not-now. We don&rsquo;t have the right place for you at this moment, and we&rsquo;d rather hold your application honestly than close it.
+        We&rsquo;ve placed you on our waitlist. We know &ldquo;waitlisted&rdquo; often means a polite no. Here it&rsquo;s a real yes, just not right now. We don&rsquo;t have the right place for you at this moment, and we&rsquo;d rather hold your application honestly than close it.
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
         If that changes, we&rsquo;ll write to you. We won&rsquo;t promise a date, because we don&rsquo;t know one.
@@ -1060,7 +1060,7 @@ const applicationWaitlisted: EmailTemplate = {
         If you&rsquo;d rather not wait, just reply to this email and we&rsquo;ll remove you.
       </p>
       <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
-        &mdash; Accqui
+        The Accqui team
       </p>
     </div>
   </div>`;
@@ -1072,7 +1072,7 @@ const betaInvite: EmailTemplate = {
   key: "beta-invite",
   name: "Beta invite",
   description:
-    "Invites someone to the first Leeds cohort, with a one-time link to accept their place. Copy is deliberately waitlist-agnostic — admins can also invite an email that never joined the waitlist.",
+    "Invites someone to the first Leeds cohort, with a one-time link to accept their place. Copy is deliberately waitlist-agnostic, so admins can also invite an email that never joined the waitlist.",
   when:
     "Triggered from /admin/beta-cohort when an admin sends (or resends) a beta invite.",
   criticality: "best-effort",
@@ -1080,12 +1080,12 @@ const betaInvite: EmailTemplate = {
     {
       name: "inviteUrl",
       description:
-        "Absolute URL the invitee uses to accept their place — /record/accept/<one-time-token>.",
+        "Absolute URL the invitee uses to accept their place, e.g. /record/accept/<one-time-token>.",
       sample: "https://accqui.com/record/accept/k4f3p9-very-long-random-token",
     },
   ],
   render: (vars) => {
-    // Fall back to the real accept path shape, never an empty href — an
+    // Fall back to the real accept path shape, never an empty href. An
     // empty href would render a button that links to the email itself.
     const inviteUrl = String(vars.inviteUrl ?? "https://accqui.com/record/accept");
     const subject = "Your invitation to the Accqui Leeds beta";
@@ -1094,21 +1094,21 @@ const betaInvite: EmailTemplate = {
       "",
       "We're opening Accqui to a small first group in Leeds, and we'd like you to be part of it.",
       "",
-      "The first tool is a move-in record for your tenancy — rooms, notes, and photos that are timestamped the moment they reach us. It's yours to export or delete at any time.",
+      "The first tool is a move-in record for your tenancy: rooms, notes, and photos, timestamped the moment they reach us. It's yours to export or delete at any time.",
       "",
       "Accept your invitation here:",
       inviteUrl,
       "",
-      "The invitation expires in 14 days. If now isn't the right time, you can ignore this email — no harm done.",
+      "The invitation expires in 14 days. If now isn't the right time, you can ignore this email. No harm done.",
       "",
-      "— Accqui",
+      "The Accqui team",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
     <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
       ${emailHeader("Accqui · Leeds beta", PLAY_BLUE)}
       <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
-        Leeds is opening &mdash; you&rsquo;re invited.
+        Leeds is opening, and you&rsquo;re invited.
       </h1>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
         Hi,
@@ -1117,7 +1117,7 @@ const betaInvite: EmailTemplate = {
         We&rsquo;re opening Accqui to a small first group in Leeds, and we&rsquo;d like you to be part of it.
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        The first tool is a move-in record for your tenancy &mdash; rooms, notes, and photos that are timestamped the moment they reach us. It&rsquo;s yours to export or delete at any time.
+        The first tool is a move-in record for your tenancy: rooms, notes, and photos, timestamped the moment they reach us. It&rsquo;s yours to export or delete at any time.
       </p>
       <p style="margin:0 0 28px;">
         <a href="${inviteUrl}" style="display:inline-block;background:${PLAY_INK};color:${PLAY_PAPER};text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
@@ -1129,10 +1129,10 @@ const betaInvite: EmailTemplate = {
         <a href="${inviteUrl}" style="color:${PLAY_BLUE};word-break:break-all;text-decoration:underline;">${inviteUrl}</a>
       </p>
       <p style="margin:0 0 28px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
-        The invitation expires in 14 days. If now isn&rsquo;t the right time, you can ignore this email &mdash; no harm done.
+        The invitation expires in 14 days. If now isn&rsquo;t the right time, you can ignore this email. No harm done.
       </p>
       <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
-        &mdash; Accqui
+        The Accqui team
       </p>
     </div>
   </div>`;
@@ -1144,7 +1144,7 @@ const recordCreated: EmailTemplate = {
   key: "record-created",
   name: "Move-in record created",
   description:
-    "Confirms a tenant's move-in record exists and hands them its URL. Single transactional send — deliberately no opt-out line, because it implies no ongoing contact.",
+    "Confirms a tenant's move-in record exists and hands them its URL. Single transactional send, deliberately no opt-out line, because it implies no ongoing contact.",
   when:
     "Triggered once when a tenant creates their move-in record at /record.",
   criticality: "best-effort",
@@ -1165,13 +1165,13 @@ const recordCreated: EmailTemplate = {
       "",
       recordUrl,
       "",
-      "Come back to it any time — add rooms, photos, and notes as you go.",
+      "Come back to it any time to add rooms, photos, and notes as you go.",
       "",
-      "Every photo you add is timestamped the moment it reaches us — that's the time it arrives with us, not the time it was taken.",
+      "Every photo you add is timestamped the moment it reaches us. That's the time it arrives with us, not the time it was taken.",
       "",
       "You can export your record or delete it entirely, whenever you choose. It's yours.",
       "",
-      "— Accqui",
+      "The Accqui team",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
@@ -1184,7 +1184,7 @@ const recordCreated: EmailTemplate = {
         Hi,
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        Your move-in record is live. Come back to it any time &mdash; add rooms, photos, and notes as you go.
+        Your move-in record is live. Come back to it any time to add rooms, photos, and notes as you go.
       </p>
       <p style="margin:0 0 28px;">
         <a href="${recordUrl}" style="display:inline-block;background:${PLAY_INK};color:${PLAY_PAPER};text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
@@ -1196,13 +1196,13 @@ const recordCreated: EmailTemplate = {
         <a href="${recordUrl}" style="color:${PLAY_BLUE};word-break:break-all;text-decoration:underline;">${recordUrl}</a>
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        Every photo you add is timestamped the moment it reaches us &mdash; that&rsquo;s the time it arrives with us, not the time it was taken.
+        Every photo you add is timestamped the moment it reaches us. That&rsquo;s the time it arrives with us, not the time it was taken.
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
         You can export your record or delete it entirely, whenever you choose. It&rsquo;s yours.
       </p>
       <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
-        &mdash; Accqui
+        The Accqui team
       </p>
     </div>
   </div>`;
@@ -1221,7 +1221,7 @@ const feedbackRequest: EmailTemplate = {
   variables: [
     {
       name: "firstName",
-      description: "Recipient's first name. Optional — greeting falls back to plain 'Hi,'.",
+      description: "Recipient's first name. Optional; greeting falls back to plain 'Hi,'.",
       sample: "Nisarg",
     },
   ],
@@ -1232,17 +1232,17 @@ const feedbackRequest: EmailTemplate = {
     const text = [
       greeting,
       "",
-      "You're one of the first people to use Accqui, and what you make of it genuinely shapes what we build next. Three questions — answer as briefly or as fully as you like:",
+      "You're one of the first people to use Accqui, and what you make of it shapes what we build next. Three questions. Answer as briefly or as fully as you like:",
       "",
       "1. What was confusing?",
       "2. What was missing?",
-      "3. Would you trust it — and if not, what would change that?",
+      "3. Would you trust it, and if not, what would change that?",
       "",
       "Just reply to this email. A person reads every reply.",
       "",
       "Thank you for being early. It matters.",
       "",
-      "— Accqui",
+      "The Accqui team",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
@@ -1255,12 +1255,12 @@ const feedbackRequest: EmailTemplate = {
         ${escapeHtml(greeting)}
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        You&rsquo;re one of the first people to use Accqui, and what you make of it genuinely shapes what we build next. Three questions &mdash; answer as briefly or as fully as you like:
+        You&rsquo;re one of the first people to use Accqui, and what you make of it shapes what we build next. Three questions. Answer as briefly or as fully as you like:
       </p>
       <ol style="margin:0 0 18px;padding-left:22px;">
         <li style="margin:0 0 8px;font-size:16px;line-height:1.6;color:${PLAY_INK};">What was confusing?</li>
         <li style="margin:0 0 8px;font-size:16px;line-height:1.6;color:${PLAY_INK};">What was missing?</li>
-        <li style="margin:0;font-size:16px;line-height:1.6;color:${PLAY_INK};">Would you trust it &mdash; and if not, what would change that?</li>
+        <li style="margin:0;font-size:16px;line-height:1.6;color:${PLAY_INK};">Would you trust it, and if not, what would change that?</li>
       </ol>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
         Just reply to this email. A person reads every reply.
@@ -1269,7 +1269,7 @@ const feedbackRequest: EmailTemplate = {
         Thank you for being early. It matters.
       </p>
       <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
-        &mdash; Accqui
+        The Accqui team
       </p>
     </div>
   </div>`;
@@ -1279,7 +1279,7 @@ const feedbackRequest: EmailTemplate = {
 
 const heardEdition: EmailTemplate = {
   key: "heard-edition",
-  name: "What we heard — new edition",
+  name: "What we heard: new edition",
   description:
     "Manually sent, only for a published edition, only to storytellers who asked to hear what we learn. Points to the public /heard edition; no insights are duplicated in the email.",
   when:
@@ -1306,7 +1306,7 @@ const heardEdition: EmailTemplate = {
     const number = String(vars.number ?? "");
     const title = String(vars.title ?? "");
     const url = String(vars.url ?? "https://accqui.com/heard");
-    const subject = `What we heard — edition ${number}`;
+    const subject = `What we heard, edition ${number}`;
     const text = [
       "Hi,",
       "",
@@ -1321,7 +1321,7 @@ const heardEdition: EmailTemplate = {
       "",
       "Reply and we'll stop sending these.",
       "",
-      "— Accqui",
+      "The Accqui team",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
@@ -1370,31 +1370,31 @@ const APPLICATION_STATUS_COPY: Record<
     subject: "Good news about your Accqui application",
     headline: "You've been shortlisted.",
     body: [
-      "Your application stood out — a person read it properly and wanted to take it further. You've been shortlisted.",
+      "Your application stood out. A person read it properly and wanted to take it further, so you've been shortlisted.",
       "We'll be in touch soon with what happens next. There's nothing you need to do right now.",
     ],
   },
   interview_invited: {
-    subject: "We'd like to interview you — Accqui",
+    subject: "We'd like to interview you",
     headline: "We'd like to talk.",
     body: [
       "We've really liked what we've seen, and we'd like to invite you to interview.",
-      "We'll follow up shortly with a link to book a time that suits you — keep an eye on your inbox.",
+      "We'll follow up shortly with a link to book a time that suits you. Keep an eye on your inbox.",
     ],
   },
   offer: {
     subject: "An offer from Accqui",
     headline: "There's an offer for you.",
     body: [
-      "We'd like to offer you a place helping build Accqui — we were genuinely impressed by your application.",
+      "We'd like to offer you a place helping build Accqui. We were really impressed by your application.",
       "We'll be in touch with the details. We really hope you'll say yes.",
     ],
   },
   accepted: {
     subject: "Welcome to Accqui",
-    headline: "You're in — welcome aboard.",
+    headline: "You're in. Welcome aboard.",
     body: [
-      "It's official: welcome to Accqui. We're genuinely glad you're joining us.",
+      "It's official: welcome to Accqui. We're really glad you're joining us.",
       "We'll be in touch shortly with what happens next.",
     ],
   },
@@ -1402,7 +1402,7 @@ const APPLICATION_STATUS_COPY: Record<
 
 const applicationStatusUpdate: EmailTemplate = {
   key: "application-status-update",
-  name: "Application — status update",
+  name: "Application: status update",
   description:
     "Warm milestone email when an admin moves an application forward (shortlisted, interview invited, offer, accepted). The copy is chosen by the `status` variable. Rejected/waitlisted use their own templates.",
   when:
@@ -1418,7 +1418,7 @@ const applicationStatusUpdate: EmailTemplate = {
     const status = String(vars.status ?? "");
     const copy = APPLICATION_STATUS_COPY[status] ?? APPLICATION_STATUS_COPY.shortlisted;
     const subject = copy.subject;
-    const text = [`Hi ${firstName},`, "", ...copy.body, "", "— Accqui"].join("\n");
+    const text = [`Hi ${firstName},`, "", ...copy.body, "", "The Accqui team"].join("\n");
     const bodyHtml = copy.body
       .map(
         (p) =>
@@ -1434,7 +1434,7 @@ const applicationStatusUpdate: EmailTemplate = {
       </h1>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">Hi ${escapeHtml(firstName)},</p>
       ${bodyHtml}
-      <p style="margin:28px 0 0;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">&mdash; Accqui</p>
+      <p style="margin:28px 0 0;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">The Accqui team</p>
     </div>
   </div>`;
     return { subject, text, html };
