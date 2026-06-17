@@ -58,8 +58,26 @@ export default async function InProgressPage() {
     .select("id, full_name, email, updated_at, email_verified_at")
     .eq("draft", true);
 
+  // Hide drafts whose email already has a SUBMITTED application. These are
+  // orphaned duplicates (the person started, abandoned, then restarted fresh
+  // and completed under a new row, or re-applied after submitting) — they are
+  // not genuinely in progress, so showing them here is misleading. Emails are
+  // stored lowercased, so a lowercased Set is an exact anti-join.
+  const { data: submittedRows } = await supabase
+    .from("applicants")
+    .select("email")
+    .eq("draft", false);
+  const submittedEmails = new Set(
+    (submittedRows ?? [])
+      .map((r) => (r.email ?? "").trim().toLowerCase())
+      .filter(Boolean),
+  );
+  const liveDrafts = (drafts ?? []).filter(
+    (d) => !submittedEmails.has((d.email ?? "").trim().toLowerCase()),
+  );
+
   // Answers for these drafts (only when there ARE drafts — avoids an empty .in()).
-  const ids = (drafts ?? []).map((d) => d.id);
+  const ids = liveDrafts.map((d) => d.id);
   const { data: answers } =
     ids.length > 0
       ? await supabase
@@ -116,7 +134,7 @@ export default async function InProgressPage() {
   // Build the serializable DTO the client island renders. All relative-time
   // labels are pre-formatted server-side so the prop stays plain data; the most
   // recent activity drives the sort, then the field is dropped from the row.
-  const rows: InProgressRow[] = (drafts ?? [])
+  const rows: InProgressRow[] = liveDrafts
     .map((d) => {
       const a = agg.get(d.id);
       // Every draft has at least basics saved (step 1), so floor at 1.

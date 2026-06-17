@@ -62,6 +62,10 @@ function FlowEngine() {
   // with no applicantId, the email screen blocks advancing — otherwise the
   // user can finish the whole flow with nothing persisted.
   const [basicsSaveError, setBasicsSaveError] = useState(false);
+  // Set when the entered email already has a SUBMITTED application. Distinct
+  // from basicsSaveError (a transient save failure): this is a hard block that
+  // retrying won't clear, so it shows its own message and no "Try again".
+  const [basicsBlockMsg, setBasicsBlockMsg] = useState<string | null>(null);
   const [bootstrapped, setBootstrapped] = useState(false);
   const [currentId, setCurrentId] = useState<string>(SCREENS[0].id);
   const [error, setError] = useState<string | null>(null);
@@ -140,10 +144,16 @@ function FlowEngine() {
           source: typeof window !== "undefined" ? document.referrer || "direct" : null,
         });
         if (!res.ok) {
-          setBasicsSaveError(true);
+          if (res.code === "already_applied") {
+            setBasicsBlockMsg(res.error);
+            setBasicsSaveError(false);
+          } else {
+            setBasicsSaveError(true);
+          }
           return;
         }
         setBasicsSaveError(false);
+        setBasicsBlockMsg(null);
         if (!applicantIdRef.current) {
           setApplicantId(res.id);
           if (typeof window !== "undefined") localStorage.setItem(LS_KEY, res.id);
@@ -245,13 +255,14 @@ function FlowEngine() {
         return "Please verify your email. We sent a 6-digit code.";
       // No applicantId after a failed save ⇒ nothing is persisted yet.
       // Hold the user here instead of letting them answer into the void.
+      if (basicsBlockMsg) return basicsBlockMsg;
       if (!applicantId && basicsSaveError) return SAVE_BLOCK_MSG;
       return null;
     }
     // Regular screens AND grouped screens both route through screenError, so a
     // group's Continue is blocked until every sub-field validates.
     return screenError(s, mergedRef.current);
-  }, [current, basics.email, emailVerified, verifiedEmail, applicantId, basicsSaveError]);
+  }, [current, basics.email, emailVerified, verifiedEmail, applicantId, basicsSaveError, basicsBlockMsg]);
 
   const nextIdAfter = useCallback((id: string): string | null => {
     const vis = visibleScreens(mergedRef.current);
@@ -494,7 +505,11 @@ function FlowEngine() {
                           as soon as a basics save fails, not just on Continue.
                           The validate gate returns the same string, so skip
                           the plain error line when both would render. */}
-                      {basicsSaveError ? (
+                      {basicsBlockMsg ? (
+                        <p className="play-flow__error" role="alert">
+                          {basicsBlockMsg}
+                        </p>
+                      ) : basicsSaveError ? (
                         <p className="play-flow__error" role="alert">
                           {SAVE_BLOCK_MSG}{" "}
                           <button
@@ -511,7 +526,7 @@ function FlowEngine() {
                           </button>
                         </p>
                       ) : null}
-                      {error && !(basicsSaveError && error === SAVE_BLOCK_MSG) ? (
+                      {error && error !== basicsBlockMsg && !(basicsSaveError && error === SAVE_BLOCK_MSG) ? (
                         <p className="play-flow__error" role="alert">{error}</p>
                       ) : null}
                       {usesContinue ? (

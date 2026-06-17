@@ -14,6 +14,13 @@ import { MAX_ROLE_SELECTIONS } from "@/lib/constants/roles";
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Shown when someone starts a NEW application with an email that already has a
+// SUBMITTED one. Surfaced verbatim by the flow so the applicant is pointed at
+// sign-in instead of silently duplicating their application. (Not exported —
+// this is a "use server" module, so only async functions may be exported.)
+const ALREADY_APPLIED_MSG =
+  "You've already applied with this email. Check your inbox for your portal sign-in.";
 const UPLOAD_KINDS = ["cv", "portfolio", "evidence", "audio", "video", "other"] as const;
 const UPLOAD_BUCKETS = ["candidate-files", "video-submissions", "audio-submissions"] as const;
 type UploadKind = (typeof UPLOAD_KINDS)[number];
@@ -59,7 +66,10 @@ function clean(v: string | null | undefined): string | null {
 export async function saveDraft(
   applicantId: string | null,
   basics: DraftBasics,
-): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+): Promise<
+  | { ok: true; id: string }
+  | { ok: false; error: string; code?: "already_applied" }
+> {
   const fullName = (basics.full_name ?? "").trim();
   const email = (basics.email ?? "").trim().toLowerCase();
 
@@ -92,6 +102,37 @@ export async function saveDraft(
 
   try {
     if (!applicantId) {
+      // Email-keyed dedup — the root-cause guard against duplicate applicant
+      // rows. The client only holds an applicantId in localStorage, so a fresh
+      // start (new device, cleared storage, incognito, or returning after
+      // abandoning) would otherwise INSERT a brand-new row for an email that
+      // already has one. `email` is already lowercased above and every row is
+      // written lowercased, so an exact match is reliable.
+      //   • a SUBMITTED row exists -> refuse (they have already applied)
+      //   • a DRAFT row exists     -> resume the most recent one (reuse its id)
+      // Resuming never grants submit rights: the OTP gate is per-session client
+      // state, so a fresh session must re-verify the email before it can submit.
+      const { data: existingRows, error: lookupErr } = await supabase
+        .from("applicants")
+        .select("id, draft, updated_at")
+        .eq("email", email)
+        .order("updated_at", { ascending: false, nullsFirst: false });
+      if (lookupErr) throw lookupErr;
+
+      if ((existingRows ?? []).some((r) => r.draft === false)) {
+        return { ok: false, error: ALREADY_APPLIED_MSG, code: "already_applied" };
+      }
+      const existingDraft = (existingRows ?? []).find((r) => r.draft === true);
+      if (existingDraft) {
+        const { error: resumeErr } = await supabase
+          .from("applicants")
+          .update(payload)
+          .eq("id", existingDraft.id)
+          .eq("draft", true);
+        if (resumeErr) throw resumeErr;
+        return { ok: true, id: existingDraft.id };
+      }
+
       const { data, error } = await supabase
         .from("applicants")
         .insert({ ...payload, draft: true, source: clean(basics.source) })
