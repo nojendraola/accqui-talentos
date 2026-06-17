@@ -55,7 +55,7 @@ export default async function InProgressPage() {
 
   const { data: drafts, error: draftsErr } = await supabase
     .from("applicants")
-    .select("id, full_name, email, updated_at, email_verified_at")
+    .select("id, full_name, email, country, updated_at, email_verified_at")
     .eq("draft", true);
 
   // Hide drafts whose email already has a SUBMITTED application. These are
@@ -147,6 +147,7 @@ export default async function InProgressPage() {
           id: d.id,
           name: (d.full_name ?? "").trim() || "Unnamed applicant",
           email: d.email,
+          country: (d.country ?? "").trim() || null,
           furthestStep,
           totalSteps: TOTAL_STEPS,
           answersFilled: a?.count ?? 0,

@@ -29,6 +29,9 @@ export type InProgressRow = {
   id: string;
   name: string;
   email: string;
+  /** Country from the applicant's basics, or null if they haven't reached the
+   *  location step yet. Drives the country filter and the muted name sub-line. */
+  country: string | null;
   furthestStep: number;
   totalSteps: number;
   answersFilled: number;
@@ -86,14 +89,39 @@ export function InProgressFollowUp({ rows }: { rows: InProgressRow[] }) {
   const [pending, startTransition] = useTransition();
   const headerCheckbox = useRef<HTMLInputElement>(null);
 
-  // Only ids still present in the rendered rows count as selected — if the rows
-  // change underneath (refresh/filter), stale ids fall away instead of being
-  // silently included in a bulk send.
+  // ── Filters (client-side; the whole in-progress set is already in memory, so
+  // filtering here is instant and needs no refetch). ─────────────────────────
+  const [countryFilter, setCountryFilter] = useState<string>("");
+  const [query, setQuery] = useState("");
+
+  // Distinct countries present in the data, alphabetised, for the dropdown.
+  const countries = useMemo(() => {
+    const set = new Set<string>();
+    for (const r of rows) if (r.country) set.add(r.country);
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [rows]);
+
+  // Rows after the country + text filters. Everything below (table, selection,
+  // select-all, bulk send) operates on THIS list, so an action can only ever
+  // target what is currently visible.
+  const filteredRows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return rows.filter((r) => {
+      if (countryFilter && r.country !== countryFilter) return false;
+      if (q && !`${r.name} ${r.email}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [rows, countryFilter, query]);
+
+  // Only ids still present in the VISIBLE (filtered) rows count as selected — if
+  // the rows change underneath (a refresh or a filter change), stale ids fall
+  // away instead of being silently included in a bulk send.
   const selectedRows = useMemo(
-    () => rows.filter((r) => selectedIds.has(r.id)),
-    [rows, selectedIds],
+    () => filteredRows.filter((r) => selectedIds.has(r.id)),
+    [filteredRows, selectedIds],
   );
-  const allSelected = rows.length > 0 && selectedRows.length === rows.length;
+  const allSelected =
+    filteredRows.length > 0 && selectedRows.length === filteredRows.length;
   const someSelected = selectedRows.length > 0 && !allSelected;
   const selectedCount = selectedRows.length;
 
@@ -121,7 +149,9 @@ export function InProgressFollowUp({ rows }: { rows: InProgressRow[] }) {
   }
 
   function toggleAll() {
-    setSelectedIds(allSelected ? new Set() : new Set(rows.map((r) => r.id)));
+    setSelectedIds(
+      allSelected ? new Set() : new Set(filteredRows.map((r) => r.id)),
+    );
   }
 
   // ── Single send ──────────────────────────────────────────────────────────
@@ -208,6 +238,52 @@ export function InProgressFollowUp({ rows }: { rows: InProgressRow[] }) {
         Use follow-ups carefully. Applicants should only receive useful
         reminders about applications they started.
       </p>
+
+      {/* Filter bar — country (the must-have) + a name/email search. Filters
+          run client-side over the already-loaded set, so they apply instantly.
+          Selecting "all" or clearing the search restores the full list. */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2">
+          <label
+            htmlFor="inprogress-country"
+            className="text-xs font-medium uppercase tracking-[0.08em] text-[var(--brand-gray-admin)]"
+          >
+            Country
+          </label>
+          <select
+            id="inprogress-country"
+            value={countryFilter}
+            onChange={(e) => setCountryFilter(e.target.value)}
+            className="cursor-pointer rounded-[var(--radius-md)] border border-[var(--border)] bg-white px-3 py-2 text-sm text-[var(--brand-ink-admin)] focus:border-[var(--brand-navy)] focus:outline-none"
+          >
+            <option value="">All countries</option>
+            {countries.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div
+          role="search"
+          className="flex min-w-[200px] flex-1 items-center gap-2"
+        >
+          <label htmlFor="inprogress-search" className="sr-only">
+            Search by name or email
+          </label>
+          <input
+            id="inprogress-search"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search name or email"
+            className="w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-white px-3 py-2 text-sm text-[var(--brand-ink-admin)] placeholder:text-[var(--brand-gray-admin)] focus:border-[var(--brand-navy)] focus:outline-none"
+          />
+        </div>
+        <span className="text-xs tabular-nums text-[var(--brand-gray-admin)]">
+          {filteredRows.length} of {rows.length}
+        </span>
+      </div>
 
       {/* Bulk bar — always visible so the count is legible; action disabled at 0. */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
@@ -346,7 +422,17 @@ export function InProgressFollowUp({ rows }: { rows: InProgressRow[] }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)]">
-              {rows.map((row) => {
+              {filteredRows.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={8}
+                    className="px-5 py-10 text-center text-sm text-[var(--brand-gray-admin)]"
+                  >
+                    No in-progress applications match these filters.
+                  </td>
+                </tr>
+              )}
+              {filteredRows.map((row) => {
                 const isSelected = selectedIds.has(row.id);
                 const alreadySentSession = sentIds.has(row.id);
                 const previouslySent = row.lastFollowUpLabel !== "—";
@@ -377,6 +463,9 @@ export function InProgressFollowUp({ rows }: { rows: InProgressRow[] }) {
                       >
                         <span className="font-medium text-[var(--brand-ink-admin)] group-hover:text-[var(--brand-navy)] group-hover:underline">
                           {row.name}
+                        </span>
+                        <span className="block truncate text-xs text-[var(--brand-gray-admin)]">
+                          {row.country ?? "Country not set"}
                         </span>
                         <span className="block truncate text-xs text-[var(--brand-gray-admin)] md:hidden">
                           {row.email}
