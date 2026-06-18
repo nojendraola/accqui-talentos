@@ -12,7 +12,10 @@ import { authorizeAdmin } from "@/lib/admin/guards";
 import { ROLE_LABELS } from "@/lib/constants/roles";
 import { StatusControl } from "@/components/admin/StatusControl";
 import { DownloadApplicationPdfButton } from "@/components/admin/DownloadApplicationPdfButton";
-import { ApproveButton } from "@/components/admin/InterviewControls";
+import {
+  InterviewScheduleCard,
+  type ScheduleInterview,
+} from "@/components/admin/InterviewScheduleCard";
 import { NotesEditor } from "@/components/admin/NotesEditor";
 import { RunAiReviewButton } from "@/components/admin/RunAiReviewButton";
 import { StatusTimeline } from "@/components/admin/StatusTimeline";
@@ -240,6 +243,20 @@ export default async function CandidateProfilePage({
   const feedbackEligible = applicant.status === "rejected";
   const feedbackConsent = interview?.feedback_processing_consent === true;
 
+  // Shape for the clean scheduling card (handles the no-interview state too).
+  const scheduleInterview: ScheduleInterview | null = interview
+    ? {
+        id: interview.id,
+        scheduledAt: interview.scheduled_at,
+        meetingUrl: interview.meeting_url,
+        outcome: interview.outcome,
+        notes: interview.notes,
+        offeredSlots: (Array.isArray(interview.offered_slots)
+          ? interview.offered_slots
+          : []) as unknown as ScheduleInterview["offeredSlots"],
+      }
+    : null;
+
   // Latest founder note (after = { note }).
   const noteAfter = noteRes.data?.after as { note?: string } | null;
   const currentNote = noteAfter?.note ?? "";
@@ -354,16 +371,7 @@ export default async function CandidateProfilePage({
                 : " · draft"}
             </p>
           </div>
-          <div className="flex flex-wrap items-start gap-2">
-            <ApproveButton
-              applicantId={id}
-              candidateName={applicant.full_name || "this candidate"}
-              label="Send booking link"
-              pendingLabel="Sending…"
-              doneLabel="Booking link sent ✓"
-            />
-            <DownloadApplicationPdfButton applicantId={id} />
-          </div>
+          <DownloadApplicationPdfButton applicantId={id} />
         </div>
       </div>
 
@@ -567,67 +575,31 @@ export default async function CandidateProfilePage({
             </div>
           </Card>
 
-          {/* Interview */}
-          {interview && (
-            <Card title="Interview">
-              {/* Existing read-only details — preserved */}
-              <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-                <Detail
-                  label="Scheduled"
-                  value={
-                    interview.scheduled_at
-                      ? dateTimeFmt.format(new Date(interview.scheduled_at))
-                      : null
-                  }
+          {/* Interview — clean state-aware scheduler (invite → offer times →
+              awaiting pick → booked), plus the post-interview workspace once an
+              interview row exists. */}
+          <Card title="Interview">
+            <InterviewScheduleCard
+              applicantId={id}
+              candidateName={applicant.full_name || "this candidate"}
+              interview={scheduleInterview}
+            />
+            {interview && (
+              <div className="mt-6 border-t border-[var(--border)] pt-6">
+                {/* Interview workspace — transcript, AI summary, scorecard, decision */}
+                <InterviewWorkspace
+                  interviewId={interview.id}
+                  applicantId={id}
+                  interview={interview}
+                  scorecard={scorecard}
+                  feedbackReport={feedbackReport}
+                  isSuperAdmin={isSuperAdmin}
+                  feedbackEligible={feedbackEligible}
+                  feedbackConsent={feedbackConsent}
                 />
-                <Detail
-                  label="Duration"
-                  value={
-                    interview.duration_minutes
-                      ? `${interview.duration_minutes} min`
-                      : null
-                  }
-                />
-                <Detail label="Outcome" value={interview.outcome} />
-                <div>
-                  <dt className="text-xs font-medium uppercase tracking-[0.1em] text-[var(--brand-gray-admin)]">
-                    Meeting
-                  </dt>
-                  <dd className="mt-1 text-sm">
-                    {interview.meeting_url ? (
-                      <a
-                        href={interview.meeting_url}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        className="font-medium text-[var(--brand-gold)] hover:underline"
-                      >
-                        Join link ↗
-                      </a>
-                    ) : (
-                      <span className="text-[var(--brand-gray-admin)]">—</span>
-                    )}
-                  </dd>
-                </div>
-              </dl>
-              {interview.notes && (
-                <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-[var(--brand-gray-admin)]">
-                  {interview.notes}
-                </p>
-              )}
-
-              {/* Interview workspace — transcript, AI summary, scorecard, decision */}
-              <InterviewWorkspace
-                interviewId={interview.id}
-                applicantId={id}
-                interview={interview}
-                scorecard={scorecard}
-                feedbackReport={feedbackReport}
-                isSuperAdmin={isSuperAdmin}
-                feedbackEligible={feedbackEligible}
-                feedbackConsent={feedbackConsent}
-              />
-            </Card>
-          )}
+              </div>
+            )}
+          </Card>
         </div>
 
         {/* Sidebar: status + notes */}

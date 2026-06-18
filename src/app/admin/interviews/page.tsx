@@ -14,10 +14,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { supabaseServer } from "@/lib/supabase/server";
 import { ROLE_LABELS } from "@/lib/constants/roles";
-import {
-  ApproveButton,
-  InterviewRecordControls,
-} from "@/components/admin/InterviewControls";
+import { ApproveButton } from "@/components/admin/InterviewControls";
 import type { OfferedSlot } from "@/app/admin/interviews/actions";
 import {
   INTERVIEW_OUTCOME_BADGE,
@@ -206,14 +203,14 @@ export default async function InterviewsPage() {
           </div>
         </div>
 
-        <InterviewRecordControls
-          interviewId={iv.id}
-          scheduledAt={iv.scheduled_at}
-          meetingUrl={iv.meeting_url}
-          outcome={outcome}
-          notes={iv.notes}
-          offeredSlots={offered}
-        />
+        <div className="border-t border-[var(--border)] pt-3">
+          <Link
+            href={`/admin/applications/${iv.applicant_id}`}
+            className="text-xs font-medium text-[var(--brand-navy)] hover:underline"
+          >
+            Open to schedule, reschedule or record the outcome →
+          </Link>
+        </div>
       </article>
     );
   }
