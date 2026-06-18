@@ -14,9 +14,33 @@
 // decode failures become a visible placeholder tile that says, truthfully,
 // that the photo is online but not in this PDF. Whole-document failures
 // throw, and the route turns that into a JSON 500 — never a partial PDF.
+//
+// Generic page/text machinery lives in ./primitives (shared with the
+// application-export generator); this file owns only the photo-specific work.
 
-import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, PDFPage, StandardFonts } from "pdf-lib";
 import { legalLine } from "@/lib/legal";
+import {
+  PAGE_W,
+  PAGE_H,
+  MARGIN,
+  CONTENT_W,
+  MIN_Y,
+  INK,
+  MUTED,
+  BLUE,
+  HAIRLINE,
+  TILE_FILL,
+  DATE_TIME_FMT,
+  formatDate,
+  formatDateTime,
+  sanitise,
+  wrapText,
+  addPage,
+  drawWrapped,
+  type Ctx,
+  type Cursor,
+} from "./primitives";
 
 // sharp 0.35's package.json "exports" map has no "types" entry, so this
 // project's bundler-mode resolution cannot see its declarations. Typing the
@@ -80,197 +104,19 @@ export interface MoveInPdfInput {
 /** Fetches the original photo bytes; resolves null when unavailable. */
 export type FetchPhotoBytes = (storagePath: string) => Promise<Uint8Array | null>;
 
-// ── Layout constants (A4 portrait, points) ─────────────────────────────────
-
-const PAGE_W = 595.28;
-const PAGE_H = 841.89;
-const MARGIN = 48;
-const CONTENT_W = PAGE_W - MARGIN * 2;
-// Content never descends into the footer zone.
-const MIN_Y = 72;
+// ── Photo-grid layout (specific to this document) ──────────────────────────
 
 const GRID_GUTTER = 16;
 const CELL_W = (CONTENT_W - GRID_GUTTER) / 2;
 const IMG_MAX_H = 168;
-const CAPTION_BLOCK_H = 30;
-const ROW_H = IMG_MAX_H + CAPTION_BLOCK_H;
+const ROW_H = IMG_MAX_H + 30; // image + caption block
 const ROW_GAP = 16;
-
-// Palette — mirrors the tenant flow's play tokens (play-base.css).
-const INK = rgb(0.067, 0.067, 0.067); // --ink #111111
-const MUTED = rgb(0.42, 0.404, 0.373); // --muted #6b675f
-const BLUE = rgb(0.176, 0.357, 1); // --blue #2d5bff
-const HAIRLINE = rgb(0.85, 0.85, 0.87);
-const TILE_FILL = rgb(0.929, 0.929, 0.945); // --paper-2 #ededf1
-
-// ── Date formatting (en-GB, UTC — labelled so nothing is implied) ──────────
-
-const DATE_FMT = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-const DATE_TIME_FMT = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-  timeZone: "UTC",
-});
-
-function formatDate(iso: string | Date): string {
-  return DATE_FMT.format(typeof iso === "string" ? new Date(iso) : iso);
-}
-
-function formatDateTime(iso: string | Date): string {
-  return `${DATE_TIME_FMT.format(typeof iso === "string" ? new Date(iso) : iso)} UTC`;
-}
 
 // Device-reported (EXIF) times: offset-less EXIF was stored as-if-UTC, so
 // UTC rendering reproduces the device's original wall-clock digits — but we
 // must not stamp "UTC" on a time the device never zoned.
 function formatDeviceDateTime(iso: string | Date): string {
   return DATE_TIME_FMT.format(typeof iso === "string" ? new Date(iso) : iso);
-}
-
-// ── Document context + small drawing helpers ───────────────────────────────
-
-interface Ctx {
-  doc: PDFDocument;
-  regular: PDFFont;
-  bold: PDFFont;
-  /** Code points the standard fonts can encode (WinAnsi). */
-  charset: Set<number>;
-  footerLine1: string;
-  footerLine2: string;
-}
-
-interface Cursor {
-  page: PDFPage;
-  y: number;
-}
-
-/**
- * Standard fonts only encode WinAnsi. User text (notes, room names,
- * addresses) can contain anything, and pdf-lib throws on what it cannot
- * encode — so unsupported characters become "?" rather than crashing the
- * export. Tabs/newlines are normalised; wrapping handles "\n" itself.
- */
-function sanitise(ctx: Ctx, text: string): string {
-  let out = "";
-  for (const ch of text.replace(/\r\n?/g, "\n").replace(/\t/g, " ")) {
-    if (ch === "\n") {
-      out += ch;
-    } else {
-      const cp = ch.codePointAt(0) ?? 0;
-      out += ctx.charset.has(cp) ? ch : "?";
-    }
-  }
-  return out;
-}
-
-/** Greedy word wrap; hard-splits words wider than the line. */
-function wrapText(
-  font: PDFFont,
-  text: string,
-  size: number,
-  maxWidth: number,
-): string[] {
-  const lines: string[] = [];
-  for (const paragraph of text.split("\n")) {
-    const words = paragraph.split(/ +/).filter((w) => w.length > 0);
-    if (words.length === 0) {
-      lines.push("");
-      continue;
-    }
-    let line = "";
-    for (let word of words) {
-      // Hard-split a single word that alone exceeds the line width.
-      while (font.widthOfTextAtSize(word, size) > maxWidth) {
-        let cut = word.length - 1;
-        while (cut > 1 && font.widthOfTextAtSize(word.slice(0, cut), size) > maxWidth) {
-          cut -= 1;
-        }
-        if (line) {
-          lines.push(line);
-          line = "";
-        }
-        lines.push(word.slice(0, cut));
-        word = word.slice(cut);
-      }
-      const candidate = line ? `${line} ${word}` : word;
-      if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
-        line = candidate;
-      } else {
-        if (line) lines.push(line);
-        line = word;
-      }
-    }
-    lines.push(line);
-  }
-  return lines;
-}
-
-function drawFooter(ctx: Ctx, page: PDFPage): void {
-  page.drawLine({
-    start: { x: MARGIN, y: 46 },
-    end: { x: PAGE_W - MARGIN, y: 46 },
-    thickness: 0.5,
-    color: HAIRLINE,
-  });
-  page.drawText(ctx.footerLine1, {
-    x: MARGIN,
-    y: 35,
-    size: 7.5,
-    font: ctx.regular,
-    color: MUTED,
-  });
-  page.drawText(ctx.footerLine2, {
-    x: MARGIN,
-    y: 24,
-    size: 7.5,
-    font: ctx.regular,
-    color: MUTED,
-  });
-}
-
-function addPage(ctx: Ctx): PDFPage {
-  const page = ctx.doc.addPage([PAGE_W, PAGE_H]);
-  drawFooter(ctx, page);
-  return page;
-}
-
-/**
- * Draws wrapped text from the cursor downwards, breaking onto fresh pages
- * as needed. Returns nothing; the cursor is advanced in place.
- */
-function drawWrapped(
-  ctx: Ctx,
-  cur: Cursor,
-  text: string,
-  options: { font: PDFFont; size: number; color: ReturnType<typeof rgb>; leading: number },
-): void {
-  const lines = wrapText(options.font, sanitise(ctx, text), options.size, CONTENT_W);
-  for (const line of lines) {
-    if (cur.y - options.leading < MIN_Y) {
-      cur.page = addPage(ctx);
-      cur.y = PAGE_H - MARGIN;
-    }
-    cur.y -= options.leading;
-    if (line) {
-      cur.page.drawText(line, {
-        x: MARGIN,
-        y: cur.y,
-        size: options.size,
-        font: options.font,
-        color: options.color,
-      });
-    }
-  }
 }
 
 // ── Photo processing (sequential; one sharp job at a time) ─────────────────

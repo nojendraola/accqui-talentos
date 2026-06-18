@@ -11,6 +11,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { authorizeAdmin } from "@/lib/admin/guards";
 import { ROLE_LABELS } from "@/lib/constants/roles";
 import { StatusControl } from "@/components/admin/StatusControl";
+import { DownloadApplicationPdfButton } from "@/components/admin/DownloadApplicationPdfButton";
 import { NotesEditor } from "@/components/admin/NotesEditor";
 import { RunAiReviewButton } from "@/components/admin/RunAiReviewButton";
 import { StatusTimeline } from "@/components/admin/StatusTimeline";
@@ -340,15 +341,20 @@ export default async function CandidateProfilePage({
             </nav>
           ) : null}
         </div>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--brand-navy)]">
-          {applicant.full_name || "Unnamed candidate"}
-        </h1>
-        <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
-          {applicant.email || "No email recorded"}
-          {applicant.submitted_at
-            ? ` · submitted ${dateFmt.format(new Date(applicant.submitted_at))}`
-            : " · draft"}
-        </p>
+        <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--brand-navy)]">
+              {applicant.full_name || "Unnamed candidate"}
+            </h1>
+            <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
+              {applicant.email || "No email recorded"}
+              {applicant.submitted_at
+                ? ` · submitted ${dateFmt.format(new Date(applicant.submitted_at))}`
+                : " · draft"}
+            </p>
+          </div>
+          <DownloadApplicationPdfButton applicantId={id} />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
