@@ -750,15 +750,15 @@ const waitlistWelcome: EmailTemplate = {
   ],
   render: (vars) => {
     const storyUrl = String(vars.storyUrl ?? "https://accqui.com/story");
-    const subject = "You're on the list, Leeds first";
+    const subject = "You're on the list, London first";
     const text = [
       "Hi,",
       "",
       "You're on the Accqui early access list. Thank you.",
       "",
-      "What you've joined: we're building tools for tenants, and Leeds opens first, in 2026. We'll write to you the moment Accqui opens in your city.",
+      "What you've joined: we're building tools for tenants, and London opens first, in 2026. We'll write to you the moment Accqui opens in your city.",
       "",
-      "Leeds first isn't Leeds only. Telling us your city is how city two gets chosen.",
+      "London first isn't London only. Telling us your city is how city two gets chosen.",
       "",
       "Between now and then, we write when something real happens, not weekly.",
       "",
@@ -783,10 +783,10 @@ const waitlistWelcome: EmailTemplate = {
         You&rsquo;re on the Accqui early access list. Thank you.
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        What you&rsquo;ve joined: we&rsquo;re building tools for tenants, and Leeds opens first, in 2026. We&rsquo;ll write to you the moment Accqui opens in your city.
+        What you&rsquo;ve joined: we&rsquo;re building tools for tenants, and London opens first, in 2026. We&rsquo;ll write to you the moment Accqui opens in your city.
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        Leeds first isn&rsquo;t Leeds only. Telling us your city is how city two gets chosen.
+        London first isn&rsquo;t London only. Telling us your city is how city two gets chosen.
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
         Between now and then, we write when something real happens, not weekly.
@@ -909,7 +909,7 @@ const storyThanks: EmailTemplate = {
       "",
       "A person reads every story we receive, yours included.",
       "",
-      "As we learn what renting in Leeds is really like, you'll be among the first to hear what we find.",
+      "As we learn what renting in London is really like, you'll be among the first to hear what we find.",
       "",
       "Change your mind? Reply to this email and we'll remove your address.",
       "",
@@ -932,7 +932,7 @@ const storyThanks: EmailTemplate = {
         A person reads every story we receive, yours included.
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        As we learn what renting in Leeds is really like, you&rsquo;ll be among the first to hear what we find.
+        As we learn what renting in London is really like, you&rsquo;ll be among the first to hear what we find.
       </p>
       <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
         Change your mind? Reply to this email and we&rsquo;ll remove your address.
@@ -1072,7 +1072,7 @@ const betaInvite: EmailTemplate = {
   key: "beta-invite",
   name: "Beta invite",
   description:
-    "Invites someone to the first Leeds cohort, with a one-time link to accept their place. Copy is deliberately waitlist-agnostic, so admins can also invite an email that never joined the waitlist.",
+    "Invites someone to the first London cohort, with a one-time link to accept their place. Copy is deliberately waitlist-agnostic, so admins can also invite an email that never joined the waitlist.",
   when:
     "Triggered from /admin/beta-cohort when an admin sends (or resends) a beta invite.",
   criticality: "best-effort",
@@ -1088,11 +1088,11 @@ const betaInvite: EmailTemplate = {
     // Fall back to the real accept path shape, never an empty href. An
     // empty href would render a button that links to the email itself.
     const inviteUrl = String(vars.inviteUrl ?? "https://accqui.com/record/accept");
-    const subject = "Your invitation to the Accqui Leeds beta";
+    const subject = "Your invitation to the Accqui London beta";
     const text = [
       "Hi,",
       "",
-      "We're opening Accqui to a small first group in Leeds, and we'd like you to be part of it.",
+      "We're opening Accqui to a small first group in London, and we'd like you to be part of it.",
       "",
       "The first tool is a move-in record for your tenancy: rooms, notes, and photos, timestamped the moment they reach us. It's yours to export or delete at any time.",
       "",
@@ -1106,15 +1106,15 @@ const betaInvite: EmailTemplate = {
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
     <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
-      ${emailHeader("Accqui · Leeds beta", PLAY_BLUE)}
+      ${emailHeader("Accqui · London beta", PLAY_BLUE)}
       <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
-        Leeds is opening, and you&rsquo;re invited.
+        London is opening, and you&rsquo;re invited.
       </h1>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
         Hi,
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        We&rsquo;re opening Accqui to a small first group in Leeds, and we&rsquo;d like you to be part of it.
+        We&rsquo;re opening Accqui to a small first group in London, and we&rsquo;d like you to be part of it.
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
         The first tool is a move-in record for your tenancy: rooms, notes, and photos, timestamped the moment they reach us. It&rsquo;s yours to export or delete at any time.
@@ -1247,7 +1247,7 @@ const feedbackRequest: EmailTemplate = {
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
     <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
-      ${emailHeader("Accqui · Leeds beta", PLAY_BLUE)}
+      ${emailHeader("Accqui · London beta", PLAY_BLUE)}
       <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
         Three quick questions.
       </h1>

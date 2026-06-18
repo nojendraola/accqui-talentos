@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   ...buildMetadata({
     title: "Accqui: Renting in Britain is broken. We're listening first.",
     description:
-      "Tenant protection, built the slow way, by listening to renters first. Share your renting story, use the free letters, join the Leeds waitlist. Nothing to sell you yet.",
+      "Tenant protection, built the slow way, by listening to renters first. Share your renting story, use the free letters, join the London waitlist. Nothing to sell you yet.",
     path: "/",
   }),
   title: {

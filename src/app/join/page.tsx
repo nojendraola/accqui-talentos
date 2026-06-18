@@ -22,7 +22,7 @@ export default function JoinLandingPage() {
 
         {/* HERO */}
         <div className="play-join__hero">
-          <div className="play-join__kicker">Coming · Leeds · 2026</div>
+          <div className="play-join__kicker">Coming · London · 2026</div>
           <h1 className="play-join__h1">
             Help us build the tools{" "}
             <span className="play-join__h1-accent">renting deserves.</span>
@@ -89,7 +89,7 @@ export default function JoinLandingPage() {
               <div className="play-join__path-num">3</div>
               <h3 className="play-join__path-title">Test it as a renter</h3>
               <p className="play-join__path-body">
-                The beta runs through the waitlist, Leeds first.
+                The beta runs through the waitlist, London first.
               </p>
               <span className="play-join__path-cta">Join the waitlist</span>
             </Link>
@@ -112,7 +112,7 @@ export default function JoinLandingPage() {
               Renting should feel like staying somewhere considered, not fighting for what&apos;s already yours.
             </h2>
             <p className="play-join__roles-lede">
-              Accqui is building tenant-protection tools for UK renters, launching in Leeds in 2026. Joining means helping build them.
+              Accqui is building tenant-protection tools for UK renters, launching in London in 2026. Joining means helping build them.
             </p>
           </div>
           <div className="play-join__role-grid">

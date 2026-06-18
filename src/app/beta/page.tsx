@@ -22,7 +22,7 @@ import { PublicNav } from "@/components/marketing/PublicNav";
 export const metadata: Metadata = buildMetadata({
   title: "Beta testers",
   description:
-    "Beta access runs through the waitlist, Leeds first. Already on the programme? Report bugs, send feedback, and earn your way from Bronze to Founding Tester.",
+    "Beta access runs through the waitlist, London first. Already on the programme? Report bugs, send feedback, and earn your way from Bronze to Founding Tester.",
   path: "/beta",
 });
 
@@ -147,7 +147,7 @@ export default async function BetaPage() {
           <p className="play-join__standfirst">
             Accqui is being built carefully, in the open, with the people it&apos;s for.
             When there&apos;s something to test, it goes to renters on the waitlist
-            first. Leeds before anywhere else.
+            first. London before anywhere else.
           </p>
           <p className="play-join__standfirst">
             Already on the programme? Your tester status, the levels and the
@@ -254,7 +254,7 @@ export default async function BetaPage() {
                 Put your name down.
               </h2>
               <p className="play-join__path-body play-join__path-body--lead">
-                Beta access runs through the waitlist, Leeds first. The waitlist
+                Beta access runs through the waitlist, London first. The waitlist
                 lives on the home page.
               </p>
               <Link href="/#join" className="play-btn play-btn-primary">

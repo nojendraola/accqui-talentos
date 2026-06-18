@@ -107,7 +107,7 @@ export function RecordBuilder({
 
   // ── Create form ───────────────────────────────────────────────────────────
   const [addressLine, setAddressLine] = useState("");
-  const [city, setCity] = useState("Leeds");
+  const [city, setCity] = useState("London");
   const [postcode, setPostcode] = useState("");
   const [moveInDate, setMoveInDate] = useState("");
   const [creating, setCreating] = useState(false);
@@ -237,7 +237,7 @@ export function RecordBuilder({
         setDeleteStep("idle");
         setExportState("idle");
         setAddressLine("");
-        setCity("Leeds");
+        setCity("London");
         setPostcode("");
         setMoveInDate("");
         setDeletedNote(

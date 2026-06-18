@@ -1,6 +1,6 @@
-// /admin/beta-cohort — the Leeds beta cohort. Server Component.
+// /admin/beta-cohort — the London beta cohort. Server Component.
 //
-// Invite waitlist members (or any email) to the first Leeds cohort, watch
+// Invite waitlist members (or any email) to the first London cohort, watch
 // invite state, and read the adoption numbers. The /admin layout gates the
 // tree; we re-check authorizeAdmin() here (deletion-requests pattern) because
 // every read on this page goes through the service role.
@@ -16,7 +16,7 @@ import { BetaCohortPanel } from "@/components/admin/BetaCohortPanel";
 import {
   getCohortCounts,
   listBetaInvites,
-  listLeedsWaitlistCandidates,
+  listLondonWaitlistCandidates,
 } from "./actions";
 
 export const metadata: Metadata = {
@@ -36,7 +36,7 @@ export default async function BetaCohortPage() {
   const [counts, invites, waitlistCandidates] = await Promise.all([
     getCohortCounts(),
     listBetaInvites(),
-    listLeedsWaitlistCandidates(),
+    listLondonWaitlistCandidates(),
   ]);
 
   const stats: { label: string; value: number | null }[] = [
@@ -52,13 +52,13 @@ export default async function BetaCohortPage() {
     <div className="space-y-8">
       <header>
         <p className="text-xs font-medium uppercase tracking-[0.18em] text-[var(--brand-gold)]">
-          Leeds beta
+          London beta
         </p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--brand-navy)]">
           Beta cohort
         </h1>
         <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
-          Invite the first Leeds group to the move-in record, and watch how
+          Invite the first London group to the move-in record, and watch how
           it&apos;s going. Record contents and photos are owner-only. This
           page counts them, it can never read them.
         </p>

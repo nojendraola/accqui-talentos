@@ -346,7 +346,7 @@ export function MoveInStudio() {
                 {/* No dates outside the hero tag — the waitlist hears first. */}
                 <div className="play-movein__done-body">
                   This is a preview. The real thing, timestamped records you
-                  own, launches in Leeds, and the waitlist hears first.
+                  own, launches in London, and the waitlist hears first.
                 </div>
               </motion.div>
             )}

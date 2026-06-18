@@ -54,7 +54,7 @@ export default function PrivacyPage() {
             <li>If you join the waitlist: your email, plus your browser type and the page that referred you (so we know which cities and channels to prioritise), and, if you tell us, your city.</li>
             <li>If you share a renting story: the story itself and your answers to the optional follow-up questions, plus the page that referred you; your town or city and an email address only if you choose to give them. Stories are anonymous by default: no account, no name.</li>
             <li>If you take part in the community or beta programme: your posts, comments, bug reports, and feedback.</li>
-            <li>If you create a Move-In Record (Leeds beta): the property address and move-in date you enter, your room notes, and the photos you upload: photographs of the inside of your home, which we treat accordingly (see below).</li>
+            <li>If you create a Move-In Record (London beta): the property address and move-in date you enter, your room notes, and the photos you upload: photographs of the inside of your home, which we treat accordingly (see below).</li>
           </ul>
           <p>
             Where our application forms save your progress as you go, authorised

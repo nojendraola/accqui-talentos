@@ -1,7 +1,7 @@
 "use client";
 
 // /admin/beta-cohort client surface (TeamPanel pattern). Two sections:
-//   1. Invite form — free email entry, plus an optional picker over Leeds
+//   1. Invite form — free email entry, plus an optional picker over London
 //      waitlist members who don't have a live invite yet.
 //   2. Invites list — pending / accepted / revoked / expired pills, invited +
 //      accepted dates, and resend / revoke with the house confirm pattern.
@@ -182,7 +182,7 @@ export function BetaCohortPanel({ invites, waitlistCandidates }: Props) {
           {waitlistCandidates.length > 0 && (
             <div style={{ display: "grid", gap: 4 }}>
               <label htmlFor="beta-waitlist-pick" style={labelStyle}>
-                From the Leeds waitlist ({waitlistCandidates.length} not yet
+                From the London waitlist ({waitlistCandidates.length} not yet
                 invited)
               </label>
               <select
@@ -209,8 +209,8 @@ export function BetaCohortPanel({ invites, waitlistCandidates }: Props) {
                 color: "var(--brand-gray-admin)",
               }}
             >
-              No Leeds waitlist members are waiting for an invite. Everyone
-              with a Leeds signup already has a live one.
+              No London waitlist members are waiting for an invite. Everyone
+              with a London signup already has a live one.
             </p>
           )}
           <div style={{ display: "grid", gap: 4 }}>

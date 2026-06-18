@@ -24,7 +24,7 @@ export const NAV = {
 };
 
 export const HERO = {
-  tag: "Coming · Leeds · 2026",
+  tag: "Coming · London · 2026",
   // Headline rendered in parts so each design can style the emphasis its own way.
   // Full sentence: "Renting in Britain is broken. We're listening first."
   // Founder decision (Sprint 5 deploy review): "We're fixing it" was the
@@ -37,7 +37,7 @@ export const HERO = {
     accent: "listening first.",
   },
   standfirst:
-    "For the eleven million people who rent in Britain. We're building tenant protection the slow way, Leeds first. Nothing to sell you yet. A lot to ask you.",
+    "For the eleven million people who rent in Britain. We're building tenant protection the slow way, London first. Nothing to sell you yet. A lot to ask you.",
   // The play hero renders the waitlist capture inline (WaitlistForm compact)
   // as the primary action; ctaPrimary stays as the data contract for any
   // layout that renders a button instead.
@@ -72,7 +72,7 @@ export const MANIFESTO = {
   // "considered", "fighting", "listening." are emphasised (italic).
   text: "Renting should feel like staying somewhere considered, not fighting for what's already yours. We're building the experience renters deserve. Not someday. Starting now, by listening.",
   emphases: ["considered", "fighting", "listening."],
-  sign: "Accqui · est. 2026 · Leeds",
+  sign: "Accqui · est. 2026 · London",
   // Story invitation — the testimony wall's note is plain text, so the
   // /story door renders here, as a quiet linked line under the manifesto.
   storyLine: { lead: "Got a renting story of your own?", label: "Share it →", href: "/story" },
@@ -84,7 +84,7 @@ export const VOICES = {
   // Provenance shown under the wall — these are public-forum posts, not
   // Accqui customers, and we say so. (Avatar discs removed in Sprint 5:
   // they invented personhood the note then had to disclaim.)
-  note: "Real posts from public UK forums, lightly edited for length. As Leeds opens, these become our own community's voices, with their permission, in their words.",
+  note: "Real posts from public UK forums, lightly edited for length. As London opens, these become our own community's voices, with their permission, in their words.",
   // The wall's closing question — the research instrument, as an invitation.
   question: {
     lead: "What did you only find out after you'd moved in?",
@@ -185,7 +185,7 @@ export const FOUNDER = {
   photoSrc: "",
   /** Renting history now lives in the body, founder-supplied. */
   historyLines: [] as string[],
-  role: "Founder · Leeds",
+  role: "Founder · London",
 };
 
 // The closing arc's invitation to help build (Sprint 8C.5). Lives between the
@@ -230,14 +230,14 @@ export const CTA = {
       cta: "Help build Accqui →",
     },
   },
-  // The non-Leeds dead end, turned into participation (sits under door 1).
+  // The non-London dead end, turned into participation (sits under door 1).
   cityLine:
-    "Leeds first isn't Leeds only. Telling us your city is how city two gets chosen.",
+    "London first isn't London only. Telling us your city is how city two gets chosen.",
 };
 
 export const FOOTER = {
   brand: "Accqui",
-  blurb: "A calmer, clearer way to rent. Built for tenants, made in Leeds, designed with care.",
+  blurb: "A calmer, clearer way to rent. Built for tenants, made in London, designed with care.",
   columns: [
     {
       heading: "The plan",
@@ -273,6 +273,6 @@ export const FOOTER = {
       ],
     },
   ],
-  bottomLeft: "© 2026 Accqui · Leeds · A drafting tool, not legal advice",
+  bottomLeft: "© 2026 Accqui · London · A drafting tool, not legal advice",
   bottomRight: "hello@accqui.com",
 };

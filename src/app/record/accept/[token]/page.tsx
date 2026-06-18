@@ -199,7 +199,7 @@ export default async function AcceptBetaInvitePage({
     const authQuery = `?next=${encodeURIComponent(next)}&email=${encodeURIComponent(invite.email)}`;
     return (
       <AuthShell
-        title={<>You&apos;re one of the first in Leeds.</>}
+        title={<>You&apos;re one of the first in London.</>}
         subtitle={
           <>
             Sign up or sign in with <strong>{invite.email}</strong> to unlock
@@ -240,7 +240,7 @@ export default async function AcceptBetaInvitePage({
   // Valid, signed in — one click and the record is theirs.
   return (
     <AuthShell
-      title={<>You&apos;re one of the first in Leeds.</>}
+      title={<>You&apos;re one of the first in London.</>}
       subtitle={
         <>
           You&apos;re signed in as <strong>{user.email}</strong>. One tap

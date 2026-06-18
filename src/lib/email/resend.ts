@@ -411,7 +411,7 @@ export async function sendApplicationStatusUpdate(
   return rendered ? "sent" : "skipped";
 }
 
-/** Invite someone to the Leeds beta cohort with their one-time accept URL.
+/** Invite someone to the London beta cohort with their one-time accept URL.
  *  Best-effort gating; the calling action treats a thrown send failure as
  *  reason to revoke the half-created invite. */
 export async function sendBetaInvite(

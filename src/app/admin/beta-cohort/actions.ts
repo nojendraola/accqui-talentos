@@ -1,6 +1,6 @@
 "use server";
 
-// Server actions for the Leeds beta cohort (/admin/beta-cohort).
+// Server actions for the London beta cohort (/admin/beta-cohort).
 //
 // Write actions, all gated by requireAdmin, each writing an audit_logs row:
 //   createBetaInvite(email, waitlistId?) — mint token, store hash, email the
@@ -10,7 +10,7 @@
 //
 // Read helpers for the page (also admin-gated):
 //   listBetaInvites()           — every invite, newest first
-//   listLeedsWaitlistCandidates() — Leeds waitlist rows with no live invite
+//   listLondonWaitlistCandidates() — London waitlist rows with no live invite
 //   getCohortCounts()           — header tile numbers, COUNT-only queries
 //
 // Token security mirrors src/app/admin/team/actions.ts: the plaintext token
@@ -256,17 +256,17 @@ export interface WaitlistCandidate {
   created_at: string;
 }
 
-/** Leeds waitlist members with no live (pending or accepted) invite —
+/** London waitlist members with no live (pending or accepted) invite —
  *  revoked invites don't block a re-invite. Oldest signup first, so the
  *  people who have waited longest surface at the top of the picker. */
-export async function listLeedsWaitlistCandidates(): Promise<WaitlistCandidate[]> {
+export async function listLondonWaitlistCandidates(): Promise<WaitlistCandidate[]> {
   await requireAdmin();
   const admin = supabaseAdmin();
   const [{ data: waitlistRows }, { data: liveInvites }] = await Promise.all([
     admin
       .from("waitlist")
       .select("id, email, created_at")
-      .ilike("city", "%leeds%")
+      .ilike("city", "%london%")
       .order("created_at", { ascending: true }),
     admin.from("beta_invites").select("email").is("revoked_at", null),
   ]);
