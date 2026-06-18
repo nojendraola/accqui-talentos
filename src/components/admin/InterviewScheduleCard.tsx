@@ -17,6 +17,7 @@ import {
   offerInterviewSlots,
   recordInterviewDetails,
   recordInterviewOutcome,
+  cancelInterview,
   type OfferedSlot,
 } from "@/app/admin/interviews/actions";
 import {
@@ -138,16 +139,13 @@ export function InterviewScheduleCard({
         meeting_url: meeting || null,
       }),
     );
-  const reschedule = () =>
-    run("Cleared. Offer new times.", () =>
-      recordInterviewDetails(interview!.id, {
-        scheduled_at: null,
-        meeting_url: meeting || null,
-      }),
-    );
   const cancel = () =>
-    run("Interview cancelled.", () =>
-      recordInterviewOutcome(interview!.id, "cancelled"),
+    run("Interview cancelled. The candidate has been told.", () =>
+      cancelInterview(interview!.id),
+    );
+  const reopen = () =>
+    run("Re-opened. Offer new times.", () =>
+      recordInterviewOutcome(interview!.id, "pending"),
     );
   const saveOutcome = () =>
     run("Outcome saved.", () =>
@@ -169,6 +167,26 @@ export function InterviewScheduleCard({
     );
   }
 
+  // ── State: cancelled ──────────────────────────────────────────────────────
+  if (interview.outcome === "cancelled") {
+    return (
+      <div className="space-y-3">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FBEDED] px-2.5 py-0.5 text-xs font-medium text-[#8A2C2C] ring-1 ring-inset ring-[#EFC9C9]">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#8A2C2C]" />
+          Cancelled
+        </span>
+        <p className="text-sm text-[var(--brand-gray-admin)]">
+          This interview was cancelled and the candidate was notified. Re-open it
+          to offer new times.
+        </p>
+        <button type="button" onClick={reopen} disabled={pending} className={primaryBtn}>
+          {pending ? "Re-opening…" : "Offer new times"}
+        </button>
+        <Msg msg={msg} />
+      </div>
+    );
+  }
+
   // ── State: booked ─────────────────────────────────────────────────────────
   if (booked) {
     return (
@@ -179,8 +197,29 @@ export function InterviewScheduleCard({
             Booked
           </span>
           <span className="text-sm font-medium text-[var(--brand-ink-admin)]">
-            {fmtSlot(interview.scheduledAt as string)}
+            {fmtSlot(interview.scheduledAt as string)}{" "}
+            <span className="text-xs font-normal text-[var(--brand-gray-admin)]">(UK time)</span>
           </span>
+        </div>
+
+        {/* Reschedule — edit the time directly; saving emails the candidate. */}
+        <div>
+          <label htmlFor="sc-when" className={labelCls}>
+            Scheduled time
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              id="sc-when"
+              type="datetime-local"
+              value={when}
+              disabled={pending}
+              onChange={(e) => setWhen(e.target.value)}
+              className={`${inputCls} max-w-[220px]`}
+            />
+            <button type="button" onClick={saveFixed} disabled={pending} className={ghostBtn}>
+              Save new time
+            </button>
+          </div>
         </div>
 
         <div>
@@ -204,10 +243,7 @@ export function InterviewScheduleCard({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={reschedule} disabled={pending} className={ghostBtn}>
-            Reschedule
-          </button>
+        <div>
           <button type="button" onClick={cancel} disabled={pending} className={ghostBtn}>
             Cancel interview
           </button>
@@ -223,7 +259,9 @@ export function InterviewScheduleCard({
               className={`${inputCls} max-w-[180px]`}
               aria-label="Interview outcome"
             >
-              {INTERVIEW_OUTCOMES.map((o) => (
+              {INTERVIEW_OUTCOMES.filter(
+                (o) => o !== "cancelled" && o !== "rescheduled",
+              ).map((o) => (
                 <option key={o} value={o}>
                   {INTERVIEW_OUTCOME_LABELS[o]}
                 </option>

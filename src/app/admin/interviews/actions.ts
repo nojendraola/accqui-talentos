@@ -13,6 +13,10 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/types";
 import { requireAdmin, type AdminContext } from "@/lib/admin/guards";
 import { sendInterviewInvite } from "@/lib/email/resend";
+import {
+  notifyInterviewConfirmed,
+  notifyInterviewCancelled,
+} from "@/lib/email/interviewNotify";
 import { getAppBaseUrl, getCandidateBookingPath } from "@/lib/cal/client";
 import {
   APPLICATION_STATUSES,
@@ -352,6 +356,22 @@ export async function recordInterviewDetails(
       );
     }
 
+    // Email the candidate when a real time is set or changed (a new time, or a
+    // meeting link added to an already-booked one). `updated` distinguishes a
+    // reschedule (a time already existed) from the first confirmation.
+    const timeOrLinkChanged =
+      !!scheduledIso &&
+      (scheduledIso !== current.scheduled_at || meetingUrl !== current.meeting_url);
+    if (timeOrLinkChanged) {
+      try {
+        await notifyInterviewConfirmed(interviewId, {
+          updated: Boolean(current.scheduled_at),
+        });
+      } catch (mailErr) {
+        console.error("recordInterviewDetails: email failed (non-fatal):", mailErr);
+      }
+    }
+
     revalidatePath("/admin/interviews");
     revalidatePath(`/admin/applications/${current.applicant_id}`);
 
@@ -438,6 +458,63 @@ export async function recordInterviewOutcome(
     return {
       ok: false,
       error: err instanceof Error ? err.message : "Could not save outcome.",
+    };
+  }
+}
+
+/**
+ * Cancel an interview: mark the outcome 'cancelled', CLEAR the booked time (so
+ * every surface stops showing it as booked), and email the candidate. The
+ * applicant's pipeline status is left as-is — re-inviting/offering new times is
+ * the way back. Best-effort email.
+ */
+export async function cancelInterview(
+  interviewId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const admin = await requireAdmin();
+  const db = supabaseAdmin();
+
+  try {
+    const { data: current, error: readErr } = await db
+      .from("interviews")
+      .select("applicant_id, scheduled_at, outcome")
+      .eq("id", interviewId)
+      .maybeSingle();
+    if (readErr) throw new Error(readErr.message);
+    if (!current) return { ok: false, error: "Interview not found." };
+
+    const { error: updateErr } = await db
+      .from("interviews")
+      .update({ outcome: "cancelled", scheduled_at: null })
+      .eq("id", interviewId);
+    if (updateErr) throw new Error(updateErr.message);
+
+    await db.from("audit_logs").insert({
+      action: "interview.cancel",
+      entity_type: "interview",
+      entity_id: interviewId,
+      actor_id: admin.userId,
+      actor_email: admin.email,
+      before: { outcome: current.outcome, scheduled_at: current.scheduled_at },
+      after: { outcome: "cancelled", scheduled_at: null },
+    });
+
+    // Tell the candidate it's off. Best-effort; never fail the cancel on email.
+    try {
+      await notifyInterviewCancelled(interviewId);
+    } catch (mailErr) {
+      console.error("cancelInterview: cancellation email failed (non-fatal):", mailErr);
+    }
+
+    revalidatePath("/admin/interviews");
+    revalidatePath(`/admin/applications/${current.applicant_id}`);
+
+    return { ok: true };
+  } catch (err) {
+    console.error("cancelInterview error:", err);
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Could not cancel the interview.",
     };
   }
 }

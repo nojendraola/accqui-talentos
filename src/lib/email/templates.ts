@@ -59,6 +59,7 @@ export type EmailTemplateKey =
   | "application-received"
   | "interview-invite"
   | "interview-confirmed"
+  | "interview-cancelled"
   | "magic-link"
   | "password-reset"
   | "candidate-feedback"
@@ -256,6 +257,7 @@ const interviewConfirmed: EmailTemplate = {
     { name: "googleUrl", description: "Add-to-Google-Calendar URL.", sample: "https://calendar.google.com/calendar/render?action=TEMPLATE" },
     { name: "icsUrl", description: "Download .ics URL (Apple/Outlook).", sample: "https://accqui.com/book/abc/calendar" },
     { name: "detailsUrl", description: "The candidate's /book page for live details.", sample: "https://accqui.com/book/abc" },
+    { name: "updated", description: "'yes' when this is a time change (vs the first confirmation).", sample: "" },
   ],
   render: (vars) => {
     const fullName = String(vars.fullName ?? "");
@@ -265,13 +267,17 @@ const interviewConfirmed: EmailTemplate = {
     const googleUrl = String(vars.googleUrl ?? "");
     const icsUrl = String(vars.icsUrl ?? "");
     const detailsUrl = String(vars.detailsUrl ?? "");
+    const updated = String(vars.updated ?? "") === "yes";
     const firstName = fullName.trim().split(/\s+/)[0] || "there";
-    const subject = "Your interview is confirmed";
+    const subject = updated ? "Your interview time has changed" : "Your interview is confirmed";
+    const lead = updated
+      ? "Your interview time has changed. Here are the new details:"
+      : "You're booked in. Here are the details:";
 
     const text = [
       `Hi ${firstName},`,
       "",
-      "You're booked in. Here are the details:",
+      lead,
       "",
       `When: ${whenLabel} (UK time)`,
       durationLabel ? `How long: ${durationLabel}` : "",
@@ -303,11 +309,11 @@ const interviewConfirmed: EmailTemplate = {
     <div style="max-width:560px;margin:0 auto;padding:40px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${INK};">
       ${emailHeader("Accqui · interviews", RUST)}
       <h1 style="margin:0 0 24px;font-size:30px;line-height:1.1;font-weight:700;color:${INK};">
-        You&rsquo;re booked in.
+        ${updated ? "Your interview time has changed." : "You&rsquo;re booked in."}
       </h1>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">Hi ${escapeHtml(firstName)},</p>
       <p style="margin:0 0 8px;font-size:16px;line-height:1.6;">
-        Your interview is confirmed for:
+        ${updated ? "Your interview is now booked for:" : "Your interview is confirmed for:"}
       </p>
       <p style="margin:0 0 6px;font-size:20px;line-height:1.3;font-weight:700;color:${INK};">
         ${escapeHtml(whenLabel)} <span style="font-size:14px;font-weight:400;color:#6B675F;">(UK time)</span>
@@ -328,6 +334,51 @@ const interviewConfirmed: EmailTemplate = {
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;">
         If you need to change anything, just reply to this email.
+      </p>
+      <p style="margin:0;font-size:16px;line-height:1.6;color:${RUST};font-weight:600;">
+        The Accqui team
+      </p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
+const interviewCancelled: EmailTemplate = {
+  key: "interview-cancelled",
+  name: "Interview cancelled",
+  description: "Sent to a candidate when an admin cancels their scheduled interview.",
+  when: "Triggered when an admin cancels an interview.",
+  criticality: "best-effort",
+  variables: [
+    { name: "fullName", description: "Candidate's full name (first word used).", sample: "Nisarg Shah" },
+  ],
+  render: (vars) => {
+    const fullName = String(vars.fullName ?? "");
+    const firstName = fullName.trim().split(/\s+/)[0] || "there";
+    const subject = "Your interview has been cancelled";
+    const text = [
+      `Hi ${firstName},`,
+      "",
+      "We've had to cancel your scheduled Accqui interview, so any time you'd booked no longer stands. Sorry for the disruption.",
+      "",
+      "We'll be in touch to arrange a new time. If you'd like to reach us in the meantime, just reply to this email.",
+      "",
+      "The Accqui team",
+    ].join("\n");
+    const html = `
+  <div style="margin:0;padding:0;background:${PAPER};">
+    <div style="max-width:560px;margin:0 auto;padding:40px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${INK};">
+      ${emailHeader("Accqui · interviews", RUST)}
+      <h1 style="margin:0 0 24px;font-size:30px;line-height:1.1;font-weight:700;color:${INK};">
+        Your interview has been cancelled.
+      </h1>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">Hi ${escapeHtml(firstName)},</p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">
+        We&rsquo;ve had to cancel your scheduled Accqui interview, so any time you&rsquo;d booked no longer stands. Sorry for the disruption.
+      </p>
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;">
+        We&rsquo;ll be in touch to arrange a new time. If you&rsquo;d like to reach us in the meantime, just reply to this email.
       </p>
       <p style="margin:0;font-size:16px;line-height:1.6;color:${RUST};font-weight:600;">
         The Accqui team
@@ -1545,6 +1596,7 @@ export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
   "application-received": applicationReceived,
   "interview-invite": interviewInvite,
   "interview-confirmed": interviewConfirmed,
+  "interview-cancelled": interviewCancelled,
   "magic-link": magicLink,
   "password-reset": passwordReset,
   "candidate-feedback": candidateFeedback,

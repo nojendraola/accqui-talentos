@@ -273,17 +273,34 @@ export interface InterviewConfirmationVars {
   googleUrl: string;
   icsUrl: string;
   detailsUrl: string;
+  /** true when this is a time change, not the first confirmation. */
+  updated?: boolean;
 }
 
-/** Confirm a booked interview to the candidate (time + link + add-to-calendar).
- *  Best-effort — sent right after they pick a slot. */
+/** Confirm (or update) a booked interview to the candidate — time, link,
+ *  add-to-calendar. Best-effort. */
 export async function sendInterviewConfirmation(
   to: string,
   fullName: string,
   vars: InterviewConfirmationVars,
   opts?: SendContext,
 ): Promise<void> {
-  await send("interview-confirmed", to, { fullName, ...vars }, opts);
+  const { updated, ...rest } = vars;
+  await send(
+    "interview-confirmed",
+    to,
+    { fullName, ...rest, updated: updated ? "yes" : "" },
+    opts,
+  );
+}
+
+/** Tell a candidate their scheduled interview was cancelled. Best-effort. */
+export async function sendInterviewCancellation(
+  to: string,
+  fullName: string,
+  opts?: SendContext,
+): Promise<void> {
+  await send("interview-cancelled", to, { fullName }, opts);
 }
 
 /** Send a sign-in magic link. Critical: throws if not configured. */
