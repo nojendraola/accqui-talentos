@@ -40,6 +40,7 @@ const slotFmt = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   hour: "2-digit",
   minute: "2-digit",
+  timeZone: "Europe/London",
 });
 function fmtSlot(iso: string): string {
   const d = new Date(iso);

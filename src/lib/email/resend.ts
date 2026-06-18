@@ -264,6 +264,28 @@ export async function sendInterviewInvite(
   await send("interview-invite", to, { fullName, bookingUrl }, opts);
 }
 
+export interface InterviewConfirmationVars {
+  /** Human time in UK time, e.g. "Monday 23 June 2026, 2:00 pm". */
+  whenLabel: string;
+  durationLabel: string;
+  /** Join link, or "" if not set yet. */
+  meetingUrl: string;
+  googleUrl: string;
+  icsUrl: string;
+  detailsUrl: string;
+}
+
+/** Confirm a booked interview to the candidate (time + link + add-to-calendar).
+ *  Best-effort — sent right after they pick a slot. */
+export async function sendInterviewConfirmation(
+  to: string,
+  fullName: string,
+  vars: InterviewConfirmationVars,
+  opts?: SendContext,
+): Promise<void> {
+  await send("interview-confirmed", to, { fullName, ...vars }, opts);
+}
+
 /** Send a sign-in magic link. Critical: throws if not configured. */
 export async function sendMagicLink(
   to: string,

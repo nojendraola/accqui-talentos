@@ -19,6 +19,7 @@ const slotFmt = new Intl.DateTimeFormat("en-GB", {
   month: "long",
   hour: "2-digit",
   minute: "2-digit",
+  timeZone: "Europe/London",
 });
 
 export function SlotPicker({

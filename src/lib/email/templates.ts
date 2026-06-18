@@ -58,6 +58,7 @@ export function escapeHtml(s: string): string {
 export type EmailTemplateKey =
   | "application-received"
   | "interview-invite"
+  | "interview-confirmed"
   | "magic-link"
   | "password-reset"
   | "candidate-feedback"
@@ -230,6 +231,103 @@ const interviewInvite: EmailTemplate = {
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;">
         If none of the times work, just reply to this email and we'll find something that does.
+      </p>
+      <p style="margin:0;font-size:16px;line-height:1.6;color:${RUST};font-weight:600;">
+        The Accqui team
+      </p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
+const interviewConfirmed: EmailTemplate = {
+  key: "interview-confirmed",
+  name: "Interview confirmed",
+  description:
+    "Sent to a candidate after they pick an offered time on /book. Confirms the time, the joining link (if set), and add-to-calendar links.",
+  when: "Triggered when a candidate selects an interview slot.",
+  criticality: "best-effort",
+  variables: [
+    { name: "fullName", description: "Candidate's full name (first word used).", sample: "Nisarg Shah" },
+    { name: "whenLabel", description: "Human time in UK time, e.g. 'Monday 23 June 2026, 2:00 pm'.", sample: "Monday 23 June 2026, 2:00 pm" },
+    { name: "durationLabel", description: "e.g. '30 minutes'.", sample: "30 minutes" },
+    { name: "meetingUrl", description: "Join link, or empty if not set yet.", sample: "" },
+    { name: "googleUrl", description: "Add-to-Google-Calendar URL.", sample: "https://calendar.google.com/calendar/render?action=TEMPLATE" },
+    { name: "icsUrl", description: "Download .ics URL (Apple/Outlook).", sample: "https://accqui.com/book/abc/calendar" },
+    { name: "detailsUrl", description: "The candidate's /book page for live details.", sample: "https://accqui.com/book/abc" },
+  ],
+  render: (vars) => {
+    const fullName = String(vars.fullName ?? "");
+    const whenLabel = String(vars.whenLabel ?? "");
+    const durationLabel = String(vars.durationLabel ?? "");
+    const meetingUrl = String(vars.meetingUrl ?? "");
+    const googleUrl = String(vars.googleUrl ?? "");
+    const icsUrl = String(vars.icsUrl ?? "");
+    const detailsUrl = String(vars.detailsUrl ?? "");
+    const firstName = fullName.trim().split(/\s+/)[0] || "there";
+    const subject = "Your interview is confirmed";
+
+    const text = [
+      `Hi ${firstName},`,
+      "",
+      "You're booked in. Here are the details:",
+      "",
+      `When: ${whenLabel} (UK time)`,
+      durationLabel ? `How long: ${durationLabel}` : "",
+      meetingUrl
+        ? `Join: ${meetingUrl}`
+        : "We'll send the joining link nearer the time.",
+      "",
+      "Add it to your calendar:",
+      `Google Calendar: ${googleUrl}`,
+      `Apple / Outlook (.ics): ${icsUrl}`,
+      "",
+      `See your interview details any time: ${detailsUrl}`,
+      "",
+      "If you need to change anything, just reply to this email.",
+      "",
+      "Looking forward to it.",
+      "",
+      "The Accqui team",
+    ]
+      .filter((l) => l !== "")
+      .join("\n");
+
+    const joinBlock = meetingUrl
+      ? `<p style="margin:0 0 18px;font-size:16px;line-height:1.6;">Join here: <a href="${meetingUrl}" style="color:${RUST};font-weight:600;">${escapeHtml(meetingUrl)}</a></p>`
+      : `<p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:#6B675F;">We&rsquo;ll send the joining link nearer the time.</p>`;
+
+    const html = `
+  <div style="margin:0;padding:0;background:${PAPER};">
+    <div style="max-width:560px;margin:0 auto;padding:40px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${INK};">
+      ${emailHeader("Accqui · interviews", RUST)}
+      <h1 style="margin:0 0 24px;font-size:30px;line-height:1.1;font-weight:700;color:${INK};">
+        You&rsquo;re booked in.
+      </h1>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">Hi ${escapeHtml(firstName)},</p>
+      <p style="margin:0 0 8px;font-size:16px;line-height:1.6;">
+        Your interview is confirmed for:
+      </p>
+      <p style="margin:0 0 6px;font-size:20px;line-height:1.3;font-weight:700;color:${INK};">
+        ${escapeHtml(whenLabel)} <span style="font-size:14px;font-weight:400;color:#6B675F;">(UK time)</span>
+      </p>
+      ${durationLabel ? `<p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#6B675F;">${escapeHtml(durationLabel)}</p>` : ""}
+      ${joinBlock}
+      <p style="margin:0 0 12px;font-size:16px;line-height:1.6;">Add it to your calendar:</p>
+      <p style="margin:0 0 28px;">
+        <a href="${googleUrl}" style="display:inline-block;background:${INK};color:${PAPER};text-decoration:none;font-size:15px;font-weight:600;padding:12px 22px;margin:0 8px 8px 0;">
+          Google Calendar
+        </a>
+        <a href="${icsUrl}" style="display:inline-block;border:1px solid ${INK};color:${INK};text-decoration:none;font-size:15px;font-weight:600;padding:12px 22px;">
+          Apple / Outlook
+        </a>
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">
+        You can see your interview details any time <a href="${detailsUrl}" style="color:${RUST};font-weight:600;">here</a>.
+      </p>
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;">
+        If you need to change anything, just reply to this email.
       </p>
       <p style="margin:0;font-size:16px;line-height:1.6;color:${RUST};font-weight:600;">
         The Accqui team
@@ -1446,6 +1544,7 @@ const applicationStatusUpdate: EmailTemplate = {
 export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
   "application-received": applicationReceived,
   "interview-invite": interviewInvite,
+  "interview-confirmed": interviewConfirmed,
   "magic-link": magicLink,
   "password-reset": passwordReset,
   "candidate-feedback": candidateFeedback,

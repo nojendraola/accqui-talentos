@@ -40,6 +40,7 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "long",
   year: "numeric",
+  timeZone: "Europe/London",
 });
 const dateTimeFmt = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -47,6 +48,7 @@ const dateTimeFmt = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   hour: "2-digit",
   minute: "2-digit",
+  timeZone: "Europe/London",
 });
 
 function roleList(roleInterests: string[] | null): string[] {

@@ -17,6 +17,8 @@ import { PortalTopBar } from "@/components/portal/PortalTopBar";
 import { ResumeCard } from "@/components/portal/ResumeCard";
 import { SCREENS } from "@/components/join/flow/screens";
 import { buildMetadata } from "@/lib/seo";
+import { googleCalendarUrl } from "@/lib/calendar";
+import { getAppBaseUrl, getCandidateBookingPath } from "@/lib/cal/client";
 
 // The progress denominator: how many legacy steps the flow has (currently 6).
 // Derived from the screen registry so it stays in sync if the flow changes.
@@ -144,6 +146,7 @@ function formatDate(value: string | null): string | null {
     day: "numeric",
     month: "long",
     year: "numeric",
+    timeZone: "Europe/London",
   }).format(date);
 }
 
@@ -157,6 +160,8 @@ function formatDateTime(value: string | null): string | null {
     month: "long",
     hour: "2-digit",
     minute: "2-digit",
+    // Pin UK time so the portal matches /book, the admin, and the email.
+    timeZone: "Europe/London",
   }).format(date);
 }
 
@@ -275,7 +280,7 @@ export default async function PortalPage() {
   let interview:
     | Pick<
         Database["public"]["Tables"]["interviews"]["Row"],
-        "scheduled_at" | "meeting_url" | "duration_minutes"
+        "id" | "scheduled_at" | "meeting_url" | "duration_minutes"
       >
     | null = null;
 
@@ -284,7 +289,7 @@ export default async function PortalPage() {
   if (submittedApp) {
     const { data: interviews } = await supabase
       .from("interviews")
-      .select("scheduled_at, meeting_url, duration_minutes")
+      .select("id, scheduled_at, meeting_url, duration_minutes")
       .eq("applicant_id", submittedApp.id)
       .order("scheduled_at", { ascending: false, nullsFirst: false })
       .limit(1);
@@ -345,6 +350,20 @@ export default async function PortalPage() {
   const status = submittedApp ? STATUS_LABELS[submittedApp.status] : null;
   const submittedOn = formatDate(submittedApp?.submitted_at ?? null);
   const interviewWhen = formatDateTime(interview?.scheduled_at ?? null);
+  const interviewBookUrl = interview ? `/book/${interview.id}` : "";
+  const interviewIcsUrl = interview ? `/book/${interview.id}/calendar` : "";
+  const interviewGoogleUrl = interview?.scheduled_at
+    ? googleCalendarUrl({
+        title: "Accqui interview",
+        startIso: interview.scheduled_at,
+        durationMinutes: interview.duration_minutes ?? 30,
+        description:
+          "Your Accqui interview. An honest conversation, not an interrogation.",
+        location:
+          interview.meeting_url ??
+          `${getAppBaseUrl()}${getCandidateBookingPath(interview.id)}`,
+      })
+    : "";
 
   return (
     <div className="dsgn-play">
@@ -578,29 +597,63 @@ export default async function PortalPage() {
                   )}
                 </div>
 
-                {/* Interview card — shown only when arranged */}
-                {interview && (interviewWhen || interview.meeting_url) && (
+                {/* Interview card — shown once an interview exists (invited or
+                    booked). Booked → time + join + add-to-calendar; invited but
+                    not yet booked → a prompt to pick a time. */}
+                {interview && (
                   <div className="play-portal__card">
                     <div className="play-portal__card-label">Your interview</div>
-                    {interviewWhen && (
-                      <div className="play-portal__card-value">{interviewWhen}</div>
-                    )}
-                    {interview.duration_minutes && (
-                      <p className="play-portal__status-body" style={{ fontSize: "13px" }}>
-                        About {interview.duration_minutes} minutes. No need to prepare anything in particular.
-                      </p>
-                    )}
-                    {interview.meeting_url && (
-                      <div className="play-portal__actions">
-                        <a
-                          href={interview.meeting_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="play-portal__btn play-portal__btn--primary"
-                        >
-                          Join the call →
-                        </a>
-                      </div>
+                    {interviewWhen ? (
+                      <>
+                        <div className="play-portal__card-value">
+                          {interviewWhen}{" "}
+                          <span style={{ fontSize: "13px", fontWeight: 400, color: "var(--muted)" }}>
+                            (UK time)
+                          </span>
+                        </div>
+                        {interview.duration_minutes && (
+                          <p className="play-portal__status-body" style={{ fontSize: "13px" }}>
+                            About {interview.duration_minutes} minutes. No need to prepare anything in particular.
+                          </p>
+                        )}
+                        <div className="play-portal__actions">
+                          {interview.meeting_url && (
+                            <a
+                              href={interview.meeting_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="play-portal__btn play-portal__btn--primary"
+                            >
+                              Join the call →
+                            </a>
+                          )}
+                          <a
+                            href={interviewGoogleUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="play-portal__btn"
+                          >
+                            Add to Google Calendar
+                          </a>
+                          <a href={interviewIcsUrl} className="play-portal__btn">
+                            Apple / Outlook (.ics)
+                          </a>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <p className="play-portal__status-body" style={{ fontSize: "13px" }}>
+                          You&apos;ve been invited to interview. Pick a time that suits you.
+                        </p>
+                        <div className="play-portal__actions">
+                          <a
+                            href={interviewBookUrl}
+                            className="play-portal__btn play-portal__btn--primary"
+                          >
+                            Choose your time →
+                          </a>
+                        </div>
+                      </>
                     )}
                   </div>
                 )}

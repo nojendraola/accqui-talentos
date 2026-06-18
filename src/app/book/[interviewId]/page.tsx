@@ -9,7 +9,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { getBookingUrl } from "@/lib/cal/client";
+import { getBookingUrl, getAppBaseUrl, getCandidateBookingPath } from "@/lib/cal/client";
+import { googleCalendarUrl } from "@/lib/calendar";
 import { ROLE_LABELS } from "@/lib/constants/roles";
 import { InterviewConsentForm } from "@/components/book/InterviewConsentForm";
 import { SlotPicker, type BookSlot } from "@/components/book/SlotPicker";
@@ -31,6 +32,7 @@ const dateTimeFmt = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   hour: "2-digit",
   minute: "2-digit",
+  timeZone: "Europe/London",
 });
 
 // Cheap UUID v4-ish guard so a malformed id becomes a friendly not-found
@@ -55,6 +57,7 @@ export default async function BookInterviewPage({
     | {
         scheduled_at: string | null;
         meeting_url: string | null;
+        duration_minutes: number | null;
         applicant_id: string;
         offered_slots: unknown;
         interview_recording_consent: boolean;
@@ -69,7 +72,7 @@ export default async function BookInterviewPage({
     const { data: iv } = await db
       .from("interviews")
       .select(
-        "scheduled_at, meeting_url, applicant_id, offered_slots, interview_recording_consent, interview_transcript_consent, feedback_processing_consent",
+        "scheduled_at, meeting_url, duration_minutes, applicant_id, offered_slots, interview_recording_consent, interview_transcript_consent, feedback_processing_consent",
       )
       .eq("id", interviewId)
       .maybeSingle();
@@ -127,6 +130,20 @@ export default async function BookInterviewPage({
       )
     : [];
   const showSlotPicker = !alreadyBooked && offeredSlots.length > 0;
+  const icsUrl = `/book/${interviewId}/calendar`;
+  const googleUrl =
+    alreadyBooked && interview.scheduled_at
+      ? googleCalendarUrl({
+          title: "Accqui interview",
+          startIso: interview.scheduled_at,
+          durationMinutes: interview.duration_minutes ?? 30,
+          description:
+            "Your Accqui interview. An honest conversation, not an interrogation.",
+          location:
+            interview.meeting_url ??
+            `${getAppBaseUrl()}${getCandidateBookingPath(interviewId)}`,
+        })
+      : "";
 
   return (
     <div className="dsgn-play">
@@ -166,7 +183,10 @@ export default async function BookInterviewPage({
                 You&apos;re booked in
               </span>
               <p style={{ marginTop: "12px", fontSize: "18px", fontWeight: 600, color: "var(--ink)" }}>
-                {dateTimeFmt.format(new Date(interview.scheduled_at as string))}
+                {dateTimeFmt.format(new Date(interview.scheduled_at as string))}{" "}
+                <span style={{ fontSize: "13px", fontWeight: 400, color: "var(--muted)" }}>
+                  (UK time)
+                </span>
               </p>
               {interview.meeting_url ? (
                 <p style={{ marginTop: "16px" }}>
@@ -184,6 +204,20 @@ export default async function BookInterviewPage({
                   We&apos;ll send the joining link nearer the time.
                 </p>
               )}
+              {/* Add to calendar — Google link + a universal .ics download. */}
+              <div style={{ marginTop: "16px", display: "flex", flexWrap: "wrap", gap: "10px" }}>
+                <a
+                  href={googleUrl}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="play-btn play-btn-ghost play-btn--sm"
+                >
+                  Add to Google Calendar
+                </a>
+                <a href={icsUrl} className="play-btn play-btn-ghost play-btn--sm">
+                  Apple / Outlook (.ics)
+                </a>
+              </div>
             </div>
           )}
 

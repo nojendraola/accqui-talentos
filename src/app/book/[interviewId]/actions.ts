@@ -13,6 +13,21 @@ import {
   APPLICATION_STATUSES,
   type ApplicationStatus,
 } from "@/lib/admin/status";
+import { getAppBaseUrl, getCandidateBookingPath } from "@/lib/cal/client";
+import { googleCalendarUrl } from "@/lib/calendar";
+import { sendInterviewConfirmation } from "@/lib/email/resend";
+
+// Human "Monday 23 June 2026, 2:00 pm" in UK time — the only zone we display.
+const UK_WHEN_FMT = new Intl.DateTimeFormat("en-GB", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: true,
+  timeZone: "Europe/London",
+});
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -122,7 +137,7 @@ export async function selectInterviewSlot(
   try {
     const { data: iv, error: readErr } = await db
       .from("interviews")
-      .select("id, applicant_id, offered_slots, scheduled_at")
+      .select("id, applicant_id, offered_slots, scheduled_at, meeting_url")
       .eq("id", interviewId)
       .maybeSingle();
     if (readErr) throw readErr;
@@ -161,7 +176,7 @@ export async function selectInterviewSlot(
     // Forward-only advance to interview_booked, attributed to the candidate.
     const { data: applicant } = await db
       .from("applicants")
-      .select("status")
+      .select("status, email, full_name")
       .eq("id", iv.applicant_id)
       .maybeSingle();
     if (
@@ -182,6 +197,43 @@ export async function selectInterviewSlot(
         after: { status: "interview_booked" },
         context: { reason: "interview.slot.select", interview_id: interviewId },
       });
+    }
+
+    // Confirm to the candidate — time, joining link (if set), add-to-calendar.
+    // Best-effort: a provider hiccup must never fail the booking itself.
+    try {
+      if (applicant?.email) {
+        const durationMinutes =
+          Number.isFinite(match.durationMinutes) && match.durationMinutes > 0
+            ? Math.round(match.durationMinutes)
+            : 30;
+        const startIso = new Date(match.start).toISOString();
+        const detailsUrl = `${getAppBaseUrl()}${getCandidateBookingPath(interviewId)}`;
+        const icsUrl = `${detailsUrl}/calendar`;
+        const googleUrl = googleCalendarUrl({
+          title: "Accqui interview",
+          startIso,
+          durationMinutes,
+          description:
+            "Your Accqui interview. An honest conversation, not an interrogation.",
+          location: iv.meeting_url ?? detailsUrl,
+        });
+        await sendInterviewConfirmation(
+          applicant.email,
+          applicant.full_name ?? "",
+          {
+            whenLabel: UK_WHEN_FMT.format(new Date(startIso)),
+            durationLabel: `${durationMinutes} minutes`,
+            meetingUrl: iv.meeting_url ?? "",
+            googleUrl,
+            icsUrl,
+            detailsUrl,
+          },
+          { entityType: "applicant", entityId: iv.applicant_id },
+        );
+      }
+    } catch (mailErr) {
+      console.error("selectInterviewSlot: confirmation email failed (non-fatal):", mailErr);
     }
 
     // Reflect the booking on the admin surfaces (best-effort; the /book page

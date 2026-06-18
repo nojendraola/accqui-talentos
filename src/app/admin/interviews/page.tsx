@@ -34,6 +34,8 @@ const dateTimeFmt = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   hour: "2-digit",
   minute: "2-digit",
+  // Pin UK time so server-rendered (UTC) and the admin's clock agree.
+  timeZone: "Europe/London",
 });
 
 function roleSummary(roleInterests: string[] | null): string {
