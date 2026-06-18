@@ -12,6 +12,7 @@ import { authorizeAdmin } from "@/lib/admin/guards";
 import { ROLE_LABELS } from "@/lib/constants/roles";
 import { StatusControl } from "@/components/admin/StatusControl";
 import { DownloadApplicationPdfButton } from "@/components/admin/DownloadApplicationPdfButton";
+import { ApproveButton } from "@/components/admin/InterviewControls";
 import { NotesEditor } from "@/components/admin/NotesEditor";
 import { RunAiReviewButton } from "@/components/admin/RunAiReviewButton";
 import { StatusTimeline } from "@/components/admin/StatusTimeline";
@@ -173,7 +174,7 @@ export default async function CandidateProfilePage({
       // The select string must be a string literal so Supabase can infer the type.
       supabase
         .from("interviews")
-        .select("id, scheduled_at, duration_minutes, meeting_url, outcome, notes, transcript_text, transcript_source, transcript_file_id, notion_source_url, ai_summary, ai_strengths, ai_weaknesses, ai_risk_flags, ai_recommended_next_step, ai_suggested_follow_up_questions, ai_interview_score, interviewer_notes, reviewed_by, reviewed_at, interview_recording_consent, interview_transcript_consent, feedback_processing_consent, consent_timestamp, feedback_generated, feedback_sent, feedback_report_id, approved_at, approved_by, cal_booking_id, scorecard, updated_at, created_at, applicant_id")
+        .select("id, scheduled_at, duration_minutes, meeting_url, offered_slots, outcome, notes, transcript_text, transcript_source, transcript_file_id, notion_source_url, ai_summary, ai_strengths, ai_weaknesses, ai_risk_flags, ai_recommended_next_step, ai_suggested_follow_up_questions, ai_interview_score, interviewer_notes, reviewed_by, reviewed_at, interview_recording_consent, interview_transcript_consent, feedback_processing_consent, consent_timestamp, feedback_generated, feedback_sent, feedback_report_id, approved_at, approved_by, cal_booking_id, scorecard, updated_at, created_at, applicant_id")
         .eq("applicant_id", id)
         .order("created_at", { ascending: false })
         .limit(1)
@@ -353,7 +354,16 @@ export default async function CandidateProfilePage({
                 : " · draft"}
             </p>
           </div>
-          <DownloadApplicationPdfButton applicantId={id} />
+          <div className="flex flex-wrap items-start gap-2">
+            <ApproveButton
+              applicantId={id}
+              candidateName={applicant.full_name || "this candidate"}
+              label="Send booking link"
+              pendingLabel="Sending…"
+              doneLabel="Booking link sent ✓"
+            />
+            <DownloadApplicationPdfButton applicantId={id} />
+          </div>
         </div>
       </div>
 

@@ -7,10 +7,28 @@
 // looks like a UUID and that the interview exists before writing, then update
 // the consent columns on the interviews row with the service-role client.
 
+import { revalidatePath } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import {
+  APPLICATION_STATUSES,
+  type ApplicationStatus,
+} from "@/lib/admin/status";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Terminal/parked states a self-booking must never resurrect, mirroring the
+// admin maybeAdvanceStatus guard (which we can't reuse here — that one needs an
+// admin actor and this action is unauthenticated).
+const NEVER_AUTO_ADVANCE: ReadonlySet<ApplicationStatus> = new Set([
+  "waitlisted",
+  "rejected",
+  "withdrawn",
+]);
+function rank(s: ApplicationStatus): number {
+  const i = APPLICATION_STATUSES.indexOf(s);
+  return i === -1 ? -1 : i;
+}
 
 export interface ConsentChoices {
   recording: boolean;
@@ -72,6 +90,111 @@ export async function recordInterviewConsent(
     return {
       ok: false,
       error: "Couldn't save your preferences right now. Please try again.",
+    };
+  }
+}
+
+interface StoredSlot {
+  start: string;
+  durationMinutes: number;
+}
+
+/**
+ * Record the candidate's chosen interview slot.
+ *
+ * Unauthenticated — the interview-id UUID is the capability (same as consent).
+ * The chosen start time is re-validated SERVER-SIDE against the admin-offered
+ * slots (never trust the client). On success it sets scheduled_at + duration and
+ * advances the applicant to 'interview_booked' (forward-only, never resurrecting
+ * a terminal state), attributing the audit row to the candidate. Idempotent: if
+ * a time is already booked it returns ok without changing anything.
+ */
+export async function selectInterviewSlot(
+  interviewId: string,
+  slotStartIso: string,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!UUID_RE.test(interviewId)) {
+    return { ok: false, error: "Invalid interview link." };
+  }
+
+  const db = supabaseAdmin();
+
+  try {
+    const { data: iv, error: readErr } = await db
+      .from("interviews")
+      .select("id, applicant_id, offered_slots, scheduled_at")
+      .eq("id", interviewId)
+      .maybeSingle();
+    if (readErr) throw readErr;
+    if (!iv) return { ok: false, error: "Interview not found." };
+
+    // Already booked → idempotent no-op (don't let a double-click rebook).
+    if (iv.scheduled_at) return { ok: true };
+
+    const offered: StoredSlot[] = Array.isArray(iv.offered_slots)
+      ? (iv.offered_slots as unknown as StoredSlot[])
+      : [];
+
+    // Match the picked start against an OFFERED slot (compare as instants so a
+    // differing ISO format can't sneak past).
+    const pickedMs = new Date(slotStartIso).getTime();
+    const match = offered.find(
+      (s) => s && new Date(s.start).getTime() === pickedMs,
+    );
+    if (!match || Number.isNaN(pickedMs)) {
+      return { ok: false, error: "That time is no longer available. Please pick another." };
+    }
+
+    const { error: updateErr } = await db
+      .from("interviews")
+      .update({
+        scheduled_at: new Date(match.start).toISOString(),
+        duration_minutes:
+          Number.isFinite(match.durationMinutes) && match.durationMinutes > 0
+            ? Math.round(match.durationMinutes)
+            : 30,
+      })
+      .eq("id", interviewId)
+      .is("scheduled_at", null); // compare-and-set: lose gracefully to a concurrent book
+    if (updateErr) throw updateErr;
+
+    // Forward-only advance to interview_booked, attributed to the candidate.
+    const { data: applicant } = await db
+      .from("applicants")
+      .select("status")
+      .eq("id", iv.applicant_id)
+      .maybeSingle();
+    if (
+      applicant &&
+      !NEVER_AUTO_ADVANCE.has(applicant.status) &&
+      rank("interview_booked") > rank(applicant.status)
+    ) {
+      await db
+        .from("applicants")
+        .update({ status: "interview_booked" })
+        .eq("id", iv.applicant_id);
+      await db.from("audit_logs").insert({
+        action: "applicant.status.update",
+        entity_type: "applicant",
+        entity_id: iv.applicant_id,
+        actor_email: "candidate (self-booked)",
+        before: { status: applicant.status },
+        after: { status: "interview_booked" },
+        context: { reason: "interview.slot.select", interview_id: interviewId },
+      });
+    }
+
+    // Reflect the booking on the admin surfaces (best-effort; the /book page
+    // refreshes itself via the client after this resolves).
+    revalidatePath("/admin/interviews");
+    revalidatePath(`/admin/applications/${iv.applicant_id}`);
+
+    return { ok: true };
+  } catch (err) {
+    console.error("selectInterviewSlot error:", err);
+    return {
+      ok: false,
+      error: "Couldn't book that time right now. Please try again.",
     };
   }
 }

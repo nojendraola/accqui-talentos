@@ -486,6 +486,7 @@ export type Database = {
           meeting_url: string | null
           notes: string | null
           notion_source_url: string | null
+          offered_slots: Json | null
           outcome: Database["public"]["Enums"]["interview_outcome"]
           reviewed_at: string | null
           reviewed_by: string | null
@@ -522,6 +523,7 @@ export type Database = {
           meeting_url?: string | null
           notes?: string | null
           notion_source_url?: string | null
+          offered_slots?: Json | null
           outcome?: Database["public"]["Enums"]["interview_outcome"]
           reviewed_at?: string | null
           reviewed_by?: string | null

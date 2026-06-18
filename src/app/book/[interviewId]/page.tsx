@@ -12,6 +12,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getBookingUrl } from "@/lib/cal/client";
 import { ROLE_LABELS } from "@/lib/constants/roles";
 import { InterviewConsentForm } from "@/components/book/InterviewConsentForm";
+import { SlotPicker, type BookSlot } from "@/components/book/SlotPicker";
 import { buildMetadata } from "@/lib/seo";
 import { PlayMagneticLink } from "@/components/ui/play/PlayMagneticLink";
 
@@ -55,6 +56,7 @@ export default async function BookInterviewPage({
         scheduled_at: string | null;
         meeting_url: string | null;
         applicant_id: string;
+        offered_slots: unknown;
         interview_recording_consent: boolean;
         interview_transcript_consent: boolean;
         feedback_processing_consent: boolean;
@@ -67,7 +69,7 @@ export default async function BookInterviewPage({
     const { data: iv } = await db
       .from("interviews")
       .select(
-        "scheduled_at, meeting_url, applicant_id, interview_recording_consent, interview_transcript_consent, feedback_processing_consent",
+        "scheduled_at, meeting_url, applicant_id, offered_slots, interview_recording_consent, interview_transcript_consent, feedback_processing_consent",
       )
       .eq("id", interviewId)
       .maybeSingle();
@@ -119,6 +121,12 @@ export default async function BookInterviewPage({
   const roles = roleList(applicant?.role_interests ?? null);
   const bookingUrl = getBookingUrl();
   const alreadyBooked = Boolean(interview.scheduled_at);
+  const offeredSlots: BookSlot[] = Array.isArray(interview.offered_slots)
+    ? (interview.offered_slots as BookSlot[]).filter(
+        (s) => s && typeof s.start === "string",
+      )
+    : [];
+  const showSlotPicker = !alreadyBooked && offeredSlots.length > 0;
 
   return (
     <div className="dsgn-play">
@@ -179,36 +187,42 @@ export default async function BookInterviewPage({
             </div>
           )}
 
-          {/* Booking call-to-action / fallback. We always offer it — handy if the
-              candidate needs to rebook even after a time is set.
-              Uses PlayMagneticLink to match the homepage's interaction tier:
-              shortlisted candidates deserve the same polish that sold them. */}
-          <div className="play-join__cta-row">
-            {bookingUrl ? (
-              <PlayMagneticLink
-                href={bookingUrl}
-                target="_blank"
-                className="play-btn play-btn-primary"
-              >
-                {alreadyBooked ? "Pick a different time →" : "Pick a time that suits you →"}
-              </PlayMagneticLink>
-            ) : (
-              // No Cal link configured yet — graceful fallback.
-              <div className="play-card play-card--muted">
-                <p style={{ fontSize: "16px", lineHeight: "1.6", color: "var(--ink)" }}>
-                  We&apos;re lining up a few times to offer you and will email them
-                  across shortly. Nothing more to do for now. Keep an eye on your
-                  inbox.
-                </p>
+          {/* Booking. When the admin has offered specific slots and nothing is
+              booked yet, the candidate picks one inline (writes the time directly).
+              Otherwise we fall back to the Cal.com link, or a "we'll email times"
+              note when no link is configured. The Cal CTA also stays available as a
+              rebook option once a time is set. */}
+          {showSlotPicker ? (
+            <SlotPicker interviewId={interviewId} slots={offeredSlots} />
+          ) : (
+            <>
+              <div className="play-join__cta-row">
+                {bookingUrl ? (
+                  <PlayMagneticLink
+                    href={bookingUrl}
+                    target="_blank"
+                    className="play-btn play-btn-primary"
+                  >
+                    {alreadyBooked ? "Pick a different time →" : "Pick a time that suits you →"}
+                  </PlayMagneticLink>
+                ) : (
+                  // No Cal link configured yet — graceful fallback.
+                  <div className="play-card play-card--muted">
+                    <p style={{ fontSize: "16px", lineHeight: "1.6", color: "var(--ink)" }}>
+                      We&apos;re lining up a few times to offer you and will email them
+                      across shortly. Nothing more to do for now. Keep an eye on your
+                      inbox.
+                    </p>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
 
-          {bookingUrl && (
-            <p style={{ marginTop: "12px", fontSize: "14px", color: "var(--muted)" }}>
-              Opens our booking page in a new tab. Pick whatever suits
-              you.
-            </p>
+              {bookingUrl && (
+                <p style={{ marginTop: "12px", fontSize: "14px", color: "var(--muted)" }}>
+                  Opens our booking page in a new tab. Pick whatever suits you.
+                </p>
+              )}
+            </>
           )}
 
           <p style={{ marginTop: "clamp(28px, 4vw, 40px)", fontSize: "15px", lineHeight: "1.6", color: "var(--muted)", maxWidth: "56ch" }}>

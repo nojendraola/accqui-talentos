@@ -10,6 +10,7 @@
 
 import { revalidatePath } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import type { Json } from "@/lib/supabase/types";
 import { requireAdmin, type AdminContext } from "@/lib/admin/guards";
 import { sendInterviewInvite } from "@/lib/email/resend";
 import { getAppBaseUrl, getCandidateBookingPath } from "@/lib/cal/client";
@@ -170,6 +171,113 @@ export async function approveForInterview(
     return {
       ok: false,
       error: err instanceof Error ? err.message : "Could not approve for interview.",
+    };
+  }
+}
+
+// ── Offered slots ────────────────────────────────────────────────────────────
+
+export interface OfferedSlot {
+  /** ISO 8601 start time (UTC). */
+  start: string;
+  durationMinutes: number;
+}
+
+/**
+ * Offer a candidate a set of interview time slots to pick from on their /book
+ * page. Replaces any previously-offered slots. On the FIRST offer (the interview
+ * had none) we also (re)send the booking-link email so the candidate knows to
+ * pick; later edits do not auto-email (use the "Send booking link" button to
+ * resend). Slots are validated + normalised to ISO here; the candidate's pick is
+ * re-validated against this stored set server-side.
+ */
+export async function offerInterviewSlots(
+  interviewId: string,
+  slots: OfferedSlot[],
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const admin = await requireAdmin();
+  const db = supabaseAdmin();
+
+  try {
+    const { data: current, error: readErr } = await db
+      .from("interviews")
+      .select("id, applicant_id, offered_slots, scheduled_at")
+      .eq("id", interviewId)
+      .maybeSingle();
+    if (readErr) throw new Error(readErr.message);
+    if (!current) return { ok: false, error: "Interview not found." };
+
+    // Normalise + validate every slot. A bad date sinks the whole save so the
+    // admin fixes it rather than silently offering a junk time.
+    const normalised: OfferedSlot[] = [];
+    for (const s of slots) {
+      const d = new Date((s?.start ?? "").trim());
+      if (Number.isNaN(d.getTime())) {
+        return { ok: false, error: "One of the slots has an invalid date and time." };
+      }
+      const dur = Number(s?.durationMinutes);
+      normalised.push({
+        start: d.toISOString(),
+        durationMinutes: Number.isFinite(dur) && dur > 0 ? Math.round(dur) : 30,
+      });
+    }
+    // De-dup by start time and order chronologically.
+    const byStart = new Map(normalised.map((s) => [s.start, s]));
+    const finalSlots = [...byStart.values()].sort((a, b) =>
+      a.start < b.start ? -1 : a.start > b.start ? 1 : 0,
+    );
+
+    const prior = Array.isArray(current.offered_slots) ? current.offered_slots : [];
+    const isFirstOffer = prior.length === 0;
+    // pdf-lib-style: the generated Json type lacks an index signature for our
+    // plain {start,durationMinutes} objects, so widen at the storage boundary.
+    const slotsJson = finalSlots as unknown as Json;
+
+    const { error: updateErr } = await db
+      .from("interviews")
+      .update({ offered_slots: slotsJson })
+      .eq("id", interviewId);
+    if (updateErr) throw new Error(updateErr.message);
+
+    await db.from("audit_logs").insert({
+      action: "interview.slots.offer",
+      entity_type: "interview",
+      entity_id: interviewId,
+      actor_id: admin.userId,
+      actor_email: admin.email,
+      before: { offered_slots: prior as Json },
+      after: { offered_slots: slotsJson },
+    });
+
+    // First offer + not yet booked: send the booking link so they pick a slot.
+    if (isFirstOffer && finalSlots.length > 0 && !current.scheduled_at) {
+      try {
+        const { data: applicant } = await db
+          .from("applicants")
+          .select("email, full_name")
+          .eq("id", current.applicant_id)
+          .maybeSingle();
+        if (applicant?.email) {
+          const bookingUrl = `${getAppBaseUrl()}${getCandidateBookingPath(interviewId)}`;
+          await sendInterviewInvite(applicant.email, applicant.full_name, bookingUrl, {
+            entityType: "applicant",
+            entityId: current.applicant_id,
+          });
+        }
+      } catch (e) {
+        console.error("offerInterviewSlots: invite email failed (non-fatal):", e);
+      }
+    }
+
+    revalidatePath("/admin/interviews");
+    revalidatePath(`/admin/applications/${current.applicant_id}`);
+
+    return { ok: true };
+  } catch (err) {
+    console.error("offerInterviewSlots error:", err);
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Could not offer slots.",
     };
   }
 }

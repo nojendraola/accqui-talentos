@@ -12,14 +12,17 @@ import { isApplicationStatus, type ApplicationStatus } from "@/lib/admin/status"
 import { createNotification } from "@/lib/notifications";
 import { logAudit } from "@/lib/audit";
 import { sendApplicationDecision, sendApplicationStatusUpdate } from "@/lib/email/resend";
+import { approveForInterview } from "@/app/admin/interviews/actions";
 
 // Forward milestones an admin can set that warrant a "good news" email to the
-// applicant. Internal states (new / ai_reviewed / manual_review / interview_
-// booked / interview_complete / task_sent / withdrawn) deliberately send NO
-// email. Rejected/waitlisted go through sendApplicationDecision below.
+// applicant. 'interview_invited' is deliberately NOT here — it is handled below
+// by delegating to approveForInterview, so the candidate receives a real /book
+// booking link instead of a linkless "we'll follow up" ping. Internal states
+// (new / ai_reviewed / manual_review / interview_booked / interview_complete /
+// task_sent / withdrawn) send NO email. Rejected/waitlisted go through
+// sendApplicationDecision below.
 const FORWARD_EMAIL_STATUSES = new Set<ApplicationStatus>([
   "shortlisted",
-  "interview_invited",
   "offer",
   "accepted",
 ]);
@@ -139,10 +142,40 @@ export async function updateApplicantStatus(
     });
   }
 
-  // Forward-milestone email — shortlisted / interview_invited / offer / accepted.
+  // Interview invite — moving a candidate to 'interview_invited' (via the status
+  // dropdown) must actually send the booking link. Delegate to the dedicated
+  // approveForInterview action, which creates-or-reuses the interviews row,
+  // emails the candidate a /book/<id> link, and advances the status. It is
+  // idempotent, so re-selecting never duplicates the interview or the email.
+  // (The applicants.status raw-update above already set the value; the action's
+  // own advance is then a no-op.)
+  if (status === "interview_invited" && before !== status && current.email) {
+    let inviteOutcome: "sent" | "failed";
+    try {
+      const res = await approveForInterview(applicantId);
+      inviteOutcome = res.ok ? "sent" : "failed";
+      if (!res.ok) {
+        console.error("[admin] interview invite delegation failed (non-fatal):", res.error);
+      }
+    } catch (inviteErr) {
+      console.error("[admin] interview invite delegation threw (non-fatal):", inviteErr);
+      inviteOutcome = "failed";
+    }
+    await logAudit({
+      action: "applicant.interview_invite",
+      entityType: "applicant",
+      entityId: applicantId,
+      actorId: admin.userId,
+      actorEmail: admin.email,
+      after: { status, outcome: inviteOutcome },
+      metadata: { to: current.email },
+    });
+  }
+
+  // Forward-milestone email — shortlisted / offer / accepted.
   // Best effort; only when the status actually changed to a forward milestone
-  // and they have an email. (Interview invites that need a booking link still
-  // go through the dedicated interview action — this is the lightweight ping.)
+  // and they have an email. (interview_invited is handled above, with a real
+  // booking link, not here.)
   if (
     FORWARD_EMAIL_STATUSES.has(status) &&
     before !== status &&

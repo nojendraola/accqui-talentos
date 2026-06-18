@@ -16,6 +16,8 @@ import {
   approveForInterview,
   recordInterviewDetails,
   recordInterviewOutcome,
+  offerInterviewSlots,
+  type OfferedSlot,
 } from "@/app/admin/interviews/actions";
 import {
   INTERVIEW_OUTCOMES,
@@ -28,9 +30,16 @@ import {
 export function ApproveButton({
   applicantId,
   candidateName,
+  label = "Approve for interview",
+  pendingLabel = "Inviting…",
+  doneLabel = "Invited ✓",
 }: {
   applicantId: string;
   candidateName: string;
+  /** Override the copy so this doubles as a "Send booking link" control. */
+  label?: string;
+  pendingLabel?: string;
+  doneLabel?: string;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -56,7 +65,7 @@ export function ApproveButton({
         type="button"
         onClick={approve}
         disabled={pending || done}
-        aria-label={`Approve ${candidateName} for interview`}
+        aria-label={`${label} (${candidateName})`}
         className={[
           "inline-flex cursor-pointer items-center gap-2 rounded-[var(--radius-md)] px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45",
           done
@@ -64,7 +73,7 @@ export function ApproveButton({
             : "bg-[var(--brand-navy)] text-[var(--brand-cream-admin)] hover:bg-[var(--brand-navy-2)]",
         ].join(" ")}
       >
-        {pending ? "Inviting…" : done ? "Invited ✓" : "Approve for interview"}
+        {pending ? pendingLabel : done ? doneLabel : label}
       </button>
       {error && (
         <span aria-live="polite" className="text-xs text-[#8A2C2C]">
@@ -95,12 +104,14 @@ export function InterviewRecordControls({
   meetingUrl,
   outcome,
   notes,
+  offeredSlots,
 }: {
   interviewId: string;
   scheduledAt: string | null;
   meetingUrl: string | null;
   outcome: InterviewOutcome;
   notes: string | null;
+  offeredSlots: OfferedSlot[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -110,6 +121,17 @@ export function InterviewRecordControls({
   const [url, setUrl] = useState<string>(meetingUrl ?? "");
   const [result, setResult] = useState<InterviewOutcome>(outcome);
   const [note, setNote] = useState<string>(notes ?? "");
+
+  // Offered-slots editor: rows of { when (datetime-local), duration (minutes) },
+  // seeded from any slots already offered.
+  const [slotRows, setSlotRows] = useState<{ when: string; duration: number }[]>(
+    offeredSlots.length
+      ? offeredSlots.map((s) => ({
+          when: toLocalInputValue(s.start),
+          duration: s.durationMinutes,
+        }))
+      : [{ when: "", duration: 30 }],
+  );
 
   const [message, setMessage] = useState<
     { kind: "ok" | "error"; text: string } | null
@@ -139,6 +161,28 @@ export function InterviewRecordControls({
       const res = await recordInterviewOutcome(interviewId, result, note);
       if (res.ok) {
         setMessage({ kind: "ok", text: "Outcome saved." });
+        router.refresh();
+      } else {
+        setMessage({ kind: "error", text: res.error });
+      }
+    });
+  }
+
+  function saveSlots() {
+    setMessage(null);
+    const slots: OfferedSlot[] = slotRows
+      .filter((r) => r.when.trim())
+      .map((r) => ({
+        start: new Date(r.when).toISOString(),
+        durationMinutes: r.duration > 0 ? Math.round(r.duration) : 30,
+      }));
+    startTransition(async () => {
+      const res = await offerInterviewSlots(interviewId, slots);
+      if (res.ok) {
+        setMessage({
+          kind: "ok",
+          text: slots.length ? "Slots offered." : "Slots cleared.",
+        });
         router.refresh();
       } else {
         setMessage({ kind: "error", text: res.error });
@@ -192,6 +236,82 @@ export function InterviewRecordControls({
         >
           {pending ? "Saving…" : "Save details"}
         </button>
+      </div>
+
+      <hr className="border-[var(--border)]" />
+
+      {/* Offer slots — the candidate picks one on their /book page, which sets
+          the time directly. The first offer also emails them the link. */}
+      <div className="space-y-2">
+        <p className={labelClass}>Offer time slots</p>
+        {slotRows.map((row, i) => (
+          <div key={i} className="flex flex-wrap items-center gap-2">
+            <input
+              type="datetime-local"
+              value={row.when}
+              disabled={pending}
+              aria-label={`Slot ${i + 1} time`}
+              onChange={(e) =>
+                setSlotRows((rows) =>
+                  rows.map((r, j) => (j === i ? { ...r, when: e.target.value } : r)),
+                )
+              }
+              className={`${inputClass} max-w-[220px]`}
+            />
+            <input
+              type="number"
+              min={5}
+              step={5}
+              value={row.duration}
+              disabled={pending}
+              aria-label={`Slot ${i + 1} duration in minutes`}
+              onChange={(e) =>
+                setSlotRows((rows) =>
+                  rows.map((r, j) =>
+                    j === i ? { ...r, duration: Number(e.target.value) } : r,
+                  ),
+                )
+              }
+              className={`${inputClass} max-w-[88px]`}
+            />
+            <span className="text-xs text-[var(--brand-gray-admin)]">min</span>
+            <button
+              type="button"
+              disabled={pending}
+              aria-label={`Remove slot ${i + 1}`}
+              onClick={() =>
+                setSlotRows((rows) =>
+                  rows.length > 1 ? rows.filter((_, j) => j !== i) : rows,
+                )
+              }
+              className="cursor-pointer rounded-[var(--radius-md)] border border-[var(--border)] px-2 py-1 text-xs text-[var(--brand-gray-admin)] hover:border-[var(--brand-navy)]/40 disabled:opacity-60"
+            >
+              Remove
+            </button>
+          </div>
+        ))}
+        <div className="flex items-center gap-4 pt-1">
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => setSlotRows((rows) => [...rows, { when: "", duration: 30 }])}
+            className="cursor-pointer text-xs font-medium text-[var(--brand-navy)] underline-offset-2 hover:underline disabled:opacity-60"
+          >
+            + Add another slot
+          </button>
+          <button
+            type="button"
+            onClick={saveSlots}
+            disabled={pending}
+            className="cursor-pointer rounded-[var(--radius-md)] border border-[var(--brand-gold)]/60 bg-[var(--brand-gold)]/10 px-4 py-2 text-sm font-medium text-[var(--brand-navy)] transition-colors hover:bg-[var(--brand-gold)]/20 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {pending ? "Saving…" : "Offer slots"}
+          </button>
+        </div>
+        <p className="text-xs text-[var(--brand-gray-admin)]">
+          The candidate picks one of these on their booking page. The first time
+          you offer slots, we email them the link.
+        </p>
       </div>
 
       <hr className="border-[var(--border)]" />
