@@ -964,7 +964,7 @@ const applicationFollowUp: EmailTemplate = {
   key: "application-follow-up",
   name: "Application follow-up",
   description:
-    "Warm, calm nudge to an applicant whose application is still in progress (draft). Reassures them their progress is saved and points them back to /portal to continue. Never implies failure or blame.",
+    "Professional nudge to a draft applicant: their progress is saved, finishing takes only a few minutes, applications are closing soon, and with their CV to hand they can resume where they left off. Sent manually by an admin. Never implies failure or blame.",
   when:
     "Sent manually by an admin from /admin/applications/in-progress for a draft application that has an email on file. Never automated.",
   criticality: "best-effort",
@@ -983,37 +983,35 @@ const applicationFollowUp: EmailTemplate = {
   render: (vars) => {
     const firstName = String(vars.firstName ?? "").trim() || "there";
     const resumeUrl = String(vars.resumeUrl ?? "https://accqui.com/portal");
-    const subject = "Your Accqui application is saved";
+    const subject = "Completing your Accqui application (closing soon)";
     const text = [
-      `Hi ${firstName},`,
+      `Dear ${firstName},`,
       "",
-      "Thanks for starting your Accqui application.",
+      "Thank you for starting your application to Accqui. Your progress has been saved, and you are only a few minutes away from completing it.",
       "",
-      "Your progress has been saved, so you do not need to start again. You can return to the application and continue from where you left off.",
+      "We will be closing applications shortly, so we would encourage you to finish yours while there is still time. If you have your CV to hand, you can resume exactly where you left off and submit in just a couple of minutes.",
       "",
       "Continue your application:",
       resumeUrl,
       "",
-      "We're reviewing applications as they come in, so it would be worth finishing yours soon while everything is still fresh.",
+      "If you have any questions, or run into any difficulty, simply reply to this email and we will be glad to help.",
       "",
-      "If anything gets in the way, just reply to this email and we'll help.",
-      "",
-      "Warmly,",
-      "The Accqui team",
+      "With best wishes,",
+      "The Accqui Team",
     ].join("\n");
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
     <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
       ${emailHeader("Accqui · your application", PLAY_BLUE)}
       <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
-        Your application is saved.
+        You&rsquo;re almost there.
       </h1>
-      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">Hi ${escapeHtml(firstName)},</p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">Dear ${escapeHtml(firstName)},</p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        Thanks for starting your Accqui application.
+        Thank you for starting your application to Accqui. Your progress has been saved, and you are only a few minutes away from completing it.
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        Your progress has been saved, so you do not need to start again. You can return to the application and continue from where you left off.
+        We will be <strong>closing applications shortly</strong>, so we would encourage you to finish yours while there is still time. If you have your CV to hand, you can resume exactly where you left off and submit in just a couple of minutes.
       </p>
       <p style="margin:0 0 28px;">
         <a href="${resumeUrl}" style="display:inline-block;background:${PLAY_INK};color:${PLAY_PAPER};text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
@@ -1024,15 +1022,12 @@ const applicationFollowUp: EmailTemplate = {
         Or paste this link into your browser:<br>
         <a href="${resumeUrl}" style="color:${PLAY_BLUE};word-break:break-all;text-decoration:underline;">${resumeUrl}</a>
       </p>
-      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        We&rsquo;re reviewing applications as they come in, so it would be worth finishing yours soon while everything is still fresh.
-      </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        If anything gets in the way, just reply to this email and we&rsquo;ll help.
+        If you have any questions, or run into any difficulty, simply reply to this email and we will be glad to help.
       </p>
       <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
-        Warmly,<br>
-        The Accqui team
+        With best wishes,<br>
+        The Accqui Team
       </p>
     </div>
   </div>`;
