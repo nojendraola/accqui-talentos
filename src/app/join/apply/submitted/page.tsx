@@ -15,7 +15,6 @@ import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
 import { PlayConfetti } from "@/components/ui/play/PlayConfetti";
 import { PublicNav } from "@/components/marketing/PublicNav";
-import { PostSubmitFrustration } from "@/components/join/PostSubmitFrustration";
 
 export const metadata: Metadata = buildMetadata({
   title: "It's sent",
@@ -109,10 +108,6 @@ export default function SubmittedPage() {
               back any time to see where things stand.
             </p>
           </section>
-
-          {/* Optional post-submission reflection — renders only when the
-              just-submitted applicant id is present in sessionStorage. */}
-          <PostSubmitFrustration />
 
           {/* Credentials are emailed at submission by ensurePortalAccess():
               the applicant's email + a temporary password. */}

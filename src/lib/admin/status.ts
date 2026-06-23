@@ -2,7 +2,6 @@
 // the application_status enum, plus a resolver from candidate_answers
 // question_key → the original prompt text (so admins read questions, not keys).
 import type { Database } from "@/lib/supabase/types";
-import { RESEARCH_SECTIONS } from "@/lib/constants/research-questions";
 
 export type ApplicationStatus = Database["public"]["Enums"]["application_status"];
 
@@ -64,10 +63,11 @@ export const STATUS_BADGE: Record<ApplicationStatus, BadgeStyle> = {
   withdrawn: { bg: "#F1F2F4", fg: "#5C6470", ring: "#D7DBE1" },
 };
 
-// Friendly prompts for the non-research application questions (Sections 1/3/4/5/6
-// + the post-submit reflection). Research keys come from RESEARCH_SECTIONS below;
-// these cover everything the candidate profile would otherwise show as a
-// title-cased slug. Keys are candidate_answers question_keys (see screens.ts).
+// Friendly prompts for the application questions (Sections 1/3/4/5/6) plus the
+// historical renting-research keys (no longer collected, but kept legible for
+// already-collected answers). These cover everything the candidate profile would
+// otherwise show as a title-cased slug. Keys are candidate_answers question_keys
+// (see screens.ts).
 const APPLICATION_QUESTION_PROMPTS: Record<string, string> = {
   // Section 1
   course: "Course / field of study",
@@ -82,11 +82,10 @@ const APPLICATION_QUESTION_PROMPTS: Record<string, string> = {
   // Section 4 — Startup thinking
   startup_first_focus: "Startup with no customers: what you'd focus on first, and why",
   startup_common_mistake: "One mistake most startups make when launching products",
-  startup_100_30: "£100 and 30 days to help Accqui grow: what you'd do",
   startup_solved_undirected: "A time you solved a problem without being told exactly what to do",
   startup_why_earlystage: "Why you're interested in an early-stage startup",
   // Section 5 — Accqui
-  accqui_attention: "What caught your attention about Accqui",
+  accqui_attention: "Why you want to join Accqui",
   accqui_one_improvement: "One thing you'd improve about Accqui",
   accqui_renter_struggle: "What renters struggle with the most today",
   accqui_first_thing: "First thing you'd work on if you joined tomorrow",
@@ -118,19 +117,32 @@ const APPLICATION_QUESTION_PROMPTS: Record<string, string> = {
   legal_tenant_challenge: "Biggest legal/policy challenge tenants face",
   // Final + post-submit
   intro_note: "Anything about you that wouldn't appear on a CV",
-  everyday_frustration: "One everyday frustration most people simply accept (post-submit)",
+  // Renting research (historical answers, no longer collected)
+  ever_rented: "Have you rented accommodation before?",
+  most_frustrating_part: "What was the most frustrating part of renting?",
+  issues_experienced: "Have you experienced any of these?",
+  issue_story: "Please describe what happened.",
+  wished_existed: "What do you wish existed that would have made renting easier?",
+  ai_assistant_wish: "If you had an AI assistant helping you rent, what would you want it to do?",
+  viewing_info_wanted: "What information did you wish you had before viewing?",
+  property_matched_listing: "Did the property match the listing?",
+  issues_after_moving: "Did you discover issues after moving in?",
+  took_photos_videos: "Did you take photos or videos?",
+  capture_tool: "What did you use?",
+  storage_location: "Where were they stored?",
+  needed_later: "Did you need them later?",
+  easy_to_find: "Could you find them easily?",
+  unfair_deduction: "Have you experienced an unfair deposit deduction?",
+  deduction_reason: "What was the reason given?",
+  had_evidence: "Did you have evidence?",
+  challenge_successful: "Were you successful in challenging it?",
+  one_problem_to_solve: "If Accqui could solve one renting problem for you, what would it be?",
 };
 
-// Build a flat lookup of question_key → prompt: the research sections (steps 4–6
-// renting block) plus the application prompts above. Research keys win on any
-// overlap (there is none today).
+// Flat lookup of question_key → prompt for every application question (plus the
+// historical renting keys folded in above).
 export const QUESTION_PROMPTS: Record<string, string> = {
   ...APPLICATION_QUESTION_PROMPTS,
-  ...Object.fromEntries(
-    RESEARCH_SECTIONS.flatMap((section) =>
-      section.questions.map((q) => [q.key, q.prompt]),
-    ),
-  ),
 };
 
 // Turn a raw question_key into something legible even if it isn't in the

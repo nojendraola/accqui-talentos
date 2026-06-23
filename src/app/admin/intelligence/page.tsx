@@ -20,7 +20,6 @@ import {
   STATUS_BADGE,
   type ApplicationStatus,
 } from "@/lib/admin/status";
-import { RESEARCH_CATEGORY_LABELS } from "@/lib/admin/research-categories";
 import { BETA_LEVEL_LABELS } from "@/lib/admin/community";
 
 export const metadata: Metadata = { title: "Intelligence" };
@@ -150,7 +149,6 @@ export default async function IntelligencePage() {
   // selects is cheaper to reason about than bespoke SQL grouping.
   const [
     applicantsRes,
-    researchRes,
     scoresRes,
     betaRes,
     contributorsRes,
@@ -162,7 +160,6 @@ export default async function IntelligencePage() {
       .from("applicants")
       .select("status, role_interests, university")
       .eq("draft", false),
-    supabase.from("research_responses").select("category"),
     supabase
       .from("candidate_scores")
       .select("applicant_id, total_score, recommended_role, summary"),
@@ -176,7 +173,6 @@ export default async function IntelligencePage() {
   ]);
 
   const applicants = applicantsRes.data ?? [];
-  const research = researchRes.data ?? [];
   const scores = scoresRes.data ?? [];
   const betaTesters = betaRes.data ?? [];
   const contributors = contributorsRes.data ?? [];
@@ -192,13 +188,6 @@ export default async function IntelligencePage() {
   }));
   const funnelMax = Math.max(1, ...funnel.map((f) => f.count));
   const acceptedCount = statusCounts.get("accepted") ?? 0;
-
-  // --- Top renter problems: research_responses grouped by category. ---
-  const problemCounts = tally(research.map((r) => r.category));
-  const problems = topEntries(problemCounts);
-  const problemsMax = problems.length > 0 ? problems[0][1] : 1;
-  const totalResearch = research.length;
-  const topProblem = problems[0];
 
   // --- Role demand: unnest role_interests text[] across all applicants. ---
   const roleCounts = tally(applicants.flatMap((a) => a.role_interests ?? []));
@@ -264,17 +253,6 @@ export default async function IntelligencePage() {
           caption={`${numberFmt.format(acceptedCount)} accepted so far`}
         />
         <AnswerCard
-          question="What's the biggest renter problem?"
-          value={topProblem ? RESEARCH_CATEGORY_LABELS[topProblem[0]] : "—"}
-          caption={
-            topProblem
-              ? `${numberFmt.format(topProblem[1])} of ${numberFmt.format(
-                  totalResearch,
-                )} responses`
-              : "No research responses yet"
-          }
-        />
-        <AnswerCard
           question="Which role is most wanted?"
           value={topRole ? (ROLE_LABELS[topRole[0]] ?? topRole[0]) : "—"}
           caption={
@@ -296,8 +274,8 @@ export default async function IntelligencePage() {
         />
       </section>
 
-      {/* Applicant funnel + renter problems side by side on wide screens. */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* Applicant funnel. */}
+      <div className="grid gap-6">
         <Section
           question="Where does the pipeline stand?"
           hint="Applicants by stage, new through to accepted."
@@ -312,27 +290,6 @@ export default async function IntelligencePage() {
                   status={status}
                   count={count}
                   max={funnelMax}
-                />
-              ))}
-            </ul>
-          )}
-        </Section>
-
-        <Section
-          question="What are renters actually struggling with?"
-          hint="Research responses grouped by problem area: the core renter intelligence."
-        >
-          {problems.length === 0 ? (
-            <Empty>No research responses yet.</Empty>
-          ) : (
-            <ul className="space-y-3">
-              {problems.map(([category, count], i) => (
-                <Bar
-                  key={category}
-                  label={RESEARCH_CATEGORY_LABELS[category] ?? category}
-                  count={count}
-                  max={problemsMax}
-                  emphasise={i === 0}
                 />
               ))}
             </ul>

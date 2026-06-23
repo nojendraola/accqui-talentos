@@ -12,57 +12,11 @@
 import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
-import { RESEARCH_SECTIONS } from "@/lib/constants/research-questions";
 import { RETENTION_POLICY } from "@/lib/constants/uploads";
 import { sendApplicationReceived } from "@/lib/email/resend";
 import { ensurePortalAccess } from "@/lib/auth/portalAccess";
 import { runAiReview } from "@/lib/ai/run-review";
 import { logAudit } from "@/lib/audit";
-
-type ResearchCategory = Database["public"]["Enums"]["research_category"];
-
-// ---------------------------------------------------------------------
-// Research question_key -> research_category map.
-//
-// research-questions.ts is the single source of truth for which keys are
-// "research" answers (we fan exactly those into research_responses). The
-// Question.category field is optional and currently unset there, so we keep a
-// local key->category map. Keys default to "other" when there's no closer
-// enum value (research_category has a fixed set — see types.ts Enums).
-// ---------------------------------------------------------------------
-const RESEARCH_CATEGORY_BY_KEY: Record<string, ResearchCategory> = {
-  // Renting experience (Step 4)
-  ever_rented: "other",
-  most_frustrating_part: "other",
-  issues_experienced: "other",
-  issue_story: "other",
-  wished_existed: "other",
-  ai_assistant_wish: "other",
-  // Viewing experience (Step 5a)
-  viewing_info_wanted: "property_condition",
-  property_matched_listing: "property_condition",
-  issues_after_moving: "move_in_problems",
-  // Move-in evidence (Step 5b)
-  took_photos_videos: "move_in_problems",
-  capture_tool: "move_in_problems",
-  storage_location: "move_in_problems",
-  needed_later: "move_in_problems",
-  easy_to_find: "move_in_problems",
-  // Deposit protection (Step 5c)
-  unfair_deduction: "deposit_disputes",
-  deduction_reason: "deposit_disputes",
-  had_evidence: "deposit_disputes",
-  challenge_successful: "deposit_disputes",
-  // Product discovery (Step 6 of the research set)
-  one_problem_to_solve: "other",
-};
-
-// Build the set of valid research keys from the canonical sections so that, if
-// a question is added/removed in research-questions.ts, we only fan keys that
-// genuinely belong to a research section.
-const RESEARCH_KEYS = new Set<string>(
-  RESEARCH_SECTIONS.flatMap((section) => section.questions.map((q) => q.key)),
-);
 
 /** Months from now as an ISO date string (YYYY-MM-DD). */
 function dateMonthsFromNow(months: number): string {
@@ -197,38 +151,10 @@ export async function submitApplication(
       return { ok: false, error: "This application has already been submitted." };
     }
 
-    // ---- Fan research answers into research_responses ----------------
-    // One row per non-empty answer whose key belongs to a research section.
-    type ResearchInsert =
-      Database["public"]["Tables"]["research_responses"]["Insert"];
-    const researchRows: ResearchInsert[] = [];
-    for (const [key, value] of Object.entries(answers)) {
-      if (!RESEARCH_KEYS.has(key)) continue;
-      const trimmed = (value ?? "").trim();
-      // Skip empties — including empty multi-select arrays ("[]").
-      if (trimmed === "" || trimmed === "[]") continue;
-      researchRows.push({
-        applicant_id: applicantId,
-        category: RESEARCH_CATEGORY_BY_KEY[key] ?? "other",
-        question_key: key,
-        answer: trimmed,
-        consent: consentResearch,
-      });
-    }
-
     // The applicants row is now promoted (draft=false). Everything below
     // is BEST-EFFORT post-commit work — schema drift on these side-effects
     // must NOT block the success path or strand the wizard on a spinner.
     // The user has already submitted; we log + carry on.
-
-    if (researchRows.length > 0) {
-      const { error: researchError } = await supabase
-        .from("research_responses")
-        .insert(researchRows);
-      if (researchError) {
-        console.error("[submit] research_responses insert failed (non-fatal):", researchError.message);
-      }
-    }
 
     // ---- Beta testers: opt-in upsert ---------------------------------
     if (consentBeta) {
