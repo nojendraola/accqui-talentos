@@ -249,6 +249,9 @@ function FlowEngine() {
   const validateCurrent = useCallback((): string | null => {
     const s = current;
     if (s.kind === "email-otp") {
+      // Name now lives on this opening card too (merged in), so it's gated here.
+      if ((basics.full_name ?? "").trim().length < 2)
+        return "Your name, please. At least two characters.";
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(basics.email))
         return "Enter a valid email address.";
       if (!(emailVerified && verifiedEmail === basics.email.trim().toLowerCase()))
@@ -262,7 +265,7 @@ function FlowEngine() {
     // Regular screens AND grouped screens both route through screenError, so a
     // group's Continue is blocked until every sub-field validates.
     return screenError(s, mergedRef.current);
-  }, [current, basics.email, emailVerified, verifiedEmail, applicantId, basicsSaveError, basicsBlockMsg]);
+  }, [current, basics.full_name, basics.email, emailVerified, verifiedEmail, applicantId, basicsSaveError, basicsBlockMsg]);
 
   const nextIdAfter = useCallback((id: string): string | null => {
     const vis = visibleScreens(mergedRef.current);
@@ -308,11 +311,18 @@ function FlowEngine() {
   // nonEmpty gate passes AND the admin can see no CV was attached, then advance.
   // We deliberately bypass validateCurrent — we just satisfied the gate here.
   const skipCv = useCallback(() => {
+    // CV now shares the final card with the Why + consent gate. Overlay
+    // cv_present as satisfied and re-check the whole card before advancing —
+    // skipping the upload must NOT bypass the other required fields on the card
+    // (most importantly the GDPR consent box). On a CV-only card this still
+    // advances immediately, since nothing else is left to validate.
+    const err = screenError(current, { ...mergedRef.current, cv_present: "skipped" });
+    if (err) { setError(err); return; }
     setAnswer("cv_present", "skipped", current.legacyStep);
     setError(null);
     const nid = nextIdAfter(currentId);
     if (nid) { setDirection(1); setCurrentId(nid); }
-  }, [setAnswer, current.legacyStep, nextIdAfter, currentId]);
+  }, [current, setAnswer, nextIdAfter, currentId]);
 
   // ── OTP callbacks ───────────────────────────────────────────────────────
   const onRequestOtp = useCallback(async (email: string) => {

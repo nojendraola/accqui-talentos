@@ -129,53 +129,42 @@ const INTERNSHIP_DURATION_OPTIONS: ScreenOption[] = [
 
 export const SCREENS: ScreenConfig[] = [
   // ════════ CHAPTER A — Basics (applicants columns via saveDraft) ════════
-  {
-    id: "name",
-    kind: "name",
-    chapter: "The basics",
-    legacyStep: 1,
-    questionKey: "full_name",
-    heading: "First things first. What's your name?",
-    helper: "Whatever you'd like us to call you.",
-    placeholder: "Your full name",
-    validate: (a) =>
-      (a.full_name ?? "").trim().length >= 2
-        ? null
-        : "Your name, please. At least two characters.",
-  },
+  // The opening card collects name + email together: EmailOtpInput renders the
+  // name field above the email, and the engine's email-otp gate also requires a
+  // name before it will advance (see validateCurrent in FlowEngine).
   {
     id: "email",
     kind: "email-otp",
     chapter: "The basics",
     legacyStep: 1,
     questionKey: "email",
-    heading: "Where can we reach you?",
-    helper: "We'll send a 6-digit code to verify it's really you.",
+    heading: "First things first.",
+    helper:
+      "Your name and email — we'll send a 6-digit code to verify it's really you.",
     placeholder: "you@example.com",
-    // Validation handled by the OTP gate in the engine (emailVerified).
+    // Name + OTP validation handled by the engine (validateCurrent / emailVerified).
   },
-  // ════════ SECTION 1 — Basic information ════════
-  // Country of living — reuses the location renderer (country + city).
+  // ════════ SECTION 1 — About you (basics, one card) ════════
   {
-    id: "location",
-    kind: "location",
-    chapter: "Basic information",
-    legacyStep: 1,
-    heading: "Where are you currently living?",
-    helper: "Country first, then we'll narrow it down from there.",
-    validate: (a) =>
-      (a.country ?? "").trim().length > 0
-        ? null
-        : "Tell us where you're based, at least the country.",
-  },
-  // Study details on one card — university + course + year.
-  {
-    id: "basics-study",
+    id: "about-you",
     kind: "group",
     chapter: "Basic information",
     legacyStep: 1,
-    heading: "Where are you studying?",
+    heading: "A bit about you",
+    helper:
+      "Country first, then the rest. Your phone is only used if we invite you to interview, never for marketing.",
     fields: [
+      {
+        id: "location",
+        kind: "location",
+        chapter: "Basic information",
+        legacyStep: 1,
+        heading: "",
+        validate: (a) =>
+          (a.country ?? "").trim().length > 0
+            ? null
+            : "Tell us where you're based, at least the country.",
+      },
       {
         id: "university",
         kind: "text",
@@ -206,17 +195,6 @@ export const SCREENS: ScreenConfig[] = [
         options: YEAR_OF_STUDY_OPTIONS,
         validate: nonEmpty("year_of_study", "Pick your current year of study."),
       },
-    ],
-  },
-  // Logistics on one card — phone + available start date + duration.
-  {
-    id: "basics-logistics",
-    kind: "group",
-    chapter: "Basic information",
-    legacyStep: 1,
-    heading: "A few quick logistics",
-    helper: "Your phone is only used if we invite you to interview, never for marketing.",
-    fields: [
       {
         id: "phone",
         kind: "phone",
@@ -255,28 +233,15 @@ export const SCREENS: ScreenConfig[] = [
         options: INTERNSHIP_DURATION_OPTIONS,
         validate: nonEmpty("internship_duration", "Pick a duration."),
       },
+      {
+        id: "links",
+        kind: "links",
+        chapter: "Basic information",
+        legacyStep: 1,
+        heading: "Anywhere we can see more of you? (all optional)",
+        optional: true,
+      },
     ],
-  },
-  // Links — optional.
-  {
-    id: "links",
-    kind: "links",
-    chapter: "Basic information",
-    legacyStep: 1,
-    heading: "Anywhere we can see more of you?",
-    helper: "All optional: LinkedIn, a portfolio, GitHub, X.",
-    optional: true,
-  },
-  // CV / résumé — required (UploadField provides the skip escape hatch).
-  {
-    id: "cv",
-    kind: "file",
-    chapter: "Basic information",
-    legacyStep: 1,
-    uploadKind: "cv",
-    heading: "Upload your CV / résumé",
-    helper: "PDF or Word doc · up to 25 MB.",
-    validate: nonEmpty("cv_present", "Attach your CV to continue. PDF or Word doc."),
   },
   // ════════ SECTION 2 — What pulls you in? ════════
   {
@@ -292,18 +257,6 @@ export const SCREENS: ScreenConfig[] = [
       "role_interests",
       "Pick at least one role, up to three.",
     ),
-  },
-
-  // ════════ Why Accqui? (candidate_answers, step 3) ════════
-  {
-    id: "accqui_attention",
-    kind: "voice",
-    chapter: "About Accqui",
-    legacyStep: 3,
-    questionKey: "accqui_attention",
-    heading: "Why do you want to join Accqui?",
-    voice: true,
-    validate: nonEmpty("accqui_attention", "Tell us why, in your own words."),
   },
 
   // ════════ SECTION 6 — Role-specific (candidate_answers, step 6) ════════
@@ -496,17 +449,47 @@ export const SCREENS: ScreenConfig[] = [
     validate: nonEmpty("legal_tenant_challenge", "What's the biggest one?"),
   },
 
+  // ════════ Almost there — Why Accqui + CV + consent (one card) ════════
   {
-    id: "gdpr_agreed",
-    kind: "gdpr",
+    id: "why-consent",
+    kind: "group",
     chapter: "Almost there",
     legacyStep: 6,
-    questionKey: "gdpr_agreed",
-    heading: "One last thing.",
-    validate: (a) =>
-      a.gdpr_agreed === "yes"
-        ? null
-        : "Please tick the box to confirm you're happy for us to store your application.",
+    heading: "Almost there.",
+    helper: "Your CV: PDF or Word doc · up to 25 MB.",
+    fields: [
+      {
+        id: "accqui_attention",
+        kind: "voice",
+        chapter: "Almost there",
+        legacyStep: 3,
+        questionKey: "accqui_attention",
+        heading: "Why do you want to join Accqui?",
+        voice: true,
+        validate: nonEmpty("accqui_attention", "Tell us why, in your own words."),
+      },
+      {
+        id: "cv",
+        kind: "file",
+        chapter: "Almost there",
+        legacyStep: 6,
+        uploadKind: "cv",
+        heading: "Upload your CV / résumé",
+        validate: nonEmpty("cv_present", "Attach your CV to continue. PDF or Word doc."),
+      },
+      {
+        id: "gdpr_agreed",
+        kind: "gdpr",
+        chapter: "Almost there",
+        legacyStep: 6,
+        questionKey: "gdpr_agreed",
+        heading: "",
+        validate: (a) =>
+          a.gdpr_agreed === "yes"
+            ? null
+            : "Please tick the box to confirm you're happy for us to store your application.",
+      },
+    ],
   },
 
   // ════════ TERMINAL ════════

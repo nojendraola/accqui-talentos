@@ -558,13 +558,27 @@ function EmailOtpInput(props: ScreenRendererProps) {
 
   return (
     <div>
+      {/* Name lives on this opening card too (merged from the old standalone
+          name screen). The engine's email-otp gate requires it before advancing. */}
+      <label className="play-field" style={{ marginBottom: 16 }}>
+        <span className="play-field__label">Full name</span>
+        <input
+          type="text"
+          className="play-input"
+          value={basics.full_name}
+          autoFocus={CAN_AUTOFOCUS}
+          autoComplete="name"
+          placeholder="Your full name"
+          onChange={(e) => setBasic({ full_name: e.target.value })}
+        />
+      </label>
       <div className="play-otp-wrap">
         <input
           ref={emailRef}
           type="email"
           className={`play-input${emailVerified ? " play-input--verified" : ""}`}
           value={basics.email}
-          autoFocus={CAN_AUTOFOCUS}
+          autoFocus={false}
           autoComplete="email"
           readOnly={emailVerified}
           placeholder="you@example.com"
