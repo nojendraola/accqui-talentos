@@ -111,13 +111,14 @@ async function sendCore(
   // RESEND_FROM_EMAIL may itself already contain the wrapped format
   // (e.g. "Accqui <hello@mail.accqui.com>") — detect that and pass through.
   // Otherwise we wrap with RESEND_FROM_NAME (defaults to "Accqui").
-  const rawFromEmail = process.env.RESEND_FROM_EMAIL || "hello@accqui.com";
-  // A template may override the display name (e.g. "Team Accqui" for the
-  // Restart London campaign); otherwise fall back to the global default.
-  const fromName =
-    EMAIL_TEMPLATES[templateKey]?.fromName ||
-    process.env.RESEND_FROM_NAME ||
-    "Accqui";
+  // A template may override the display name and/or the sending address (e.g.
+  // "Team Accqui <hello@mail.accqui.com>" for the Restart London campaign);
+  // otherwise fall back to the global defaults. Reply-to stays on the monitored
+  // mailbox (set in the payload below) so replies never hit a send-only domain.
+  const tpl = EMAIL_TEMPLATES[templateKey];
+  const rawFromEmail =
+    tpl?.fromEmail || process.env.RESEND_FROM_EMAIL || "hello@accqui.com";
+  const fromName = tpl?.fromName || process.env.RESEND_FROM_NAME || "Accqui";
   const from = rawFromEmail.includes("<")
     ? rawFromEmail
     : `${fromName} <${rawFromEmail}>`;

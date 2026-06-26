@@ -103,6 +103,8 @@ export interface EmailTemplate {
   criticality: "critical" | "best-effort";
   /** Optional sender display-name override (defaults to RESEND_FROM_NAME). */
   fromName?: string;
+  /** Optional sender address override (defaults to RESEND_FROM_EMAIL). */
+  fromEmail?: string;
   /** Documented variables this template uses. */
   variables: TemplateVariable[];
   /** Render the email from the given variables. */
@@ -1597,6 +1599,7 @@ const restartLondonInvite: EmailTemplate = {
     "Sent manually by an admin from /admin/restart-london to imported, eligible Restart London recipients. Never automated.",
   criticality: "best-effort",
   fromName: "Team Accqui",
+  fromEmail: "hello@mail.accqui.com",
   variables: [
     {
       name: "firstName",
@@ -1644,27 +1647,53 @@ const restartLondonInvite: EmailTemplate = {
       footerLine,
       unsubscribeUrl,
     ].join("\n");
-    // Deliberately plain + text-like (no logo banner, no CTA button). A simple
-    // personal-looking email is far more likely to land in Gmail's Primary tab
-    // than a designed marketing layout, and it reads as written by a person.
+    // Branded, Outlook-safe table layout: Accqui logo, blue CTA button, on the
+    // brand paper background. (Richer than a plain note, so slightly more likely
+    // to land in Gmail's Promotions tab — that trade-off is intentional here.)
     const html = `
-  <div style="margin:0;padding:0;">
-    <div style="max-width:540px;margin:0 auto;padding:8px 4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.62;color:#111111;">
-      <p style="margin:0 0 16px;">Hi ${escapeHtml(firstName)},</p>
-      <p style="margin:0 0 16px;">A little while ago you applied to Restart London. That process has now wrapped up, but before you move on, there's something we'd really like you to see.</p>
-      <p style="margin:0 0 16px;">Think about the last place you rented.</p>
-      <p style="margin:0 0 16px;">You got about fifteen minutes inside, and then you were expected to commit to a year of your life. You had no idea what the last tenant went through. No idea how the landlord behaves once the deposit clears. No idea which small thing you spotted at the viewing would become the problem that wrecks the whole tenancy. Nobody does. That information just doesn't exist anywhere you can reach it.</p>
-      <p style="margin:0 0 16px;">That's the part of renting nobody can see today: the real history of a property, the truth about a landlord, the experience of the people who lived there before you. We're building it. We call it the truth layer for renting.</p>
-      <p style="margin:0 0 16px;">Our vision is simple. No one should ever have to sign in the dark again.</p>
-      <p style="margin:0 0 16px;">Restart London is our sister company, and Accqui is where this gets built. It's early and the team is small, so whoever joins now shapes all of it. Whether you're into engineering, design, marketing, ops or research, there's real work here with your name on it.</p>
-      <p style="margin:0 0 16px;">You already put yourself forward once, which tells us you might be exactly who we're looking for. If any of this lands with you, come build it with us:</p>
-      <p style="margin:0 0 16px;"><a href="https://accqui.com/join" style="color:#1a56db;">https://accqui.com/join</a></p>
-      <p style="margin:0 0 16px;">If you've already applied, thank you. We're reading through them now.</p>
-      <p style="margin:0 0 16px;">Any questions, just reply to this email. We're happy to help.</p>
-      <p style="margin:0 0 4px;">Team Accqui</p>
-      <p style="margin:24px 0 0;font-size:12px;line-height:1.6;color:#8a8a8a;">${escapeHtml(footerLine)} <a href="${unsubscribeUrl}" style="color:#8a8a8a;">Unsubscribe</a></p>
-    </div>
-  </div>`;
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${PLAY_PAPER};margin:0;padding:0;">
+    <tr>
+      <td align="center" style="padding:32px 16px;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background:#ffffff;border-radius:14px;">
+          <tr><td align="center" style="padding:36px 40px 10px;">
+            <img src="${BRAND_LOCKUP_URL}" alt="Accqui" width="168" style="display:block;width:168px;max-width:168px;height:auto;border:0;outline:none;text-decoration:none;">
+          </td></tr>
+          <tr><td style="padding:6px 40px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+            <p style="margin:0 0 10px;font-size:11px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:${PLAY_BLUE};">An invitation from Team Accqui</p>
+            <h1 style="margin:0 0 18px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">You shouldn&rsquo;t have to rent blind.</h1>
+          </td></tr>
+          <tr><td style="padding:0 40px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.62;color:${PLAY_INK};">
+            <p style="margin:0 0 16px;">Hi ${escapeHtml(firstName)},</p>
+            <p style="margin:0 0 16px;">A little while ago you applied to Restart London. That process has now wrapped up, but before you move on, there&rsquo;s something we&rsquo;d really like you to see.</p>
+            <p style="margin:0 0 16px;">Think about the last place you rented. You got about fifteen minutes inside, and then you were expected to commit to a year of your life. You had no idea what the last tenant went through. No idea how the landlord behaves once the deposit clears. No idea which small thing you spotted at the viewing would become the problem that wrecks the whole tenancy. Nobody does. That information just doesn&rsquo;t exist anywhere you can reach it.</p>
+            <p style="margin:0 0 16px;">That&rsquo;s the part of renting nobody can see today: the real history of a property, the truth about a landlord, the experience of the people who lived there before you. We&rsquo;re building it. We call it the <strong>truth layer for renting</strong>.</p>
+            <p style="margin:0 0 16px;">Our vision is simple. No one should ever have to sign in the dark again.</p>
+            <p style="margin:0 0 16px;">Restart London is our sister company, and Accqui is where this gets built. It&rsquo;s early and the team is small, so whoever joins now shapes all of it. Whether you&rsquo;re into engineering, design, marketing, ops or research, there&rsquo;s real work here with your name on it.</p>
+            <p style="margin:0 0 24px;">You already put yourself forward once, which tells us you might be exactly who we&rsquo;re looking for. If any of this lands with you, come build it with us.</p>
+          </td></tr>
+          <tr><td align="center" style="padding:0 40px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+              <td align="center" bgcolor="${PLAY_BLUE}" style="border-radius:999px;">
+                <a href="https://accqui.com/join" style="display:inline-block;padding:14px 34px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px;">Apply to Accqui &rarr;</a>
+              </td>
+            </tr></table>
+          </td></tr>
+          <tr><td align="center" style="padding:10px 40px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:${PLAY_MUTED};">
+            or go to <a href="https://accqui.com/join" style="color:${PLAY_BLUE};text-decoration:underline;">accqui.com/join</a>
+          </td></tr>
+          <tr><td style="padding:22px 40px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.62;color:${PLAY_INK};">
+            <p style="margin:0 0 16px;">If you&rsquo;ve already applied, thank you. We&rsquo;re reading through them now.</p>
+            <p style="margin:0 0 16px;">Any questions, just reply to this email. We&rsquo;re happy to help.</p>
+            <p style="margin:0;font-weight:600;">Team Accqui</p>
+          </td></tr>
+          <tr><td style="padding:26px 40px 36px;">
+            <hr style="border:none;height:1px;background:rgba(17,17,17,0.10);margin:0 0 16px;">
+            <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:${PLAY_MUTED};">${escapeHtml(footerLine)} <a href="${unsubscribeUrl}" style="color:${PLAY_MUTED};text-decoration:underline;">Unsubscribe</a></p>
+          </td></tr>
+        </table>
+      </td>
+    </tr>
+  </table>`;
     return { subject, text, html };
   },
 };
