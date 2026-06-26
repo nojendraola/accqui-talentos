@@ -75,7 +75,8 @@ export type EmailTemplateKey =
   | "feedback-request"
   | "heard-edition"
   | "application-follow-up"
-  | "application-status-update";
+  | "application-status-update"
+  | "restart-london-invite";
 
 export interface TemplateVariable {
   name: string;
@@ -1585,6 +1586,112 @@ const applicationStatusUpdate: EmailTemplate = {
   },
 };
 
+const restartLondonInvite: EmailTemplate = {
+  key: "restart-london-invite",
+  name: "Restart London: invitation to apply",
+  description:
+    "Warm invitation to a Restart London applicant to apply for an internship at Accqui, our sister company. Sent manually by an admin to imported Restart London recipients. Includes a one-click unsubscribe footer and List-Unsubscribe headers.",
+  when:
+    "Sent manually by an admin from /admin/restart-london to imported, eligible Restart London recipients. Never automated.",
+  criticality: "best-effort",
+  variables: [
+    {
+      name: "firstName",
+      description: "Recipient's first name.",
+      sample: "Nisarg",
+    },
+    {
+      name: "unsubscribeUrl",
+      description:
+        "Absolute URL to the recipient's one-click unsubscribe page, includes their unsubscribe token.",
+      sample: "https://accqui.com/unsubscribe?token=sample-unsubscribe-token",
+    },
+  ],
+  render: (vars) => {
+    const firstName = String(vars.firstName ?? "").trim() || "there";
+    const unsubscribeUrl = String(vars.unsubscribeUrl ?? "");
+    const subject = "An invitation to apply to Accqui";
+    const footerLine =
+      "You're receiving this because you applied to Restart London, Accqui's sister company. If you'd prefer not to hear from us, unsubscribe here:";
+    const text = [
+      `Hi ${firstName},`,
+      "",
+      "I hope you're doing well.",
+      "",
+      "Thank you once again for your interest in joining Restart London. We really appreciated the time and effort you put into your application.",
+      "",
+      "Our hiring process for Restart London has now been completed. However, we'd love to invite you to apply for an internship at Accqui, our sister company.",
+      "",
+      "Accqui is an early-stage startup on a mission to make renting more transparent and trustworthy for millions of tenants across the UK. As a founding intern, you'll have the opportunity to work closely with the team, take ownership of meaningful projects, and gain hands-on startup experience across product, marketing, design, operations, research, and technology.",
+      "",
+      "If that sounds like something you'd enjoy, you can submit your application here:",
+      "https://accqui.com/join",
+      "",
+      "If you've already applied, thank you. We'll be reviewing applications soon, and we're looking forward to learning more about you.",
+      "",
+      "If you have any questions about the role or the company, feel free to reply to this email. We'd be happy to help.",
+      "",
+      "Best regards,",
+      "Ola",
+      "Founder, Accqui",
+      "",
+      footerLine,
+      unsubscribeUrl,
+    ].join("\n");
+    const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · an invitation", PLAY_BLUE)}
+      <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        An invitation to apply.
+      </h1>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">Hi ${escapeHtml(firstName)},</p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        I hope you&rsquo;re doing well.
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Thank you once again for your interest in joining Restart London. We really appreciated the time and effort you put into your application.
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Our hiring process for Restart London has now been completed. However, we&rsquo;d love to invite you to apply for an internship at Accqui, our sister company.
+      </p>
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Accqui is an early-stage startup on a mission to make renting more transparent and trustworthy for millions of tenants across the UK. As a founding intern, you&rsquo;ll have the opportunity to work closely with the team, take ownership of meaningful projects, and gain hands-on startup experience across product, marketing, design, operations, research, and technology.
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        If that sounds like something you&rsquo;d enjoy, you can submit your application here:
+      </p>
+      <p style="margin:0 0 28px;">
+        <a href="https://accqui.com/join" style="display:inline-block;background:${PLAY_INK};color:${PLAY_PAPER};text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
+          Apply to Accqui &rarr;
+        </a>
+      </p>
+      <p style="margin:0 0 28px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        Or paste this link into your browser:<br>
+        <a href="https://accqui.com/join" style="color:${PLAY_BLUE};word-break:break-all;text-decoration:underline;">https://accqui.com/join</a>
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        If you&rsquo;ve already applied, thank you. We&rsquo;ll be reviewing applications soon, and we&rsquo;re looking forward to learning more about you.
+      </p>
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        If you have any questions about the role or the company, feel free to reply to this email. We&rsquo;d be happy to help.
+      </p>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_INK};">
+        Best regards,<br>
+        Ola<br>
+        <span style="color:${PLAY_MUTED};">Founder, Accqui</span>
+      </p>
+      <hr style="border:none;height:1px;background:rgba(17,17,17,0.12);margin:28px 0;">
+      <p style="margin:0;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">
+        ${escapeHtml(footerLine)}<br>
+        <a href="${unsubscribeUrl}" style="color:${PLAY_BLUE};word-break:break-all;text-decoration:underline;">Unsubscribe</a>
+      </p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
 // ─── Registry ─────────────────────────────────────────────────────────────
 
 export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
@@ -1608,6 +1715,7 @@ export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
   "heard-edition": heardEdition,
   "application-follow-up": applicationFollowUp,
   "application-status-update": applicationStatusUpdate,
+  "restart-london-invite": restartLondonInvite,
 };
 
 export function getTemplate(key: EmailTemplateKey): EmailTemplate {

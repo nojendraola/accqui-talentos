@@ -127,6 +127,23 @@ async function sendCore(
   }
 
   const resend = new Resend(apiKey);
+  // List-Unsubscribe headers: only for templates that pass an unsubscribeUrl
+  // var (e.g. restart-london-invite). Gmail/Outlook surface a native
+  // unsubscribe affordance, and one-click POST hits /api/unsubscribe. The
+  // human page var is /unsubscribe; the header POST URL swaps that first path
+  // segment for /api/unsubscribe. Fully backward compatible: no var, no
+  // headers, every other template's payload is unchanged.
+  const unsubscribeUrl =
+    typeof vars.unsubscribeUrl === "string" ? vars.unsubscribeUrl : "";
+  const unsubHeaders: Record<string, string> | undefined = unsubscribeUrl
+    ? {
+        "List-Unsubscribe": `<${unsubscribeUrl.replace(
+          "/unsubscribe",
+          "/api/unsubscribe",
+        )}>, <mailto:hello@accqui.com?subject=unsubscribe>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      }
+    : undefined;
   // Template copy invites replies ("write to hello@accqui.com") but the from
   // address may be a send-only subdomain (e.g. mail.accqui.com) — route
   // replies to the monitored mailbox so they never bounce.
@@ -137,6 +154,7 @@ async function sendCore(
     subject: rendered.subject,
     text: rendered.text,
     html: rendered.html,
+    ...(unsubHeaders ? { headers: unsubHeaders } : {}),
   };
 
   let lastError: Error = new Error("Resend failed: unknown error");
@@ -406,6 +424,23 @@ export async function sendApplicationFollowUp(
     "application-follow-up",
     to,
     { firstName, resumeUrl },
+    { requireKey: true, ...opts },
+  );
+}
+
+/** Invite a Restart London applicant to apply for an internship at Accqui.
+ *  Sent manually by an admin. Critical key gating mirrors sendApplicationFollowUp
+ *  (throws if not configured). The unsubscribeUrl var also drives the
+ *  List-Unsubscribe headers attached in sendCore. */
+export async function sendRestartLondonInvite(
+  to: string,
+  vars: { firstName: string; unsubscribeUrl: string },
+  opts?: SendContext,
+): Promise<void> {
+  await send(
+    "restart-london-invite",
+    to,
+    { firstName: vars.firstName, unsubscribeUrl: vars.unsubscribeUrl },
     { requireKey: true, ...opts },
   );
 }

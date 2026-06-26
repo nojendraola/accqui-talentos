@@ -1209,6 +1209,58 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["bug_reports"]["Insert"]>
         Relationships: []
       }
+      restart_london_recipients: {
+        Row: {
+          id: string
+          email: string
+          full_name: string | null
+          first_name: string | null
+          internship_role: string | null
+          source_status: string | null
+          email_valid: boolean
+          email_corrected: boolean
+          suppressed: boolean
+          unsubscribe_token: string
+          send_status: string
+          last_sent_at: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          email: string
+          full_name?: string | null
+          first_name?: string | null
+          internship_role?: string | null
+          source_status?: string | null
+          email_valid?: boolean
+          email_corrected?: boolean
+          suppressed?: boolean
+          unsubscribe_token: string
+          send_status?: string
+          last_sent_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["restart_london_recipients"]["Insert"]>
+        Relationships: []
+      }
+      email_suppressions: {
+        Row: {
+          email: string
+          reason: string
+          source: string | null
+          created_at: string
+        }
+        Insert: {
+          email: string
+          reason: string
+          source?: string | null
+          created_at?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["email_suppressions"]["Insert"]>
+        Relationships: []
+      }
     }
     Views: Record<string, never>
     Functions: {
