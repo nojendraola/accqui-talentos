@@ -16,7 +16,7 @@
 
 import { Resend } from "resend";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { type EmailTemplateKey, type RenderedEmail } from "./templates";
+import { EMAIL_TEMPLATES, type EmailTemplateKey, type RenderedEmail } from "./templates";
 import { renderWithOverrides } from "./template-loader";
 
 /** Optional entity context recorded on the email_sends row so a send can be
@@ -112,7 +112,12 @@ async function sendCore(
   // (e.g. "Accqui <hello@mail.accqui.com>") — detect that and pass through.
   // Otherwise we wrap with RESEND_FROM_NAME (defaults to "Accqui").
   const rawFromEmail = process.env.RESEND_FROM_EMAIL || "hello@accqui.com";
-  const fromName = process.env.RESEND_FROM_NAME || "Accqui";
+  // A template may override the display name (e.g. "Team Accqui" for the
+  // Restart London campaign); otherwise fall back to the global default.
+  const fromName =
+    EMAIL_TEMPLATES[templateKey]?.fromName ||
+    process.env.RESEND_FROM_NAME ||
+    "Accqui";
   const from = rawFromEmail.includes("<")
     ? rawFromEmail
     : `${fromName} <${rawFromEmail}>`;

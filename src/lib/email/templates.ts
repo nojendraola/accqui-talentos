@@ -101,6 +101,8 @@ export interface EmailTemplate {
   when: string;
   /** Whether failure to send is a critical user-blocking event. */
   criticality: "critical" | "best-effort";
+  /** Optional sender display-name override (defaults to RESEND_FROM_NAME). */
+  fromName?: string;
   /** Documented variables this template uses. */
   variables: TemplateVariable[];
   /** Render the email from the given variables. */
@@ -1594,6 +1596,7 @@ const restartLondonInvite: EmailTemplate = {
   when:
     "Sent manually by an admin from /admin/restart-london to imported, eligible Restart London recipients. Never automated.",
   criticality: "best-effort",
+  fromName: "Team Accqui",
   variables: [
     {
       name: "firstName",
@@ -1610,82 +1613,56 @@ const restartLondonInvite: EmailTemplate = {
   render: (vars) => {
     const firstName = String(vars.firstName ?? "").trim() || "there";
     const unsubscribeUrl = String(vars.unsubscribeUrl ?? "");
-    const subject = "An invitation to apply to Accqui";
+    const subject =
+      "After your Restart London application, one more invitation";
     const footerLine =
       "You're receiving this because you applied to Restart London, Accqui's sister company. If you'd prefer not to hear from us, unsubscribe here:";
     const text = [
       `Hi ${firstName},`,
       "",
-      "I hope you're doing well.",
+      "A little while ago you applied to Restart London. That process has now wrapped up, but before you move on, there's something we'd really like you to see.",
       "",
-      "Thank you once again for your interest in joining Restart London. We really appreciated the time and effort you put into your application.",
+      "Think about the last place you rented.",
       "",
-      "Our hiring process for Restart London has now been completed. However, we'd love to invite you to apply for an internship at Accqui, our sister company.",
+      "You got about fifteen minutes inside, and then you were expected to commit to a year of your life. You had no idea what the last tenant went through. No idea how the landlord behaves once the deposit clears. No idea which small thing you spotted at the viewing would become the problem that wrecks the whole tenancy. Nobody does. That information just doesn't exist anywhere you can reach it.",
       "",
-      "Accqui is an early-stage startup on a mission to make renting more transparent and trustworthy for millions of tenants across the UK. As a founding intern, you'll have the opportunity to work closely with the team, take ownership of meaningful projects, and gain hands-on startup experience across product, marketing, design, operations, research, and technology.",
+      "That's the part of renting nobody can see today: the real history of a property, the truth about a landlord, the experience of the people who lived there before you. We're building it. We call it the truth layer for renting.",
       "",
-      "If that sounds like something you'd enjoy, you can submit your application here:",
+      "Our vision is simple. No one should ever have to sign in the dark again.",
+      "",
+      "Restart London is our sister company, and Accqui is where this gets built. It's early and the team is small, so whoever joins now shapes all of it. Whether you're into engineering, design, marketing, ops or research, there's real work here with your name on it.",
+      "",
+      "You already put yourself forward once, which tells us you might be exactly who we're looking for. If any of this lands with you, come build it with us:",
       "https://accqui.com/join",
       "",
-      "If you've already applied, thank you. We'll be reviewing applications soon, and we're looking forward to learning more about you.",
+      "If you've already applied, thank you. We're reading through them now.",
       "",
-      "If you have any questions about the role or the company, feel free to reply to this email. We'd be happy to help.",
+      "Any questions, just reply to this email. We're happy to help.",
       "",
-      "Best regards,",
-      "Ola",
-      "Founder, Accqui",
+      "Team Accqui",
       "",
       footerLine,
       unsubscribeUrl,
     ].join("\n");
+    // Deliberately plain + text-like (no logo banner, no CTA button). A simple
+    // personal-looking email is far more likely to land in Gmail's Primary tab
+    // than a designed marketing layout, and it reads as written by a person.
     const html = `
-  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
-    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
-      ${emailHeader("Accqui · an invitation", PLAY_BLUE)}
-      <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
-        An invitation to apply.
-      </h1>
-      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">Hi ${escapeHtml(firstName)},</p>
-      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        I hope you&rsquo;re doing well.
-      </p>
-      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        Thank you once again for your interest in joining Restart London. We really appreciated the time and effort you put into your application.
-      </p>
-      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        Our hiring process for Restart London has now been completed. However, we&rsquo;d love to invite you to apply for an internship at Accqui, our sister company.
-      </p>
-      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        Accqui is an early-stage startup on a mission to make renting more transparent and trustworthy for millions of tenants across the UK. As a founding intern, you&rsquo;ll have the opportunity to work closely with the team, take ownership of meaningful projects, and gain hands-on startup experience across product, marketing, design, operations, research, and technology.
-      </p>
-      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        If that sounds like something you&rsquo;d enjoy, you can submit your application here:
-      </p>
-      <p style="margin:0 0 28px;">
-        <a href="https://accqui.com/join" style="display:inline-block;background:${PLAY_INK};color:${PLAY_PAPER};text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
-          Apply to Accqui &rarr;
-        </a>
-      </p>
-      <p style="margin:0 0 28px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
-        Or paste this link into your browser:<br>
-        <a href="https://accqui.com/join" style="color:${PLAY_BLUE};word-break:break-all;text-decoration:underline;">https://accqui.com/join</a>
-      </p>
-      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        If you&rsquo;ve already applied, thank you. We&rsquo;ll be reviewing applications soon, and we&rsquo;re looking forward to learning more about you.
-      </p>
-      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        If you have any questions about the role or the company, feel free to reply to this email. We&rsquo;d be happy to help.
-      </p>
-      <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_INK};">
-        Best regards,<br>
-        Ola<br>
-        <span style="color:${PLAY_MUTED};">Founder, Accqui</span>
-      </p>
-      <hr style="border:none;height:1px;background:rgba(17,17,17,0.12);margin:28px 0;">
-      <p style="margin:0;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">
-        ${escapeHtml(footerLine)}<br>
-        <a href="${unsubscribeUrl}" style="color:${PLAY_BLUE};word-break:break-all;text-decoration:underline;">Unsubscribe</a>
-      </p>
+  <div style="margin:0;padding:0;">
+    <div style="max-width:540px;margin:0 auto;padding:8px 4px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.62;color:#111111;">
+      <p style="margin:0 0 16px;">Hi ${escapeHtml(firstName)},</p>
+      <p style="margin:0 0 16px;">A little while ago you applied to Restart London. That process has now wrapped up, but before you move on, there's something we'd really like you to see.</p>
+      <p style="margin:0 0 16px;">Think about the last place you rented.</p>
+      <p style="margin:0 0 16px;">You got about fifteen minutes inside, and then you were expected to commit to a year of your life. You had no idea what the last tenant went through. No idea how the landlord behaves once the deposit clears. No idea which small thing you spotted at the viewing would become the problem that wrecks the whole tenancy. Nobody does. That information just doesn't exist anywhere you can reach it.</p>
+      <p style="margin:0 0 16px;">That's the part of renting nobody can see today: the real history of a property, the truth about a landlord, the experience of the people who lived there before you. We're building it. We call it the truth layer for renting.</p>
+      <p style="margin:0 0 16px;">Our vision is simple. No one should ever have to sign in the dark again.</p>
+      <p style="margin:0 0 16px;">Restart London is our sister company, and Accqui is where this gets built. It's early and the team is small, so whoever joins now shapes all of it. Whether you're into engineering, design, marketing, ops or research, there's real work here with your name on it.</p>
+      <p style="margin:0 0 16px;">You already put yourself forward once, which tells us you might be exactly who we're looking for. If any of this lands with you, come build it with us:</p>
+      <p style="margin:0 0 16px;"><a href="https://accqui.com/join" style="color:#1a56db;">https://accqui.com/join</a></p>
+      <p style="margin:0 0 16px;">If you've already applied, thank you. We're reading through them now.</p>
+      <p style="margin:0 0 16px;">Any questions, just reply to this email. We're happy to help.</p>
+      <p style="margin:0 0 4px;">Team Accqui</p>
+      <p style="margin:24px 0 0;font-size:12px;line-height:1.6;color:#8a8a8a;">${escapeHtml(footerLine)} <a href="${unsubscribeUrl}" style="color:#8a8a8a;">Unsubscribe</a></p>
     </div>
   </div>`;
     return { subject, text, html };
