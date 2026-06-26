@@ -96,21 +96,15 @@ export default async function RestartLondonPage({
         are auto-excluded.
       </div>
 
-      {counts.total === 0 ? (
-        <section className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
-          <p className="px-6 py-10 text-center text-sm text-[var(--brand-gray-admin)]">
-            No recipients yet. Import the CSV to begin.
-          </p>
-        </section>
-      ) : (
-        <RestartLondonCampaign
-          rows={rows}
-          total={total}
-          counts={counts}
-          page={page}
-          resendConfigured={resendConfigured}
-        />
-      )}
+      {/* Always render the campaign island so the Import control is available
+          even when the list is empty (it shows its own empty-table message). */}
+      <RestartLondonCampaign
+        rows={rows}
+        total={total}
+        counts={counts}
+        page={page}
+        resendConfigured={resendConfigured}
+      />
     </div>
   );
 }
