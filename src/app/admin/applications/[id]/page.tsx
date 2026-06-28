@@ -12,6 +12,7 @@ import { authorizeAdmin } from "@/lib/admin/guards";
 import { ROLE_LABELS } from "@/lib/constants/roles";
 import { StatusControl } from "@/components/admin/StatusControl";
 import { DownloadApplicationPdfButton } from "@/components/admin/DownloadApplicationPdfButton";
+import { DownloadAiReviewPdfButton } from "@/components/admin/DownloadAiReviewPdfButton";
 import {
   InterviewScheduleCard,
   type ScheduleInterview,
@@ -572,7 +573,8 @@ export default async function CandidateProfilePage({
                 No AI review yet.
               </p>
             )}
-            <div className="mt-4">
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              {score && <DownloadAiReviewPdfButton applicantId={id} />}
               <RunAiReviewButton applicantId={id} hasExistingReview={!!score} />
             </div>
           </Card>
