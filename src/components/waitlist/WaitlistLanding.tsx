@@ -54,9 +54,6 @@ export function WaitlistLanding() {
             <a className="cbtn" href="#flow">
               Enter now &rarr;
             </a>
-            <Link className="terms" href="/giveaway-terms">
-              Read the giveaway terms &amp; conditions
-            </Link>
             <span className="silh" aria-hidden="true">
               🎤
             </span>
@@ -149,9 +146,6 @@ export function WaitlistLanding() {
             <a className="give-a" href="#flow">
               Start my review &rarr;
             </a>
-            <div className="give-terms">
-              <Link href="/giveaway-terms">Full giveaway terms &amp; conditions</Link>
-            </div>
           </div>
         </section>
 
@@ -159,7 +153,6 @@ export function WaitlistLanding() {
           <span>© 2026 Accqui · Listening first.</span>
           <span>
             <Link href="/privacy">Privacy</Link> &nbsp;·&nbsp;{" "}
-            <Link href="/giveaway-terms">Giveaway terms</Link> &nbsp;·&nbsp;{" "}
             <Link href="/home">See the full site &rarr;</Link>
           </span>
         </footer>

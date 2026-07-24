@@ -696,7 +696,6 @@ export function ReviewFlow() {
             >
               {submitting ? "Submitting…" : "Submit review + enter the draw"}
             </button>
-            <div className="flow-cta-note">By entering you agree to the giveaway terms.</div>
           </div>
         </div>
 
