@@ -242,7 +242,15 @@ export function MoveInStudio() {
   const progressLabelId = `${uid}-progress-label`;
 
   return (
-    <section className="play-movein" aria-labelledby={`${uid}-heading`}>
+    <section
+      id="move-in"
+      className="play-movein"
+      aria-labelledby={`${uid}-heading`}
+      /* Clear the fixed 64px sticky nav when jumped to via /#move-in
+         (or the Toolkit roadmap card). No token exists for this yet;
+         inline scroll-margin-top per the task brief. */
+      style={{ scrollMarginTop: "80px" }}
+    >
       <div className="play-movein__inner">
 
         {/* ── LEFT: copy column ──────────────────────────────── */}

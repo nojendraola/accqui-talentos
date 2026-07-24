@@ -10,8 +10,9 @@
   /* Extra vertical breathing room — the wall needs space */
   padding-top: clamp(80px, 12vw, 160px);
   padding-bottom: clamp(80px, 12vw, 160px);
-  /* Slight cream wash to distinguish from siblings */
-  background: var(--paper);
+  /* Distinct ground (--paper-2) so the testimony reads as a deliberate
+     pause between sections, not more of the same paper */
+  background: var(--paper-2);
   position: relative;
   overflow: visible; /* cards can peek outside */
 }
@@ -37,6 +38,59 @@
   max-width: 14ch;
   line-height: 1.02;
 }
+
+/* ── Featured lead quote — one voice, amplified above the wall ── */
+
+.dsgn-play .play-voices .vw-feature {
+  margin: 0 0 clamp(48px, 7vw, 88px);
+  /* left edge aligns with the wall cards (which sit inside 8px padding) */
+  padding: 0 8px;
+}
+
+.dsgn-play .play-voices .vw-feature__quote {
+  margin: 0;
+  /* magazine pull-quote scale — the emotional anchor of the section */
+  font-size: clamp(34px, 5vw, 60px);
+  font-weight: var(--fw-medium); /* 500 — within the 400–500 range */
+  line-height: var(--lh-tight);
+  letter-spacing: var(--track-display);
+  color: var(--ink-2);
+  font-style: normal;
+  /* tight measure so the quote breaks across lines for weight */
+  max-width: 22ch;
+  text-wrap: balance;
+}
+
+/* Enlarged coral underline — same drumbeat as the cards, more presence */
+.dsgn-play .play-voices .vw-feature__underline {
+  height: 6px;
+  width: 120px;
+  border-radius: 3px;
+  background: var(--coral);
+  margin-top: clamp(22px, 2.6vw, 34px);
+}
+
+.dsgn-play .play-voices .vw-feature__meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+/* Mono marker + source — the "data" register beneath the voice */
+.dsgn-play .play-voices .vw-feature__marker,
+.dsgn-play .play-voices .vw-feature__src {
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono-xs);
+  font-weight: 500;
+  letter-spacing: var(--track-mono);
+  text-transform: uppercase;
+  font-style: normal;
+}
+
+.dsgn-play .play-voices .vw-feature__marker { color: var(--muted); }
+.dsgn-play .play-voices .vw-feature__src { color: var(--muted-2); }
 
 /* ── Card wall (the irregular pinned grid) ──────────────────── */
 

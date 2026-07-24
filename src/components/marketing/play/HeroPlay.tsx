@@ -36,6 +36,12 @@ const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 // Magnetic delta — reduced from 0.28 → 0.18 per directive (subtler pull).
 const MAG_DELTA = 0.18;
 
+// Roadmap CTA — label hardcoded locally (intentionally NOT added to
+// landingContent). Points at the in-page Toolkit "What's coming" section
+// (#product) so the hero has a visible door to the product roadmap, which
+// is otherwise only reachable via the nav link that's hidden on mobile.
+const ROADMAP_CTA_LABEL = "See what we're building →";
+
 /* ══════════════════════════════════════════════════════════════════
    CANVAS — drifting dots that repel from the pointer
    Pure DOM: refs + rAF only. Zero React state.
@@ -449,7 +455,8 @@ function PlayHero() {
           {HERO.standfirst}
         </motion.p>
 
-        {/* ── CTAs — inline waitlist capture + story link ── */}
+        {/* ── CTAs — inline waitlist capture, two ghost doors (story +
+             roadmap), and one demoted quiet text link ── */}
         <motion.div
           className="play-hero__ctas"
           initial={reduced ? undefined : { opacity: 0, y: 20 }}
@@ -473,15 +480,22 @@ function PlayHero() {
           >
             {HERO.ctaSecondary.label}
           </MagneticLink>
-          {/* Third door — a real peer button, equal geometry to Story, so the
-              contributor path is visible on the first screen (and on mobile,
-              where the nav links collapse). */}
-          <MagneticLink
-            href={HERO.ctaTertiary.href}
-            className="play-btn play-btn-ghost"
-          >
+          {/* Roadmap door — a low-weight ghost pill pointing at the in-page
+              Toolkit "What's coming" section (#product). Rendered as a plain
+              <a> (not next/link), mirroring the nav's proven in-page anchor
+              pattern for this exact #product target; it still stacks
+              full-width on mobile via `.play-hero__ctas .play-btn`. Ghost,
+              never filled, so the email submit stays the hero's single
+              filled emphasis. */}
+          <a href="#product" className="play-btn play-btn-ghost">
+            {ROADMAP_CTA_LABEL}
+          </a>
+          {/* Demoted to a quiet underlined text link: this duplicates the nav
+              "Careers" destination (/join), so it steps down the hierarchy
+              rather than competing as a fourth pill. */}
+          <Link href={HERO.ctaTertiary.href} className="play-hero__textlink">
             {HERO.ctaTertiary.label}
-          </MagneticLink>
+          </Link>
         </motion.div>
 
         {/* ── Scroll cue — decorative, not interactive ── */}

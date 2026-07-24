@@ -45,6 +45,20 @@ const ACCENTS = [
   { bg: "var(--lime)",  name: "lime"  },
 ] as const;
 
+/* ── In-page anchors for the two demos that already exist ──────
+   Cards 01 (Move-in, documented.) and 02 (Letters that work.) each
+   have a live interactive demo elsewhere on the page — MoveInStudio
+   (#move-in) and LettersLab (#letters). Those two roadmap cards become
+   real in-page anchor links that jump to their demo. Cards 03–06 have
+   no demo yet, so they stay as plain, non-interactive type.
+   Labels use "demo" (not "tool") deliberately: the tools are unshipped
+   ("What we're building"), so a shipped-capability phrasing would be a
+   quiet claim we don't make. */
+const TOOL_ANCHORS: Record<string, { href: string; label: string }> = {
+  "01": { href: "#move-in", label: "Jump to the move-in demo" },
+  "02": { href: "#letters", label: "Jump to the letters demo" },
+};
+
 /* ── Stagger animation ────────────────────────────────────────── */
 
 /**
@@ -93,6 +107,10 @@ function ToolCard({ item, index }: ToolCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const accent = ACCENTS[index];
 
+  /* Present only for cards 01/02 — the two demos that exist. Undefined
+     for 03–06, so everything below no-ops and those cards are unchanged. */
+  const link = TOOL_ANCHORS[item.num];
+
   const handlePointerMove = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
       if (reduced || isTouch) return;
@@ -115,11 +133,7 @@ function ToolCard({ item, index }: ToolCardProps) {
     scale.set(1);
   }, [rotX, rotY, scale]);
 
-  return (
-    <motion.div
-      {...cardVariants(index, reduced ?? false)}
-      className="tk-card-outer"
-    >
+  const cardInner = (
       <motion.div
         ref={cardRef}
         className="tk-card"
@@ -136,6 +150,10 @@ function ToolCard({ item, index }: ToolCardProps) {
           borderRadius: "var(--r-card-lg)",
           border: "1px solid var(--line)",
           boxShadow: "var(--shadow-inset-hi)",
+          /* Linked cards (01/02) read as clickable; toolkit.css sets
+             cursor:default, so override only when there's a demo to jump
+             to. Undefined for 03–06 leaves the resting cursor untouched. */
+          cursor: link ? "pointer" : undefined,
         }}
         onPointerMove={handlePointerMove}
         onPointerLeave={handlePointerLeave}
@@ -199,6 +217,38 @@ function ToolCard({ item, index }: ToolCardProps) {
           <p className="tk-card__stage">{item.stage}</p>
         </div>
       </motion.div>
+  );
+
+  /* Cards 01/02 wrap the tilt card in a native in-page anchor so the
+     whole card jumps to its live demo. It's a plain <a href="#…"> sitting
+     between the entrance-animation layer (tk-card-outer) and the tilt
+     layer (tk-card) — the pointer handlers stay on the inner .tk-card, so
+     tilt + entrance are untouched, and with no JS in the scroll path it
+     degrades gracefully. Cards 03–06 (link === undefined) render the card
+     exactly as before. */
+  return (
+    <motion.div
+      {...cardVariants(index, reduced ?? false)}
+      className="tk-card-outer"
+    >
+      {link ? (
+        <a
+          href={link.href}
+          className="tk-card__link"
+          aria-label={link.label}
+          style={{
+            display: "block",
+            height: "100%",
+            color: "inherit",
+            textDecoration: "none",
+            borderRadius: "var(--r-card-lg)",
+          }}
+        >
+          {cardInner}
+        </a>
+      ) : (
+        cardInner
+      )}
     </motion.div>
   );
 }

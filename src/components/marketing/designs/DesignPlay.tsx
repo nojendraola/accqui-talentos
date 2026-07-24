@@ -29,15 +29,15 @@ export function DesignPlay() {
       <HeroPlay />
       {/* Everything below the nav lives inside a semantic <main> landmark. */}
       <main id="main">
+        <VoicesWall />
         <TheStakes />
         {/* The founding belief ("why") — sits between the stakes and the
             product movements: the page states the problem, takes a breath,
             then shows what's being built. */}
         <BeliefSection />
         <MoveInStudio />
-        <Toolkit />
         <LettersLab />
-        <VoicesWall />
+        <Toolkit />
         <ClosingMovement />
       </main>
     </div>

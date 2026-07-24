@@ -272,7 +272,11 @@
   display: block;
 }
 
-/* Blue initial badge — mono numeral, weight 600 (was 900) */
+/* Blue monogram badge — real-photo state only, weight 600 mono.
+   The no-photo placeholder carries its own centred "NO" monogram, so
+   this corner badge is suppressed there (see ClosingMovement.tsx) to
+   keep exactly one letterform in the placeholder. Sized to hold the
+   two-letter monogram without crowding the ring. */
 .dsgn-play .play-closing .cm-founder__initial-badge {
   position: absolute;
   bottom: -16px;
@@ -283,7 +287,7 @@
   background: var(--blue);
   color: var(--paper);
   font-family: var(--font-mono);
-  font-size: 1.65rem;
+  font-size: 1.35rem;
   font-weight: var(--fw-semibold);
   letter-spacing: -0.01em;
   display: flex;

@@ -416,7 +416,15 @@ export function LettersLab() {
         via aria-labelledby pointing to its h2. AT users navigating by
         section now hear "The drafter — letters lab" instead of an
         anonymous region. */}
-    <section className="play-letters play-section" aria-labelledby="letters-heading">
+    <section
+      id="letters"
+      className="play-letters play-section"
+      aria-labelledby="letters-heading"
+      /* Clear the fixed 64px sticky nav when jumped to via /#letters
+         (or the Toolkit roadmap card). Inline scroll-margin-top, no
+         token exists for nav height yet. */
+      style={{ scrollMarginTop: "80px" }}
+    >
       {/* SR-only live region — updated once on letter completion, not every tick */}
       <span
         ref={srLiveRef}

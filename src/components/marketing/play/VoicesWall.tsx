@@ -75,8 +75,9 @@ const CARD_STYLES: CardStyle[] = [
  * design tokens added in the Tokens phase.
  */
 const QUOTE_STYLE: CSSProperties = {
-  /* clamp from body-lg up to magazine pull-quote */
-  fontSize: "clamp(24px, 2.4vw, 36px)",
+  /* clamp from body-lg up to magazine pull-quote (pushed up so testimony
+     dominates each card) */
+  fontSize: "clamp(27px, 2.8vw, 40px)",
   fontWeight: "var(--fw-regular)" as unknown as number,
   lineHeight: "var(--lh-tight)",
   letterSpacing: "var(--track-tight)",
@@ -109,16 +110,16 @@ const MARKER_STYLE: CSSProperties = {
 };
 
 /**
- * Card chrome overrides — hairline border + flat shadow by default, with
- * the 1px inset-top highlight applied on hover only. Implements §6.6 and
- * §3 ("--shadow-inset-hi on hover only"). Inline because we don't own
- * voices.css. The CSS file's hover :hover rule still adds a soft drop
- * shadow; we layer the inset highlight on top.
+ * Card chrome overrides — hairline border only. Shadows are deliberately
+ * NOT set here: the layered rest shadow lives on `.vw-card` in voices.css
+ * and the stronger lift on `.vw-card:hover`. (An earlier inline
+ * `boxShadow: var(--shadow-flat)` here was silently flattening every card,
+ * since --shadow-flat resolves to `none` and an inline style outranks the
+ * stylesheet.) We keep the transition so border + shadow ease smoothly.
  */
 const CARD_STYLE: CSSProperties = {
   border: "1px solid var(--line)",
   borderRadius: "var(--r-card)",
-  boxShadow: "var(--shadow-flat)",
   transition:
     "border-color var(--dur-mid) var(--ease-out), " +
     "box-shadow var(--dur-mid) var(--ease-out)",
@@ -243,7 +244,7 @@ function VoiceCard({ item, index }: VoiceCardProps) {
            */}
           <blockquote
             className="vw-card__quote"
-            style={{ ...QUOTE_STYLE, fontSize: `calc(clamp(24px, 2.4vw, 36px) * ${cs.scaleQ})` }}
+            style={{ ...QUOTE_STYLE, fontSize: `calc(clamp(27px, 2.8vw, 40px) * ${cs.scaleQ})` }}
           >
             {item.quote}
           </blockquote>
@@ -277,6 +278,38 @@ function RhythmDivider({ label }: { label: string }) {
       <span className="vw-rhythm__text">{label}</span>
       <span className="vw-rhythm__line" />
     </motion.div>
+  );
+}
+
+/* ── Featured lead quote ──────────────────────────────────────────
+   One voice, amplified — a full-width pull-quote that leads the section
+   so the wall lands as an emotional beat, not a grid of equal cards. The
+   text is pulled straight from VOICES.items (verbatim by construction);
+   the same quote also appears in the wall below as one of the six.
+   Entrance matches the section <h2> exactly (initial opacity:0 → fade-up),
+   so no-JS (global noscript fallback) and reduced-motion behave identically.
+   ─────────────────────────────────────────────────────────────── */
+
+function FeaturedVoice({ item }: { item: (typeof VOICES.items)[number] }) {
+  return (
+    <motion.figure
+      className="vw-feature"
+      initial={{ opacity: 0, y: ENTRANCE_LIFT_PX }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.3 }}
+      transition={{ duration: DUR_ENTRANCE, ease: EASE_OUT_EXPO }}
+    >
+      <blockquote className="vw-feature__quote">{item.quote}</blockquote>
+
+      {/* Enlarged coral drumbeat — same stroke as the wall, more weight */}
+      <div className="vw-feature__underline" aria-hidden="true" />
+
+      {/* Mono marker + source beneath — the "data" register under the voice */}
+      <figcaption className="vw-feature__meta">
+        <span className="vw-feature__marker">{item.marker}</span>
+        <cite className="vw-feature__src">{item.src}</cite>
+      </figcaption>
+    </motion.figure>
   );
 }
 
@@ -333,6 +366,9 @@ export function VoicesWall() {
           {VOICES.heading}
         </motion.h2>
       </div>
+
+      {/* ── Featured lead quote — item 2, amplified above the wall ── */}
+      <FeaturedVoice item={VOICES.items[2]!} />
 
       {/* ── Wall — row 1 ───────────────────────────────────── */}
       <ul className="vw-wall" role="list" aria-label="Renter testimonies, first row">

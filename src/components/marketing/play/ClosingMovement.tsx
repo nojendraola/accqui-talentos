@@ -326,10 +326,15 @@ function FounderSection() {
               />
             )}
           </div>
-          {/* Playful initial badge */}
-          <div className="cm-founder__initial-badge" aria-hidden="true">
-            {FOUNDER.initial}
-          </div>
+          {/* Playful initial badge — real-photo state only. The placeholder
+              SVG already carries the "NO" monogram, so rendering the badge
+              here too would double the initial. Setting FOUNDER.photoSrc
+              swaps in the real photo AND brings the corner badge back. */}
+          {FOUNDER.photoSrc && (
+            <div className="cm-founder__initial-badge" aria-hidden="true">
+              {FOUNDER.initial}
+            </div>
+          )}
           {/* Coral accent blob */}
           <div className="cm-founder__blob" aria-hidden="true" />
         </motion.div>

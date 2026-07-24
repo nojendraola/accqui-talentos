@@ -317,6 +317,36 @@
   letter-spacing: 0.012em;
 }
 
+/* ── Quiet demoted text link ("Help build Accqui →") ──
+   A low-weight underlined link that sits below the ghost pills in the CTA
+   hierarchy. It duplicates the nav "Careers" destination (/join), so it
+   stays deliberately quiet rather than reading as a fourth peer button. */
+.dsgn-play .play-hero__ctas .play-hero__textlink {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  font-size: 0.95rem;
+  font-weight: var(--fw-medium);
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--line);
+  letter-spacing: -0.01em;
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    text-decoration-color var(--dur-fast) var(--ease-out);
+}
+.dsgn-play .play-hero__ctas .play-hero__textlink:hover {
+  color: var(--blue);
+  text-decoration-color: var(--blue);
+}
+.dsgn-play .play-hero__ctas .play-hero__textlink:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
 /* Hero stats removed (Sprint 5) — unsourced numbers duplicated the sourced
    TRUST figures in TheStakes; the stats grid rules went with the markup. */
 

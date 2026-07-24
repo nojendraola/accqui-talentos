@@ -1,69 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 900" width="900" height="900">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 900" width="900" height="900" role="presentation">
   <defs>
-    <radialGradient id="bg" cx="45%" cy="40%" r="65%">
-      <stop offset="0%" stop-color="#E9C6A8"/>
-      <stop offset="55%" stop-color="#F7F6F3"/>
-      <stop offset="100%" stop-color="#9CB59C" stop-opacity="0.4"/>
+    <!-- Brand blue, diagonal for depth: blue-ink -> blue -> blue-2 -->
+    <linearGradient id="brand" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1a3fcc"/>
+      <stop offset="48%" stop-color="#2d5bff"/>
+      <stop offset="100%" stop-color="#4f74ff"/>
+    </linearGradient>
+    <!-- Soft top-left light, like a printed card catching the light -->
+    <radialGradient id="sheen" cx="28%" cy="24%" r="72%">
+      <stop offset="0%" stop-color="#7d97ff" stop-opacity="0.5"/>
+      <stop offset="55%" stop-color="#7d97ff" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="warm" cx="30%" cy="30%" r="60%">
-      <stop offset="0%" stop-color="#E9C6A8" stop-opacity="0.6"/>
-      <stop offset="100%" stop-color="transparent"/>
+    <!-- Quiet bottom-right vignette for weight -->
+    <radialGradient id="vignette" cx="80%" cy="82%" r="62%">
+      <stop offset="0%" stop-color="#12329c" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#12329c" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="blue" cx="75%" cy="70%" r="40%">
-      <stop offset="0%" stop-color="#2D5BFF" stop-opacity="0.1"/>
-      <stop offset="100%" stop-color="transparent"/>
-    </radialGradient>
-    <clipPath id="circle-crop">
-      <circle cx="450" cy="450" r="450"/>
-    </clipPath>
+    <!-- Subtle dot-grid texture -->
+    <pattern id="dots" width="46" height="46" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="2" fill="#ffffff" opacity="0.06"/>
+    </pattern>
   </defs>
-  <rect width="900" height="900" fill="url(#bg)"/>
-  <rect width="900" height="900" fill="url(#warm)"/>
-  <rect width="900" height="900" fill="url(#blue)"/>
-  <!-- Subtle geometric accent lines -->
-  <circle cx="450" cy="450" r="320" fill="none" stroke="#E9C6A8" stroke-width="1.5" opacity="0.3"/>
-  <circle cx="450" cy="450" r="380" fill="none" stroke="#9CB59C" stroke-width="1" opacity="0.2"/>
-  <!-- Large stylised "O" monogram -->
-  <text
-    x="450"
-    y="520"
-    font-family="Georgia, serif"
-    font-size="380"
-    font-weight="400"
-    text-anchor="middle"
-    fill="#111"
-    opacity="0.08"
-    letter-spacing="-10"
-  >O</text>
-  <!-- Foreground polished monogram -->
-  <text
-    x="450"
-    y="540"
-    font-family="Georgia, serif"
-    font-size="300"
-    font-weight="700"
-    text-anchor="middle"
-    fill="#2D5BFF"
-    opacity="0.18"
-    letter-spacing="-8"
-  >O</text>
-  <!-- Inner elegant "O" -->
-  <text
-    x="450"
-    y="520"
-    font-family="Georgia, serif"
-    font-size="340"
-    font-weight="400"
-    text-anchor="middle"
-    fill="none"
-    stroke="#2D5BFF"
-    stroke-width="3"
-    opacity="0.22"
-  >O</text>
-  <!-- Coral dot accent -->
-  <circle cx="672" cy="236" r="24" fill="#FF4D6D" opacity="0.25"/>
-  <!-- Lime accent -->
-  <rect x="100" y="720" width="80" height="8" rx="4" fill="#C6F24E" opacity="0.4"/>
-  <!-- Ink detail line at bottom -->
-  <rect x="200" y="820" width="500" height="2" rx="1" fill="#111" opacity="0.08"/>
+
+  <!-- Brand card -->
+  <rect width="900" height="900" fill="url(#brand)"/>
+  <rect width="900" height="900" fill="url(#dots)"/>
+  <rect width="900" height="900" fill="url(#sheen)"/>
+  <rect width="900" height="900" fill="url(#vignette)"/>
+
+  <!-- Quiet concentric geometry, echoing the rounded frame -->
+  <circle cx="450" cy="450" r="300" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="0.10"/>
+  <circle cx="450" cy="450" r="366" fill="none" stroke="#ffffff" stroke-width="1" opacity="0.06"/>
+
+  <!-- Coral + lime brand accents -->
+  <circle cx="684" cy="226" r="20" fill="#ff4d6d" opacity="0.85"/>
+  <rect x="118" y="742" width="86" height="8" rx="4" fill="#c6f24e" opacity="0.9"/>
+
+  <!-- Single confident monogram: Nojendra Ola -->
+  <text x="450" y="564"
+    font-family="'Helvetica Neue', Arial, sans-serif"
+    font-size="320" font-weight="700"
+    text-anchor="middle" fill="#ffffff" letter-spacing="-8">NO</text>
 </svg>

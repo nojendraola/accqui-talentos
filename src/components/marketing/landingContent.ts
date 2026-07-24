@@ -174,7 +174,9 @@ export const TRUST = {
 // and humble, and that sentence belonged to an older Accqui.
 export const FOUNDER = {
   eyebrow: "From the founder",
-  initial: "N",
+  /** Monogram (Nojendra Ola). The placeholder card shows this centered; the
+      corner badge reuses it once a real photoSrc lands. */
+  initial: "NO",
   quote:
     "\"We're not promising to fix renting. We're trying to build something useful for tenants.\"",
   body: "I'm Nojendra Ola. I've rented homes in different cities and spent years hearing the same frustrations from tenants. Accqui started because I kept seeing people make decisions that would affect months or years of their lives with very little information and very little protection. If you've rented, you know things we need to know. Tell me what happened. I read every story that comes in.",
