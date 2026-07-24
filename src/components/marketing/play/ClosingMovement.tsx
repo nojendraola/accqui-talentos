@@ -16,8 +16,7 @@ import {
   useReducedMotion,
 } from "motion/react";
 import Link from "next/link";
-import { WaitlistForm } from "../WaitlistForm";
-import { MANIFESTO, OWE, FOUNDER, BUILD, CTA, FOOTER } from "../landingContent";
+import { MANIFESTO, OWE, FOUNDER, FOOTER } from "../landingContent";
 import { IMG } from "../landingImages";
 import { legalLine } from "@/lib/legal";
 
@@ -377,139 +376,6 @@ function FounderSection() {
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════
-   BUILD SECTION — "Help build Accqui", a first-class contributor
-   moment between the Founder section and the three-door CTA.
-═══════════════════════════════════════════════════════════════ */
-
-function BuildSection() {
-  return (
-    <section className="cm-build" aria-label={BUILD.eyebrow}>
-      <div className="play-section cm-build__inner">
-        <motion.span
-          className="play-eyebrow"
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true, amount: 0.4 }}
-          transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
-        >
-          {BUILD.eyebrow}
-        </motion.span>
-
-        <motion.h2
-          className="play-h2 cm-build__heading"
-          initial={{ opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.56, ease: EASE_OUT_EXPO, delay: 0.06 }}
-        >
-          {BUILD.heading}
-        </motion.h2>
-
-        <motion.div
-          className="cm-build__body"
-          initial={{ opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.56, ease: EASE_OUT_EXPO, delay: 0.12 }}
-        >
-          {BUILD.body.map((para) => (
-            <p key={para}>{para}</p>
-          ))}
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.4 }}
-          transition={{ duration: 0.5, ease: EASE_OUT, delay: 0.2 }}
-        >
-          <Link href={BUILD.cta.href} className="play-btn play-btn-primary cm-build__cta">
-            {BUILD.cta.label}
-          </Link>
-        </motion.div>
-      </div>
-    </section>
-  );
-}
-
-/* ═══════════════════════════════════════════════════════════════
-   CTA SECTION — the three-door fork. Equal weight, no fallback.
-   Door 1 keeps the inline waitlist capture.
-═══════════════════════════════════════════════════════════════ */
-
-function CtaSection() {
-  return (
-    <section className="cm-cta" id="join" aria-label="Three ways in">
-      {/* Decorative blobs */}
-      <div className="cm-cta__blob cm-cta__blob--1" aria-hidden="true" />
-      <div className="cm-cta__blob cm-cta__blob--2" aria-hidden="true" />
-
-      <div className="cm-cta__inner">
-        <motion.h2
-          className="cm-cta__heading cm-cta__doors-heading"
-          initial={{ opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.56, ease: EASE_OUT_EXPO }}
-        >
-          {CTA.doorsHeading}
-        </motion.h2>
-
-        <div className="cm-doors">
-          {/* Door 1 — waitlist, with inline capture */}
-          <motion.div
-            className="cm-door"
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.5, ease: EASE_OUT_EXPO, delay: 0.06 }}
-          >
-            <h3 className="cm-door__title">{CTA.doors.waitlist.title}</h3>
-            <p className="cm-door__who">{CTA.doors.waitlist.who}</p>
-            <p className="cm-door__line">{CTA.doors.waitlist.line}</p>
-            <div className="cm-door__action cm-door__form">
-              <WaitlistForm compact />
-            </div>
-            <p className="cm-door__city">{CTA.cityLine}</p>
-          </motion.div>
-
-          {/* Door 2 — story */}
-          <motion.div
-            className="cm-door"
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.5, ease: EASE_OUT_EXPO, delay: 0.12 }}
-          >
-            <h3 className="cm-door__title">{CTA.doors.story.title}</h3>
-            <p className="cm-door__who">{CTA.doors.story.who}</p>
-            <p className="cm-door__line">{CTA.doors.story.line}</p>
-            <Link href={CTA.doors.story.href} className="cm-cta__apply-btn play-btn play-btn-ghost cm-door__action">
-              {CTA.doors.story.cta}
-            </Link>
-          </motion.div>
-
-          {/* Door 3 — help build Accqui */}
-          <motion.div
-            className="cm-door"
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.5, ease: EASE_OUT_EXPO, delay: 0.18 }}
-          >
-            <h3 className="cm-door__title">{CTA.doors.build.title}</h3>
-            <p className="cm-door__who">{CTA.doors.build.who}</p>
-            <p className="cm-door__line">{CTA.doors.build.line}</p>
-            <Link href={CTA.doors.build.href} className="cm-cta__apply-btn play-btn play-btn-ghost cm-door__action">
-              {CTA.doors.build.cta}
-            </Link>
-          </motion.div>
-        </div>
-      </div>
-    </section>
-  );
-}
 
 /* ═══════════════════════════════════════════════════════════════
    FOOTER
@@ -581,8 +447,6 @@ export function ClosingMovement() {
       <ManifestoSection />
       <OweSection />
       <FounderSection />
-      <BuildSection />
-      <CtaSection />
       <FooterSection />
     </div>
   );

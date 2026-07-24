@@ -24,6 +24,7 @@ import "./designs/play/auth.css";
 import "./designs/play/community.css";
 import "./designs/play/prose.css";
 import "./designs/play/flow.css";
+import "./designs/play/waitlist.css";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -56,7 +57,7 @@ export const metadata: Metadata = {
     template: "%s · Accqui",
   },
   description:
-    "Join the waitlist, share your renting story, or help build Accqui: tenant-protection tools, launching in London in 2026.",
+    "Join the waitlist, share your renting story, or help build Accqui: tenant-protection tools, launching across the UK from 2026.",
   // Phase 6 audit fix: production fallback changed to accqui.com (was the
   // legacy join.accqui.com subdomain which isn't the canonical host).
   metadataBase: new URL(

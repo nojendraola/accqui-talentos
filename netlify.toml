@@ -60,10 +60,18 @@
   [headers.values]
     Cache-Control = "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400"
 
-# Marketing homepage: ISR via revalidate=3600 handles freshness; CDN can hold
-# the rendered HTML for up to an hour.
+# Site root is now the renting-reviews waitlist landing: static server-rendered
+# marketing HTML (the interactive review flow hydrates client-side), so the CDN
+# can hold it for up to an hour.
 [[headers]]
   for = "/"
+  [headers.values]
+    Cache-Control = "public, s-maxage=3600, stale-while-revalidate=86400"
+
+# Marketing homepage (moved to /home): ISR via revalidate=3600 handles
+# freshness; CDN can hold the rendered HTML for up to an hour. Mirrors "/".
+[[headers]]
+  for = "/home"
   [headers.values]
     Cache-Control = "public, s-maxage=3600, stale-while-revalidate=86400"
 

@@ -24,7 +24,7 @@ export const NAV = {
 };
 
 export const HERO = {
-  tag: "Coming · London · 2026",
+  tag: "Coming · UK · 2026",
   // Headline rendered in parts so each design can style the emphasis its own way.
   // Full sentence: "Renting in Britain is broken. We're listening first."
   // Founder decision (Sprint 5 deploy review): "We're fixing it" was the
@@ -37,11 +37,11 @@ export const HERO = {
     accent: "listening first.",
   },
   standfirst:
-    "For the eleven million people who rent in Britain. We're building tenant protection the slow way, London first. Nothing to sell you yet. A lot to ask you.",
+    "For the eleven million people who rent in Britain. We're building tenant protection the slow way, right across the UK. Nothing to sell you yet. A lot to ask you.",
   // The play hero renders the waitlist capture inline (WaitlistForm compact)
   // as the primary action; ctaPrimary stays as the data contract for any
   // layout that renders a button instead.
-  ctaPrimary: { label: "Join the waitlist", href: "#join" },
+  ctaPrimary: { label: "Join the waitlist", href: "/" },
   ctaSecondary: { label: "Share your renting story →", href: "/story" },
   // Quiet third door — rendered as hero small print, visually subordinate.
   ctaTertiary: { label: "Help build Accqui →", href: "/join" },
@@ -72,7 +72,7 @@ export const MANIFESTO = {
   // "considered", "fighting", "listening." are emphasised (italic).
   text: "Renting should feel like staying somewhere considered, not fighting for what's already yours. We're building the experience renters deserve. Not someday. Starting now, by listening.",
   emphases: ["considered", "fighting", "listening."],
-  sign: "Accqui · est. 2026 · London",
+  sign: "Accqui · est. 2026",
   // Story invitation — the testimony wall's note is plain text, so the
   // /story door renders here, as a quiet linked line under the manifesto.
   storyLine: { lead: "Got a renting story of your own?", label: "Share it →", href: "/story" },
@@ -234,7 +234,7 @@ export const CTA = {
   },
   // The non-London dead end, turned into participation (sits under door 1).
   cityLine:
-    "London first isn't London only. Telling us your city is how city two gets chosen.",
+    "We're opening city by city across the UK. Telling us where you rent is how we choose where next.",
 };
 
 export const FOOTER = {
@@ -255,7 +255,7 @@ export const FOOTER = {
       // Mirrors the three doors: waitlist · story · build. "Beta programme"
       // removed — beta folds into the waitlist (the /beta page stays live).
       links: [
-        { label: "Join the waitlist", href: "#join" },
+        { label: "Join the waitlist", href: "/" },
         { label: "Share your story", href: "/story" },
         { label: "Careers", href: "/join" },
         { label: "Community", href: "/community" },

@@ -417,6 +417,17 @@ export async function sendWaitlistWelcome(
   await send("waitlist-welcome", to, { storyUrl: `${origin}/story` }, opts);
 }
 
+/** Thank someone who shared their renting story via the waitlist review flow,
+ *  and confirm their giveaway entry. Best-effort (mirrors sendWaitlistWelcome:
+ *  no requireKey), so a send hiccup never blocks the review submission. */
+export async function sendRentingReviewThanks(
+  email: string,
+  firstName: string,
+  opts?: SendContext,
+): Promise<void> {
+  await send("renting-review-thanks", email, { firstName }, opts);
+}
+
 /** Nudge an applicant whose application is still in progress (draft) — their
  *  progress is saved and they can continue from /portal. Critical key gating
  *  mirrors the other manual admin sends; throws if not configured. */

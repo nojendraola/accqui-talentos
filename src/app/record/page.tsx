@@ -144,7 +144,7 @@ function HoldingScreen() {
                 by email. Joining the waitlist is the way in.
               </p>
               <div className="play-flow__cta-row">
-                <Link href="/#join" className="play-flow__cta">
+                <Link href="/" className="play-flow__cta">
                   Join the waitlist
                   <span className="play-flow__cta__arrow" aria-hidden="true">
                     →

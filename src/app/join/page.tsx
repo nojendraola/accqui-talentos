@@ -63,7 +63,7 @@ export default function CareersPage() {
 
         {/* HERO */}
         <div className="play-join__hero">
-          <div className="play-join__kicker">Careers · Building in London · 2026</div>
+          <div className="play-join__kicker">Careers · Building across the UK · 2026</div>
           <h1 className="play-join__h1">
             Build the tools{" "}
             <span className="play-join__h1-accent">renting deserves.</span>
@@ -90,7 +90,7 @@ export default function CareersPage() {
               copy pulls them the wrong way. */}
           <p className="play-join__standfirst play-join__footnote">
             Renting, and here for the product?{" "}
-            <Link href="/#join">You want the waitlist →</Link>
+            <Link href="/">You want the waitlist →</Link>
           </p>
         </div>
 

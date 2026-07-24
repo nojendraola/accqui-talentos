@@ -1,0 +1,821 @@
+// Renting reviews dashboard — the founder's view of what renters told us.
+// Server Component.
+//
+// This page answers one question in ten seconds: what is the real problem, and
+// what should we build first. It reads every review submission and every
+// per-dimension review, then renders the shape of it — the biggest frustration,
+// how each dimension scores, where it hurts geographically, the student split,
+// and the most recent submissions. Aggregates, not a CRM: no emails, no names
+// are shown; the giveaway contact details stay private by design.
+//
+// Reads use supabaseAdmin() (service role, bypasses RLS) because these are
+// cross-row aggregates; the /admin layout gates the tree and we re-check
+// authorizeAdmin() here since the read bypasses RLS.
+//
+// Three read outcomes are handled distinctly so we never show a misleading
+// zero: the reviews tables not existing yet (migration 0022 pending) renders a
+// calm "not available yet" state; any OTHER read failure renders an honest
+// error; a clean read with no rows renders the ordinary empty state.
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { authorizeAdmin } from "@/lib/admin/guards";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+
+export const metadata: Metadata = { title: "Reviews" };
+
+// Always fresh — the "this week" window is derived from the server's clock.
+export const dynamic = "force-dynamic";
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+// Heads only — a founder reads the top of each list, not the long tail.
+const TOP_AREAS = 8;
+const TOP_UNIS = 6;
+const RECENT_LIMIT = 12;
+
+const numberFmt = new Intl.NumberFormat("en-GB");
+
+// Null/empty/whitespace collapses to one honest bucket rather than being
+// dropped or split by casing/whitespace.
+const NOT_GIVEN = "Not given";
+
+// The four per-dimension review kinds, plus a friendly label for each.
+const DIMENSIONS = [
+  { kind: "landlord", label: "Landlord" },
+  { kind: "agent", label: "Letting agent" },
+  { kind: "property", label: "Property" },
+  { kind: "area", label: "Area" },
+] as const;
+type DimensionKind = (typeof DIMENSIONS)[number]["kind"];
+
+// The columns we actually read. No contact_email / contact_name / postcode —
+// this surface is aggregates only and must not disclose entrants.
+interface SubmissionRow {
+  id: string;
+  frustration: string | null;
+  property_area: string | null;
+  is_student: boolean | null;
+  university: string | null;
+  overall_title: string | null;
+  overall_rating: number | null;
+  consent_giveaway: boolean | null;
+  created_at: string;
+}
+interface ReviewRow {
+  submission_id: string;
+  kind: string;
+  rating: number | null;
+}
+
+/** Trimmed display label; empty → "Not given". */
+function label(raw: string | null): string {
+  const trimmed = (raw ?? "").trim();
+  return trimmed === "" ? NOT_GIVEN : trimmed;
+}
+
+/** Mean of the non-null, positive ratings; null when there is nothing to average. */
+function average(values: Array<number | null | undefined>): number | null {
+  const nums = values.filter(
+    (v): v is number => typeof v === "number" && v > 0,
+  );
+  if (nums.length === 0) return null;
+  return nums.reduce((a, b) => a + b, 0) / nums.length;
+}
+
+/** Rating → severity bucket. Lower means it hurts more. */
+type Tone = "bad" | "warn" | "good";
+function toneOf(avg: number | null): Tone {
+  if (avg === null) return "warn";
+  if (avg < 3) return "bad";
+  if (avg < 3.5) return "warn";
+  return "good";
+}
+const TONE_TEXT: Record<Tone, string> = {
+  bad: "text-red-600",
+  warn: "text-amber-600",
+  good: "text-green-600",
+};
+const TONE_PILL: Record<Tone, string> = {
+  bad: "bg-red-50 text-red-700",
+  warn: "bg-amber-50 text-amber-700",
+  good: "bg-green-50 text-green-700",
+};
+
+/**
+ * A supabase read fails with an "undefined table" error when migration 0022
+ * hasn't been run yet. That is the ONE failure we treat as a calm pending
+ * state; every other failure is a real error we must surface honestly. PG
+ * raises 42P01; PostgREST usually re-surfaces it as PGRST205 with a "Could not
+ * find the table … in the schema cache" message, so we match on both the codes
+ * and the message text to stay robust across supabase-js versions.
+ */
+function isMissingTableError(error: {
+  code?: string;
+  message?: string;
+} | null): boolean {
+  if (!error) return false;
+  const code = error.code ?? "";
+  if (code === "42P01" || code === "PGRST205" || code === "PGRST200") {
+    return true;
+  }
+  const msg = (error.message ?? "").toLowerCase();
+  return (
+    msg.includes("does not exist") ||
+    msg.includes("could not find the table") ||
+    msg.includes("schema cache")
+  );
+}
+
+function PageHeader() {
+  return (
+    <header>
+      <p className="text-xs font-medium uppercase tracking-[0.18em] text-[var(--brand-gold)]">
+        Insights
+      </p>
+      <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--brand-navy)]">
+        Renting reviews
+      </h1>
+      <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
+        Every review, every rating, and where renting hurts most, so you can see
+        the real problem and what to build next.
+      </p>
+    </header>
+  );
+}
+
+function ErrorState({ detail }: { detail: string }) {
+  return (
+    <div className="space-y-8">
+      <PageHeader />
+      <div
+        role="alert"
+        className="rounded-[var(--radius-card)] border border-red-300 bg-red-50 p-6 text-sm text-red-800"
+      >
+        <strong>Couldn&apos;t load the review figures.</strong> {detail} The
+        numbers below would be misleading, so none are shown. Reload to retry. If
+        this persists, check the review tables directly in Supabase before
+        assuming they&apos;re empty.
+      </div>
+    </div>
+  );
+}
+
+function InfoState({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="space-y-8">
+      <PageHeader />
+      <div className="rounded-[var(--radius-card)] border border-[var(--border)] bg-white p-8 text-center shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function StatTile({
+  label: tileLabel,
+  value,
+  note,
+  valueClassName,
+}: {
+  label: string;
+  value: string;
+  note: string;
+  valueClassName?: string;
+}) {
+  return (
+    <div className="rounded-[var(--radius-card)] border border-[var(--border)] bg-white p-5 shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
+      <p className="text-xs font-medium uppercase tracking-wide text-[var(--brand-gray-admin)]">
+        {tileLabel}
+      </p>
+      <p
+        className={[
+          "mt-1.5 text-3xl font-semibold tabular-nums text-[var(--brand-navy)]",
+          valueClassName ?? "",
+        ].join(" ")}
+      >
+        {value}
+      </p>
+      <p className="mt-1 text-xs text-[var(--brand-gray-admin)]">{note}</p>
+    </div>
+  );
+}
+
+/** Five stars, `rating` of them filled. Null rating renders a muted dash. */
+function Stars({ rating }: { rating: number | null | undefined }) {
+  if (typeof rating !== "number" || rating <= 0) {
+    return <span className="text-xs text-[var(--brand-gray-admin)]">n/a</span>;
+  }
+  const filled = Math.max(0, Math.min(5, Math.round(rating)));
+  return (
+    <span
+      className="whitespace-nowrap tracking-[1px] text-sm"
+      aria-label={`${filled} out of 5`}
+    >
+      <span className="text-amber-500">{"★".repeat(filled)}</span>
+      <span className="text-[var(--border)]">{"★".repeat(5 - filled)}</span>
+    </span>
+  );
+}
+
+function Panel({
+  title,
+  note,
+  badge,
+  children,
+}: {
+  title: string;
+  note: string;
+  badge?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-[var(--radius-card)] border border-[var(--border)] bg-white p-5 shadow-[0_1px_2px_rgba(12,35,72,0.04)] md:p-6">
+      <h2 className="flex items-center gap-2.5 text-sm font-semibold text-[var(--brand-navy)]">
+        {title}
+        {badge}
+      </h2>
+      <p className="mt-0.5 text-xs text-[var(--brand-gray-admin)]">{note}</p>
+      <div className="mt-5">{children}</div>
+    </section>
+  );
+}
+
+export default async function ReviewsPage() {
+  // Belt-and-braces: the /admin layout gates the tree, but this page reads via
+  // the service role (no RLS backstop), so verify the admin session directly.
+  const auth = await authorizeAdmin();
+  if (!auth.ok) redirect("/");
+
+  const admin = supabaseAdmin();
+
+  const [submissionsRes, reviewsRes] = await Promise.all([
+    admin
+      .from("review_submissions")
+      .select(
+        "id, frustration, property_area, is_student, university, overall_title, overall_rating, consent_giveaway, created_at",
+      ),
+    admin.from("reviews").select("submission_id, kind, rating"),
+  ]);
+
+  // Missing tables → migration 0022 hasn't run. Calm, honest, not an error.
+  if (
+    isMissingTableError(submissionsRes.error) ||
+    isMissingTableError(reviewsRes.error)
+  ) {
+    return (
+      <InfoState>
+        <p className="text-sm font-medium text-[var(--brand-navy)]">
+          The reviews dashboard is ready, but the data tables aren&apos;t set up
+          yet.
+        </p>
+        <p className="mt-2 text-sm text-[var(--brand-gray-admin)]">
+          Once migration 0022 has been run and the first renter shares their
+          story, everything will show up here automatically.
+        </p>
+      </InfoState>
+    );
+  }
+
+  // Any other failure is real — surface it rather than imply zero reviews.
+  if (submissionsRes.error) {
+    console.error("admin/reviews submissions read error:", submissionsRes.error);
+    return <ErrorState detail="The review submissions read failed." />;
+  }
+  if (reviewsRes.error) {
+    console.error("admin/reviews reviews read error:", reviewsRes.error);
+    return <ErrorState detail="The per-dimension reviews read failed." />;
+  }
+
+  const submissions = (submissionsRes.data ?? []) as SubmissionRow[];
+  const reviews = (reviewsRes.data ?? []) as ReviewRow[];
+
+  const total = submissions.length;
+
+  // Clean read, no rows yet — the ordinary empty state.
+  if (total === 0) {
+    return (
+      <InfoState>
+        <p className="text-sm font-medium text-[var(--brand-navy)]">
+          No reviews yet.
+        </p>
+        <p className="mt-2 text-sm text-[var(--brand-gray-admin)]">
+          When renters start sharing their stories, the real problem and what to
+          build next will take shape right here.
+        </p>
+      </InfoState>
+    );
+  }
+
+  // "now" is well-defined and stable for this per-request force-dynamic render;
+  // the purity rule guards client re-renders, which can't occur here.
+  // eslint-disable-next-line react-hooks/purity
+  const now = Date.now();
+  const since7 = new Date(now - 7 * MS_PER_DAY).toISOString();
+
+  // ---- Headline counts -------------------------------------------------
+  const thisWeek = submissions.filter((s) => s.created_at >= since7).length;
+  const giveawayEntrants = submissions.filter(
+    (s) => s.consent_giveaway === true,
+  ).length;
+  const studentCount = submissions.filter((s) => s.is_student === true).length;
+  const studentPct = Math.round((studentCount / total) * 100);
+  const avgOverall = average(submissions.map((s) => s.overall_rating));
+
+  // ---- The real problem: frustration breakdown -------------------------
+  const frustrationCounts = new Map<string, number>();
+  for (const s of submissions) {
+    const key = label(s.frustration);
+    frustrationCounts.set(key, (frustrationCounts.get(key) ?? 0) + 1);
+  }
+  const frustrations = [...frustrationCounts.entries()]
+    .map(([name, count]) => ({ name, count, pct: (count / total) * 100 }))
+    .sort((a, b) => b.count - a.count);
+  const topFrustration = frustrations[0] ?? null;
+  const maxFrustration = topFrustration?.count ?? 1;
+
+  // ---- Ratings by dimension --------------------------------------------
+  // One pass over reviews: per-kind rating list + a per-kind 1..5 histogram.
+  const dimRatings: Record<DimensionKind, number[]> = {
+    landlord: [],
+    agent: [],
+    property: [],
+    area: [],
+  };
+  // Also index each submission's dimension ratings for the recent table.
+  const bySubmission = new Map<
+    string,
+    Partial<Record<DimensionKind, number>>
+  >();
+  for (const r of reviews) {
+    if (r.kind in dimRatings && typeof r.rating === "number" && r.rating > 0) {
+      const kind = r.kind as DimensionKind;
+      dimRatings[kind].push(r.rating);
+      const entry: Partial<Record<DimensionKind, number>> =
+        bySubmission.get(r.submission_id) ?? {};
+      entry[kind] = r.rating;
+      bySubmission.set(r.submission_id, entry);
+    }
+  }
+
+  function histogram(values: number[]): number[] {
+    const buckets = [0, 0, 0, 0, 0];
+    for (const v of values) {
+      const i = Math.max(1, Math.min(5, Math.round(v))) - 1;
+      buckets[i] += 1;
+    }
+    return buckets;
+  }
+
+  interface DimensionStat {
+    kind: string;
+    label: string;
+    avg: number | null;
+    hist: number[];
+    n: number;
+  }
+  const dimensionStats: DimensionStat[] = DIMENSIONS.map((d) => ({
+    kind: d.kind,
+    label: d.label,
+    avg: average(dimRatings[d.kind]),
+    hist: histogram(dimRatings[d.kind]),
+    n: dimRatings[d.kind].length,
+  }));
+  const overallHistValues = submissions
+    .map((s) => s.overall_rating)
+    .filter((v): v is number => typeof v === "number" && v > 0);
+  dimensionStats.push({
+    kind: "overall",
+    label: "Overall",
+    avg: avgOverall,
+    hist: histogram(overallHistValues),
+    n: overallHistValues.length,
+  });
+
+  // Lowest-scoring dimension (for the "what to build" callout).
+  const scored = dimensionStats.filter((d) => d.avg !== null);
+  const lowestDimension =
+    scored.length > 0
+      ? scored.reduce((lo, d) => (d.avg! < lo.avg! ? d : lo))
+      : null;
+
+  // ---- Where it hurts: areas -------------------------------------------
+  interface AreaAgg {
+    name: string;
+    count: number;
+    overallSum: number;
+    overallN: number;
+    frustrations: Map<string, number>;
+  }
+  const areaMap = new Map<string, AreaAgg>();
+  for (const s of submissions) {
+    const key = label(s.property_area);
+    const entry =
+      areaMap.get(key) ??
+      ({
+        name: key,
+        count: 0,
+        overallSum: 0,
+        overallN: 0,
+        frustrations: new Map<string, number>(),
+      } satisfies AreaAgg);
+    entry.count += 1;
+    if (typeof s.overall_rating === "number" && s.overall_rating > 0) {
+      entry.overallSum += s.overall_rating;
+      entry.overallN += 1;
+    }
+    const fk = label(s.frustration);
+    entry.frustrations.set(fk, (entry.frustrations.get(fk) ?? 0) + 1);
+    areaMap.set(key, entry);
+  }
+  const areas = [...areaMap.values()]
+    .map((a) => ({
+      name: a.name,
+      count: a.count,
+      avg: a.overallN > 0 ? a.overallSum / a.overallN : null,
+      topComplaint:
+        [...a.frustrations.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] ??
+        NOT_GIVEN,
+    }))
+    .sort((a, b) => b.count - a.count);
+  const topAreas = areas.slice(0, TOP_AREAS);
+
+  // ---- Students: universities ------------------------------------------
+  const uniCounts = new Map<string, number>();
+  for (const s of submissions) {
+    if (s.is_student !== true) continue;
+    const name = (s.university ?? "").trim();
+    if (name === "") continue;
+    uniCounts.set(name, (uniCounts.get(name) ?? 0) + 1);
+  }
+  const universities = [...uniCounts.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, TOP_UNIS);
+
+  // ---- Recent reviews --------------------------------------------------
+  const recent = [...submissions]
+    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+    .slice(0, RECENT_LIMIT);
+
+  const avgTone = toneOf(avgOverall);
+
+  return (
+    <div className="space-y-8">
+      <PageHeader />
+
+      {/* Headline counts */}
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        <StatTile
+          label="Total reviews"
+          value={numberFmt.format(total)}
+          note="all time"
+        />
+        <StatTile
+          label="New this week"
+          value={numberFmt.format(thisWeek)}
+          note="in the last 7 days"
+        />
+        <StatTile
+          label="Avg overall"
+          value={avgOverall === null ? "n/a" : `${avgOverall.toFixed(1)}★`}
+          note="across all reviews"
+          valueClassName={TONE_TEXT[avgTone]}
+        />
+        <StatTile
+          label="Students"
+          value={`${studentPct}%`}
+          note="of respondents"
+        />
+        <StatTile
+          label="Giveaway entrants"
+          value={numberFmt.format(giveawayEntrants)}
+          note="eligible for the draw"
+        />
+      </section>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.35fr_1fr]">
+        {/* The real problem */}
+        <Panel
+          title="The real problem"
+          note="The single biggest frustration each renter picked. This is the demand signal for the roadmap."
+          badge={
+            <span className="rounded-md bg-[var(--brand-navy)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+              what to build
+            </span>
+          }
+        >
+          <div className="flex flex-col gap-3">
+            {frustrations.map((f, i) => (
+              <div
+                key={f.name}
+                className="grid grid-cols-[minmax(120px,150px)_1fr_44px] items-center gap-3"
+              >
+                <span className="truncate text-sm text-[var(--brand-ink-admin)]">
+                  {f.name}
+                </span>
+                <span
+                  className="h-[22px] overflow-hidden rounded-md bg-[rgba(12,35,72,0.08)]"
+                  aria-hidden
+                >
+                  <span
+                    className="block h-full rounded-md"
+                    style={{
+                      width: `${(f.count / maxFrustration) * 100}%`,
+                      backgroundColor:
+                        i === 0
+                          ? "var(--brand-navy)"
+                          : "rgba(12,35,72,0.45)",
+                    }}
+                  />
+                </span>
+                <span className="text-right text-sm font-semibold tabular-nums text-[var(--brand-gray-admin)]">
+                  {Math.round(f.pct)}%
+                </span>
+              </div>
+            ))}
+          </div>
+          {topFrustration && lowestDimension && (
+            <div className="mt-5 flex items-start gap-3 rounded-[var(--radius-md)] border border-[rgba(45,91,255,0.18)] bg-[rgba(45,91,255,0.06)] p-4">
+              <span className="text-xl leading-none" aria-hidden>
+                &#128184;
+              </span>
+              <p className="text-[13px] text-[var(--brand-gray-admin)]">
+                <b className="text-[var(--brand-ink-admin)]">
+                  {topFrustration.name} is the #1 pain (
+                  {Math.round(topFrustration.pct)}%)
+                </b>
+                , and {lowestDimension.label.toLowerCase()} scores lowest of any
+                dimension (
+                {lowestDimension.avg === null
+                  ? "n/a"
+                  : `${lowestDimension.avg.toFixed(1)}★`}
+                ). That is the clearest signal for what to build first.
+              </p>
+            </div>
+          )}
+        </Panel>
+
+        {/* Ratings by dimension */}
+        <Panel
+          title="Ratings by dimension"
+          note="Average and the 1 to 5 spread. Lower means it hurts more."
+        >
+          <div className="flex flex-col">
+            {dimensionStats.map((d, idx) => {
+              const maxBucket = Math.max(1, ...d.hist);
+              return (
+                <div
+                  key={d.kind}
+                  className={[
+                    "grid grid-cols-[88px_52px_1fr] items-center gap-3 py-2.5",
+                    idx < dimensionStats.length - 1
+                      ? "border-b border-[var(--border)]"
+                      : "",
+                  ].join(" ")}
+                >
+                  <span className="text-[13px] font-semibold text-[var(--brand-ink-admin)]">
+                    {d.label}
+                  </span>
+                  <span
+                    className={[
+                      "text-lg font-semibold tabular-nums",
+                      TONE_TEXT[toneOf(d.avg)],
+                    ].join(" ")}
+                  >
+                    {d.avg === null ? "n/a" : `${d.avg.toFixed(1)}★`}
+                  </span>
+                  <span>
+                    <span
+                      className="flex h-8 items-end gap-[3px]"
+                      aria-hidden
+                    >
+                      {d.hist.map((count, b) => (
+                        <span
+                          key={b}
+                          className="relative flex-1 rounded-t-[3px] bg-[rgba(12,35,72,0.08)]"
+                        >
+                          <span
+                            className="absolute inset-x-0 bottom-0 rounded-t-[3px] bg-[var(--brand-navy)]"
+                            style={{ height: `${(count / maxBucket) * 100}%` }}
+                          />
+                        </span>
+                      ))}
+                    </span>
+                    <span className="mt-1 flex gap-[3px]">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <span
+                          key={n}
+                          className="flex-1 text-center text-[9px] font-semibold text-[var(--brand-gray-admin)]"
+                        >
+                          {n}
+                        </span>
+                      ))}
+                    </span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </Panel>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.35fr_1fr]">
+        {/* Where it hurts */}
+        <Panel
+          title="Where it hurts"
+          note="Areas by number of reviews and average overall rating. Worst-rated areas flagged."
+        >
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs uppercase tracking-wide text-[var(--brand-gray-admin)]">
+                <th className="pb-2 pr-3 font-medium">Area</th>
+                <th className="pb-2 pr-3 text-right font-medium">Reviews</th>
+                <th className="pb-2 pr-3 text-right font-medium">Avg overall</th>
+                <th className="pb-2 font-medium">Top complaint</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border)]">
+              {topAreas.map((a) => {
+                const tone = toneOf(a.avg);
+                return (
+                  <tr key={a.name} className="text-[var(--brand-ink-admin)]">
+                    <td className="py-2.5 pr-3 font-medium">
+                      {a.name === NOT_GIVEN ? (
+                        <span className="text-[var(--brand-gray-admin)]">
+                          {NOT_GIVEN}
+                        </span>
+                      ) : (
+                        a.name
+                      )}
+                    </td>
+                    <td className="py-2.5 pr-3 text-right tabular-nums">
+                      {numberFmt.format(a.count)}
+                    </td>
+                    <td className="py-2.5 pr-3 text-right">
+                      <span
+                        className={[
+                          "inline-block rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
+                          TONE_PILL[tone],
+                        ].join(" ")}
+                      >
+                        {a.avg === null ? "n/a" : `${a.avg.toFixed(1)}★`}
+                      </span>
+                    </td>
+                    <td className="py-2.5 text-[var(--brand-gray-admin)]">
+                      {a.topComplaint}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </Panel>
+
+        {/* Students */}
+        <Panel
+          title="Students"
+          note="Student split and where they study."
+        >
+          <div className="flex items-center gap-5">
+            <div
+              className="relative h-28 w-28 flex-none rounded-full"
+              style={{
+                background: `conic-gradient(var(--brand-navy) 0 ${studentPct}%, rgba(12,35,72,0.12) ${studentPct}% 100%)`,
+              }}
+              aria-hidden
+            >
+              <div className="absolute inset-[22px] grid place-items-center rounded-full bg-white text-center">
+                <div>
+                  <span className="block text-2xl font-semibold text-[var(--brand-navy)]">
+                    {studentPct}%
+                  </span>
+                  <span className="text-[11px] text-[var(--brand-gray-admin)]">
+                    students
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div className="text-[13px] text-[var(--brand-gray-admin)]">
+              <div className="mb-1.5 flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-[3px] bg-[var(--brand-navy)]" />
+                University students &middot; {studentPct}%
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-[3px] bg-[rgba(12,35,72,0.12)]" />
+                Non-students &middot; {100 - studentPct}%
+              </div>
+            </div>
+          </div>
+          {universities.length > 0 && (
+            <div className="mt-4 border-t border-[var(--border)] pt-3">
+              {universities.map((u) => (
+                <div
+                  key={u.name}
+                  className="flex justify-between gap-3 py-1.5 text-[13px] text-[var(--brand-ink-admin)]"
+                >
+                  <span className="truncate">{u.name}</span>
+                  <b className="tabular-nums text-[var(--brand-gray-admin)]">
+                    {numberFmt.format(u.count)}
+                  </b>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+      </div>
+
+      {/* Recent reviews */}
+      <section className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
+        <div className="border-b border-[var(--border)] px-5 py-4 md:px-6">
+          <h2 className="text-sm font-semibold text-[var(--brand-navy)]">
+            Recent reviews
+          </h2>
+          <p className="mt-0.5 text-xs text-[var(--brand-gray-admin)]">
+            The {Math.min(RECENT_LIMIT, total)} most recent submissions, with
+            every rating side by side.
+          </p>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] text-sm">
+            <thead>
+              <tr className="text-left text-xs uppercase tracking-wide text-[var(--brand-gray-admin)]">
+                <th className="px-5 py-3 font-medium md:px-6">Title</th>
+                <th className="px-5 py-3 font-medium">Area</th>
+                <th className="px-5 py-3 font-medium">Overall</th>
+                <th className="px-5 py-3 font-medium">Landlord</th>
+                <th className="px-5 py-3 font-medium">Property</th>
+                <th className="px-5 py-3 font-medium">Area</th>
+                <th className="px-5 py-3 font-medium">Top frustration</th>
+                <th className="px-5 py-3 pr-5 font-medium md:pr-6">Student</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border)]">
+              {recent.map((s) => {
+                const dims: Partial<Record<DimensionKind, number>> =
+                  bySubmission.get(s.id) ?? {};
+                const title = (s.overall_title ?? "").trim();
+                const uni = (s.university ?? "").trim();
+                return (
+                  <tr key={s.id} className="text-[var(--brand-ink-admin)]">
+                    <td className="px-5 py-3 md:px-6">
+                      {title === "" ? (
+                        <span className="text-[var(--brand-gray-admin)]">
+                          (untitled)
+                        </span>
+                      ) : (
+                        title
+                      )}
+                    </td>
+                    <td className="px-5 py-3">
+                      {label(s.property_area) === NOT_GIVEN ? (
+                        <span className="text-[var(--brand-gray-admin)]">
+                          {NOT_GIVEN}
+                        </span>
+                      ) : (
+                        label(s.property_area)
+                      )}
+                    </td>
+                    <td className="px-5 py-3">
+                      <Stars rating={s.overall_rating} />
+                    </td>
+                    <td className="px-5 py-3">
+                      <Stars rating={dims.landlord} />
+                    </td>
+                    <td className="px-5 py-3">
+                      <Stars rating={dims.property} />
+                    </td>
+                    <td className="px-5 py-3">
+                      <Stars rating={dims.area} />
+                    </td>
+                    <td className="px-5 py-3">
+                      <span className="inline-block whitespace-nowrap rounded-md bg-[rgba(45,91,255,0.07)] px-2 py-1 text-[11px] font-semibold text-[var(--brand-navy)]">
+                        {label(s.frustration)}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3 pr-5 text-xs font-medium text-[var(--brand-gray-admin)] md:pr-6">
+                      {s.is_student === true ? (
+                        <span
+                          className="block max-w-[140px] truncate"
+                          title={uni || "Student"}
+                        >
+                          {uni || "Student"}
+                        </span>
+                      ) : (
+                        "No"
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="border-t border-[var(--border)] px-5 py-4 text-xs leading-relaxed text-[var(--brand-gray-admin)] md:px-6">
+          Every entrant here is in the giveaway draw. Their name and contact
+          details are kept private and are never shown publicly; reviews are
+          displayed anonymously.
+        </p>
+      </section>
+    </div>
+  );
+}

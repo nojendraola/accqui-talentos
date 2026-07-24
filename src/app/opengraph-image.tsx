@@ -48,7 +48,7 @@ export default function OG() {
               color: "#6B675F",
             }}
           >
-            Coming · London · 2026
+            Coming · UK · 2026
           </span>
         </div>
 
@@ -114,7 +114,7 @@ export default function OG() {
           }}
         >
           <span style={{ fontSize: 20, color: "#6B675F" }}>
-            Tenant protection, built slowly and carefully. Listening first. London first.
+            Tenant protection, built slowly and carefully. Listening first. UK-wide.
           </span>
           <span style={{ fontSize: 18, color: "#2D5BFF", fontWeight: 700 }}>
             accqui.com

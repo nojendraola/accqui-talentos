@@ -1,31 +1,19 @@
 import type { Metadata } from "next";
-import { DesignPlay } from "@/components/marketing/designs/DesignPlay";
+import { WaitlistLanding } from "@/components/waitlist/WaitlistLanding";
 import { buildMetadata } from "@/lib/seo";
 
-// All Play CSS modules are loaded once in the root layout. This page only
-// needs to render the homepage composition.
+// The site root is the renting-reviews waitlist landing. The full editorial
+// marketing homepage moved to /home. All Play CSS modules (including
+// waitlist.css) load once in the root layout, so this page only renders the
+// landing composition.
 
-// Revalidate every hour — the homepage is pure static marketing copy.
-// Next.js ISR will serve cached HTML and regenerate in the background.
-export const revalidate = 3600;
+export const metadata: Metadata = buildMetadata({
+  title: "Join the waitlist + review your rent",
+  description:
+    "Rate and review your landlord, your property and your area, join the free waitlist, and enter the Diljit Dosanjh ticket giveaway. Anonymous, honest, and built from what renters actually live.",
+  path: "/",
+});
 
-// Phase 6 audit fix: homepage title bypasses the root layout's
-// "%s · Accqui TalentOS" template so the SERP shows the raw marketing
-// headline as the page title (best for click-through). Made explicit
-// via { absolute: ... } so future maintainers don't accidentally
-// "fix" it back to the template.
-export const metadata: Metadata = {
-  ...buildMetadata({
-    title: "Accqui: Renting in Britain is broken. We're listening first.",
-    description:
-      "Tenant protection, built the slow way, by listening to renters first. Share your renting story, use the free letters, join the London waitlist. Nothing to sell you yet.",
-    path: "/",
-  }),
-  title: {
-    absolute: "Accqui: Renting in Britain is broken. We're listening first.",
-  },
-};
-
-export default function Home() {
-  return <DesignPlay />;
+export default function Page() {
+  return <WaitlistLanding />;
 }

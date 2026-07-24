@@ -823,6 +823,88 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["waitlist"]["Insert"]>
         Relationships: []
       }
+      review_submissions: {
+        Row: {
+          consent_giveaway: boolean | null
+          consent_public: boolean | null
+          contact_email: string | null
+          contact_name: string | null
+          created_at: string
+          frustration: string | null
+          id: string
+          is_student: boolean | null
+          overall_rating: number | null
+          overall_title: string | null
+          property_address: string | null
+          property_area: string | null
+          property_postcode: string | null
+          referrer: string | null
+          reviewing_who: string | null
+          source: string | null
+          still_living: boolean | null
+          university: string | null
+          user_agent: string | null
+        }
+        Insert: {
+          consent_giveaway?: boolean | null
+          consent_public?: boolean | null
+          contact_email?: string | null
+          contact_name?: string | null
+          created_at?: string
+          frustration?: string | null
+          id?: string
+          is_student?: boolean | null
+          overall_rating?: number | null
+          overall_title?: string | null
+          property_address?: string | null
+          property_area?: string | null
+          property_postcode?: string | null
+          referrer?: string | null
+          reviewing_who?: string | null
+          source?: string | null
+          still_living?: boolean | null
+          university?: string | null
+          user_agent?: string | null
+        }
+        Update: Partial<
+          Database["public"]["Tables"]["review_submissions"]["Insert"]
+        >
+        Relationships: []
+      }
+      reviews: {
+        Row: {
+          area: string | null
+          body: string | null
+          created_at: string
+          id: string
+          kind: string | null
+          postcode: string | null
+          rating: number | null
+          subject_name: string | null
+          submission_id: string | null
+        }
+        Insert: {
+          area?: string | null
+          body?: string | null
+          created_at?: string
+          id?: string
+          kind?: string | null
+          postcode?: string | null
+          rating?: number | null
+          subject_name?: string | null
+          submission_id?: string | null
+        }
+        Update: Partial<Database["public"]["Tables"]["reviews"]["Insert"]>
+        Relationships: [
+          {
+            foreignKeyName: "reviews_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: false
+            referencedRelation: "review_submissions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       story_submissions: {
         Row: {
           archived_at: string | null

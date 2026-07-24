@@ -22,7 +22,6 @@ import { useRef, useEffect, useCallback, type PointerEvent as ReactPointerEvent 
 import { motion, useMotionValue, useSpring, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { CursorGlow } from "../extreme/CursorGlow";
-import { WaitlistForm } from "../WaitlistForm";
 import { NAV, HERO } from "../landingContent";
 
 /* ─── Constants ──────────────────────────────────────────────────── */
@@ -463,17 +462,12 @@ function PlayHero() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.52 }}
         >
-          {/* Primary action — email-only waitlist capture, embedded so the
-              first door needs no navigation. `compact` is the email-only,
-              small variant of WaitlistForm. The max-width cap stops the
-              centred hero column sizing this block to max-content and
-              overflowing small screens (40px = the inner's side padding). */}
-          <div
-            className="play-hero__waitlist"
-            style={{ maxWidth: "calc(100vw - 40px)" }}
-          >
-            <WaitlistForm compact />
-          </div>
+          {/* Primary action — the join path is now the review survey at "/",
+              so the hero drives straight there (no inline email form). */}
+          <Link href="/" className="play-btn play-btn-primary">
+            Review your rent{" "}
+            <span className="play-btn__arrow" aria-hidden="true">→</span>
+          </Link>
           <MagneticLink
             href={HERO.ctaSecondary.href}
             className="play-btn play-btn-ghost"
@@ -481,21 +475,10 @@ function PlayHero() {
             {HERO.ctaSecondary.label}
           </MagneticLink>
           {/* Roadmap door — a low-weight ghost pill pointing at the in-page
-              Toolkit "What's coming" section (#product). Rendered as a plain
-              <a> (not next/link), mirroring the nav's proven in-page anchor
-              pattern for this exact #product target; it still stacks
-              full-width on mobile via `.play-hero__ctas .play-btn`. Ghost,
-              never filled, so the email submit stays the hero's single
-              filled emphasis. */}
+              Toolkit "What's coming" section (#product). */}
           <a href="#product" className="play-btn play-btn-ghost">
             {ROADMAP_CTA_LABEL}
           </a>
-          {/* Demoted to a quiet underlined text link: this duplicates the nav
-              "Careers" destination (/join), so it steps down the hierarchy
-              rather than competing as a fourth pill. */}
-          <Link href={HERO.ctaTertiary.href} className="play-hero__textlink">
-            {HERO.ctaTertiary.label}
-          </Link>
         </motion.div>
 
         {/* ── Scroll cue — decorative, not interactive ── */}

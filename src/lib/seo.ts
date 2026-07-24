@@ -94,7 +94,7 @@ export function organizationLD(): OrgLD {
     email: "hello@accqui.com",
     logo: `${origin}/icon-512.png`,
     description:
-      "Tenant protection, built slowly and carefully. Listening first. London first.",
+      "Tenant protection, built slowly and carefully. Listening first. UK-wide.",
     foundingDate: "2026",
     foundingLocation: { "@type": "Place", name: "London, United Kingdom" },
   };

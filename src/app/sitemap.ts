@@ -16,8 +16,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "https://accqui.com";
   const now = new Date();
   const urls = [
-    { url: "/",            priority: 1.0,  freq: "weekly"  as const },
-    { url: "/join",        priority: 0.9,  freq: "weekly"  as const },
+    { url: "/",              priority: 1.0,  freq: "weekly"  as const },
+    { url: "/home",          priority: 1.0,  freq: "weekly"  as const },
+    { url: "/giveaway-terms", priority: 0.4, freq: "monthly" as const },
+    { url: "/join",          priority: 0.9,  freq: "weekly"  as const },
     { url: "/join/apply",  priority: 0.95, freq: "weekly"  as const },
     { url: "/story",       priority: 0.8,  freq: "monthly" as const },
     { url: "/beta",        priority: 0.7,  freq: "monthly" as const },

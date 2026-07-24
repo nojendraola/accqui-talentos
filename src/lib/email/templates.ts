@@ -67,6 +67,7 @@ export type EmailTemplateKey =
   | "admin-invite"
   | "welcome-temp-password"
   | "waitlist-welcome"
+  | "renting-review-thanks"
   | "story-thanks"
   | "application-not-selected"
   | "application-waitlisted"
@@ -904,15 +905,15 @@ const waitlistWelcome: EmailTemplate = {
   ],
   render: (vars) => {
     const storyUrl = String(vars.storyUrl ?? "https://accqui.com/story");
-    const subject = "You're on the list, London first";
+    const subject = "You're on the list";
     const text = [
       "Hi,",
       "",
       "You're on the Accqui early access list. Thank you.",
       "",
-      "What you've joined: we're building tools for tenants, and London opens first, in 2026. We'll write to you the moment Accqui opens in your city.",
+      "What you've joined: we're building tools for tenants across the UK, launching from 2026. We'll write to you the moment Accqui opens in your city.",
       "",
-      "London first isn't London only. Telling us your city is how city two gets chosen.",
+      "We're opening city by city across the UK. Telling us where you rent is how we choose where next.",
       "",
       "Between now and then, we write when something real happens, not weekly.",
       "",
@@ -937,10 +938,10 @@ const waitlistWelcome: EmailTemplate = {
         You&rsquo;re on the Accqui early access list. Thank you.
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        What you&rsquo;ve joined: we&rsquo;re building tools for tenants, and London opens first, in 2026. We&rsquo;ll write to you the moment Accqui opens in your city.
+        What you&rsquo;ve joined: we&rsquo;re building tools for tenants across the UK, launching from 2026. We&rsquo;ll write to you the moment Accqui opens in your city.
       </p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        London first isn&rsquo;t London only. Telling us your city is how city two gets chosen.
+        We&rsquo;re opening city by city across the UK. Telling us where you rent is how we choose where next.
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
         Between now and then, we write when something real happens, not weekly.
@@ -958,6 +959,75 @@ const waitlistWelcome: EmailTemplate = {
       </p>
       <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
         Nojendra Ola
+      </p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
+const rentingReviewThanks: EmailTemplate = {
+  key: "renting-review-thanks",
+  name: "Renting review thanks",
+  description:
+    "Warm thank-you sent to someone who shares their renting story through the waitlist review flow. Confirms their giveaway entry and reassures them their name stays private and the review is shown anonymously.",
+  when:
+    "Triggered by submitRentingReview after a review is saved (best-effort; sent to the email left with the review).",
+  criticality: "best-effort",
+  variables: [
+    {
+      name: "firstName",
+      description:
+        "Reviewer's name (we use only the first word; the caller passes the full contact name).",
+      sample: "Priya",
+    },
+  ],
+  render: (vars) => {
+    const firstName = String(vars.firstName ?? "").trim().split(/\s+/)[0] || "there";
+    const subject = "Thank you for sharing your story, you're in the draw";
+    const text = [
+      `Hi ${firstName},`,
+      "",
+      "Thank you for sharing your renting story with us. It takes something to put into words what renting has really been like, and we're grateful you did.",
+      "",
+      "We're listening to renters first, and building from your experience. What you told us goes straight into how we shape what comes next.",
+      "",
+      "You're now entered in the Diljit Dosanjh ticket giveaway. If you win, we'll email you directly.",
+      "",
+      "One thing we want you to know: your name stays private. Your review is shown anonymously, so your words can help other renters without your identity attached.",
+      "",
+      "Thank you again for trusting us with your story.",
+      "",
+      "The Accqui team",
+    ].join("\n");
+    const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · your story", PLAY_BLUE)}
+      <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        Thank you for sharing your story.
+      </h1>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">Hi ${escapeHtml(firstName)},</p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Thank you for sharing your renting story with us. It takes something to put into words what renting has really been like, and we&rsquo;re grateful you did.
+      </p>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        We&rsquo;re listening to renters first, and building from your experience. What you told us goes straight into how we shape what comes next.
+      </p>
+      <div style="margin:0 0 18px;padding:16px 18px;background:#ffffff;border:1px solid rgba(17,17,17,0.10);border-radius:12px;">
+        <p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:${PLAY_MUTED};">
+          You&rsquo;re in the draw
+        </p>
+        <p style="margin:0;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+          You&rsquo;re now entered in the Diljit Dosanjh ticket giveaway. If you win, we&rsquo;ll email you directly.
+        </p>
+      </div>
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        One thing we want you to know: your name stays private. Your review is shown anonymously, so your words can help other renters without your identity attached.
+      </p>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        Thank you again for trusting us with your story.<br>
+        The Accqui team
       </p>
     </div>
   </div>`;
@@ -1058,7 +1128,7 @@ const storyThanks: EmailTemplate = {
       "",
       "A person reads every story we receive, yours included.",
       "",
-      "As we learn what renting in London is really like, you'll be among the first to hear what we find.",
+      "As we learn what renting across the UK is really like, you'll be among the first to hear what we find.",
       "",
       "Change your mind? Reply to this email and we'll remove your address.",
       "",
@@ -1081,7 +1151,7 @@ const storyThanks: EmailTemplate = {
         A person reads every story we receive, yours included.
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        As we learn what renting in London is really like, you&rsquo;ll be among the first to hear what we find.
+        As we learn what renting across the UK is really like, you&rsquo;ll be among the first to hear what we find.
       </p>
       <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
         Change your mind? Reply to this email and we&rsquo;ll remove your address.
@@ -1712,6 +1782,7 @@ export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
   "admin-invite": adminInvite,
   "welcome-temp-password": welcomeTempPassword,
   "waitlist-welcome": waitlistWelcome,
+  "renting-review-thanks": rentingReviewThanks,
   "story-thanks": storyThanks,
   "application-not-selected": applicationNotSelected,
   "application-waitlisted": applicationWaitlisted,

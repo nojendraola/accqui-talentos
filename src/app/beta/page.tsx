@@ -22,7 +22,7 @@ import { PublicNav } from "@/components/marketing/PublicNav";
 export const metadata: Metadata = buildMetadata({
   title: "Beta testers",
   description:
-    "Beta access runs through the waitlist, London first. Already on the programme? Report bugs, send feedback, and earn your way from Bronze to Founding Tester.",
+    "Beta access runs through the waitlist, UK-wide. Already on the programme? Report bugs, send feedback, and earn your way from Bronze to Founding Tester.",
   path: "/beta",
 });
 
@@ -154,7 +154,7 @@ export default async function BetaPage() {
             bug-report form are below.
           </p>
           <div className="play-join__cta-row">
-            <Link href="/#join" className="play-btn play-btn-primary">
+            <Link href="/" className="play-btn play-btn-primary">
               Join the waitlist{" "}
               <span className="play-btn__arrow" aria-hidden="true">→</span>
             </Link>
@@ -254,10 +254,10 @@ export default async function BetaPage() {
                 Put your name down.
               </h2>
               <p className="play-join__path-body play-join__path-body--lead">
-                Beta access runs through the waitlist, London first. The waitlist
+                Beta access runs through the waitlist, UK-wide. The waitlist
                 lives on the home page.
               </p>
-              <Link href="/#join" className="play-btn play-btn-primary">
+              <Link href="/" className="play-btn play-btn-primary">
                 Join the waitlist{" "}
                 <span className="play-btn__arrow" aria-hidden="true">→</span>
               </Link>

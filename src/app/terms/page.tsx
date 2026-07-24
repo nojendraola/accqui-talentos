@@ -48,7 +48,7 @@ export default function TermsPage() {
             {LEGAL.registeredOffice
               ? `, registered office ${LEGAL.registeredOffice}`
               : ", based in Leeds, UK"}
-            . We are building tenant-protection tools, launching in London in
+            . We are building tenant-protection tools, launching across the UK in
             2026.
           </p>
 
