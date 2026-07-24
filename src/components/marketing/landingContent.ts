@@ -17,10 +17,10 @@ export const NAV = {
     // contributor path prominently (one door, one name: Help build Accqui).
   ],
   // Returning applicants — entry to /portal via /auth/signin.
-  signIn: { label: "Sign in", href: "/auth/signin" },
+  signIn: { label: "Sign in", href: "/join#signin" },
   // Primary nav button → the contributor path. (The waitlist still lives in
   // the hero inline form, the closing three-door, and the footer.)
-  cta: { label: "Help build Accqui", href: "/join" },
+  cta: { label: "Careers", href: "/join" },
 };
 
 export const HERO = {
@@ -255,7 +255,7 @@ export const FOOTER = {
       links: [
         { label: "Join the waitlist", href: "#join" },
         { label: "Share your story", href: "/story" },
-        { label: "Help build Accqui", href: "/join" },
+        { label: "Careers", href: "/join" },
         { label: "Community", href: "/community" },
         { label: "Feature requests", href: "/feedback" },
         { label: "Application portal", href: "/portal" },
