@@ -4,11 +4,12 @@
 // This page answers one question in ten seconds: what is the real problem, and
 // what should we build first. It reads every review submission and every
 // per-dimension review, then renders the shape of it — the biggest frustration,
-// how each dimension scores, where it hurts geographically, the student split,
-// and the most recent submissions. The aggregate panels stay anonymous; the
-// recent-reviews list shows each writer's name and links to the full private
-// submission (name, email, address, and every word) at /admin/reviews/[id],
-// admin only. Public display always stays anonymised.
+// how each dimension scores, where it hurts geographically, the student split.
+// Below the aggregates, an "All reviews" list lets the founder search, filter,
+// and sort every submission. The aggregate panels stay anonymous; the list
+// shows each writer's name and links to the full private submission (name,
+// email, address, and every word) at /admin/reviews/[id], admin only. Public
+// display always stays anonymised.
 //
 // Reads use supabaseAdmin() (service role, bypasses RLS) because these are
 // cross-row aggregates; the /admin layout gates the tree and we re-check
@@ -34,9 +35,19 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 // Heads only — a founder reads the top of each list, not the long tail.
 const TOP_AREAS = 8;
 const TOP_UNIS = 6;
-const RECENT_LIMIT = 12;
+// Cap on rendered table rows — not on the query, which still reads every
+// submission. Keeps an unfiltered view from painting thousands of rows; the
+// count line flags when it bites and tells the founder to narrow the filters.
+const LIST_CAP = 200;
 
 const numberFmt = new Intl.NumberFormat("en-GB");
+
+// Compact date for the reviews table (e.g. "02 Aug"). Parsing an ISO string is
+// pure; only argument-less `new Date()` / Date.now() are non-deterministic.
+const dateShort = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit",
+  month: "short",
+});
 
 // Null/empty/whitespace collapses to one honest bucket rather than being
 // dropped or split by casing/whitespace.
@@ -51,11 +62,14 @@ const DIMENSIONS = [
 ] as const;
 type DimensionKind = (typeof DIMENSIONS)[number]["kind"];
 
-// The columns we actually read. No contact_email / contact_name / postcode —
-// this surface is aggregates only and must not disclose entrants.
+// The columns we read. The aggregate panels stay anonymous; the "All reviews"
+// list additionally uses contact_name (to show who wrote it) and reviewing_who
+// (a filter) and links each row to the full private detail at
+// /admin/reviews/[id]. contact_email / postcode / address are never read here.
 interface SubmissionRow {
   id: string;
   contact_name: string | null;
+  reviewing_who: string | null;
   frustration: string | null;
   property_area: string | null;
   is_student: boolean | null;
@@ -69,6 +83,8 @@ interface ReviewRow {
   submission_id: string;
   kind: string;
   rating: number | null;
+  subject_name: string | null;
+  body: string | null;
 }
 
 /** Trimmed display label; empty → "Not given". */
@@ -244,11 +260,22 @@ function Panel({
   );
 }
 
-export default async function ReviewsPage() {
+export default async function ReviewsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   // Belt-and-braces: the /admin layout gates the tree, but this page reads via
   // the service role (no RLS backstop), so verify the admin session directly.
   const auth = await authorizeAdmin();
   if (!auth.ok) redirect("/");
+
+  // Filters live in the query string (shareable, bookmarkable, refresh-safe).
+  const sp = await searchParams;
+  const spStr = (key: string): string => {
+    const v = sp[key];
+    return (typeof v === "string" ? v : "").trim();
+  };
 
   const admin = supabaseAdmin();
 
@@ -256,9 +283,11 @@ export default async function ReviewsPage() {
     admin
       .from("review_submissions")
       .select(
-        "id, contact_name, frustration, property_area, is_student, university, overall_title, overall_rating, consent_giveaway, created_at",
+        "id, contact_name, reviewing_who, frustration, property_area, is_student, university, overall_title, overall_rating, consent_giveaway, created_at",
       ),
-    admin.from("reviews").select("submission_id, kind, rating"),
+    admin
+      .from("reviews")
+      .select("submission_id, kind, rating, subject_name, body"),
   ]);
 
   // Missing tables → migration 0022 hasn't run. Calm, honest, not an error.
@@ -345,12 +374,20 @@ export default async function ReviewsPage() {
     property: [],
     area: [],
   };
-  // Also index each submission's dimension ratings for the recent table.
+  // Also index each submission's dimension ratings for the reviews table.
   const bySubmission = new Map<
     string,
     Partial<Record<DimensionKind, number>>
   >();
+  // Concatenated subject names + written bodies per submission, so the "All
+  // reviews" search can match on what people actually wrote, not just metadata.
+  const textBySubmission = new Map<string, string>();
   for (const r of reviews) {
+    const text = `${r.subject_name ?? ""} ${r.body ?? ""}`.trim();
+    if (text !== "") {
+      const prev = textBySubmission.get(r.submission_id) ?? "";
+      textBySubmission.set(r.submission_id, `${prev} ${text}`);
+    }
     if (r.kind in dimRatings && typeof r.rating === "number" && r.rating > 0) {
       const kind = r.kind as DimensionKind;
       dimRatings[kind].push(r.rating);
@@ -456,12 +493,81 @@ export default async function ReviewsPage() {
     .sort((a, b) => b.count - a.count)
     .slice(0, TOP_UNIS);
 
-  // ---- Recent reviews --------------------------------------------------
-  const recent = [...submissions]
-    .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
-    .slice(0, RECENT_LIMIT);
+  // ---- All reviews: filter + search + sort (query-string driven) -------
+  // The panels above summarise the whole dataset; this section lets the founder
+  // browse and slice into individual submissions.
+  const qRaw = spStr("q");
+  const fq = qRaw.toLowerCase();
+  const fFrustration = spStr("frustration");
+  const fArea = spStr("area");
+  const fWho = spStr("who");
+  const fRating = spStr("rating"); // "1".."5" = minimum overall rating
+  const fStudent = spStr("student"); // "yes" | "no"
+  const fGiveaway = spStr("giveaway"); // "yes"
+  const fSort = spStr("sort") || "new"; // new | old | high | low
+  const filtersActive =
+    qRaw !== "" ||
+    fFrustration !== "" ||
+    fArea !== "" ||
+    fWho !== "" ||
+    fRating !== "" ||
+    fStudent !== "" ||
+    fGiveaway !== "";
+  const minRating = /^[1-5]$/.test(fRating) ? Number(fRating) : 0;
+
+  // Distinct reviewing_who values, for that filter's dropdown.
+  const whoOptions = [
+    ...new Set(
+      submissions.map((s) => (s.reviewing_who ?? "").trim()).filter(Boolean),
+    ),
+  ].sort();
+
+  const matches = submissions.filter((s) => {
+    if (fFrustration !== "" && label(s.frustration) !== fFrustration)
+      return false;
+    if (fArea !== "" && label(s.property_area) !== fArea) return false;
+    if (fWho !== "" && (s.reviewing_who ?? "").trim() !== fWho) return false;
+    if (
+      minRating > 0 &&
+      !(typeof s.overall_rating === "number" && s.overall_rating >= minRating)
+    )
+      return false;
+    if (fStudent === "yes" && s.is_student !== true) return false;
+    if (fStudent === "no" && s.is_student === true) return false;
+    if (fGiveaway === "yes" && s.consent_giveaway !== true) return false;
+    if (fq !== "") {
+      const blob = [
+        s.contact_name,
+        s.overall_title,
+        s.property_area,
+        s.frustration,
+        s.university,
+        s.reviewing_who,
+        textBySubmission.get(s.id) ?? "",
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      if (!blob.includes(fq)) return false;
+    }
+    return true;
+  });
+
+  const sorted = [...matches].sort((a, b) => {
+    if (fSort === "old") return a.created_at < b.created_at ? -1 : 1;
+    if (fSort === "high") return (b.overall_rating ?? 0) - (a.overall_rating ?? 0);
+    if (fSort === "low") return (a.overall_rating ?? 99) - (b.overall_rating ?? 99);
+    return a.created_at < b.created_at ? 1 : -1; // newest first (default)
+  });
+  const shown = sorted.slice(0, LIST_CAP);
 
   const avgTone = toneOf(avgOverall);
+
+  // Shared styling for the filter inputs/selects (server-rendered GET form).
+  const fieldCls =
+    "w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-white px-3 py-2 text-sm text-[var(--brand-ink-admin)] focus:border-[var(--brand-navy)] focus:outline-none";
+  const fieldLabelCls =
+    "flex flex-col gap-1 text-xs font-medium text-[var(--brand-gray-admin)]";
 
   return (
     <div className="space-y-8">
@@ -728,19 +834,149 @@ export default async function ReviewsPage() {
         </Panel>
       </div>
 
-      {/* Recent reviews */}
+      {/* All reviews — browse + filter every submission */}
       <section className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
         <div className="border-b border-[var(--border)] px-5 py-4 md:px-6">
           <h2 className="text-sm font-semibold text-[var(--brand-navy)]">
-            Recent reviews
+            All reviews
           </h2>
           <p className="mt-0.5 text-xs text-[var(--brand-gray-admin)]">
-            The {Math.min(RECENT_LIMIT, total)} most recent submissions, with
-            every rating side by side.
+            Every submission. Filter and search below, then click a title to
+            open the full private detail.
           </p>
         </div>
+
+        {/* Filters: a plain GET form so the view is bookmarkable and needs no
+            client JS. Selecting values and pressing Filter reloads with the
+            query string applied. */}
+        <form
+          method="get"
+          className="grid grid-cols-1 gap-3 border-b border-[var(--border)] px-5 py-4 sm:grid-cols-2 lg:grid-cols-3 md:px-6"
+        >
+          <label className={`${fieldLabelCls} sm:col-span-2 lg:col-span-3`}>
+            Search
+            <input
+              type="search"
+              name="q"
+              defaultValue={qRaw}
+              placeholder="Name, title, area, university, or any word in a review"
+              className={fieldCls}
+            />
+          </label>
+
+          <label className={fieldLabelCls}>
+            Frustration
+            <select name="frustration" defaultValue={fFrustration} className={fieldCls}>
+              <option value="">All frustrations</option>
+              {frustrations.map((f) => (
+                <option key={f.name} value={f.name}>
+                  {f.name} ({f.count})
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className={fieldLabelCls}>
+            Area
+            <select name="area" defaultValue={fArea} className={fieldCls}>
+              <option value="">All areas</option>
+              {areas.map((a) => (
+                <option key={a.name} value={a.name}>
+                  {a.name} ({a.count})
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className={fieldLabelCls}>
+            Reviewing
+            <select name="who" defaultValue={fWho} className={fieldCls}>
+              <option value="">Anyone</option>
+              {whoOptions.map((w) => (
+                <option key={w} value={w}>
+                  {w.charAt(0).toUpperCase() + w.slice(1)}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className={fieldLabelCls}>
+            Overall rating
+            <select name="rating" defaultValue={fRating} className={fieldCls}>
+              <option value="">Any rating</option>
+              <option value="4">4★ and up</option>
+              <option value="3">3★ and up</option>
+              <option value="2">2★ and up</option>
+            </select>
+          </label>
+
+          <label className={fieldLabelCls}>
+            Student
+            <select name="student" defaultValue={fStudent} className={fieldCls}>
+              <option value="">Everyone</option>
+              <option value="yes">Students only</option>
+              <option value="no">Non-students</option>
+            </select>
+          </label>
+
+          <label className={fieldLabelCls}>
+            Giveaway
+            <select name="giveaway" defaultValue={fGiveaway} className={fieldCls}>
+              <option value="">All entries</option>
+              <option value="yes">Draw entrants only</option>
+            </select>
+          </label>
+
+          <label className={fieldLabelCls}>
+            Sort by
+            <select name="sort" defaultValue={fSort} className={fieldCls}>
+              <option value="new">Newest first</option>
+              <option value="old">Oldest first</option>
+              <option value="high">Highest rated</option>
+              <option value="low">Lowest rated</option>
+            </select>
+          </label>
+
+          <div className="flex items-end gap-2">
+            <button
+              type="submit"
+              className="rounded-[var(--radius-md)] bg-[var(--brand-navy)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+            >
+              Filter
+            </button>
+            {filtersActive && (
+              <Link
+                href="/admin/reviews"
+                className="rounded-[var(--radius-md)] border border-[var(--border)] px-4 py-2 text-sm font-medium text-[var(--brand-gray-admin)] hover:text-[var(--brand-navy)]"
+              >
+                Clear
+              </Link>
+            )}
+          </div>
+        </form>
+
+        <div className="border-b border-[var(--border)] px-5 py-3 text-xs text-[var(--brand-gray-admin)] md:px-6">
+          {matches.length === 0 ? (
+            <>No reviews match these filters.</>
+          ) : (
+            <>
+              Showing <b className="text-[var(--brand-ink-admin)]">{numberFmt.format(shown.length)}</b>
+              {shown.length < matches.length && (
+                <> of {numberFmt.format(matches.length)}</>
+              )}{" "}
+              {matches.length === 1 ? "review" : "reviews"}
+              {filtersActive
+                ? ` matching your filters (of ${numberFmt.format(total)} total)`
+                : ""}
+              {shown.length < matches.length && (
+                <>. Narrow the filters to see the rest.</>
+              )}
+            </>
+          )}
+        </div>
+
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[940px] text-sm">
+          <table className="w-full min-w-[1040px] text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-[var(--brand-gray-admin)]">
                 <th className="px-5 py-3 font-medium md:px-6">Title</th>
@@ -751,11 +987,28 @@ export default async function ReviewsPage() {
                 <th className="px-5 py-3 font-medium">Property</th>
                 <th className="px-5 py-3 font-medium">Area</th>
                 <th className="px-5 py-3 font-medium">Top frustration</th>
-                <th className="px-5 py-3 pr-5 font-medium md:pr-6">Student</th>
+                <th className="px-5 py-3 font-medium">Student</th>
+                <th className="px-5 py-3 pr-5 font-medium md:pr-6">Date</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)]">
-              {recent.map((s) => {
+              {shown.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={10}
+                    className="px-5 py-10 text-center text-sm text-[var(--brand-gray-admin)] md:px-6"
+                  >
+                    No reviews match these filters.{" "}
+                    <Link
+                      href="/admin/reviews"
+                      className="text-[var(--brand-navy)] underline"
+                    >
+                      Clear filters
+                    </Link>
+                  </td>
+                </tr>
+              )}
+              {shown.map((s) => {
                 const dims: Partial<Record<DimensionKind, number>> =
                   bySubmission.get(s.id) ?? {};
                 const title = (s.overall_title ?? "").trim();
@@ -806,7 +1059,7 @@ export default async function ReviewsPage() {
                         {label(s.frustration)}
                       </span>
                     </td>
-                    <td className="px-5 py-3 pr-5 text-xs font-medium text-[var(--brand-gray-admin)] md:pr-6">
+                    <td className="px-5 py-3 text-xs font-medium text-[var(--brand-gray-admin)]">
                       {s.is_student === true ? (
                         <span
                           className="block max-w-[140px] truncate"
@@ -817,6 +1070,9 @@ export default async function ReviewsPage() {
                       ) : (
                         "No"
                       )}
+                    </td>
+                    <td className="px-5 py-3 pr-5 whitespace-nowrap text-xs text-[var(--brand-gray-admin)] md:pr-6">
+                      {dateShort.format(new Date(s.created_at))}
                     </td>
                   </tr>
                 );
