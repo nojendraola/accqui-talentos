@@ -5,8 +5,10 @@
 // what should we build first. It reads every review submission and every
 // per-dimension review, then renders the shape of it — the biggest frustration,
 // how each dimension scores, where it hurts geographically, the student split,
-// and the most recent submissions. Aggregates, not a CRM: no emails, no names
-// are shown; the giveaway contact details stay private by design.
+// and the most recent submissions. The aggregate panels stay anonymous; the
+// recent-reviews list shows each writer's name and links to the full private
+// submission (name, email, address, and every word) at /admin/reviews/[id],
+// admin only. Public display always stays anonymised.
 //
 // Reads use supabaseAdmin() (service role, bypasses RLS) because these are
 // cross-row aggregates; the /admin layout gates the tree and we re-check
@@ -17,6 +19,7 @@
 // calm "not available yet" state; any OTHER read failure renders an honest
 // error; a clean read with no rows renders the ordinary empty state.
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { authorizeAdmin } from "@/lib/admin/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -52,6 +55,7 @@ type DimensionKind = (typeof DIMENSIONS)[number]["kind"];
 // this surface is aggregates only and must not disclose entrants.
 interface SubmissionRow {
   id: string;
+  contact_name: string | null;
   frustration: string | null;
   property_area: string | null;
   is_student: boolean | null;
@@ -252,7 +256,7 @@ export default async function ReviewsPage() {
     admin
       .from("review_submissions")
       .select(
-        "id, frustration, property_area, is_student, university, overall_title, overall_rating, consent_giveaway, created_at",
+        "id, contact_name, frustration, property_area, is_student, university, overall_title, overall_rating, consent_giveaway, created_at",
       ),
     admin.from("reviews").select("submission_id, kind, rating"),
   ]);
@@ -736,10 +740,11 @@ export default async function ReviewsPage() {
           </p>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-sm">
+          <table className="w-full min-w-[940px] text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-[var(--brand-gray-admin)]">
                 <th className="px-5 py-3 font-medium md:px-6">Title</th>
+                <th className="px-5 py-3 font-medium">From</th>
                 <th className="px-5 py-3 font-medium">Area</th>
                 <th className="px-5 py-3 font-medium">Overall</th>
                 <th className="px-5 py-3 font-medium">Landlord</th>
@@ -755,15 +760,24 @@ export default async function ReviewsPage() {
                   bySubmission.get(s.id) ?? {};
                 const title = (s.overall_title ?? "").trim();
                 const uni = (s.university ?? "").trim();
+                const name = (s.contact_name ?? "").trim();
                 return (
                   <tr key={s.id} className="text-[var(--brand-ink-admin)]">
                     <td className="px-5 py-3 md:px-6">
-                      {title === "" ? (
+                      <Link
+                        href={`/admin/reviews/${s.id}`}
+                        className="font-medium text-[var(--brand-navy)] hover:underline"
+                      >
+                        {title === "" ? "(untitled)" : title}
+                      </Link>
+                    </td>
+                    <td className="px-5 py-3">
+                      {name === "" ? (
                         <span className="text-[var(--brand-gray-admin)]">
-                          (untitled)
+                          {NOT_GIVEN}
                         </span>
                       ) : (
-                        title
+                        name
                       )}
                     </td>
                     <td className="px-5 py-3">
@@ -811,9 +825,10 @@ export default async function ReviewsPage() {
           </table>
         </div>
         <p className="border-t border-[var(--border)] px-5 py-4 text-xs leading-relaxed text-[var(--brand-gray-admin)] md:px-6">
-          Every entrant here is in the giveaway draw. Their name and contact
-          details are kept private and are never shown publicly; reviews are
-          displayed anonymously.
+          Click any title to open the full submission: who wrote it (name,
+          email, address) and every word of each review. These private details
+          are for you only and are never shown publicly; reviews publish
+          anonymously.
         </p>
       </section>
     </div>
