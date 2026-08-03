@@ -130,7 +130,11 @@ export function AddressLookup({
     const full = manualAddr.trim();
     if (!full) return;
     const pc = postcode.trim().toUpperCase();
-    const area = pc.split(/\s+/)[0] || pc || full;
+    // Area is the outward postcode only, never the free-text street address —
+    // the address must never reach the (public, shareable) area field. When no
+    // postcode was given, leave area empty; downstream falls back to a generic
+    // label rather than the address.
+    const area = pc.split(/\s+/)[0] || pc;
     setChosen(full);
     onSelect({ full, postcode: pc, area });
   }

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
 import { AddressLookup } from "@/components/address/AddressLookup";
 import { ReviewPhotoUploader } from "@/components/waitlist/ReviewPhotoUploader";
+import { WrappedShareButton } from "@/components/waitlist/WrappedShareButton";
 import { submitRentingReview } from "@/app/review-actions";
 
 // One-question-per-screen renting-review flow — the gamified build.
@@ -861,6 +862,16 @@ export function ReviewFlow() {
             </div>
             <p className="impact">🔑 Your review is now part of <b>{impactArea}</b>&apos;s history, the next renter there sees the truth before they sign.</p>
             <div className="tick">🎫 Entry secured, and shown anonymously, never with your name.</div>
+            <WrappedShareButton
+              area={impactArea}
+              overallRating={overall.rating}
+              stayLength={stayLength}
+              rentAmount={rentAmount}
+              rentAgain={rentAgain}
+              topFlag={topFlag}
+              personaName={who_persona.name}
+              personaBlurb={who_persona.blurb}
+            />
           </div>
         </div>
 
