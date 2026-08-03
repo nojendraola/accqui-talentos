@@ -233,15 +233,30 @@ export async function submitRentingReview(
     //     orphans rather than blocking a successful submission.
     const draftId = String(payload.draftId ?? "").trim();
     if (/^[a-zA-Z0-9-]{8,64}$/.test(draftId)) {
-      const { error: photoErr } = await db
-        .from("review_photos")
-        .update({ submission_id: submission.id })
-        .eq("draft_id", draftId)
-        .is("submission_id", null);
-      if (photoErr) {
+      // Durable stamp: a lost stamp would leave this committed review's photos
+      // with submission_id null — indistinguishable from an orphan — and the
+      // 24h reaper would then delete them. Retry, and if it still fails, log a
+      // loud CRITICAL line so it can be reconciled before the reaper runs.
+      // (Mirrors outbox-dispatch's updateRow retry discipline.)
+      let stamped = false;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        const { error: photoErr } = await db
+          .from("review_photos")
+          .update({ submission_id: submission.id })
+          .eq("draft_id", draftId)
+          .is("submission_id", null);
+        if (!photoErr) {
+          stamped = true;
+          break;
+        }
         console.error(
-          "[review] photo stamping failed (non-fatal):",
+          `[review] photo stamping attempt ${attempt}/3 failed:`,
           photoErr.message,
+        );
+      }
+      if (!stamped) {
+        console.error(
+          `[review] CRITICAL: could not attach photos for draft ${draftId} to submission ${submission.id} — reconcile before the 24h reaper runs.`,
         );
       }
     }

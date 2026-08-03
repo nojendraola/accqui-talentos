@@ -949,6 +949,20 @@ export type Database = {
           },
         ]
       }
+      rate_limits: {
+        Row: {
+          bucket: string
+          count: number
+          window_start: string
+        }
+        Insert: {
+          bucket: string
+          count?: number
+          window_start?: string
+        }
+        Update: Partial<Database["public"]["Tables"]["rate_limits"]["Insert"]>
+        Relationships: []
+      }
       story_submissions: {
         Row: {
           archived_at: string | null

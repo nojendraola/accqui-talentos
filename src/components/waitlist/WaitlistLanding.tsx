@@ -10,13 +10,10 @@ import { ReviewFlow } from "./ReviewFlow";
 // plus `wl` (every rule in play/waitlist.css is scoped under `.wl`, so nothing
 // leaks into or out of the shared Play classes).
 //
-// Live count: intentionally NOT a fabricated live-incrementing number — the
-// "Real content only" house rule wins over the mockup's demo counter. The nav
-// shows an honest, number-free label. To wire a real count, the integrator can
-// make this an async Server Component and read it best-effort, e.g.
-//   const { count } = await supabaseAdmin()
-//     .from("waitlist").select("*", { count: "exact", head: true });
-// then render `JOIN {count.toLocaleString()} RENTERS ON THE WAITLIST`.
+// Waitlist count: DELIBERATELY NEVER SHOWN. Founder directive — the waitlist
+// count must not be displayed on any public or user-facing surface, whether a
+// real number or a fabricated one. The nav shows a number-free label only. Do
+// NOT wire a live count here (or anywhere users can see it).
 export function WaitlistLanding() {
   return (
     <div className="dsgn-play wl">
