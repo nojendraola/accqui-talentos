@@ -41,6 +41,17 @@ export const UPLOAD_LIMITS = {
     accept: ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"],
     label: "JPEG, PNG, WEBP, HEIC · up to 15 MB each",
   },
+  // Optional photos on the public (anonymous) renting-review flow. Mirrors the
+  // review-photos bucket config in migration 0024. Uploads go through a
+  // server-minted signed upload URL (createReviewPhotoUpload) — the throttle +
+  // validation run before any bytes are written.
+  review: {
+    bucket: "review-photos",
+    maxBytes: 15 * 1024 * 1024,      // 15 MB — mirrors the bucket limit in 0024
+    accept: ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"],
+    label: "JPEG, PNG, WEBP, HEIC · up to 15 MB each",
+    maxCount: 8,
+  },
 } as const;
 
 // Extension → canonical MIME for candidate (CV/portfolio) uploads. Mobile

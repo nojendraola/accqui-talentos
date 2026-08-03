@@ -3,58 +3,93 @@
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
 import { AddressLookup } from "@/components/address/AddressLookup";
+import { ReviewPhotoUploader } from "@/components/waitlist/ReviewPhotoUploader";
 import { submitRentingReview } from "@/app/review-actions";
 
-// One-question-per-screen renting-review flow, ported from the approved
-// mockup. The visual language (screens stacked absolutely, only the active one
-// in flow so the card grows to fit) is preserved; the demo's imperative JS is
-// re-expressed as React state.
+// One-question-per-screen renting-review flow — the gamified build.
 //
-// Flow order (12 screens): frustration → who → landlord? → agent? → property →
-// area → overall → student → name → email → consent → success. Landlord/agent
-// screens are conditional on the "who are you reviewing" answer.
+// Screens (13; 2/3 are conditional on "who"):
+//   0 frustration · 1 who · 2 landlord · 3 agent · 4 property · 5 area ·
+//   6 overall · 7 lightning · 8 student · 9 name · 10 email · 11 consent ·
+//   12 success (Wrapped).
+//
+// The four delight mechanics: red/green flag chips per dimension, tap-to-fill
+// suggestion chips, a ticket-fill progress bar toward the giveaway entry, and
+// honest live reactions (real stats from /api/review-stats, shown only once a
+// meaningful sample exists). Voice is witty-warm, and it flexes to warm on the
+// heavy answers (eviction, safety) — no jokes there.
 
-// Contract shape the server action expects. Declared locally (not imported)
-// so this component stays decoupled from review-actions' own type export;
-// TypeScript matches it structurally at the call site.
 type Who = "landlord" | "both" | "agent";
 type YesNo = "" | "yes" | "no";
+type Entity = { name: string; rating: number; text: string; flags: string[] };
 
 type ReviewPayload = {
   frustration: string;
   reviewingWho: Who;
-  landlord: { name: string; rating: number; text: string } | null;
-  agent: { name: string; rating: number; text: string } | null;
+  landlord: Entity | null;
+  agent: Entity | null;
   property: {
     address: string;
     postcode: string;
     area: string;
     rating: number;
     text: string;
-    stillLiving: boolean;
+    flags: string[];
   };
-  area: { name: string; rating: number; text: string };
+  area: { name: string; rating: number; text: string; flags: string[] };
   overall: { title: string; rating: number };
+  stayLength: string;
+  rentAmount: string;
+  rentAgain: string;
+  depositReturned: string;
   isStudent: boolean;
   university: string | null;
   name: string;
   email: string;
   consentGiveaway: boolean;
   consentPublic: boolean;
+  draftId: string | null;
+};
+
+type Stats = {
+  ready: boolean;
+  total: number;
+  frustration?: Record<string, number>;
+  depositReturned?: Record<string, number>;
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const TOTAL = 12;
+const TOTAL = 13;
+const SUCCESS = 12;
 
 const FRUSTRATIONS = [
-  { em: "💸", label: "Getting my deposit back" },
-  { em: "🔧", label: "Repairs being ignored" },
-  { em: "🍄", label: "Mould and damp" },
-  { em: "📈", label: "Rent going up" },
-  { em: "📦", label: "Being told to leave" },
-  { em: "🤐", label: "The agent going silent" },
-  { em: "💬", label: "Something else" },
+  { em: "💸", label: "Deposit issues", key: "deposit" },
+  { em: "🔧", label: "Repairs and maintenance", key: "repairs" },
+  { em: "🍄", label: "Damp and mould", key: "mould" },
+  { em: "📈", label: "Rent going up", key: "rent" },
+  { em: "📦", label: "Asked to leave", key: "evict" },
+  { em: "🤐", label: "Poor communication", key: "comms" },
+  { em: "🏚️", label: "Property condition", key: "condition" },
+  { em: "🔊", label: "Neighbours and noise", key: "noise" },
+  { em: "🛡️", label: "Safety and security", key: "safety" },
+  { em: "✨", label: "No major issues", key: "none" },
+  { em: "💬", label: "Something else", key: "other" },
 ] as const;
+
+// warm = no joke, no stat (the heavy ones). good = a positive answer.
+const REACTIONS: Record<string, { t: string; warm?: boolean; good?: boolean }> = {
+  deposit: { t: "The deposit dance." },
+  repairs: { t: "Repairs limbo. Far too common." },
+  mould: { t: "Damp and mould. Grim, and grimly common." },
+  rent: { t: "The rent creep. Everyone's feeling it." },
+  evict: { t: "That's a hard one. Your review will warn the next person.", warm: true },
+  comms: { t: "Being left on read." },
+  condition: { t: "The state of some places. Let's put it on the record." },
+  noise: { t: "Noisy neighbours can wreck a home." },
+  safety: { t: "That really matters. Thank you for flagging it.", warm: true },
+  none: { t: "Love that. The good ones deserve credit too.", good: true },
+  other: { t: "Got it. Tell us more as you go." },
+};
 
 const WHO_OPTIONS: { em: string; label: string; value: Who }[] = [
   { em: "🧑", label: "My landlord", value: "landlord" },
@@ -62,11 +97,64 @@ const WHO_OPTIONS: { em: string; label: string; value: Who }[] = [
   { em: "🏢", label: "Letting agent only", value: "agent" },
 ];
 
-const OVERALL_LABELS = ["", "Rough", "Not great", "Mixed", "Mostly ok", "Great"];
+const FLAGS = {
+  landlord: {
+    green: ["Fixed things fast", "Fair on deposit", "Easy to reach", "Respected my space"],
+    red: ["Ghosted me", "Kept my deposit", "Ignored repairs", "Surprise charges"],
+  },
+  agent: {
+    green: ["Actually helpful", "Clear on fees", "Quick to respond", "Smooth move-in"],
+    red: ["Endless fees", "Never replied", "Pushy on renewals", "Passed the buck"],
+  },
+  property: {
+    green: ["Warm and dry", "As advertised", "Good storage", "Quiet"],
+    red: ["Damp or mould", "Cold and draughty", "Not as advertised", "Dodgy appliances"],
+  },
+  area: {
+    green: ["Feels safe", "Great transport", "Good shops and food", "Green space"],
+    red: ["Noisy", "Unsafe at night", "Parking nightmare", "Far from everything"],
+  },
+} as const;
 
+// Every red flag, as a plain string[] (the `as const` unions above reject a
+// bare-string .includes()). Used to pick a "top flag" and score the persona.
+const ALL_RED: string[] = [
+  ...FLAGS.landlord.red,
+  ...FLAGS.agent.red,
+  ...FLAGS.property.red,
+  ...FLAGS.area.red,
+];
+
+const SUGG = {
+  landlord: ["Slow with repairs", "Hard to get hold of", "Kept part of my deposit", "Actually really fair", "Returned my deposit in full", "Entered without notice"],
+  agent: ["Endless admin fees", "Never returned calls", "Smooth, easy move-in", "Blamed the landlord", "Genuinely helpful", "Slow to return the deposit"],
+  property: ["Damp appeared later", "Freezing in winter", "Noisy pipes", "Great natural light", "Tiny once furnished", "Bills higher than expected"],
+  area: ["Quiet at night", "Parking is a nightmare", "Brilliant for transport", "Gets rowdy at weekends", "Great local food", "Feels safe walking home"],
+  title: ["Lovely flat, slow landlord", "Great value, tricky agent", "Would live here again", "Nice place, avoid the agency", "Good first flat, damp issues"],
+} as const;
+
+const STAY_OPTS = ["Under 6 months", "6 to 12 months", "1 to 2 years", "2+ years"];
+const AGAIN_OPTS = ["Yes", "Maybe", "No"];
+const DEPOSIT_OPTS = ["Yes", "Partly", "No", "Not applicable"];
+const RENT_OPTS = [
+  "Under £500",
+  "£500 to £750",
+  "£750 to £1,000",
+  "£1,000 to £1,500",
+  "£1,500+",
+  "Prefer not to say",
+];
+
+const OVERALL_LABELS = ["", "Rough", "Not great", "Mixed", "Mostly ok", "Great"];
 const CONFETTI_COLORS = ["#2d5bff", "#4f74ff", "#c6f24e", "#ff4d6d", "#f5a623"];
 
 type Confetti = { id: number; left: string; bg: string; delay: string; size: string };
+
+function appendText(current: string, add: string): string {
+  const c = current.trim();
+  if (c.toLowerCase().includes(add.toLowerCase())) return current;
+  return c ? `${c.replace(/[.\s]*$/, "")}. ${add}` : add;
+}
 
 function Stars({
   value,
@@ -98,30 +186,75 @@ function Stars({
   );
 }
 
+function FlagPicker({
+  sets,
+  value,
+  onToggle,
+}: {
+  sets: { green: readonly string[]; red: readonly string[] };
+  value: string[];
+  onToggle: (flag: string) => void;
+}) {
+  const render = (list: readonly string[], tone: "g" | "r") =>
+    list.map((f) => (
+      <button
+        key={f}
+        type="button"
+        className={`flag ${tone}${value.includes(f) ? " on" : ""}`}
+        aria-pressed={value.includes(f)}
+        onClick={() => onToggle(f)}
+      >
+        <span className="d" aria-hidden="true" /> {f}
+      </button>
+    ));
+  return (
+    <div className="flags">
+      <div className="flagrow">{render(sets.green, "g")}</div>
+      <div className="flagrow">{render(sets.red, "r")}</div>
+    </div>
+  );
+}
+
+function Suggs({ items, onPick }: { items: readonly string[]; onPick: (t: string) => void }) {
+  return (
+    <>
+      <div className="sugg-lbl">Quick add — tap to drop it in, then tweak</div>
+      <div className="suggs">
+        {items.map((s) => (
+          <button key={s} type="button" className="sugg" onClick={() => onPick(s)}>
+            {s}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 export function ReviewFlow() {
-  // cur (drives progress + back button); updates immediately on navigation.
   const [step, setStep] = useState(0);
-  // The screen that currently carries `.active`. Delayed behind `step` so the
-  // outgoing screen can play its exit before the next one slides in.
   const [activated, setActivated] = useState(0);
-  // Outgoing screen holding `.exit` during the 150ms hand-off (forward only).
   const [exiting, setExiting] = useState<number | null>(null);
   const reduced = useReducedMotion() ?? false;
 
   const [frustration, setFrustration] = useState("");
+  const [reaction, setReaction] = useState<{ text: string; tone: string } | null>(null);
   const [who, setWho] = useState<Who | "">("");
-  const [landlord, setLandlord] = useState({ name: "", rating: 0, text: "" });
-  const [agent, setAgent] = useState({ name: "", rating: 0, text: "" });
+  const [landlord, setLandlord] = useState<Entity>({ name: "", rating: 0, text: "", flags: [] });
+  const [agent, setAgent] = useState<Entity>({ name: "", rating: 0, text: "", flags: [] });
   const [property, setProperty] = useState({
     address: "",
     postcode: "",
     area: "",
     rating: 0,
     text: "",
-    still: "" as YesNo,
+    flags: [] as string[],
   });
-  const [area, setArea] = useState({ name: "", rating: 0, text: "" });
+  const [area, setArea] = useState({ name: "", rating: 0, text: "", flags: [] as string[] });
   const [overall, setOverall] = useState({ title: "", rating: 0 });
+  const [stayLength, setStayLength] = useState("");
+  const [rentAmount, setRentAmount] = useState("");
+  const [rentAgain, setRentAgain] = useState("");
+  const [depositReturned, setDepositReturned] = useState("");
   const [student, setStudent] = useState<YesNo>("");
   const [university, setUniversity] = useState("");
   const [name, setName] = useState("");
@@ -132,11 +265,32 @@ export function ReviewFlow() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [confetti, setConfetti] = useState<Confetti[]>([]);
+  const [stats, setStats] = useState<Stats | null>(null);
 
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const transitionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const confettiTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Lazily-minted id tying optional photos to this submission. Created in a
+  // handler (never during render), so no purity/ref-in-render violations.
+  const draftIdRef = useRef<string | null>(null);
+  function getDraftId(): string {
+    if (!draftIdRef.current) draftIdRef.current = crypto.randomUUID();
+    return draftIdRef.current;
+  }
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/review-stats", { headers: { Accept: "application/json" } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (alive && d) setStats(d as Stats);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(
     () => () => {
@@ -147,8 +301,6 @@ export function ReviewFlow() {
     [],
   );
 
-  // Screen 2 = landlord review (skip when reviewing the agent only).
-  // Screen 3 = agent review (skip when reviewing the landlord only).
   const isVisible = (i: number) => {
     if (i === 2) return who !== "agent";
     if (i === 3) return who !== "landlord";
@@ -160,13 +312,15 @@ export function ReviewFlow() {
   const pos = order.indexOf(step);
   const rawPct = order.length ? Math.round(((pos + 1) / order.length) * 100) : 8;
   const width = Math.min(rawPct, 100);
-
-  const backVisible = order.indexOf(step) > 0 && step < 11;
-  const stepLabel = step >= 11 ? "Done" : `Step ${pos + 1} of ${order.length - 1}`;
+  const backVisible = pos > 0 && step < SUCCESS;
+  const ticketLabel = step >= SUCCESS ? "🎫 Entry secured" : `🎫 ${width}% to your entry`;
 
   function transitionTo(target: number, dir: "fwd" | "back") {
     if (target === step) return;
     if (transitionTimer.current) clearTimeout(transitionTimer.current);
+    // Cancel any queued auto-advance so manual Back/Next can't be overridden
+    // by a stale timer teleporting the user forward.
+    if (advanceTimer.current) clearTimeout(advanceTimer.current);
     const from = step;
     setStep(target);
     setActivated(-1);
@@ -178,7 +332,6 @@ export function ReviewFlow() {
       bodyRef.current?.scrollIntoView({ block: "nearest" });
     }, delay);
   }
-
   function goNext() {
     const p = order.indexOf(step);
     if (p < order.length - 1) transitionTo(order[p + 1], "fwd");
@@ -187,21 +340,47 @@ export function ReviewFlow() {
     const p = order.indexOf(step);
     if (p > 0) transitionTo(order[p - 1], "back");
   }
-
   function scheduleAdvance(fn: () => void) {
     if (advanceTimer.current) clearTimeout(advanceTimer.current);
-    advanceTimer.current = setTimeout(fn, reduced ? 0 : 220);
+    advanceTimer.current = setTimeout(fn, reduced ? 0 : 1150);
   }
 
-  function selectFrustration(label: string) {
-    setFrustration(label);
-    scheduleAdvance(() => transitionTo(1, "fwd"));
+  function pctForFrustration(label: string): number | null {
+    if (!stats?.ready || !stats.frustration) return null;
+    const count = stats.frustration[label] ?? 0;
+    if (!count || !stats.total) return null;
+    return Math.round((count / stats.total) * 100);
+  }
+
+  function selectFrustration(item: (typeof FRUSTRATIONS)[number]) {
+    setFrustration(item.label);
+    const r = REACTIONS[item.key] ?? { t: "Noted." };
+    let text = r.t;
+    if (!r.warm && !r.good && item.key !== "other") {
+      const pct = pctForFrustration(item.label);
+      if (pct !== null) text = `${r.t} You and ${pct}% of renters said the same.`;
+    }
+    setReaction({ text, tone: r.warm ? "warm" : r.good ? "good" : "" });
+    scheduleAdvance(() => {
+      transitionTo(1, "fwd");
+      setReaction(null);
+    });
   }
   function selectWho(value: Who) {
     setWho(value);
-    // Jump straight to the first visible review screen for this choice so the
-    // navigation never relies on a stale `who` value.
     scheduleAdvance(() => transitionTo(value === "agent" ? 3 : 2, "fwd"));
+  }
+
+  function toggleFlag<T extends { flags: string[] }>(
+    setter: (fn: (prev: T) => T) => void,
+    flag: string,
+  ) {
+    setter((prev) => ({
+      ...prev,
+      flags: prev.flags.includes(flag)
+        ? prev.flags.filter((f) => f !== flag)
+        : [...prev.flags, flag],
+    }));
   }
 
   function onAddressSelect(a: { full: string; postcode: string; area: string }) {
@@ -209,17 +388,35 @@ export function ReviewFlow() {
     setArea((ar) => (ar.name ? ar : { ...ar, name: a.area }));
   }
 
+  // Deposit reaction on the lightning round — warm, with a real fraction when
+  // we have the sample for it, no invented number otherwise.
+  function depositReaction(): string | null {
+    if (depositReturned !== "No" && depositReturned !== "Partly") return null;
+    const d = stats?.depositReturned;
+    if (stats?.ready && d) {
+      const notFull = (d["No"] ?? 0) + (d["Partly"] ?? 0);
+      // Denominator = renters who actually answered (Yes/No/Partly), matching
+      // the admin dashboard — exclude "Not applicable" and legacy null rows. No
+      // floor: only show a number the data supports.
+      const answered = notFull + (d["Yes"] ?? 0);
+      if (answered > 0 && notFull > 0) {
+        const outOf10 = Math.round((notFull / answered) * 10);
+        if (outOf10 >= 1) {
+          return `That stings. Roughly ${outOf10} in 10 renters here didn't get it all back either.`;
+        }
+      }
+    }
+    return "That stings, and it's far too common. This is exactly what we're building to fix.";
+  }
+
   function fireConfetti() {
-    const pieces: Confetti[] = Array.from({ length: 28 }, (_, i) => {
-      const size = `${5 + Math.random() * 6}px`;
-      return {
-        id: i,
-        left: `${8 + Math.random() * 84}%`,
-        bg: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
-        delay: `${Math.random() * 0.35}s`,
-        size,
-      };
-    });
+    const pieces: Confetti[] = Array.from({ length: 28 }, (_, i) => ({
+      id: i,
+      left: `${8 + Math.random() * 84}%`,
+      bg: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+      delay: `${Math.random() * 0.35}s`,
+      size: `${5 + Math.random() * 6}px`,
+    }));
     setConfetti(pieces);
     if (confettiTimer.current) clearTimeout(confettiTimer.current);
     confettiTimer.current = setTimeout(() => setConfetti([]), 2400);
@@ -235,32 +432,37 @@ export function ReviewFlow() {
       landlord:
         who === "agent"
           ? null
-          : { name: landlord.name.trim(), rating: landlord.rating, text: landlord.text.trim() },
+          : { name: landlord.name.trim(), rating: landlord.rating, text: landlord.text.trim(), flags: landlord.flags },
       agent:
         who === "landlord"
           ? null
-          : { name: agent.name.trim(), rating: agent.rating, text: agent.text.trim() },
+          : { name: agent.name.trim(), rating: agent.rating, text: agent.text.trim(), flags: agent.flags },
       property: {
         address: property.address,
         postcode: property.postcode,
         area: property.area,
         rating: property.rating,
         text: property.text.trim(),
-        stillLiving: property.still === "yes",
+        flags: property.flags,
       },
-      area: { name: area.name.trim(), rating: area.rating, text: area.text.trim() },
+      area: { name: area.name.trim(), rating: area.rating, text: area.text.trim(), flags: area.flags },
       overall: { title: overall.title.trim(), rating: overall.rating },
+      stayLength,
+      rentAmount,
+      rentAgain,
+      depositReturned,
       isStudent: student === "yes",
       university: student === "yes" ? university.trim() || null : null,
       name: name.trim(),
       email: email.trim(),
       consentGiveaway,
       consentPublic,
+      draftId: draftIdRef.current,
     };
     try {
       const res = await submitRentingReview(payload);
       if (res?.ok) {
-        transitionTo(11, "fwd");
+        transitionTo(SUCCESS, "fwd");
         if (!reduced) fireConfetti();
       } else {
         setError("Something went wrong saving your review. Please try again.");
@@ -274,30 +476,47 @@ export function ReviewFlow() {
 
   const screenClass = (i: number) =>
     "screen" + (i === activated ? " active" : "") + (i === exiting ? " exit" : "");
-  // Non-active screens stay mounted (so the card can size to the active one and
-  // no field state is lost), but `inert` removes them from the tab order and
-  // from assistive tech until they become active.
   const screenProps = (i: number) => ({
     className: screenClass(i),
     inert: activated === i ? undefined : true,
   });
 
-  // Per-screen completeness (enables the Continue / Submit button).
   const v2 = landlord.name.trim() !== "" && landlord.rating > 0 && landlord.text.trim() !== "";
   const v3 = agent.name.trim() !== "" && agent.rating > 0 && agent.text.trim() !== "";
-  const v4 =
-    property.address !== "" &&
-    property.rating > 0 &&
-    property.text.trim() !== "" &&
-    property.still !== "";
+  const v4 = property.address !== "" && property.rating > 0 && property.text.trim() !== "";
   const v5 = area.name.trim() !== "" && area.rating > 0 && area.text.trim() !== "";
   const v6 = overall.title.trim() !== "" && overall.rating > 0;
-  const v7 = student === "no" || (student === "yes" && university.trim() !== "");
-  const v8 = name.trim() !== "";
-  const v9 = EMAIL_RE.test(email.trim());
-  const v10 = consentGiveaway && consentPublic;
+  const v7 = stayLength !== "" && rentAmount !== "" && rentAgain !== "" && depositReturned !== "";
+  const v8 = student === "no" || (student === "yes" && university.trim() !== "");
+  const v9 = name.trim() !== "";
+  const v10 = EMAIL_RE.test(email.trim());
+  const v11 = consentGiveaway && consentPublic;
 
-  const doneTitle = name.trim() ? `${name.trim()}, you're in.` : "You're in.";
+  // Wrapped: a light, derived personality + the top flag chosen.
+  // Only count flags for entities actually being submitted (handleSubmit nulls
+  // landlord when who==='agent' and agent when who==='landlord'), so the Wrapped
+  // top-flag / persona never reflect a section that was dropped by a who change.
+  const allFlags = [
+    ...property.flags,
+    ...area.flags,
+    ...(who === "agent" ? [] : landlord.flags),
+    ...(who === "landlord" ? [] : agent.flags),
+  ];
+  const topFlag = allFlags.find((f) => ALL_RED.includes(f)) ?? allFlags[0] ?? null;
+
+  function persona(): { name: string; blurb: string } {
+    const depositBad = depositReturned === "No" || depositReturned === "Partly" || frustration === "Deposit issues";
+    const redCount = allFlags.filter((f) => ALL_RED.includes(f)).length;
+    if (depositBad) return { name: "The Deposit Warrior 🛡️", blurb: "You know your rights, and you're not letting your deposit go quietly." };
+    if (frustration === "No major issues" && overall.rating >= 4 && rentAgain === "Yes")
+      return { name: "The Lucky One 🍀", blurb: "A good landlord and a warm flat. Proof they exist. Credit where it's due." };
+    if (redCount >= 4) return { name: "The Red-Flag Reporter 🚩", blurb: "You spotted every warning sign. The next tenant will thank you." };
+    if (rentAgain === "No" || overall.rating <= 2)
+      return { name: "The Survivor 🎯", blurb: "You made it out. Now your story warns the next person off." };
+    return { name: "The Straight-Talker 🎤", blurb: "Honest, fair, and exactly what future renters need to hear." };
+  }
+  const who_persona = persona();
+  const impactArea = (property.area || property.postcode || "your area").trim();
 
   return (
     <div className="flow">
@@ -311,7 +530,7 @@ export function ReviewFlow() {
         >
           &larr; Back
         </button>
-        <span className="flow-step">{stepLabel}</span>
+        <span className="flow-step ticket">{ticketLabel}</span>
       </div>
       <div className="flow-prog">
         <i style={{ width: `${width}%` }} />
@@ -320,8 +539,8 @@ export function ReviewFlow() {
       <div className="flow-body" ref={bodyRef}>
         {/* 0 — frustration */}
         <div {...screenProps(0)}>
-          <p className="q">First, what&apos;s stung the most about renting?</p>
-          <p className="q-help">One tap to start. This is the pain we build to fix first.</p>
+          <p className="q">What&apos;s been the villain of your rental era?</p>
+          <p className="q-help">One tap. This is the pain we build to fix first.</p>
           <div className="chips">
             {FRUSTRATIONS.map((f) => (
               <button
@@ -329,15 +548,13 @@ export function ReviewFlow() {
                 type="button"
                 className="chip"
                 aria-checked={frustration === f.label}
-                onClick={() => selectFrustration(f.label)}
+                onClick={() => selectFrustration(f)}
               >
-                <span className="em" aria-hidden="true">
-                  {f.em}
-                </span>{" "}
-                {f.label}
+                <span className="em" aria-hidden="true">{f.em}</span> {f.label}
               </button>
             ))}
           </div>
+          {reaction ? <div className={`react ${reaction.tone}`}>{reaction.text}</div> : null}
         </div>
 
         {/* 1 — who */}
@@ -353,10 +570,7 @@ export function ReviewFlow() {
                 aria-checked={who === o.value}
                 onClick={() => selectWho(o.value)}
               >
-                <span className="em" aria-hidden="true">
-                  {o.em}
-                </span>{" "}
-                {o.label}
+                <span className="em" aria-hidden="true">{o.em}</span> {o.label}
               </button>
             ))}
           </div>
@@ -365,37 +579,28 @@ export function ReviewFlow() {
         {/* 2 — landlord */}
         <div {...screenProps(2)}>
           <p className="q">Review your landlord</p>
-          <p className="q-help">Honest and fair. We publish it anonymously, never your name.</p>
+          <p className="q-help">Honest and fair. Published anonymously, never your name.</p>
           <div className="field">
             <label className="lbl">Landlord name</label>
-            <input
-              className="inp"
-              placeholder="Landlord or company name"
-              value={landlord.name}
-              onChange={(e) => setLandlord({ ...landlord, name: e.target.value })}
-            />
+            <input className="inp" placeholder="Landlord or company name" value={landlord.name}
+              onChange={(e) => setLandlord({ ...landlord, name: e.target.value })} />
           </div>
           <div className="field">
             <label className="lbl">Rating</label>
-            <Stars
-              name="Landlord"
-              value={landlord.rating}
-              onChange={(v) => setLandlord({ ...landlord, rating: v })}
-            />
+            <Stars name="Landlord" value={landlord.rating} onChange={(v) => setLandlord({ ...landlord, rating: v })} />
           </div>
           <div className="field">
-            <label className="lbl">What was your landlord like?</label>
-            <textarea
-              className="txta"
-              placeholder="How did they handle repairs, deposits, communication?"
-              value={landlord.text}
-              onChange={(e) => setLandlord({ ...landlord, text: e.target.value })}
-            />
+            <label className="lbl">Tap what fits</label>
+            <FlagPicker sets={FLAGS.landlord} value={landlord.flags} onToggle={(f) => toggleFlag(setLandlord, f)} />
+          </div>
+          <div className="field">
+            <label className="lbl">One thing future tenants should know before renting?</label>
+            <textarea className="txta" placeholder="The thing you wish someone had told you…" value={landlord.text}
+              onChange={(e) => setLandlord({ ...landlord, text: e.target.value })} />
+            <Suggs items={SUGG.landlord} onPick={(t) => setLandlord((p) => ({ ...p, text: appendText(p.text, t) }))} />
           </div>
           <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v2} onClick={goNext}>
-              Continue
-            </button>
+            <button type="button" className="flow-cta" disabled={!v2} onClick={goNext}>Continue</button>
           </div>
         </div>
 
@@ -404,35 +609,26 @@ export function ReviewFlow() {
           <p className="q">Review the letting agent</p>
           <p className="q-help">The agency you dealt with, if any.</p>
           <div className="field">
-            <label className="lbl">Agent / agency name</label>
-            <input
-              className="inp"
-              placeholder="Agency name"
-              value={agent.name}
-              onChange={(e) => setAgent({ ...agent, name: e.target.value })}
-            />
+            <label className="lbl">Agent or agency name</label>
+            <input className="inp" placeholder="Agency name" value={agent.name}
+              onChange={(e) => setAgent({ ...agent, name: e.target.value })} />
           </div>
           <div className="field">
             <label className="lbl">Rating</label>
-            <Stars
-              name="Agent"
-              value={agent.rating}
-              onChange={(v) => setAgent({ ...agent, rating: v })}
-            />
+            <Stars name="Agent" value={agent.rating} onChange={(v) => setAgent({ ...agent, rating: v })} />
           </div>
           <div className="field">
-            <label className="lbl">What was the agent like?</label>
-            <textarea
-              className="txta"
-              placeholder="Fees, referencing, responsiveness?"
-              value={agent.text}
-              onChange={(e) => setAgent({ ...agent, text: e.target.value })}
-            />
+            <label className="lbl">Tap what fits</label>
+            <FlagPicker sets={FLAGS.agent} value={agent.flags} onToggle={(f) => toggleFlag(setAgent, f)} />
+          </div>
+          <div className="field">
+            <label className="lbl">One thing future tenants should know about this agent?</label>
+            <textarea className="txta" placeholder="Fees, referencing, responsiveness?" value={agent.text}
+              onChange={(e) => setAgent({ ...agent, text: e.target.value })} />
+            <Suggs items={SUGG.agent} onPick={(t) => setAgent((p) => ({ ...p, text: appendText(p.text, t) }))} />
           </div>
           <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v3} onClick={goNext}>
-              Continue
-            </button>
+            <button type="button" className="flow-cta" disabled={!v3} onClick={goNext}>Continue</button>
           </div>
         </div>
 
@@ -446,48 +642,24 @@ export function ReviewFlow() {
           </div>
           <div className="field">
             <label className="lbl">Rating</label>
-            <Stars
-              name="Property"
-              value={property.rating}
-              onChange={(v) => setProperty({ ...property, rating: v })}
-            />
+            <Stars name="Property" value={property.rating} onChange={(v) => setProperty({ ...property, rating: v })} />
           </div>
           <div className="field">
-            <label className="lbl">What was the property like?</label>
-            <textarea
-              className="txta"
-              placeholder="Condition, warmth, damp, what you wish you'd known?"
-              value={property.text}
-              onChange={(e) => setProperty({ ...property, text: e.target.value })}
-            />
+            <label className="lbl">Tap what fits</label>
+            <FlagPicker sets={FLAGS.property} value={property.flags} onToggle={(f) => toggleFlag(setProperty, f)} />
           </div>
           <div className="field">
-            <label className="lbl">Do you still live there?</label>
-            <div className="yesno">
-              <button
-                type="button"
-                className="yn"
-                aria-checked={property.still === "yes"}
-                role="radio"
-                onClick={() => setProperty({ ...property, still: "yes" })}
-              >
-                Yes
-              </button>
-              <button
-                type="button"
-                className="yn"
-                aria-checked={property.still === "no"}
-                role="radio"
-                onClick={() => setProperty({ ...property, still: "no" })}
-              >
-                No
-              </button>
-            </div>
+            <label className="lbl">What surprised you after moving in that the viewing didn&apos;t show?</label>
+            <textarea className="txta" placeholder="The hidden stuff a listing never tells you…" value={property.text}
+              onChange={(e) => setProperty({ ...property, text: e.target.value })} />
+            <Suggs items={SUGG.property} onPick={(t) => setProperty((p) => ({ ...p, text: appendText(p.text, t) }))} />
+          </div>
+          <div className="field">
+            <label className="lbl">Photos of the place <span className="opt">Optional</span></label>
+            <ReviewPhotoUploader getDraftId={getDraftId} />
           </div>
           <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v4} onClick={goNext}>
-              Continue
-            </button>
+            <button type="button" className="flow-cta" disabled={!v4} onClick={goNext}>Continue</button>
           </div>
         </div>
 
@@ -497,236 +669,204 @@ export function ReviewFlow() {
           <p className="q-help">The neighbourhood you actually lived in.</p>
           <div className="field">
             <label className="lbl">Area</label>
-            <input
-              className="inp"
-              placeholder="Filled from your postcode, or type it"
-              value={area.name}
-              onChange={(e) => setArea({ ...area, name: e.target.value })}
-            />
+            <input className="inp" placeholder="Filled from your postcode, or type it" value={area.name}
+              onChange={(e) => setArea({ ...area, name: e.target.value })} />
           </div>
           <div className="field">
             <label className="lbl">Rating</label>
             <Stars name="Area" value={area.rating} onChange={(v) => setArea({ ...area, rating: v })} />
           </div>
           <div className="field">
-            <label className="lbl">What was the area like?</label>
-            <textarea
-              className="txta"
-              placeholder="Safety, noise, transport, who it suits?"
-              value={area.text}
-              onChange={(e) => setArea({ ...area, text: e.target.value })}
-            />
+            <label className="lbl">Tap what fits</label>
+            <FlagPicker sets={FLAGS.area} value={area.flags} onToggle={(f) => toggleFlag(setArea, f)} />
+          </div>
+          <div className="field">
+            <label className="lbl">What&apos;s something people only learn after living here?</label>
+            <textarea className="txta" placeholder="Local knowledge a newcomer wouldn't have…" value={area.text}
+              onChange={(e) => setArea({ ...area, text: e.target.value })} />
+            <Suggs items={SUGG.area} onPick={(t) => setArea((p) => ({ ...p, text: appendText(p.text, t) }))} />
           </div>
           <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v5} onClick={goNext}>
-              Continue
-            </button>
+            <button type="button" className="flow-cta" disabled={!v5} onClick={goNext}>Continue</button>
           </div>
         </div>
 
         {/* 6 — overall */}
         <div {...screenProps(6)}>
           <p className="q">Sum it up</p>
-          <p className="q-help">A title and one overall score for your whole experience.</p>
+          <p className="q-help">A title and one overall score for the whole experience.</p>
           <div className="field">
             <label className="lbl">Title your review</label>
-            <input
-              className="inp"
-              placeholder="e.g. Lovely flat, slow landlord"
-              value={overall.title}
-              onChange={(e) => setOverall({ ...overall, title: e.target.value })}
-            />
+            <input className="inp" placeholder="e.g. Lovely flat, slow landlord" value={overall.title}
+              onChange={(e) => setOverall({ ...overall, title: e.target.value })} />
+            <div className="sugg-lbl">Quick pick — tap to use, then edit</div>
+            <div className="suggs">
+              {SUGG.title.map((t) => (
+                <button key={t} type="button" className="sugg" onClick={() => setOverall((p) => ({ ...p, title: t }))}>{t}</button>
+              ))}
+            </div>
           </div>
           <div className="field">
             <label className="lbl">Overall rating</label>
-            <Stars
-              name="Overall"
-              big
-              value={overall.rating}
-              onChange={(v) => setOverall({ ...overall, rating: v })}
-            />
+            <Stars name="Overall" big value={overall.rating} onChange={(v) => setOverall({ ...overall, rating: v })} />
             <div className="star-lbl">{OVERALL_LABELS[overall.rating]}</div>
           </div>
           <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v6} onClick={goNext}>
-              Continue
-            </button>
+            <button type="button" className="flow-cta" disabled={!v6} onClick={goNext}>Continue</button>
           </div>
         </div>
 
-        {/* 7 — student */}
+        {/* 7 — lightning */}
         <div {...screenProps(7)}>
+          <span className="lightning">⚡ Lightning round</span>
+          <p className="q">A few quick taps.</p>
+          <p className="q-help">The fastest, most useful part.</p>
+          <div className="qgroup">
+            <p className="qsub">How long did you live there?</p>
+            <div className="opts">
+              {STAY_OPTS.map((o) => (
+                <button key={o} type="button" className={`opt${stayLength === o ? " on" : ""}`} onClick={() => setStayLength(o)}>{o}</button>
+              ))}
+            </div>
+          </div>
+          <div className="qgroup">
+            <p className="qsub">What was the monthly rent?</p>
+            <p className="qhint">Your share, roughly. Kept private, only used for anonymised averages.</p>
+            <div className="opts">
+              {RENT_OPTS.map((o) => (
+                <button key={o} type="button" className={`opt${rentAmount === o ? " on" : ""}`} onClick={() => setRentAmount(o)}>{o}</button>
+              ))}
+            </div>
+          </div>
+          <div className="qgroup">
+            <p className="qsub">Would you rent it again?</p>
+            <div className="opts">
+              {AGAIN_OPTS.map((o) => (
+                <button key={o} type="button" className={`opt${rentAgain === o ? " on" : ""}`} onClick={() => setRentAgain(o)}>{o}</button>
+              ))}
+            </div>
+          </div>
+          <div className="qgroup">
+            <p className="qsub">Did you get your full deposit back?</p>
+            <div className="opts">
+              {DEPOSIT_OPTS.map((o) => (
+                <button key={o} type="button" className={`opt${depositReturned === o ? " on" : ""}`} onClick={() => setDepositReturned(o)}>{o}</button>
+              ))}
+            </div>
+            {depositReaction() ? <div className="react warm">{depositReaction()}</div> : null}
+          </div>
+          <div className="cta-row">
+            <button type="button" className="flow-cta" disabled={!v7} onClick={goNext}>Continue</button>
+          </div>
+        </div>
+
+        {/* 8 — student */}
+        <div {...screenProps(8)}>
           <p className="q">Are you a university student?</p>
-          <p className="q-help">
-            Everyone&apos;s entered either way. This just helps us understand the student picture.
-          </p>
+          <p className="q-help">Everyone&apos;s entered either way. This just helps us read the student picture.</p>
           <div className="yesno">
-            <button
-              type="button"
-              className="yn"
-              aria-checked={student === "yes"}
-              role="radio"
-              onClick={() => setStudent("yes")}
-            >
-              Yes
-            </button>
-            <button
-              type="button"
-              className="yn"
-              aria-checked={student === "no"}
-              role="radio"
-              onClick={() => setStudent("no")}
-            >
-              No
-            </button>
+            <button type="button" className="yn" aria-checked={student === "yes"} role="radio" onClick={() => setStudent("yes")}>Yes</button>
+            <button type="button" className="yn" aria-checked={student === "no"} role="radio" onClick={() => setStudent("no")}>No</button>
           </div>
           {student === "yes" ? (
             <div className="uni on">
               <div className="field" style={{ marginTop: 14 }}>
                 <label className="lbl">Which university?</label>
-                <input
-                  className="inp"
-                  placeholder="e.g. University of Leeds"
-                  value={university}
-                  onChange={(e) => setUniversity(e.target.value)}
-                />
+                <input className="inp" list="wl-unis" placeholder="Start typing…" value={university}
+                  onChange={(e) => setUniversity(e.target.value)} />
+                <datalist id="wl-unis">
+                  <option>University of Leeds</option><option>Leeds Beckett University</option>
+                  <option>University of Manchester</option><option>Manchester Metropolitan University</option>
+                  <option>University College London</option><option>King&apos;s College London</option>
+                  <option>University of Birmingham</option><option>University of Bristol</option>
+                  <option>University of Sheffield</option><option>University of Nottingham</option>
+                  <option>Cardiff University</option><option>University of Glasgow</option>
+                  <option>University of Edinburgh</option><option>Newcastle University</option>
+                  <option>University of Liverpool</option><option>Durham University</option>
+                  <option>University of Warwick</option><option>Coventry University</option>
+                </datalist>
               </div>
             </div>
           ) : null}
           <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v7} onClick={goNext}>
-              Continue
-            </button>
+            <button type="button" className="flow-cta" disabled={!v8} onClick={goNext}>Continue</button>
           </div>
         </div>
 
-        {/* 8 — name */}
-        <div {...screenProps(8)}>
+        {/* 9 — name */}
+        <div {...screenProps(9)}>
           <p className="q">What should we call you?</p>
           <p className="q-help">First name is plenty. We never publish it.</p>
           <div className="field">
-            <input
-              className="inp"
-              placeholder="Your first name"
-              autoComplete="given-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
+            <input className="inp" placeholder="Your first name" autoComplete="given-name" value={name}
+              onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v8} onClick={goNext}>
-              Continue
-            </button>
+            <button type="button" className="flow-cta" disabled={!v9} onClick={goNext}>Continue</button>
           </div>
         </div>
 
-        {/* 9 — email */}
-        <div {...screenProps(9)}>
+        {/* 10 — email */}
+        <div {...screenProps(10)}>
           <div className="give-note">
-            <span className="em" aria-hidden="true">
-              🎫
-            </span>
-            <span>
-              Last step. This confirms your <b>giveaway entry</b>, we&apos;ll only email if you win
-              or when Accqui opens near you.
-            </span>
+            <span className="em" aria-hidden="true">🎫</span>
+            <span>Last step. This confirms your <b>giveaway entry</b>, we&apos;ll only email if you win or when Accqui opens near you.</span>
           </div>
           <p className="q">Where do we send your entry?</p>
           <div className="field">
-            <input
-              className="inp"
-              type="email"
-              placeholder="you@example.com"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
+            <input className="inp" type="email" placeholder="you@example.com" autoComplete="email" value={email}
+              onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v9} onClick={goNext}>
-              Confirm my entry
-            </button>
+            <button type="button" className="flow-cta" disabled={!v10} onClick={goNext}>Confirm my entry</button>
           </div>
         </div>
 
-        {/* 10 — consent + submit */}
-        <div {...screenProps(10)}>
+        {/* 11 — consent + submit */}
+        <div {...screenProps(11)}>
           <p className="q">One last thing.</p>
-          <p className="q-help">
-            So we can run the draw fairly and share what renters live through.
-          </p>
+          <p className="q-help">So we can run the draw fairly and share what renters live through.</p>
           <label className="consent">
-            <input
-              type="checkbox"
-              checked={consentGiveaway}
-              onChange={(e) => setConsentGiveaway(e.target.checked)}
-            />
-            <span>
-              Enter me in the <b>Diljit ticket draw</b> and email me only if I win or when Accqui
-              opens near me.
-            </span>
+            <input type="checkbox" checked={consentGiveaway} onChange={(e) => setConsentGiveaway(e.target.checked)} />
+            <span>Enter me in the <b>Diljit ticket draw</b> and email me only if I win or when Accqui opens near me.</span>
           </label>
           <label className="consent">
-            <input
-              type="checkbox"
-              checked={consentPublic}
-              onChange={(e) => setConsentPublic(e.target.checked)}
-            />
-            <span>
-              I&apos;m happy for my review to be shown <b>publicly and anonymously</b>, never with my
-              name.
-            </span>
+            <input type="checkbox" checked={consentPublic} onChange={(e) => setConsentPublic(e.target.checked)} />
+            <span>I&apos;m happy for my review to be shown <b>publicly and anonymously</b>, never with my name.</span>
           </label>
           <p className="reassure">
             🔒 Your name and email are never shown publicly, and your review appears anonymously.
-            We&apos;re listening to renters first, because your voice matters. And we never charge
-            landlords, so no one can pay to bury a bad review.
+            We never charge landlords, so no one can pay to bury a bad review.
           </p>
-          {error ? (
-            <p className="flow-error" role="alert">
-              {error}
-            </p>
-          ) : null}
+          {error ? <p className="flow-error" role="alert">{error}</p> : null}
           <div className="cta-row">
-            <button
-              type="button"
-              className="flow-cta"
-              disabled={!v10 || submitting}
-              onClick={handleSubmit}
-            >
+            <button type="button" className="flow-cta" disabled={!v11 || submitting} onClick={handleSubmit}>
               {submitting ? "Submitting…" : "Submit review + enter the draw"}
             </button>
           </div>
         </div>
 
-        {/* 11 — success */}
-        <div {...screenProps(11)}>
+        {/* 12 — success / wrapped */}
+        <div {...screenProps(12)}>
           <div className="done">
-            <div className="em" aria-hidden="true">
-              🎉
+            <div className="em" aria-hidden="true">🎉</div>
+            <h2>{name.trim() ? `${name.trim()}, you're in.` : "You're in."}</h2>
+            <div className="wrapped">
+              <div className="wk">Your tenancy, wrapped</div>
+              <div className="wrow"><span>Overall</span><span>{"★".repeat(Math.max(0, overall.rating))}{"☆".repeat(5 - Math.max(0, overall.rating))}</span></div>
+              {stayLength ? <div className="wrow"><span>Lived here</span><span>{stayLength}</span></div> : null}
+              {topFlag ? <div className="wrow"><span>Top flag</span><span>{topFlag}</span></div> : null}
+              {rentAgain ? <div className="wrow"><span>Rent again</span><span>{rentAgain}</span></div> : null}
+              <div className="persona"><b>You&apos;re {who_persona.name}</b><p>{who_persona.blurb}</p></div>
             </div>
-            <h2>{doneTitle}</h2>
-            <p>
-              Your review is submitted, you&apos;ve joined the waitlist and entered the Diljit ticket
-              draw. Check your inbox for a thank-you from us.
-            </p>
-            <div className="tick">🔒 Shown anonymously · never with your name</div>
+            <p className="impact">🔑 Your review is now part of <b>{impactArea}</b>&apos;s history, the next renter there sees the truth before they sign.</p>
+            <div className="tick">🎫 Entry secured, and shown anonymously, never with your name.</div>
           </div>
         </div>
 
         {confetti.map((c) => (
-          <div
-            key={c.id}
-            className="confetti"
-            aria-hidden="true"
-            style={{
-              left: c.left,
-              background: c.bg,
-              animationDelay: c.delay,
-              width: c.size,
-              height: c.size,
-            }}
-          />
+          <div key={c.id} className="confetti" aria-hidden="true"
+            style={{ left: c.left, background: c.bg, animationDelay: c.delay, width: c.size, height: c.size }} />
         ))}
       </div>
     </div>

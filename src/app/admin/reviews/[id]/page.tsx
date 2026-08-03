@@ -41,6 +41,10 @@ interface Submission {
   property_postcode: string | null;
   property_area: string | null;
   still_living: boolean | null;
+  stay_length: string | null;
+  rent_amount: string | null;
+  rent_again: string | null;
+  deposit_returned: string | null;
   is_student: boolean | null;
   university: string | null;
   contact_name: string | null;
@@ -58,6 +62,7 @@ interface Review {
   subject_name: string | null;
   rating: number | null;
   body: string | null;
+  flags: string[] | null;
 }
 
 function Stars({ rating }: { rating: number | null }) {
@@ -110,23 +115,62 @@ export default async function ReviewDetailPage({
   if (!auth.ok) redirect("/");
 
   const admin = supabaseAdmin();
-  const [subRes, revRes] = await Promise.all([
+  const [subRes, revRes, photoRes] = await Promise.all([
     admin
       .from("review_submissions")
       .select(
-        "id, reviewing_who, frustration, property_address, property_postcode, property_area, still_living, is_student, university, contact_name, contact_email, overall_title, overall_rating, consent_giveaway, consent_public, source, created_at",
+        "id, reviewing_who, frustration, property_address, property_postcode, property_area, still_living, stay_length, rent_amount, rent_again, deposit_returned, is_student, university, contact_name, contact_email, overall_title, overall_rating, consent_giveaway, consent_public, source, created_at",
       )
       .eq("id", id)
       .maybeSingle(),
     admin
       .from("reviews")
-      .select("id, kind, subject_name, rating, body")
+      .select("id, kind, subject_name, rating, body, flags")
       .eq("submission_id", id),
+    admin
+      .from("review_photos")
+      .select("id, storage_path")
+      .eq("submission_id", id)
+      .order("created_at", { ascending: true }),
   ]);
 
   if (subRes.error || !subRes.data) notFound();
+  // A failed reviews read must not masquerade as "no reviews written" — this is
+  // the full private record, so surface the failure rather than imply blank.
+  if (revRes.error) {
+    console.error("admin/reviews/[id] reviews read error:", revRes.error);
+  }
+  const reviewsFailed = Boolean(revRes.error);
   const s = subRes.data as Submission;
   const reviews = (revRes.data ?? []) as Review[];
+
+  // Optional photos live in a private bucket; mint short-lived signed URLs so
+  // the admin can view them without making the bucket public. A failed read or
+  // signing must NOT masquerade as "no photos" (same rule as the reviews read).
+  const photoRows = (photoRes.data ?? []) as Array<{ id: string; storage_path: string }>;
+  let photoUrls: string[] = [];
+  let photosFailed = Boolean(photoRes.error);
+  if (photoRes.error) {
+    console.error("admin/reviews/[id] photos read error:", photoRes.error);
+  }
+  if (!photosFailed && photoRows.length > 0) {
+    const { data: signed, error: signError } = await admin.storage
+      .from("review-photos")
+      .createSignedUrls(
+        photoRows.map((p) => p.storage_path),
+        60 * 30,
+      );
+    if (signError) {
+      console.error("admin/reviews/[id] photo signing error:", signError);
+      photosFailed = true;
+    } else {
+      photoUrls = (signed ?? [])
+        .map((x) => x.signedUrl)
+        .filter((u): u is string => Boolean(u));
+      // Some paths failed to sign — flag it rather than under-report silently.
+      if (photoUrls.length < photoRows.length) photosFailed = true;
+    }
+  }
   const byKind = new Map(reviews.map((r) => [r.kind, r]));
   const ordered = DIM_ORDER.map((k) => byKind.get(k)).filter(
     (r): r is Review => Boolean(r),
@@ -216,14 +260,25 @@ export default async function ReviewDetailPage({
         <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Reviewing" value={orDash(s.reviewing_who)} />
           <Field label="Biggest frustration" value={orDash(s.frustration)} />
+          <Field label="Lived there" value={orDash(s.stay_length)} />
+          <Field label="Monthly rent" value={orDash(s.rent_amount)} />
+          <Field label="Would rent again" value={orDash(s.rent_again)} />
+          <Field label="Deposit returned" value={orDash(s.deposit_returned)} />
         </dl>
         <div className="mt-5 flex flex-col gap-4">
-          {ordered.length === 0 && (
+          {reviewsFailed ? (
+            <p className="rounded-[var(--radius-md)] border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+              We couldn&apos;t load the written reviews for this submission (a
+              read error). Refresh to try again; don&apos;t assume they were
+              left blank.
+            </p>
+          ) : ordered.length === 0 ? (
             <p className="text-sm text-[var(--brand-gray-admin)]">
               No per-section reviews were recorded for this submission.
             </p>
-          )}
-          {ordered.map((r) => {
+          ) : null}
+          {!reviewsFailed &&
+            ordered.map((r) => {
             const body = (r.body ?? "").trim();
             const subject = (r.subject_name ?? "").trim();
             return (
@@ -250,11 +305,72 @@ export default async function ReviewDetailPage({
                     </span>
                   )}
                 </p>
+                {(r.flags ?? []).length > 0 ? (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {(r.flags ?? []).map((f) => (
+                      <span
+                        key={f}
+                        className="inline-block rounded-full border border-[var(--border)] px-2.5 py-1 text-xs text-[var(--brand-ink-admin)]"
+                      >
+                        {f}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
               </div>
             );
           })}
         </div>
       </section>
+
+      {/* Photos — admin only */}
+      {photoUrls.length > 0 || photosFailed ? (
+        <section className="rounded-[var(--radius-card)] border border-amber-300 bg-amber-50 p-6">
+          <h2 className="text-sm font-semibold text-amber-900">
+            &#128247; Photos &middot; admin only
+          </h2>
+          <p className="mt-0.5 text-xs text-amber-800">
+            Uploaded with this submission. May show the property or personal
+            detail; never shown publicly without review. Links expire in 30
+            minutes.
+          </p>
+          {photosFailed ? (
+            <p className="mt-3 rounded-[var(--radius-md)] border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+              {photoRows.length > 0 ? (
+                <>
+                  Couldn&apos;t load all of the photos (a signing error).{" "}
+                  {photoRows.length} on record, {photoUrls.length} shown; refresh
+                  to try again.
+                </>
+              ) : (
+                <>
+                  Couldn&apos;t read the photo records for this submission (a read
+                  error). Refresh to try again; don&apos;t assume none were
+                  uploaded.
+                </>
+              )}
+            </p>
+          ) : null}
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {photoUrls.map((u, i) => (
+              <a
+                key={i}
+                href={u}
+                target="_blank"
+                rel="noreferrer"
+                className="block overflow-hidden rounded-[var(--radius-md)] border border-amber-200"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={u}
+                  alt={`Review photo ${i + 1}`}
+                  className="aspect-square w-full object-cover"
+                />
+              </a>
+            ))}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

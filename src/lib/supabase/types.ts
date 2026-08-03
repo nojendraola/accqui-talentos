@@ -830,8 +830,10 @@ export type Database = {
           contact_email: string | null
           contact_name: string | null
           created_at: string
+          deposit_returned: string | null
           frustration: string | null
           id: string
+          ip_hash: string | null
           is_student: boolean | null
           overall_rating: number | null
           overall_title: string | null
@@ -839,8 +841,11 @@ export type Database = {
           property_area: string | null
           property_postcode: string | null
           referrer: string | null
+          rent_again: string | null
+          rent_amount: string | null
           reviewing_who: string | null
           source: string | null
+          stay_length: string | null
           still_living: boolean | null
           university: string | null
           user_agent: string | null
@@ -851,8 +856,10 @@ export type Database = {
           contact_email?: string | null
           contact_name?: string | null
           created_at?: string
+          deposit_returned?: string | null
           frustration?: string | null
           id?: string
+          ip_hash?: string | null
           is_student?: boolean | null
           overall_rating?: number | null
           overall_title?: string | null
@@ -860,8 +867,11 @@ export type Database = {
           property_area?: string | null
           property_postcode?: string | null
           referrer?: string | null
+          rent_again?: string | null
+          rent_amount?: string | null
           reviewing_who?: string | null
           source?: string | null
+          stay_length?: string | null
           still_living?: boolean | null
           university?: string | null
           user_agent?: string | null
@@ -876,6 +886,7 @@ export type Database = {
           area: string | null
           body: string | null
           created_at: string
+          flags: string[] | null
           id: string
           kind: string | null
           postcode: string | null
@@ -887,6 +898,7 @@ export type Database = {
           area?: string | null
           body?: string | null
           created_at?: string
+          flags?: string[] | null
           id?: string
           kind?: string | null
           postcode?: string | null
@@ -898,6 +910,38 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "reviews_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: false
+            referencedRelation: "review_submissions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      review_photos: {
+        Row: {
+          bytes: number | null
+          created_at: string
+          draft_id: string | null
+          id: string
+          ip_hash: string | null
+          mime: string | null
+          storage_path: string
+          submission_id: string | null
+        }
+        Insert: {
+          bytes?: number | null
+          created_at?: string
+          draft_id?: string | null
+          id?: string
+          ip_hash?: string | null
+          mime?: string | null
+          storage_path: string
+          submission_id?: string | null
+        }
+        Update: Partial<Database["public"]["Tables"]["review_photos"]["Insert"]>
+        Relationships: [
+          {
+            foreignKeyName: "review_photos_submission_id_fkey"
             columns: ["submission_id"]
             isOneToOne: false
             referencedRelation: "review_submissions"
@@ -1346,6 +1390,10 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      rate_limit_hit: {
+        Args: { p_bucket: string; p_window_seconds: number; p_max: number }
+        Returns: boolean
+      }
       is_admin: { Args: Record<string, never>; Returns: boolean }
       increment_feature_vote: {
         Args: { request_id: string }

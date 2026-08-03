@@ -35,10 +35,19 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 // Heads only — a founder reads the top of each list, not the long tail.
 const TOP_AREAS = 8;
 const TOP_UNIS = 6;
-// Cap on rendered table rows — not on the query, which still reads every
-// submission. Keeps an unfiltered view from painting thousands of rows; the
-// count line flags when it bites and tells the founder to narrow the filters.
+// Cap on rendered table rows (the count line flags when it bites). Distinct
+// from the FETCH caps below: LIST_CAP bounds how many rows we *paint*, the
+// FETCH caps bound how many rows we *read*.
 const LIST_CAP = 200;
+
+// PostgREST silently truncates an unordered, unbounded select at its server
+// max-rows. We fetch with an explicit high cap + a stable order so that (a)
+// aggregates and search stay complete well past current scale, and (b) if the
+// cap is ever hit, which rows survive is deterministic (newest-first), matching
+// the applications dashboard's pattern. Each submission fans out to <=4 review
+// rows, so the reviews cap is proportionally larger.
+const SUBMISSIONS_FETCH_CAP = 5000;
+const REVIEWS_FETCH_CAP = 20000;
 
 const numberFmt = new Intl.NumberFormat("en-GB");
 
@@ -77,6 +86,10 @@ interface SubmissionRow {
   overall_title: string | null;
   overall_rating: number | null;
   consent_giveaway: boolean | null;
+  deposit_returned: string | null;
+  rent_again: string | null;
+  rent_amount: string | null;
+  stay_length: string | null;
   created_at: string;
 }
 interface ReviewRow {
@@ -283,11 +296,15 @@ export default async function ReviewsPage({
     admin
       .from("review_submissions")
       .select(
-        "id, contact_name, reviewing_who, frustration, property_area, is_student, university, overall_title, overall_rating, consent_giveaway, created_at",
-      ),
+        "id, contact_name, reviewing_who, frustration, property_area, is_student, university, overall_title, overall_rating, consent_giveaway, deposit_returned, rent_again, rent_amount, stay_length, created_at",
+      )
+      .order("created_at", { ascending: false })
+      .limit(SUBMISSIONS_FETCH_CAP),
     admin
       .from("reviews")
-      .select("submission_id, kind, rating, subject_name, body"),
+      .select("submission_id, kind, rating, subject_name, body")
+      .order("created_at", { ascending: false })
+      .limit(REVIEWS_FETCH_CAP),
   ]);
 
   // Missing tables → migration 0022 hasn't run. Calm, honest, not an error.
@@ -353,6 +370,27 @@ export default async function ReviewsPage({
   const studentCount = submissions.filter((s) => s.is_student === true).length;
   const studentPct = Math.round((studentCount / total) * 100);
   const avgOverall = average(submissions.map((s) => s.overall_rating));
+
+  // Deposit-return + would-rent-again rates (over renters who answered, not the
+  // whole set) — the outcome metrics the lightning round exists to surface.
+  const depositAnswered = submissions.filter((s) =>
+    ["Yes", "No", "Partly"].includes((s.deposit_returned ?? "").trim()),
+  );
+  const depositLost = depositAnswered.filter((s) =>
+    ["No", "Partly"].includes((s.deposit_returned ?? "").trim()),
+  );
+  const depositLostPct = depositAnswered.length
+    ? Math.round((depositLost.length / depositAnswered.length) * 100)
+    : null;
+  const againAnswered = submissions.filter((s) =>
+    ["Yes", "Maybe", "No"].includes((s.rent_again ?? "").trim()),
+  );
+  const wouldNotAgain = againAnswered.filter(
+    (s) => (s.rent_again ?? "").trim() === "No",
+  );
+  const wouldNotAgainPct = againAnswered.length
+    ? Math.round((wouldNotAgain.length / againAnswered.length) * 100)
+    : null;
 
   // ---- The real problem: frustration breakdown -------------------------
   const frustrationCounts = new Map<string, number>();
@@ -504,6 +542,9 @@ export default async function ReviewsPage({
   const fRating = spStr("rating"); // "1".."5" = minimum overall rating
   const fStudent = spStr("student"); // "yes" | "no"
   const fGiveaway = spStr("giveaway"); // "yes"
+  const fDeposit = spStr("deposit"); // "No" | "Partly" | "Yes"
+  const fAgain = spStr("again"); // "No" | "Maybe" | "Yes"
+  const fRent = spStr("rent"); // a rent band label
   const fSort = spStr("sort") || "new"; // new | old | high | low
   const filtersActive =
     qRaw !== "" ||
@@ -512,7 +553,10 @@ export default async function ReviewsPage({
     fWho !== "" ||
     fRating !== "" ||
     fStudent !== "" ||
-    fGiveaway !== "";
+    fGiveaway !== "" ||
+    fDeposit !== "" ||
+    fAgain !== "" ||
+    fRent !== "";
   const minRating = /^[1-5]$/.test(fRating) ? Number(fRating) : 0;
 
   // Distinct reviewing_who values, for that filter's dropdown.
@@ -535,6 +579,10 @@ export default async function ReviewsPage({
     if (fStudent === "yes" && s.is_student !== true) return false;
     if (fStudent === "no" && s.is_student === true) return false;
     if (fGiveaway === "yes" && s.consent_giveaway !== true) return false;
+    if (fDeposit !== "" && (s.deposit_returned ?? "").trim() !== fDeposit)
+      return false;
+    if (fAgain !== "" && (s.rent_again ?? "").trim() !== fAgain) return false;
+    if (fRent !== "" && (s.rent_amount ?? "").trim() !== fRent) return false;
     if (fq !== "") {
       const blob = [
         s.contact_name,
@@ -574,7 +622,7 @@ export default async function ReviewsPage({
       <PageHeader />
 
       {/* Headline counts */}
-      <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
         <StatTile
           label="Total reviews"
           value={numberFmt.format(total)}
@@ -590,6 +638,26 @@ export default async function ReviewsPage({
           value={avgOverall === null ? "n/a" : `${avgOverall.toFixed(1)}★`}
           note="across all reviews"
           valueClassName={TONE_TEXT[avgTone]}
+        />
+        <StatTile
+          label="Deposit not returned"
+          value={depositLostPct === null ? "n/a" : `${depositLostPct}%`}
+          note="of those who answered"
+          valueClassName={
+            depositLostPct !== null && depositLostPct >= 40
+              ? TONE_TEXT.bad
+              : undefined
+          }
+        />
+        <StatTile
+          label="Wouldn't rent again"
+          value={wouldNotAgainPct === null ? "n/a" : `${wouldNotAgainPct}%`}
+          note="of those who answered"
+          valueClassName={
+            wouldNotAgainPct !== null && wouldNotAgainPct >= 40
+              ? TONE_TEXT.bad
+              : undefined
+          }
         />
         <StatTile
           label="Students"
@@ -924,6 +992,40 @@ export default async function ReviewsPage({
             <select name="giveaway" defaultValue={fGiveaway} className={fieldCls}>
               <option value="">All entries</option>
               <option value="yes">Draw entrants only</option>
+            </select>
+          </label>
+
+          <label className={fieldLabelCls}>
+            Deposit returned
+            <select name="deposit" defaultValue={fDeposit} className={fieldCls}>
+              <option value="">Any</option>
+              <option value="Yes">Yes</option>
+              <option value="Partly">Partly</option>
+              <option value="No">No</option>
+              <option value="Not applicable">Not applicable</option>
+            </select>
+          </label>
+
+          <label className={fieldLabelCls}>
+            Would rent again
+            <select name="again" defaultValue={fAgain} className={fieldCls}>
+              <option value="">Any</option>
+              <option value="Yes">Yes</option>
+              <option value="Maybe">Maybe</option>
+              <option value="No">No</option>
+            </select>
+          </label>
+
+          <label className={fieldLabelCls}>
+            Monthly rent
+            <select name="rent" defaultValue={fRent} className={fieldCls}>
+              <option value="">Any</option>
+              <option value="Under £500">Under £500</option>
+              <option value="£500 to £750">£500 to £750</option>
+              <option value="£750 to £1,000">£750 to £1,000</option>
+              <option value="£1,000 to £1,500">£1,000 to £1,500</option>
+              <option value="£1,500+">£1,500+</option>
+              <option value="Prefer not to say">Prefer not to say</option>
             </select>
           </label>
 
