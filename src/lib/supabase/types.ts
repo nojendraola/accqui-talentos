@@ -831,6 +831,7 @@ export type Database = {
           contact_name: string | null
           created_at: string
           deposit_returned: string | null
+          draft_id: string | null
           frustration: string | null
           id: string
           ip_hash: string | null
@@ -857,6 +858,7 @@ export type Database = {
           contact_name?: string | null
           created_at?: string
           deposit_returned?: string | null
+          draft_id?: string | null
           frustration?: string | null
           id?: string
           ip_hash?: string | null

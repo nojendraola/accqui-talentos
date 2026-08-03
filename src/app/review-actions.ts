@@ -96,6 +96,11 @@ export async function submitRentingReview(
       String(property?.postcode ?? "").trim().toUpperCase() || null;
     const propertyArea = String(property?.area ?? "").trim() || null;
 
+    // Stored on the submission AND used to stamp photos, so the reaper can
+    // reconcile a photo whose stamp was lost back to its committed review.
+    const draftId = String(payload.draftId ?? "").trim();
+    const draftIdOk = /^[a-zA-Z0-9-]{8,64}$/.test(draftId);
+
     const h = await headers();
     const db = supabaseAdmin();
     const ipHash = clientIpHash(h);
@@ -143,6 +148,7 @@ export async function submitRentingReview(
         referrer: h.get("referer"),
         user_agent: h.get("user-agent"),
         ip_hash: ipHash,
+        draft_id: draftIdOk ? draftId : null,
       })
       .select("id")
       .single();
@@ -231,8 +237,7 @@ export async function submitRentingReview(
     //     this draftId and submission_id null; stamp them now. Non-fatal: the
     //     review is already committed, and unstamped rows stay as reapable
     //     orphans rather than blocking a successful submission.
-    const draftId = String(payload.draftId ?? "").trim();
-    if (/^[a-zA-Z0-9-]{8,64}$/.test(draftId)) {
+    if (draftIdOk) {
       // Durable stamp: a lost stamp would leave this committed review's photos
       // with submission_id null — indistinguishable from an orphan — and the
       // 24h reaper would then delete them. Retry, and if it still fails, log a

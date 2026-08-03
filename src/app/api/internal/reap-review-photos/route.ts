@@ -10,6 +10,9 @@
 //      (createReviewPhotoUpload), so a null-submission row past the TTL is a
 //      genuine orphan — a draft the user started and never submitted. A live
 //      session is nowhere near TTL_HOURS old, so in-progress drafts are safe.
+//      RECONCILIATION: a null row whose draft_id matches a COMMITTED submission
+//      (review_submissions.draft_id, 0026) is re-attached rather than deleted —
+//      that recovers the rare case where the submit-time stamp was lost.
 //   2. Stale public.rate_limits counter rows (fixed-window buckets whose window
 //      is long expired), so that table can't grow without bound.
 //
@@ -67,13 +70,16 @@ export async function POST(request: Request): Promise<Response> {
 
   // 1) Orphan photos: never-attached rows past the TTL. Drain OLDEST first, in
   //    bounded batches, up to MAX_ITER per run so a backlog converges instead of
-  //    starving the oldest rows.
+  //    starving the oldest rows. A photo whose draft_id matches a COMMITTED
+  //    submission is RECONCILED (re-attached), not deleted — that covers the
+  //    rare case where the submit-time stamp was lost.
   let reapedPhotos = 0;
+  let reconciled = 0;
   let removeFailed = false;
   for (let iter = 0; iter < MAX_ITER; iter++) {
     const { data: orphans, error: readErr } = await db
       .from("review_photos")
-      .select("id")
+      .select("id, draft_id")
       .is("submission_id", null)
       .lt("created_at", cutoff)
       .order("created_at", { ascending: true })
@@ -82,38 +88,68 @@ export async function POST(request: Request): Promise<Response> {
       console.error("[reap-review-photos] read failed:", readErr.message);
       return json({ error: "read failed", reaped_photos: reapedPhotos }, 500);
     }
-    const ids = (orphans ?? []).map((r) => r.id);
-    if (ids.length === 0) break;
+    const rows = (orphans ?? []) as Array<{ id: string; draft_id: string | null }>;
+    if (rows.length === 0) break;
 
-    // Delete FIRST, re-asserting submission_id IS NULL so a row stamped since
-    // the read (a >24h draft submitted mid-run) is left untouched; RETURNING
-    // gives the paths of the rows actually deleted, so we only remove objects
-    // for genuine orphans — never an attached photo's bytes.
-    const { data: deleted, error: delErr } = await db
-      .from("review_photos")
-      .delete()
-      .in("id", ids)
-      .is("submission_id", null)
-      .select("storage_path");
-    if (delErr) {
-      console.error("[reap-review-photos] delete failed:", delErr.message);
-      return json({ error: "delete failed", reaped_photos: reapedPhotos }, 500);
+    // Reconcile: find committed submissions for these drafts and re-attach.
+    const draftIds = [
+      ...new Set(rows.map((r) => r.draft_id).filter((d): d is string => Boolean(d))),
+    ];
+    const draftToSub = new Map<string, string>();
+    if (draftIds.length > 0) {
+      const { data: subs } = await db
+        .from("review_submissions")
+        .select("id, draft_id")
+        .in("draft_id", draftIds);
+      for (const s of subs ?? []) if (s.draft_id) draftToSub.set(s.draft_id, s.id);
     }
-    const paths = (deleted ?? [])
-      .map((d) => d.storage_path)
-      .filter((p): p is string => Boolean(p));
-    if (paths.length > 0) {
-      const { error: rmErr } = await db.storage.from(BUCKET).remove(paths);
-      if (rmErr) {
-        removeFailed = true;
-        console.error(
-          "[reap-review-photos] CRITICAL storage remove error — objects may be stranded:",
-          rmErr.message,
-        );
+    for (const [draft, subId] of draftToSub) {
+      const { error: reErr } = await db
+        .from("review_photos")
+        .update({ submission_id: subId })
+        .eq("draft_id", draft)
+        .is("submission_id", null);
+      if (reErr) {
+        console.error("[reap-review-photos] re-stamp failed:", reErr.message);
+      } else {
+        reconciled++;
       }
     }
-    reapedPhotos += deleted?.length ?? 0;
-    if (ids.length < BATCH) break; // no full batch left — drained
+
+    // Delete the GENUINE orphans (draft has no committed submission). Re-assert
+    // submission_id IS NULL so a row stamped/reconciled since the read is left
+    // untouched; RETURNING gives the paths of rows actually deleted, so we only
+    // remove objects for genuine orphans — never an attached photo's bytes.
+    const deleteIds = rows
+      .filter((r) => !(r.draft_id && draftToSub.has(r.draft_id)))
+      .map((r) => r.id);
+    if (deleteIds.length > 0) {
+      const { data: deleted, error: delErr } = await db
+        .from("review_photos")
+        .delete()
+        .in("id", deleteIds)
+        .is("submission_id", null)
+        .select("storage_path");
+      if (delErr) {
+        console.error("[reap-review-photos] delete failed:", delErr.message);
+        return json({ error: "delete failed", reaped_photos: reapedPhotos }, 500);
+      }
+      const paths = (deleted ?? [])
+        .map((d) => d.storage_path)
+        .filter((p): p is string => Boolean(p));
+      if (paths.length > 0) {
+        const { error: rmErr } = await db.storage.from(BUCKET).remove(paths);
+        if (rmErr) {
+          removeFailed = true;
+          console.error(
+            "[reap-review-photos] CRITICAL storage remove error — objects may be stranded:",
+            rmErr.message,
+          );
+        }
+      }
+      reapedPhotos += deleted?.length ?? 0;
+    }
+    if (rows.length < BATCH) break; // no full batch left — drained
   }
 
   // 2) Prune expired rate-limit counters (bounded, oldest first) so that table
@@ -136,5 +172,9 @@ export async function POST(request: Request): Promise<Response> {
     }
   }
 
-  return json({ reaped_photos: reapedPhotos, remove_failed: removeFailed });
+  return json({
+    reaped_photos: reapedPhotos,
+    reconciled,
+    remove_failed: removeFailed,
+  });
 }
