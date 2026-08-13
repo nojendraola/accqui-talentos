@@ -4,6 +4,12 @@ import type { Metadata } from "next";
 import { supabaseServer } from "@/lib/supabase/server";
 import { ROLE_LABELS } from "@/lib/constants/roles";
 
+// Server-rendered on demand. This page reads Supabase, so prerendering it at
+// build time requires credentials the build environment does not (and should not)
+// have — an admin page baked into static HTML at build time is also the wrong
+// shape regardless of env.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: "Settings" };
 
 // Friendly labels for the user_role enum (ROLE_LABELS covers applicant role

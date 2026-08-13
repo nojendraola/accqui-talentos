@@ -7,6 +7,12 @@ import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { AmbassadorControls } from "@/components/admin/AmbassadorControls";
 
+// Server-rendered on demand. This page reads Supabase, so prerendering it at
+// build time requires credentials the build environment does not (and should not)
+// have — an admin page baked into static HTML at build time is also the wrong
+// shape regardless of env.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: "Ambassadors" };
 
 const dateFmt = new Intl.DateTimeFormat("en-GB", {
