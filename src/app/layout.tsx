@@ -21,6 +21,7 @@ import "./designs/play/forms.css";
 import "./designs/play/join.css";
 import "./designs/play/portal.css";
 import "./designs/play/inspection.css";
+import "./designs/play/move-in-entry.css";
 import "./designs/play/auth.css";
 import "./designs/play/community.css";
 import "./designs/play/prose.css";

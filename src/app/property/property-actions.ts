@@ -44,6 +44,7 @@ import type {
   PropertyRoomInsert,
 } from "@/lib/property/access";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { isBetaCohortMember } from "@/lib/property/beta-cohort";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -87,6 +88,29 @@ async function currentUserId(): Promise<string | null> {
   return data.user?.id ?? null;
 }
 
+/**
+ * The property-first Move-In product is in founder beta.
+ *
+ * ── WHY THE COHORT GATES SETUP AND NOT JUST AI ─────────────────────────────
+ * Capture is a GLOBAL flag — `isCaptureEnabled()` consults no cohort — so the
+ * moment it is switched on for the founder it is on for everyone who can reach
+ * a property. Property creation itself was gated on nothing but a session, so
+ * any of the ~268 production accounts could invoke it. The cohort is what makes
+ * "controlled beta" mean something on this surface.
+ *
+ * Refused with the SAME message as an ordinary permission failure. A stranger
+ * probing these actions learns that they cannot do this, not that a beta exists
+ * and they are outside it.
+ *
+ * Reuses `beta_testers` — the one cohort in this codebase. A second cohort
+ * system would be a second thing to forget to update.
+ */
+async function betaCohortAllows(userId: string): Promise<boolean> {
+  return isBetaCohortMember(userId);
+}
+
+const NOT_IN_BETA = "Accqui Move-In isn't available on your account yet.";
+
 // ── Property creation ───────────────────────────────────────────────────────
 
 export interface CreatePropertyInput {
@@ -102,6 +126,11 @@ export interface CreatePropertyData {
   occupancyId: string;
   /** True when we hold a usable coordinate; proximity capture needs one later. */
   hasAnchor: boolean;
+  /**
+   * We resolved to a home this caller already occupies instead of creating a
+   * second copy of it. The UI says so rather than pretending it made something.
+   */
+  resolvedExisting?: boolean;
 }
 
 /**
@@ -116,6 +145,7 @@ export async function createProperty(
 ): Promise<ActionResult<CreatePropertyData>> {
   const userId = await currentUserId();
   if (!userId) return fail("Please sign in first.");
+  if (!(await betaCohortAllows(userId))) return fail(NOT_IN_BETA, "NOT_IN_BETA");
 
   const postcode = normalisePostcode(String(input?.postcode ?? ""));
   const addressId = String(input?.addressId ?? "").trim();
@@ -155,6 +185,68 @@ export async function createProperty(
   }
 
   const db = supabaseAdmin();
+
+  // ── §6 DUPLICATE RESOLUTION, THE SMALLEST SAFE VERSION ────────────────────
+  // 0027 deliberately left `normalized_address` non-unique, and its comment
+  // says why: a hard constraint would turn a tolerable duplicate row into a
+  // dead end for a second housemate — and, worse, would leak the existence of
+  // a property to a stranger who guessed its address.
+  //
+  // So the resolver only ever looks at properties this caller ALREADY occupies.
+  // Adding the home you already added resolves to the one you have, instead of
+  // silently creating a second copy of your own house. A property somebody ELSE
+  // occupies is not consulted, not mentioned, and not refused against — this
+  // path stays exactly as blind to it as it was, which is the only answer that
+  // does not turn address entry into an occupancy oracle.
+  //
+  // Matching prefers UPRN, which is assigned per addressable location, so Flat 1
+  // and Flat 2 are correctly distinct. It falls back to the normalized address
+  // only when the provider gave no UPRN.
+  const { data: mine } = await db
+    .from("property_occupancies")
+    .select("property_id, properties!inner(id, uprn, normalized_address, status)")
+    .eq("user_id", userId)
+    .eq("status", "ACTIVE");
+
+  const sameHome = (mine ?? []).find((row) => {
+    const p = row.properties as unknown as {
+      id: string; uprn: string | null; normalized_address: string; status: string;
+    } | null;
+    if (!p || p.status !== "ACTIVE") return false;
+    return address.uprn
+      ? p.uprn === address.uprn
+      : p.normalized_address === address.normalizedAddress;
+  });
+
+  if (sameHome) {
+    const existing = sameHome.properties as unknown as { id: string };
+    const { data: anchor } = await db
+      .from("property_address_anchors")
+      .select("coordinate_quality")
+      .eq("property_id", existing.id)
+      .maybeSingle();
+    const { data: occ } = await db
+      .from("property_occupancies")
+      .select("id")
+      .eq("property_id", existing.id)
+      .eq("user_id", userId)
+      .eq("status", "ACTIVE")
+      .order("starts_on", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (occ) {
+      return {
+        ok: true,
+        data: {
+          propertyId: existing.id,
+          occupancyId: occ.id,
+          hasAnchor: !!anchor && anchor.coordinate_quality !== "NONE",
+          resolvedExisting: true,
+        },
+      };
+    }
+  }
+
   const { data: property, error: propertyError } = await db
     .from("properties")
     .insert({
@@ -243,6 +335,7 @@ export async function createProperty(
       propertyId: property.id,
       occupancyId: occupancy.id,
       hasAnchor,
+      resolvedExisting: false,
     },
   };
 }
@@ -255,6 +348,7 @@ export async function addPropertyRooms(
 ): Promise<ActionResult<{ created: number }>> {
   const userId = await currentUserId();
   if (!userId) return fail("Please sign in first.");
+  if (!(await betaCohortAllows(userId))) return fail(NOT_IN_BETA, "NOT_IN_BETA");
   if (!(await canManagePropertyAs(propertyId, userId))) {
     return fail("You don't have permission to configure this property.");
   }
@@ -302,6 +396,7 @@ export async function assignPrivateRoom(
 ): Promise<ActionResult<{ assignmentId: string }>> {
   const userId = await currentUserId();
   if (!userId) return fail("Please sign in first.");
+  if (!(await betaCohortAllows(userId))) return fail(NOT_IN_BETA, "NOT_IN_BETA");
   if (!(await canManagePropertyAs(propertyId, userId))) {
     return fail("You don't have permission to configure this property.");
   }

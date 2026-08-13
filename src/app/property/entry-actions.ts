@@ -1,0 +1,94 @@
+"use server";
+
+// The Move-In entry state — what the hub page should offer this person.
+//
+// ── ONE RESOLVER, SO THE HUB CANNOT GUESS ──────────────────────────────────
+// The hub has exactly four states and they are decided here, from the database,
+// not assembled in the page from three separate reads that could disagree:
+//
+//   NOT_IN_BETA   — the property-first product is in founder beta
+//   NO_PROPERTY   — nothing set up yet; offer "Add your home"
+//   NO_INSPECTION — a home exists; offer "Start your Move-In Record"
+//   IN_PROGRESS   — a live Move-In exists; offer "Continue"
+//
+// ── WHAT IT DELIBERATELY DOES NOT DO ───────────────────────────────────────
+// It never reports a property the caller has no ACTIVE occupancy at. The read
+// is keyed on the occupancy, not the property, so there is no shape of this
+// query that can describe somebody else's home — which is the same rule the
+// duplicate resolver in `createProperty` follows.
+//
+// NOTE: everything exported from a "use server" file is a callable action, so
+// the types live in a plain module beside it and are imported, never re-exported
+// from here — a re-exported type compiles to an undefined runtime identifier.
+
+import { supabaseServer } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { isBetaCohortMember } from "@/lib/property/beta-cohort";
+import type { MoveInEntryState } from "@/lib/property/entry-state";
+
+async function currentUserId(): Promise<string | null> {
+  const supabase = await supabaseServer();
+  const { data } = await supabase.auth.getUser();
+  return data.user?.id ?? null;
+}
+
+export async function getMoveInEntryState(): Promise<MoveInEntryState> {
+  const userId = await currentUserId();
+  if (!userId) return { kind: "SIGNED_OUT" };
+  if (!(await isBetaCohortMember(userId))) return { kind: "NOT_IN_BETA" };
+
+  const db = supabaseAdmin();
+
+  // Occupancy-first: this is what makes the query incapable of describing a
+  // home the caller does not occupy.
+  const { data: occupancies } = await db
+    .from("property_occupancies")
+    .select("id, property_id, starts_on, properties!inner(id, address_line1, post_town, postcode, status)")
+    .eq("user_id", userId)
+    .eq("status", "ACTIVE")
+    .order("starts_on", { ascending: false });
+
+  const live = (occupancies ?? []).find((o) => {
+    const p = o.properties as unknown as { status: string } | null;
+    return p?.status === "ACTIVE";
+  });
+  if (!live) return { kind: "NO_PROPERTY" };
+
+  const property = live.properties as unknown as {
+    id: string; address_line1: string; post_town: string | null; postcode: string;
+  };
+  const label = [property.address_line1, property.post_town, property.postcode]
+    .filter(Boolean).join(", ");
+
+  // An inspection this occupancy can actually work in: not terminal, and the
+  // window still open. COMPLETED and CANCELLED are terminal by 0029.
+  const { data: inspection } = await db
+    .from("property_inspections")
+    .select("id, status, window_starts_at, window_ends_at")
+    .eq("property_id", property.id)
+    .in("status", ["DRAFT", "IN_PROGRESS"])
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!inspection) {
+    const { count } = await db
+      .from("property_rooms")
+      .select("id", { count: "exact", head: true })
+      .eq("property_id", property.id);
+    return {
+      kind: "NO_INSPECTION",
+      propertyId: property.id,
+      propertyLabel: label,
+      roomCount: count ?? 0,
+    };
+  }
+
+  return {
+    kind: "IN_PROGRESS",
+    propertyId: property.id,
+    propertyLabel: label,
+    inspectionId: inspection.id,
+    windowEndsAt: inspection.window_ends_at,
+  };
+}

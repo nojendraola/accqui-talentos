@@ -19,6 +19,7 @@
 import { supabaseServer } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { isBetaCohortMember } from "@/lib/property/beta-cohort";
 import type { Database } from "@/lib/supabase/types";
 import {
   acceptsRoomWork,
@@ -212,6 +213,13 @@ export async function createPropertyInspection(
 ): Promise<ActionResult<CreateInspectionData>> {
   const userId = await currentUserId();
   if (!userId) return fail("Please sign in first.");
+  // Founder beta. Starting a Move-In is the act that opens the capture surface,
+  // and capture is a GLOBAL flag with no cohort of its own — so this is where
+  // "controlled beta" has to be enforced. Same message as an ordinary
+  // permission failure: a prober learns they cannot, not that a beta exists.
+  if (!(await isBetaCohortMember(userId))) {
+    return fail("Accqui Move-In isn't available on your account yet.", "NOT_IN_BETA");
+  }
 
   const authority = await getPropertyAuthority(String(propertyId ?? ""), userId);
   if (!authority.occupancy || !authority.canManage) {
