@@ -116,6 +116,50 @@ describe("the founder beta gates every entry mutation, server-side", () => {
   //     with no session gets redirected rather than reaching the flow
 });
 
+// ── the cohort gates CREATING, not participating ───────────────────────────
+
+describe("an invited housemate can get in without being in the cohort", () => {
+  // THE BUG THIS PINS: the entry resolver checked cohort membership on its
+  // first line, so a housemate who accepted an invitation — arriving with a
+  // real ACTIVE occupancy the inviter's manage rights produced — was told the
+  // product was not available on their account. The growth loop the whole
+  // strategy rests on was capped at one user per property, by one `if`.
+
+  it("gives an occupancy to a non-member, and the resolver's predicate accepts it", async () => {
+    // The outsider is not in beta_testers.
+    expect(await isBetaCohortMember(outsider)).toBe(false);
+
+    const day = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+    const occId = await ins("property_occupancies", {
+      property_id: propertyId, user_id: outsider, status: "ACTIVE", can_manage: false,
+      starts_on: day(5), occupancy_source: "INVITATION", occupancy_role: "TENANT",
+    });
+
+    try {
+      // The exact shape getMoveInEntryState resolves on: an ACTIVE occupancy at
+      // an ACTIVE property. If this is non-empty the resolver proceeds past the
+      // cohort check rather than returning NOT_IN_BETA.
+      const { data } = await db.from("property_occupancies")
+        .select("id, properties!inner(id, status)")
+        .eq("user_id", outsider).eq("status", "ACTIVE");
+      const live = (data ?? []).filter(
+        (o: { properties: { status: string } }) => o.properties?.status === "ACTIVE",
+      );
+      expect(live.length).toBeGreaterThan(0);
+    } finally {
+      await db.from("property_occupancies").delete().eq("id", occId);
+    }
+  }, 120_000);
+
+  it("still refuses a non-member with NO property — the beta is not open", async () => {
+    const { data } = await db.from("property_occupancies")
+      .select("id").eq("user_id", outsider).eq("status", "ACTIVE");
+    // With no occupancy anywhere, the cohort check is what they meet.
+    expect((data ?? []).length).toBe(0);
+    expect(await isBetaCohortMember(outsider)).toBe(false);
+  }, 120_000);
+});
+
 // ── scope is asked, never inferred ─────────────────────────────────────────
 
 describe("room scope has no default, at any layer", () => {

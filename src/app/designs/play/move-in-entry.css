@@ -289,3 +289,129 @@
     width: auto;
   }
 }
+
+/* ── invitations ─────────────────────────────────────────────
+   The growth loop's surface. Same mobile-first rules as the rest of this file:
+   48px targets, 16px inputs so iOS Safari does not zoom on focus, one column
+   until there is room for two. */
+.dsgn-play .mi-invite {
+  margin-top: 14px;
+}
+.dsgn-play .mi-invite__panel {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+  background: var(--card);
+}
+.dsgn-play .mi-invite__h3 {
+  font: 700 17px/1.25 var(--font-display);
+  color: var(--ink);
+  margin: 0 0 6px;
+}
+.dsgn-play .mi-invite__h4 {
+  font: 600 14px var(--font-display);
+  color: var(--ink);
+  margin: 0 0 8px;
+}
+.dsgn-play .mi-invite__hint {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted);
+  margin: 0 0 14px;
+}
+.dsgn-play .mi-invite__error {
+  border: 2px solid #b42318;
+  background: #fef3f2;
+  color: #7a271a;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0 0 14px;
+}
+.dsgn-play .mi-invite__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+.dsgn-play .mi-invite__actions .play-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+/* The one-time link. Monospace and wrapped rather than truncated: a token you
+   cannot see all of is a token you cannot check you copied. */
+.dsgn-play .mi-invite__link {
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--paper-2);
+}
+.dsgn-play .mi-invite__link-note {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink);
+  margin: 0 0 10px;
+}
+.dsgn-play .mi-invite__link-value {
+  display: block;
+  font: 500 12px/1.5 var(--font-mono);
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  word-break: break-all;
+}
+
+.dsgn-play .mi-invite__pending {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.dsgn-play .mi-invite__list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.dsgn-play .mi-invite__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 0;
+  font-size: 14px;
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+}
+.dsgn-play .mi-invite__item:last-child { border-bottom: 0; }
+.dsgn-play .mi-invite__meta { color: var(--muted); }
+/* A real button with a real accessible name ("Withdraw invite for x@y.com"),
+   not an ✕ that a screen reader announces as nothing. */
+.dsgn-play .mi-invite__revoke {
+  align-self: flex-start;
+  background: none;
+  border: 0;
+  padding: 8px 0;
+  min-height: 44px;
+  font: 600 13px var(--font-display);
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.dsgn-play .mi-invite__revoke:hover { color: var(--ink); }
+.dsgn-play .mi-invite__revoke:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (min-width: 640px) {
+  .dsgn-play .mi-invite__actions {
+    flex-direction: row;
+  }
+  .dsgn-play .mi-invite__actions .play-btn {
+    width: auto;
+  }
+}
