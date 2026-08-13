@@ -86,10 +86,32 @@ const RETRYABLE_ERRORS = new Set([
   "PROVIDER_TIMEOUT", "PROVIDER_RATE_LIMIT", "PROVIDER_UNAVAILABLE",
 ]);
 
+/**
+ * Room states in which a renter may ask for a review. THE ONE LIST.
+ *
+ * NEEDS_REVIEW only. That state means "capture is done and I'm looking at it",
+ * which is exactly when a second pair of eyes is useful. IN_PROGRESS is
+ * excluded because media is still arriving and the run would be outdated before
+ * it finished; COMPLETE and SKIPPED are decisions already made, and the status
+ * machine already allows re-opening a room if someone changes their mind.
+ *
+ * ── WHY IT LIVES HERE ──────────────────────────────────────────────────────
+ * `ai-service.ts` kept its own copy and this helper kept another, and they
+ * disagreed: the UI offered "Analyse this room" on an IN_PROGRESS room and the
+ * server answered ROOM_NOT_READY. A dead control is worse than an absent one,
+ * because the renter concludes the product is broken rather than that the
+ * moment is wrong. This module is pure, so both sides can import it.
+ */
+export const AI_ELIGIBLE_ROOM_STATUSES = ["NEEDS_REVIEW"] as const;
+
+export function isAiEligibleRoomStatus(status: string): boolean {
+  return (AI_ELIGIBLE_ROOM_STATUSES as readonly string[]).includes(status);
+}
+
 /** Enough eligible evidence exists to be worth a paid call. */
 export function shouldOfferAnalysis(room: RoomFacts, aiEnabled: boolean): boolean {
   if (!aiEnabled || !room.viewerMayAct) return false;
-  if (room.status !== "IN_PROGRESS" && room.status !== "NEEDS_REVIEW") return false;
+  if (!isAiEligibleRoomStatus(room.status)) return false;
   if (room.eligiblePhotoCount === 0 && room.eligibleVideoCount === 0) return false;
   // A run in flight, or one whose inputs still match, must not be re-bought.
   if (room.run && (room.run.status === "QUEUED" || room.run.status === "RUNNING")) return false;

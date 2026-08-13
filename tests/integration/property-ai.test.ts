@@ -38,6 +38,7 @@ import {
   acceptAiObservationCore,
   rejectAiObservationCore,
 } from "@/lib/property/ai-service";
+import { isAiBetaMember } from "@/lib/property/ai-beta";
 
 
 
@@ -154,6 +155,15 @@ beforeAll(async () => {
   const ua = users?.users?.[0]?.id, ub = users?.users?.[1]?.id;
   if (!ua || !ub) throw new Error("needs two auth users");
   userA = ua; userB = ub;
+
+  // ── A is in the AI beta cohort; B deliberately is not ────────────────────
+  // `requestRoomAnalysisCore` refuses a non-member now, so every request below
+  // depends on this row existing. Written with `user_id` because that is the
+  // canonical membership identity — email is only the enrolment key for people
+  // who joined before they had an account. Removed in afterAll.
+  await db.from("beta_testers").insert({
+    user_id: ua, email: `${MARKER.toLowerCase()}-tester@accqui-internal.test`, level: "bronze",
+  });
 
   propertyId = await ins("properties", {
     normalized_address: `${MARKER} 36 AI Street`, address_line1: `${MARKER} 36 AI Street`,
@@ -325,6 +335,11 @@ afterAll(async () => {
   await admin.from("property_occupancies").delete().eq("property_id", propertyId);
   await admin.from("tenancies").delete().eq("property_id", propertyId);
   await admin.from("properties").delete().like("normalized_address", `${MARKER}%`);
+  // The cohort row this suite created. By user_id AND by the marker email, so a
+  // row adopted mid-suite is still removed.
+  await db.from("beta_testers").delete().eq("user_id", userA);
+  await db.from("beta_testers").delete()
+    .ilike("email", `${MARKER.toLowerCase()}-%@accqui-internal.test`);
 
   const c = async (t: string, col: string, v: string) =>
     (await db.from(t).select("id", { count: "exact", head: true }).eq(col, v)).count;
@@ -550,6 +565,80 @@ describe("the real service path: request -> run -> review -> finding", () => {
     const { data: obs } = await db.from("property_ai_observations")
       .select("review_status").eq("id", target.id).single();
     expect(obs.review_status).toBe("ACCEPTED");
+  });
+});
+
+describe("the AI beta cohort is a SERVER boundary, not a hidden button", () => {
+  // The gap this pins: `requestRoomAnalysis` never consulted the cohort, so
+  // switching the global flag on for a beta of one switched it on for every
+  // signed-in renter with a valid occupancy. The button was hidden; the action
+  // was not. These tests call the core directly — which is exactly what a
+  // forged invocation of the server action reaches.
+  const TESTER_EMAIL = `${MARKER.toLowerCase()}-tester@accqui-internal.test`;
+
+  it("admits a tester whose row carries their user_id", async () => {
+    await admin.from("inspection_rooms").update({ status: "NEEDS_REVIEW" }).eq("id", irShared);
+    expect(await isAiBetaMember(userA)).toBe(true);
+    const r = await requestRoomAnalysisCore(userA, inspectionId, irShared);
+    expect(r.ok, r.ok ? "" : r.code).toBe(true);
+  });
+
+  it("refuses a signed-in NON-tester invoking the action directly", async () => {
+    // B is a genuine participant on this inspection with a real occupancy —
+    // authorisation is not what stops them. Cohort membership is.
+    expect(await isAiBetaMember(userB)).toBe(false);
+    const r = await requestRoomAnalysisCore(userB, inspectionId, irShared);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe("AI_DISABLED");
+  });
+
+  it("refuses again the moment a tester is REMOVED from the cohort", async () => {
+    const { data: row } = await db.from("beta_testers")
+      .select("id").eq("user_id", userA).maybeSingle();
+    expect(row).toBeTruthy();
+    await db.from("beta_testers").delete().eq("user_id", userA);
+    try {
+      expect(await isAiBetaMember(userA)).toBe(false);
+      const r = await requestRoomAnalysisCore(userA, inspectionId, irShared);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.code).toBe("AI_DISABLED");
+    } finally {
+      await db.from("beta_testers").insert({
+        user_id: userA, email: TESTER_EMAIL, level: "bronze",
+      });
+    }
+  });
+
+  it("adopts an EMAIL-only enrolment once, then decides by user_id alone", async () => {
+    // The original defect: every writer upserts on email and never sets
+    // user_id, while the reader filtered user_id — so the predicate matched
+    // nobody and the gate denied every genuine tester. Enrolment legitimately
+    // precedes the account (joinBeta is a public action), so the row is
+    // adopted on first authenticated resolution rather than the reader
+    // learning to trust email forever.
+    await db.from("beta_testers").delete().eq("user_id", userB);
+    const { data: account } = await admin.auth.admin.getUserById(userB);
+    const email = account?.user?.email;
+    if (!email) return; // an account with no email cannot be adopted; nothing to prove
+
+    await db.from("beta_testers").insert({ user_id: null, email, level: "bronze" });
+    try {
+      expect(await isAiBetaMember(userB)).toBe(true);
+
+      // Adopted: the row now carries the id, and a second call never touches
+      // the email path again.
+      const { data: adopted } = await db.from("beta_testers")
+        .select("user_id").ilike("email", email).maybeSingle();
+      expect(adopted?.user_id).toBe(userB);
+      expect(await isAiBetaMember(userB)).toBe(true);
+    } finally {
+      await db.from("beta_testers").delete().ilike("email", email);
+    }
+  });
+
+  it("fails closed for a user id that is not an account at all", async () => {
+    expect(await isAiBetaMember("00000000-0000-0000-0000-000000000000")).toBe(false);
+    expect(await isAiBetaMember(null)).toBe(false);
   });
 });
 

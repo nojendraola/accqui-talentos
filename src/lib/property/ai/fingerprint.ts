@@ -49,3 +49,68 @@ export function computeInputFingerprint(input: FingerprintInput): string {
   ];
   return createHash("sha256").update(parts.join("|")).digest("hex");
 }
+
+/** One observation, reduced to the part of it that is a RESULT. */
+export interface ResultObservation {
+  category: string;
+  description: string;
+  locationDescription: string | null;
+  confidenceBand: string;
+  evidenceQuality: string;
+  /** ORIGINAL media ids — never `m1`, which is a run-local alias. */
+  sourceMediaIds: readonly string[];
+}
+
+/**
+ * The deterministic identity of one analysis RESULT.
+ *
+ * ── WHY THIS EXISTS ────────────────────────────────────────────────────────
+ * Replay detection compared observation COUNT. A delivery retry and a
+ * completely different five-observation result were therefore the same thing:
+ * the second one returned 200 `replayed: true` and committed truth was reported
+ * as agreeing with something it had never seen. Count is not identity.
+ *
+ * ── WHAT IS AND IS NOT IN IT ───────────────────────────────────────────────
+ * Only what a renter would recognise as the answer: the category, the wording,
+ * where it is, how confident, how good the evidence, and which photographs it
+ * cites. Absent by construction — there is no parameter for them — are the
+ * observation id, timestamps, review status, reviewer, the provider request id,
+ * the worker version, the finish reason, and any signed URL. Two deliveries of
+ * the same answer differ in all of those and are the same result.
+ *
+ * Source media are ORIGINAL ids rather than `m1…m6`: the label is an alias
+ * assigned per run, the id is the photograph.
+ *
+ * Per-observation digests are SORTED before joining, so a model that emits the
+ * same findings in a different order has not produced a different result. The
+ * count is included so an empty result and a dropped observation cannot alias.
+ */
+export function computeResultFingerprint(
+  observations: readonly ResultObservation[],
+): string {
+  // U+001F is a unit separator: it cannot occur in validated renter-facing
+  // text, which `|` and `~` can.
+  const SEP = "";
+  const digests = observations
+    .map((o) =>
+      createHash("sha256")
+        .update(
+          [
+            o.category,
+            // Whitespace-normalised so a re-delivery that differs only in
+            // wrapping is not a conflict. Nothing else about the wording moves.
+            o.description.trim().replace(/\s+/g, " "),
+            (o.locationDescription ?? "").trim().replace(/\s+/g, " "),
+            o.confidenceBand,
+            o.evidenceQuality,
+            [...o.sourceMediaIds].sort().join(","),
+          ].join(SEP),
+        )
+        .digest("hex"),
+    )
+    .sort();
+
+  return createHash("sha256")
+    .update(["r1", String(observations.length), digests.join(",")].join("|"))
+    .digest("hex");
+}

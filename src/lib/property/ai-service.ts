@@ -41,6 +41,8 @@ import {
   resolvePropertyAiProvider,
   MAX_AI_RUN_ATTEMPTS,
 } from "@/lib/property/ai";
+import { isAiBetaMember } from "@/lib/property/ai-beta";
+import { isAiEligibleRoomStatus } from "@/lib/property/move-in-supervisor";
 import { buildRoomAnalysisContext, CONTEXT_CONTRACT_VERSION } from "@/lib/property/ai/context";
 import { evidenceStorage } from "@/lib/property/evidence-storage";
 import { computeInputFingerprint } from "@/lib/property/ai/fingerprint";
@@ -71,7 +73,9 @@ export interface AiObservationView {
 export type AiRejection =
   | AuthorizationDenial
   | "AI_DISABLED"
+  | "RATE_LIMITED"
   | "PROVIDER_UNAVAILABLE"
+  | "FAILED_NONRETRYABLE"
   | "ROOM_NOT_READY"
   | "NO_ELIGIBLE_MEDIA"
   | "NOT_FOUND"
@@ -84,8 +88,65 @@ export type AiRejection =
   | "IDEMPOTENCY_KEY_INVALID"
   | "FAILED";
 
+/**
+ * The provider-neutral reason a renter's request did not go ahead.
+ *
+ * ── WHY A SECOND VOCABULARY ────────────────────────────────────────────────
+ * `AiRejection` is a long list that mixes authorisation, validation and
+ * availability, and it grew a real conflation: a rate-limited renter and a
+ * genuinely dead provider both came back as PROVIDER_UNAVAILABLE, so throttling
+ * and an outage were indistinguishable to the UI and to telemetry. This is the
+ * small, stable set the interface actually needs to behave differently on.
+ *
+ * Deliberately says nothing about Google, Vertex, Gemini, quotas or HTTP
+ * statuses. A renter is told what to do next, not which vendor was involved.
+ */
+export type AiSafeReason =
+  | "RATE_LIMITED"
+  | "AI_UNAVAILABLE"
+  | "RETRYABLE_FAILURE"
+  | "NONRETRYABLE_FAILURE"
+  | "UNKNOWN_OUTCOME";
+
+const SAFE_REASONS: Record<string, AiSafeReason> = {
+  RATE_LIMITED: "RATE_LIMITED",
+  AI_DISABLED: "AI_UNAVAILABLE",
+  PROVIDER_UNAVAILABLE: "AI_UNAVAILABLE",
+  // Wait-and-see: the evidence or the moment is wrong, not the request.
+  ROOM_NOT_READY: "RETRYABLE_FAILURE",
+  NO_ELIGIBLE_MEDIA: "RETRYABLE_FAILURE",
+  FAILED: "RETRYABLE_FAILURE",
+  FAILED_NONRETRYABLE: "NONRETRYABLE_FAILURE",
+  // Repeating these verbatim gets the same answer, so the copy must not invite
+  // a retry.
+  NOT_FOUND: "NONRETRYABLE_FAILURE",
+  ALREADY_REVIEWED: "NONRETRYABLE_FAILURE",
+  UNMAPPABLE_CATEGORY: "NONRETRYABLE_FAILURE",
+  NOT_ELIGIBLE: "NONRETRYABLE_FAILURE",
+  ROOM_NOT_PERMITTED: "NONRETRYABLE_FAILURE",
+  BAD_REQUEST: "NONRETRYABLE_FAILURE",
+  DESCRIPTION_REQUIRED: "NONRETRYABLE_FAILURE",
+  DESCRIPTION_TOO_LONG: "NONRETRYABLE_FAILURE",
+  LOCATION_TOO_LONG: "NONRETRYABLE_FAILURE",
+  CATEGORY_INVALID: "NONRETRYABLE_FAILURE",
+  IDEMPOTENCY_KEY_INVALID: "NONRETRYABLE_FAILURE",
+};
+
+/**
+ * UNKNOWN_OUTCOME is not reachable from a rejection — it describes a RUN whose
+ * provider outcome could not be established, which is the one case where the
+ * honest answer is "we don't know whether that happened". It is exported for
+ * the run-state surface rather than the request surface.
+ */
+export function toSafeReason(code: string): AiSafeReason {
+  return SAFE_REASONS[code] ?? "NONRETRYABLE_FAILURE";
+}
+
 const MESSAGES: Record<string, string> = {
   AI_DISABLED: "Room review isn't available right now.",
+  // Distinct from AI_DISABLED on purpose: this one WILL work shortly, and the
+  // copy has to say so or a renter reads a temporary limit as a dead feature.
+  RATE_LIMITED: "That's a lot of reviews at once. Give it a moment and try again.",
   PROVIDER_UNAVAILABLE: "Room review isn't available right now.",
   ROOM_NOT_READY: "Finish capturing this room first, then ask for a review.",
   NO_ELIGIBLE_MEDIA: "There's nothing to review in this room yet.",
@@ -94,28 +155,41 @@ const MESSAGES: Record<string, string> = {
   UNMAPPABLE_CATEGORY: "We couldn't turn that into a finding.",
   NOT_ELIGIBLE: "You can't review this room right now.",
   ROOM_NOT_PERMITTED: "You can't review this room.",
+  // Says what happened and does NOT invite another tap. The identical
+  // request fails identically, so "try again" would be a lie told with a
+  // button — the exact silent no-op this replaced.
+  FAILED_NONRETRYABLE:
+    "That review couldn't be completed, and asking again with the same photos "
+    + "would give the same result. Add more evidence and we'll take another look.",
   FAILED: "Something went wrong. Please try again.",
 };
 
-const deny = (code: AiRejection) =>
-  ({ ok: false as const, code, message: MESSAGES[code] ?? MESSAGES.FAILED });
+const deny = (code: AiRejection) => ({
+  ok: false as const,
+  code,
+  reason: toSafeReason(code),
+  message: MESSAGES[code] ?? MESSAGES.FAILED,
+});
 
 /**
- * Room states in which a renter may ask for a review.
+ * The same refusal shape, for the thin action wrapper.
  *
- * NEEDS_REVIEW only. That state means "capture is done and I'm looking at it",
- * which is exactly when a second pair of eyes is useful. IN_PROGRESS is excluded
- * because media is still arriving and the run would be outdated before it
- * finished; COMPLETE and SKIPPED are decisions already made, and the status
- * machine already allows re-opening a room if someone changes their mind.
+ * Exported so the rate limiter in `property-ai-actions.ts` — which fires before
+ * the core is reached — cannot drift into hand-rolling its own copy/reason pair.
+ * That is exactly how the rate limit came to report itself as a dead provider.
  */
-const AI_ELIGIBLE_ROOM_STATUSES = ["NEEDS_REVIEW"] as const;
+export const aiDeny = deny;
+
+// Room eligibility is `isAiEligibleRoomStatus` in move-in-supervisor.ts — the
+// same predicate the panel and the supervisor ask. This file used to keep its
+// own copy and the two disagreed, so the UI offered a button the server
+// refused.
 
 // ── 1. REQUEST ─────────────────────────────────────────────────────────────
 
 export type RequestAnalysisResult =
   | { ok: true; runId: string; reused: boolean }
-  | { ok: false; code: AiRejection; message: string };
+  | { ok: false; code: AiRejection; reason: AiSafeReason; message: string };
 
 /**
  * Ask for a room review. Never calls a model synchronously.
@@ -132,6 +206,21 @@ export async function requestRoomAnalysisCore(
   if (!isUuid(inspectionId) || !isUuid(inspectionRoomId)) return deny("BAD_REQUEST");
 
   if (!isPropertyAiEnabled()) return deny("AI_DISABLED");
+
+  // ── THE COHORT IS A BOUNDARY HERE, NOT IN THE COMPONENT ───────────────────
+  // Hiding the panel is a courtesy; this is the check. Before it existed, the
+  // global flag was the only server-side gate, so switching AI on for a beta of
+  // one switched it on for every signed-in renter with a valid occupancy — the
+  // button was hidden and the action was not. Checked BEFORE any authority or
+  // media work, because a non-member should not be able to time this call for
+  // information about someone else's room either.
+  //
+  // Refused as AI_DISABLED, not as a distinct "you're not in the beta". A
+  // renter who was never offered the feature learns nothing from being told it
+  // exists and they are outside it, and the copy is already the honest one:
+  // room review isn't available right now.
+  if (!(await isAiBetaMember(userId))) return deny("AI_DISABLED");
+
   const provider = resolvePropertyAiProvider();
   if (!provider) return deny("PROVIDER_UNAVAILABLE");
 
@@ -152,7 +241,7 @@ export async function requestRoomAnalysisCore(
     .select("id, status")
     .eq("id", inspectionRoomId)
     .maybeSingle();
-  if (!roomRow || !(AI_ELIGIBLE_ROOM_STATUSES as readonly string[]).includes(roomRow.status)) {
+  if (!roomRow || !isAiEligibleRoomStatus(roomRow.status)) {
     return deny("ROOM_NOT_READY");
   }
 
@@ -229,17 +318,88 @@ export async function requestRoomAnalysisCore(
   if (error?.code === "23505") {
     const { data: existing } = await ai
       .from("property_ai_runs")
-      .select("id")
+      .select("id, status, error_class, error_code, attempt_count, max_attempts, dispatched_at")
       .eq("inspection_room_id", inspectionRoomId)
       .eq("analyzer", "ROOM_OBSERVATION")
       .eq("requested_by_participant_id", ctx.participantId)
       .eq("input_fingerprint", fingerprint)
       .maybeSingle();
-    if (existing) return { ok: true, runId: existing.id, reused: true };
+    if (existing) return resolveExistingRun(ai, existing);
   }
 
   console.error("[property-ai] run insert failed:", error?.message);
   return deny("FAILED");
+}
+
+/**
+ * What "ask again" means when a run for this exact evidence already exists.
+ *
+ * ── THE SEMANTICS, STATED ──────────────────────────────────────────────────
+ * The logical-run unique index is TOTAL — one row per (room, analyzer,
+ * participant, fingerprint), whatever its status. So a second row is not
+ * available as a retry mechanism, and any retry has to be the SAME row moving.
+ *
+ *   SUCCEEDED        → reuse. The answer exists; buying it twice is waste.
+ *   QUEUED / RUNNING → reuse. Already on its way; a double tap is not a second
+ *                      request.
+ *   CANCELLED        → refused, non-retryable. Cancelling was a decision.
+ *   FAILED, retryable, attempts left
+ *                    → RE-QUEUED IN PLACE. FAILED → QUEUED is permitted by the
+ *                      0036/0037 guard, so the row goes back on the queue with
+ *                      its error cleared. Real work happens.
+ *   FAILED, outcome UNKNOWN
+ *                    → refused. `dispatched_at` was set, so Gemini may already
+ *                      have been called and billed. This is the one case where
+ *                      "we don't know" is the honest answer, and re-running
+ *                      would buy the same answer twice.
+ *   FAILED, deterministic, or out of attempts
+ *                    → refused. The identical request fails identically;
+ *                      offering a retry would be a lie told with a button.
+ *
+ * Every refusal carries a reason. Before this existed, "Try again" resolved to
+ * the failed run and returned `reused: true` — the UI reported success, nothing
+ * happened, and the renter tapped again.
+ */
+async function resolveExistingRun(
+  ai: ReturnType<typeof supabaseAdmin>,
+  existing: {
+    id: string; status: string; error_class: string | null; error_code: string | null;
+    attempt_count: number; max_attempts: number; dispatched_at: string | null;
+  },
+): Promise<RequestAnalysisResult> {
+  if (existing.status !== "FAILED") {
+    if (existing.status === "CANCELLED") return deny("NOT_ELIGIBLE");
+    return { ok: true, runId: existing.id, reused: true };
+  }
+
+  const outcomeUnknown = existing.dispatched_at !== null && existing.error_code === "UNKNOWN";
+  const retryable = existing.error_class === "TRANSIENT" && !outcomeUnknown;
+  const attemptsLeft = existing.attempt_count < existing.max_attempts;
+
+  if (!retryable || !attemptsLeft) return deny("FAILED_NONRETRYABLE");
+
+  // Guarded on FAILED so two renters tapping at once cannot both re-queue, and
+  // so a run the reaper has since touched is left alone. `dispatched_at` and
+  // the callback credential are cleared with it: this row is going back to the
+  // start of the pipeline, and a stale token would outlive its run.
+  const { data: requeued } = await ai
+    .from("property_ai_runs")
+    .update({
+      status: "QUEUED",
+      error_class: null, error_code: null,
+      started_at: null, finished_at: null,
+      dispatched_at: null, callback_token_hash: null, callback_expires_at: null,
+    })
+    .eq("id", existing.id)
+    .eq("status", "FAILED")
+    .select("id")
+    .maybeSingle();
+
+  // Lost the race — somebody else re-queued it a moment ago, which is the
+  // outcome this caller wanted anyway.
+  return requeued
+    ? { ok: true, runId: existing.id, reused: true }
+    : { ok: true, runId: existing.id, reused: true };
 }
 
 // ── 2. EXECUTE ─────────────────────────────────────────────────────────────
@@ -466,7 +626,7 @@ function toObservationView(row: AiObservationRow, sourceMediaIds: string[]): AiO
 
 export type AcceptResult =
   | { ok: true; findingId: string; deduplicated: boolean }
-  | { ok: false; code: AiRejection; message: string };
+  | { ok: false; code: AiRejection; reason: AiSafeReason; message: string };
 
 /**
  * Accept a candidate — the only path from a machine observation to a finding.
@@ -604,7 +764,7 @@ export async function acceptAiObservationCore(
 export async function rejectAiObservationCore(
   userId: string,
   observationId: string,
-): Promise<{ ok: true; alreadyReviewed: boolean } | { ok: false; code: AiRejection; message: string }> {
+): Promise<{ ok: true; alreadyReviewed: boolean } | { ok: false; code: AiRejection; reason: AiSafeReason; message: string }> {
   if (!isUuid(observationId)) return deny("BAD_REQUEST");
 
   const ai = supabaseAdmin();

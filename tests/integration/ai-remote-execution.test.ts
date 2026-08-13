@@ -143,7 +143,7 @@ beforeAll(async () => {
   occB = await ins("property_occupancies", { property_id: propertyId, user_id: ub, tenancy_id: t2,
     status: "ACTIVE", can_manage: false, starts_on: day(30), occupancy_source: "INVITATION" });
 
-  const keys = ["freeze", "replay", "conflict", "token", "reaper", "shared", "killswitch"];
+  const keys = ["freeze", "replay", "conflict", "token", "reaper", "shared", "killswitch", "replaycount"];
   const propRooms: Record<string, string> = {};
   for (const k of keys) {
     propRooms[k] = await ins("property_rooms", {
@@ -362,6 +362,71 @@ describe("remote AI execution", () => {
     const { data: after } = await db.from("property_ai_observations")
       .select("description_ai").eq("ai_run_id", runId);
     expect(after).toEqual(before);
+  }, 300_000);
+
+  it("a SAME-COUNT replay carrying a different result is a conflict, not a no-op", async () => {
+    // THE BUG THIS PINS: replay detection compared observation COUNT. One
+    // observation in, one observation back, therefore "identical" — so a
+    // completely different claim about somebody's home returned 200
+    // `replayed: true` and committed truth was reported as agreeing with it.
+    await photo("replaycount", "f04-water-stain-like.jpg", "replaycount-1");
+    const runId = await newRun("replaycount");
+    const claim = await claimAiRunForDispatch(runId);
+    expect(claim.ok).toBe(true);
+    if (!claim.ok) return;
+
+    const first = await completeAiRunFromCallback(claim.request.callbackToken, callbackBody(runId));
+    expect(first.ok).toBe(true);
+
+    // 1. The genuine delivery retry — byte-identical. Must stay harmless.
+    const identical = await completeAiRunFromCallback(claim.request.callbackToken, callbackBody(runId));
+    expect(identical.ok, identical.ok ? "" : identical.reason).toBe(true);
+    if (identical.ok) expect(identical.replayed).toBe(true);
+
+    // 2..5. One observation each time — the same count as what is committed —
+    // differing in exactly one field that a renter would recognise as the
+    // answer. Every one of these passed the old check.
+    const variants: Array<[string, Record<string, unknown>]> = [
+      ["changed description", { description: "A completely different mark, in a different place" }],
+      ["changed category", { category: "MOULD_LIKE_MARKING" }],
+      ["changed location", { location_description: "Lower right" }],
+      ["changed evidence quality", { evidence_quality: "LIMITED" }],
+    ];
+    for (const [label, over] of variants) {
+      const body = callbackBody(runId, {
+        response: {
+          observations: [{
+            candidate_ref: "c1", source_media_refs: ["m1"],
+            category: "WATER_STAIN_LIKE",
+            description: "A brown mark on the ceiling near the corner",
+            location_description: "Upper left", confidence_band: "MEDIUM", evidence_quality: "USABLE",
+            ...over,
+          }],
+        },
+      });
+      const res = await completeAiRunFromCallback(claim.request.callbackToken, body);
+      expect(res.ok, `${label} should conflict`).toBe(false);
+      if (!res.ok) expect(res.status, label).toBe(409);
+    }
+
+    // 6. A FAILURE report against a committed success is also a conflict.
+    const failed = await completeAiRunFromCallback(
+      claim.request.callbackToken,
+      callbackBody(runId, { outcome: "FAILED", errorCode: "UNKNOWN", response: undefined }),
+    );
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) expect(failed.status).toBe(409);
+
+    // Nothing above changed what was committed.
+    const { data: committed } = await db.from("property_ai_observations")
+      .select("description_ai, category, location_description, evidence_quality")
+      .eq("ai_run_id", runId);
+    expect(committed).toHaveLength(1);
+    expect(committed[0].description_ai).toBe("A brown mark on the ceiling near the corner");
+    expect(committed[0].category).toBe("WATER_STAIN_LIKE");
+    const { data: stillSucceeded } = await db.from("property_ai_runs")
+      .select("status").eq("id", runId).single();
+    expect(stillSucceeded.status).toBe("SUCCEEDED");
   }, 300_000);
 
   it("§27 §28 §29 §30 rejects wrong, expired, cross-run and unknown-run tokens", async () => {
