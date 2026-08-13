@@ -26,6 +26,7 @@ import {
   rejectAiObservation,
   requestRoomAnalysis,
 } from "@/app/property/property-ai-actions";
+import { withdrawPropertyFinding } from "@/app/property/finding-actions";
 import type { RoomAiView } from "@/lib/property/ai-room-view";
 
 const POLL_INTERVAL_MS = 3000;
@@ -226,13 +227,42 @@ function ObservationCard({
   const [error, setError] = useState<string | null>(null);
 
   if (o.acceptedFinding) {
+    const withdrawn = o.acceptedFinding.status === "WITHDRAWN";
     return (
-      <li className="rounded-xl border border-emerald-300/60 bg-emerald-50 p-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">
-          Added to Move-In Record
+      <li className={`rounded-xl border p-3 ${withdrawn
+        ? "border-black/10 bg-black/[0.03]" : "border-emerald-300/60 bg-emerald-50"}`}>
+        <p className={`text-xs font-semibold uppercase tracking-wide ${withdrawn
+          ? "text-black/50" : "text-emerald-800"}`}>
+          {withdrawn ? "Withdrawn from Move-In Record" : "Added to Move-In Record"}
         </p>
-        <p className="mt-1 text-sm">{o.acceptedFinding.description}</p>
+        <p className={`mt-1 text-sm ${withdrawn ? "text-black/50" : ""}`}>
+          {o.acceptedFinding.description}
+        </p>
         <p className="mt-1 text-xs text-black/50">Suggested by Accqui AI · Added by you</p>
+        {!withdrawn && (
+          <div className="mt-2">
+            <PlayButton
+              size="small"
+              variant="ghost"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true); setError(null);
+                try {
+                  // Existing finding lifecycle. Withdrawal is a state change:
+                  // the observation stays as provenance and the evidence is
+                  // untouched, so "the model said X and I withdrew it" is still
+                  // answerable later.
+                  const res = await withdrawPropertyFinding(o.acceptedFinding!.id);
+                  if (!res.ok) { setError(res.message); return; }
+                  await onDone();
+                } finally { setBusy(false); }
+              }}
+            >
+              Withdraw
+            </PlayButton>
+          </div>
+        )}
+        {error && <p className="mt-2 text-sm text-amber-800">{error}</p>}
       </li>
     );
   }

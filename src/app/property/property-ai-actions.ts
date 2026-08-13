@@ -18,6 +18,7 @@
 import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getRoomAiViewCore } from "@/lib/property/ai-room-view-service";
+import { isAiBetaVisible } from "@/lib/property/ai-beta";
 import type { RoomAiView } from "@/lib/property/ai-room-view";
 import {
   requestRoomAnalysisCore,
@@ -81,6 +82,16 @@ export async function requestRoomAnalysis(
  * The polling/read path. Safe DTO only, and never rate-limited — a renter
  * watching a room analyse must not be locked out of seeing the result.
  */
+/**
+ * Is the AI surface visible to the caller at all?
+ *
+ * Rendering-only. Every AI server action re-checks its own authority, so a
+ * `true` here buys nothing a forged request could exploit.
+ */
+export async function isAiVisible(): Promise<boolean> {
+  return isAiBetaVisible(await currentUserId());
+}
+
 export async function getRoomAiView(
   inspectionId: string,
   inspectionRoomId: string,

@@ -19,7 +19,7 @@
 // the payload of a realtime subscription would carry private-room state, and
 // that needs its own review before it is broadcast.
 
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { PlayButton } from "@/components/ui/play/PlayButton";
 import {
@@ -31,6 +31,14 @@ import {
 import type { CaptureSessionView } from "@/app/property/capture-actions";
 import { LocationCheck } from "@/components/property/LocationCheck";
 import { LiveCamera } from "@/components/property/LiveCamera";
+import { RoomAiPanel } from "@/components/property/RoomAiPanel";
+import { getRoomAiView } from "@/app/property/property-ai-actions";
+import type { RoomAiView } from "@/lib/property/ai-room-view";
+import {
+  superviseMoveIn,
+  ROOM_AI_STATE_LABEL,
+  type RoomFacts,
+} from "@/lib/property/move-in-supervisor";
 
 const STATUS_LABEL: Record<string, string> = {
   NOT_STARTED: "Not started",
@@ -53,11 +61,14 @@ export function InspectionDashboard({
   view,
   captureEnabled,
   initialSession,
+  aiVisible,
 }: {
   view: InspectionView;
   /** Server-resolved feature flag. The server action re-checks it regardless. */
   captureEnabled: boolean;
   initialSession: CaptureSessionView | null;
+  /** Global AI flag AND beta membership. Rendering only — never the control. */
+  aiVisible: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -65,6 +76,77 @@ export function InspectionDashboard({
   const [busyRoomId, setBusyRoomId] = useState<string | null>(null);
   const [session, setSession] = useState<CaptureSessionView | null>(initialSession);
   const [cameraRoom, setCameraRoom] = useState<InspectionView["rooms"][number] | null>(null);
+  const [needsRecheck, setNeedsRecheck] = useState(false);
+
+  // ── AI room views ──
+  // Lazy-loaded client-side rather than server-rendered for every room: a
+  // six-room inspection would otherwise make six service-role round trips on
+  // every page render, most of them for rooms with no evidence yet. Each fetch
+  // re-proves authority server-side, so lazy loading costs no safety.
+  const [aiViews, setAiViews] = useState<Record<string, RoomAiView>>({});
+
+  const actionableRoomIds = view.rooms
+    .filter((r) => r.scope === "SHARED" || r.isYours)
+    .map((r) => r.id)
+    .join(",");
+
+  /** Pure fetch — returns the next map rather than setting state itself. */
+  const loadAiViews = useCallback(async (): Promise<Record<string, RoomAiView> | null> => {
+    if (!aiVisible || !actionableRoomIds) return null;
+    const ids = actionableRoomIds.split(",");
+    const loaded = await Promise.all(
+      ids.map(async (id) => [id, await getRoomAiView(view.id, id)] as const),
+    );
+    return Object.fromEntries(
+      loaded.filter((e): e is [string, RoomAiView] => e[1] !== null),
+    );
+  }, [aiVisible, actionableRoomIds, view.id]);
+
+  /** Event-driven refresh, after an accept / reject / withdraw. */
+  const refreshAi = useCallback(async () => {
+    const next = await loadAiViews();
+    if (next) setAiViews(next);
+  }, [loadAiViews]);
+
+  // Guarded against a stale write: an inspection whose rooms change while a
+  // fetch is in flight must not have the old result land on top of the new one.
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const next = await loadAiViews();
+      if (alive && next) setAiViews(next);
+    })();
+    return () => { alive = false; };
+  }, [loadAiViews]);
+
+  // The supervisor is PURE and takes facts, not the DTO — so the dashboard
+  // cannot accidentally teach it something the server did not say.
+  const facts: RoomFacts[] = view.rooms.map((room) => {
+    const ai = aiViews[room.id];
+    return {
+      inspectionRoomId: room.id,
+      displayName: room.displayName,
+      scope: room.scope,
+      status: room.status,
+      viewerMayAct: room.scope === "SHARED" || room.isYours,
+      photoCount: ai?.summary.photoCount ?? 0,
+      videoCount: ai?.summary.videoCount ?? 0,
+      eligiblePhotoCount: ai?.summary.eligibleCount ?? 0,
+      eligibleVideoCount: 0,
+      run: ai?.run
+        ? {
+            status: ai.run.state,
+            errorCode: null,
+            outcomeUnknown: ai.run.state === "FAILED" && !ai.run.retryAllowed,
+            inputsStale: ai.hasNewEvidence,
+          }
+        : null,
+      pendingObservations: ai?.summary.pendingReviewCount ?? 0,
+      limitedEvidenceObservations: ai?.summary.limitedEvidenceCount ?? 0,
+      acceptedFindings: ai?.observations.filter((o) => o.acceptedFinding !== null).length ?? 0,
+    };
+  });
+  const supervisor = superviseMoveIn({ rooms: facts, aiEnabled: aiVisible });
 
   const shared = view.rooms.filter((r) => r.scope === "SHARED");
   const priv = view.rooms.filter((r) => r.scope === "PRIVATE");
@@ -117,6 +199,43 @@ export function InspectionDashboard({
         {view.status !== "IN_PROGRESS" ? ` · ${STATUS_LABEL[view.status] ?? view.status}` : ""}
       </p>
 
+      {aiVisible && (
+        <section className="insp__ai-supervisor" aria-label="What to do next">
+          <p className="insp__ai-next">{supervisor.nextAction.message}</p>
+
+          {supervisor.attentionItems.length > 0 && (
+            <>
+              <h2 className="insp__section-title">Things to review</h2>
+              <ul className="insp__ai-queue">
+                {supervisor.attentionItems.map((item) => (
+                  <li key={`${item.type}-${item.inspectionRoomId}`}>
+                    {item.type === "REVIEW_AI_OBSERVATION" &&
+                      `${item.count} ${item.count === 1 ? "suggestion" : "suggestions"} in the ${item.roomName.toLowerCase()}`}
+                    {item.type === "ADD_CLEARER_EVIDENCE" &&
+                      `The ${item.roomName.toLowerCase()} could use clearer evidence`}
+                    {item.type === "ANALYSE_ROOM" &&
+                      `The ${item.roomName.toLowerCase()} is ready for AI review`}
+                    {item.type === "RETRY_ANALYSIS" &&
+                      `AI review didn't finish in the ${item.roomName.toLowerCase()}`}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          {/* Deterministic. No model call. */}
+          <p className="insp__ai-summary">
+            {supervisor.summary.roomsDocumented} of {supervisor.summary.totalRooms} rooms documented
+            {supervisor.summary.roomsAiReviewed > 0
+              ? ` · ${supervisor.summary.roomsAiReviewed} AI reviewed` : ""}
+            {supervisor.summary.observationsAwaitingReview > 0
+              ? ` · ${supervisor.summary.observationsAwaitingReview} awaiting your review` : ""}
+            {supervisor.summary.roomsWithLimitedEvidence > 0
+              ? ` · ${supervisor.summary.roomsWithLimitedEvidence} could use clearer evidence` : ""}
+          </p>
+        </section>
+      )}
+
       <section className="insp__progress" aria-label="Progress">
         <div className="insp__progress-head">
           <span className="insp__percent">{view.progress.percentComplete}%</span>
@@ -168,16 +287,25 @@ export function InspectionDashboard({
               Capture session active · about {minutesLeft} min left
             </p>
           ) : (
-            <LocationCheck
-              inspectionId={view.id}
-              onPassed={(s) => {
-                // Drop any room left selected from the previous session, so a
-                // fresh pass never re-opens a camera the user did not just ask
-                // for.
-                setCameraRoom(null);
-                setSession(s);
-              }}
-            />
+            <>
+              {needsRecheck && (
+                <p className="insp__gate-note">
+                  Your capture session has expired. Check your location again to
+                  add more evidence to this room.
+                </p>
+              )}
+              <LocationCheck
+                inspectionId={view.id}
+                onPassed={(s) => {
+                  // Drop any room left selected from the previous session, so a
+                  // fresh pass never re-opens a camera the user did not just ask
+                  // for.
+                  setCameraRoom(null);
+                  setNeedsRecheck(false);
+                  setSession(s);
+                }}
+              />
+            </>
           )}
         </section>
       )}
@@ -205,6 +333,22 @@ export function InspectionDashboard({
 
       {shared.length > 0 && (
         <RoomSection
+          aiVisible={aiVisible}
+          aiViews={aiViews}
+          inspectionId={view.id}
+          onAiChanged={refreshAi}
+          aiStateLabel={(id) => {
+            const st = supervisor.roomStates.get(id);
+            return st && st !== "NOT_READY" ? ROOM_AI_STATE_LABEL[st] : null;
+          }}
+          onCaptureMore={(room) => {
+            // §12: a live session is required. If it has lapsed, send the
+            // renter back through the proximity check rather than mounting a
+            // camera the server would refuse to accept evidence from — and
+            // never a gallery.
+            if (sessionLive) { setNeedsRecheck(false); setCameraRoom(room); }
+            else { setNeedsRecheck(true); }
+          }}
           title="Shared spaces"
           rooms={shared}
           view={view}
@@ -223,6 +367,22 @@ export function InspectionDashboard({
 
       {priv.length > 0 && (
         <RoomSection
+          aiVisible={aiVisible}
+          aiViews={aiViews}
+          inspectionId={view.id}
+          onAiChanged={refreshAi}
+          aiStateLabel={(id) => {
+            const st = supervisor.roomStates.get(id);
+            return st && st !== "NOT_READY" ? ROOM_AI_STATE_LABEL[st] : null;
+          }}
+          onCaptureMore={(room) => {
+            // §12: a live session is required. If it has lapsed, send the
+            // renter back through the proximity check rather than mounting a
+            // camera the server would refuse to accept evidence from — and
+            // never a gallery.
+            if (sessionLive) { setNeedsRecheck(false); setCameraRoom(room); }
+            else { setNeedsRecheck(true); }
+          }}
           title="Private spaces"
           rooms={priv}
           view={view}
@@ -266,6 +426,12 @@ function RoomSection({
   onClaim,
   onDone,
   onRelease,
+  aiVisible,
+  aiViews,
+  inspectionId,
+  onAiChanged,
+  aiStateLabel,
+  onCaptureMore,
 }: {
   title: string;
   rooms: InspectionView["rooms"];
@@ -278,6 +444,12 @@ function RoomSection({
   onClaim: (id: string) => void;
   onDone: (id: string) => void;
   onRelease: (id: string) => void;
+  aiVisible: boolean;
+  aiViews: Record<string, RoomAiView>;
+  inspectionId: string;
+  onAiChanged: () => void;
+  aiStateLabel: (inspectionRoomId: string) => string | null;
+  onCaptureMore: (room: InspectionView["rooms"][number]) => void;
 }) {
   return (
     <section className="insp__section" aria-label={title}>
@@ -315,6 +487,8 @@ function RoomSection({
                     ? " · Housemate's room"
                     : ""}
                   {heldByOther ? " · Someone's on it" : ""}
+                  {aiVisible && aiStateLabel(room.id)
+                    ? ` · ${aiStateLabel(room.id)}` : ""}
                 </p>
               </div>
 
@@ -353,6 +527,20 @@ function RoomSection({
                   </>
                 )}
               </div>
+
+              {/* Only for rooms this viewer may act on. A housemate's private
+                  room never renders a panel, and the server would refuse it
+                  anyway — getRoomAiView returns null for anyone else. */}
+              {aiVisible && canAct && aiViews[room.id] && (
+                <RoomAiPanel
+                  inspectionId={inspectionId}
+                  inspectionRoomId={room.id}
+                  roomName={room.displayName}
+                  initialView={aiViews[room.id]}
+                  onCaptureMore={() => onCaptureMore(room)}
+                  onChanged={onAiChanged}
+                />
+              )}
             </li>
           );
         })}
