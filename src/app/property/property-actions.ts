@@ -356,10 +356,30 @@ export async function createProperty(
 
 // ── Rooms ───────────────────────────────────────────────────────────────────
 
+/**
+ * Add rooms, and — for the setup flow — claim the PRIVATE ones for the caller.
+ *
+ * ── WHY THE ASSIGNMENT HAPPENS HERE ────────────────────────────────────────
+ * MEASURED, on the founder's own property: marking a room "just mine" created
+ * the room with scope PRIVATE and nothing else. `isYours` in `getInspectionView`
+ * resolves from a `room_occupancy_assignments` row overlapping the inspection
+ * window, and there was none — so the founder's own bathroom and bedroom
+ * rendered as "Housemate's room" and they could not work in either.
+ *
+ * Doing it in two client-driven calls is what produced that state: rooms
+ * created, assignments not, with no way for the UI to know. One server call
+ * either does both or reports which rooms it could not claim.
+ *
+ * `assignPrivateToSelf` is EXPLICIT rather than implied by scope. Adding a
+ * housemate's bedroom is the same insert with a different owner, and a default
+ * that silently claimed every private room for whoever typed it is exactly the
+ * kind of privacy guess this codebase refuses everywhere else.
+ */
 export async function addPropertyRooms(
   propertyId: string,
   drafts: RoomDraft[],
-): Promise<ActionResult<{ created: number }>> {
+  options?: { assignPrivateToSelf?: boolean },
+): Promise<ActionResult<{ created: number; assigned: number }>> {
   const userId = await currentUserId();
   if (!userId) return fail("Please sign in first.");
   if (!(await betaCohortAllows(userId))) return fail(NOT_IN_BETA, "NOT_IN_BETA");
@@ -386,13 +406,54 @@ export async function addPropertyRooms(
   }
 
   const db = supabaseAdmin();
-  const { data, error } = await db.from("property_rooms").insert(rows).select("id");
+  const { data, error } = await db
+    .from("property_rooms").insert(rows).select("id, scope");
   if (error) {
     console.error("[property] room insert failed:", error.message);
     return fail("We couldn't add those rooms. Please try again.");
   }
 
-  return { ok: true, data: { created: data?.length ?? 0 } };
+  const created = data ?? [];
+  let assigned = 0;
+
+  if (options?.assignPrivateToSelf) {
+    // The caller's own ACTIVE occupancy — resolved server-side from the
+    // session, never accepted as a parameter. A browser that could name the
+    // occupancy could assign somebody else's bedroom to itself.
+    const { data: occupancy } = await db
+      .from("property_occupancies")
+      .select("id, starts_on")
+      .eq("property_id", propertyId)
+      .eq("user_id", userId)
+      .eq("status", "ACTIVE")
+      .order("starts_on", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (occupancy) {
+      const privateRooms = created.filter((r) => r.scope === "PRIVATE");
+      if (privateRooms.length > 0) {
+        const { data: links, error: assignError } = await db
+          .from("room_occupancy_assignments")
+          .insert(privateRooms.map((r) => ({
+            property_id: propertyId,
+            room_id: r.id,
+            property_occupancy_id: occupancy.id,
+            starts_on: occupancy.starts_on,
+          })))
+          .select("id");
+        if (assignError) {
+          // Non-fatal: the rooms exist and the record is usable. Reporting a
+          // total failure here would strand rooms that were created fine — but
+          // `assigned` tells the caller the truth rather than implying success.
+          console.error("[property] private room assignment failed:", assignError.message);
+        }
+        assigned = links?.length ?? 0;
+      }
+    }
+  }
+
+  return { ok: true, data: { created: created.length, assigned } };
 }
 
 /**
