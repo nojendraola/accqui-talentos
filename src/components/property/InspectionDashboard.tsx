@@ -26,6 +26,7 @@ import {
   claimInspectionRoom,
   releaseInspectionRoom,
   setInspectionRoomStatus,
+  beginInspectionWork,
   type InspectionView,
 } from "@/app/property/inspection-actions";
 import type { CaptureSessionView } from "@/app/property/capture-actions";
@@ -73,6 +74,8 @@ export function InspectionDashboard({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [beginning, setBeginning] = useState(false);
+  const [beginError, setBeginError] = useState<string | null>(null);
   const [busyRoomId, setBusyRoomId] = useState<string | null>(null);
   const [session, setSession] = useState<CaptureSessionView | null>(initialSession);
   const [cameraRoom, setCameraRoom] = useState<InspectionView["rooms"][number] | null>(null);
@@ -279,6 +282,37 @@ export function InspectionDashboard({
           ))}
         </ul>
       </section>
+
+      {/* A record that has not been opened for work yet.
+          Every capture control is gated on IN_PROGRESS, and nothing used to
+          move a new Move-In off DRAFT — so it listed its rooms and offered
+          nothing, with no explanation, because the capture-off notice below is
+          gated on the same flag. This is the way out, and it is also the way
+          back in for anyone whose record was created before that was fixed. */}
+      {!isLive && view.status !== "COMPLETED" && view.status !== "CANCELLED"
+        && view.viewerCanManage && (
+        <section className="insp__section" aria-label="Start documenting">
+          <p className="insp__gate-note">
+            This record isn&apos;t open for work yet. Starting it lets you and
+            your housemates document rooms — nothing is recorded until you take
+            a photo.
+          </p>
+          <PlayButton
+            onClick={async () => {
+              setBeginning(true);
+              try {
+                const res = await beginInspectionWork(view.id);
+                if (!res.ok) setBeginError(res.message);
+                else router.refresh();
+              } finally { setBeginning(false); }
+            }}
+            disabled={beginning}
+          >
+            {beginning ? "Opening\u2026" : "Start documenting"}
+          </PlayButton>
+          {beginError && <p role="alert" className="insp__gate-note">{beginError}</p>}
+        </section>
+      )}
 
       {/* Capture is a GLOBAL flag and the record is reachable before it is on.
           Say so plainly rather than rendering nothing: an empty space where the
