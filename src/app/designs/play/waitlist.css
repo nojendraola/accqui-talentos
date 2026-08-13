@@ -18,7 +18,20 @@
 
 .wl {
   --navy: #0b1226; /* dark concert/accent backdrop */
-  --gold: #f5a623; /* star fill */
+  --gold: #f5a623; /* star fill — a GRAPHIC, never text on a light surface */
+  /* Gold that is legible as TEXT. #f5a623 reads 2.02:1 on --card and fails
+     WCAG AA at any size; this is the same hue carried down to 5.2:1. Two
+     tokens rather than one darker --gold, because darkening the star fill
+     and the progress bar would be a redesign, not an accessibility fix. */
+  --gold-ink: #8a5a00;
+  /* --muted-2 is Play's "very-quiet meta" grey (#918c82). On this landing it
+     lands on --paper (#f6f6f8) and --card (#fff) at 3.09:1 and 3.34:1 — both
+     below AA. axe flagged .hero-note and the footer line; the same token also
+     carries the flow's step labels, hints and captions, so the fix belongs on
+     the token. Overridden HERE, inside .wl, so /home keeps Play's original
+     scale untouched. #726e66 clears AA on both surfaces (4.79:1 / 5.17:1)
+     while staying lighter than --muted, which is what the hierarchy needs. */
+  --muted-2: #726e66;
   font-size: 16px;
   line-height: 1.6;
 }
@@ -615,7 +628,8 @@
 /* ── gamified additions: ticket, reactions, flags, suggestions,
       lightning round, optional photos, wrapped ─────────────── */
 .wl .flow-step.ticket {
-  color: var(--gold);
+  /* Text on --card, so the legible gold — not the star fill. */
+  color: var(--gold-ink);
   font-weight: 700;
 }
 .wl .flow-prog i {

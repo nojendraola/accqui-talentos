@@ -1,0 +1,189 @@
+# CI stabilisation — 2026-08-13
+
+Branch `property-ai-move-in` (PR #1). Goal: make the existing test suite
+accurately reflect the shipped product. No AI work, no homepage redesign, no new
+features.
+
+---
+
+## The fact that decided almost every classification
+
+`src/app/page.tsx` renders `<WaitlistLanding />`. Its own comment says it:
+
+> The site root is the renting-reviews waitlist landing. The full editorial
+> marketing homepage moved to `/home`.
+
+`src/app/home/page.tsx` renders `DesignPlay`. Every selector the failing tests
+were reaching for — `header.play-hero`, `.play-skip`, `#hero-content`,
+`.play-nav`, `.cm-footer`, "Sign in to your portal" — exists there and only
+there. So those tests were describing the marketing homepage while pointing at
+a route that no longer hosts it: **stale tests, not application defects.**
+
+Per requirement 3, they were retargeted at `/home`. No removed UI was put back.
+
+Nine of the eleven failures were of this kind, and they were failing on `main`
+before this branch existed — the last three CI runs on `main` (`4b342c1`,
+`c56e639`, `682887b`) all failed.
+
+---
+
+## Baseline: 11 failing Playwright tests
+
+Measured locally after installing the Chromium binaries (the earlier run in this
+session produced `browserType.launch: Executable doesn't exist` for every test,
+so it was not usable evidence).
+
+| # | Test | Diagnosis |
+|---|---|---|
+| 1 | `accessibility.spec.ts:106` homepage axe | **Application defect** (contrast) |
+| 2 | `auth-flow.spec.ts:13` homepage loads | Stale test |
+| 3 | `auth-flow.spec.ts:20` Sign-in link in nav | Stale test (×2 reasons) |
+| 4 | `auth-flow.spec.ts:32` clicking Sign in | Stale test (×2 reasons) |
+| 5 | `auth-flow.spec.ts:79` skip-link → `#hero-content` | Stale test |
+| 6 | `brand-consistency.spec.ts:169` `.cm-footer__copy` | Stale test |
+| 7 | `navigation-and-footer.spec.ts:17` brand link | Stale test |
+| 8 | `navigation-and-footer.spec.ts:26` "Help build Accqui" | Stale test (UI removed) |
+| 9 | `navigation-and-footer.spec.ts:36` hash anchors | Stale test (anchor removed) |
+| 10 | `navigation-and-footer.spec.ts:49` footer Contact | Stale test |
+| 11 | `navigation-and-footer.spec.ts:102` `/beta` sign-in href | Stale test |
+
+---
+
+## 1. Application defect fixed — `src/app/designs/play/waitlist.css`
+
+axe reported three `color-contrast` nodes at `serious`, all on the waitlist
+landing. All three are genuine: the text is below WCAG AA in the settled,
+reduced-motion state, which is what a user actually sees.
+
+| Element | Before | After |
+|---|---|---|
+| `.hero-note` ("Anonymous · 2 minutes") | `#918c82` on `#f6f6f8` — **3.09:1** | `#726e66` — **4.79:1** |
+| footer `© 2026 Accqui · Listening first.` | `#918c82` on `#f6f6f8` — **3.09:1** | `#726e66` — **4.79:1** |
+| `.flow-step.ticket` ("🎫 8% to your entry") | `#f5a623` on `#ffffff` — **2.02:1** | `#8a5a00` — **5.93:1** |
+
+Two changes, both scoped inside `.wl`:
+
+- **`--muted-2` overridden to `#726e66` within `.wl`.** The two grey findings
+  share one token, and so do seven more captions and hints on the flow's later
+  screens that axe never reached. Fixing the token fixes the cause; patching two
+  rules would have left the same defect waiting downstream. Scoping it to `.wl`
+  means `/home` keeps Play's original scale — a global token edit would have
+  been a homepage redesign, which was out of bounds.
+- **New `--gold-ink: #8a5a00`, applied only to `.flow-step.ticket`.** `--gold`
+  stays `#f5a623` because it is also the star fill and the progress-bar
+  gradient; those are graphics, not text, and darkening them would be a
+  redesign rather than an accessibility fix.
+
+No axe rule was disabled, no severity threshold was lowered, and no node was
+excluded. The audit is unchanged; the page is.
+
+`/home` was deliberately **not** added to the axe route list. It is a real
+coverage gap now that the marketing homepage lives at its own URL, but the
+editorial hero shares the design language that produced these findings, so
+auditing it would almost certainly mean changing marketing-homepage colours.
+That is the redesign this milestone was told not to do. Flagged, not silently
+decided.
+
+## 2. Stale tests updated
+
+### `tests/e2e/auth-flow.spec.ts`
+
+| Test | Change | Why |
+|---|---|---|
+| "marketing homepage loads" | `/` → `/home` | `header.play-hero` belongs to `DesignPlay`, which is at `/home`. |
+| `"Sign in" link exists in the marketing homepage nav` | `/` → `/home`; expected href `/auth/signin` → `/join#signin` | Two independent drifts. The link is on `/home`; and `NAV.signIn.href` became `/join#signin` in commit `6b54182` ("Turn /join into a Careers hub") — the hub is the site's front door now. The test's original point, that this is not the legacy bare `/portal` bounce, still holds. |
+| "a returning applicant can reach /auth/signin from the marketing homepage" (was "clicking the homepage Sign in goes to /auth/signin") | `/` → `/home`; now walks two hops | The shipped journey is `/home` → `/join#signin` → "Sign in to check your application" → `/auth/signin`. Asserting a direct jump would assert a product that no longer exists; asserting only the first hop would stop short of proving the sign-in form is reachable. |
+| "marketing homepage skip-link targets the hero" | `/` → `/home` | `DesignPlay` owns the `.play-skip` element and the `#hero-content` target. |
+
+The two `/auth/signin` tests in this file (`aria-invalid` on invalid email, and
+`noValidate` on the form) were untouched — they never referenced the homepage
+and they passed throughout.
+
+### `tests/e2e/navigation-and-footer.spec.ts`
+
+| Test | Change | Why |
+|---|---|---|
+| "brand link reads as Accqui and returns to the site root" | `/` → `/home` | The `aria-label="Accqui home"` brand lives in `HeroPlay`'s sticky nav. `href="/"` is unchanged and still asserted. |
+| `primary nav CTA "Open roles" links to /join` (was `"Help build Accqui"`) | `/` → `/home`; label `Help build Accqui` → `Open roles`; scoped to `.play-nav` | **Referenced UI that no longer exists.** `BUILD` in `landingContent.ts` — the section that carried "Help build Accqui" — is exported but never rendered: `ClosingMovement` composes Manifesto, Owe, Founder and Footer only. Rather than reintroduce the section to satisfy the test, the assertion now pins what ships: `NAV.cta` = "Open roles" → `/join`, the same contributor destination. The dead `BUILD` export is flagged separately as a content decision. |
+| "hash anchors target existing DOM ids" | `/` → `/home`; ids `philosophy, product, how, join` → `why, product, how` | `#join` does not exist anywhere in `src/` — the contributor door is the `/join` **route** now, not an on-page section. The anchors `NAV.links` and the footer Explore column actually ship are `#why`, `#product`, `#how`; `philosophy` still exists as an id but nothing links to it, so asserting it proved nothing. |
+| "Company column Contact = mailto:hello@accqui.com" | `/` → `/home` | The `FOOTER.columns` footer is `ClosingMovement`'s. |
+| "Company column Privacy → /privacy" | `/` → `/home` | Was **passing by accident** against the waitlist landing's own small footer, which happens to have a Privacy link. Moved with its describe block so the coverage is honest about which footer it checks. |
+| "Privacy link actually lands on /privacy" | `/` → `/home` | Same as above. |
+| `/beta` signed-out PublicNav sign-in href | expected `/auth/signin` → `/join#signin` | `PublicNav`'s `signInHref` default changed in commit `6b54182`, and `landingContent.ts` agrees. The contract this test exists to hold — a signed-out visitor is offered **Sign in**, not **Portal** — is unchanged and still asserted. |
+
+### `tests/e2e/brand-consistency.spec.ts`
+
+| Test | Change | Why |
+|---|---|---|
+| `.cm-footer__copy` uses `rgba(247, 246, 243, 0.55)` | `/` → `/home` | `.cm-footer` is rendered by `ClosingMovement`. On `/` the selector matched nothing, so `getComputedStyle` returned `null`. |
+
+**No application code was changed to satisfy any of these.** The only source
+change in this milestone is the contrast fix above.
+
+Also carried in from earlier in this milestone: commit `b7f0284` fixed a
+**critical** axe violation on the waitlist chips — `aria-checked` on plain
+`<button>` elements is invalid ARIA. Both chip groups now use
+`role="radio"` inside `role="radiogroup"`, matching the star-rating pattern
+already in that file. That was an application defect, and the fix is in the
+application.
+
+---
+
+## 3. Local pipeline results
+
+| Step | Command | Result |
+|---|---|---|
+| ESLint | `npm run lint` | **PASS** — 0 errors, 175 pre-existing warnings |
+| Banned lexicon | `bash scripts/banned-lexicon.sh` | **PASS** (exit 0, verified) |
+| Typecheck (app) | `npx tsc --noEmit` | **PASS** |
+| Typecheck (e2e) | `npx tsc --noEmit -p tests/e2e/tsconfig.json` | **PASS** |
+| Build | `npm run build` | **PASS** |
+| Unit | `npm run test:unit` | **PASS** — 634 passed, 23 files, 0 skipped |
+| Playwright + axe | `npx playwright test` | **PASS** — 104 passed, 2 skipped, 0 failed |
+| Integration | `npx vitest run --config vitest.integration.config.ts` | **PARTIAL** — 99 passed, 17 failed, 9 skipped (see below) |
+
+CI (`.github/workflows/playwright.yml`) gates on the first seven of these. It
+does **not** run vitest at all — neither unit nor integration.
+
+### Skipped tests, and the documented reason for each
+
+| Test | Reason (all pre-existing, all documented in-code) |
+|---|---|
+| `community-signin.spec.ts:25` `/community/[postId]` `?next=` | Needs a seeded community post fixture or a test-mode preview route. The static-route sibling test covers the `?next=` contract. |
+| `wizard-resilience.spec.ts:57` SingleSelectField chip click | The field first appears at wizard Step 4; reaching it needs Steps 1–3 filled with valid data. The CSS-rule test above it is a tighter regression for the actual bug (a missing selector, not an ARIA fault). |
+| `gemini-provider.test.ts` (9 tests) | `describe.skipIf(!RUN)` — live Vertex calls that cost real money. Opt-in by design. |
+
+### The 17 integration failures — environment, not code
+
+All 17 are in `tests/integration/media-processing-callback.test.ts` and all
+cascade from one root cause:
+
+```
+Command failed: gcloud auth print-identity-token
+  --impersonate-service-account=accqui-media-dispatcher@theta-ember-502723-q0.iam.gserviceaccount.com
+ERROR: Reauthentication failed. cannot prompt during non-interactive execution.
+```
+
+That file dispatches through the **real** private Cloud Run media worker using a
+developer's own gcloud identity token (the 0033 dev-dispatch path). The local
+gcloud session needs interactive reauthentication, which cannot happen in a
+non-interactive run. With no worker call, no derivatives are uploaded, so
+`posterFacts` is `undefined` and every downstream assertion in the file fails.
+
+- It is a **credential prerequisite**, not a defect: `gcloud auth login`, then
+  re-run, and the file exercises the live worker as designed.
+- It is **unrelated to this branch**: the only source change here is
+  `waitlist.css`. Media processing (0033) is untouched.
+- It is **not a merge gate**: CI does not run integration tests.
+
+The other five integration files pass in full against live Supabase and Storage:
+`property-ai` (29), `video-storage` (30), `findings`, `ai-remote-execution`,
+`derivative-access`. These create real database rows and real Storage objects
+and clean up in `finally` — a `[cleanup]` line at the end of each file confirms
+zero rows and zero objects remaining.
+
+---
+
+## 4. Merge and production verification
+
+See the sections appended below once CI and the Netlify preview have reported.
