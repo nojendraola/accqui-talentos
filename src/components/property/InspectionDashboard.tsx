@@ -300,10 +300,27 @@ export function InspectionDashboard({
           <PlayButton
             onClick={async () => {
               setBeginning(true);
+              setBeginError(null);
               try {
                 const res = await beginInspectionWork(view.id);
                 if (!res.ok) setBeginError(res.message);
                 else router.refresh();
+              } catch (err) {
+                // THE CATCH THIS WAS MISSING. A server action that REJECTS —
+                // a module that fails to load, a stale action id after a
+                // deploy, a network drop — never reaches the `!res.ok` branch,
+                // so `try/finally` alone showed the spinner, cleared it, and
+                // said nothing. That silence cost a live diagnosis: the real
+                // fault was sharp failing to load, and the screen reported it
+                // as nothing at all.
+                //
+                // The message is deliberately not the raw error: a renter
+                // cannot act on a module name, and it may carry internals.
+                // It goes to the console for whoever is looking.
+                console.error("[move-in] begin failed:", err);
+                setBeginError(
+                  "Something went wrong opening this record. It's not something you did — please try again, and tell us if it keeps happening.",
+                );
               } finally { setBeginning(false); }
             }}
             disabled={beginning}
