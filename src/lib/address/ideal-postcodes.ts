@@ -194,7 +194,16 @@ export const idealPostcodesProvider: AddressProvider = {
     if (data?.code === 4040) return { kind: "not_found" };
 
     if (data?.code !== 2000 || !Array.isArray(data.result)) {
-      return { kind: "provider_error", reason: "unexpected_response" };
+      // Carry the provider's own code into the reason. "unexpected_response"
+      // was true but useless: a depleted key (4020), a disabled key (4021) and
+      // a genuinely malformed body all looked identical in the logs, so the one
+      // failure an operator can actually FIX was indistinguishable from the
+      // ones they cannot. The code is a status, not a secret — the key never
+      // appears here or anywhere else.
+      return {
+        kind: "provider_error",
+        reason: `unexpected_response:${data?.code ?? "no_code"}`,
+      };
     }
 
     const addresses = data.result

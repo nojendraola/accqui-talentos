@@ -35,7 +35,10 @@ export default async function NewPropertyPage() {
 
   return (
     <PlayShell>
-      <PublicNav />
+      {/* Auth-aware, like /beta and /community. These routes redirect a
+          signed-out visitor to sign-in, so the ONLY person who ever sees this
+          nav is signed in — a "Sign in" link here is always wrong. */}
+      <PublicNav signInLabel="Portal" signInHref="/portal" />
       <PropertySetupFlow
         existingPropertyId={state.kind === "NO_INSPECTION" ? state.propertyId : null}
         existingPropertyLabel={state.kind === "NO_INSPECTION" ? state.propertyLabel : null}
