@@ -51,11 +51,25 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** How far ahead a self-declared move-in date may sit. Typo guard. */
 const SELF_START_FUTURE_MAX_DAYS = 365;
 /**
- * How far back a creator may date their OWN occupancy. Wider than the 30-day
- * invite bound because recording a move-in you did some months ago is a normal
- * first use; the database backstop in 0027 caps it at 180 days regardless.
+ * How far back a creator may date their OWN occupancy.
+ *
+ * ── CORRECTED: THERE IS NO DATABASE BACKSTOP ───────────────────────────────
+ * This used to say 0027 capped it at 180 days regardless. It does not. The
+ * `current_date - v_backdate_max_days` trigger guards
+ * `property_invitations.proposed_starts_on` — the INVITE path, where one person
+ * proposes a date for another. `property_occupancies.starts_on` has no such
+ * check for a self-created occupancy, so this constant was the only bound, and
+ * it was refusing something ordinary: "I moved in last September" is ten months
+ * ago and was rejected as invalid.
+ *
+ * A year covers the overwhelming majority of "document the place I currently
+ * live in" cases. It stays a bound rather than becoming unlimited because this
+ * is a self-declared date with nothing checking it, and a move-in record dated
+ * years back is making a claim about a condition nobody can still evidence.
+ * It is a plausibility guard, not a security boundary — the invite bound, which
+ * IS one, is untouched.
  */
-const SELF_START_BACKDATE_MAX_DAYS = 180;
+const SELF_START_BACKDATE_MAX_DAYS = 365;
 
 /**
  * Validate a client-supplied calendar date for the caller's OWN occupancy.

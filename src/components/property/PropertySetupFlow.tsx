@@ -62,6 +62,17 @@ interface Props {
 let rowSeq = 0;
 const nextKey = () => `r${(rowSeq += 1)}`;
 
+/**
+ * The window the server will accept for a self-declared move-in, mirrored here
+ * so the picker enforces it instead of the renter discovering it by refusal.
+ * Kept in step with SELF_START_BACKDATE_MAX_DAYS in property-actions.ts — the
+ * server is still the authority; this only stops the trap.
+ */
+const BACKDATE_MAX_DAYS = 365;
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const TODAY = iso(new Date());
+const EARLIEST_MOVE_IN = iso(new Date(Date.now() - BACKDATE_MAX_DAYS * 864e5));
+
 export function PropertySetupFlow({
   existingPropertyId,
   existingPropertyLabel,
@@ -262,18 +273,36 @@ export function PropertySetupFlow({
           <p className="mi-setup__hint">
             Roughly is fine. It sets the period this record covers.
           </p>
-          <label className="mi-field">
-            <span className="mi-field__label">Move-in date</span>
+          {/* NOT wrapped in a <label>. On iOS Safari a label that WRAPS a date
+              input forwards its own tap to the input, which re-triggers the
+              native picker and dismisses it — the field reads as refusing every
+              date you choose. `htmlFor` avoids that, and is better practice
+              anyway. The postcode field can stay wrapped: a text input has no
+              picker to dismiss. */}
+          <div className="mi-field">
+            <label className="mi-field__label" htmlFor={`${uid}-date-input`}>
+              Move-in date
+            </label>
             <input
+              id={`${uid}-date-input`}
               type="date"
               className="mi-field__input"
               value={startsOn}
               onChange={(e) => setStartsOn(e.target.value)}
+              // The picker cannot offer a date the server would refuse. A bound
+              // you can only discover by being rejected is not a bound, it is a
+              // trap — and this one refused "I moved in last September".
+              min={EARLIEST_MOVE_IN}
+              max={TODAY}
               aria-describedby={`${uid}-date-hint`}
             />
-          </label>
+          </div>
           <p id={`${uid}-date-hint`} className="mi-field__hint">
-            Leave it blank if that&apos;s today.
+            Leave it blank if that&apos;s today. We can go back as far as{" "}
+            {new Date(EARLIEST_MOVE_IN).toLocaleDateString("en-GB", {
+              day: "numeric", month: "long", year: "numeric",
+            })}
+            .
           </p>
           <div className="mi-setup__actions">
             <PlayButton variant="ghost" onClick={() => setStep("address")}>Back</PlayButton>
