@@ -33,6 +33,12 @@ const env = Object.fromEntries(
 process.env.NEXT_PUBLIC_SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL;
 process.env.SUPABASE_SERVICE_ROLE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
 process.env.PROPERTY_AI_CALLBACK_URL = "https://accqui.com/api/internal/property-ai-callback";
+// `claimAiRunForDispatch` now refuses while the feature is switched off — the
+// kill switch used to stop new REQUESTS while already-QUEUED runs kept being
+// claimed, dispatched and billed. This suite exercises the dispatch path, so it
+// must turn the feature on explicitly. If this line is ever deleted, every
+// claim below returns PROVIDER_UNAVAILABLE, which is the switch working.
+process.env.PROPERTY_AI_ENABLED = "true";
 
 const MARKER = "REMOTE-AI-INT";
 const FIXTURES = join(process.cwd(), "tests/fixtures/ai-spike");
@@ -137,7 +143,7 @@ beforeAll(async () => {
   occB = await ins("property_occupancies", { property_id: propertyId, user_id: ub, tenancy_id: t2,
     status: "ACTIVE", can_manage: false, starts_on: day(30), occupancy_source: "INVITATION" });
 
-  const keys = ["freeze", "replay", "conflict", "token", "reaper", "shared"];
+  const keys = ["freeze", "replay", "conflict", "token", "reaper", "shared", "killswitch", "replaycount"];
   const propRooms: Record<string, string> = {};
   for (const k of keys) {
     propRooms[k] = await ins("property_rooms", {
@@ -244,6 +250,47 @@ describe("remote AI execution", () => {
     expect(mine[0].media_id).toBe(original);
   }, 300_000);
 
+  it("the kill switch stops an ALREADY-QUEUED run, and stops it harmlessly", async () => {
+    // The gap this pins: `isPropertyAiEnabled()` was read at run CREATION, at
+    // beta visibility and on the room read — never on the dispatch path. So
+    // turning the feature off stopped the door and not the conveyor: runs
+    // already QUEUED were still claimed, still sent to Gemini, still billed,
+    // and their callbacks still committed observations, with the feature
+    // nominally off. "Kill switch" has to mean the spend stops.
+    await photo("killswitch", "f04-water-stain-like.jpg", "killswitch-1");
+    const runId = await newRun("killswitch");
+
+    process.env.PROPERTY_AI_ENABLED = "false";
+    try {
+      const refused = await claimAiRunForDispatch(runId);
+      expect(refused.ok).toBe(false);
+      if (!refused.ok) expect(refused.code).toBe("PROVIDER_UNAVAILABLE");
+
+      // HARMLESSLY is the other half. A refusal that burned an attempt or set
+      // `dispatched_at` would leave the run for the reaper to fail as UNKNOWN —
+      // turning a deliberate pause into a lost run.
+      const { data: run } = await db.from("property_ai_runs")
+        .select("status, attempt_count, dispatched_at, callback_token_hash, started_at")
+        .eq("id", runId).single();
+      expect(run.status).toBe("QUEUED");
+      expect(run.dispatched_at).toBeNull();
+      expect(run.callback_token_hash).toBeNull();
+      expect(run.attempt_count).toBe(0);
+
+      // Nothing was frozen either — the freeze belongs to the winner of a claim.
+      const { count } = await db.from("property_ai_run_media")
+        .select("media_id", { count: "exact", head: true }).eq("ai_run_id", runId);
+      expect(count ?? 0).toBe(0);
+    } finally {
+      process.env.PROPERTY_AI_ENABLED = "true";
+    }
+
+    // And switching back on resumes the SAME run rather than resurrecting a
+    // half-dead one — which is the whole reason to refuse before the claim.
+    const resumed = await claimAiRunForDispatch(runId);
+    expect(resumed.ok, resumed.ok ? "" : resumed.code).toBe(true);
+  }, 300_000);
+
   it("§9 claim is atomic — a second dispatcher loses cleanly", async () => {
     await photo("token", "f04-water-stain-like.jpg", "token-1");
     const runId = await newRun("token");
@@ -315,6 +362,71 @@ describe("remote AI execution", () => {
     const { data: after } = await db.from("property_ai_observations")
       .select("description_ai").eq("ai_run_id", runId);
     expect(after).toEqual(before);
+  }, 300_000);
+
+  it("a SAME-COUNT replay carrying a different result is a conflict, not a no-op", async () => {
+    // THE BUG THIS PINS: replay detection compared observation COUNT. One
+    // observation in, one observation back, therefore "identical" — so a
+    // completely different claim about somebody's home returned 200
+    // `replayed: true` and committed truth was reported as agreeing with it.
+    await photo("replaycount", "f04-water-stain-like.jpg", "replaycount-1");
+    const runId = await newRun("replaycount");
+    const claim = await claimAiRunForDispatch(runId);
+    expect(claim.ok).toBe(true);
+    if (!claim.ok) return;
+
+    const first = await completeAiRunFromCallback(claim.request.callbackToken, callbackBody(runId));
+    expect(first.ok).toBe(true);
+
+    // 1. The genuine delivery retry — byte-identical. Must stay harmless.
+    const identical = await completeAiRunFromCallback(claim.request.callbackToken, callbackBody(runId));
+    expect(identical.ok, identical.ok ? "" : identical.reason).toBe(true);
+    if (identical.ok) expect(identical.replayed).toBe(true);
+
+    // 2..5. One observation each time — the same count as what is committed —
+    // differing in exactly one field that a renter would recognise as the
+    // answer. Every one of these passed the old check.
+    const variants: Array<[string, Record<string, unknown>]> = [
+      ["changed description", { description: "A completely different mark, in a different place" }],
+      ["changed category", { category: "MOULD_LIKE_MARKING" }],
+      ["changed location", { location_description: "Lower right" }],
+      ["changed evidence quality", { evidence_quality: "LIMITED" }],
+    ];
+    for (const [label, over] of variants) {
+      const body = callbackBody(runId, {
+        response: {
+          observations: [{
+            candidate_ref: "c1", source_media_refs: ["m1"],
+            category: "WATER_STAIN_LIKE",
+            description: "A brown mark on the ceiling near the corner",
+            location_description: "Upper left", confidence_band: "MEDIUM", evidence_quality: "USABLE",
+            ...over,
+          }],
+        },
+      });
+      const res = await completeAiRunFromCallback(claim.request.callbackToken, body);
+      expect(res.ok, `${label} should conflict`).toBe(false);
+      if (!res.ok) expect(res.status, label).toBe(409);
+    }
+
+    // 6. A FAILURE report against a committed success is also a conflict.
+    const failed = await completeAiRunFromCallback(
+      claim.request.callbackToken,
+      callbackBody(runId, { outcome: "FAILED", errorCode: "UNKNOWN", response: undefined }),
+    );
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) expect(failed.status).toBe(409);
+
+    // Nothing above changed what was committed.
+    const { data: committed } = await db.from("property_ai_observations")
+      .select("description_ai, category, location_description, evidence_quality")
+      .eq("ai_run_id", runId);
+    expect(committed).toHaveLength(1);
+    expect(committed[0].description_ai).toBe("A brown mark on the ceiling near the corner");
+    expect(committed[0].category).toBe("WATER_STAIN_LIKE");
+    const { data: stillSucceeded } = await db.from("property_ai_runs")
+      .select("status").eq("id", runId).single();
+    expect(stillSucceeded.status).toBe("SUCCEEDED");
   }, 300_000);
 
   it("§27 §28 §29 §30 rejects wrong, expired, cross-run and unknown-run tokens", async () => {

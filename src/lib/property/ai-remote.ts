@@ -25,6 +25,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { logAudit } from "@/lib/audit";
 import { buildRoomAnalysisContext } from "@/lib/property/ai/context";
 import { validateProviderOutput } from "@/lib/property/ai/safety";
+import { computeResultFingerprint } from "@/lib/property/ai/fingerprint";
 import { evidenceStorage } from "@/lib/property/evidence-storage";
 import { classifyAiError, type AiErrorCode } from "@/lib/property/ai/types";
 import {
@@ -38,6 +39,7 @@ import {
   GEMINI_MODEL_VERSION,
 } from "@/lib/property/ai/providers/gemini-contract";
 import { PROPERTY_AI_ANALYSIS_CONTRACT_VERSION } from "@/lib/property/ai/contracts";
+import { isPropertyAiEnabled } from "@/lib/property/ai";
 
 /**
  * Callback token lifetime. DERIVED, not picked.
@@ -78,6 +80,26 @@ export async function claimAiRunForDispatch(
   | { ok: false; code: AiErrorCode }
 > {
   const db = supabaseAdmin();
+
+  // ── THE KILL SWITCH HAS TO BITE HERE, NOT ONLY AT REQUEST TIME ────────────
+  // MEASURED GAP: `isPropertyAiEnabled()` was consulted in exactly three places
+  // — the beta visibility check, run CREATION, and the room read — none of them
+  // on this path. So flipping the flag off stopped new runs being requested but
+  // did nothing about runs already QUEUED: the pull selected them, this claim
+  // dispatched them, Gemini was called and billed, and the callback committed
+  // observations, all with the feature nominally off. A switch that only stops
+  // the door and not the conveyor is not a switch.
+  //
+  // Refusing at the CLAIM leaves the run QUEUED and untouched — no attempt
+  // burned, no `dispatched_at`, nothing to reap — so turning the flag back on
+  // resumes the queue rather than resurrecting a half-dead run.
+  //
+  // `PROVIDER_UNAVAILABLE` rather than a new code: 0036 constrains
+  // `property_ai_runs.error_code` to a fixed CHECK list, and inventing
+  // AI_DISABLED would force a migration for a value this path never persists —
+  // `pullDispatchableRuns` skips a lost claim quietly. It also classifies as
+  // TRANSIENT, which is the truth: the switch is off, not the run broken.
+  if (!isPropertyAiEnabled()) return { ok: false, code: "PROVIDER_UNAVAILABLE" };
 
   const { data: run } = await db
     .from("property_ai_runs").select("*").eq("id", runId).maybeSingle();
@@ -263,16 +285,46 @@ export async function completeAiRunFromCallback(
 
   // ── §17 replay ──
   if (run.status === "SUCCEEDED") {
-    const { data: existing } = await db
-      .from("property_ai_observations").select("id, category, description_ai")
-      .eq("ai_run_id", run.id).order("id");
-    const same =
-      payload.outcome === "SUCCEEDED" &&
-      (payload.response?.observations.length ?? -1) === (existing?.length ?? 0);
+    // MEASURED GAP: this compared observation COUNT. A delivery retry and a
+    // completely different five-observation result were therefore
+    // indistinguishable — the second returned 200 `replayed: true`, and a
+    // conflicting answer was reported as agreeing with committed truth. Count
+    // is not identity, so both sides are now reduced to a RESULT fingerprint.
+    if (payload.outcome !== "SUCCEEDED") {
+      // A failure report against a committed success is a conflict, not a
+      // no-op. Committed truth wins.
+      return { ok: false, status: 409, reason: "conflicts with committed result" };
+    }
+
+    const committed = await loadCommittedResult(db, run.id);
+
+    // The incoming payload has to survive the SAME validation the committed one
+    // did before it can be compared — an invalid replay is not "the same
+    // result", it is a bad request. Refs resolve only through the frozen map,
+    // exactly as on the first delivery.
+    const { data: frozenRows } = await db
+      .from("property_ai_run_media").select("media_ref, media_id").eq("ai_run_id", run.id);
+    const refMap = new Map((frozenRows ?? []).map((f) => [f.media_ref, f.media_id]));
+    const revalidated = validateProviderOutput(payload.response, [...refMap.keys()]);
+    if (!revalidated.ok) {
+      return { ok: false, status: 400, reason: revalidated.rejection.code };
+    }
+
+    const presentedFingerprint = computeResultFingerprint(
+      revalidated.observations.map((c) => ({
+        category: c.category,
+        description: c.description,
+        locationDescription: c.location_description,
+        confidenceBand: c.confidence_band,
+        evidenceQuality: c.evidence_quality,
+        sourceMediaIds: c.source_media_refs.map((ref) => refMap.get(ref) ?? ref),
+      })),
+    );
+
     // An identical replay is a delivery retry and must be harmless. A DIFFERENT
     // result for a committed run is a conflict, and committed truth wins.
-    return same
-      ? { ok: true, runId: run.id, observations: existing?.length ?? 0, replayed: true }
+    return presentedFingerprint === committed.fingerprint
+      ? { ok: true, runId: run.id, observations: committed.count, replayed: true }
       : { ok: false, status: 409, reason: "conflicts with committed result" };
   }
   if (run.status !== "RUNNING") {
@@ -393,15 +445,69 @@ export interface ReaperResult {
  *
  * SUCCEEDED and CANCELLED are never touched.
  */
+/**
+ * Reduce a COMMITTED result to its fingerprint, read back from the rows.
+ *
+ * Derived rather than persisted on purpose. A stored column would need a 0038
+ * migration AND an extension of `property_ai_run_guard()` — 0032 taught that a
+ * provenance column added without extending that explicit list stays mutable
+ * after the run is terminal, which is worse than no column. Reading the answer
+ * back costs two queries on a path that only executes for a replay.
+ */
+async function loadCommittedResult(
+  db: ReturnType<typeof supabaseAdmin>,
+  runId: string,
+): Promise<{ fingerprint: string; count: number }> {
+  const { data: rows } = await db
+    .from("property_ai_observations")
+    .select("id, category, description_ai, location_description, confidence_band, evidence_quality")
+    .eq("ai_run_id", runId);
+
+  const observations = rows ?? [];
+  const ids = observations.map((o) => o.id);
+  const { data: links } = ids.length
+    ? await db.from("property_ai_observation_media")
+        .select("observation_id, media_id").in("observation_id", ids)
+    : { data: [] as { observation_id: string; media_id: string }[] };
+
+  const byObservation = new Map<string, string[]>();
+  for (const l of links ?? []) {
+    byObservation.set(l.observation_id, [...(byObservation.get(l.observation_id) ?? []), l.media_id]);
+  }
+
+  return {
+    count: observations.length,
+    fingerprint: computeResultFingerprint(
+      observations.map((o) => ({
+        category: o.category,
+        description: o.description_ai,
+        locationDescription: o.location_description,
+        confidenceBand: o.confidence_band,
+        evidenceQuality: o.evidence_quality,
+        sourceMediaIds: byObservation.get(o.id) ?? [],
+      })),
+    ),
+  };
+}
+
+/** One scheduled invocation's ceiling. A backlog drains over several ticks. */
+export const REAPER_BATCH = 100;
+
 export async function reapStaleAiRuns(staleAfterSeconds = AI_CALLBACK_TTL_SECONDS): Promise<ReaperResult> {
   const db = supabaseAdmin();
   const cutoff = new Date(Date.now() - staleAfterSeconds * 1000).toISOString();
 
+  // BOUNDED. This became a scheduled route, and an unbounded reaper is a single
+  // request that can walk the whole table — the same shape of mistake the pull
+  // batch was. Oldest first, so a backlog drains in order rather than the
+  // newest stale run starving the oldest one forever.
   const { data: stale } = await db
     .from("property_ai_runs")
     .select("id, dispatched_at, attempt_count, max_attempts")
     .eq("status", "RUNNING")
-    .lt("started_at", cutoff);
+    .lt("started_at", cutoff)
+    .order("started_at", { ascending: true })
+    .limit(REAPER_BATCH);
 
   let requeued = 0;
   let failedUnknown = 0;

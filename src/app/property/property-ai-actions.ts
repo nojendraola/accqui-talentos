@@ -21,6 +21,7 @@ import { getRoomAiViewCore } from "@/lib/property/ai-room-view-service";
 import { isAiBetaVisible } from "@/lib/property/ai-beta";
 import type { RoomAiView } from "@/lib/property/ai-room-view";
 import {
+  aiDeny as deny,
   requestRoomAnalysisCore,
   listRoomAiObservationsCore,
   acceptAiObservationCore,
@@ -29,6 +30,7 @@ import {
   type AcceptResult,
   type AiObservationView,
   type AiRejection,
+  type AiSafeReason,
 } from "@/lib/property/ai-service";
 
 // NOTE: no `export type { … }` here. Everything exported from a "use server"
@@ -43,7 +45,12 @@ async function currentUserId(): Promise<string | null> {
   return data.user?.id ?? null;
 }
 
-const notSignedIn = { ok: false as const, code: "NOT_ELIGIBLE" as AiRejection, message: "Please sign in." };
+const notSignedIn = {
+  ok: false as const,
+  code: "NOT_ELIGIBLE" as AiRejection,
+  reason: "NONRETRYABLE_FAILURE" as AiSafeReason,
+  message: "Please sign in.",
+};
 
 /** Bucketed per user+inspection+room. Analysis is the only paid action here. */
 const ANALYSE_RATE_WINDOW_SECONDS = 60;
@@ -68,11 +75,13 @@ export async function requestRoomAnalysis(
     p_max: ANALYSE_RATE_MAX,
   });
   if (rlError || allowed === false) {
-    return {
-      ok: false,
-      code: "PROVIDER_UNAVAILABLE",
-      message: "That's a lot of reviews at once. Give it a moment and try again.",
-    };
+    // RATE_LIMITED, not PROVIDER_UNAVAILABLE. Throttling and a genuinely dead
+    // provider used to be the same answer, so a renter who tapped twice was
+    // told the feature was unavailable, and telemetry could not tell a busy
+    // minute from an outage. `rlError` folds in here too — a limiter that is
+    // failing outright is not a reason to let spend through.
+    if (rlError) console.error("[property-ai] rate_limit_hit failed:", rlError.message);
+    return deny("RATE_LIMITED");
   }
 
   return requestRoomAnalysisCore(userId, inspectionId, inspectionRoomId);

@@ -16,11 +16,18 @@ import {
   sourceLabel,
   superviseMoveIn,
   type RoomFacts,
+  AI_ELIGIBLE_ROOM_STATUSES,
+  isAiEligibleRoomStatus,
 } from "@/lib/property/move-in-supervisor";
 import { AI_CATEGORIES } from "@/lib/property/ai/taxonomy";
 
+// NEEDS_REVIEW, not IN_PROGRESS. The default used to be IN_PROGRESS, which is
+// how the divergence hid: these tests asserted the UI would offer "Analyse this
+// room" in a state the SERVER refuses with ROOM_NOT_READY. Both sides now ask
+// `isAiEligibleRoomStatus`, and the fixture describes a room where the answer
+// is actually yes.
 const room = (over: Partial<RoomFacts> = {}): RoomFacts => ({
-  inspectionRoomId: "r1", displayName: "Kitchen", scope: "SHARED", status: "IN_PROGRESS",
+  inspectionRoomId: "r1", displayName: "Kitchen", scope: "SHARED", status: "NEEDS_REVIEW",
   viewerMayAct: true, photoCount: 3, videoCount: 0,
   eligiblePhotoCount: 3, eligibleVideoCount: 0,
   run: null, pendingObservations: 0, limitedEvidenceObservations: 0, acceptedFindings: 0,
@@ -190,8 +197,13 @@ describe("next best action priority", () => {
   });
 
   it("falls through to documenting when AI is off", () => {
-    const a = supervise([room({ displayName: "Kitchen" })], false);
-    expect(a.type).toBe("CONTINUE_ROOM");
+    // An IN_PROGRESS room is stated explicitly now that the fixture default is
+    // NEEDS_REVIEW: "carry on capturing" is only the right next step while
+    // there is capturing left to do. With AI off, the point stands either way —
+    // it must never be ANALYSE_ROOM.
+    const inProgress = room({ displayName: "Kitchen", status: "IN_PROGRESS" });
+    expect(supervise([inProgress], false).type).toBe("CONTINUE_ROOM");
+    expect(supervise([room({ displayName: "Kitchen" })], false).type).not.toBe("ANALYSE_ROOM");
   });
 
   it("suggests starting a room when nothing else is pending", () => {
@@ -330,5 +342,48 @@ describe("renter-facing copy", () => {
     expect(copy).toContain("couldn't confirm");
     expect(copy).toContain("evidence is safe");
     expect(copy.toLowerCase()).not.toContain("try again");
+  });
+});
+
+// ── the UI must not offer what the server refuses ──────────────────────────
+
+describe("analysis eligibility is ONE rule, not two", () => {
+  // The defect: `shouldOfferAnalysis` allowed IN_PROGRESS or NEEDS_REVIEW while
+  // `requestRoomAnalysisCore` kept its own list of NEEDS_REVIEW only. A renter
+  // with an IN_PROGRESS room saw an enabled "Analyse this room" and got
+  // ROOM_NOT_READY on click — a dead control, which reads as a broken product
+  // rather than as a wrong moment.
+  //
+  // The server now imports `isAiEligibleRoomStatus` from this module, so the
+  // two cannot drift again. These tests pin the rule itself.
+
+  const ALL_ROOM_STATUSES = [
+    "NOT_STARTED", "IN_PROGRESS", "NEEDS_REVIEW", "COMPLETE", "SKIPPED",
+  ];
+
+  it("admits exactly the states the server accepts", () => {
+    expect([...AI_ELIGIBLE_ROOM_STATUSES]).toEqual(["NEEDS_REVIEW"]);
+  });
+
+  it("never offers analysis in a state outside that list", () => {
+    for (const status of ALL_ROOM_STATUSES) {
+      const offered = shouldOfferAnalysis(room({ status }), true);
+      // The implication that matters: offered => the server would accept it.
+      if (offered) expect(isAiEligibleRoomStatus(status), status).toBe(true);
+    }
+  });
+
+  it("does offer in NEEDS_REVIEW, so the rule is not vacuously satisfied", () => {
+    expect(shouldOfferAnalysis(room({ status: "NEEDS_REVIEW" }), true)).toBe(true);
+  });
+
+  it("refuses IN_PROGRESS specifically — the state that used to diverge", () => {
+    expect(isAiEligibleRoomStatus("IN_PROGRESS")).toBe(false);
+    expect(shouldOfferAnalysis(room({ status: "IN_PROGRESS" }), true)).toBe(false);
+  });
+
+  it("treats an unknown status as ineligible rather than as permission", () => {
+    expect(isAiEligibleRoomStatus("SOMETHING_NEW")).toBe(false);
+    expect(shouldOfferAnalysis(room({ status: "SOMETHING_NEW" }), true)).toBe(false);
   });
 });
