@@ -1,0 +1,74 @@
+[
+  {
+    "model": "gemini-3.5-flash",
+    "maxOutputTokens": 2048,
+    "latencyMs": 10611,
+    "finishReason": "MAX_TOKENS",
+    "promptTokens": 8431,
+    "outputTokens": 2030,
+    "thoughtsTokens": 1870,
+    "parsedOk": false,
+    "observations": "-",
+    "answerChars": 536
+  },
+  {
+    "model": "gemini-3.5-flash",
+    "maxOutputTokens": 4096,
+    "latencyMs": 11165,
+    "finishReason": "STOP",
+    "promptTokens": 8431,
+    "outputTokens": 2226,
+    "thoughtsTokens": 1870,
+    "parsedOk": true,
+    "observations": "3",
+    "answerChars": 1258
+  },
+  {
+    "model": "gemini-3.5-flash",
+    "maxOutputTokens": 8192,
+    "latencyMs": 11052,
+    "finishReason": "STOP",
+    "promptTokens": 8431,
+    "outputTokens": 2226,
+    "thoughtsTokens": 1870,
+    "parsedOk": true,
+    "observations": "3",
+    "answerChars": 1258
+  },
+  {
+    "model": "gemini-2.5-flash",
+    "maxOutputTokens": 2048,
+    "latencyMs": 11052,
+    "finishReason": "MAX_TOKENS",
+    "promptTokens": 12081,
+    "outputTokens": 2045,
+    "thoughtsTokens": 2045,
+    "parsedOk": false,
+    "observations": "-",
+    "answerChars": 0
+  },
+  {
+    "model": "gemini-2.5-flash",
+    "maxOutputTokens": 4096,
+    "latencyMs": 15170,
+    "finishReason": "STOP",
+    "promptTokens": 12081,
+    "outputTokens": 3175,
+    "thoughtsTokens": 2647,
+    "parsedOk": true,
+    "observations": "5",
+    "answerChars": 1726
+  },
+  {
+    "model": "gemini-2.5-flash",
+    "maxOutputTokens": 8192,
+    "latencyMs": 15275,
+    "finishReason": "STOP",
+    "promptTokens": 12081,
+    "outputTokens": 3059,
+    "thoughtsTokens": 2474,
+    "parsedOk": true,
+    "observations": "5",
+    "answerChars": 2008
+  }
+]

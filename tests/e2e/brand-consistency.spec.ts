@@ -167,7 +167,10 @@ test.describe("/auth/callback is in Play palette (no admin Navy leak)", () => {
 
 test.describe("Footer text contrast tokens (Hardening pass G3)", () => {
   test(".cm-footer__copy uses rgba(247, 246, 243, 0.55)", async ({ page }) => {
-    await page.goto("/");
+    // ClosingMovement — and therefore .cm-footer — renders on the editorial
+    // marketing homepage at /home. The site root is the waitlist landing and
+    // has its own, much smaller footer.
+    await page.goto("/home");
     // Scroll the footer into view so any lazy styles apply.
     await page.evaluate(() =>
       document.querySelector(".cm-footer")?.scrollIntoView(),

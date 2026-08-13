@@ -1,0 +1,13 @@
+# ── EVALUATION DATA IS NOT SOURCE CODE ─────────────────────────────────────
+# Raw media is photographs of the inside of people's homes, contributed under a
+# consent that says an evaluation team may review it — NOT that it will be
+# published in a git history forever, where a later `git clone` hands it to
+# anyone with repo access and no `rm` can take it back.
+#
+# Ignore everything, then re-admit only the small structural files.
+*
+!.gitignore
+!README.md
+!**/README.md
+!manifests/*.example.json
+!labels/*.example.jsonl

@@ -1,0 +1,234 @@
+/* Move-In inspection dashboard — scoped to .dsgn-play like every other Play
+   page CSS file. Mobile-first; the only breakpoint widens the room grid.
+
+   No capture affordances here on purpose: this milestone coordinates who is
+   working on which room, it does not record anything. */
+
+.dsgn-play .insp {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.15rem 4rem;
+}
+
+.dsgn-play .insp__eyebrow {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--play-blue, #2d5bff);
+  margin: 0 0 0.4rem;
+}
+
+.dsgn-play .insp__address {
+  font-size: 1.45rem;
+  line-height: 1.25;
+  font-weight: 800;
+  margin: 0 0 0.15rem;
+}
+
+.dsgn-play .insp__window {
+  font-size: 0.85rem;
+  opacity: 0.7;
+  margin: 0 0 1.5rem;
+}
+
+/* ── Progress ─────────────────────────────────────────────────────────── */
+.dsgn-play .insp__progress {
+  margin: 0 0 1.75rem;
+}
+
+.dsgn-play .insp__progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.dsgn-play .insp__percent {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.dsgn-play .insp__progress-meta {
+  font-size: 0.82rem;
+  opacity: 0.7;
+}
+
+.dsgn-play .insp__bar {
+  height: 0.55rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+
+.dsgn-play .insp__bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--play-blue, #2d5bff);
+  transition: width 240ms ease;
+}
+
+/* ── Sections ─────────────────────────────────────────────────────────── */
+.dsgn-play .insp__section {
+  margin: 0 0 1.75rem;
+}
+
+.dsgn-play .insp__section-title {
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.55;
+  margin: 0 0 0.65rem;
+}
+
+/* ── Participants ─────────────────────────────────────────────────────── */
+.dsgn-play .insp__people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.dsgn-play .insp__person {
+  font-size: 0.85rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.dsgn-play .insp__person--lead {
+  border-color: var(--play-blue, #2d5bff);
+  font-weight: 700;
+}
+
+.dsgn-play .insp__person--inactive {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+/* ── Rooms ────────────────────────────────────────────────────────────── */
+.dsgn-play .insp__rooms {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+@media (min-width: 40rem) {
+  .dsgn-play .insp__rooms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.dsgn-play .insp__room {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 0.85rem;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.dsgn-play .insp__room--yours {
+  border-color: var(--play-blue, #2d5bff);
+}
+
+.dsgn-play .insp__room-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  margin: 0;
+}
+
+.dsgn-play .insp__room-meta {
+  font-size: 0.78rem;
+  opacity: 0.65;
+  margin: 0.15rem 0 0;
+}
+
+.dsgn-play .insp__status {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dsgn-play .insp__status--COMPLETE { color: #1a7f4b; }
+.dsgn-play .insp__status--IN_PROGRESS { color: var(--play-blue, #2d5bff); }
+.dsgn-play .insp__status--SKIPPED { color: #a25b12; }
+.dsgn-play .insp__status--NEEDS_REVIEW { color: #a25b12; }
+.dsgn-play .insp__status--NOT_STARTED { opacity: 0.55; }
+
+.dsgn-play .insp__room-action {
+  flex: 0 0 auto;
+}
+
+.dsgn-play .insp__note {
+  font-size: 0.8rem;
+  opacity: 0.7;
+  margin: 1rem 0 0;
+  padding: 0.75rem 0.9rem;
+  border-left: 3px solid rgba(0, 0, 0, 0.12);
+  border-radius: 0 0.4rem 0.4rem 0;
+  background: rgba(0, 0, 0, 0.025);
+}
+
+.dsgn-play .insp__error {
+  font-size: 0.85rem;
+  color: #b3261e;
+  margin: 0.75rem 0 0;
+}
+
+/* ── Location gate + live camera (Prompt 3) ───────────────────────────── */
+.dsgn-play .insp__gate {
+  padding: 1rem 1.1rem;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 0.85rem;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.dsgn-play .insp__gate-title {
+  font-size: 1rem;
+  font-weight: 800;
+  margin: 0 0 0.35rem;
+}
+
+.dsgn-play .insp__gate-body {
+  font-size: 0.87rem;
+  opacity: 0.75;
+  margin: 0 0 0.85rem;
+  line-height: 1.45;
+}
+
+.dsgn-play .insp__gate-ok {
+  font-size: 0.87rem;
+  font-weight: 700;
+  color: #1a7f4b;
+  margin: 0.75rem 0 0;
+}
+
+.dsgn-play .insp__camera-video,
+.dsgn-play .insp__camera-still {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  object-fit: cover;
+  border-radius: 0.85rem;
+  background: #000;
+  margin: 0 0 0.75rem;
+}
+
+.dsgn-play .insp__camera-actions {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  margin: 0 0 0.6rem;
+}

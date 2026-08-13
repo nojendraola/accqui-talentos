@@ -542,12 +542,13 @@ export function ReviewFlow() {
         <div {...screenProps(0)}>
           <p className="q">What&apos;s been the villain of your rental era?</p>
           <p className="q-help">One tap. This is the pain we build to fix first.</p>
-          <div className="chips">
+          <div className="chips" role="radiogroup" aria-label="What's been frustrating">
             {FRUSTRATIONS.map((f) => (
               <button
                 key={f.label}
                 type="button"
                 className="chip"
+                role="radio"
                 aria-checked={frustration === f.label}
                 onClick={() => selectFrustration(f)}
               >
@@ -562,12 +563,13 @@ export function ReviewFlow() {
         <div {...screenProps(1)}>
           <p className="q">Who are you reviewing?</p>
           <p className="q-help">This decides which reviews we ask you for.</p>
-          <div className="chips">
+          <div className="chips" role="radiogroup" aria-label="Who you rent from">
             {WHO_OPTIONS.map((o) => (
               <button
                 key={o.value}
                 type="button"
                 className="chip"
+                role="radio"
                 aria-checked={who === o.value}
                 onClick={() => selectWho(o.value)}
               >

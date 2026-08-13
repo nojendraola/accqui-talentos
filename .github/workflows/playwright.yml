@@ -35,12 +35,24 @@ jobs:
 
     env:
       CI: "true"
-      # Provide a placeholder so the build doesn't error when these env
-      # vars are read at import time. None of the test routes touch real
-      # Supabase / Resend / Anthropic — the existing pages handle missing
-      # config gracefully (see lib/email/resend.ts, lib/supabase/server.ts).
+      # Placeholders so the build doesn't error when these env vars are read
+      # at import time. No test uses a real Supabase project, and the pages
+      # handle absent config gracefully (see lib/email/resend.ts,
+      # lib/supabase/server.ts).
+      #
+      # NEXT_PUBLIC_SUPABASE_URL must nonetheless point at a host that RESOLVES
+      # and ANSWERS. The previous value, example.supabase.co, is NXDOMAIN, so
+      # server-side fetches threw at the transport layer and never reached an
+      # HTTP status — which is a different code path from the one production
+      # takes. It made the /auth/forgot enumeration-safety test fail in CI and
+      # only in CI: requestPasswordResetAction turns any non-OK RESPONSE into
+      # the generic "if that email is registered…" reply (the branch a real
+      # unknown address takes, via Supabase's 404), but turns a THROWN request
+      # into an honest "something went wrong". example.com is IANA-operated,
+      # reserved by RFC 2606, and 404s every unknown path — so the placeholder
+      # exercises the branch that actually ships. Do NOT put a DNS hole here.
       NEXT_PUBLIC_SITE_URL: "http://localhost:3000"
-      NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co"
+      NEXT_PUBLIC_SUPABASE_URL: "https://example.com"
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "ci-placeholder-publishable-key"
       SUPABASE_SERVICE_ROLE_KEY: "ci-placeholder-service-role-key"
 

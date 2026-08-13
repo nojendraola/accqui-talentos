@@ -98,7 +98,10 @@ test.describe("Accessibility — public routes (critical + serious only)", () =>
   // removes the transient half-faded frames that made axe intermittently flag a
   // phantom contrast violation on the "Join the list" CTA. This also reflects
   // how motion-sensitive users actually experience the page.
-  test.use({ reducedMotion: "reduce" });
+  // Nested under contextOptions: `reducedMotion` is a browser-context option in
+  // Playwright 1.60, not a top-level test fixture. As a bare key it type-checks
+  // as an unknown fixture and fails `tsc -p tests/e2e` with TS2353.
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
 
   test("homepage has no critical/serious a11y violations", async ({ page }) => {
     await page.goto("/");

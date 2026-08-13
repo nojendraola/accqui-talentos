@@ -1,0 +1,12 @@
+{
+  "name": "@accqui/media-processor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Deterministic video derivative worker (poster + normalised analysis copy). No AI, no Supabase credentials, no authorization decisions.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/"
+  }
+}

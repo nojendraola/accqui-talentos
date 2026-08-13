@@ -1,0 +1,10 @@
+{
+  "//": "Scripts-only. `server-only` is a BUILD-TIME guard meant to fail a client bundle; Node has no such resolution, so a server-side script cannot import the modules under test. Mapping it to Next's own no-op does not weaken the guard — the import stays in the source and still fails a client bundle. Identical reasoning to the alias in vitest.integration.config.ts. Deliberately NOT in tsconfig.json, so the app build is unaffected.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"],
+      "server-only": ["./node_modules/next/dist/compiled/server-only/empty.js"]
+    }
+  }
+}

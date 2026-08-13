@@ -22,6 +22,12 @@ import {
 } from "@/lib/admin/status";
 import { BETA_LEVEL_LABELS } from "@/lib/admin/community";
 
+// Server-rendered on demand. This page reads Supabase, so prerendering it at
+// build time requires credentials the build environment does not (and should not)
+// have — an admin page baked into static HTML at build time is also the wrong
+// shape regardless of env.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: "Intelligence" };
 
 const numberFmt = new Intl.NumberFormat("en-GB");

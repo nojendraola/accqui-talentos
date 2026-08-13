@@ -19,6 +19,12 @@ import type { Database } from "@/lib/supabase/types";
 import { BugReportForm } from "@/components/beta/BugReportForm";
 import { PublicNav } from "@/components/marketing/PublicNav";
 
+// Server-rendered on demand. This page reads Supabase, so prerendering it at
+// build time requires credentials the build environment does not (and should not)
+// have — an admin page baked into static HTML at build time is also the wrong
+// shape regardless of env.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = buildMetadata({
   title: "Beta testers",
   description:

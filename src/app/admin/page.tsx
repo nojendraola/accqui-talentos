@@ -9,6 +9,12 @@ import { ROLE_LABELS } from "@/lib/constants/roles";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import type { ApplicationStatus } from "@/lib/admin/status";
 
+// Server-rendered on demand. This page reads Supabase, so prerendering it at
+// build time requires credentials the build environment does not (and should not)
+// have — an admin page baked into static HTML at build time is also the wrong
+// shape regardless of env.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: "Dashboard" };
 
 // Treat draft=false rows as real applications throughout the dashboard.
