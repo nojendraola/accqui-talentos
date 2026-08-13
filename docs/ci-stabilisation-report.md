@@ -238,6 +238,106 @@ zero rows and zero objects remaining.
 
 ---
 
-## 4. Merge and production verification
+## 4. Merge
 
-See the sections appended below once CI and the Netlify preview have reported.
+All three gates met before merging:
+
+| Gate | Evidence |
+|---|---|
+| CI green | run `31698757607` at `0bc3a64` — **success** (was `failure` at `171c1e1` and on the three runs before that) |
+| Netlify preview green | `netlify/accqui/deploy-preview` **pass** — `https://deploy-preview-1--accqui.netlify.app`, "Deploy Preview ready!" |
+| No regression | preview smoke: `/` `/home` `/auth/forgot` `/join` all **200**; `POST /api/internal/property-ai-dispatch/pull` without a secret → **401** (fails closed) |
+
+PR #1 merged into `main` at 2026-08-13T12:16:43Z as merge commit `63bf862`.
+CI on `main` at `63bf862`: run `31699280671` — **success**. `main`'s previous
+three runs (`4b342c1`, `c56e639`, `682887b`) were all failures, so this is the
+first green `main` in four runs.
+
+---
+
+## 5. Production verification
+
+Production is `https://accqui.com` (Netlify project `accqui`).
+
+| # | Check | Result |
+|---|---|---|
+| 1 | Production deploy | **VERIFIED** — Netlify production deploy of `63bf8625` in state `ready` (2026-08-13T12:16:45Z) |
+| 2 | Pull endpoint exists | **VERIFIED** — see below |
+| 3 | Dispatcher reaches production | **NOT VERIFIED** — blocked, see below |
+| 4 | Scheduler succeeds | **NOT VERIFIED** — blocked, see below |
+
+### Endpoints verified on production
+
+| Endpoint | Method | Result | What it proves |
+|---|---|---|---|
+| `/api/internal/property-ai-dispatch/pull` | POST, no secret | **401** | Route is deployed (a missing route is 404) and rejects an unauthenticated caller — fails closed |
+| `/api/internal/property-ai-dispatch/failure` | POST, no secret | **401** | Same, for the failure-report half of the pull contract |
+| `https://accqui-ai-dispatcher-…run.app/health` | GET, no identity | **403** | The Cloud Run dispatcher is deployed and **still private** — no Google identity, no entry |
+| `/` | GET | 200 | |
+| `/home` | GET | 200 | |
+| `/join` | GET | 200 | |
+| `/auth/forgot` | GET | 200 | |
+| `/community` | GET | 200 | |
+| `/story` | GET | 200 | |
+
+The contrast fix is confirmed live, not merely merged. Production CSS chunk
+`3czoys-us95hq.css` carries `--gold-ink:#8a5a00` and the `.wl`-scoped
+`--muted-2:#726e66`, while chunk `2hz8hp41k8ers.css` still carries Play's base
+`--muted-2:#918c82` — which is the containment the fix was designed for:
+the waitlist landing changed, `/home` did not.
+
+And axe was re-run **against production**, not just the dev server:
+
+```
+PLAYWRIGHT_BASE_URL=https://accqui.com npx playwright test tests/e2e/accessibility.spec.ts
+  5 passed
+```
+
+### What could not be verified, and why
+
+Checks 3 and 4 both need a Google identity, and the local gcloud session has
+expired:
+
+```
+ERROR: (gcloud.run.services.list) There was a problem refreshing your current
+auth tokens: Reauthentication failed. cannot prompt during non-interactive
+execution.  Please run: $ gcloud auth login
+```
+
+`gcloud auth login` is an interactive browser flow. It cannot be completed from
+a non-interactive session, and it is a credential step that belongs to the
+account holder rather than to an agent. The same expiry is what fails the 17
+media-processing integration tests in §3.
+
+What IS established without it: the dispatcher exists, is private (403), and the
+endpoint it pulls from is live and correctly refusing unauthenticated callers.
+What is NOT established: that a real scheduler tick completed the round trip
+today.
+
+To finish checks 3 and 4, run:
+
+```bash
+gcloud auth login
+```
+
+then:
+
+```bash
+gcloud scheduler jobs describe accqui-ai-dispatch --location=europe-west2 --format="value(status,lastAttemptTime)"
+```
+
+```bash
+curl -X POST -H "Authorization: Bearer $(gcloud auth print-identity-token --audiences=https://accqui-ai-dispatcher-471321927400.europe-west2.run.app)" https://accqui-ai-dispatcher-471321927400.europe-west2.run.app/tick
+```
+
+A healthy tick returns `{"ok":true,"pulled":0,"dispatched":0}` on an empty queue
+and **502 with a `pullStatus`** if it cannot reach Accqui — that distinction is
+the whole point of the change in `services/ai-dispatcher/src/index.js`, and it
+is what makes check 3 answerable at all.
+
+---
+
+## Verdict
+
+**PASS** on requirements 1–6. **PARTIAL** on requirement 7 — two of its four
+checks need a Google credential that cannot be refreshed non-interactively.
