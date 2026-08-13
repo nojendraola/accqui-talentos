@@ -50,7 +50,9 @@ jobs:
       # unknown address takes, via Supabase's 404), but turns a THROWN request
       # into an honest "something went wrong". example.com is IANA-operated,
       # reserved by RFC 2606, and 404s every unknown path — so the placeholder
-      # exercises the branch that actually ships. Do NOT put a DNS hole here.
+      # exercises the branch that actually ships. The invariant, both halves:
+      # this host must RESOLVE (a DNS hole takes the throw path) and must answer
+      # NON-2xx (a 2xx would yield no action_link and fail differently).
       NEXT_PUBLIC_SITE_URL: "http://localhost:3000"
       NEXT_PUBLIC_SUPABASE_URL: "https://example.com"
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "ci-placeholder-publishable-key"

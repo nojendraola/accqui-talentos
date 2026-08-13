@@ -339,5 +339,17 @@ is what makes check 3 answerable at all.
 
 ## Verdict
 
-**PASS** on requirements 1–6. **PARTIAL** on requirement 7 — two of its four
-checks need a Google credential that cannot be refreshed non-interactively.
+| Requirement | Result |
+|---|---|
+| 1 — investigate every failing test | **PASS** — 12 failures, each classified from its actual failure text |
+| 2 — fix one of app OR test, never both | **PASS** — 11 stale tests retargeted, 1 app defect fixed in CSS, 1 CI placeholder fixed; no failure was "fixed" on both sides |
+| 3 — removed UI is not reintroduced | **PASS** — `BUILD` / "Help build Accqui" and the `#join` anchor stayed removed; the tests moved to what ships |
+| 4 — fix genuine a11y, validate with Playwright + axe | **PASS** — 3 serious contrast nodes fixed at the token; axe green locally, under CI env, and against production |
+| 5 — full pipeline locally | **PARTIAL** — lint, banned-lexicon, tsc ×2, build, Playwright+axe and unit all PASS. **Integration is 99 passed / 17 failed / 9 skipped**: the 17 need an expired gcloud session (see §3), and CI runs no vitest, so they gate nothing |
+| 6 — merge only after CI green, preview green, no regression | **PASS** — all three gates evidenced in §4 before merging |
+| 7 — production verification | **PARTIAL** — deploy and pull endpoint VERIFIED; dispatcher and scheduler blocked on the same expired gcloud session |
+
+Stated plainly: **PASS on 1, 2, 3, 4 and 6. PARTIAL on 5 and 7**, both for the
+same single cause — `gcloud auth login` has expired and cannot be refreshed
+non-interactively. Neither partial is a merge gate, and neither is caused by
+anything in this branch.
