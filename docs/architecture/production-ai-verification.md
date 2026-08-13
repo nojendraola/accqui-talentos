@@ -131,6 +131,13 @@ back on resumes the same run. Covered by an integration test against the live
 database that asserts the refusal, the untouched row, the empty freeze table,
 **and** the resume.
 
+One thing checked before shipping that refusal: `claimAiRunForDispatch` is
+shared with `scripts/ai-dev-dispatch.ts`, and a refusal there could have wedged
+a run. It does not — the dev script logs `claim refused: <code>` and exits 1
+without calling `failRun`, so no `FAILED` row is written and the fingerprint
+slot stays free. Production's `pullDispatchableRuns` likewise discards the code
+and skips the candidate quietly.
+
 ### The pull batch returned six
 
 `MAX_PULL_BATCH = 3` is documented as "small on purpose. A dispatcher tick
@@ -226,7 +233,27 @@ is `VERTEX_PROJECT`, a **different name** from the app's.
 `ANALYSIS_VIDEO` derivative from the media-processing chain. Photo analysis
 derivatives are written in-process by sharp and do not depend on Cloud Run.
 
-## 9. Quality
+## 9. Cleanup, verified rather than assumed
+
+The integration suites create real properties, inspections, occupancies, capture
+sessions, media rows, storage objects and AI runs in the **production** Supabase
+project. After the full run, the same audit that produced the §1 baseline was
+re-run:
+
+```
+every counted table: 0
+property-evidence bucket: 0 files
+```
+
+That includes the file walk, not just the top-level listing — an intermediate
+check taken while the suite was still running showed two `original.webm` objects
+and their live database rows, which is exactly what an in-flight fixture looks
+like and exactly why the check has to be run after the suite, not during it.
+`media-processing-callback` fails 17 tests and still cleans up after itself.
+
+No temporary IAM was granted, no temporary secret created, no tunnel opened.
+
+## 10. Quality
 
 **REAL-INTERIOR RECALL ESTABLISHED: NO.**
 
