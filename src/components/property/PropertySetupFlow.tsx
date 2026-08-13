@@ -23,7 +23,10 @@ import { useCallback, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PlayButton } from "@/components/ui/play/PlayButton";
 import { createProperty, addPropertyRooms } from "@/app/property/property-actions";
-import { createPropertyInspection } from "@/app/property/inspection-actions";
+import {
+  beginInspectionWork,
+  createPropertyInspection,
+} from "@/app/property/inspection-actions";
 import { ROOM_TYPES, type RoomScope } from "@/lib/property/rooms";
 
 interface AddressChoice {
@@ -201,6 +204,20 @@ export function PropertySetupFlow({
     try {
       const res = await createPropertyInspection(propertyId);
       if (!res.ok) { showError(res.message); return; }
+
+      // "Start" has to mean started. createPropertyInspection writes a DRAFT,
+      // and every capture control on the dashboard is gated on IN_PROGRESS —
+      // so without this the button opened a record that could do nothing and
+      // did not say why. The walk is one server call because DRAFT -> READY ->
+      // IN_PROGRESS is two hops, and a browser making both is how a record ends
+      // up stranded in READY.
+      const opened = await beginInspectionWork(res.data.inspectionId);
+      if (!opened.ok) {
+        // The record exists and is resumable, so go there rather than stranding
+        // them on this screen — but say what happened instead of letting them
+        // find an inert dashboard.
+        setNotice("Your record is created, but we couldn't open it for photos. Open it and press Start documenting.");
+      }
       router.push(`/property/${propertyId}/move-in/${res.data.inspectionId}`);
     } finally { setBusy(false); }
   };

@@ -711,6 +711,51 @@ export async function acceptSkippedRoom(
  * so COMPLETED -> IN_PROGRESS and CANCELLED -> anything are refused, and the
  * required timestamps are derived rather than accepted from the caller.
  */
+/**
+ * Open a Move-In for work: walk it to IN_PROGRESS.
+ *
+ * ── WHY THIS EXISTS ────────────────────────────────────────────────────────
+ * MEASURED on the founder's own record. `createPropertyInspection` writes a
+ * DRAFT, and the dashboard gates every capture control on
+ * `status === "IN_PROGRESS"`. Nothing in the product moved it, so a freshly
+ * created Move-In was permanently inert: rooms listed, nothing to press, and
+ * not even an explanation — the capture-off notice is gated on the same flag.
+ *
+ * ── AND WHY IT IS ONE CALL AND NOT TWO ─────────────────────────────────────
+ * DRAFT → IN_PROGRESS is not a legal hop. The machine is DRAFT → READY →
+ * IN_PROGRESS, deliberately, so "prepared" and "being worked on" stay
+ * distinguishable. Asking the browser to make both calls is how you get a
+ * record stranded in READY when the second one fails — the same shape as the
+ * private rooms that were created but never assigned. The server walks it, or
+ * it reports where it stopped.
+ *
+ * Every hop still goes through `transitionInspection`, so authority, the
+ * transition table and the completeness rules are checked exactly once each and
+ * are not duplicated here.
+ */
+export async function beginInspectionWork(
+  inspectionId: string,
+): Promise<ActionResult<{ status: InspectionStatus }>> {
+  // DRAFT needs two hops, READY needs one, IN_PROGRESS is already there.
+  for (const step of ["READY", "IN_PROGRESS"] as const) {
+    const ctx = await resolveInspectionContext(String(inspectionId ?? ""), await currentUserId() ?? "");
+    if (!ctx) return fail("We couldn't find that move-in.");
+    const from = ctx.ref.status;
+    if (from === "IN_PROGRESS") return { ok: true, data: { status: from } };
+    // Skip a hop the record has already made rather than failing on it.
+    if (!canTransition(from, step)) continue;
+    const res = await transitionInspection(inspectionId, step);
+    if (!res.ok) return res;
+  }
+
+  const final = await resolveInspectionContext(String(inspectionId ?? ""), await currentUserId() ?? "");
+  if (!final) return fail("We couldn't find that move-in.");
+  if (final.ref.status !== "IN_PROGRESS") {
+    return fail("We couldn't open this move-in for work.", "NOT_OPENED");
+  }
+  return { ok: true, data: { status: final.ref.status } };
+}
+
 export async function transitionInspection(
   inspectionId: string,
   to: InspectionStatus,
