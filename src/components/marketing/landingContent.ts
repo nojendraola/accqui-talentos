@@ -20,7 +20,7 @@ export const NAV = {
   signIn: { label: "Sign in", href: "/join#signin" },
   // Primary nav button → the contributor path. (The waitlist still lives in
   // the hero inline form, the closing three-door, and the footer.)
-  cta: { label: "Careers", href: "/join" },
+  cta: { label: "Open roles", href: "/join" },
 };
 
 export const HERO = {
@@ -257,7 +257,7 @@ export const FOOTER = {
       links: [
         { label: "Join the waitlist", href: "/" },
         { label: "Share your story", href: "/story" },
-        { label: "Careers", href: "/join" },
+        { label: "Open roles", href: "/join" },
         { label: "Community", href: "/community" },
         { label: "Feature requests", href: "/feedback" },
         { label: "Application portal", href: "/portal" },

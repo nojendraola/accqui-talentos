@@ -366,7 +366,7 @@ const interviewCancelled: EmailTemplate = {
     const text = [
       `Hi ${firstName},`,
       "",
-      "We've had to cancel your scheduled Accqui interview, so any time you'd booked no longer stands. Sorry for the disruption.",
+      "We've had to cancel your scheduled Accqui interview, so any time you'd booked no longer stands. Sorry for the inconvenience.",
       "",
       "We'll be in touch to arrange a new time. If you'd like to reach us in the meantime, just reply to this email.",
       "",
@@ -381,7 +381,7 @@ const interviewCancelled: EmailTemplate = {
       </h1>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">Hi ${escapeHtml(firstName)},</p>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">
-        We&rsquo;ve had to cancel your scheduled Accqui interview, so any time you&rsquo;d booked no longer stands. Sorry for the disruption.
+        We&rsquo;ve had to cancel your scheduled Accqui interview, so any time you&rsquo;d booked no longer stands. Sorry for the inconvenience.
       </p>
       <p style="margin:0 0 28px;font-size:16px;line-height:1.6;">
         We&rsquo;ll be in touch to arrange a new time. If you&rsquo;d like to reach us in the meantime, just reply to this email.
@@ -1668,7 +1668,7 @@ const restartLondonInvite: EmailTemplate = {
   when:
     "Sent manually by an admin from /admin/restart-london to imported, eligible Restart London recipients. Never automated.",
   criticality: "best-effort",
-  fromName: "Team Accqui",
+  fromName: "The Accqui team",
   fromEmail: "hello@mail.accqui.com",
   variables: [
     {
@@ -1712,7 +1712,7 @@ const restartLondonInvite: EmailTemplate = {
       "",
       "Any questions, just reply to this email. We're happy to help.",
       "",
-      "Team Accqui",
+      "The Accqui team",
       "",
       footerLine,
       unsubscribeUrl,
@@ -1729,7 +1729,7 @@ const restartLondonInvite: EmailTemplate = {
             <img src="${BRAND_LOCKUP_URL}" alt="Accqui" width="168" style="display:block;width:168px;max-width:168px;height:auto;border:0;outline:none;text-decoration:none;">
           </td></tr>
           <tr><td style="padding:6px 40px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-            <p style="margin:0 0 10px;font-size:11px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:${PLAY_BLUE};">An invitation from Team Accqui</p>
+            <p style="margin:0 0 10px;font-size:11px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase;color:${PLAY_BLUE};">An invitation from the Accqui team</p>
             <h1 style="margin:0 0 18px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">You shouldn&rsquo;t have to rent blind.</h1>
           </td></tr>
           <tr><td style="padding:0 40px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.62;color:${PLAY_INK};">
@@ -1754,7 +1754,7 @@ const restartLondonInvite: EmailTemplate = {
           <tr><td style="padding:22px 40px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.62;color:${PLAY_INK};">
             <p style="margin:0 0 16px;">If you&rsquo;ve already applied, thank you. We&rsquo;re reading through them now.</p>
             <p style="margin:0 0 16px;">Any questions, just reply to this email. We&rsquo;re happy to help.</p>
-            <p style="margin:0;font-weight:600;">Team Accqui</p>
+            <p style="margin:0;font-weight:600;">The Accqui team</p>
           </td></tr>
           <tr><td style="padding:26px 40px 36px;">
             <hr style="border:none;height:1px;background:rgba(17,17,17,0.10);margin:0 0 16px;">

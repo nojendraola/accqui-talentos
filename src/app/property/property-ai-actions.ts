@@ -16,6 +16,9 @@
 // `video-service.ts`.
 
 import { supabaseServer } from "@/lib/supabase/server";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { getRoomAiViewCore } from "@/lib/property/ai-room-view-service";
+import type { RoomAiView } from "@/lib/property/ai-room-view";
 import {
   requestRoomAnalysisCore,
   listRoomAiObservationsCore,
@@ -27,7 +30,11 @@ import {
   type AiRejection,
 } from "@/lib/property/ai-service";
 
-export type { AiObservationView, AiRejection, RequestAnalysisResult, AcceptResult };
+// NOTE: no `export type { … }` here. Everything exported from a "use server"
+// module is compiled into a callable action reference, and a re-exported TYPE
+// becomes a runtime identifier that is not defined — a 500 on any page that
+// imports from this file. Consumers import these types from the service modules
+// directly. Caught by the dev preview page rendering a ReferenceError.
 
 async function currentUserId(): Promise<string | null> {
   const supabase = await supabaseServer();
@@ -37,13 +44,50 @@ async function currentUserId(): Promise<string | null> {
 
 const notSignedIn = { ok: false as const, code: "NOT_ELIGIBLE" as AiRejection, message: "Please sign in." };
 
+/** Bucketed per user+inspection+room. Analysis is the only paid action here. */
+const ANALYSE_RATE_WINDOW_SECONDS = 60;
+const ANALYSE_RATE_MAX = 4;
+
 export async function requestRoomAnalysis(
   inspectionId: string,
   inspectionRoomId: string,
 ): Promise<RequestAnalysisResult> {
   const userId = await currentUserId();
   if (!userId) return notSignedIn;
+
+  // ── RATE LIMIT BEFORE ANY WORK ──
+  // A double-tapped button must not become two dispatches. The fingerprint
+  // already makes a duplicate run logically impossible, but that is a DATABASE
+  // guarantee reached after real work; this stops the work happening at all.
+  // Deliberately NOT applied to the read/poll path — polling must stay free.
+  const db = supabaseAdmin();
+  const { data: allowed, error: rlError } = await db.rpc("rate_limit_hit", {
+    p_bucket: `property-ai:${userId}:${inspectionId}:${inspectionRoomId}`,
+    p_window_seconds: ANALYSE_RATE_WINDOW_SECONDS,
+    p_max: ANALYSE_RATE_MAX,
+  });
+  if (rlError || allowed === false) {
+    return {
+      ok: false,
+      code: "PROVIDER_UNAVAILABLE",
+      message: "That's a lot of reviews at once. Give it a moment and try again.",
+    };
+  }
+
   return requestRoomAnalysisCore(userId, inspectionId, inspectionRoomId);
+}
+
+/**
+ * The polling/read path. Safe DTO only, and never rate-limited — a renter
+ * watching a room analyse must not be locked out of seeing the result.
+ */
+export async function getRoomAiView(
+  inspectionId: string,
+  inspectionRoomId: string,
+): Promise<RoomAiView | null> {
+  const userId = await currentUserId();
+  if (!userId) return null;
+  return getRoomAiViewCore(userId, inspectionId, inspectionRoomId);
 }
 
 export async function listRoomAiObservations(

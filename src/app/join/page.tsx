@@ -11,7 +11,7 @@ import { ROLE_CATEGORIES } from "@/lib/constants/roles";
 export const revalidate = 3600;
 
 export const metadata: Metadata = buildMetadata({
-  title: "Careers",
+  title: "Open roles",
   description:
     "Help build the tools UK renting deserves. See where you could fit across product, engineering, design, content and more, start your application, or sign in to check where it stands.",
   path: "/join",
@@ -63,7 +63,7 @@ export default function CareersPage() {
 
         {/* HERO */}
         <div className="play-join__hero">
-          <div className="play-join__kicker">Careers · Building across the UK · 2026</div>
+          <div className="play-join__kicker">Open roles · Building across the UK · 2026</div>
           <h1 className="play-join__h1">
             Build the tools{" "}
             <span className="play-join__h1-accent">renting deserves.</span>
@@ -86,7 +86,7 @@ export default function CareersPage() {
             </Link>
           </div>
           {/* Reverse door: renters land here from search and socials looking
-              for the product. Route them to the waitlist before the careers
+              for the product. Route them to the waitlist before the roles
               copy pulls them the wrong way. */}
           <p className="play-join__standfirst play-join__footnote">
             Renting, and here for the product?{" "}
