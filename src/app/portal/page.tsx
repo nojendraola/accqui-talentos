@@ -19,6 +19,7 @@ import { SCREENS } from "@/components/join/flow/screens";
 import { buildMetadata } from "@/lib/seo";
 import { googleCalendarUrl } from "@/lib/calendar";
 import { getAppBaseUrl, getCandidateBookingPath } from "@/lib/cal/client";
+import { isBetaCohortMember } from "@/lib/property/beta-cohort";
 
 // The progress denominator: how many legacy steps the flow has (currently 6).
 // Derived from the screen registry so it stays in sync if the flow changes.
@@ -234,6 +235,18 @@ export default async function PortalPage() {
     console.error("portal beta-invite check failed:", err);
   }
 
+  // The property-first Move-In cohort. A DIFFERENT mechanism from the V1
+  // `beta_invites` above — that gates /record, this gates /property — and the
+  // two are not interchangeable. Same non-fatal posture: a failed lookup hides
+  // the card for this visit rather than breaking the portal, and every action
+  // behind it re-checks membership itself, so the card is a courtesy.
+  let inPropertyBeta = false;
+  try {
+    inPropertyBeta = await isBetaCohortMember(user.id);
+  } catch (err) {
+    console.error("portal property-beta check failed:", err);
+  }
+
   // ── Signed in: find this applicant's row(s) ────────────────────────────
   // An anonymous draft submitted before sign-in won't carry user_id, so we
   // also match on the email the magic link was issued to. `or` covers both.
@@ -418,6 +431,38 @@ export default async function PortalPage() {
               >
                 Go to admin →
               </Link>
+            </div>
+          )}
+
+          {inPropertyBeta && (
+            // ── Property-first Move-In (founder beta) ─────────────────────
+            // The entry point to the property-first product. Gated on the
+            // cohort — the same `beta_testers` rows every other beta surface
+            // uses — because capture is a GLOBAL flag with no cohort of its
+            // own, so this card is where "controlled beta" starts. The hub it
+            // links to re-resolves the state server-side and owns the copy for
+            // every case, so this is only ever a door.
+            //
+            // Deliberately distinct from the /record card below: that is the
+            // frozen V1 record, this is the property-first system. Two products
+            // with one name would be worse than two names.
+            <div
+              className="play-card"
+              style={{ marginBottom: "18px" }}
+              aria-label="Your Move-In Record"
+            >
+              <p className="play-eyebrow" style={{ marginBottom: "12px" }}>
+                Move-In Record
+              </p>
+              <p className="play-portal__status-body">
+                Document the condition of your home room by room, with
+                photographs dated the moment they reach us.
+              </p>
+              <div className="play-portal__actions" style={{ marginTop: "14px" }}>
+                <Link href="/property" className="play-portal__btn play-portal__btn--primary">
+                  Open your Move-In Record →
+                </Link>
+              </div>
             </div>
           )}
 

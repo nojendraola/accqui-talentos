@@ -1,0 +1,291 @@
+/* ============================================================
+   Play — Move-In entry (the /property hub and /property/new setup flow).
+
+   Scope: every rule is nested under `.dsgn-play`, so Play's tokens resolve by
+   inheritance and nothing leaks into or out of the other Play surfaces.
+
+   MOBILE FIRST, and meant literally: the base rules are the 390px layout, and
+   the only media query widens it. This is a flow somebody uses standing in a
+   hallway holding a phone in one hand — one question per screen, one primary
+   action, nothing side by side, and every tap target over 44px.
+
+   Contrast: text colours are --ink and --muted, both of which clear WCAG AA on
+   --paper. --muted-2 is deliberately not used for anything a renter has to
+   read; it failed AA on the waitlist landing and the lesson generalises.
+============================================================ */
+
+.dsgn-play .mi-hub,
+.dsgn-play .mi-setup {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 20px 96px;
+}
+
+/* ── hub ─────────────────────────────────────────────────── */
+.dsgn-play .mi-hub__head {
+  margin-bottom: 28px;
+}
+.dsgn-play .mi-hub__h1 {
+  font: 700 clamp(28px, 7vw, 40px) / 1.15 var(--font-display);
+  color: var(--ink);
+  margin: 10px 0 12px;
+  letter-spacing: -0.01em;
+}
+.dsgn-play .mi-hub__lede {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--muted);
+  margin: 0;
+}
+
+.dsgn-play .mi-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 22px 20px;
+}
+.dsgn-play .mi-card__h2 {
+  font: 700 20px/1.25 var(--font-display);
+  color: var(--ink);
+  margin: 0 0 8px;
+}
+.dsgn-play .mi-card__address {
+  font: 500 14px var(--font-mono);
+  color: var(--muted);
+  margin: 0 0 10px;
+}
+.dsgn-play .mi-card__body {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--muted);
+  margin: 0 0 14px;
+}
+.dsgn-play .mi-card__cta {
+  width: 100%;
+  justify-content: center;
+}
+.dsgn-play .mi-link {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── setup flow ──────────────────────────────────────────── */
+.dsgn-play .mi-setup__progress {
+  font: 600 12px var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 16px;
+}
+.dsgn-play .mi-setup__h1 {
+  font: 700 clamp(24px, 6.5vw, 34px) / 1.2 var(--font-display);
+  color: var(--ink);
+  margin: 0 0 10px;
+  letter-spacing: -0.01em;
+}
+.dsgn-play .mi-setup__hint,
+.dsgn-play .mi-field__hint {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--muted);
+  margin: 0 0 18px;
+}
+.dsgn-play .mi-setup__address {
+  font: 500 14px var(--font-mono);
+  color: var(--muted);
+  margin: 0 0 14px;
+}
+.dsgn-play .mi-setup__privacy {
+  background: var(--paper-2);
+  border-radius: 14px;
+  padding: 14px 16px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink);
+  margin: 18px 0;
+}
+
+/* The error summary. Focused programmatically on failure, so it needs a focus
+   ring of its own — it is not otherwise a focusable thing. Never colour alone:
+   it carries a heading-weight label and a border as well as the tint. */
+.dsgn-play .mi-setup__error {
+  border: 2px solid #b42318;
+  background: #fef3f2;
+  color: #7a271a;
+  border-radius: 14px;
+  padding: 14px 16px;
+  font-size: 15px;
+  line-height: 1.5;
+  margin-bottom: 18px;
+}
+.dsgn-play .mi-setup__error::before {
+  content: "There's a problem";
+  display: block;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.dsgn-play .mi-setup__error:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+.dsgn-play .mi-setup__notice {
+  background: var(--paper-2);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 14px;
+  color: var(--ink);
+  margin-bottom: 16px;
+}
+
+/* ── fields ──────────────────────────────────────────────── */
+.dsgn-play .mi-field {
+  display: block;
+  margin-bottom: 16px;
+}
+.dsgn-play .mi-field__label {
+  display: block;
+  font: 600 14px var(--font-display);
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.dsgn-play .mi-field__input {
+  width: 100%;
+  /* 16px minimum: anything smaller makes iOS Safari zoom on focus, which throws
+     the layout of a one-handed flow every time a field is tapped. */
+  font-size: 16px;
+  line-height: 1.4;
+  padding: 13px 14px;
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+}
+.dsgn-play .mi-field__input:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 1px;
+}
+.dsgn-play .mi-field__input[aria-invalid="true"] {
+  border-color: #b42318;
+  /* Not colour alone — the border thickens too. */
+  border-width: 2px;
+}
+
+.dsgn-play .mi-fieldset,
+.dsgn-play .mi-scope {
+  border: 0;
+  padding: 0;
+  margin: 18px 0;
+}
+.dsgn-play .mi-fieldset__legend,
+.dsgn-play .mi-scope__legend {
+  font: 600 14px var(--font-display);
+  color: var(--ink);
+  padding: 0;
+  margin-bottom: 8px;
+}
+
+.dsgn-play .mi-choice,
+.dsgn-play .mi-scope__opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  /* 48px of vertical target, thumb-sized, per option. */
+  padding: 13px 14px;
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  margin-bottom: 8px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink);
+  cursor: pointer;
+}
+.dsgn-play .mi-choice:has(input:checked),
+.dsgn-play .mi-scope__opt:has(input:checked) {
+  border-color: var(--blue);
+  border-width: 2px;
+  /* Padding compensates for the thicker border so nothing shifts on select. */
+  padding: 12px 13px;
+}
+.dsgn-play .mi-choice input,
+.dsgn-play .mi-scope__opt input {
+  margin-top: 2px;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--blue);
+  flex: none;
+}
+.dsgn-play .mi-choice:has(input:focus-visible),
+.dsgn-play .mi-scope__opt:has(input:focus-visible) {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* ── room list ───────────────────────────────────────────── */
+.dsgn-play .mi-rooms {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 18px;
+}
+.dsgn-play .mi-room {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 14px;
+  background: var(--card);
+}
+.dsgn-play .mi-room__remove {
+  /* A real button with a real accessible name ("Remove Kitchen"), not an ✕. */
+  background: none;
+  border: 0;
+  padding: 10px 0;
+  min-height: 44px;
+  font: 600 14px var(--font-display);
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.dsgn-play .mi-room__remove:hover { color: var(--ink); }
+.dsgn-play .mi-room__remove:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* ── actions ─────────────────────────────────────────────── */
+.dsgn-play .mi-setup__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 22px;
+}
+.dsgn-play .mi-setup__actions .play-btn,
+.dsgn-play .mi-setup__next {
+  width: 100%;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+@media (min-width: 640px) {
+  .dsgn-play .mi-hub,
+  .dsgn-play .mi-setup {
+    padding: 40px 24px 96px;
+  }
+  /* Back sits beside Continue only once there is room for both thumbs to miss
+     each other. Primary stays on the right. */
+  .dsgn-play .mi-setup__actions {
+    flex-direction: row-reverse;
+    justify-content: flex-start;
+  }
+  .dsgn-play .mi-setup__actions .play-btn {
+    width: auto;
+  }
+  .dsgn-play .mi-card__cta,
+  .dsgn-play .mi-setup__next {
+    width: auto;
+  }
+}

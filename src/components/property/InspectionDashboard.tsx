@@ -280,6 +280,20 @@ export function InspectionDashboard({
         </ul>
       </section>
 
+      {/* Capture is a GLOBAL flag and the record is reachable before it is on.
+          Say so plainly rather than rendering nothing: an empty space where the
+          camera should be reads as a broken product, and a live-looking camera
+          CTA that cannot work reads as a worse one. The rest of the record —
+          rooms, participants, anything already captured — stays fully usable. */}
+      {!captureEnabled && isLive && view.viewerParticipantId !== null && (
+        <section className="insp__section" aria-label="Adding photos">
+          <p className="insp__gate-note">
+            Adding photos and walkthroughs isn&apos;t switched on yet. Everything
+            else here works, and nothing you&apos;ve already added is affected.
+          </p>
+        </section>
+      )}
+
       {captureEnabled && isLive && view.viewerParticipantId !== null && (
         <section className="insp__section" aria-label="Location">
           {sessionLive ? (
