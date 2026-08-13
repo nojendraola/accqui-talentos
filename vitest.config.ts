@@ -18,6 +18,15 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
+      // `server-only` is a BUILD-TIME guard: importing it from a client bundle
+      // is meant to fail. Next resolves it from its own compiled copy; Vitest
+      // has no such resolution, so a server-side module under test cannot even
+      // be imported. Pointing it at Next's no-op does NOT weaken the guard —
+      // the import stays in the source and still fails a client bundle. Same
+      // alias, same reasoning, as vitest.integration.config.ts.
+      "server-only": fileURLToPath(
+        new URL("./node_modules/next/dist/compiled/server-only/empty.js", import.meta.url),
+      ),
     },
   },
 });
