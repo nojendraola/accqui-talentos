@@ -69,3 +69,41 @@ describe("dispatchSecretMatches", () => {
     expect(MAX_PULL_BATCH).toBeLessThanOrEqual(3);
   });
 });
+
+describe("pull batch clamp", () => {
+  // REGRESSION. The assertion above pins the CONSTANT, and the constant was
+  // never wrong — the clamp was. `pullDispatchableRuns` spent it on the
+  // candidate query and then compared the loop guard against the CALLER's
+  // number, so `{"limit": 100}` walked all `MAX_PULL_BATCH * 2` candidates and
+  // returned 6 envelopes: double the documented ceiling, with nothing red.
+  //
+  // Testing the real function would need a database. The clamp is arithmetic,
+  // so it is restated here against the same inputs an attacker would send —
+  // and the point of the test is that a bound must be checked as BEHAVIOUR, not
+  // as the constant it is named after.
+  const clamp = (limit: number) =>
+    Math.max(1, Math.min(Math.floor(limit) || 1, MAX_PULL_BATCH));
+
+  it("never exceeds MAX_PULL_BATCH however large the caller asks", () => {
+    for (const asked of [4, 6, 100, 1e6, Number.MAX_SAFE_INTEGER]) {
+      expect(clamp(asked)).toBe(MAX_PULL_BATCH);
+    }
+  });
+
+  it("floors at 1 for zero, negative and fractional asks", () => {
+    for (const asked of [0, -1, -1000, 0.4]) expect(clamp(asked)).toBe(1);
+  });
+
+  it("honours a smaller ask", () => {
+    expect(clamp(1)).toBe(1);
+    expect(clamp(2)).toBe(2);
+  });
+
+  it("does not return NaN for a non-finite ask", () => {
+    // `typeof body.limit === "number"` admits NaN and Infinity from JSON-ish
+    // callers; a NaN batch would make the candidate query `.limit(NaN)`.
+    expect(clamp(Number.NaN)).toBe(1);
+    expect(clamp(Number.POSITIVE_INFINITY)).toBe(MAX_PULL_BATCH);
+    expect(clamp(Number.NEGATIVE_INFINITY)).toBe(1);
+  });
+});

@@ -38,6 +38,7 @@ import {
   GEMINI_MODEL_VERSION,
 } from "@/lib/property/ai/providers/gemini-contract";
 import { PROPERTY_AI_ANALYSIS_CONTRACT_VERSION } from "@/lib/property/ai/contracts";
+import { isPropertyAiEnabled } from "@/lib/property/ai";
 
 /**
  * Callback token lifetime. DERIVED, not picked.
@@ -78,6 +79,26 @@ export async function claimAiRunForDispatch(
   | { ok: false; code: AiErrorCode }
 > {
   const db = supabaseAdmin();
+
+  // ── THE KILL SWITCH HAS TO BITE HERE, NOT ONLY AT REQUEST TIME ────────────
+  // MEASURED GAP: `isPropertyAiEnabled()` was consulted in exactly three places
+  // — the beta visibility check, run CREATION, and the room read — none of them
+  // on this path. So flipping the flag off stopped new runs being requested but
+  // did nothing about runs already QUEUED: the pull selected them, this claim
+  // dispatched them, Gemini was called and billed, and the callback committed
+  // observations, all with the feature nominally off. A switch that only stops
+  // the door and not the conveyor is not a switch.
+  //
+  // Refusing at the CLAIM leaves the run QUEUED and untouched — no attempt
+  // burned, no `dispatched_at`, nothing to reap — so turning the flag back on
+  // resumes the queue rather than resurrecting a half-dead run.
+  //
+  // `PROVIDER_UNAVAILABLE` rather than a new code: 0036 constrains
+  // `property_ai_runs.error_code` to a fixed CHECK list, and inventing
+  // AI_DISABLED would force a migration for a value this path never persists —
+  // `pullDispatchableRuns` skips a lost claim quietly. It also classifies as
+  // TRANSIENT, which is the truth: the switch is off, not the run broken.
+  if (!isPropertyAiEnabled()) return { ok: false, code: "PROVIDER_UNAVAILABLE" };
 
   const { data: run } = await db
     .from("property_ai_runs").select("*").eq("id", runId).maybeSingle();

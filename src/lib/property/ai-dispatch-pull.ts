@@ -61,20 +61,28 @@ export interface PullResult {
 export async function pullDispatchableRuns(limit = MAX_PULL_BATCH): Promise<PullResult> {
   const db = supabaseAdmin();
 
+  // MEASURED: the clamp used to be spent on the candidate query and the loop
+  // guard still compared against the CALLER's number, so `{"limit": 100}`
+  // returned 6 envelopes — twice the documented ceiling — because the break at
+  // `>= 100` could never fire. Clamp ONCE, here, and use that value for both.
+  // The unit test asserted the constant rather than the behaviour, which is
+  // exactly how a bound goes missing without anything turning red.
+  const batch = Math.max(1, Math.min(Math.floor(limit) || 1, MAX_PULL_BATCH));
+
   // Candidates only. The CLAIM is what actually decides — two dispatchers can
   // read the same row here and exactly one will win the guarded UPDATE inside
-  // `claimAiRunForDispatch`.
+  // `claimAiRunForDispatch`. Over-read so a lost race still fills the batch.
   const { data: candidates } = await db
     .from("property_ai_runs")
     .select("id")
     .eq("status", "QUEUED")
     .eq("provider", "gemini")
     .order("created_at", { ascending: true })
-    .limit(Math.max(1, Math.min(limit, MAX_PULL_BATCH)) * 2);
+    .limit(batch * 2);
 
   const envelopes: WorkerRequest[] = [];
   for (const row of candidates ?? []) {
-    if (envelopes.length >= limit) break;
+    if (envelopes.length >= batch) break;
     const claim = await claimAiRunForDispatch(row.id);
     // A loss is ordinary: another dispatcher took it, or the run stopped being
     // eligible. Skip quietly rather than failing the whole batch.
