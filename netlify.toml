@@ -80,3 +80,29 @@
   for = "/join"
   [headers.values]
     Cache-Control = "public, s-maxage=3600, stale-while-revalidate=86400"
+
+# ── sharp's native binary ───────────────────────────────────────────────────
+# MEASURED IN PRODUCTION, the day capture was switched on:
+#
+#   ERROR ⨯ Failed to load external module sharp-…:
+#           Could not load the "sharp" module using the linux-x64 runtime
+#
+# That is sharp's own message when it cannot require `@img/sharp-<platform>`.
+# Next already treats `sharp` as an external package (it is in Next's built-in
+# server-external-packages list), so the server function does a native require
+# at runtime — and the platform binary was not in the deployed bundle.
+#
+# It is absent because sharp resolves that binary through a LOOP OVER PLATFORM
+# NAMES, which is a dynamic require. Static tracing cannot see it, so nothing
+# pulls `@img/**` into the function even though `npm ci` installs it correctly
+# on the Linux builder. `included_files` is the way to tell the bundler about a
+# dependency the code never names literally.
+#
+# Why this mattered more than a missing thumbnail: sharp gates photo
+# VALIDATION, not just derivatives — `sharp(bytes).metadata()` is how the MIME
+# and dimensions are read from the decoded bytes rather than a header the
+# uploader controls. With the module unloadable, every captured photo was
+# quarantined as `decode:failed` and the renter was told "We couldn't read that
+# photo", which blames their camera for our packaging.
+[functions]
+  included_files = ["node_modules/@img/**"]
