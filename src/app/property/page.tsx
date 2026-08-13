@@ -38,7 +38,10 @@ export default async function PropertyHubPage() {
 
   return (
     <PlayShell>
-      <PublicNav />
+      {/* Auth-aware, like /beta and /community. These routes redirect a
+          signed-out visitor to sign-in, so the ONLY person who ever sees this
+          nav is signed in — a "Sign in" link here is always wrong. */}
+      <PublicNav signInLabel="Portal" signInHref="/portal" />
       <div className="mi-hub">
         <header className="mi-hub__head">
           <span className="play-eyebrow">Move-In Record</span>

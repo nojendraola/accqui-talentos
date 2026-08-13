@@ -66,8 +66,23 @@ export async function GET(request: Request): Promise<Response> {
     case "not_found":
       return json({ addresses: [] }, 200);
     case "provider_error":
+      // MEASURED: this said "temporarily unavailable" for every provider
+      // failure, including a DEPLETED API KEY — an account-level fault that no
+      // amount of retrying fixes. A renter tapping "Find my address" again and
+      // again because the copy promised it would come back is the product
+      // lying to them politely.
+      //
+      // The reason is logged (never the key, never the URL that carries it) so
+      // "address lookup is down" is diagnosable from the server rather than by
+      // someone reproducing it with curl. The renter-facing wording drops the
+      // promise and offers the one thing that actually helps.
+      console.error("[address] provider error:", outcome.reason);
       return json(
-        { addresses: [], error: "Address lookup is temporarily unavailable." },
+        {
+          addresses: [],
+          error:
+            "We can't look up addresses right now. This one's on us — please try again later.",
+        },
         502,
       );
     case "ok":
