@@ -33,6 +33,7 @@ import type { CaptureSessionView } from "@/app/property/capture-actions";
 import { LocationCheck } from "@/components/property/LocationCheck";
 import { LiveCamera } from "@/components/property/LiveCamera";
 import { RoomAiPanel } from "@/components/property/RoomAiPanel";
+import { InviteHousemates } from "@/components/property/InviteHousemates";
 import { getRoomAiView } from "@/app/property/property-ai-actions";
 import type { RoomAiView } from "@/lib/property/ai-room-view";
 import {
@@ -281,6 +282,10 @@ export function InspectionDashboard({
             </li>
           ))}
         </ul>
+        {/* The growth loop. One renter documenting a five-person flat should
+            become five people documenting it — the invite is the mechanism,
+            and it lives here because this is where you notice you're alone. */}
+        <InviteHousemates propertyId={view.propertyId} canManage={view.viewerCanManage} />
       </section>
 
       {/* A record that has not been opened for work yet.

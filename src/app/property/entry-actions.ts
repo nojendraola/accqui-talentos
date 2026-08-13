@@ -35,7 +35,6 @@ async function currentUserId(): Promise<string | null> {
 export async function getMoveInEntryState(): Promise<MoveInEntryState> {
   const userId = await currentUserId();
   if (!userId) return { kind: "SIGNED_OUT" };
-  if (!(await isBetaCohortMember(userId))) return { kind: "NOT_IN_BETA" };
 
   const db = supabaseAdmin();
 
@@ -52,7 +51,29 @@ export async function getMoveInEntryState(): Promise<MoveInEntryState> {
     const p = o.properties as unknown as { status: string } | null;
     return p?.status === "ACTIVE";
   });
-  if (!live) return { kind: "NO_PROPERTY" };
+
+  // ── THE COHORT GATES CREATING, NOT PARTICIPATING ──────────────────────────
+  // Checked HERE rather than at the top, and only for someone with no home.
+  //
+  // The gate used to be the first line of this function, which quietly killed
+  // the growth loop: a housemate invited to a property would arrive with a
+  // valid ACTIVE occupancy and be told the product wasn't available on their
+  // account. One acquisition can become five users only if the other four can
+  // actually get in.
+  //
+  // Being invited to a property IS the authorisation — the inviter had to hold
+  // manage rights, the invitation was minted server-side against a bounded
+  // start date, and accepting it created a real occupancy. Requiring a cohort
+  // row on top of that would mean the founder could invite people who then
+  // could not use what they were invited to.
+  //
+  // The beta stays controlled because the cohort still gates every path that
+  // CREATES a property, its rooms, or an inspection. A stranger cannot start
+  // one; a housemate can join one.
+  if (!live) {
+    if (!(await isBetaCohortMember(userId))) return { kind: "NOT_IN_BETA" };
+    return { kind: "NO_PROPERTY" };
+  }
 
   const property = live.properties as unknown as {
     id: string; address_line1: string; post_town: string | null; postcode: string;
