@@ -27,11 +27,13 @@ before this branch existed — the last three CI runs on `main` (`4b342c1`,
 
 ---
 
-## Baseline: 11 failing Playwright tests
+## Baseline: 12 failing Playwright tests (11 local, 1 CI-only)
 
 Measured locally after installing the Chromium binaries (the earlier run in this
 session produced `browserType.launch: Executable doesn't exist` for every test,
-so it was not usable evidence).
+so it was not usable evidence). The 12th failure appears only under CI's env and
+is covered in §3 below — a local run cannot see it, which is exactly why it had
+survived.
 
 | # | Test | Diagnosis |
 |---|---|---|
@@ -46,6 +48,7 @@ so it was not usable evidence).
 | 9 | `navigation-and-footer.spec.ts:36` hash anchors | Stale test (anchor removed) |
 | 10 | `navigation-and-footer.spec.ts:49` footer Contact | Stale test |
 | 11 | `navigation-and-footer.spec.ts:102` `/beta` sign-in href | Stale test |
+| 12 | `error-states.spec.ts:45` forgot-password enumeration safety | **CI environment defect** (§3) |
 
 ---
 
@@ -140,10 +143,61 @@ application.
 | Build | `npm run build` | **PASS** |
 | Unit | `npm run test:unit` | **PASS** — 634 passed, 23 files, 0 skipped |
 | Playwright + axe | `npx playwright test` | **PASS** — 104 passed, 2 skipped, 0 failed |
+| Playwright under CI env | same, with the workflow's env vars | **PASS** — 104 passed, 2 skipped, 0 failed |
 | Integration | `npx vitest run --config vitest.integration.config.ts` | **PARTIAL** — 99 passed, 17 failed, 9 skipped (see below) |
 
 CI (`.github/workflows/playwright.yml`) gates on the first seven of these. It
 does **not** run vitest at all — neither unit nor integration.
+
+### The 12th failure: a CI placeholder that was a DNS hole
+
+`error-states.spec.ts:45` ("any email returns the same enumeration-safe
+success") failed in CI on every run and passed on every local run. Neither the
+test nor the application was wrong — the CI environment could not reach the code
+path the test describes.
+
+`requestPasswordResetAction` (`src/app/auth/actions.ts`) is enumeration-safe
+because a **non-OK HTTP response** from Supabase becomes the generic reply:
+
+```ts
+if (!resp.ok) {                                   // Supabase 404s an unknown address
+  return { ok: true, message: "If that email is registered, …" };
+}
+…
+} catch (err) {                                   // transport died; nothing was attempted
+  return { ok: false, message: "Something went wrong. Please try again." };
+}
+```
+
+Both branches are correct. An unknown address must look identical to a known
+one; a network failure must not be dressed up as success, because no email was
+sent. Locally the server log shows the intended path exactly:
+`[auth] recovery generate failed: 404 user_not_found`.
+
+CI set `NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co"`, which is
+**NXDOMAIN** — verified: `curl` returns `Could not resolve host`, `nslookup`
+returns `NXDOMAIN`. So in CI the `fetch` threw before any HTTP status existed,
+the `catch` branch ran, and the success card the test waits for was never
+rendered. The workflow's own comment — "None of the test routes touch real
+Supabase" — was false for this route.
+
+**Fix: the placeholder, not the test.** `NEXT_PUBLIC_SUPABASE_URL` is now
+`https://example.com` — IANA-operated, reserved by RFC 2606, and it 404s every
+unknown path. The action therefore takes the `!resp.ok` branch, which is the
+same branch a genuinely unknown address takes in production, and the test
+exercises the security property it was written for.
+
+Deliberately **not** done: rewriting the assertion to accept the error state.
+That would have reported green on a code path the test never entered — the same
+mistake as widening the axe severity threshold, and worse for being a security
+test.
+
+Verified by reproducing CI locally with the workflow's exact env vars:
+
+| `NEXT_PUBLIC_SUPABASE_URL` | Result |
+|---|---|
+| `https://example.supabase.co` (before) | 1 failed, 103 passed, 2 skipped — the exact CI failure |
+| `https://example.com` (after) | **0 failed, 104 passed, 2 skipped** |
 
 ### Skipped tests, and the documented reason for each
 
