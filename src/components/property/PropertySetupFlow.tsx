@@ -175,8 +175,21 @@ export function PropertySetupFlow({
           scope: r.scope as string,
           sequence: i,
         })),
+        // "Just mine" means mine. Without this the room is created PRIVATE and
+        // belongs to nobody, and the dashboard shows the person who set it up
+        // their own bedroom labelled as a housemate's.
+        { assignPrivateToSelf: true },
       );
       if (!res.ok) { showError(res.message); return; }
+
+      // Say so if a private room was created but not claimed, rather than
+      // moving on and letting them discover it as "Housemate's room".
+      const wantedPrivate = rooms.filter((r) => r.scope === "PRIVATE").length;
+      if (wantedPrivate > 0 && res.data.assigned < wantedPrivate) {
+        setNotice(
+          "Your rooms are saved, but we couldn't mark all the private ones as yours. Tell us and we'll sort it.",
+        );
+      }
       setStep("start");
     } finally { setBusy(false); }
   };
