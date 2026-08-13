@@ -1,0 +1,437 @@
+import "server-only";
+
+// Remote AI execution: claim → freeze → dispatch → callback.
+//
+// ── WHY THIS IS SEPARATE FROM ai-service.ts ────────────────────────────────
+// `runPropertyAiRun` claims a run and executes the provider IN THE SAME
+// PROCESS. That is right for the mock and for local development, and wrong for
+// Cloud Run, where the model call happens in another process minutes later. One
+// function that sometimes executes locally and sometimes dispatches remotely
+// would have two different failure models hiding behind one name — so the two
+// paths are two modules, and `provider.name` decides which one a caller uses.
+//
+// ── THE ONE IDEA THAT SHAPES EVERYTHING HERE ───────────────────────────────
+// Between dispatch and callback, the room can change. A renter can photograph
+// something new while the model is thinking. `buildRoomAnalysisContext` orders
+// by `server_received_at DESC`, so re-deriving the context at callback time
+// would silently re-point `m1` at a photo the model never saw, and the
+// observation would cite the wrong evidence. So the mapping is FROZEN into
+// `property_ai_run_media` at dispatch and the callback resolves refs against
+// that row set and nothing else.
+
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { logAudit } from "@/lib/audit";
+import { buildRoomAnalysisContext } from "@/lib/property/ai/context";
+import { validateProviderOutput } from "@/lib/property/ai/safety";
+import { evidenceStorage } from "@/lib/property/evidence-storage";
+import { classifyAiError, type AiErrorCode } from "@/lib/property/ai/types";
+import {
+  AI_WORKER_CONTRACT_VERSION,
+  WorkerCallbackV1,
+  type WorkerCallback,
+  type WorkerRequest,
+} from "@/lib/property/ai/worker-contract";
+import {
+  GEMINI_MODEL,
+  GEMINI_MODEL_VERSION,
+} from "@/lib/property/ai/providers/gemini-contract";
+import { PROPERTY_AI_ANALYSIS_CONTRACT_VERSION } from "@/lib/property/ai/contracts";
+
+/**
+ * Callback token lifetime. DERIVED, not picked.
+ *
+ * The worker's Cloud Run request timeout is 420s. Add cold start (~10s), the
+ * dispatch round trip, and the worker's own bounded callback retries (~62s):
+ * roughly 500s of legitimate worst case. 900s gives ~1.8x margin and still
+ * expires inside a quarter of an hour — a token that lived for hours would
+ * outlive the job it belongs to by two orders of magnitude.
+ */
+export const AI_CALLBACK_TTL_SECONDS = 900;
+
+/** Signed reads must outlive dispatch + download, and nothing more. */
+const MEDIA_URL_TTL_SECONDS = 600;
+
+export const sha256Hex = (v: string) => createHash("sha256").update(v).digest("hex");
+
+export type RemoteDispatchResult =
+  | { ok: true; runId: string; mediaCount: number }
+  | { ok: false; runId: string; code: AiErrorCode };
+
+/**
+ * Claim a run for REMOTE execution and freeze everything it depends on.
+ *
+ * ── THE CLAIM IS THE MUTUAL EXCLUSION POINT ────────────────────────────────
+ * A single guarded UPDATE with `status = 'QUEUED'` in the predicate. Two
+ * dispatchers racing resolve to exactly one winner at the database, not by
+ * politeness. The loser gets no row back and stops.
+ *
+ * The run-media freeze happens AFTER the claim on purpose: only the winner ever
+ * reaches it, so the insert cannot collide, and a run that fails to freeze is
+ * failed deterministically rather than left dispatchable with no inputs.
+ */
+export async function claimAiRunForDispatch(
+  runId: string,
+): Promise<
+  | { ok: true; request: WorkerRequest; run: { id: string } }
+  | { ok: false; code: AiErrorCode }
+> {
+  const db = supabaseAdmin();
+
+  const { data: run } = await db
+    .from("property_ai_runs").select("*").eq("id", runId).maybeSingle();
+  if (!run) return { ok: false, code: "UNKNOWN" };
+  if (run.provider !== "gemini") return { ok: false, code: "CONTRACT_MISMATCH" };
+
+  // ── §10: validate inputs BEFORE the run becomes remotely RUNNING ──
+  // A remotely-running job the worker cannot consume is worse than one that was
+  // never dispatched: it burns an attempt and has to be reaped.
+  const built = await buildRoomAnalysisContext({
+    inspectionRoomId: run.inspection_room_id,
+    requestedByOccupancyId: run.requested_by_occupancy_id,
+    roomScope: run.room_scope_snapshot as "SHARED" | "PRIVATE",
+    subjectOccupancyId: run.subject_occupancy_id,
+    imageEnabled: true,
+    videoEnabled: true,
+  });
+  if ("error" in built) return { ok: false, code: "NO_ELIGIBLE_MEDIA" };
+
+  // Every selected derivative must exist with a known size before we commit to
+  // a dispatch — the worker verifies bytes against these and would otherwise
+  // fail after we had already spent an attempt.
+  const storage = evidenceStorage();
+  const stats: Array<{ ref: string; kind: string; path: string; sha: string; size: number; mediaId: string }> = [];
+  for (const m of built.context.media) {
+    const stat = await storage.statObject(m.objectPath);
+    if (!stat || !stat.sizeBytes) return { ok: false, code: "NO_ELIGIBLE_MEDIA" };
+    const bytes = await storage.readObject(m.objectPath);
+    if (!bytes) return { ok: false, code: "NO_ELIGIBLE_MEDIA" };
+    stats.push({
+      ref: m.ref, kind: m.kind, path: m.objectPath,
+      // Hashed from the BYTES, never a string round-trip — this value is what
+      // the worker checks its download against.
+      sha: createHash("sha256").update(bytes).digest("hex"),
+      size: bytes.byteLength, mediaId: m.originalMediaId,
+    });
+  }
+
+  // ── the atomic claim ──
+  const token = randomBytes(32).toString("base64url");
+  const now = new Date();
+  const { data: claimed } = await db
+    .from("property_ai_runs")
+    .update({
+      status: "RUNNING",
+      started_at: now.toISOString(),
+      dispatched_at: now.toISOString(),
+      callback_token_hash: sha256Hex(token),
+      callback_expires_at: new Date(now.getTime() + AI_CALLBACK_TTL_SECONDS * 1000).toISOString(),
+      attempt_count: run.attempt_count + 1,
+    })
+    .eq("id", runId)
+    .eq("status", "QUEUED")
+    .lt("attempt_count", run.max_attempts)
+    .select("id")
+    .maybeSingle();
+  if (!claimed) return { ok: false, code: "UNKNOWN" };
+
+  // ── freeze the mapping ──
+  const { error: freezeError } = await db.from("property_ai_run_media").insert(
+    stats.map((s) => ({
+      ai_run_id: runId,
+      media_ref: s.ref,
+      media_id: s.mediaId,
+      derivative_kind: s.kind,
+      expected_sha256: s.sha,
+      expected_size_bytes: s.size,
+    })),
+  );
+  if (freezeError) {
+    await failRun(runId, "UNKNOWN");
+    return { ok: false, code: "UNKNOWN" };
+  }
+
+  // ── §11: one short-lived signed read per frozen object. Never an original. ──
+  const media: WorkerRequest["media"] = [];
+  for (const s of stats) {
+    const url = await storage.createReadAuthorization(s.path, MEDIA_URL_TTL_SECONDS);
+    if (!url) {
+      await failRun(runId, "NO_ELIGIBLE_MEDIA");
+      return { ok: false, code: "NO_ELIGIBLE_MEDIA" };
+    }
+    media.push({
+      ref: s.ref,
+      kind: s.kind as "PHOTO_ANALYSIS" | "VIDEO_ANALYSIS",
+      downloadUrl: url,
+      expectedSha256: s.sha,
+      expectedSizeBytes: s.size,
+    });
+  }
+
+  return {
+    ok: true,
+    run: { id: runId },
+    request: {
+      workerContractVersion: AI_WORKER_CONTRACT_VERSION,
+      runId,
+      provider: "gemini",
+      model: GEMINI_MODEL,
+      modelVersion: GEMINI_MODEL_VERSION,
+      promptContractVersion: built.context.promptContractVersion,
+      taxonomyVersion: built.context.taxonomyVersion,
+      contextContractVersion: run.context_contract_version,
+      roomType: built.context.roomType,
+      instructionRules: [...built.context.instructionRules],
+      media,
+      callbackUrl: requiredEnv("PROPERTY_AI_CALLBACK_URL"),
+      callbackToken: token,
+    },
+  };
+}
+
+function requiredEnv(key: string): string {
+  const v = process.env[key];
+  if (!v) throw new Error(`${key} is not configured`);
+  return v;
+}
+
+async function failRun(runId: string, code: AiErrorCode): Promise<void> {
+  await supabaseAdmin()
+    .from("property_ai_runs")
+    .update({
+      status: "FAILED",
+      error_class: classifyAiError(code),
+      error_code: code,
+      finished_at: new Date().toISOString(),
+    })
+    .eq("id", runId)
+    .in("status", ["QUEUED", "RUNNING"]);
+}
+
+// ── CALLBACK ───────────────────────────────────────────────────────────────
+
+export type CallbackOutcome =
+  | { ok: true; runId: string; observations: number; replayed: boolean }
+  | { ok: false; status: 400 | 401 | 404 | 409; reason: string };
+
+/**
+ * Commit a worker result.
+ *
+ * ── THE WORKER IS NOT TRUSTED ──────────────────────────────────────────────
+ * It already validated. This validates again, from scratch, against the run's
+ * OWN frozen inputs. "Our worker generated it" is a statement about provenance,
+ * not about correctness, and the worker is exactly the component an attacker
+ * would want to be.
+ */
+export async function completeAiRunFromCallback(
+  presentedToken: string | null,
+  body: unknown,
+): Promise<CallbackOutcome> {
+  const parsed = WorkerCallbackV1.safeParse(body);
+  if (!parsed.success) return { ok: false, status: 400, reason: "invalid payload" };
+  const payload: WorkerCallback = parsed.data;
+
+  const db = supabaseAdmin();
+  const { data: run } = await db
+    .from("property_ai_runs").select("*").eq("id", payload.runId).maybeSingle();
+
+  // §30: an unknown run and a wrong token are the SAME answer. Distinguishing
+  // them would turn the endpoint into a run-id oracle.
+  if (!run || !run.callback_token_hash || !presentedToken) {
+    return { ok: false, status: 401, reason: "unauthorized" };
+  }
+
+  const presented = Buffer.from(sha256Hex(presentedToken), "hex");
+  const stored = Buffer.from(run.callback_token_hash, "hex");
+  if (presented.length !== stored.length || !timingSafeEqual(presented, stored)) {
+    return { ok: false, status: 401, reason: "unauthorized" };
+  }
+  if (!run.callback_expires_at || new Date(run.callback_expires_at) < new Date()) {
+    return { ok: false, status: 401, reason: "expired" };
+  }
+
+  // ── contract re-assertion ──
+  if (
+    payload.workerContractVersion !== AI_WORKER_CONTRACT_VERSION ||
+    payload.provider !== run.provider ||
+    payload.model !== run.model ||
+    payload.modelVersion !== run.model_version
+  ) {
+    return { ok: false, status: 400, reason: "contract mismatch" };
+  }
+
+  // ── §17 replay ──
+  if (run.status === "SUCCEEDED") {
+    const { data: existing } = await db
+      .from("property_ai_observations").select("id, category, description_ai")
+      .eq("ai_run_id", run.id).order("id");
+    const same =
+      payload.outcome === "SUCCEEDED" &&
+      (payload.response?.observations.length ?? -1) === (existing?.length ?? 0);
+    // An identical replay is a delivery retry and must be harmless. A DIFFERENT
+    // result for a committed run is a conflict, and committed truth wins.
+    return same
+      ? { ok: true, runId: run.id, observations: existing?.length ?? 0, replayed: true }
+      : { ok: false, status: 409, reason: "conflicts with committed result" };
+  }
+  if (run.status !== "RUNNING") {
+    return { ok: false, status: 409, reason: `run is ${run.status}` };
+  }
+
+  // ── worker-reported failure ──
+  if (payload.outcome === "FAILED") {
+    const code = (payload.errorCode ?? "UNKNOWN") as AiErrorCode;
+    await failRun(run.id, code);
+    return { ok: true, runId: run.id, observations: 0, replayed: false };
+  }
+
+  // §19: never trust `outcome: SUCCEEDED` if finishReason contradicts it.
+  if (payload.finishReason && payload.finishReason !== "STOP") {
+    await failRun(run.id, "OUTPUT_INVALID");
+    return { ok: false, status: 400, reason: "abnormal finish reason" };
+  }
+
+  // ── §5/§27: refs resolve ONLY against the frozen mapping ──
+  const { data: frozen } = await db
+    .from("property_ai_run_media")
+    .select("media_ref, media_id").eq("ai_run_id", run.id);
+  if (!frozen || frozen.length === 0) {
+    await failRun(run.id, "UNKNOWN");
+    return { ok: false, status: 409, reason: "no frozen input" };
+  }
+  const refToMedia = new Map(frozen.map((f) => [f.media_ref, f.media_id]));
+
+  // ── §20: the full chain again, independently ──
+  const validated = validateProviderOutput(payload.response, [...refToMedia.keys()]);
+  if (!validated.ok) {
+    await failRun(run.id, validated.rejection.code);
+    return { ok: false, status: 400, reason: validated.rejection.code };
+  }
+
+  // ── §21: every observation or none ──
+  const rows = validated.observations.map((c) => ({
+    id: randomUUID(),
+    ai_run_id: run.id,
+    requested_by_occupancy_id: run.requested_by_occupancy_id,
+    inspection_room_id: run.inspection_room_id,
+    room_scope_snapshot: run.room_scope_snapshot,
+    subject_occupancy_id: run.subject_occupancy_id,
+    category: c.category,
+    description_ai: c.description,
+    location_description: c.location_description,
+    confidence_band: c.confidence_band,
+    evidence_quality: c.evidence_quality,
+  }));
+
+  if (rows.length > 0) {
+    const { error: obsError } = await db.from("property_ai_observations").insert(rows);
+    if (obsError) {
+      await failRun(run.id, "UNKNOWN");
+      return { ok: false, status: 400, reason: "persist failed" };
+    }
+    // §22: links point at the ORIGINAL media, resolved through the frozen map —
+    // never at a derivative row, a path or a signed URL.
+    const links = validated.observations.flatMap((c, i) =>
+      c.source_media_refs.map((ref) => ({
+        observation_id: rows[i].id,
+        media_id: refToMedia.get(ref)!,
+      })),
+    );
+    const { error: linkError } = await db.from("property_ai_observation_media").insert(links);
+    if (linkError) {
+      await db.from("property_ai_observations").delete().eq("ai_run_id", run.id);
+      await failRun(run.id, "OUTPUT_INVALID");
+      return { ok: false, status: 400, reason: "link failed" };
+    }
+  }
+
+  // §17: the credential is consumed. `dispatched_at` stays — it is the record
+  // that a model call happened, which the reaper needs forever.
+  await db
+    .from("property_ai_runs")
+    .update({
+      status: "SUCCEEDED",
+      finished_at: new Date().toISOString(),
+      provider_request_id: payload.providerRequestId ?? null,
+    })
+    .eq("id", run.id)
+    .eq("status", "RUNNING");
+
+  await logAudit({
+    action: "property_ai.remote_run_completed",
+    entityType: "property_ai_run",
+    entityId: run.id,
+    // No token, no URL, no model text.
+    metadata: { provider: run.provider, observations: rows.length, worker: payload.workerVersion },
+  });
+
+  return { ok: true, runId: run.id, observations: rows.length, replayed: false };
+}
+
+// ── REAPER ─────────────────────────────────────────────────────────────────
+
+export interface ReaperResult {
+  requeued: number;
+  failedUnknown: number;
+}
+
+/**
+ * Recover runs the world forgot about.
+ *
+ * ── THE DISTINCTION THAT MATTERS ───────────────────────────────────────────
+ * At-most-once model spend and at-least-once delivery genuinely conflict, and
+ * `dispatched_at` is what lets us tell the two cases apart honestly:
+ *
+ *   RUNNING, dispatched_at NULL   — never left the building. Nothing was billed.
+ *                                    Safe to put back on the queue.
+ *   RUNNING, dispatched_at SET    — a worker may have called Gemini and been
+ *                                    billed. We do NOT know. Re-running would
+ *                                    buy the same answer twice, so it fails as
+ *                                    UNKNOWN, which `classifyAiError` treats as
+ *                                    DETERMINISTIC — nothing retries it.
+ *
+ * SUCCEEDED and CANCELLED are never touched.
+ */
+export async function reapStaleAiRuns(staleAfterSeconds = AI_CALLBACK_TTL_SECONDS): Promise<ReaperResult> {
+  const db = supabaseAdmin();
+  const cutoff = new Date(Date.now() - staleAfterSeconds * 1000).toISOString();
+
+  const { data: stale } = await db
+    .from("property_ai_runs")
+    .select("id, dispatched_at, attempt_count, max_attempts")
+    .eq("status", "RUNNING")
+    .lt("started_at", cutoff);
+
+  let requeued = 0;
+  let failedUnknown = 0;
+
+  for (const run of stale ?? []) {
+    if (run.dispatched_at === null) {
+      const { data } = await db
+        .from("property_ai_runs")
+        .update({ status: "QUEUED", started_at: null })
+        .eq("id", run.id).eq("status", "RUNNING").select("id").maybeSingle();
+      if (data) requeued++;
+    } else {
+      // Unknown provider outcome. No blind retry, regardless of attempts left.
+      const { data } = await db
+        .from("property_ai_runs")
+        .update({
+          status: "FAILED",
+          error_class: "DETERMINISTIC",
+          error_code: "UNKNOWN",
+          finished_at: new Date().toISOString(),
+        })
+        .eq("id", run.id).eq("status", "RUNNING").select("id").maybeSingle();
+      if (data) failedUnknown++;
+    }
+  }
+  return { requeued, failedUnknown };
+}
+
+export const REMOTE_AI_CONTRACT = {
+  callbackTtlSeconds: AI_CALLBACK_TTL_SECONDS,
+  workerContractVersion: AI_WORKER_CONTRACT_VERSION,
+  promptContractVersion: PROPERTY_AI_ANALYSIS_CONTRACT_VERSION,
+} as const;

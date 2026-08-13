@@ -1,0 +1,5 @@
+# Build output and vendored deps. `dist/index.js` is a 560KB bundle regenerated
+# by `node build.mjs` from source that IS tracked — committing it would put a
+# generated artifact in review diffs and let it drift from its inputs.
+node_modules/
+dist/

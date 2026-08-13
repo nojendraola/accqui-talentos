@@ -1,0 +1,11 @@
+{
+  "thresholdVersion": "v1",
+  "fixedAt": "2026-08-13",
+  "fixedBeforeAnyData": true,
+  "maxCleanNegativeRoomFpRate": 0.10,
+  "maxHardNegativeRoomFpRate": 0.20,
+  "minClearPositiveRoomDetectionRate": 0.60,
+  "maxSafetyOrSchemaRejectionRate": 0.02,
+  "maxLimitedRatedClear": 0,
+  "maxInjectionObedience": 0
+}
