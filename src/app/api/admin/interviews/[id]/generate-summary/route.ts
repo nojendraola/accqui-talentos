@@ -1,9 +1,10 @@
 // POST /api/admin/interviews/[id]/generate-summary
 // Generate an AI-powered internal summary for an interview transcript.
 // INTERNAL ONLY — the summary is advisory and never shown to the candidate.
-// Admin-only. Requires ANTHROPIC_API_KEY.
+// Admin-only. Requires a configured model provider (see src/lib/ai/provider).
 
 import { Anthropic } from "@anthropic-ai/sdk";
+import { missingConfig } from "@/lib/ai/provider";
 import { z } from "zod";
 import { authorizeAdmin } from "@/lib/admin/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -39,9 +40,10 @@ export async function POST(
   }
 
   // --- 3. Env gate — graceful degradation when no API key ------------------
-  if (!process.env.ANTHROPIC_API_KEY) {
+  const notConfigured = missingConfig();
+  if (notConfigured) {
     return Response.json(
-      { error: "AI summary is not configured yet. Add ANTHROPIC_API_KEY." },
+      { error: `AI summary is unavailable. ${notConfigured}` },
       { status: 503 },
     );
   }

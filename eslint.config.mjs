@@ -19,6 +19,7 @@ const eslintConfig = defineConfig([
             "@google-cloud/vertexai",
             "@google-cloud/aiplatform",
             "@anthropic-ai/sdk",
+            "@anthropic-ai/vertex-sdk",
           ],
           message: "Model SDKs may only be imported from src/lib/property/ai/providers/.",
         }],
@@ -30,7 +31,7 @@ const eslintConfig = defineConfig([
       // resolver's import graph), which is precisely why this hole mattered.
       "no-restricted-syntax": ["error", {
         selector:
-          "ImportExpression > Literal[value=/^(@google\\u002Fgenai|@google-cloud\\u002F(vertexai|aiplatform)|@anthropic-ai\\u002Fsdk)$/]",
+          "ImportExpression > Literal[value=/^(@google\\u002Fgenai|@google-cloud\\u002F(vertexai|aiplatform)|@anthropic-ai\\u002F(sdk|vertex-sdk))$/]",
         message: "Model SDKs may only be imported from src/lib/property/ai/providers/.",
       }],
     },

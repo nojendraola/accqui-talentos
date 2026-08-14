@@ -5,6 +5,7 @@
 // AI never decides anything here; the decision was already made by a human.
 
 import { Anthropic } from "@anthropic-ai/sdk";
+import { missingConfig } from "@/lib/ai/provider";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import { authorizeAdmin } from "@/lib/admin/guards";
@@ -29,9 +30,10 @@ export async function POST(
   const auth = await authorizeAdmin();
   if (!auth.ok) return json({ error: auth.error }, auth.status);
 
-  if (!process.env.ANTHROPIC_API_KEY) {
+  const notConfigured = missingConfig();
+  if (notConfigured) {
     return json(
-      { error: "Feedback generation isn't configured yet. Add ANTHROPIC_API_KEY." },
+      { error: `Feedback generation is unavailable. ${notConfigured}` },
       503,
     );
   }

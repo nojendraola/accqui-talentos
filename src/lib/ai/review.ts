@@ -7,10 +7,10 @@
 // (No `server-only` guard: that package isn't installed in this repo. This
 // module is only imported from the server-side route handler.)
 
-import Anthropic from "@anthropic-ai/sdk";
-
-// Current Sonnet. Kept in one place so callers can record which model scored.
-const MODEL = "claude-sonnet-4-5";
+// The SDK is a TYPE dependency here — the client itself is built by the seam,
+// which decides vendor and model together. See `./provider`.
+import type Anthropic from "@anthropic-ai/sdk";
+import { resolveTalentAi } from "./provider";
 
 // ---------------------------------------------------------------------------
 // Rubric (total /100). Each dimension has a fixed maximum; the model is asked
@@ -252,17 +252,12 @@ export async function reviewCandidate(input: {
   promptTokens: number;
   completionTokens: number;
 }> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
-    // The route handler checks this first and returns 503; this guard keeps the
-    // function safe if called directly.
-    throw new Error("ANTHROPIC_API_KEY is not set");
-  }
-
-  const client = new Anthropic({ apiKey });
+  // The route handler checks configuration first and returns 503; this throws
+  // with the provider-specific reason if the function is called directly.
+  const { client, model } = resolveTalentAi();
 
   const response = await client.messages.create({
-    model: MODEL,
+    model,
     max_tokens: 2048,
     system: SYSTEM_PROMPT,
     tools: [REVIEW_TOOL],

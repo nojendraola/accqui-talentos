@@ -13,7 +13,8 @@
     "test:unit:watch": "vitest"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.102.0",
+    "@anthropic-ai/sdk": "^0.117.1",
+    "@anthropic-ai/vertex-sdk": "^0.19.4",
     "@google/genai": "^2.16.0",
     "@notionhq/client": "^5.22.0",
     "@supabase/ssr": "^0.10.3",
