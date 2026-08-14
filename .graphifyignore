@@ -1,0 +1,20 @@
+# What the knowledge graph should not spend a model on.
+#
+# Images are excluded wholesale. All 64 in this repo are placeholders, site
+# assets, or the synthetic ffmpeg geometry in tests/fixtures/ai-spike — none of
+# them carry a fact about how this system works, and a vision model reading a
+# logo costs real money to learn nothing. If a genuine architecture diagram is
+# ever added, whitelist that file rather than reopening the whole category.
+public/
+tests/fixtures/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.svg
+*.ico
+
+# Generated: a lockfile is 20k lines describing versions, not design.
+package-lock.json
+graphify-out/
