@@ -46,3 +46,21 @@ next-env.d.ts
 
 # Local Netlify folder
 .netlify
+
+# Agent scratch — worktrees and local skill state
+.claude/worktrees/
+
+# Personal agent settings. Only a developer's own global gitignore keeps this
+# out by default, and a global rule does not travel with the repository — so
+# state it here, where it protects whoever clones next rather than only the
+# machine that happened to configure it.
+.claude/settings.local.json
+
+# graphify — a DERIVED artefact, regenerated from the code it describes.
+# Not committed, deliberately: CLAUDE.md tells whoever works here to run
+# `graphify update .` after changing code, so a committed copy would go stale
+# on every merge and then quietly answer questions about a codebase that no
+# longer exists. Every rule that reads it is already conditional on the file
+# being present, so an absent graph degrades to ordinary reading rather than
+# to a wrong answer. Build your own with `graphify .`.
+/graphify-out/
