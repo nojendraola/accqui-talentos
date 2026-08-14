@@ -21,6 +21,7 @@ import { Anthropic } from "@anthropic-ai/sdk";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import { reviewCandidate } from "@/lib/ai/review";
+import { isTalentAiConfigured } from "@/lib/ai/provider";
 
 type CandidateScoreInsert =
   Database["public"]["Tables"]["candidate_scores"]["Insert"];
@@ -44,8 +45,11 @@ export interface AiReviewActor {
 // Stable error messages. The route maps these back to the HTTP statuses the
 // pre-refactor route returned — keep them in lockstep with
 // httpStatusForAiReviewError below.
-const ERR_NOT_CONFIGURED =
-  "AI review is not configured yet. Add ANTHROPIC_API_KEY.";
+// Provider-neutral by design: this exact value is switched on below to pick an
+// HTTP status, so it must stay stable, which means it must not name a
+// vendor-specific variable that may not be the one in use. The route surfaces
+// the specific missing variable via `missingConfig()`.
+const ERR_NOT_CONFIGURED = "AI review is not configured yet.";
 const ERR_NOT_FOUND = "Applicant not found.";
 const ERR_ANSWERS_LOAD = "Could not load candidate answers.";
 const ERR_SAVE = "Could not save the AI review.";
@@ -80,10 +84,10 @@ export async function runAiReview(
   trigger: "manual" | "auto",
   actor?: AiReviewActor,
 ): Promise<RunAiReviewResult> {
-  // Defensive env gate. The route 503s before calling and the auto trigger
-  // checks the key first, but a misconfigured caller must never reach the
-  // provider SDK with an empty key.
-  if (!process.env.ANTHROPIC_API_KEY) {
+  // Defensive config gate. The route 503s before calling and the auto trigger
+  // checks first, but a misconfigured caller must never reach a provider SDK
+  // with no credential.
+  if (!isTalentAiConfigured()) {
     return { ok: false, error: ERR_NOT_CONFIGURED };
   }
 

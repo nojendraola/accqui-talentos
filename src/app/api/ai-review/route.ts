@@ -5,10 +5,11 @@
 // with the post-submit auto trigger). This route keeps ONLY the gates:
 //   1. Validate body { applicantId }.
 //   2. Authenticate the caller and verify admin/super_admin role.
-//   3. If ANTHROPIC_API_KEY is absent -> 503 (AI not configured yet).
+//   3. If no model provider is configured -> 503 (AI not configured yet).
 //   4. Delegate to runAiReview(id, 'manual') and map its result back to the
 //      pre-refactor response shape (RunAiReviewButton depends on it).
 
+import { missingConfig } from "@/lib/ai/provider";
 import { supabaseServer } from "@/lib/supabase/server";
 import {
   runAiReview,
@@ -57,12 +58,13 @@ export async function POST(request: Request): Promise<Response> {
     return json({ error: "Admin access required." }, 403);
   }
 
-  // --- 3. Graceful degradation when no API key is configured --------------
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return json(
-      { error: "AI review is not configured yet. Add ANTHROPIC_API_KEY." },
-      503,
-    );
+  // --- 3. Graceful degradation when no model provider is configured -------
+  // The reason comes from the seam so it names the variable that is actually
+  // missing for the provider actually selected — telling an operator running
+  // on Vertex to "add ANTHROPIC_API_KEY" would send them to a dead end.
+  const notConfigured = missingConfig();
+  if (notConfigured) {
+    return json({ error: `AI review is unavailable. ${notConfigured}` }, 503);
   }
 
   // --- 4. Delegate to the shared pipeline ----------------------------------

@@ -16,6 +16,7 @@ import { RETENTION_POLICY } from "@/lib/constants/uploads";
 import { sendApplicationReceived } from "@/lib/email/resend";
 import { ensurePortalAccess } from "@/lib/auth/portalAccess";
 import { runAiReview } from "@/lib/ai/run-review";
+import { isTalentAiConfigured } from "@/lib/ai/provider";
 import { logAudit } from "@/lib/audit";
 
 /** Months from now as an ISO date string (YYYY-MM-DD). */
@@ -227,7 +228,7 @@ export async function submitApplication(
     // remain founder decisions.
     if (
       process.env.AUTO_AI_ENABLED === "true" &&
-      process.env.ANTHROPIC_API_KEY
+      isTalentAiConfigured()
     ) {
       after(() =>
         runAutoAiReview(applicantId).catch((err) => {

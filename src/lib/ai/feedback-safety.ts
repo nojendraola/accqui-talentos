@@ -7,14 +7,15 @@
 //      kinder rewrites.
 //
 // A report can only be marked `passed` when BOTH layers ran and found nothing.
-// Without ANTHROPIC_API_KEY the AI layer can't run, so `aiChecked` is false and
-// the route must treat a clean result as `needs_review`, never `passed`.
+// With no model provider configured the AI layer can't run, so `aiChecked` is
+// false and the route must treat a clean result as `needs_review`, never
+// `passed`.
 //
-// Do NOT import from a client component — it reads ANTHROPIC_API_KEY.
+// Do NOT import from a client component — it reads model credentials.
 
-import Anthropic from "@anthropic-ai/sdk";
-
-const MODEL = "claude-sonnet-4-5";
+// Type-only: the client and its model are built together by the seam.
+import type Anthropic from "@anthropic-ai/sdk";
+import { isTalentAiConfigured, resolveTalentAi } from "./provider";
 
 export interface SafetyResult {
   /** True only when no issues were found by the layers that ran. */
@@ -147,13 +148,15 @@ function toStringArray(value: unknown): string[] {
 async function runAi(
   text: string,
 ): Promise<{ safe: boolean; issues: string[]; flagged: string[]; rewrites: string[] } | null> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return null;
+  // Returning null (rather than throwing) is what keeps `aiChecked` false and
+  // forces `needs_review` upstream — an unconfigured provider must never read
+  // as a clean pass.
+  if (!isTalentAiConfigured()) return null;
 
   try {
-    const client = new Anthropic({ apiKey });
+    const { client, model } = resolveTalentAi();
     const response = await client.messages.create({
-      model: MODEL,
+      model,
       max_tokens: 1536,
       system: SYSTEM_PROMPT,
       tools: [TOOL],

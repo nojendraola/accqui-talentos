@@ -7,9 +7,9 @@
 // Mirrors the structure of src/lib/ai/review.ts (forced tool-use, defensive
 // coercion) so the codebase has one AI pattern.
 
-import Anthropic from "@anthropic-ai/sdk";
-
-const MODEL = "claude-sonnet-4-5";
+// Type-only: the client and its model are built together by the seam.
+import type Anthropic from "@anthropic-ai/sdk";
+import { resolveTalentAi } from "./provider";
 
 export interface InterviewSummaryResult {
   summary: string;
@@ -175,15 +175,10 @@ export async function summariseInterview(input: InterviewSummaryInput): Promise<
   promptTokens: number;
   completionTokens: number;
 }> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
-    throw new Error("ANTHROPIC_API_KEY is not set");
-  }
-
-  const client = new Anthropic({ apiKey });
+  const { client, model } = resolveTalentAi();
 
   const response = await client.messages.create({
-    model: MODEL,
+    model,
     max_tokens: 2048,
     system: SYSTEM_PROMPT,
     tools: [TOOL],
