@@ -7,6 +7,8 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
 import { supabaseServer } from "@/lib/supabase/server";
+import { safeNext } from "@/lib/auth/safe-next";
+import { siteOrigin } from "@/lib/auth/site-origin";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SignUpForm } from "@/components/auth/SignUpForm";
 
@@ -22,13 +24,16 @@ export default async function SignUpPage({
   searchParams: Promise<{ next?: string }>;
 }) {
   const { next } = await searchParams;
-  const safeNext = next && next.startsWith("/") && !next.startsWith("//") ? next : "/portal";
+  // Renamed from `safeNext` so it does not shadow the shared helper it now
+  // calls; the local prefix check it replaced passed "/\evil.com" into
+  // redirect() below.
+  const nextPath = safeNext(next, siteOrigin());
 
   const supabase = await supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
-  if (user) redirect(safeNext);
+  if (user) redirect(nextPath);
 
-  const signinHref = `/auth/signin${safeNext !== "/portal" ? `?next=${encodeURIComponent(safeNext)}` : ""}`;
+  const signinHref = `/auth/signin${nextPath !== "/portal" ? `?next=${encodeURIComponent(nextPath)}` : ""}`;
 
   return (
     <AuthShell

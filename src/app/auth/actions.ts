@@ -20,6 +20,8 @@
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { sendMagicLink, sendPasswordResetLink } from "@/lib/email/resend";
+import { safeNext } from "@/lib/auth/safe-next";
+import { siteOrigin } from "@/lib/auth/site-origin";
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const PASSWORD_MIN = 8;
@@ -48,17 +50,13 @@ function validatePassword(raw: string | undefined): string | null {
   return p;
 }
 
-function safeNext(raw: string | undefined | null): string {
-  if (!raw || typeof raw !== "string") return "/portal";
-  if (!raw.startsWith("/") || raw.startsWith("//")) return "/portal";
-  return raw;
-}
+// safeNext now lives in @/lib/auth/safe-next — the local copy here rejected
+// "//evil.com" but passed "/\evil.com", which the URL parser resolves to
+// https://evil.com/. See that module for why the check is an origin
+// comparison rather than a prefix rule.
 
 function getOrigin(): string {
-  return (
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
-    "https://accqui.com"
-  );
+  return siteOrigin();
 }
 
 // ─── GOOGLE OAUTH ───────────────────────────────────────────────────────────
@@ -86,7 +84,7 @@ function getOrigin(): string {
 export async function signInWithGoogleAction(
   rawNext?: string,
 ): Promise<ActionResult> {
-  const next = safeNext(rawNext);
+  const next = safeNext(rawNext, getOrigin());
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
@@ -116,7 +114,7 @@ export async function sendMagicLinkAction(
   const email = validateEmail(rawEmail);
   if (!email) return { ok: false, message: "Please enter a valid email address." };
 
-  const next = safeNext(rawNext);
+  const next = safeNext(rawNext, getOrigin());
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -182,7 +180,7 @@ export async function signInWithPasswordAction(
     };
   }
 
-  const next = safeNext(rawNext);
+  const next = safeNext(rawNext, getOrigin());
   const supabase = await supabaseServer();
 
   const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -222,7 +220,7 @@ export async function signUpAction(
       message: "Please enter your name (at least 2 characters).",
     };
   }
-  const next = safeNext(rawNext);
+  const next = safeNext(rawNext, getOrigin());
   const supabase = await supabaseServer();
 
   const { data, error } = await supabase.auth.signUp({

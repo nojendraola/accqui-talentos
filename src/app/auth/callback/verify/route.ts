@@ -5,6 +5,7 @@
 // Flow: SignInForm → email link → /auth/callback?code=…&next=/portal → /portal
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
+import { safeNext } from "@/lib/auth/safe-next";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -17,9 +18,12 @@ export async function GET(request: Request) {
     process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
     new URL(request.url).origin;
 
-  // Only allow same-site relative redirects to avoid an open-redirect.
-  const nextParam = searchParams.get("next");
-  const next = nextParam && nextParam.startsWith("/") ? nextParam : "/portal";
+  // Only allow same-site relative redirects to avoid an open-redirect. This
+  // gate is shared with the auth actions, pages and hash handler — the local
+  // copy that stood here accepted anything starting with "/", which passed
+  // "//evil.com" and "/\evil.com" straight through to line 35's
+  // new URL(next, origin). Resolve against the SAME origin we redirect to.
+  const next = safeNext(searchParams.get("next"), origin);
 
   if (!code) {
     return NextResponse.redirect(new URL("/portal?error=auth", origin));

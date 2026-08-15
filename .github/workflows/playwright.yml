@@ -1,4 +1,4 @@
-# Playwright + lint + typecheck + build pipeline.
+# Lint + typecheck + unit tests + build + Playwright pipeline.
 #
 # Fires on every PR and every push to main. Each job runs on Ubuntu, with
 # Node pinned to the same major version we use locally (package.json
@@ -9,8 +9,11 @@
 #     playwright.config.ts which has a single chromium project).
 #   - npm ci is used (not npm install) so the lockfile is the source of
 #     truth and an unexpected dep upgrade can't break CI silently.
-#   - Lint + tsc + build run first; if any fails, Playwright doesn't run
-#     (no point — the app can't compile).
+#   - Gates run cheapest-first: lint, tsc, the unit suite, then build, and
+#     only then Playwright. Each stage costs more than the one before it, so
+#     the earliest failure is also the fastest one to report — and a browser
+#     run is pointless if the app can't compile or the domain predicates are
+#     already wrong.
 #   - On test failure, the Playwright HTML report + per-test artefacts
 #     (screenshot/video/trace) are uploaded as an artefact so we can
 #     debug without re-running locally.
@@ -29,7 +32,7 @@ concurrency:
 
 jobs:
   test:
-    name: Lint, typecheck, build, Playwright
+    name: Lint, typecheck, unit tests, build, Playwright
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -98,6 +101,20 @@ jobs:
 
       - name: Typecheck (tests/e2e)
         run: npx tsc --noEmit -p tests/e2e/tsconfig.json
+
+      - name: Unit tests
+        # The only automated coverage of the property-domain predicates —
+        # occupancy overlap, inspection access, capture-gate accuracy,
+        # derivative access. No browser, no services, no secrets, ~2s. It runs
+        # BEFORE build so a domain-logic regression fails in seconds instead of
+        # after a full Next build and a Playwright run.
+        #
+        # tests/integration/ is deliberately NOT gated here: those specs
+        # readFileSync(".env.local") at module top level, so in CI they hard
+        # ERROR rather than skip, and they need two real auth users. They have
+        # no npm script, and vitest.config.ts scopes `include` to tests/unit/**,
+        # so this step cannot pick them up by accident.
+        run: npm run test:unit
 
       - name: Build
         run: npm run build
