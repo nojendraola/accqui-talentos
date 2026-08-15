@@ -1,0 +1,1417 @@
+# Accqui /v1 — the platform-neutral API contract.
+#
+# ── WHY THIS FILE EXISTS AT ALL ────────────────────────────────────────────
+# The web app is TypeScript, the phone app is Swift, and the founder wants an
+# Android app to cost a fraction of the second client rather than the same as
+# the first. That only happens if the contract is not written in either
+# language. A shared `types.ts` is not a contract — it is a TypeScript file
+# that Swift and Kotlin cannot read, so each of them gets a hand-written copy,
+# and the copies drift. One hand-written copy is a bug waiting; two is a
+# maintenance model.
+#
+# So the contract is an OpenAPI document. Each client GENERATES from it (or is
+# hand-written against it and diffed against it), and none of them is the
+# source of truth. See README.md in this directory for the rules that make
+# that stick.
+#
+# ── THE ENUMS ARE THE POINT ────────────────────────────────────────────────
+# Every enum below is copied from the module that is already the in-code
+# authority, which in turn mirrors a CHECK constraint in SQL. They are named
+# components, never inline, because an inline `enum:` generates an anonymous
+# nested type in both the Swift and Kotlin generators — which is precisely the
+# per-client mapping layer this file exists to delete. Sources:
+#   ApiErrorCode                       src/lib/api/v1/response.ts
+#   InspectionStatus, InspectionType   src/lib/property/inspection.ts
+#   ParticipantRole, ParticipantStatus src/lib/property/inspection.ts
+#   InspectionRoomStatus               src/lib/property/inspection.ts
+#   RoomScope, RoomType                src/lib/property/rooms.ts
+#   Jurisdiction                       src/lib/property/jurisdiction.ts
+#   OccupancySource, OccupancyStatus,
+#   OccupancyRole, PropertyStatus      src/lib/property/occupancy.ts
+# If a value is added there, it is added here, and that is a versioned change.
+#
+# ── OPENAPI 3.1, NOT 3.0 ───────────────────────────────────────────────────
+# 3.1 is a strict superset of JSON Schema, so nullability is `type: [x, "null"]`
+# and NOT the 3.0 `nullable: true` keyword — which no longer exists and is
+# silently ignored by 3.1 tooling, producing non-optional fields in generated
+# Swift/Kotlin that then crash on a real null. Every nullable field here uses
+# the union form on purpose.
+
+openapi: 3.1.1
+
+info:
+  title: Accqui Move-In API
+  version: 1.0.0
+  summary: The renter-facing Move-In Record surface, as a language-neutral contract.
+  description: |
+    The `/v1` surface backing the Accqui Move-In Record.
+
+    **This document is the source of truth.** Clients are generated from it or
+    written against it; it is never regenerated from a client.
+
+    ### Reading the status markers
+
+    Every operation carries an `x-status` extension:
+
+    - `implemented` — live in the deployment named by `servers`. Build on it.
+    - `planned` — designed, agreed, and **not deployed**. The path 404s today.
+      It is documented so the shape is argued about once, before three clients
+      encode three different guesses — not so anyone can ship against it.
+
+    ### One envelope, everywhere
+
+    Every response body on this surface is either
+    `{"ok": true, "data": …}` or
+    `{"ok": false, "error": {"code": …, "message": …}}`,
+    and there is no third shape. A client writes ONE parser and keeps it.
+
+    **The discriminant is the `ok` field, not the HTTP status.** Status codes
+    get rewritten in transit by proxies, CDNs, service workers and at least one
+    mobile HTTP stack, so the body carries its own verdict and the parse never
+    depends on a number something else in the chain may have edited. The
+    statuses documented per operation are accurate and worth logging; they are
+    not what the parser branches on.
+
+    ### Caching
+
+    Every `/v1` response is per-actor and is sent with
+    `Cache-Control: private, no-store` and `Vary: Authorization`. The headers
+    are set by the envelope helpers rather than per route, because one route
+    forgetting `private` would hand one signed-in person's answer to the next
+    caller through a shared cache. Clients must not cache these responses
+    across accounts.
+
+    ### Scope of v1
+
+    Phase 1 is England-only, Move-In-only, and behind a private-beta cohort
+    gate. Those are product decisions, not omissions, and they surface in the
+    contract as single-value enums (`Jurisdiction`, `InspectionType`) rather
+    than as absent fields. A single-value enum is deliberate: it makes adding
+    Wales a visible, versioned contract change instead of a string that quietly
+    starts arriving.
+  contact:
+    name: Accqui
+    url: https://accqui.com
+  license:
+    name: Proprietary — all rights reserved
+    identifier: LicenseRef-Proprietary
+
+# ── WHY THE SERVER URL CARRIES THE `/api` PREFIX ───────────────────────────
+# The routes live at `/api/v1/...` because Next's app router puts route handlers
+# under `src/app/api/`. That prefix is a framework fact, not a contract fact, so
+# it sits in the server URL and the paths below read as `/v1/...` — the way the
+# API is designed, discussed and versioned. A generated client concatenates the
+# two and reaches the real endpoint either way; what this arrangement buys is
+# that moving off Next later changes one line here rather than every path.
+servers:
+  - url: https://accqui.com/api
+    description: Production.
+  - url: http://localhost:3000/api
+    description: Local development (`npm run dev`).
+
+# ── AUTH IS A BEARER TOKEN, GLOBALLY, WITH NO COOKIE FALLBACK ──────────────
+# Not a default that operations relax — a rule. `resolveActor` reads the
+# Authorization header and NOTHING else: no cookie read, no `getSession()`, no
+# "if the header is absent, try the session". The native clients this API exists
+# for share an origin with the web app, so a request from a WebView or a
+# cross-site call arrives WITH our session cookies attached; a cookie fallback
+# would authenticate exactly the requests that most need refusing. Absent
+# header is a refusal, full stop — which is also why no operation here declares
+# an optional-auth (`security: [..., {}]`) override.
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Meta
+    description: What this deployment can do, and where the caller stands in it.
+  - name: Properties
+    description: The home. The collaboration boundary for everything else.
+  - name: Inspections
+    description: A Move-In Record — a bounded window of collaborative capture.
+
+paths:
+  # ────────────────────────────────────────────────────────────────────────
+  /v1/capabilities:
+    x-status: implemented
+    get:
+      operationId: getCapabilities
+      tags: [Meta]
+      x-status: implemented
+      summary: What is switched on for me.
+      description: |
+        The client's first call.
+
+        **The question a client cannot otherwise ask.** Every feature here is
+        dark by default behind a server-side flag, and the AI surface is behind
+        two gates. Server-side is the only place those checks can live, which
+        leaves a client one way to discover them: attempt the action and read
+        the refusal. That is exactly what the two-gate design exists to prevent
+        — a renter meeting a control that fails when pressed, or a UI hiding a
+        control on a guess and stranding a genuine tester. This makes the gates
+        legible BEFORE anything is attempted.
+
+        **Each boolean is one flag's own answer, never a pre-collapsed AND.**
+        The client composes:
+
+        - video capture is available when `captureEnabled && videoEnabled`
+        - AI analysis is available when `aiEnabled && betaCohort`
+
+        Composing server-side would be friendlier for one call site and wrong
+        for the contract: "off" would arrive with its reason destroyed, so the
+        app could not tell "walkthroughs are switched off, keep taking photos"
+        from "capture is down entirely" — and those need different words in
+        front of someone standing in an empty flat.
+
+        **Nothing identifying comes back**: no user id, no flag names, no
+        provider, no counts. A capability answer describes the caller's
+        surface; any of those would describe the deployment instead.
+
+        Authentication is REQUIRED. `betaCohort` is per-person, so there is no
+        useful anonymous answer, and every auth refusal collapses to one code —
+        see the 401 below.
+      responses:
+        "200":
+          description: Capabilities resolved.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CapabilitiesResponse"
+        "401":
+          description: |
+            No token, a malformed one, an expired one, or one Auth rejected.
+
+            **Two codes, because exactly one split is actionable.**
+
+            `UNAUTHENTICATED` covers missing, malformed and rejected. Those
+            differ only in how far a bad credential got, which is useful in a
+            log and harmful in a response — it tells an unauthenticated caller
+            how close a guess came. The client's move is identical: obtain a
+            token and retry.
+
+            `TOKEN_EXPIRED` is returned when the token is well-formed but past
+            its expiry. **Handle it separately: refresh and retry, do not sign
+            the person out.** A client that maps every 401 to a sign-out will
+            eject its entire fleet the first time refresh lags — which is the
+            failure this split exists to prevent.
+
+            It leaks nothing: the label is read from the token's own unverified
+            `exp`, so a forger picks their own value, and both codes are a
+            refusal either way.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
+        "503":
+          description: |
+            The token could not be CHECKED — Auth was unreachable. This is not a
+            verdict on the credential, which is why it is not a 401: answering
+            401 during an Auth outage would sign every native client out. Retry
+            with the same token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
+        "500":
+          $ref: "#/components/responses/Internal"
+
+  # ────────────────────────────────────────────────────────────────────────
+  /v1/entry-state:
+    x-status: planned
+    get:
+      operationId: getEntryState
+      tags: [Meta]
+      x-status: planned
+      summary: Where this caller resumes. (PLANNED — not deployed.)
+      description: |
+        **PLANNED. Not implemented. This path returns 404 today.**
+
+        The one call that decides what the home screen renders. Mirrors
+        `MoveInEntryState` in `src/lib/property/entry-state.ts`.
+
+        **Why a tagged union rather than a bag of optional fields.** The state
+        that owns the "Continue" button is the only state that carries an
+        `inspectionId`. Model this as `{propertyId?, inspectionId?, …}` and
+        every client independently rediscovers that some combinations are
+        impossible — and one of them ships a screen that can render Continue
+        with nothing to continue. Encoded as `oneOf` + `discriminator` so
+        generators emit a Swift enum-with-payload / Kotlin sealed class, where
+        the impossible combination does not compile.
+
+        **The in-app union has a `SIGNED_OUT` member and this one deliberately
+        does not.** In the web app that state is reachable because identity
+        comes from a cookie that may be absent on a page anyone can load. On
+        this API identity comes from a bearer token and its absence is already
+        a 401 — so putting `SIGNED_OUT` on the wire would give one fact two
+        representations, which is the exact drift this document exists to
+        prevent. A client maps `401 UNAUTHENTICATED` to its signed-out screen.
+      responses:
+        "200":
+          description: The caller's entry state.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EntryStateResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+
+  # ────────────────────────────────────────────────────────────────────────
+  /v1/properties:
+    x-status: planned
+    post:
+      operationId: createProperty
+      tags: [Properties]
+      x-status: planned
+      summary: Create a home from a chosen address. (PLANNED — not deployed.)
+      description: |
+        **PLANNED. Not implemented. This path returns 404 today.**
+
+        Creates the property, its address anchor, and the caller's own
+        occupancy. Mirrors `createProperty` in
+        `src/app/property/property-actions.ts`.
+
+        **The request carries an address id, never a coordinate.** The client
+        picks from the postcode lookup and sends the opaque provider id back;
+        the server re-resolves it. A client-supplied latitude is a
+        client-supplied claim about where a home is, and the proximity gate
+        that authorises capture later depends on that anchor being trustworthy.
+
+        **Jurisdiction is resolved here, once, and persisted.** An address the
+        server cannot place in England is refused rather than created with a
+        guess, and it is never re-derived downstream.
+
+        **Not idempotent, but not duplicating either.** When the address
+        resolves to a home the caller already occupies, the response returns
+        that home with `resolvedExisting: true` instead of creating a second
+        copy. Clients must say so honestly ("we found your home") rather than
+        claiming to have made something.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePropertyRequest"
+      responses:
+        "201":
+          description: |
+            Property created, or an existing one resolved — check
+            `data.resolvedExisting` before telling the user which.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatePropertyResponse"
+        "400":
+          description: |
+            `BAD_REQUEST`. Covers a malformed body AND two domain refusals that
+            have no code of their own, because the error set is closed:
+            the address could not be found, and the address is outside the
+            jurisdiction Phase 1 serves. The `message` distinguishes them for a
+            human; a client that must branch needs a `/v2` code, not a new one
+            smuggled into `v1`.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: |
+            `FEATURE_DISABLED` — the caller is not in the private-beta cohort
+            (the in-app `NOT_IN_BETA`). A 403 is safe here because no resource
+            is being named: refusing to create anything discloses nothing about
+            what exists.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          description: |
+            `UNAVAILABLE` — the address provider is unconfigured or unreachable
+            (the in-app `PROVIDER_UNCONFIGURED` / `PROVIDER_ERROR`). Retryable
+            with the SAME request and the same token; distinct from `INTERNAL`,
+            which means we broke rather than could not answer.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
+        "500":
+          $ref: "#/components/responses/Internal"
+
+  # ────────────────────────────────────────────────────────────────────────
+  /v1/properties/{id}:
+    x-status: planned
+    parameters:
+      - $ref: "#/components/parameters/PropertyId"
+    get:
+      operationId: getProperty
+      tags: [Properties]
+      x-status: planned
+      summary: Read one home, with its rooms. (PLANNED — not deployed.)
+      description: |
+        **PLANNED. Not implemented. This path returns 404 today.**
+
+        Returns the property, the caller's own occupancy, and the room list.
+
+        **404 is the answer for "exists, but not yours".** Authority comes from
+        an occupancy row (`src/lib/property/access.ts`) and nothing else. A
+        caller with no occupancy is told the property does not exist rather
+        than that it exists and is forbidden — a 403 there would be an
+        existence oracle for any address in the country. `FORBIDDEN` is
+        reserved for a caller who can already read the property and lacks
+        authority for the specific thing they asked (see `canManage`).
+
+        **A past occupant still reads.** `ENDED` occupancies grant read;
+        only `ACTIVE` grants action. The record exists to be produced after the
+        tenancy ends, so locking out the person who made it would defeat it.
+      responses:
+        "200":
+          description: The property, as this caller may see it.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PropertyDetailResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+
+  # ────────────────────────────────────────────────────────────────────────
+  /v1/inspections/{id}:
+    x-status: planned
+    parameters:
+      - $ref: "#/components/parameters/InspectionId"
+    get:
+      operationId: getInspection
+      tags: [Inspections]
+      x-status: planned
+      summary: Read one Move-In Record. (PLANNED — not deployed.)
+      description: |
+        **PLANNED. Not implemented. This path returns 404 today.**
+
+        The inspection, its window, and its rooms with per-room claim state.
+
+        **`windowEndsAt` is a deadline to show; the ceiling that produced it is
+        not.** Both window ends are NOT NULL and the span is capped in SQL, so
+        an inspection cannot stay open indefinitely and overlap every later
+        occupancy — a tenant arriving years afterwards must not become eligible
+        for the original move-in record. The cap is a security bound and stays
+        off the wire; the date is a product fact and belongs on it.
+
+        **`inspectionContractVersion` is on the response for a reason.** It is
+        stored per-inspection, so a record captured under an older set of rules
+        keeps them. A client rendering a checklist branches on this, never on
+        the API version, or an old record gets re-judged by new rules.
+
+        Same 404-not-403 rule as `GET /v1/properties/{id}`. Note additionally
+        that property membership alone never grants access here: the caller's
+        occupancy period must overlap the inspection window.
+      responses:
+        "200":
+          description: The inspection.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InspectionDetailResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+
+components:
+  # ──────────────────────────────────────────────────────────────────────────
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        A Supabase access token (JWT), sent as `Authorization: Bearer <token>`.
+
+        Obtained from Supabase Auth by the client SDK; this API mints no tokens
+        and has no login endpoint of its own. Refresh is the client SDK's job.
+
+        The token is verified by Supabase Auth on every call — signature,
+        issuer and expiry — and is never decoded locally to establish identity.
+
+        The web app's cookie session is NOT accepted by this API, deliberately
+        and at every endpoint. See the `security` note at the top of this file.
+
+  # ──────────────────────────────────────────────────────────────────────────
+  headers:
+    CacheControlPrivate:
+      description: |
+        Always `private, no-store`. Every `/v1` response is per-actor; a shared
+        cache holding one would hand one signed-in person's answer to the next
+        caller.
+      schema:
+        type: string
+        const: private, no-store
+    VaryAuthorization:
+      description: |
+        Always `Authorization`. States the per-actor fact again for any cache
+        that ignores `private`.
+      schema:
+        type: string
+        const: Authorization
+
+  # ──────────────────────────────────────────────────────────────────────────
+  parameters:
+    PropertyId:
+      name: id
+      in: path
+      required: true
+      description: Property id.
+      schema:
+        $ref: "#/components/schemas/Uuid"
+    InspectionId:
+      name: id
+      in: path
+      required: true
+      description: Inspection id.
+      schema:
+        $ref: "#/components/schemas/Uuid"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Declared once as RESPONSES, not just schemas, so an operation cannot
+  # accidentally document a 401 with a different body than every other 401.
+  responses:
+    Unauthenticated:
+      description: |
+        No token, a malformed one, an expired one, or one Auth rejected. Code
+        is `UNAUTHENTICATED`, or `TOKEN_EXPIRED` where an endpoint chooses to
+        distinguish the refresh-and-retry case.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/CacheControlPrivate"
+        Vary:
+          $ref: "#/components/headers/VaryAuthorization"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiFailure"
+    NotFound:
+      description: |
+        `NOT_FOUND`. No such resource, **or** one the caller has no occupancy
+        on. The two are deliberately indistinguishable.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/CacheControlPrivate"
+        Vary:
+          $ref: "#/components/headers/VaryAuthorization"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiFailure"
+    RateLimited:
+      description: "`RATE_LIMITED`. Back off and retry."
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/CacheControlPrivate"
+        Vary:
+          $ref: "#/components/headers/VaryAuthorization"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiFailure"
+    Internal:
+      description: |
+        `INTERNAL`. Something broke. The `message` is generic by design — a
+        thrown Supabase or config error carries connection strings and table
+        names, and none of that may reach a client.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/CacheControlPrivate"
+        Vary:
+          $ref: "#/components/headers/VaryAuthorization"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiFailure"
+
+  # ──────────────────────────────────────────────────────────────────────────
+  schemas:
+    Uuid:
+      type: string
+      format: uuid
+      description: A v4 UUID, as generated by Postgres `gen_random_uuid()`.
+
+    IsoDate:
+      type: string
+      format: date
+      description: |
+        A calendar date, `YYYY-MM-DD`, with no time and no zone. Occupancy
+        periods are calendar facts — a tenancy starts on a day, not at an
+        instant — and storing them as timestamps invites a timezone to move
+        someone's move-in date across midnight.
+      examples: ["2026-09-04"]
+
+    Timestamp:
+      type: string
+      format: date-time
+      description: RFC 3339 instant, always UTC (`Z`).
+      examples: ["2026-09-04T17:00:00Z"]
+
+    # ── THE SHARED ERROR ENVELOPE ─────────────────────────────────────────
+    ApiErrorCode:
+      type: string
+      description: |
+        The complete, **CLOSED** set of machine-readable failure codes for
+        `/v1`. Mirrors `ApiErrorCode` in `src/lib/api/v1/response.ts`.
+
+        Closed on purpose. A client switches on these, so every member is
+        permanent and the set stays small enough to enumerate in a handler — a
+        code per internal cause would be a taxonomy of our implementation,
+        published to clients, that then cannot change.
+
+        **Clients branch on `code` and never on `message`.**
+
+        **Code and status are paired by the endpoint, not fixed here.** The
+        same code legitimately arrives with different statuses:
+        `FEATURE_DISABLED` is a 403 when a person lacks the gate and a 503 when
+        the pipeline itself is switched off.
+
+        **A generated client MUST tolerate an unknown code.** The set is closed
+        against casual growth, not frozen for eternity; a decoder that throws on
+        an unrecognised string turns a future additive change into a crash on
+        every shipped build. Decode unknown to a default case and show the
+        `message`.
+
+        ### How the in-app domain codes land here
+
+        The server actions in `src/app/property/*-actions.ts` carry a richer,
+        internal vocabulary (`fail(message, code)`). Those are NOT wire codes —
+        they describe our implementation. The mapping, so nobody invents a
+        second one:
+
+        | In-app code | Wire code | Status |
+        | --- | --- | --- |
+        | `NOT_IN_BETA` | `FEATURE_DISABLED` | 403 |
+        | `PROVIDER_UNCONFIGURED`, `PROVIDER_ERROR` | `UNAVAILABLE` | 503 |
+        | `ADDRESS_NOT_FOUND`, `INVALID_START_DATE`, `SKIP_REASON_REQUIRED` | `BAD_REQUEST` | 400 |
+        | unsupported jurisdiction | `BAD_REQUEST` | 400 |
+        | `ALREADY_LIVE`, `ALREADY_PARTICIPANT`, `INVALID_TRANSITION`, `CLAIM_RACE_LOST`, `HELD_BY_OTHER` | `CONFLICT` | 409 |
+        | `NOT_CLAIM_HOLDER`, `PROPERTY_ARCHIVED`, `INSPECTION_NOT_IN_PROGRESS`, `NOT_OPENED`, `NO_ROOMS` | `FORBIDDEN` | 403 |
+        | `PEPPER_UNSET` | `INTERNAL` | 500 |
+
+        `PEPPER_UNSET` collapsing to `INTERNAL` is deliberate: naming a missing
+        secret in a client-visible payload tells an attacker exactly which knob
+        is unturned, and no client could act on it differently anyway.
+      enum:
+        - UNAUTHENTICATED
+        - TOKEN_EXPIRED
+        - FORBIDDEN
+        - NOT_FOUND
+        - BAD_REQUEST
+        - CONFLICT
+        - RATE_LIMITED
+        - FEATURE_DISABLED
+        - UNAVAILABLE
+        - INTERNAL
+
+    ApiFailure:
+      type: object
+      description: |
+        The one failure shape on this surface. Every non-2xx body is this
+        object and nothing else. Mirrors `ApiFailure` in
+        `src/lib/api/v1/response.ts`.
+      required: [ok, error]
+      properties:
+        ok:
+          type: boolean
+          const: false
+          description: |
+            Always `false`. This — not the HTTP status — is what a client
+            branches on, because statuses are rewritten in transit.
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              $ref: "#/components/schemas/ApiErrorCode"
+            message:
+              type: string
+              description: |
+                For a human, never for logic. Safe to display: no database
+                detail, no environment variable names, no internal identifiers.
+                English; a shipping client renders its own copy keyed off
+                `code` and uses this only as a fallback or in a debug pane.
+      examples:
+        - ok: false
+          error:
+            code: FEATURE_DISABLED
+            message: This is in private beta.
+
+    # ── Enumerations mirroring the database ───────────────────────────────
+    # Each mirrors a `const` array in the pure domain module named in its
+    # description, which in turn mirrors a SQL CHECK. Three copies, one
+    # direction of travel: SQL -> domain module -> here.
+
+    InspectionStatus:
+      type: string
+      description: |
+        Lifecycle of a Move-In Record. Mirrors `INSPECTION_STATUSES` in
+        `src/lib/property/inspection.ts` and the CHECK in migration 0029.
+
+        Not a free progression — legal transitions live in the domain module
+        and an illegal one is refused with `CONFLICT`. Clients must not infer
+        the graph from this ordering. `COMPLETED` and `CANCELLED` are terminal.
+      enum:
+        - DRAFT
+        - READY
+        - IN_PROGRESS
+        - REVIEW
+        - COMPLETED
+        - CANCELLED
+
+    InspectionType:
+      type: string
+      description: |
+        Mirrors `INSPECTION_TYPES`. Phase 1 is MOVE_IN only —
+        MOVE_OUT/PERIODIC/REPAIR are named in the product plan and deliberately
+        absent from the contract until they exist.
+      enum: [MOVE_IN]
+
+    InspectionRoomStatus:
+      type: string
+      description: |
+        Per-room progress within an inspection. Mirrors
+        `INSPECTION_ROOM_STATUSES`. Room workflow completeness is not evidence
+        completeness — a client must not present one as the other.
+      enum:
+        - NOT_STARTED
+        - IN_PROGRESS
+        - NEEDS_REVIEW
+        - COMPLETE
+        - SKIPPED
+
+    ParticipantRole:
+      type: string
+      description: |
+        Mirrors `PARTICIPANT_ROLES`. LEAD is per-inspection authority and is
+        distinct from `OccupancyRole`, which is per-home tenure.
+      enum: [LEAD, CONTRIBUTOR]
+
+    ParticipantStatus:
+      type: string
+      description: Mirrors `PARTICIPANT_STATUSES`.
+      enum: [ACTIVE, SUBMITTED, LEFT, REVOKED]
+
+    RoomScope:
+      type: string
+      description: |
+        Mirrors `ROOM_SCOPES` in `src/lib/property/rooms.ts`.
+
+        The distinction that makes a room-by-room HMO work: a SHARED room can
+        be claimed by any participant, a PRIVATE one only by the temporally
+        valid assigned occupancy. Clients must not treat scope as cosmetic — it
+        is an access boundary, enforced server-side, and a UI that offers a
+        housemate's bedroom is a bug report waiting.
+
+        There is no default: an unclassified room fails closed.
+      enum: [SHARED, PRIVATE]
+
+    RoomType:
+      type: string
+      description: |
+        Mirrors `ROOM_TYPES`. Lowercase on purpose — this is the stored
+        vocabulary, not a display string. Clients localise it; they never show
+        it raw. `other` carries the occupant's own `displayName`.
+      enum:
+        - bedroom
+        - living_room
+        - kitchen
+        - bathroom
+        - wc
+        - hallway
+        - stairs
+        - landing
+        - dining_room
+        - study
+        - utility
+        - garage
+        - garden
+        - balcony
+        - storage
+        - other
+
+    Jurisdiction:
+      type: string
+      description: |
+        Mirrors `SUPPORTED_JURISDICTIONS` in
+        `src/lib/property/jurisdiction.ts`.
+
+        **Single-valued on purpose.** UK renting law diverges by nation
+        (deposit protection, prescribed information, notice regimes), so
+        SCOTLAND, WALES and NORTHERN_IRELAND are names the resolver RECOGNISES
+        — in order to refuse them — and not values this API can return.
+        Serving one is a deliberate product decision plus a contract version
+        bump, not a string that quietly starts arriving in a client with no
+        branch for it.
+
+        Distinct from `countryCode`: all four UK nations are `GB`.
+      enum: [ENGLAND]
+
+    OccupancySource:
+      type: string
+      description: |
+        Mirrors `OCCUPANCY_SOURCES` in `src/lib/property/occupancy.ts`.
+        Provenance of the occupancy, recorded rather than inferred later.
+
+        **Server-controlled, and never an access predicate.** The client never
+        chooses it and it is accepted on no request body: creating a home
+        writes SELF_CREATED, accepting an invitation writes INVITATION. It is
+        on responses so a UI can truthfully say "you were invited here".
+      enum: [SELF_CREATED, INVITATION]
+
+    OccupancyStatus:
+      type: string
+      description: |
+        Mirrors `OCCUPANCY_STATUSES`. ACTIVE and ENDED both grant READ; only
+        ACTIVE grants action. `status = ACTIVE` is NOT the read predicate — the
+        record exists to be produced after the tenancy ends.
+      enum: [PENDING, ACTIVE, ENDED, REVOKED]
+
+    OccupancyRole:
+      type: string
+      description: |
+        Mirrors `OCCUPANCY_ROLES`. Tenure at the home, not authority within an
+        inspection.
+      enum: [TENANT, PERMITTED_OCCUPANT]
+
+    PropertyStatus:
+      type: string
+      description: |
+        Mirrors `PROPERTY_STATUSES`. Lifecycle metadata, **never an
+        authorisation shortcut**: ARCHIVED means "out of normal new workflows",
+        not "unreadable". A client must not branch on it to decide access.
+      enum: [ACTIVE, ARCHIVED]
+
+    # ── GET /v1/capabilities ──────────────────────────────────────────────
+    CapabilitiesResponse:
+      type: object
+      description: The success envelope for `GET /v1/capabilities`.
+      required: [ok, data]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          $ref: "#/components/schemas/Capabilities"
+
+    Capabilities:
+      type: object
+      description: |
+        Mirrors `CapabilitiesPayload` in
+        `src/app/api/v1/capabilities/route.ts`.
+      required: [apiVersion, minimumClientBuild, capabilities]
+      properties:
+        apiVersion:
+          type: string
+          const: v1
+          description: |
+            Identifies the CONTRACT, not the deployment. It changes only on a
+            breaking change, which is also when the path segment changes — so a
+            client can compare this to the `/v1` it called and detect being
+            served by something it does not understand.
+        minimumClientBuild:
+          type: integer
+          minimum: 1
+          description: |
+            The oldest client build this API still serves correctly. Published
+            so a client can tell "this feature is off for you" from "you are
+            too old to be asking" — the two produce identical refusals
+            otherwise, and only one is fixed by updating the app.
+
+            A monotonic integer, never a semver string: builds are ordered, and
+            comparing version strings on a phone is a bug generator. A client
+            whose own build number is below this should prompt to update rather
+            than reinterpret every subsequent refusal.
+        capabilities:
+          $ref: "#/components/schemas/CapabilityFlags"
+
+    CapabilityFlags:
+      type: object
+      description: |
+        One named flag per field. **Never a pre-collapsed AND** — see the
+        composition rules on the operation. The client ANDs them.
+      required: [captureEnabled, videoEnabled, aiEnabled, betaCohort]
+      properties:
+        captureEnabled:
+          type: boolean
+          description: |
+            Move-In capture is switched on at all. False means no photo and no
+            video: the whole capture surface stays hidden.
+        videoEnabled:
+          type: boolean
+          description: |
+            Room walkthrough video is switched on. Meaningful only together
+            with `captureEnabled` — `false` here with capture on means "keep
+            taking photos", which is a different message to the person standing
+            in the flat than "capture is down".
+        aiEnabled:
+          type: boolean
+          description: |
+            Whether AI analysis can actually run on the server. Capture works
+            fully without it; AI is enrichment and never a precondition.
+
+            This is the master flag AND at least one media sub-flag (image or
+            video). Reporting the master alone would fail OPEN: with both
+            sub-flags off a run yields no eligible media and is refused, so the
+            client would show a control that fails when pressed — the exact
+            failure this endpoint exists to prevent. Composed server-side
+            because the sub-flags are deployment detail a client must not learn.
+        betaCohort:
+          type: boolean
+          description: |
+            Membership of the private-beta cohort. The second gate on AI
+            (`aiEnabled && betaCohort`). Fails closed on any fault — a
+            capabilities answer that claimed a capability the server would then
+            deny is worse than one that under-promises.
+
+    # ── GET /v1/entry-state ───────────────────────────────────────────────
+    EntryStateResponse:
+      type: object
+      description: The success envelope for `GET /v1/entry-state`.
+      required: [ok, data]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          $ref: "#/components/schemas/EntryState"
+
+    # A tagged union. `kind` is required in every variant and named as the
+    # discriminator so generators emit a sealed type instead of a struct of
+    # optionals — the impossible combination should not compile in the client.
+    EntryState:
+      description: |
+        Where this caller resumes. Mirrors `MoveInEntryState`, minus
+        `SIGNED_OUT` — see the operation description for why.
+
+        Exactly one variant applies. The variant that carries `inspectionId` is
+        the only one that can render "Continue".
+      oneOf:
+        - $ref: "#/components/schemas/EntryStateNotInBeta"
+        - $ref: "#/components/schemas/EntryStateNoProperty"
+        - $ref: "#/components/schemas/EntryStateNoInspection"
+        - $ref: "#/components/schemas/EntryStateInProgress"
+      discriminator:
+        propertyName: kind
+        mapping:
+          NOT_IN_BETA: "#/components/schemas/EntryStateNotInBeta"
+          NO_PROPERTY: "#/components/schemas/EntryStateNoProperty"
+          NO_INSPECTION: "#/components/schemas/EntryStateNoInspection"
+          IN_PROGRESS: "#/components/schemas/EntryStateInProgress"
+
+    EntryStateNotInBeta:
+      type: object
+      description: |
+        Authenticated, and not in the private-beta cohort. A 200 rather than a
+        403 because this endpoint's job is to describe a state, and "you cannot
+        use this yet" is a state a home screen must render calmly.
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          const: NOT_IN_BETA
+
+    EntryStateNoProperty:
+      type: object
+      description: In the cohort, no home set up yet. The client offers "add your home".
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          const: NO_PROPERTY
+
+    EntryStateNoInspection:
+      type: object
+      description: A home exists, no live Move-In. The client offers "start your Move-In".
+      required: [kind, propertyId, propertyLabel, roomCount]
+      properties:
+        kind:
+          type: string
+          const: NO_INSPECTION
+        propertyId:
+          $ref: "#/components/schemas/Uuid"
+        propertyLabel:
+          type: string
+          description: Short display label for the home, already formatted by the server.
+        roomCount:
+          type: integer
+          minimum: 0
+          description: |
+            Rooms set up so far. Zero is meaningful: an inspection with no
+            rooms is refused, so the client sends the user to room setup rather
+            than into a start button that fails.
+
+    EntryStateInProgress:
+      type: object
+      description: |
+        A live Move-In to carry on with. The only variant that can render
+        "Continue".
+      required: [kind, propertyId, propertyLabel, inspectionId, windowEndsAt]
+      properties:
+        kind:
+          type: string
+          const: IN_PROGRESS
+        propertyId:
+          $ref: "#/components/schemas/Uuid"
+        propertyLabel:
+          type: string
+        inspectionId:
+          $ref: "#/components/schemas/Uuid"
+        windowEndsAt:
+          $ref: "#/components/schemas/Timestamp"
+
+    # ── Properties ────────────────────────────────────────────────────────
+    Property:
+      type: object
+      description: |
+        A home. `propertyId` is the collaboration boundary for everything else;
+        tenancy is legal lineage and is deliberately not on this contract at
+        all, because a room-by-room HMO is several tenancies and ONE household.
+
+        Nullability here is copied from the generated database row types
+        (`src/lib/supabase/types.ts`), not guessed: `addressLine2`, `postTown`,
+        `uprn` and `archivedAt` are genuinely nullable columns, so a generated
+        Swift/Kotlin client gets optionals exactly where the database has them.
+      required:
+        - id
+        - postcode
+        - addressLine1
+        - addressLine2
+        - postTown
+        - countryCode
+        - jurisdiction
+        - status
+        - uprn
+        - archivedAt
+        - createdAt
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        postcode:
+          type: string
+          description: Normalised UK postcode, uppercase with a single space.
+          examples: ["SE1 7PB"]
+        addressLine1:
+          type: string
+        addressLine2:
+          type: [string, "null"]
+        postTown:
+          type: [string, "null"]
+        countryCode:
+          type: string
+          description: |
+            ISO 3166-1 alpha-2. All four UK nations are `GB` — see
+            `jurisdiction`, which is the different and load-bearing one.
+          examples: ["GB"]
+        jurisdiction:
+          $ref: "#/components/schemas/Jurisdiction"
+        status:
+          $ref: "#/components/schemas/PropertyStatus"
+        uprn:
+          type: [string, "null"]
+          description: |
+            Unique Property Reference Number, when the provider supplied one.
+            A string, not an integer: UPRNs run to 12 digits and leading zeros
+            are significant, so a client that parses one as a number has
+            already corrupted it.
+        archivedAt:
+          # Nullable scalars are written inline as `type: [x, "null"]` rather
+          # than `oneOf: [$ref, null]` throughout this file. Both are valid
+          # 3.1, but only the inline form is read as "optional" by every
+          # generator — several turn a oneOf into a wrapper sum type, which is
+          # exactly the per-client mapping code this document exists to delete.
+          # The cost is losing the named alias at nullable sites; the alias is
+          # worth less than an unambiguous `String?`.
+          type: [string, "null"]
+          format: date-time
+        createdAt:
+          $ref: "#/components/schemas/Timestamp"
+
+    PropertyRoom:
+      type: object
+      description: |
+        A room as set up at the home. Snapshotted into an inspection when one
+        opens — editing this later must not rewrite a running or historical
+        inspection.
+      required: [id, propertyId, roomType, displayName, scope, sequence]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        propertyId:
+          $ref: "#/components/schemas/Uuid"
+        roomType:
+          $ref: "#/components/schemas/RoomType"
+        displayName:
+          type: string
+          description: |
+            The occupant's own name for the room ("Sam's room"). Never
+            localised or rewritten by a client.
+        scope:
+          $ref: "#/components/schemas/RoomScope"
+        sequence:
+          type: integer
+          minimum: 0
+          description: Server-assigned walkthrough order. Clients sort by this, not by name.
+
+    Occupancy:
+      type: object
+      description: |
+        One person's relationship to one home, and the ONLY source of
+        authority. There is deliberately no tenancy-shaped access concept here.
+      required:
+        - id
+        - propertyId
+        - role
+        - source
+        - status
+        - startsOn
+        - endsOn
+        - canManage
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        propertyId:
+          $ref: "#/components/schemas/Uuid"
+        role:
+          $ref: "#/components/schemas/OccupancyRole"
+        source:
+          $ref: "#/components/schemas/OccupancySource"
+        status:
+          $ref: "#/components/schemas/OccupancyStatus"
+        startsOn:
+          $ref: "#/components/schemas/IsoDate"
+        endsOn:
+          type: [string, "null"]
+          format: date
+          description: |
+            The INCLUSIVE last day, or `null` for open-ended — `null` means
+            open-ended, not unknown. A client that renders this as a required
+            date will invent one.
+
+            Bounds are half-open once converted, so an occupant ending 31 Aug
+            and one starting 1 Sep do NOT overlap. Clients must not re-derive
+            overlap themselves; the server is the authority on who may see what.
+        canManage:
+          type: boolean
+          description: |
+            May this occupancy invite, archive, and change rooms. **Advisory,
+            for UI only.** The server re-checks it on every write, so hiding a
+            button is a courtesy and never the control.
+
+    PropertyDetailResponse:
+      type: object
+      description: The success envelope for `GET /v1/properties/{id}`.
+      required: [ok, data]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          $ref: "#/components/schemas/PropertyDetail"
+
+    PropertyDetail:
+      type: object
+      description: |
+        Rooms are embedded rather than paginated because a home has tens of
+        rooms, not thousands, and a second round trip on a phone with poor
+        signal costs more than the bytes.
+      required: [property, occupancy, rooms]
+      properties:
+        property:
+          $ref: "#/components/schemas/Property"
+        occupancy:
+          $ref: "#/components/schemas/Occupancy"
+        rooms:
+          type: array
+          items:
+            $ref: "#/components/schemas/PropertyRoom"
+
+    CreatePropertyRequest:
+      type: object
+      description: Mirrors `CreatePropertyInput` in `src/app/property/property-actions.ts`.
+      required: [postcode, addressId, startsOn]
+      properties:
+        postcode:
+          type: string
+          description: |
+            The postcode the caller searched. Re-normalised server-side; a
+            client need not — and should not — pre-format it beyond trimming.
+          minLength: 5
+          maxLength: 8
+          examples: ["SE1 7PB"]
+        addressId:
+          type: string
+          description: |
+            Opaque provider address id from the postcode lookup. **Opaque means
+            opaque** — never parsed, never cached across deployments, never
+            constructed by a client. The server re-resolves it to obtain the
+            coordinate, precisely so the coordinate is not client-supplied.
+          minLength: 1
+        startsOn:
+          $ref: "#/components/schemas/IsoDate"
+          description: |
+            The caller's OWN move-in date — not the tenancy's, and not today's.
+            A past date is valid and expected: people record a move-in that
+            already happened. Out-of-range dates are a 400.
+
+    CreatePropertyResponse:
+      type: object
+      description: The success envelope for `POST /v1/properties`.
+      required: [ok, data]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          $ref: "#/components/schemas/CreatePropertyResult"
+
+    CreatePropertyResult:
+      type: object
+      description: Mirrors `CreatePropertyData`.
+      required: [propertyId, occupancyId, hasAnchor, resolvedExisting]
+      properties:
+        propertyId:
+          $ref: "#/components/schemas/Uuid"
+        occupancyId:
+          $ref: "#/components/schemas/Uuid"
+        hasAnchor:
+          type: boolean
+          description: |
+            A usable coordinate was resolved and stored. `false` is not a
+            failure — the home exists and is usable — but the proximity gate
+            that authorises capture needs an anchor, so a client must not
+            promise capture on the strength of creation alone.
+
+            The coordinate itself is never returned, here or anywhere.
+        resolvedExisting:
+          type: boolean
+          description: |
+            True when the address matched a home the caller already occupies
+            and nothing new was created. Required on the wire even though the
+            in-app type has it optional: a client must not have to treat
+            "absent" and "false" as the same thing before deciding what to tell
+            the user.
+
+    # ── Inspections ───────────────────────────────────────────────────────
+    InspectionRoom:
+      type: object
+      description: |
+        A room inside an inspection. Carries SNAPSHOTS of the room's name,
+        type and scope as they were when the inspection opened — renaming or
+        re-scoping a room later must not silently rewrite a record someone has
+        already worked on.
+      required:
+        - id
+        - inspectionId
+        - propertyRoomId
+        - displayName
+        - roomType
+        - roomScope
+        - status
+        - assignedParticipantId
+        - claimExpiresAt
+        - skipReason
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        inspectionId:
+          $ref: "#/components/schemas/Uuid"
+        propertyRoomId:
+          $ref: "#/components/schemas/Uuid"
+          description: |
+            The live room this was snapshotted from. May have been renamed
+            since; the snapshot fields, not that row, are what this inspection
+            means.
+        displayName:
+          type: string
+          description: Snapshot of the room's name at inspection open.
+        roomType:
+          $ref: "#/components/schemas/RoomType"
+        roomScope:
+          $ref: "#/components/schemas/RoomScope"
+        status:
+          $ref: "#/components/schemas/InspectionRoomStatus"
+        assignedParticipantId:
+          type: [string, "null"]
+          format: uuid
+          description: Who currently holds this room. `null` means unclaimed.
+        claimExpiresAt:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            When the current claim lapses.
+
+            **A claim is coordination with a TTL — never a lock, never an
+            evidence right, and never silently stolen from a live holder.**
+            They expire so a housemate who opened a room and went to work does
+            not block the household indefinitely. A client shows the remaining
+            time, not the policy; racing for a lapsed claim can still lose,
+            with `CONFLICT`.
+        skipReason:
+          type: [string, "null"]
+          description: |
+            Free text, required when a room is skipped. A skipped room is a
+            recorded decision with a reason, never a gap.
+
+    InspectionParticipant:
+      type: object
+      description: |
+        One person's participation in one inspection. References an
+        OCCUPANCY, never a bare user id — the same person may occupy the same
+        property in two separate periods, and the participant row is what
+        selects which one is acting.
+      required: [id, inspectionId, occupancyId, role, status]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        inspectionId:
+          $ref: "#/components/schemas/Uuid"
+        occupancyId:
+          $ref: "#/components/schemas/Uuid"
+        role:
+          $ref: "#/components/schemas/ParticipantRole"
+        status:
+          $ref: "#/components/schemas/ParticipantStatus"
+
+    InspectionDetailResponse:
+      type: object
+      description: The success envelope for `GET /v1/inspections/{id}`.
+      required: [ok, data]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          $ref: "#/components/schemas/InspectionDetail"
+
+    InspectionDetail:
+      type: object
+      description: |
+        A Move-In Record. PROPERTY-scoped, never tenancy-scoped: a room-by-room
+        HMO is three tenancies, one property, one inspection.
+      required:
+        - id
+        - propertyId
+        - inspectionType
+        - status
+        - inspectionContractVersion
+        - windowStartsAt
+        - windowEndsAt
+        - startedAt
+        - completedAt
+        - cancelledAt
+        - rooms
+        - participants
+        - viewerParticipantId
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        propertyId:
+          $ref: "#/components/schemas/Uuid"
+        inspectionType:
+          $ref: "#/components/schemas/InspectionType"
+        status:
+          $ref: "#/components/schemas/InspectionStatus"
+        inspectionContractVersion:
+          type: integer
+          minimum: 1
+          description: |
+            The rules THIS inspection was opened under. Stored per-inspection
+            so a record captured months ago is not re-judged by rules written
+            since. Clients branch on this, never on the API version.
+        windowStartsAt:
+          $ref: "#/components/schemas/Timestamp"
+        windowEndsAt:
+          $ref: "#/components/schemas/Timestamp"
+          description: |
+            The deadline to show the user. Both ends are non-null and the span
+            is capped in SQL; the cap is a security bound and stays off the
+            wire.
+        startedAt:
+          type: [string, "null"]
+          format: date-time
+        completedAt:
+          type: [string, "null"]
+          format: date-time
+        cancelledAt:
+          type: [string, "null"]
+          format: date-time
+        rooms:
+          type: array
+          items:
+            $ref: "#/components/schemas/InspectionRoom"
+        participants:
+          type: array
+          items:
+            $ref: "#/components/schemas/InspectionParticipant"
+        viewerParticipantId:
+          type: [string, "null"]
+          format: uuid
+          description: |
+            Which participant the caller is, or `null` if they may read this
+            inspection without participating in it (a past occupant). Sent
+            explicitly so a client never has to match on user id to work out
+            which room is "mine" — that matching is exactly where the
+            private-room boundary gets got wrong.

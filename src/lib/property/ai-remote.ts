@@ -57,6 +57,27 @@ const MEDIA_URL_TTL_SECONDS = 600;
 
 export const sha256Hex = (v: string) => createHash("sha256").update(v).digest("hex");
 
+/**
+ * The worker's callback destination, or null when it is not usable.
+ *
+ * TRIMMED, and empty-after-trim counts as absent, because `.env.example` ships
+ * this key with an EMPTY value: the measured failure is a deployment that
+ * copied the file and never filled it in, not one that deleted the line. A
+ * whitespace-only paste out of a hosting dashboard is indistinguishable from
+ * unset to the person who made it and must fail the same way.
+ *
+ * Deliberately NOT a URL parse or an `ALLOWED_CALLBACK_HOSTS` check. This
+ * answers "is one configured at all", and widening it to "is it well-formed"
+ * would start refusing dispatch in deployments that work today — a different
+ * failure from the one this guards.
+ */
+export function resolveAiCallbackUrl(
+  env: Record<string, string | undefined> = process.env,
+): string | null {
+  const v = env.PROPERTY_AI_CALLBACK_URL?.trim();
+  return v ? v : null;
+}
+
 export type RemoteDispatchResult =
   | { ok: true; runId: string; mediaCount: number }
   | { ok: false; runId: string; code: AiErrorCode };
@@ -100,6 +121,52 @@ export async function claimAiRunForDispatch(
   // `pullDispatchableRuns` skips a lost claim quietly. It also classifies as
   // TRANSIENT, which is the truth: the switch is off, not the run broken.
   if (!isPropertyAiEnabled()) return { ok: false, code: "PROVIDER_UNAVAILABLE" };
+
+  // ── THE DISPATCH CREDENTIAL IS VALIDATED BEFORE THE CLAIM, NOT AFTER ──────
+  // MEASURED GAP: this was read at the bottom of the function, where the
+  // envelope is assembled, through a THROWING `requiredEnv` — long after the
+  // guarded UPDATE below had written RUNNING + `dispatched_at`. `.env.example`
+  // ships the key EMPTY, so an unconfigured deployment did not refuse the run,
+  // it DESTROYED it: the throw left the row RUNNING with `dispatched_at` set,
+  // which is exactly the shape the reaper reads as "sent, outcome unknown" and
+  // fails UNKNOWN/DETERMINISTIC precisely so that nothing ever retries it.
+  //
+  // What that costs is not an attempt, it is the EVIDENCE SLOT.
+  // `property_ai_run_logical_uq` (0036:159-161) is unique over
+  // (inspection_room_id, analyzer, requested_by_participant_id,
+  // input_fingerprint) with NO partial predicate, so a dead run keeps that key
+  // forever. A renter asking again about the SAME footage derives the SAME
+  // fingerprint and collides with the corpse — their room becomes permanently
+  // un-analysable over that evidence because a variable was blank.
+  //
+  // Claiming first and repairing the row afterwards is not available:
+  // `ai_run_dispatch_coherent` (0037:159-164) binds `dispatched_at`,
+  // `callback_token_hash` and `callback_expires_at` as ONE statement, so there
+  // is no legal intermediate state where a run is claimed but not yet
+  // credentialled. Before the claim is the only place this can be refused.
+  //
+  // BELOW the kill switch on purpose: AI being deliberately off is not a
+  // misconfiguration, and warning about a callback URL on every tick of an
+  // intentionally disabled feature would train everyone to ignore the warning.
+  //
+  // Refusing here leaves the run QUEUED and untouched — no attempt burned, no
+  // `dispatched_at`, nothing to reap — so it dispatches normally the moment the
+  // variable is set. `PROVIDER_UNAVAILABLE` classifies TRANSIENT, which is the
+  // truth: the deployment is incomplete, the run is fine.
+  const callbackUrl = resolveAiCallbackUrl();
+  if (!callbackUrl) {
+    // LOUD ON PURPOSE. `pullDispatchableRuns` skips a non-ok claim SILENTLY
+    // (ai-dispatch-pull.ts:87-89), because losing a race is ordinary — so
+    // without this line a misconfigured deployment presents as a queue that is
+    // simply always empty: every tick returning zero envelopes, runs sitting
+    // QUEUED forever, and nothing anywhere saying why. The variable NAME and
+    // the consequence only, never its value — same rule the completion audit
+    // payload already follows.
+    console.warn(
+      `[property-ai] PROPERTY_AI_CALLBACK_URL is not configured — refusing to dispatch run ${runId}; it stays QUEUED.`,
+    );
+    return { ok: false, code: "PROVIDER_UNAVAILABLE" };
+  }
 
   const { data: run } = await db
     .from("property_ai_runs").select("*").eq("id", runId).maybeSingle();
@@ -206,16 +273,12 @@ export async function claimAiRunForDispatch(
       roomType: built.context.roomType,
       instructionRules: [...built.context.instructionRules],
       media,
-      callbackUrl: requiredEnv("PROPERTY_AI_CALLBACK_URL"),
+      // Resolved at the TOP of this function, before anything was claimed —
+      // by the time the envelope is built the value is already known good.
+      callbackUrl,
       callbackToken: token,
     },
   };
-}
-
-function requiredEnv(key: string): string {
-  const v = process.env[key];
-  if (!v) throw new Error(`${key} is not configured`);
-  return v;
 }
 
 async function failRun(runId: string, code: AiErrorCode): Promise<void> {

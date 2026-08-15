@@ -223,8 +223,15 @@ quoted. App-side (Netlify production): `PROPERTY_AI_ENABLED=true`,
 (both AND with the master flag; with neither, a run is refused
 `NO_ELIGIBLE_MEDIA` — a confusing message for a configuration problem),
 `PROPERTY_AI_PROVIDER=gemini`, `PROPERTY_AI_VERTEX_PROJECT`, and
-`PROPERTY_AI_CALLBACK_URL` — which is required and **throws** if unset, unlike
-every other variable here, and appears in no `.env.example`. Upstream,
+`PROPERTY_AI_CALLBACK_URL` — required, and now **fails closed like every other
+variable here**: `claimAiRunForDispatch` validates it *before* the atomic claim
+and refuses `PROVIDER_UNAVAILABLE` (TRANSIENT), so the run stays QUEUED and
+dispatches once the value is set. It previously **threw** *after* the claim, which
+left the run RUNNING with `dispatched_at` set — the reaper then failed it
+`UNKNOWN`/DETERMINISTIC and the run's fingerprint slot was burned for good, so the
+renter could never have that evidence analysed again. Empty and whitespace-only
+count as unset, and the refusal is `console.warn`ed because the dispatch pull
+skips a non-ok claim silently. Upstream,
 `PROPERTY_MOVE_IN_CAPTURE_ENABLED` and `PROPERTY_MEDIA_PROCESSING_ENABLED` must
 be on or no eligible evidence exists to analyse. Worker-side the project variable
 is `VERTEX_PROJECT`, a **different name** from the app's.

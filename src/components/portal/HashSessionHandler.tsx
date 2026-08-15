@@ -21,6 +21,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { safeNext } from "@/lib/auth/safe-next";
 
 export function HashSessionHandler() {
   const router = useRouter();
@@ -54,11 +55,18 @@ export function HashSessionHandler() {
 
         // Honour ?next=<path> when present — lets a magic-link land
         // directly on /admin/applications (etc.) instead of just /portal.
-        const next = url.searchParams.get("next");
-        if (next && next.startsWith("/") && !next.startsWith("//")) {
+        //
+        // The branch is on PRESENCE of the param, not on its safety: with no
+        // ?next= at all we must refresh in place, so routing an absent param
+        // through safeNext's "/portal" default would redirect every hash
+        // recovery to the portal. A hostile ?next= now goes to /portal with
+        // the param stripped, where the old prefix check left it in the URL
+        // and refreshed — same destination as the other four call sites.
+        const rawNext = url.searchParams.get("next");
+        if (rawNext) {
           url.searchParams.delete("next");
           window.history.replaceState({}, "", url.pathname + url.search);
-          router.push(next);
+          router.push(safeNext(rawNext, window.location.origin));
         } else {
           window.history.replaceState({}, "", url.pathname + url.search);
           router.refresh();
