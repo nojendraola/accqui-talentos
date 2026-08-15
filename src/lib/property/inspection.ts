@@ -183,6 +183,34 @@ export function isTerminalStatus(s: InspectionStatus): boolean {
   return s === "COMPLETED" || s === "CANCELLED";
 }
 
+/**
+ * The statuses that make a MOVE_IN inspection LIVE — meaning it occupies the
+ * one-live-per-property slot that 0029 enforces with a partial unique index:
+ *
+ *   where inspection_type = 'MOVE_IN'
+ *     and status in ('DRAFT','READY','IN_PROGRESS','REVIEW')
+ *
+ * ── WHY THIS EXISTS RATHER THAN A LITERAL AT THE CALL SITE ─────────────────
+ * It did not, and the two drifted. The hub resolver looked for DRAFT and
+ * IN_PROGRESS only, so a record sitting in READY or REVIEW was invisible to it
+ * — while still occupying the slot. The hub therefore offered "start a
+ * Move-In Record", the insert hit 23505, and the property was bricked with no
+ * route forward: not visible enough to resume, not absent enough to replace.
+ * Measured on the founder's own record.
+ *
+ * DERIVED, never re-listed. Live is exactly "not terminal", so adding a status
+ * to INSPECTION_STATUSES puts it here automatically — and the accompanying
+ * test fails until 0029's index is widened to match, which is the only way the
+ * database and this file can be made to disagree again.
+ */
+export const LIVE_MOVE_IN_STATUSES: readonly InspectionStatus[] =
+  INSPECTION_STATUSES.filter((s) => !isTerminalStatus(s));
+
+/** Does this status occupy the one-live-Move-In slot? */
+export function isLiveMoveInStatus(s: InspectionStatus): boolean {
+  return !isTerminalStatus(s);
+}
+
 /** Statuses in which room work may happen. */
 export function acceptsRoomWork(s: InspectionStatus): boolean {
   return s === "IN_PROGRESS";

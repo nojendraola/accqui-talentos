@@ -24,6 +24,7 @@
 import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isBetaCohortMember } from "@/lib/property/beta-cohort";
+import { LIVE_MOVE_IN_STATUSES } from "@/lib/property/inspection";
 import type { MoveInEntryState } from "@/lib/property/entry-state";
 
 async function currentUserId(): Promise<string | null> {
@@ -81,13 +82,19 @@ export async function getMoveInEntryState(): Promise<MoveInEntryState> {
   const label = [property.address_line1, property.post_town, property.postcode]
     .filter(Boolean).join(", ");
 
-  // An inspection this occupancy can actually work in: not terminal, and the
-  // window still open. COMPLETED and CANCELLED are terminal by 0029.
+  // Every inspection that is NOT terminal — which is exactly the set 0029's
+  // partial unique index treats as occupying the one-live-Move-In slot.
+  //
+  // These must be the same set. When they were written separately this query
+  // omitted READY and REVIEW, so a record in either was invisible here while
+  // still blocking a new one: the hub offered "Start your Move-In Record" and
+  // the insert failed on 23505 every time, permanently. Surfacing it is what
+  // makes it reachable — and therefore reopenable or cancellable.
   const { data: inspection } = await db
     .from("property_inspections")
     .select("id, status, window_starts_at, window_ends_at")
     .eq("property_id", property.id)
-    .in("status", ["DRAFT", "IN_PROGRESS"])
+    .in("status", [...LIVE_MOVE_IN_STATUSES])
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
