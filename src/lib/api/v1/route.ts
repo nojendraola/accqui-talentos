@@ -26,7 +26,7 @@ import {
   ActorVerificationUnavailableError,
   resolveActor,
 } from "@/lib/auth/actor";
-import { fail } from "@/lib/api/v1/response";
+import { fail, type ApiErrorDetails } from "@/lib/api/v1/response";
 
 /** A handler that has already been given a verified caller. */
 export type ActorHandler = (
@@ -114,13 +114,18 @@ export class ApiError extends Error {
     readonly code: Parameters<typeof fail>[0],
     readonly status: number,
     message: string,
+    // OPTIONAL, additive machine-readable elaboration (see `ApiErrorDetails`).
+    // Threaded straight to `fail`, so it is emitted only when a caller sets it
+    // and the depth-throw path (`toResponse`) carries it exactly like a direct
+    // `fail(...)` would.
+    readonly details?: ApiErrorDetails,
   ) {
     super(message);
     this.name = "ApiError";
   }
 
   toResponse(): Response {
-    return fail(this.code, this.status, this.message);
+    return fail(this.code, this.status, this.message, this.details);
   }
 
   static forbidden(message = "You don't have access to this.") {
@@ -131,8 +136,8 @@ export class ApiError extends Error {
     return new ApiError("NOT_FOUND", 404, message);
   }
 
-  static badRequest(message: string) {
-    return new ApiError("BAD_REQUEST", 400, message);
+  static badRequest(message: string, details?: ApiErrorDetails) {
+    return new ApiError("BAD_REQUEST", 400, message, details);
   }
 
   static conflict(message: string) {

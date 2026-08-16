@@ -693,6 +693,27 @@ components:
                 detail, no environment variable names, no internal identifiers.
                 English; a shipping client renders its own copy keyed off
                 `code` and uses this only as a fallback or in a debug pane.
+            details:
+              type: object
+              required: [reason]
+              description: |
+                OPTIONAL, additive, machine-readable elaboration on the failure.
+                Present only when the server sets it and OMITTED entirely
+                otherwise (never `null`) — clients MUST tolerate its absence.
+                It never replaces `code`; it distinguishes causes that share one
+                closed `code`. `POST /v1/properties` sets it on a `BAD_REQUEST`
+                refusal to one of these exact strings: `UNSUPPORTED_JURISDICTION`,
+                `JURISDICTION_UNRESOLVED`, `ADDRESS_NOT_FOUND`,
+                `NO_ADDRESS_CHOSEN`, `INVALID_START_DATE`. A malformed-body
+                `BAD_REQUEST` carries no `details`. Clients MUST also tolerate a
+                `reason` value they do not recognise.
+              properties:
+                reason:
+                  type: string
+                  description: |
+                    The domain refusal kind, verbatim. A stable identifier a
+                    client MAY branch on; treat an unknown value as the bare
+                    `code`.
       examples:
         - ok: false
           error:

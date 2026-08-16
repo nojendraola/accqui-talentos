@@ -176,8 +176,11 @@ type Refusal = Extract<Awaited<ReturnType<typeof createPropertyForUser>>, { ok: 
  * differently to the same person — and the one string that must never appear,
  * the Postgres driver's message, is already confined to a `console.error`
  * inside the module.
+ *
+ * Exported for the wire-contract unit test, which asserts the reason threading
+ * directly rather than driving the whole authenticated handler.
  */
-function toApiError(outcome: Refusal): ApiError {
+export function toApiError(outcome: Refusal): ApiError {
   switch (outcome.reason) {
     case "NOT_IN_BETA":
       // FEATURE_DISABLED at 403, never FORBIDDEN: nothing about this caller's
@@ -198,10 +201,14 @@ function toApiError(outcome: Refusal): ApiError {
       // FEATURE_DISABLED because the refusal is about the ADDRESS the caller
       // sent, not about a switch we could turn on for them: England-only is the
       // product's scope, and a client that retried on a feature flag would
-      // retry forever. The `message` names the nation for the person reading
-      // it; a client that must BRANCH on it needs a /v2 code, not a new one
-      // smuggled into v1.
-      return ApiError.badRequest(outcome.message);
+      // retry forever. The `message` names the nation for the person reading it.
+      //
+      // `details.reason` carries the domain kind VERBATIM (`outcome.reason`, one
+      // of the five literals in this branch) so a native client can branch on
+      // the jurisdiction refusal WITHOUT parsing prose — additively, without a
+      // new wire `code`. The zod/body-shape `BAD_REQUEST` above passes no
+      // details, so a malformed body stays exactly `{code,message}`.
+      return ApiError.badRequest(outcome.message, { reason: outcome.reason });
 
     case "PROVIDER_UNCONFIGURED":
     case "PROVIDER_ERROR":

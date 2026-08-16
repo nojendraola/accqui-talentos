@@ -53,7 +53,30 @@ export type ApiErrorCode =
 
 export type ApiSuccess<T> = { ok: true; data: T };
 
-export type ApiFailure = { ok: false; error: { code: ApiErrorCode; message: string } };
+/**
+ * An OPTIONAL, machine-readable elaboration on a failure, additive to the closed
+ * `code`/`message` pair.
+ *
+ * ── WHY THIS EXISTS, AND WHY IT IS NOT A NEW CODE ──────────────────────────
+ * The `ApiErrorCode` set is CLOSED, so several distinct domain refusals can
+ * legitimately share one wire code (e.g. the England-only jurisdiction refusals
+ * all arrive as `BAD_REQUEST`). Today only the human `message` tells them apart,
+ * which a native client must not parse. `reason` carries the domain's own kind
+ * string verbatim so a client can branch WITHOUT reading prose — without opening
+ * the closed code set to a per-cause taxonomy that could then never change.
+ *
+ * ── STRICTLY ADDITIVE ──────────────────────────────────────────────────────
+ * `details` is OMITTED entirely on failures that do not set it — never present
+ * as `null` — so an existing client (and every existing test) that sees only
+ * `{code,message}` is unaffected. A client MUST tolerate its absence and MUST
+ * tolerate a `reason` value it does not recognise.
+ */
+export type ApiErrorDetails = { reason: string };
+
+export type ApiFailure = {
+  ok: false;
+  error: { code: ApiErrorCode; message: string; details?: ApiErrorDetails };
+};
 
 /** What every /v1 response body is, without exception. */
 export type ApiEnvelope<T> = ApiSuccess<T> | ApiFailure;
@@ -118,9 +141,23 @@ export type SuccessStatus = 200 | 201 | 202;
  * environment variable names, no internal identifiers. Callers pass the status
  * explicitly because only they know which of a code's legitimate statuses
  * applies; a table here would guess.
+ *
+ * ── `details` IS OPTIONAL AND, WHEN ABSENT, LEAVES NO KEY ───────────────────
+ * The key is added to `error` ONLY when a caller passes `details`, so a failure
+ * that does not set it serialises to exactly `{code,message}` — the same bytes
+ * every existing client already parses. It is never emitted as `null`:
+ * `JSON.stringify` keeps `null` but drops an absent key, and the contract is
+ * "absent, not null" so a client can rely on `"details" in error`.
  */
-export function fail(code: ApiErrorCode, status: number, message: string): Response {
-  const body: ApiFailure = { ok: false, error: { code, message } };
+export function fail(
+  code: ApiErrorCode,
+  status: number,
+  message: string,
+  details?: ApiErrorDetails,
+): Response {
+  const error: ApiFailure["error"] = { code, message };
+  if (details !== undefined) error.details = details;
+  const body: ApiFailure = { ok: false, error };
   return Response.json(body, { status, headers: ENVELOPE_HEADERS });
 }
 
