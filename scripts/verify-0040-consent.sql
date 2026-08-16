@@ -25,8 +25,32 @@ create table if not exists auth.users (id uuid primary key, email text);
 create or replace function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
 create or replace function auth.role() returns text language sql stable as $$ select 'service_role'::text $$;
 
+-- ── SIMULATE A LEGACY SUPABASE PROJECT (item 1) ────────────────────────────
+-- Older Supabase projects set ALTER DEFAULT PRIVILEGES so that every NEW public
+-- table and sequence is born with CRUD/USAGE already granted to anon,
+-- authenticated and service_role. A bare Postgres does not — so testing only a
+-- bare database would let a missing REVOKE pass unnoticed. Set those defaults
+-- HERE, before the migrations create their objects, so 0038/0040's tables and
+-- the identity sequence inherit the legacy grants and 0040 must actively strip
+-- them. (These apply to objects the current role — postgres — creates next.)
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+
 \echo '== applying 0038 (user_consents) =='
 \i /work/0038.sql
+
+-- Prove the legacy simulation is REAL: user_consents was born with the inherited
+-- grants. If this fails, the "0040 removed them" proof below would be vacuous.
+do $$
+begin
+  assert has_table_privilege('authenticated', 'public.user_consents', 'INSERT'),
+    'legacy sim must grant authenticated INSERT on a new table (else the revoke proof is vacuous)';
+  assert has_table_privilege('service_role', 'public.user_consents', 'SELECT'),
+    'legacy sim must grant service_role SELECT on a new table';
+  assert has_table_privilege('anon', 'public.user_consents', 'UPDATE'),
+    'legacy sim must grant anon UPDATE on a new table';
+  raise notice 'LEGACY-SIM OK: new tables born with anon/authenticated/service_role CRUD (as old Supabase)';
+end $$;
 
 -- ── MIGRATION CHAIN: 0038 → 0039 → 0040 (item 4) ───────────────────────────
 -- The full historic chain 0000→0040 CANNOT run on a bare Postgres: 0000 depends
@@ -87,15 +111,31 @@ begin
   raise notice 'BACKFILL OK: decided_at order preserved; current_consents returns the last-decided row';
 end $$;
 
+-- ── INDEX ACTUALLY REPLACED (item 2) ───────────────────────────────────────
+-- 0038 created user_consents_latest_idx on (…, decided_at desc). 0040 must have
+-- DROPPED and recreated it on event_sequence — a `create index if not exists`
+-- with the same name would have silently kept the decided_at index.
+do $$
+declare v_def text;
+begin
+  select pg_get_indexdef(c.oid) into v_def
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relname = 'user_consents_latest_idx';
+  assert v_def is not null, 'user_consents_latest_idx must exist';
+  assert position('event_sequence' in v_def) > 0,
+    'the latest-per-type index must be on event_sequence; got: ' || v_def;
+  assert position('decided_at' in v_def) = 0,
+    'the latest-per-type index must NOT reference decided_at any more; got: ' || v_def;
+  raise notice 'INDEX OK: user_consents_latest_idx is on event_sequence, not decided_at';
+end $$;
+
 insert into auth.users (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'ada@example.com');
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- PRIVILEGE MATRIX (item 5) — inspected as OWNER, no privileges broadened.
--- These assert exactly what THIS migration set declares. A real Supabase adds
--- platform-level default grants to anon/authenticated/service_role on top; this
--- harness starts from a bare Postgres precisely so those cannot mask a missing
--- or over-broad grant in our own migrations.
+-- PRIVILEGE MATRIX (item 1) — inspected as OWNER. The legacy default grants are
+-- live (asserted above), so every negative below proves 0040 actively REVOKED a
+-- privilege that was really there, not merely one that was never added.
 -- ═══════════════════════════════════════════════════════════════════════════
 do $$
 declare
@@ -104,9 +144,13 @@ declare
     'public.current_consents(uuid)',
     'public.account_setup_state(uuid,text,text)'
   ];
-  fn text;
+  tbls text[] := array['public.user_consents', 'public.account_idempotency_records'];
+  roles text[] := array['anon', 'authenticated', 'service_role', 'probe_public'];
+  privs text[] := array['SELECT', 'INSERT', 'UPDATE', 'DELETE'];
+  fn text; tbl text; rname text; priv text;
+  seq text := pg_get_serial_sequence('public.user_consents', 'event_sequence');
 begin
-  -- All three functions: service_role EXECUTE; every client role denied.
+  -- Functions: service_role EXECUTE; every client role + PUBLIC denied.
   foreach fn in array fns loop
     assert has_function_privilege('service_role', fn, 'EXECUTE'), 'service_role must EXECUTE ' || fn;
     assert not has_function_privilege('anon', fn, 'EXECUTE'), 'anon must NOT execute ' || fn;
@@ -115,26 +159,29 @@ begin
   end loop;
   raise notice 'ACL functions OK: service_role executes all 3; anon/authenticated/PUBLIC denied';
 
-  -- user_consents: the read path needs service_role SELECT and NOTHING MORE.
-  -- No INSERT/UPDATE/DELETE — writes enter ONLY through the definer function.
-  assert has_table_privilege('service_role', 'public.user_consents', 'SELECT'),
-    'service_role must SELECT user_consents (the read path)';
-  assert not has_table_privilege('service_role', 'public.user_consents', 'INSERT'),
-    'service_role must NOT have direct INSERT on user_consents';
-  assert not has_table_privilege('service_role', 'public.user_consents', 'UPDATE'),
-    'service_role must NOT have direct UPDATE on user_consents';
-  assert not has_table_privilege('service_role', 'public.user_consents', 'DELETE'),
-    'service_role must NOT have direct DELETE on user_consents';
-  raise notice 'ACL user_consents OK: service_role SELECT only; no direct writes';
-
-  -- The ledger is granted to NO role — reached ONLY through the definer functions.
-  foreach fn in array array['service_role','anon','authenticated','probe_public'] loop
-    assert not has_table_privilege(fn, 'public.account_idempotency_records', 'SELECT'),
-      fn || ' must NOT read the idempotency ledger';
-    assert not has_table_privilege(fn, 'public.account_idempotency_records', 'INSERT'),
-      fn || ' must NOT write the idempotency ledger';
+  -- BOTH tables: NO client role (incl. service_role) has ANY direct privilege.
+  -- The app reaches consent state exclusively through the three functions.
+  foreach tbl in array tbls loop
+    foreach rname in array roles loop
+      foreach priv in array privs loop
+        assert not has_table_privilege(rname, tbl, priv),
+          rname || ' must have NO direct ' || priv || ' on ' || tbl || ' (0040 revokes it)';
+      end loop;
+    end loop;
   end loop;
-  raise notice 'ACL ledger OK: no role (incl. service_role) can touch account_idempotency_records directly';
+  raise notice 'ACL tables OK: no role has any direct access to user_consents or the ledger';
+
+  -- The identity sequence: no role may USAGE/SELECT/UPDATE it either.
+  assert seq is not null, 'event_sequence must be backed by an identity sequence';
+  foreach rname in array roles loop
+    assert not has_sequence_privilege(rname, seq, 'USAGE'),
+      rname || ' must have NO USAGE on the event_sequence identity sequence';
+    assert not has_sequence_privilege(rname, seq, 'SELECT'),
+      rname || ' must have NO SELECT on the event_sequence identity sequence';
+    assert not has_sequence_privilege(rname, seq, 'UPDATE'),
+      rname || ' must have NO UPDATE on the event_sequence identity sequence';
+  end loop;
+  raise notice 'ACL sequence OK: no role can touch the event_sequence identity sequence';
 end $$;
 
 -- ── The request-hash constraint is exactly 64 lowercase hex ────────────────
@@ -292,19 +339,64 @@ begin
   raise notice 'PARTIAL-CREATION OK: rejected, no rows, no key claimed';
 end $$;
 
--- account_setup_state: the readiness RPC the guard calls (invoked as service_role).
+-- ═══════════════════════════════════════════════════════════════════════════
+-- READINESS (item 5) — account_setup_state across all four states, seeded as
+-- owner and READ as service_role (the guard's caller). Versions passed are the
+-- current ones ('2026-08-16'); R4 holds a SUPERSEDED Terms version.
+-- ═══════════════════════════════════════════════════════════════════════════
+insert into auth.users (id, email) values
+  ('61111111-1111-1111-1111-111111111111', 'r1@example.com'),   -- name + both current  -> ready
+  ('62222222-2222-2222-2222-222222222222', 'r2@example.com'),   -- both current, NO name -> not ready
+  ('63333333-3333-3333-3333-333333333333', 'r3@example.com'),   -- name, missing PRIVACY -> not ready
+  ('64444444-4444-4444-4444-444444444444', 'r4@example.com');   -- name, SUPERSEDED Terms -> not ready
+insert into public.profiles (id, full_name) values
+  ('61111111-1111-1111-1111-111111111111', 'Ada Lovelace'),
+  ('63333333-3333-3333-3333-333333333333', 'Grace Hopper'),
+  ('64444444-4444-4444-4444-444444444444', 'Edith Clarke');
+-- (R2 deliberately has NO profiles row -> name required.)
+insert into public.user_consents (user_id, consent_type, document_version, decision, source) values
+  ('61111111-1111-1111-1111-111111111111', 'TERMS_OF_USE',   '2026-08-16', 'GRANTED', 'ACCOUNT_CREATION'),
+  ('61111111-1111-1111-1111-111111111111', 'PRIVACY_NOTICE', '2026-08-16', 'GRANTED', 'ACCOUNT_CREATION'),
+  ('62222222-2222-2222-2222-222222222222', 'TERMS_OF_USE',   '2026-08-16', 'GRANTED', 'ACCOUNT_CREATION'),
+  ('62222222-2222-2222-2222-222222222222', 'PRIVACY_NOTICE', '2026-08-16', 'GRANTED', 'ACCOUNT_CREATION'),
+  ('63333333-3333-3333-3333-333333333333', 'TERMS_OF_USE',   '2026-08-16', 'GRANTED', 'ACCOUNT_CREATION'),
+  ('64444444-4444-4444-4444-444444444444', 'TERMS_OF_USE',   '2020-01-01', 'GRANTED', 'ACCOUNT_CREATION'),
+  ('64444444-4444-4444-4444-444444444444', 'PRIVACY_NOTICE', '2026-08-16', 'GRANTED', 'ACCOUNT_CREATION');
+
 set role service_role;
 do $$
 declare s jsonb;
 begin
-  -- User 111... has both required consents GRANTED at the current version but no
-  -- profiles row, so name is required and setup is not ready.
-  s := public.account_setup_state('11111111-1111-1111-1111-111111111111', '2026-08-16', '2026-08-16');
-  assert (s->>'consentRequired') = 'false', 'required consents are current: consentRequired=false expected';
-  assert (s->>'profileNameRequired') = 'true', 'no profiles row: profileNameRequired=true expected';
-  assert (s->>'setupReady') = 'false', 'no name means not ready';
-  raise notice 'SETUP-STATE OK: consent satisfied, name required, not ready';
+  -- 1. Valid name + both current required consents -> ready.
+  s := public.account_setup_state('61111111-1111-1111-1111-111111111111', '2026-08-16', '2026-08-16');
+  assert (s->>'setupReady') = 'true' and (s->>'profileNameRequired') = 'false'
+     and (s->>'consentRequired') = 'false', 'R1 must be setupReady=true, got ' || s::text;
+
+  -- 2. Missing name -> not ready (consent satisfied).
+  s := public.account_setup_state('62222222-2222-2222-2222-222222222222', '2026-08-16', '2026-08-16');
+  assert (s->>'profileNameRequired') = 'true' and (s->>'setupReady') = 'false', 'R2 (no name) must be not ready, got ' || s::text;
+
+  -- 3. Missing a required consent (no PRIVACY_NOTICE) -> not ready.
+  s := public.account_setup_state('63333333-3333-3333-3333-333333333333', '2026-08-16', '2026-08-16');
+  assert (s->>'consentRequired') = 'true' and (s->>'setupReady') = 'false', 'R3 (missing consent) must be not ready, got ' || s::text;
+
+  -- 4. Superseded Terms version -> not ready (a stale grant is not current consent).
+  s := public.account_setup_state('64444444-4444-4444-4444-444444444444', '2026-08-16', '2026-08-16');
+  assert (s->>'consentRequired') = 'true' and (s->>'setupReady') = 'false', 'R4 (superseded Terms) must be not ready, got ' || s::text;
+
+  raise notice 'READINESS OK: ready / no-name / missing-consent / superseded all correct';
 end $$;
 reset role;
+
+-- The readiness RPC is executable ONLY by service_role (asserted in the matrix
+-- above); confirm the negative once more, directly.
+do $$
+begin
+  assert not has_function_privilege('anon', 'public.account_setup_state(uuid,text,text)', 'EXECUTE'),
+    'account_setup_state must not be executable by anon';
+  assert not has_function_privilege('authenticated', 'public.account_setup_state(uuid,text,text)', 'EXECUTE'),
+    'account_setup_state must not be executable by authenticated';
+  raise notice 'READINESS ACL OK: account_setup_state executable only by service_role';
+end $$;
 
 \echo '== ALL 0040 SINGLE-SESSION SCENARIOS PASSED =='

@@ -1,9 +1,14 @@
 // Read and record the caller's OWN consents. Nobody else's.
 //
-// ── THE BOUNDARY IS `user_id = userId`, IN CODE ────────────────────────────
-// Runs on the SERVICE ROLE, which bypasses RLS (AGENTS.md), so the
-// `.eq("user_id", userId)` in every query IS the authorization check. `userId`
-// is always a verified identity (`resolveActor`), never read from a body.
+// ── EVERY ACCESS GOES THROUGH A SERVICE-ROLE-ONLY FUNCTION ─────────────────
+// Neither read nor write touches `user_consents` directly. The read path calls
+// `current_consents(p_user_id)` and the write path calls
+// `record_consents_idempotent(...)` — both SECURITY DEFINER, both scoped to the
+// `p_user_id` we pass. `p_user_id` is the authorization boundary and is always a
+// verified identity (`resolveActor`), never read from a body. This is why 0040
+// revokes ALL direct table privileges from every client role including
+// service_role: the app needs none, and a table grant on a role that bypasses
+// RLS would be a hole. The server never SELECTs the table.
 //
 // ── IDEMPOTENCY IS AN ATOMIC LEDGER (migration 0040) ───────────────────────
 // A durable, user-scoped idempotency ledger (`account_idempotency_records`) plus
@@ -68,38 +73,25 @@ export type ConsentRecordResult =
   | { ok: false; reason: ConsentWriteFailure };
 
 /**
- * The caller's latest decision per consent type. `user_consents` is append-only,
- * so "current" is the most recent row for each type — computed here rather than
- * in SQL so the rule reads in one place and the query stays a plain ordered read.
+ * The caller's latest decision per consent type, read through the SAME
+ * `current_consents` function the write path returns from — so "current" (latest
+ * per type by `event_sequence`, not `decided_at`) is defined in exactly ONE
+ * place, and the app needs no direct SELECT privilege on `user_consents`.
  */
 export async function getConsentStatusFor(userId: string): Promise<ConsentStatusResult> {
-  const { data, error } = await supabaseAdmin()
-    .from("user_consents")
-    .select("consent_type, decision, document_version, decided_at, event_sequence")
-    // event_sequence, NOT decided_at: decided_at is transaction-start time and
-    // cannot order concurrent writes; the monotonic identity is the authority.
-    .eq("user_id", userId)
-    .order("event_sequence", { ascending: false });
+  const { data, error } = await supabaseAdmin().rpc("current_consents", {
+    p_user_id: userId,
+  });
 
   if (error) {
     console.error("[account] read consents error:", error.message);
     return { ok: false, reason: "QUERY_FAILED" };
   }
 
-  const latest = new Map<ConsentType, ConsentStatusEntry>();
-  for (const row of data ?? []) {
-    const type = row.consent_type as ConsentType;
-    // Rows are newest-first, so the FIRST seen per type is the current one.
-    if (!latest.has(type)) {
-      latest.set(type, {
-        type,
-        decision: row.decision as ConsentDecision,
-        documentVersion: row.document_version,
-        decidedAt: row.decided_at,
-      });
-    }
-  }
-  return { ok: true, status: [...latest.values()] };
+  // `current_consents` returns the wire shape already ({type, decision,
+  // documentVersion, decidedAt}); mapStatus filters defensively and never casts.
+  const rows = (data as unknown as ConsentRpcRow[] | null) ?? [];
+  return { ok: true, status: mapStatus(rows) };
 }
 
 /**

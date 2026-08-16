@@ -270,6 +270,10 @@ paths:
                 $ref: "#/components/schemas/EntryStateResponse"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenSetupRequired"
+        "503":
+          $ref: "#/components/responses/AuthCheckUnavailable"
         "500":
           $ref: "#/components/responses/Internal"
 
@@ -346,6 +350,8 @@ paths:
                 $ref: "#/components/schemas/ApiFailure"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenSetupRequired"
         "429":
           $ref: "#/components/responses/RateLimited"
         "503":
@@ -442,10 +448,15 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           description: |
-            `FEATURE_DISABLED` — the caller is not in the private-beta cohort
-            (the in-app `NOT_IN_BETA`). A 403 is safe here because no resource
-            is being named: refusing to create anything discloses nothing about
-            what exists.
+            Two codes land here, distinguished by `error.code`:
+
+            - `FORBIDDEN` with `error.details.reason: ACCOUNT_SETUP_REQUIRED` — the
+              account is not set up (the `withReadyActor` guard, before the
+              handler runs). See `ForbiddenSetupRequired`.
+            - `FEATURE_DISABLED` — the caller is set up but not in the private-beta
+              cohort (the in-app `NOT_IN_BETA`). A 403 is safe here because no
+              resource is being named: refusing to create anything discloses
+              nothing about what exists.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControlPrivate"
@@ -515,8 +526,12 @@ paths:
                 $ref: "#/components/schemas/PropertyDetailResponse"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenSetupRequired"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/AuthCheckUnavailable"
         "500":
           $ref: "#/components/responses/Internal"
 
@@ -602,14 +617,18 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           description: |
-            Two codes land here, distinguished by `error.code`:
+            Three cases land here, distinguished by `error.code` and — for the two
+            `FORBIDDEN`s — by `error.details.reason`:
 
+            - `FORBIDDEN`, `error.details.reason: ACCOUNT_SETUP_REQUIRED` — the
+              account is not set up (the `withReadyActor` guard, before the
+              handler runs). See `ForbiddenSetupRequired`.
             - `FEATURE_DISABLED` — the caller is not in the private-beta cohort
               (the in-app `NOT_IN_BETA`). A cohort, not a permission; no resource
               is named.
-            - `FORBIDDEN` — the caller can already READ this property but lacks
-              `canManage`. Naming it discloses nothing new, and "you may look but
-              not configure" is exactly what 403 means.
+            - `FORBIDDEN` (no `details`) — the caller can already READ this
+              property but lacks `canManage`. Naming it discloses nothing new, and
+              "you may look but not configure" is exactly what 403 means.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControlPrivate"
@@ -665,6 +684,106 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiFailure"
+        "500":
+          $ref: "#/components/responses/Internal"
+
+  # ────────────────────────────────────────────────────────────────────────
+  # ── POST /v1/properties/{propertyId}/inspections ────────────────────────
+  /v1/properties/{propertyId}/inspections:
+    x-status: implemented
+    parameters:
+      - $ref: "#/components/parameters/PropertyId"
+    post:
+      operationId: createInspection
+      tags: [Inspections]
+      x-status: implemented
+      summary: Start the property's Move-In Record.
+      description: |
+        **Implemented.** Opens the property's single live Move-In inspection over
+        a SERVER-computed window (a 14-day default; the client never supplies
+        dates), snapshotting the count of ACTIVE rooms at creation. Owner-scoped
+        and set-up-gated (`withReadyActor`); the caller must have manage authority
+        on an England property that is ACTIVE, in the private beta, and has at
+        least one room. A property may hold only ONE live Move-In at a time.
+
+        The request reads NOTHING from the body — send none, or a JSON object.
+        Unknown keys are IGNORED (stripped server-side, deliberately NOT refused),
+        so a future client may include an envelope field — a build id, a request
+        id — without breaking; only a body that is not a JSON object (a bare
+        string, array, or `null`) is a `400`. It is NOT idempotent by key: the
+        one-live-Move-In rule is the dedup, so a second attempt while one is live
+        is a `409` (`ALREADY_LIVE`), not a silent replay.
+      requestBody:
+        required: false
+        description: |
+          Optional and read for nothing. If sent, it must be a JSON object; any
+          keys are ignored (unknown keys are stripped, never refused). A non-object
+          body is a `400`.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "201":
+          description: The Move-In Record was opened.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+            Vary: { $ref: "#/components/headers/VaryAuthorization" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreateInspectionResponse" }
+        "400":
+          description: |
+            `BAD_REQUEST`: the `propertyId` is not a valid UUID, or a body was sent
+            that is not valid JSON or is not a JSON object. Carries no `details`.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+            Vary: { $ref: "#/components/headers/VaryAuthorization" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiFailure" }
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: |
+            Three cases land here, distinguished by `error.code` and — for the two
+            `FORBIDDEN`s — by `error.details.reason`:
+
+            - `FORBIDDEN`, `error.details.reason: ACCOUNT_SETUP_REQUIRED` — the
+              account is not set up (the `withReadyActor` guard, before the
+              handler runs). See `ForbiddenSetupRequired`.
+            - `FEATURE_DISABLED` — the caller is not in the private-beta cohort
+              (`NOT_IN_BETA`) OR the property is not in England (`UNSUPPORTED_
+              JURISDICTION`). A cohort/scope fact, not a permission; England-only
+              is Phase 1, and `/v1/capabilities` already reports the cohort.
+            - `FORBIDDEN` (no `details`) — the caller lacks manage authority here
+              (`NO_AUTHORITY`: no occupancy, or an occupancy without `canManage`).
+              A property the caller has no occupancy on gives this SAME answer as
+              one that does not exist, so it is not an existence oracle.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+            Vary: { $ref: "#/components/headers/VaryAuthorization" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiFailure" }
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: |
+            `CONFLICT`. The request is well-formed but the property is not ready
+            for it: it already has a live Move-In (`ALREADY_LIVE`), it is ARCHIVED
+            (`PROPERTY_ARCHIVED` — lifecycle, never an authorization shortcut), or
+            it has no ACTIVE rooms (`NO_ROOMS`). The fix is on the property, not
+            the request.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+            Vary: { $ref: "#/components/headers/VaryAuthorization" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiFailure" }
+        "503":
+          $ref: "#/components/responses/AuthCheckUnavailable"
         "500":
           $ref: "#/components/responses/Internal"
 
@@ -784,15 +903,28 @@ paths:
       summary: Record the caller's consent decisions.
       description: |
         **Implemented.** Bearer-authenticated, owner-scoped, strictly validated.
-        The client NEVER sends a document version — the server pins it
-        (`currentVersionFor`). A required consent (Terms, Privacy Notice) may only
-        be GRANTED here; withdrawing it is account deletion, not a consent write.
+        The client PRESENTS `documentVersion` for a versioned consent; the server
+        validates it against the current version (`currentVersionFor`) and, when
+        it matches, records ITS OWN current version — so a client can never record
+        assent to a version it was not shown, and a stale presented version is
+        refused (`409 CONFLICT`, `CONSENT_VERSION_SUPERSEDED`). A required consent
+        (Terms, Privacy Notice) may only be GRANTED here; withdrawing it is account
+        deletion, not a consent write. The FIRST batch for an account (account
+        creation) must include BOTH required grants AND an explicit
+        `PRODUCT_UPDATES` answer (granted or withdrawn, so "declined" stays
+        distinct from "never asked"); an incomplete creation is refused `400
+        BAD_REQUEST` and records nothing.
 
-        **Idempotent, by a REQUIRED `Idempotency-Key` header.** The dedup that
-        protects the data is STATE-BASED: re-POSTing a batch whose decisions
-        already match the latest recorded state inserts nothing, so a lost-response
-        retry creates no duplicate consent events. An absent or malformed key is a
-        `400 BAD_REQUEST` with `error.details.reason: INVALID_IDEMPOTENCY_KEY`.
+        **Idempotent by a REQUIRED `Idempotency-Key` header, over a durable atomic
+        ledger.** The write claims the key in the server-side idempotency ledger
+        and records the consent rows in ONE transaction under a per-account lock:
+        the SAME key with the SAME body replays the stored result; the SAME key
+        with a DIFFERENT body is a `409 CONFLICT` (`IDEMPOTENCY_KEY_REUSED`). A
+        SECOND layer of state deduplication means a batch whose decisions already
+        match the latest recorded state inserts no new rows — so neither a
+        lost-response retry nor a fresh-key resubmission creates duplicate consent
+        events. An absent or malformed key is a `400 BAD_REQUEST` with
+        `error.details.reason: INVALID_IDEMPOTENCY_KEY`.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -814,9 +946,11 @@ paths:
         "400":
           description: |
             `BAD_REQUEST`: a malformed body, a withdrawn required consent, a
-            duplicate consent type, a missing presented version, or an
-            absent/malformed `Idempotency-Key` (the last carries
-            `error.details.reason: INVALID_IDEMPOTENCY_KEY`).
+            duplicate consent type, a missing or unexpected presented version, an
+            INCOMPLETE account creation (a first batch missing a required grant or
+            the explicit product-updates answer), or an absent/malformed
+            `Idempotency-Key` (the last carries `error.details.reason:
+            INVALID_IDEMPOTENCY_KEY`).
           headers:
             Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
             Vary: { $ref: "#/components/headers/VaryAuthorization" }
@@ -830,6 +964,19 @@ paths:
             presented document version is no longer current
             (`error.details.reason: CONSENT_VERSION_SUPERSEDED` — review and
             re-accept the current documents).
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+            Vary: { $ref: "#/components/headers/VaryAuthorization" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiFailure" }
+        "503":
+          description: |
+            `UNAVAILABLE`. The idempotent write could not be confirmed just then —
+            a transient fault claiming or reading the ledger (a key held by an
+            in-flight request whose result is not yet stored). Retryable with the
+            SAME `Idempotency-Key` and the SAME body: the retry replays if the
+            first attempt committed, and records the batch if it did not.
           headers:
             Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
             Vary: { $ref: "#/components/headers/VaryAuthorization" }
@@ -956,6 +1103,42 @@ components:
         `INTERNAL`. Something broke. The `message` is generic by design — a
         thrown Supabase or config error carries connection strings and table
         names, and none of that may reach a client.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/CacheControlPrivate"
+        Vary:
+          $ref: "#/components/headers/VaryAuthorization"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiFailure"
+    ForbiddenSetupRequired:
+      description: |
+        `FORBIDDEN` with `error.details.reason: ACCOUNT_SETUP_REQUIRED`. The
+        caller is authenticated but the account is not SET UP — no usable name, or
+        a required consent missing or only granted at a superseded version. Every
+        renter-domain route enforces this at the SERVER (`withReadyActor`) BEFORE
+        its handler runs, so a hand-crafted request with a valid bearer cannot
+        reach renter data while setup is incomplete; the client routes the person
+        back to setup. Deliberately NOT reachable on the setup surfaces themselves
+        (`/v1/me`, `/v1/consents`, auth recovery), or a renter could never finish.
+      headers:
+        Cache-Control:
+          $ref: "#/components/headers/CacheControlPrivate"
+        Vary:
+          $ref: "#/components/headers/VaryAuthorization"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiFailure"
+    AuthCheckUnavailable:
+      description: |
+        `UNAVAILABLE`. The sign-in could not be CHECKED — the auth verifier was
+        unreachable, NOT the credential rejected. Distinct from `401` (a bad
+        token, sign in again) and `500` (we broke): keep the session and retry
+        shortly. Any authenticated route can answer this; it is documented on the
+        renter-domain routes that have no other 503 so a generated client knows to
+        expect it.
       headers:
         Cache-Control:
           $ref: "#/components/headers/CacheControlPrivate"
@@ -1843,6 +2026,30 @@ components:
             The caller's OWN move-in date — not the tenancy's, and not today's.
             A past date is valid and expected: people record a move-in that
             already happened. Out-of-range dates are a 400.
+
+    CreateInspectionResult:
+      type: object
+      description: Mirrors the `data` of `POST /v1/properties/{propertyId}/inspections`.
+      required: [inspectionId, roomCount]
+      additionalProperties: false
+      properties:
+        inspectionId:
+          $ref: "#/components/schemas/Uuid"
+        roomCount:
+          type: integer
+          minimum: 0
+          description: |
+            The number of ACTIVE rooms snapshotted into the inspection at
+            creation — a count of what was captured into scope, never the rooms
+            themselves.
+
+    CreateInspectionResponse:
+      type: object
+      description: The success envelope for `POST /v1/properties/{propertyId}/inspections`.
+      required: [ok, data]
+      properties:
+        ok: { type: boolean, const: true }
+        data: { $ref: "#/components/schemas/CreateInspectionResult" }
 
     CreatePropertyResponse:
       type: object

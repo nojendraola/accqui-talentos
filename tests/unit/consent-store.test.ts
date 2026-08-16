@@ -178,34 +178,39 @@ describe("recordConsents maps every outcome to its typed result", () => {
   });
 });
 
-describe("getConsentStatusFor reads latest-per-type ordered by event_sequence", () => {
-  it("orders by event_sequence desc (not decided_at) and keeps the first row per type", async () => {
-    // Deliberately: the CURRENT row (event_sequence 9) carries an OLD decided_at,
-    // and the superseded row (event_sequence 2) a newer one — so a decided_at
-    // ordering would pick the wrong "current". The store trusts the query's order.
-    queryResult = {
+describe("getConsentStatusFor reads through the current_consents function, never the table", () => {
+  it("calls current_consents(p_user_id) and maps its wire-shape rows through", async () => {
+    // The function already returns the wire shape and already ordered latest-per-
+    // type by event_sequence (proven in the SQL harness); the store just maps it.
+    rpcResult = {
       data: [
-        { consent_type: "TERMS_OF_USE", decision: "GRANTED", document_version: "2026-08-16", decided_at: "2020-01-01T00:00:00Z", event_sequence: 9 },
-        { consent_type: "TERMS_OF_USE", decision: "WITHDRAWN", document_version: "2026-08-16", decided_at: "2999-01-01T00:00:00Z", event_sequence: 2 },
+        { type: "TERMS_OF_USE", decision: "GRANTED", documentVersion: "2026-08-16", decidedAt: "2026-08-16T00:00:00Z" },
+        { type: "PRODUCT_UPDATES", decision: "WITHDRAWN", documentVersion: null, decidedAt: "2026-08-16T00:00:00Z" },
       ],
       error: null,
     };
 
     const res = await getConsentStatusFor("11111111-1111-1111-1111-111111111111");
 
-    expect(lastQuery.table).toBe("user_consents");
-    expect(lastQuery.order?.[0]).toBe("event_sequence");
-    expect(lastQuery.order?.[1]).toEqual({ ascending: false });
+    expect(rpcCalls).toHaveLength(1);
+    expect(rpcCalls[0].name).toBe("current_consents");
+    expect(rpcCalls[0].args).toEqual({ p_user_id: "11111111-1111-1111-1111-111111111111" });
     expect(res.ok).toBe(true);
     if (res.ok) {
-      const terms = res.status.filter((s) => s.type === "TERMS_OF_USE");
-      expect(terms).toHaveLength(1);
-      expect(terms[0].decision).toBe("GRANTED");
+      expect(res.status.find((s) => s.type === "TERMS_OF_USE")?.documentVersion).toBe("2026-08-16");
+      expect(res.status.find((s) => s.type === "PRODUCT_UPDATES")?.documentVersion).toBeNull();
     }
   });
 
+  it("never touches the table directly — no .from('user_consents') (0040 revokes it)", async () => {
+    rpcResult = { data: [], error: null };
+    await getConsentStatusFor("11111111-1111-1111-1111-111111111111");
+    // The stub records any .from() table in lastQuery.table; it must stay unset.
+    expect(lastQuery.table).toBeUndefined();
+  });
+
   it("a broken read is QUERY_FAILED", async () => {
-    queryResult = { data: null, error: { message: "down" } };
+    rpcResult = { data: null, error: { message: "down" } };
     const res = await getConsentStatusFor("11111111-1111-1111-1111-111111111111");
     expect(res).toEqual({ ok: false, reason: "QUERY_FAILED" });
   });

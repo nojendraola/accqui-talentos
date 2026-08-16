@@ -99,8 +99,11 @@ export const POST = withActor(async (userId, request) => {
           { reason: "IDEMPOTENCY_KEY_REUSED" },
         );
       case "CREATION_INCOMPLETE":
+        // The DB refuses a first batch that omits ANY of the three — both
+        // required grants AND an explicit product-updates answer (so "declined"
+        // stays distinct from "never asked"). The old wording named only two.
         throw ApiError.badRequest(
-          "Account creation must grant the Terms of Use and the Privacy Notice.",
+          "Account setup must include the Terms of Use, Privacy Notice and your product-updates choice.",
         );
       case "RETRYABLE":
         throw new ApiError("UNAVAILABLE", 503, "We couldn't record your choices just then. Try again.");

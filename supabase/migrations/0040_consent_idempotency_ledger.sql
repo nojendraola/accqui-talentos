@@ -57,8 +57,16 @@ select setval(
   false
 );
 
--- Latest-per-type reads order by (user_id, consent_type, event_sequence desc).
-create index if not exists user_consents_latest_idx
+-- Latest-per-type reads now order by event_sequence, so the supporting index
+-- must too. 0038 already created `user_consents_latest_idx` on
+-- (user_id, consent_type, decided_at desc) — a `create index if not exists` with
+-- the same NAME would silently do NOTHING and leave the decided_at index in
+-- place. DROP it and recreate on event_sequence, so the index the planner uses
+-- for `distinct on (consent_type) ... order by event_sequence desc` actually
+-- matches the query. (verify-0040-consent.sql asserts the final definition via
+-- pg_get_indexdef.)
+drop index if exists public.user_consents_latest_idx;
+create index user_consents_latest_idx
   on public.user_consents (user_id, consent_type, event_sequence desc);
 
 -- ── The idempotency ledger (user-scoped) ───────────────────────────────────
@@ -254,28 +262,56 @@ begin
 end;
 $function$;
 
--- ── Minimum production grants (explicit, in the migration) ─────────────────
--- The SECURITY DEFINER functions run as owner, so client roles must not call
--- them. Revoke from every client-facing role, then grant EXECUTE ONLY to
--- service_role. The read path (getConsentStatusFor / current_consents) needs
--- service_role to SELECT user_consents; grant exactly that and nothing more.
--- The ledger is granted to NO role — it is reached only through the functions.
+-- ── PRIVILEGES: all access via the three functions, nothing direct ─────────
+-- The app server reads AND writes consent state ONLY through these three
+-- SECURITY DEFINER functions (getConsentStatusFor now calls current_consents,
+-- not a direct SELECT). So NO role needs direct table access — and any that has
+-- it is a hole, because service_role bypasses RLS.
+--
+-- ── WHY REVOKE, NOT JUST "DON'T GRANT" ─────────────────────────────────────
+-- Older Supabase projects ran `ALTER DEFAULT PRIVILEGES ... GRANT ... TO anon,
+-- authenticated, service_role`, so a NEW public table is born with CRUD already
+-- granted to those roles. A `grant select ... to service_role` would ADD to
+-- that, never remove the inherited INSERT/UPDATE/DELETE. So the coherent thing
+-- is to REVOKE ALL on both tables AND on the identity sequence from all three
+-- client roles, then grant EXECUTE on the three functions to service_role only.
+-- (verify-0040-consent.sql simulates those legacy default grants and proves this
+-- block removes them.)
 do $$
-declare fns text[] := array[
-  'public.record_consents_idempotent(uuid, text, text, text, jsonb)',
-  'public.current_consents(uuid)',
-  'public.account_setup_state(uuid, text, text)'
-];
-  fn text;
+declare
+  fns text[] := array[
+    'public.record_consents_idempotent(uuid, text, text, text, jsonb)',
+    'public.current_consents(uuid)',
+    'public.account_setup_state(uuid, text, text)'
+  ];
+  tbls text[] := array['public.user_consents', 'public.account_idempotency_records'];
+  roles text[] := array['anon', 'authenticated', 'service_role'];
+  fn text; tbl text; rname text;
+  seq text := pg_get_serial_sequence('public.user_consents', 'event_sequence');
 begin
+  -- Functions: deny every client role + PUBLIC, grant EXECUTE to service_role.
   foreach fn in array fns loop
     execute format('revoke all on function %s from public', fn);
-    execute format('revoke all on function %s from anon', fn);
-    execute format('revoke all on function %s from authenticated', fn);
+    foreach rname in array roles loop
+      execute format('revoke all on function %s from %I', fn, rname);
+    end loop;
     execute format('grant execute on function %s to service_role', fn);
   end loop;
-end $$;
 
-grant select on public.user_consents to service_role;
+  -- Tables + identity sequence: no direct access for any client role. Revoke
+  -- from PUBLIC too, in case a default privilege ever targeted it.
+  foreach tbl in array tbls loop
+    execute format('revoke all on table %s from public', tbl);
+    foreach rname in array roles loop
+      execute format('revoke all on table %s from %I', tbl, rname);
+    end loop;
+  end loop;
+  if seq is not null then
+    execute format('revoke all on sequence %s from public', seq);
+    foreach rname in array roles loop
+      execute format('revoke all on sequence %s from %I', seq, rname);
+    end loop;
+  end if;
+end $$;
 
 commit;

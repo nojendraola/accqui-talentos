@@ -91,20 +91,21 @@ removes the marker without the route handler landing in the same change.
 | `POST /v1/properties` | implemented — `src/app/api/v1/properties/route.ts` |
 | `GET /v1/properties/{propertyId}` | implemented — `src/app/api/v1/properties/[propertyId]/route.ts` |
 | `POST /v1/properties/{propertyId}/rooms` | implemented — `src/app/api/v1/properties/[propertyId]/rooms/route.ts` |
+| `POST /v1/properties/{propertyId}/inspections` | implemented — `src/app/api/v1/properties/[propertyId]/inspections/route.ts` |
+| `GET /v1/me`, `PATCH /v1/me` | implemented — `src/app/api/v1/me/route.ts` |
+| `POST /v1/consents` | implemented — `src/app/api/v1/consents/route.ts` |
 | `GET /v1/inspections/{id}` | planned |
 
 ### Known documented gaps
 
-Three live route pairs are NOT yet in `openapi.yaml`, and the drift check
-(below) carries them in an explicit `KNOWN_UNDOCUMENTED` allowlist so it lands
-green rather than being switched off:
-
-- `GET /v1/me`, `PATCH /v1/me`
-- `POST /v1/properties/{propertyId}/inspections`
-
-That allowlist is a debt to clear, not a permanent exemption. Emptying it (by
-documenting these operations) is the next contract slice; adding to it needs a
-justification here.
+**None.** The `KNOWN_UNDOCUMENTED` allowlist in the drift check is EMPTY — every
+live route pair is in `openapi.yaml`, including `GET`/`PATCH /v1/me`,
+`POST /v1/consents`, and `POST /v1/properties/{propertyId}/inspections`, which
+this slice documented. The check now also fails on a STALE allowlist entry (one
+that names an operation the spec already documents), so the allowlist cannot rot
+back into a silent hole: an operation is either documented or allowlisted, never
+both. Adding an entry — only for a genuinely new, not-yet-documented route —
+needs a justification here.
 
 ## Conventions the whole surface obeys
 
@@ -142,6 +143,16 @@ justification here.
   caller has no occupancy on returns 404. A 403 there would be an existence
   oracle for any address in the country. `FORBIDDEN` is only for a caller who
   can already see the thing and lacks authority for the specific action.
+
+- **Renter-domain routes are set-up-gated at the server.** Every operation
+  behind `withReadyActor` — `GET /v1/entry-state`, `GET /v1/addresses`,
+  `POST /v1/properties`, `GET /v1/properties/{propertyId}`,
+  `POST /v1/properties/{propertyId}/rooms`,
+  `POST /v1/properties/{propertyId}/inspections` — returns `403 FORBIDDEN` with
+  `error.details.reason: ACCOUNT_SETUP_REQUIRED` when the account lacks a name or
+  current consent, BEFORE the handler runs (the shared `ForbiddenSetupRequired`
+  response). The setup surfaces themselves (`/v1/me`, `/v1/consents`) are
+  deliberately OUTSIDE the gate, or a renter could never finish setting up.
 
 - **Nullability is copied from the generated database row types**
   (`src/lib/supabase/types.ts`), not guessed, so `String?` in a generated client

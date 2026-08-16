@@ -1,8 +1,10 @@
-// @ts-nocheck — a build script, not app code. It lives under `scripts/` (which
-// tsconfig excludes), but the unit test imports it, which would otherwise pull
-// it into the typed program; `js-yaml` ships no types (it is a transitive dep),
-// so type-checking this file would fail on that import alone. Runtime is
-// unaffected. Keep the logic simple enough that types would add little here.
+// A build script, not app code. It lives under `scripts/` (which tsconfig
+// excludes as a root), and although the unit test imports it, the program's
+// `checkJs` is off — so tsc never type-checks this JS body, and the untyped
+// `js-yaml` import is a non-issue. That is why there is deliberately NO
+// `@ts-nocheck` directive here: it is unnecessary, and
+// `@typescript-eslint/ban-ts-comment` (rightly) fails the lint if one is added.
+// Keep the logic simple enough that types would add little here.
 //
 // scripts/check-openapi-drift.mjs — the /v1 contract-vs-code drift gate.
 //
@@ -40,9 +42,12 @@ const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 // not add an entry without a governance note in docs/api/v1/README.md. Keys are
 // `METHOD <normalised-path>` (path templates normalised to `{}` — see `norm`).
 const KNOWN_UNDOCUMENTED = new Set([
-  "GET /v1/me",
-  "PATCH /v1/me",
-  "POST /v1/properties/{}/inspections",
+  // EMPTY. `GET`/`PATCH /v1/me` and `POST /v1/properties/{}/inspections` are now
+  // documented in openapi.yaml, so they are gone from here. `checkAllowlistNotStale`
+  // below fails the build if any entry here names an operation the spec already
+  // documents — so an operation is either documented OR allowlisted, never both,
+  // and this set cannot silently rot into a hole. Add an entry only with a
+  // governance note in docs/api/v1/README.md.
 ]);
 
 /** Collapse every `{param}` to a single `{}` so `{id}` vs `{propertyId}` match. */
@@ -140,6 +145,24 @@ function checkRoutesVsSpec(spec, errors) {
   }
 }
 
+// ── CHECK 1b: no STALE allowlist entry ─────────────────────────────────────
+// A KNOWN_UNDOCUMENTED entry names a route pair the spec does NOT yet document.
+// The moment that operation IS added to the spec, the entry stops shielding a
+// real gap and starts hiding future drift on an operation that is supposedly
+// covered — so it must be removed. Without this check, `checkRoutesVsSpec`
+// simply never consults a documented pair's allowlist entry, and a stale entry
+// lingers forever. This makes the stale entry itself a failure.
+function checkAllowlistNotStale(spec, errors) {
+  const documented = new Set(specOperations(spec).map((o) => o.key));
+  for (const entry of KNOWN_UNDOCUMENTED) {
+    if (documented.has(entry)) {
+      errors.push(
+        `[allowlist] stale KNOWN_UNDOCUMENTED entry — the spec now documents it, so remove it: ${entry}`,
+      );
+    }
+  }
+}
+
 // ── CHECK 2: ApiErrorCode enum drift (response.ts vs spec) ─────────────────
 /** The string literals of the `API_ERROR_CODES = [...] as const` block. */
 export function apiErrorCodesFromSource() {
@@ -205,6 +228,7 @@ export function runChecks() {
     return { ok: false, errors: [`[spec] failed to parse openapi.yaml: ${e.message}`] };
   }
   checkRoutesVsSpec(spec, errors);
+  checkAllowlistNotStale(spec, errors);
   checkErrorCodeEnum(spec, errors);
   checkRefsResolve(spec, errors);
   return { ok: errors.length === 0, errors };
