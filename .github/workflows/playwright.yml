@@ -96,6 +96,13 @@ jobs:
         # manual practice. See scripts/banned-lexicon.sh.
         run: bash scripts/banned-lexicon.sh
 
+      - name: OpenAPI drift check
+        # Fails when a live /v1 route handler has no matching OpenAPI operation
+        # (or vice-versa) and when the ApiErrorCode union drifts from the spec's
+        # enum. Placed before Typecheck — cheapest-first, no build, no secrets.
+        # See scripts/check-openapi-drift.mjs.
+        run: npm run check:openapi
+
       - name: Typecheck (app)
         run: npx tsc --noEmit
 

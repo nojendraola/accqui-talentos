@@ -124,6 +124,8 @@ security:
 tags:
   - name: Meta
     description: What this deployment can do, and where the caller stands in it.
+  - name: Addresses
+    description: Postcode address lookup that precedes property creation.
   - name: Properties
     description: The home. The collaboration boundary for everything else.
   - name: Inspections
@@ -268,8 +270,100 @@ paths:
                 $ref: "#/components/schemas/EntryStateResponse"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/Internal"
+
+  # ────────────────────────────────────────────────────────────────────────
+  # ── GET /v1/addresses ───────────────────────────────────────────────────
+  /v1/addresses:
+    x-status: implemented
+    get:
+      operationId: getAddresses
+      tags: [Addresses]
+      x-status: implemented
+      summary: Look up addresses at a postcode.
+      description: |
+        The step BEFORE `POST /v1/properties`. The caller searches a postcode,
+        picks one of the returned addresses, and hands its opaque `id` back at
+        creation. Mirrors the projection `toAddressChoice` in
+        `src/lib/address/types.ts`.
+
+        **Authentication IS the boundary.** A postcode is not a user-owned
+        resource, so there is no occupancy to authorise against — but every call
+        is a PAID upstream lookup, so a verified, rate-limited caller is the
+        control. There is no cohort or property gate here; every signed-in
+        person legitimately performs this step.
+
+        **The coordinate never crosses the wire.** `AddressChoice` deliberately
+        carries no latitude, longitude, UPRN or country — only enough to render
+        a picker and send back an opaque selection. The server re-resolves the
+        full record (and the coordinate) at property creation, precisely so the
+        coordinate is not client-supplied.
+
+        **A well-formed postcode with no matches is an EMPTY LIST at 200**, never
+        a 404 — the lookup succeeded and the answer is "no addresses". A 404
+        would invite a retry loop against a paid call.
+      parameters:
+        - name: postcode
+          in: query
+          required: true
+          description: |
+            The postcode to search. Re-normalised server-side (case and spacing
+            are ignored), so a client need not pre-format beyond trimming. Both a
+            missing and a malformed value collapse to ONE 400 — the caller's move
+            is identical and the message names the expected form.
+          schema:
+            type: string
+            minLength: 5
+            maxLength: 8
+            examples: ["SE1 7PB"]
+      responses:
+        "200":
+          description: |
+            The lookup succeeded. `data.addresses` may be empty (a valid postcode
+            with nothing behind it), which is not an error.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddressLookupResponse"
+        "400":
+          description: |
+            `BAD_REQUEST`. The `postcode` query parameter is missing or not a UK
+            postcode. The two are one refusal on purpose.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "503":
+          description: |
+            `UNAVAILABLE` — the address provider is unconfigured or answered
+            badly. Retryable with the SAME request. It is NOT `FEATURE_DISABLED`:
+            an absent key is an operator fault, not a product decision, and
+            `/v1/capabilities` publishes no address flag a client could reason
+            about.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
         "500":
           $ref: "#/components/responses/Internal"
 
@@ -280,7 +374,7 @@ paths:
       operationId: createProperty
       tags: [Properties]
       x-status: implemented
-      summary: Create a home from a chosen address. (PLANNED — not deployed.)
+      summary: Create a home from a chosen address.
       description: |
         **Implemented.**
 
@@ -325,12 +419,16 @@ paths:
                 $ref: "#/components/schemas/CreatePropertyResponse"
         "400":
           description: |
-            `BAD_REQUEST`. Covers a malformed body AND two domain refusals that
-            have no code of their own, because the error set is closed:
-            the address could not be found, and the address is outside the
-            jurisdiction Phase 1 serves. The `message` distinguishes them for a
-            human; a client that must branch needs a `/v2` code, not a new one
-            smuggled into `v1`.
+            `BAD_REQUEST`. Covers a malformed body AND the domain refusals that
+            share this closed code because none has a wire code of its own — the
+            address could not be found, no address was chosen, an out-of-range
+            move-in date, and the two England-only jurisdiction refusals.
+
+            **When `error.details` is present, `error.details.reason` is one of
+            `PropertyCreateFailureReason`** (see that schema), carried verbatim so
+            a client can branch WITHOUT parsing the human `message`. A
+            malformed-body 400 carries NO `details`. Clients MUST tolerate both
+            its absence and an unrecognised `reason`.
           headers:
             Cache-Control:
               $ref: "#/components/headers/CacheControlPrivate"
@@ -378,7 +476,7 @@ paths:
           $ref: "#/components/responses/Internal"
 
   # ────────────────────────────────────────────────────────────────────────
-  /v1/properties/{id}:
+  /v1/properties/{propertyId}:
     x-status: implemented
     parameters:
       - $ref: "#/components/parameters/PropertyId"
@@ -386,7 +484,7 @@ paths:
       operationId: getProperty
       tags: [Properties]
       x-status: implemented
-      summary: Read one home, with its rooms. (PLANNED — not deployed.)
+      summary: Read one home, with its rooms.
       description: |
         **Implemented.**
 
@@ -419,8 +517,154 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+
+  # ────────────────────────────────────────────────────────────────────────
+  # ── POST /v1/properties/{propertyId}/rooms ──────────────────────────────
+  /v1/properties/{propertyId}/rooms:
+    x-status: implemented
+    parameters:
+      - $ref: "#/components/parameters/PropertyId"
+    post:
+      operationId: addPropertyRooms
+      tags: [Properties]
+      x-status: implemented
+      summary: Set the home's rooms up.
+      description: |
+        **Implemented.**
+
+        Creates a batch of rooms and — when `assignPrivateToSelf` is true —
+        claims the PRIVATE ones for the caller's own active occupancy in the same
+        operation. Mirrors `addPropertyRoomsForUser` in
+        `src/lib/property/setup.ts`.
+
+        **Idempotent, by a REQUIRED `Idempotency-Key` header.** A dropped
+        response or a native retry re-POSTs; without a key that would silently
+        create a SECOND batch (the domain never dedups on name or type — real
+        housemates have two "Bathroom"s). The server records the first committed
+        result against the key and:
+
+        - the same key with an IDENTICAL body **replays** the original 201,
+          byte-for-byte, and creates nothing;
+        - the same key with a DIFFERENT body is a `409 CONFLICT` with
+          `error.details.reason: IDEMPOTENCY_CONFLICT` (see
+          `AddRoomsFailureReason`);
+        - an absent or malformed key is a `400 BAD_REQUEST` with
+          `error.details.reason: INVALID_IDEMPOTENCY_KEY`.
+
+        The key is scoped to the verified caller and this property, so one
+        person's key can never replay or collide with another's.
+
+        **`assigned` is reported, not implied.** The private-room assignment is
+        non-fatal when it fails — refusing the whole call would strand rooms that
+        were created fine — so a client compares `assigned` to the PRIVATE rooms
+        it sent rather than assuming success.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddRoomsRequest"
+      responses:
+        "201":
+          description: |
+            Rooms created — or, on an idempotent replay, the ORIGINAL result
+            returned again with the same `created`, `assigned` and `rooms`.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddRoomsResponse"
+        "400":
+          description: |
+            `BAD_REQUEST`. A malformed body or an unclassified/invalid room (the
+            in-app `NO_ROOMS`, `TOO_MANY_ROOMS`, `INVALID_ROOM`), OR an absent or
+            malformed `Idempotency-Key`. Only the last carries `error.details`,
+            with `reason: INVALID_IDEMPOTENCY_KEY` (see `AddRoomsFailureReason`);
+            the body-shape and room refusals carry none.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: |
+            Two codes land here, distinguished by `error.code`:
+
+            - `FEATURE_DISABLED` — the caller is not in the private-beta cohort
+              (the in-app `NOT_IN_BETA`). A cohort, not a permission; no resource
+              is named.
+            - `FORBIDDEN` — the caller can already READ this property but lacks
+              `canManage`. Naming it discloses nothing new, and "you may look but
+              not configure" is exactly what 403 means.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
+        "404":
+          description: |
+            `NOT_FOUND`. The caller has no occupancy on this property (the in-app
+            `NO_OCCUPANCY`). It is a 404, not a 403, so the endpoint is not an
+            existence oracle for any property id an attacker guesses — the same
+            answer a genuinely absent property gives.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
+        "409":
+          description: |
+            `CONFLICT`. The `Idempotency-Key` was already used for a batch with a
+            DIFFERENT body — a client reusing a key for genuinely different rooms,
+            which is a bug, not a replay. `error.details.reason` is
+            `IDEMPOTENCY_CONFLICT` (see `AddRoomsFailureReason`). The original
+            batch is untouched; send a fresh key for a genuinely new request.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
+        "503":
+          description: |
+            `UNAVAILABLE`. A transient failure to confirm the idempotent write
+            (the in-app `IDEMPOTENCY_UNAVAILABLE`). Retryable with the SAME key
+            and the SAME body — a retry replays if the first attempt did commit,
+            and creates it if it did not.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
         "500":
           $ref: "#/components/responses/Internal"
 
@@ -451,7 +695,7 @@ paths:
         keeps them. A client rendering a checklist branches on this, never on
         the API version, or an old record gets re-judged by new rules.
 
-        Same 404-not-403 rule as `GET /v1/properties/{id}`. Note additionally
+        Same 404-not-403 rule as `GET /v1/properties/{propertyId}`. Note additionally
         that property membership alone never grants access here: the caller's
         occupancy period must overlap the inspection window.
       responses:
@@ -515,7 +759,7 @@ components:
   # ──────────────────────────────────────────────────────────────────────────
   parameters:
     PropertyId:
-      name: id
+      name: propertyId
       in: path
       required: true
       description: Property id.
@@ -528,6 +772,23 @@ components:
       description: Inspection id.
       schema:
         $ref: "#/components/schemas/Uuid"
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        A client-chosen idempotency key: 8–128 characters of `[A-Za-z0-9_-]`. A
+        native retry (or a `crypto.randomUUID()` per submission) sends the SAME
+        key so a dropped response cannot create a duplicate batch. Scoped to the
+        verified caller and the property. The header name is case-insensitive.
+        Absent or malformed is a 400 with `error.details.reason:
+        INVALID_IDEMPOTENCY_KEY`.
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+        pattern: "^[A-Za-z0-9_-]{8,128}$"
+        examples: ["3f1c9a8e-0b2d-4e6f-9a10-7c5b2d4e6f80"]
 
   # ──────────────────────────────────────────────────────────────────────────
   # Declared once as RESPONSES, not just schemas, so an operation cannot
@@ -701,12 +962,25 @@ components:
                 Present only when the server sets it and OMITTED entirely
                 otherwise (never `null`) — clients MUST tolerate its absence.
                 It never replaces `code`; it distinguishes causes that share one
-                closed `code`. `POST /v1/properties` sets it on a `BAD_REQUEST`
-                refusal to one of these exact strings: `UNSUPPORTED_JURISDICTION`,
-                `JURISDICTION_UNRESOLVED`, `ADDRESS_NOT_FOUND`,
-                `NO_ADDRESS_CHOSEN`, `INVALID_START_DATE`. A malformed-body
-                `BAD_REQUEST` carries no `details`. Clients MUST also tolerate a
-                `reason` value they do not recognise.
+                closed `code`.
+
+                `reason` stays `type: string` here on purpose: `details` is
+                shared by every error on the surface, and each operation's set of
+                reasons is its own closed set on its own operation. Attaching one
+                operation's enum to this shared schema would change the generated
+                error type everywhere and make each new reason a fleet-wide
+                breaking change. So each operation names its own enum and
+                references it from its own responses:
+
+                - `POST /v1/properties` → `PropertyCreateFailureReason` on its
+                  `BAD_REQUEST`.
+                - `POST /v1/properties/{propertyId}/rooms` →
+                  `AddRoomsFailureReason` on its `BAD_REQUEST`
+                  (`INVALID_IDEMPOTENCY_KEY`) and `CONFLICT`
+                  (`IDEMPOTENCY_CONFLICT`).
+
+                A malformed-body `BAD_REQUEST` carries no `details`. Clients MUST
+                also tolerate a `reason` value they do not recognise.
               properties:
                 reason:
                   type: string
@@ -864,6 +1138,96 @@ components:
         authorisation shortcut**: ARCHIVED means "out of normal new workflows",
         not "unreadable". A client must not branch on it to decide access.
       enum: [ACTIVE, ARCHIVED]
+
+    # ── PER-OPERATION FAILURE REASONS ─────────────────────────────────────
+    # NOT response-body enums, and deliberately NOT attached to
+    # `ApiFailure.details.reason` (which stays `type: string` — see that schema).
+    # Each is the closed set of `error.details.reason` values ONE operation may
+    # emit, named so a generated client has a type to switch on WITHOUT the value
+    # becoming a fleet-wide breaking change if another operation adds its own.
+    # A client MUST still tolerate a `reason` it does not recognise.
+    PropertyCreateFailureReason:
+      type: string
+      description: |
+        The `error.details.reason` values `POST /v1/properties` sets on a
+        `BAD_REQUEST`. Mirrors the closed refusal branch in
+        `src/app/api/v1/properties/route.ts` (`ApiError.badRequest(message,
+        { reason })`). A malformed-body `BAD_REQUEST` carries no `details`.
+      enum:
+        - NO_ADDRESS_CHOSEN
+        - ADDRESS_NOT_FOUND
+        - INVALID_START_DATE
+        - UNSUPPORTED_JURISDICTION
+        - JURISDICTION_UNRESOLVED
+
+    AddRoomsFailureReason:
+      type: string
+      description: |
+        The `error.details.reason` values `POST /v1/properties/{propertyId}/rooms`
+        sets. `INVALID_IDEMPOTENCY_KEY` rides on a `BAD_REQUEST` (an absent or
+        malformed `Idempotency-Key`); `IDEMPOTENCY_CONFLICT` rides on a `CONFLICT`
+        (the same key reused for a different body). Mirrors the idempotency
+        branches in `src/app/api/v1/properties/[propertyId]/rooms/route.ts`.
+      enum:
+        - INVALID_IDEMPOTENCY_KEY
+        - IDEMPOTENCY_CONFLICT
+
+    # ── GET /v1/addresses ─────────────────────────────────────────────────
+    AddressLookupResponse:
+      type: object
+      description: The success envelope for `GET /v1/addresses`.
+      required: [ok, data]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          $ref: "#/components/schemas/AddressLookupData"
+
+    AddressLookupData:
+      type: object
+      description: |
+        Mirrors `AddressLookupPayload` in `src/app/api/v1/addresses/route.ts`. An
+        object rather than a bare array so a later field cannot force a breaking
+        change on clients that only ever wanted the list.
+      required: [addresses]
+      properties:
+        addresses:
+          type: array
+          description: |
+            The addresses at the postcode. EMPTY for a well-formed postcode with
+            no matches — that is a 200, never a 404.
+          items:
+            $ref: "#/components/schemas/AddressChoice"
+
+    AddressChoice:
+      type: object
+      description: |
+        The BROWSER-SAFE projection of an address. Mirrors `AddressChoice` in
+        `src/lib/address/types.ts`.
+
+        Deliberately carries NO latitude, longitude, UPRN or country: the browser
+        must never see or supply a trusted property anchor. The coordinate is
+        re-resolved server-side at property creation from `id` alone.
+      required: [id, full, line1, town, postcode]
+      properties:
+        id:
+          type: string
+          description: |
+            The OPAQUE provider address id. The client hands it back VERBATIM as
+            `addressId` on `POST /v1/properties` — never parsed, never
+            constructed, never cached across deployments.
+        full:
+          type: string
+          description: A single-line display address (line 1 and line 2 only).
+        line1:
+          type: string
+        town:
+          type: string
+          description: May be an empty string when the provider gave no town.
+        postcode:
+          type: string
+          examples: ["SE1 7PB"]
 
     # ── GET /v1/capabilities ──────────────────────────────────────────────
     CapabilitiesResponse:
@@ -1183,7 +1547,7 @@ components:
 
     PropertyDetailResponse:
       type: object
-      description: The success envelope for `GET /v1/properties/{id}`.
+      description: The success envelope for `GET /v1/properties/{propertyId}`.
       required: [ok, data]
       properties:
         ok:
@@ -1274,6 +1638,98 @@ components:
             in-app type has it optional: a client must not have to treat
             "absent" and "false" as the same thing before deciding what to tell
             the user.
+
+    # ── POST /v1/properties/{propertyId}/rooms ────────────────────────────
+    AddRoomsRequest:
+      type: object
+      description: |
+        Mirrors `AddRoomsBody` in
+        `src/app/api/v1/properties/[propertyId]/rooms/route.ts`. The idempotency
+        key is NOT in the body — it is the required `Idempotency-Key` header — so
+        the body stays a pure representation of the rooms to create.
+      required: [rooms, assignPrivateToSelf]
+      properties:
+        rooms:
+          type: array
+          minItems: 1
+          maxItems: 60
+          description: |
+            The rooms to create, 1–60 per call (`MAX_ROOMS_PER_CALL` in
+            `setup.ts`). The ceiling is duplicated here on purpose; if the domain
+            constant ever changes, this must change with it.
+          items:
+            $ref: "#/components/schemas/RoomDraft"
+        assignPrivateToSelf:
+          type: boolean
+          description: |
+            REQUIRED, and deliberately not defaulted in either direction. When
+            true, PRIVATE rooms in this batch are claimed for the caller's own
+            active occupancy. Defaulting it would either strand the creator's own
+            bedroom as "a housemate's" or silently claim a housemate's bedroom for
+            whoever set the place up — both measured bugs.
+
+    RoomDraft:
+      type: object
+      description: |
+        One room to create. Mirrors `RoomDraftBody` in the rooms route.
+      required: [roomType, displayName, scope]
+      properties:
+        roomType:
+          $ref: "#/components/schemas/RoomType"
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: The occupant's own name for the room ("Sam's room").
+        scope:
+          $ref: "#/components/schemas/RoomScope"
+          description: |
+            REQUIRED with NO default: an unclassified room is an access boundary
+            left unset, so it is refused rather than guessed.
+        sequence:
+          type: integer
+          minimum: 0
+          maximum: 999
+          description: |
+            OPTIONAL walkthrough order. The domain assigns 0 when it is absent —
+            per room, not per batch. It is NOT inferred from the array index:
+            inventing an order the caller did not send reads later as a bug.
+
+    AddRoomsResponse:
+      type: object
+      description: The success envelope for `POST /v1/properties/{propertyId}/rooms`.
+      required: [ok, data]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          $ref: "#/components/schemas/AddRoomsResult"
+
+    AddRoomsResult:
+      type: object
+      description: |
+        Mirrors `AddPropertyRoomsData` as the rooms route projects it. On an
+        idempotent replay this is the ORIGINAL result, byte-for-byte.
+      required: [created, assigned, rooms]
+      properties:
+        created:
+          type: integer
+          minimum: 0
+          description: How many rooms were created (equal to `rooms.length`).
+        assigned:
+          type: integer
+          minimum: 0
+          description: |
+            How many PRIVATE rooms were actually claimed for the caller. Reported,
+            not implied: the assignment is non-fatal when it fails, so a client
+            compares this to the PRIVATE rooms it sent rather than assuming
+            success.
+        rooms:
+          type: array
+          description: The created rooms, in walkthrough order.
+          items:
+            $ref: "#/components/schemas/PropertyRoom"
 
     # ── Inspections ───────────────────────────────────────────────────────
     InspectionRoom:

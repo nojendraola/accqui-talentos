@@ -120,7 +120,14 @@ export async function addPropertyRooms(
   const userId = await currentUserId();
   if (!userId) return fail("Please sign in first.");
 
-  const outcome = await addPropertyRoomsForUser(userId, propertyId, drafts, options);
+  // One fresh key PER submission. The domain is idempotent since 0039 and both
+  // callers must supply a key; each distinct web submission is a distinct action
+  // (no replay across submissions), so a per-call `crypto.randomUUID()` keeps the
+  // web behaviour exactly as it was while satisfying the required parameter.
+  const outcome = await addPropertyRoomsForUser(userId, propertyId, drafts, {
+    ...options,
+    idempotencyKey: crypto.randomUUID(),
+  });
   if (!outcome.ok) return fail(outcome.message, outcome.code);
   return {
     ok: true,

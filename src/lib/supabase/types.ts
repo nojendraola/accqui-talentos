@@ -3700,6 +3700,28 @@ export type Database = {
     }
     Functions: {
       _db_audit: { Args: never; Returns: Json }
+      // ── PENDING migration 0039 — HAND-WRITTEN SHIM, REPLACE ON REGEN ─────────
+      // 0039 (supabase/migrations/0039_property_rooms_idempotency.sql) is NOT yet
+      // applied. This entry exists ONLY so `db.rpc("add_property_rooms_idempotent")`
+      // typechecks before the DB lands. After applying 0039, REGENERATE this file
+      // (Supabase MCP generate_typescript_types) — that will (a) emit this exact
+      // signature (Args are alphabetical, Returns: Json) so this block becomes a
+      // zero-diff, and (b) ADD `Tables.api_idempotency_records` (Row/Insert/Update),
+      // which is deliberately NOT shimmed here because no TypeScript reads that
+      // table. Do not hand-write a Row type for it (see the property_media_derivatives
+      // shim lesson in AGENTS.md).
+      add_property_rooms_idempotent: {
+        Args: {
+          p_assign_private_to_self: boolean
+          p_endpoint: string
+          p_idempotency_key: string
+          p_property_id: string
+          p_request_hash: string
+          p_rooms: Json
+          p_user_id: string
+        }
+        Returns: Json
+      }
       can_manage_property: { Args: { p_property_id: string }; Returns: boolean }
       can_view_property_inspection: {
         Args: { p_inspection_id: string }

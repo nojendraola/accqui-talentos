@@ -29,7 +29,11 @@ import "server-only";
 // No `revalidatePath`, no `redirect`, no cookie access. Those belong to a
 // framework this module must not assume it is running inside.
 
+import { createHash } from "node:crypto";
+
 import { logAudit } from "@/lib/audit";
+import { IDEMPOTENCY_KEY_RE } from "@/lib/api/v1/route";
+import type { Json } from "@/lib/supabase/types";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getAddressProvider } from "@/lib/address/ideal-postcodes";
 import { normalisePostcode } from "@/lib/address/types";
@@ -521,6 +525,16 @@ export type AddRoomsRefusal =
   | "NO_ROOMS"
   | "TOO_MANY_ROOMS"
   | "INVALID_ROOM"
+  // ── Idempotency, added with migration 0039 ─────────────────────────────────
+  // INVALID_IDEMPOTENCY_KEY is a backstop: the /v1 route rejects a bad key at
+  // the edge before this function is reached, so it only ever fires for a caller
+  // that bypassed the edge (it never does — the web action mints a valid one).
+  // IDEMPOTENCY_CONFLICT is "same key, different rooms" and IDEMPOTENCY_UNAVAILABLE
+  // is the transient replay-unknown fail-safe; both are mapped by the route to
+  // wire codes (CONFLICT/UNAVAILABLE) that already exist in the closed set.
+  | "INVALID_IDEMPOTENCY_KEY"
+  | "IDEMPOTENCY_CONFLICT"
+  | "IDEMPOTENCY_UNAVAILABLE"
   | "CREATE_FAILED";
 
 export type AddPropertyRoomsOutcome =
@@ -545,6 +559,59 @@ function refuseRooms(
 export const MAX_ROOMS_PER_CALL = 60;
 
 /**
+ * The endpoint label written into `api_idempotency_records.endpoint`.
+ *
+ * Part of the ledger key alongside (property, user, idempotency_key), so the one
+ * table can serve several property write endpoints without a key from one
+ * colliding with a key from another. A stable string, never derived from the
+ * live request path.
+ */
+const ROOMS_IDEMPOTENCY_ENDPOINT = "POST /v1/properties/:propertyId/rooms";
+
+/**
+ * The canonical payload fingerprint an idempotent retry is matched against.
+ *
+ * ── PURE, AND EXPORTED, ON PURPOSE ─────────────────────────────────────────
+ * This is the whole idempotency contract in one function, so it is unit-tested
+ * directly rather than through the database: the SAME rooms hash the SAME, a
+ * changed scope/name/type/sequence or a reordered array hashes DIFFERENTLY (and
+ * so becomes a 409, never a wrong replay), and a mere re-serialisation of an
+ * identical payload does NOT change the hash.
+ *
+ * The digest is over a CANONICAL projection — the property id, the assignment
+ * flag, and each room reduced to the ordered tuple that actually reaches the
+ * database (`[room_type, display_name, scope, sequence]`). It is deliberately
+ * ORDER-SENSITIVE on the rooms array: a retry that reorders the same set is a
+ * different request, refused rather than silently replayed with the wrong order.
+ * Only the digest is ever stored; the body itself never is.
+ */
+export function canonicalRoomsHash(
+  propertyId: string,
+  assignPrivateToSelf: boolean,
+  rows: ReadonlyArray<Pick<
+    PropertyRoomInsert,
+    "room_type" | "display_name" | "scope" | "sequence"
+  >>,
+): string {
+  const canonical = JSON.stringify({
+    p: propertyId,
+    a: assignPrivateToSelf,
+    r: rows.map((r) => [r.room_type, r.display_name, r.scope, r.sequence ?? 0]),
+  });
+  return createHash("sha256").update(canonical).digest("hex");
+}
+
+/**
+ * The discriminated jsonb `add_property_rooms_idempotent()` returns. CREATED and
+ * REPLAYED both carry the same `data` shape; KEY_CONFLICT and RETRY carry none.
+ * Cast from the RPC's `Json` return, because the generated types only know the
+ * function returns `Json` (see the pending-0039 note in `types.ts`).
+ */
+type AddPropertyRoomsRpcResult =
+  | { outcome: "CREATED" | "REPLAYED"; data: AddPropertyRoomsData }
+  | { outcome: "KEY_CONFLICT" | "RETRY" };
+
+/**
  * Add rooms, and — for the setup flow — claim the PRIVATE ones for the caller,
  * on behalf of an ALREADY-VERIFIED user.
  *
@@ -563,12 +630,23 @@ export const MAX_ROOMS_PER_CALL = 60;
  * housemate's bedroom is the same insert with a different owner, and a default
  * that silently claimed every private room for whoever typed it is exactly the
  * kind of privacy guess this codebase refuses everywhere else.
+ *
+ * ── IDEMPOTENT SINCE 0039 ──────────────────────────────────────────────────
+ * `idempotencyKey` is REQUIRED (both callers supply one — the /v1 route from the
+ * client header, the web action from a per-submission `crypto.randomUUID()`).
+ * Authority is decided FIRST — cohort, then `canManage`, then per-draft
+ * validation — so no idempotency lookup can be probed by a caller who may not
+ * touch this property. Only then is the batch handed to
+ * `add_property_rooms_idempotent()`, which writes the room inserts, the optional
+ * assignment, and the idempotency record in ONE transaction and returns the
+ * ORIGINAL result on a replay. A retry with the same key and identical rooms
+ * replays byte-for-byte; the same key with different rooms is a 409 conflict.
  */
 export async function addPropertyRoomsForUser(
   userId: string,
   propertyId: string,
   drafts: RoomDraft[],
-  options?: { assignPrivateToSelf?: boolean },
+  options: { assignPrivateToSelf?: boolean; idempotencyKey: string },
 ): Promise<AddPropertyRoomsOutcome> {
   if (!(await betaCohortAllows(userId))) {
     return refuseRooms("NOT_IN_BETA", NOT_IN_BETA_MESSAGE, "NOT_IN_BETA");
@@ -604,71 +682,64 @@ export async function addPropertyRoomsForUser(
     });
   }
 
+  // ── IDEMPOTENCY, AFTER AUTHORITY ─────────────────────────────────────────
+  // A backstop only: the /v1 route already refused a malformed key at the edge,
+  // and the web action mints a valid `crypto.randomUUID()`. The same shared
+  // pattern the edge uses is applied here so the two can never disagree.
+  const assignPrivateToSelf = options.assignPrivateToSelf ?? false;
+  const idempotencyKey = options.idempotencyKey;
+  if (!IDEMPOTENCY_KEY_RE.test(idempotencyKey)) {
+    return refuseRooms(
+      "INVALID_IDEMPOTENCY_KEY",
+      "Send an Idempotency-Key header (8–128 characters of A–Z, a–z, 0–9, _ or -).",
+    );
+  }
+  const requestHash = canonicalRoomsHash(propertyId, assignPrivateToSelf, rows);
+
+  // ONE transaction: the room inserts, the optional private-room assignment, and
+  // the idempotency record all commit together, or the retry replays the ORIGINAL
+  // result. supabase-js cannot span statements, so the work is a SECURITY DEFINER
+  // function (the 0029 create_property_inspection pattern). The private-room
+  // assignment stays NON-FATAL inside the function (its own subtransaction), so a
+  // failed claim rolls back only itself and `assigned` still reports the truth.
   const db = supabaseAdmin();
-  const { data, error } = await db
-    .from("property_rooms")
-    .insert(rows)
-    .select("id, property_id, room_type, display_name, scope, sequence");
+  const { data: rpcData, error } = await db.rpc("add_property_rooms_idempotent", {
+    p_property_id: propertyId,
+    p_user_id: userId,
+    p_endpoint: ROOMS_IDEMPOTENCY_ENDPOINT,
+    p_idempotency_key: idempotencyKey,
+    p_request_hash: requestHash,
+    p_rooms: rows as unknown as Json,
+    p_assign_private_to_self: assignPrivateToSelf,
+  });
   if (error) {
-    console.error("[property] room insert failed:", error.message);
+    // The driver's message goes to the log and NOWHERE else.
+    console.error("[property] add_property_rooms_idempotent failed:", error.message);
     return refuseRooms("CREATE_FAILED", "We couldn't add those rooms. Please try again.");
   }
 
-  const created = data ?? [];
-  let assigned = 0;
-
-  if (options?.assignPrivateToSelf) {
-    // The caller's own ACTIVE occupancy — resolved server-side from the verified
-    // identity, never accepted as a parameter. A caller that could name the
-    // occupancy could assign somebody else's bedroom to itself.
-    const { data: occupancy } = await db
-      .from("property_occupancies")
-      .select("id, starts_on")
-      .eq("property_id", propertyId)
-      .eq("user_id", userId)
-      .eq("status", "ACTIVE")
-      .order("starts_on", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (occupancy) {
-      const privateRooms = created.filter((r) => r.scope === "PRIVATE");
-      if (privateRooms.length > 0) {
-        const { data: links, error: assignError } = await db
-          .from("room_occupancy_assignments")
-          .insert(privateRooms.map((r) => ({
-            property_id: propertyId,
-            room_id: r.id,
-            property_occupancy_id: occupancy.id,
-            starts_on: occupancy.starts_on,
-          })))
-          .select("id");
-        if (assignError) {
-          // Non-fatal: the rooms exist and the record is usable. Reporting a
-          // total failure here would strand rooms that were created fine — but
-          // `assigned` tells the caller the truth rather than implying success.
-          console.error("[property] private room assignment failed:", assignError.message);
-        }
-        assigned = links?.length ?? 0;
-      }
-    }
+  const result = rpcData as unknown as AddPropertyRoomsRpcResult;
+  switch (result.outcome) {
+    case "CREATED":
+    case "REPLAYED":
+      // Byte-identical on replay: `data` is the frozen `response_json` on the
+      // second call and the just-built payload on the first. The route re-wraps
+      // it without remapping, so create and replay put the same bytes on the wire.
+      return { ok: true, data: result.data };
+    case "KEY_CONFLICT":
+      return refuseRooms(
+        "IDEMPOTENCY_CONFLICT",
+        "This request was already sent with different room details. Start a fresh request.",
+      );
+    case "RETRY":
+      return refuseRooms(
+        "IDEMPOTENCY_UNAVAILABLE",
+        "We couldn't confirm that just now. Please try again.",
+      );
+    default:
+      // An outcome the function should never return. Treated as our defect, not
+      // a silent success — the closed switch above is the intended set.
+      console.error("[property] add_property_rooms_idempotent unknown outcome");
+      return refuseRooms("CREATE_FAILED", "We couldn't add those rooms. Please try again.");
   }
-
-  return {
-    ok: true,
-    data: {
-      // The narrowing restates what we just WROTE — every row came from
-      // `validateRoomDraft`, which is the only path into this table from here —
-      // rather than making a claim about what the column might hold in general.
-      rooms: created.map((r) => ({
-        id: r.id,
-        propertyId: r.property_id,
-        roomType: r.room_type as RoomType,
-        displayName: r.display_name,
-        scope: r.scope as RoomScope,
-        sequence: r.sequence,
-      })),
-      assigned,
-    },
-  };
 }

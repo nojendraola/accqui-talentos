@@ -23,7 +23,13 @@
 
 import { z } from "zod";
 
-import { ApiError, readJson, requireUuid, withActor } from "@/lib/api/v1/route";
+import {
+  ApiError,
+  readJson,
+  requireIdempotencyKey,
+  requireUuid,
+  withActor,
+} from "@/lib/api/v1/route";
 import { ok } from "@/lib/api/v1/response";
 import { ROOM_SCOPES, ROOM_TYPES } from "@/lib/property/rooms";
 import { MAX_ROOMS_PER_CALL, addPropertyRoomsForUser } from "@/lib/property/setup";
@@ -82,6 +88,12 @@ export const POST = withActor(async (userId, request, { params }) => {
   // Postgres 22P02 surfacing as a 500 with the driver's text attached.
   const propertyId = requireUuid(params.propertyId, "property id");
 
+  // Transport-level dedup metadata: a REQUIRED header, not a body field, so the
+  // body stays a pure representation of "the rooms to create" and the request
+  // hash is computed over that pure payload. `Headers.get` is case-insensitive.
+  // Absent or malformed is a 400 with `details.reason: INVALID_IDEMPOTENCY_KEY`.
+  const idempotencyKey = requireIdempotencyKey(request.headers.get("idempotency-key"));
+
   const body = await readJson(request);
   const parsed = AddRoomsBody.safeParse(body);
   if (!parsed.success) {
@@ -98,7 +110,7 @@ export const POST = withActor(async (userId, request, { params }) => {
     userId,
     propertyId,
     parsed.data.rooms,
-    { assignPrivateToSelf: parsed.data.assignPrivateToSelf },
+    { assignPrivateToSelf: parsed.data.assignPrivateToSelf, idempotencyKey },
   );
   if (!outcome.ok) throw toApiError(outcome);
 
@@ -127,8 +139,12 @@ type Refusal = Extract<Awaited<ReturnType<typeof addPropertyRoomsForUser>>, { ok
  * Exhaustive by construction, with no `default` — see the same function in
  * `src/app/api/v1/properties/route.ts` for why that matters. The message is
  * always the domain's own.
+ *
+ * Exported for the wire-contract unit test, which asserts the idempotency
+ * refusals map to the exact codes/statuses/details a shipped client parses,
+ * rather than driving the whole authenticated handler.
  */
-function toApiError(outcome: Refusal): ApiError {
+export function toApiError(outcome: Refusal): ApiError {
   switch (outcome.reason) {
     case "NOT_IN_BETA":
       // FEATURE_DISABLED at 403: a cohort, not a permission, and no resource is
@@ -158,6 +174,25 @@ function toApiError(outcome: Refusal): ApiError {
       // shared or private" — which is the sentence a person needs; a status
       // code cannot say that.
       return ApiError.badRequest(outcome.message);
+
+    case "INVALID_IDEMPOTENCY_KEY":
+      // A backstop that the edge (`requireIdempotencyKey`) has already caught, so
+      // this rarely fires — but when it does it is the same 400 with the same
+      // machine reason, so a client branches identically wherever it surfaced.
+      return ApiError.badRequest(outcome.message, { reason: "INVALID_IDEMPOTENCY_KEY" });
+
+    case "IDEMPOTENCY_CONFLICT":
+      // Same key, DIFFERENT rooms — a client bug, not a replay. CONFLICT is
+      // already in the closed set; the machine specifics ride in details.reason
+      // (`ApiError.conflict` takes no details, so the constructor is used).
+      return new ApiError("CONFLICT", 409, outcome.message, {
+        reason: "IDEMPOTENCY_CONFLICT",
+      });
+
+    case "IDEMPOTENCY_UNAVAILABLE":
+      // The transient replay-unknown fail-safe. UNAVAILABLE, not INTERNAL:
+      // retryable with the SAME request and the same key.
+      return new ApiError("UNAVAILABLE", 503, outcome.message);
 
     case "CREATE_FAILED":
       // Our defect. Generic product string; the driver's text stayed in the log.

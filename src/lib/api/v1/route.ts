@@ -174,6 +174,47 @@ export function requireUuid(value: string | undefined, field: string): string {
 }
 
 /**
+ * The one shape a client `Idempotency-Key` may take: 8–128 characters of
+ * `[A-Za-z0-9_-]`.
+ *
+ * ── DECLARED ONCE, SHARED WITH THE DOMAIN ──────────────────────────────────
+ * The edge (`requireIdempotencyKey`, below) and the domain backstop in
+ * `setup.ts` must agree to the character — a key the edge accepts and the domain
+ * refuses is a 400 with the wrong reason, and the reverse is worse. So the
+ * pattern lives here, next to `requireUuid`'s, and both validators read it. The
+ * bound matches `property_media.idempotency_key` (migration 0031) and
+ * `FINDING_IDEMPOTENCY_MIN/MAX`; the charset is the STRICTER `[A-Za-z0-9_-]` a
+ * `crypto.randomUUID()` and a URL-safe token both satisfy, deliberately without
+ * the `.` and `:` that the findings key tolerates.
+ */
+export const IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9_-]{8,128}$/;
+
+/**
+ * Read and validate a required `Idempotency-Key` request header, or refuse.
+ *
+ * ── WHY A HEADER, AND WHY REQUIRED ─────────────────────────────────────────
+ * It is transport-level dedup metadata, not part of any domain payload, so the
+ * body stays a pure representation of the resource and the request hash is
+ * computed over that pure payload. `Headers.get` is case-insensitive, so the
+ * caller may send `Idempotency-Key`, `idempotency-key` or any casing.
+ *
+ * Absent or malformed is a `BAD_REQUEST` with `details.reason` set to
+ * `INVALID_IDEMPOTENCY_KEY`, so a native client can branch on the machine reason
+ * WITHOUT parsing prose — additively, without opening the closed wire-code set.
+ * `null` is handled as well as `undefined` because `Headers.get` returns
+ * `string | null`.
+ */
+export function requireIdempotencyKey(value: string | null | undefined): string {
+  if (typeof value !== "string" || !IDEMPOTENCY_KEY_RE.test(value)) {
+    throw ApiError.badRequest(
+      "Send an Idempotency-Key header (8–128 characters of A–Z, a–z, 0–9, _ or -).",
+      { reason: "INVALID_IDEMPOTENCY_KEY" },
+    );
+  }
+  return value;
+}
+
+/**
  * Read and parse a JSON body, or refuse.
  *
  * An absent, empty or malformed body is a BAD_REQUEST, not a 500. `request

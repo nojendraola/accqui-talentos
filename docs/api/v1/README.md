@@ -86,10 +86,25 @@ removes the marker without the route handler landing in the same change.
 | Operation | Status |
 | --- | --- |
 | `GET /v1/capabilities` | implemented — `src/app/api/v1/capabilities/route.ts` |
-| `GET /v1/entry-state` | planned |
-| `POST /v1/properties` | planned |
-| `GET /v1/properties/{id}` | planned |
+| `GET /v1/entry-state` | implemented — `src/app/api/v1/entry-state/route.ts` |
+| `GET /v1/addresses` | implemented — `src/app/api/v1/addresses/route.ts` |
+| `POST /v1/properties` | implemented — `src/app/api/v1/properties/route.ts` |
+| `GET /v1/properties/{propertyId}` | implemented — `src/app/api/v1/properties/[propertyId]/route.ts` |
+| `POST /v1/properties/{propertyId}/rooms` | implemented — `src/app/api/v1/properties/[propertyId]/rooms/route.ts` |
 | `GET /v1/inspections/{id}` | planned |
+
+### Known documented gaps
+
+Three live route pairs are NOT yet in `openapi.yaml`, and the drift check
+(below) carries them in an explicit `KNOWN_UNDOCUMENTED` allowlist so it lands
+green rather than being switched off:
+
+- `GET /v1/me`, `PATCH /v1/me`
+- `POST /v1/properties/{propertyId}/inspections`
+
+That allowlist is a debt to clear, not a permanent exemption. Emptying it (by
+documenting these operations) is the next contract slice; adding to it needs a
+justification here.
 
 ## Conventions the whole surface obeys
 
@@ -139,23 +154,26 @@ removes the marker without the route handler landing in the same change.
 
 ## Checking it
 
-No generator and no new dependency. The check that matters is that the document
-parses and every `$ref` resolves — an unresolved `$ref` is silent in an editor
-and fatal in a generator:
+`npm run check:openapi` (`scripts/check-openapi-drift.mjs`) is the CI gate. No
+generator and no new dependency — it uses the `js-yaml` that is already present
+transitively. It runs three checks and exits non-zero on any of them:
 
-```
-node -e '
-const y=require("js-yaml"),f=require("fs");
-const d=y.load(f.readFileSync("docs/api/v1/openapi.yaml","utf8"));
-const bad=[];(function w(n){if(!n||typeof n!=="object")return;
-if(typeof n.$ref==="string"){const p=n.$ref.replace(/^#\//,"").split("/");
-let c=d;for(const k of p){c=c?.[k];}if(c===undefined)bad.push(n.$ref);}
-Object.values(n).forEach(w);})(d);
-console.log(bad.length?"UNRESOLVED: "+bad.join(", "):"ok: all $refs resolve");'
-```
+1. **Route ↔ operation drift**, keyed on `(path, METHOD)`. It globs every
+   `src/app/api/v1/**/route.ts`, derives the path template and the HTTP methods
+   it exports, and compares against the operations in `openapi.yaml`. It fails
+   when an `implemented` operation has no handler, when a handler is undocumented
+   (unless allowlisted — see the known gaps above), and when a shipped handler is
+   still marked `planned`. Path templates are compared with their `{…}` segments
+   normalised, so an `{id}` → `{propertyId}` rename never trips it.
 
-(`js-yaml` is already present transitively — this adds nothing to
-`package.json`.)
+2. **`ApiErrorCode` enum drift.** It reads `API_ERROR_CODES` in
+   `src/lib/api/v1/response.ts` and set-compares it to the spec's
+   `ApiErrorCode.enum`. Any difference fails, so the code and the contract move
+   together — adding a code is allowed, but the spec must reflect it in the same
+   change.
+
+3. **`$ref` resolution.** Every `#/…` pointer must resolve against the document.
+   An unresolved `$ref` is silent in an editor and fatal in a generator.
 
 When a generator is eventually added, it goes in CI as a build-time check that
 the document still generates, not as a runtime dependency of the app.

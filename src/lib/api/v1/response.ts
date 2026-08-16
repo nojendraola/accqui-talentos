@@ -33,23 +33,41 @@
  * legitimately arrives with different statuses: FEATURE_DISABLED is a 403 when
  * a person lacks the gate and a 503 when the pipeline itself is switched off.
  */
-export type ApiErrorCode =
-  | "UNAUTHENTICATED"
-  // Split from UNAUTHENTICATED because it is the ONE auth refusal a client acts
-  // on differently: refresh the token and retry, rather than sign the person
-  // out. Collapsing the two is why native apps sign users out on a blip.
-  | "TOKEN_EXPIRED"
-  | "FORBIDDEN"
-  | "NOT_FOUND"
-  | "BAD_REQUEST"
-  | "CONFLICT"
-  | "RATE_LIMITED"
-  | "FEATURE_DISABLED"
-  // "We could not answer" — distinct from INTERNAL, which means "we broke".
-  // A dependency being unreachable is retryable with the SAME request; a client
-  // that reads it as a defect discards a token that was never rejected.
-  | "UNAVAILABLE"
-  | "INTERNAL";
+// ── THE SET, AS A CONST ARRAY, SO IT CAN BE READ BY A TOOL ─────────────────
+// Shaped like every other enum authority in this codebase (ROOM_TYPES,
+// INSPECTION_STATUSES): a `const` array the type is DERIVED from, not a
+// hand-written union. Two reasons it is an array and not a union here:
+//   - the CI drift check (`scripts/check-openapi-drift.mjs`) reads this literal
+//     and set-compares it to the spec's `ApiErrorCode.enum`, so the two cannot
+//     drift silently — a regex over a comment-interleaved union was the brittle
+//     thing that would be deleted after one false positive;
+//   - a runtime value (the codes, in order) is occasionally useful to iterate.
+// The array is deliberately comment-free so the check reads a clean block; the
+// per-member rationale lives in prose below.
+//
+//   TOKEN_EXPIRED is split from UNAUTHENTICATED because it is the ONE auth
+//   refusal a client acts on differently: refresh the token and retry, rather
+//   than sign the person out. Collapsing the two is why native apps sign users
+//   out on a blip.
+//
+//   UNAVAILABLE is "we could not answer" — distinct from INTERNAL, which means
+//   "we broke". A dependency being unreachable is retryable with the SAME
+//   request; a client that reads it as a defect discards a token that was never
+//   rejected.
+export const API_ERROR_CODES = [
+  "UNAUTHENTICATED",
+  "TOKEN_EXPIRED",
+  "FORBIDDEN",
+  "NOT_FOUND",
+  "BAD_REQUEST",
+  "CONFLICT",
+  "RATE_LIMITED",
+  "FEATURE_DISABLED",
+  "UNAVAILABLE",
+  "INTERNAL",
+] as const;
+
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
 export type ApiSuccess<T> = { ok: true; data: T };
 
