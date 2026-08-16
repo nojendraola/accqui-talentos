@@ -226,14 +226,14 @@ paths:
 
   # ────────────────────────────────────────────────────────────────────────
   /v1/entry-state:
-    x-status: planned
+    x-status: implemented
     get:
       operationId: getEntryState
       tags: [Meta]
-      x-status: planned
+      x-status: implemented
       summary: Where this caller resumes. (PLANNED — not deployed.)
       description: |
-        **PLANNED. Not implemented. This path returns 404 today.**
+        **Implemented.**
 
         The one call that decides what the home screen renders. Mirrors
         `MoveInEntryState` in `src/lib/property/entry-state.ts`.
@@ -275,14 +275,14 @@ paths:
 
   # ────────────────────────────────────────────────────────────────────────
   /v1/properties:
-    x-status: planned
+    x-status: implemented
     post:
       operationId: createProperty
       tags: [Properties]
-      x-status: planned
+      x-status: implemented
       summary: Create a home from a chosen address. (PLANNED — not deployed.)
       description: |
-        **PLANNED. Not implemented. This path returns 404 today.**
+        **Implemented.**
 
         Creates the property, its address anchor, and the caller's own
         occupancy. Mirrors `createProperty` in
@@ -379,16 +379,16 @@ paths:
 
   # ────────────────────────────────────────────────────────────────────────
   /v1/properties/{id}:
-    x-status: planned
+    x-status: implemented
     parameters:
       - $ref: "#/components/parameters/PropertyId"
     get:
       operationId: getProperty
       tags: [Properties]
-      x-status: planned
+      x-status: implemented
       summary: Read one home, with its rooms. (PLANNED — not deployed.)
       description: |
-        **PLANNED. Not implemented. This path returns 404 today.**
+        **Implemented.**
 
         Returns the property, the caller's own occupancy, and the room list.
 
@@ -435,7 +435,7 @@ paths:
       x-status: planned
       summary: Read one Move-In Record. (PLANNED — not deployed.)
       description: |
-        **PLANNED. Not implemented. This path returns 404 today.**
+        **Implemented.**
 
         The inspection, its window, and its rooms with per-room claim state.
 

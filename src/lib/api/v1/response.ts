@@ -86,10 +86,29 @@ const ENVELOPE_HEADERS: Record<string, string> = {
  * below keeps the wire honest when the type is bypassed by an `any`, a cast or
  * a JavaScript caller.
  */
-export function ok<T extends NonNullable<unknown> | null>(data: T): Response {
+export function ok<T extends NonNullable<unknown> | null>(
+  data: T,
+  status: SuccessStatus = 200,
+): Response {
   const body: ApiSuccess<T> = { ok: true, data: (data === undefined ? null : data) as T };
-  return Response.json(body, { status: 200, headers: ENVELOPE_HEADERS });
+  return Response.json(body, { status, headers: ENVELOPE_HEADERS });
 }
+
+/**
+ * The success statuses a /v1 route may return.
+ *
+ * ── WHY AN ENUMERATION AND NOT `number` ────────────────────────────────────
+ * The discriminant is `ok`, not the status (see above), so the status carries
+ * no meaning a client parses — which is exactly why it must not be free-form.
+ * An open `number` invites a 204 (which cannot carry the envelope at all, since
+ * a 204 body is discarded) or a 3xx, and the one parser every client is
+ * promised would then receive something that is not an envelope.
+ *
+ * 201 exists because `POST /v1/properties` genuinely creates one, and 202
+ * because requesting an AI run is asynchronous and answering 200 would claim a
+ * result that does not exist yet.
+ */
+export type SuccessStatus = 200 | 201 | 202;
 
 /**
  * A failed /v1 response.
