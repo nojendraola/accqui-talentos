@@ -23,7 +23,8 @@
 
 import { z } from "zod";
 
-import { ApiError, requireUuid, withActor } from "@/lib/api/v1/route";
+import { ApiError, requireUuid } from "@/lib/api/v1/route";
+import { withReadyActor } from "@/lib/api/v1/ready";
 import { ok } from "@/lib/api/v1/response";
 import {
   createInspectionForUser,
@@ -75,7 +76,7 @@ async function readBodylessJson(request: Request): Promise<unknown> {
   }
 }
 
-export const POST = withActor(async (userId, request, { params }) => {
+export const POST = withReadyActor(async (userId, request, { params }) => {
   // A client-supplied id is an untrusted LOOKUP, never an assertion. Validating
   // the shape at the edge makes a malformed id the 400 it is, instead of a
   // Postgres 22P02 surfacing as a 500 with the driver's text attached.

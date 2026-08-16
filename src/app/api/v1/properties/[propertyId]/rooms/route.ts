@@ -23,13 +23,8 @@
 
 import { z } from "zod";
 
-import {
-  ApiError,
-  readJson,
-  requireIdempotencyKey,
-  requireUuid,
-  withActor,
-} from "@/lib/api/v1/route";
+import { ApiError, readJson, requireIdempotencyKey, requireUuid } from "@/lib/api/v1/route";
+import { withReadyActor } from "@/lib/api/v1/ready";
 import { ok } from "@/lib/api/v1/response";
 import { ROOM_SCOPES, ROOM_TYPES } from "@/lib/property/rooms";
 import { MAX_ROOMS_PER_CALL, addPropertyRoomsForUser } from "@/lib/property/setup";
@@ -82,7 +77,7 @@ const AddRoomsBody = z.object({
   assignPrivateToSelf: z.boolean(),
 });
 
-export const POST = withActor(async (userId, request, { params }) => {
+export const POST = withReadyActor(async (userId, request, { params }) => {
   // A client-supplied id is an untrusted LOOKUP, never an assertion. Validating
   // the shape at the edge makes a malformed id the 400 it is, instead of a
   // Postgres 22P02 surfacing as a 500 with the driver's text attached.

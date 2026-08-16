@@ -23,14 +23,11 @@ import { ApiError, readJson, requireIdempotencyKey, withActor } from "@/lib/api/
 import { ok } from "@/lib/api/v1/response";
 import {
   CONSENT_TYPES,
-  REQUIRED_CONSENTS,
-  type ConsentSource,
-  canonicalConsentRequest,
   currentVersionFor,
   isPermittedSettingsChange,
   isVersionedConsent,
 } from "@/lib/account/consent";
-import { getConsentStatusFor, recordConsents } from "@/lib/account/consent-store";
+import { recordConsents } from "@/lib/account/consent-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -102,38 +99,11 @@ export const POST = withActor(async (userId, request) => {
     }
   }
 
-  // ── SERVER-DERIVED PROVENANCE ───────────────────────────────────────────
-  // First time the required consents are granted = account creation; a later
-  // change once they exist = a settings change. Derived, never trusted from the
-  // client. (A read for provenance only — the dedup boundary is the atomic RPC.)
-  const existing = await getConsentStatusFor(userId);
-  if (!existing.ok) {
-    throw new ApiError("INTERNAL", 500, "We couldn't record your choices. Try again.");
-  }
-  const alreadyOnboarded = REQUIRED_CONSENTS.some((type) =>
-    existing.status.some((s) => s.type === type && s.decision === "GRANTED"),
-  );
-  const source: ConsentSource = alreadyOnboarded ? "ACCOUNT_SETTINGS" : "ACCOUNT_CREATION";
-
-  if (source === "ACCOUNT_CREATION") {
-    const granted = new Set(
-      consents.filter((c) => c.decision === "GRANTED").map((c) => c.type),
-    );
-    if (!REQUIRED_CONSENTS.every((type) => granted.has(type))) {
-      throw ApiError.badRequest(
-        "Account creation must grant the Terms of Use and the Privacy Notice.",
-      );
-    }
-  }
-
+  // Provenance (ACCOUNT_CREATION vs ACCOUNT_SETTINGS) and account-creation
+  // completeness are derived and enforced INSIDE the atomic function, under one
+  // per-user lock — the route never classifies provenance itself.
   const choices = consents.map((c) => ({ type: c.type, decision: c.decision }));
-  const result = await recordConsents(
-    userId,
-    choices,
-    source,
-    idempotencyKey,
-    canonicalConsentRequest(choices),
-  );
+  const result = await recordConsents(userId, choices, idempotencyKey);
   if (!result.ok) {
     switch (result.reason) {
       case "KEY_REUSED":
@@ -142,6 +112,10 @@ export const POST = withActor(async (userId, request) => {
           409,
           "That request was already made with different choices. Start again.",
           { reason: "IDEMPOTENCY_KEY_REUSED" },
+        );
+      case "CREATION_INCOMPLETE":
+        throw ApiError.badRequest(
+          "Account creation must grant the Terms of Use and the Privacy Notice.",
         );
       case "RETRYABLE":
         throw new ApiError("UNAVAILABLE", 503, "We couldn't record your choices just then. Try again.");

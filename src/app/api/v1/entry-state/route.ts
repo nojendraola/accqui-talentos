@@ -46,7 +46,8 @@
 // Route-handler signature per this Next version: see
 // node_modules/next/dist/docs/01-app/01-getting-started/15-route-handlers.md
 
-import { withActor } from "@/lib/api/v1/route";
+import {  } from "@/lib/api/v1/route";
+import { withReadyActor } from "@/lib/api/v1/ready";
 import { ok } from "@/lib/api/v1/response";
 import { resolveMoveInEntryState } from "@/lib/property/entry-state";
 import type { MoveInEntryState } from "@/lib/property/entry-state";
@@ -69,7 +70,7 @@ export const dynamic = "force-dynamic";
  */
 type EntryStatePayload = MoveInEntryState;
 
-export const GET = withActor(async (userId) => {
+export const GET = withReadyActor(async (userId) => {
   const state: EntryStatePayload = await resolveMoveInEntryState(userId);
 
   // The payload is ids, a display label, a room count and a deadline. Nothing

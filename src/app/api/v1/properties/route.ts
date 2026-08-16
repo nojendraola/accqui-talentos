@@ -31,7 +31,8 @@
 
 import { z } from "zod";
 
-import { ApiError, readJson, withActor } from "@/lib/api/v1/route";
+import { ApiError, readJson } from "@/lib/api/v1/route";
+import { withReadyActor } from "@/lib/api/v1/ready";
 import { fail, ok } from "@/lib/api/v1/response";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { UK_POSTCODE_RE, normalisePostcode } from "@/lib/address/types";
@@ -87,7 +88,7 @@ const CreatePropertyBody = z.object({
   startsOn: z.string().refine(isIsoDate, "Not a calendar date."),
 });
 
-export const POST = withActor(async (userId, request) => {
+export const POST = withReadyActor(async (userId, request) => {
   const body = await readJson(request);
   const parsed = CreatePropertyBody.safeParse(body);
   if (!parsed.success) {

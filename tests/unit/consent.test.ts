@@ -85,22 +85,31 @@ describe("account readiness is server-computed, not a createdAt heuristic", () =
   });
 });
 
-describe("the canonical request fingerprint is order-independent", () => {
-  it("the same SET of decisions hashes identically regardless of order", () => {
+describe("the canonical request identity includes type, decision AND version", () => {
+  const v = currentVersionFor("TERMS_OF_USE");
+  const vp = currentVersionFor("PRIVACY_NOTICE");
+
+  it("the same SET hashes identically regardless of order", () => {
     const a = canonicalConsentRequest([
-      { type: "TERMS_OF_USE", decision: "GRANTED" },
-      { type: "PRIVACY_NOTICE", decision: "GRANTED" },
+      { type: "TERMS_OF_USE", decision: "GRANTED", documentVersion: v },
+      { type: "PRIVACY_NOTICE", decision: "GRANTED", documentVersion: vp },
     ]);
     const b = canonicalConsentRequest([
-      { type: "PRIVACY_NOTICE", decision: "GRANTED" },
-      { type: "TERMS_OF_USE", decision: "GRANTED" },
+      { type: "PRIVACY_NOTICE", decision: "GRANTED", documentVersion: vp },
+      { type: "TERMS_OF_USE", decision: "GRANTED", documentVersion: v },
     ]);
     expect(a).toBe(b);
   });
 
-  it("a different decision changes the fingerprint (so same key + different body is a conflict)", () => {
-    const granted = canonicalConsentRequest([{ type: "PRODUCT_UPDATES", decision: "GRANTED" }]);
-    const withdrawn = canonicalConsentRequest([{ type: "PRODUCT_UPDATES", decision: "WITHDRAWN" }]);
+  it("a changed DECISION changes the identity (same key + different body = conflict)", () => {
+    const granted = canonicalConsentRequest([{ type: "PRODUCT_UPDATES", decision: "GRANTED", documentVersion: null }]);
+    const withdrawn = canonicalConsentRequest([{ type: "PRODUCT_UPDATES", decision: "WITHDRAWN", documentVersion: null }]);
     expect(granted).not.toBe(withdrawn);
+  });
+
+  it("a changed VERSION changes the identity (so a re-consent cannot replay)", () => {
+    const current = canonicalConsentRequest([{ type: "TERMS_OF_USE", decision: "GRANTED", documentVersion: v }]);
+    const stale = canonicalConsentRequest([{ type: "TERMS_OF_USE", decision: "GRANTED", documentVersion: "2000-01-01" }]);
+    expect(current).not.toBe(stale);
   });
 });

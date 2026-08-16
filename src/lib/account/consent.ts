@@ -152,20 +152,28 @@ export function computeSetupState(
   };
 }
 
+/** A consent decision plus the document version it concerns (server-resolved). */
+export interface ConsentRecordable {
+  readonly type: ConsentType;
+  readonly decision: ConsentDecision;
+  readonly documentVersion: string | null;
+}
+
 /**
- * A canonical, order-independent fingerprint of a consent request. The atomic
- * idempotency ledger stores this so "same key + same body = replay" and "same
- * key + different body = 409" are decided by a value, not by re-reading rows.
- * Decisions are sorted by type so `[terms, privacy]` and `[privacy, terms]`
- * hash identically — the SET of decisions is the request, not their order.
+ * A canonical, order-independent STRING for a consent request — the COMPLETE
+ * identity: type, decision AND document version. The atomic ledger's request
+ * hash is the SHA-256 of this, so "same key + same body = replay" while a
+ * changed decision OR a changed document version yields a different hash and is
+ * a 409, never a stale replay. Sorted by type so order does not matter — the SET
+ * of (type, decision, version) is the request.
  */
 export function canonicalConsentRequest(
-  choices: readonly ConsentChoice[],
+  items: readonly ConsentRecordable[],
 ): string {
-  const sorted = [...choices]
-    .map((c) => `${c.type}:${c.decision}`)
-    .sort();
-  return sorted.join("|");
+  return [...items]
+    .map((c) => `${c.type}:${c.decision}:${c.documentVersion ?? ""}`)
+    .sort()
+    .join("|");
 }
 
 /** A decision a caller asks to record; the version is server-owned, not sent. */

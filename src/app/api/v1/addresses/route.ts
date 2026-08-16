@@ -43,7 +43,8 @@
 
 import { z } from "zod";
 
-import { withActor } from "@/lib/api/v1/route";
+import {  } from "@/lib/api/v1/route";
+import { withReadyActor } from "@/lib/api/v1/ready";
 import { fail, ok } from "@/lib/api/v1/response";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getAddressProvider } from "@/lib/address/ideal-postcodes";
@@ -91,7 +92,7 @@ const PostcodeQuery = z
   .transform(normalisePostcode)
   .refine((value) => UK_POSTCODE_RE.test(value), "Not a UK postcode.");
 
-export const GET = withActor(async (userId, request) => {
+export const GET = withReadyActor(async (userId, request) => {
   const parsed = PostcodeQuery.safeParse(
     new URL(request.url).searchParams.get("postcode") ?? "",
   );

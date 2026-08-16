@@ -31,7 +31,8 @@
 // Route-handler signature per this Next version: see
 // node_modules/next/dist/docs/01-app/01-getting-started/15-route-handlers.md
 
-import { ApiError, requireUuid, withActor } from "@/lib/api/v1/route";
+import { ApiError, requireUuid } from "@/lib/api/v1/route";
+import { withReadyActor } from "@/lib/api/v1/ready";
 import { fail, ok } from "@/lib/api/v1/response";
 import { getPropertyDetail } from "@/lib/property/detail";
 
@@ -41,7 +42,7 @@ export const runtime = "nodejs";
 // Per-actor and read at request time. Never prerendered, never shared-cached.
 export const dynamic = "force-dynamic";
 
-export const GET = withActor(async (userId, _request, { params }) => {
+export const GET = withReadyActor(async (userId, _request, { params }) => {
   // A client-supplied id is an untrusted LOOKUP, never an assertion. Validating
   // the shape at the edge makes a malformed id the 400 it is, instead of a
   // Postgres 22P02 surfacing as a 500 with the driver's text attached.

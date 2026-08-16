@@ -20,12 +20,14 @@
 // sends one, so nobody can record assent to a version they were never shown.
 import "server-only";
 
+import { createHash } from "node:crypto";
+
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import {
   type ConsentChoice,
   type ConsentDecision,
-  type ConsentSource,
   type ConsentType,
+  canonicalConsentRequest,
   currentVersionFor,
 } from "@/lib/account/consent";
 
@@ -39,6 +41,8 @@ export type ConsentDecisionRequest = ConsentChoice;
 export type ConsentWriteFailure =
   /** The idempotency key was already used for a DIFFERENT request (a client bug). */
   | "KEY_REUSED"
+  /** Account creation without both required documents granted. */
+  | "CREATION_INCOMPLETE"
   /** The key was claimed but never completed — safe to retry with the SAME key. */
   | "RETRYABLE"
   /** The query itself broke — ours, not the caller's. */
@@ -114,17 +118,30 @@ export async function getConsentStatusFor(userId: string): Promise<ConsentStatus
 export async function recordConsents(
   userId: string,
   decisions: readonly ConsentDecisionRequest[],
-  source: ConsentSource,
   idempotencyKey: string,
-  requestHash: string,
 ): Promise<ConsentRecordResult> {
   // The client never chooses the version — it is resolved to the CURRENT one
-  // here, at the boundary, and handed to the atomic function verbatim.
+  // here, at the boundary. `source` is NOT passed: it is derived inside the
+  // atomic function so provenance is unforgeable.
   const consents = decisions.map((choice) => ({
     type: choice.type,
     decision: choice.decision,
-    documentVersion: currentVersionFor(choice.type),
+    document_version: currentVersionFor(choice.type),
   }));
+
+  // The request identity is the COMPLETE (type, decision, version) set; a real
+  // SHA-256 so a changed decision or version cannot replay an old response.
+  const requestHash = createHash("sha256")
+    .update(
+      canonicalConsentRequest(
+        consents.map((c) => ({
+          type: c.type,
+          decision: c.decision,
+          documentVersion: c.document_version,
+        })),
+      ),
+    )
+    .digest("hex");
 
   const { data, error } = await supabaseAdmin().rpc("record_consents_idempotent", {
     p_user_id: userId,
@@ -132,7 +149,6 @@ export async function recordConsents(
     p_idempotency_key: idempotencyKey,
     p_request_hash: requestHash,
     p_consents: consents,
-    p_source: source,
   });
   if (error) {
     console.error("[account] record consents error:", error.message);
@@ -140,7 +156,7 @@ export async function recordConsents(
   }
 
   const result = data as unknown as {
-    outcome: "CREATED" | "REPLAYED" | "KEY_CONFLICT" | "RETRY";
+    outcome: "CREATED" | "REPLAYED" | "KEY_CONFLICT" | "RETRY" | "CREATION_INCOMPLETE";
     data?: { consents: Array<ConsentRpcRow> };
   };
   switch (result.outcome) {
@@ -149,6 +165,8 @@ export async function recordConsents(
       return { ok: true, status: mapStatus(result.data?.consents ?? []) };
     case "KEY_CONFLICT":
       return { ok: false, reason: "KEY_REUSED" };
+    case "CREATION_INCOMPLETE":
+      return { ok: false, reason: "CREATION_INCOMPLETE" };
     case "RETRY":
       return { ok: false, reason: "RETRYABLE" };
     default:
