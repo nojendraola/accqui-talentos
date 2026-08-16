@@ -34,6 +34,10 @@ import {
   getOwnProfile,
   updateOwnProfileName,
 } from "@/lib/account/profile";
+import {
+  type ConsentStatusEntry,
+  getConsentStatusFor,
+} from "@/lib/account/consent-store";
 
 // The service-role client and the Supabase SDK need the Node runtime.
 export const runtime = "nodejs";
@@ -54,15 +58,29 @@ export const dynamic = "force-dynamic";
 type MePayload = {
   fullName: string | null;
   email: string;
+  /**
+   * The caller's current consent state — latest decision per type, with the
+   * server-owned document version so the client can tell "agreed to the current
+   * Terms" from "agreed to a superseded version". Additive: an older client that
+   * reads only `{fullName, email}` is unaffected.
+   */
+  consents: ConsentStatusEntry[];
 };
 
 export const GET = withActor(async (userId) => {
-  const result = await getOwnProfile(userId);
-  if (!result.ok) {
-    throw refusalFor(result.reason, "We couldn't load your account. Try again.");
+  const profile = await getOwnProfile(userId);
+  if (!profile.ok) {
+    throw refusalFor(profile.reason, "We couldn't load your account. Try again.");
   }
 
-  const payload: MePayload = result.profile;
+  const consents = await getConsentStatusFor(userId);
+  if (!consents.ok) {
+    // A query fault is ours, not a missing account — keep the session, report a
+    // fault (never NOT_FOUND, which a native client reads as "signed out").
+    throw new ApiError("INTERNAL", 500, "We couldn't load your account. Try again.");
+  }
+
+  const payload: MePayload = { ...profile.profile, consents: consents.status };
   return ok(payload);
 });
 
@@ -102,10 +120,15 @@ export const PATCH = withActor(async (userId, request) => {
     throw refusalFor(result.reason, "We couldn't save your name. Try again.");
   }
 
+  const consents = await getConsentStatusFor(userId);
+  if (!consents.ok) {
+    throw new ApiError("INTERNAL", 500, "We couldn't save your name. Try again.");
+  }
+
   // 200, not 201: this edits the profile the caller already had. The stored row
-  // is returned so the client renders what was actually written rather than
-  // what it hoped it sent.
-  const payload: MePayload = result.profile;
+  // (plus current consent state) is returned so the client renders what was
+  // actually written rather than what it hoped it sent.
+  const payload: MePayload = { ...result.profile, consents: consents.status };
   return ok(payload);
 });
 

@@ -111,6 +111,50 @@ export function accountCreationConsents(
   return [...required, marketing];
 }
 
+/** A decision a caller asks to record; the version is server-owned, not sent. */
+export interface ConsentChoice {
+  readonly type: ConsentType;
+  readonly decision: ConsentDecision;
+}
+
+/** A recorded consent, reduced to the fields idempotency compares. */
+export interface ConsentState {
+  readonly type: ConsentType;
+  readonly decision: ConsentDecision;
+  readonly documentVersion: string | null;
+}
+
+/**
+ * Which decisions actually need a new row, given the caller's current state.
+ *
+ * ── STATE-BASED IDEMPOTENCY, AS A PURE FUNCTION ────────────────────────────
+ * A decision whose `(decision, current document version)` already matches the
+ * latest state for its type is skipped. That is what makes a lost-response retry
+ * of the same batch create NO duplicate consent events — the thing the
+ * `Idempotency-Key` promises, achieved without a key column (0038 has none, and
+ * adding one is a migration). The version is server-owned (`currentVersionFor`),
+ * so a re-consent to a NEW document version IS a new row, not a skipped one.
+ * Kept pure so this exact rule is unit-tested without a database.
+ */
+export function consentsToRecord(
+  current: readonly ConsentState[],
+  decisions: readonly ConsentChoice[],
+): ConsentState[] {
+  const latest = new Map(current.map((entry) => [entry.type, entry]));
+  return decisions.flatMap((choice) => {
+    const documentVersion = currentVersionFor(choice.type);
+    const existing = latest.get(choice.type);
+    if (
+      existing &&
+      existing.decision === choice.decision &&
+      existing.documentVersion === documentVersion
+    ) {
+      return [];
+    }
+    return [{ type: choice.type, decision: choice.decision, documentVersion }];
+  });
+}
+
 /**
  * Whether a decision a caller is asking to record is one the app is allowed to
  * make through the settings surface.

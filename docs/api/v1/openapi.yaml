@@ -719,6 +719,111 @@ paths:
         "500":
           $ref: "#/components/responses/Internal"
 
+  /v1/me:
+    x-status: implemented
+    get:
+      operationId: getMe
+      tags: [Account]
+      x-status: implemented
+      summary: The caller's own account.
+      description: |
+        **Implemented.** A deliberate subset of the profile (`fullName`, `email`)
+        plus current consent state. Owner-scoped; no id is accepted. `consents`
+        is additive — an older client that reads only `fullName`/`email` is
+        unaffected.
+      responses:
+        "200":
+          description: The caller's account.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+            Vary: { $ref: "#/components/headers/VaryAuthorization" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeResponse" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "500": { $ref: "#/components/responses/Internal" }
+    patch:
+      operationId: updateMe
+      tags: [Account]
+      x-status: implemented
+      summary: Rename myself.
+      description: |
+        **Implemented.** Updates the display name only (`.strict()` — `email` and
+        `role` are refused). Returns the stored profile plus current consent state.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateMeRequest" }
+      responses:
+        "200":
+          description: The updated account.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+            Vary: { $ref: "#/components/headers/VaryAuthorization" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeResponse" }
+        "400":
+          description: "`BAD_REQUEST`: a malformed body or an out-of-range name."
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+            Vary: { $ref: "#/components/headers/VaryAuthorization" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiFailure" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "500": { $ref: "#/components/responses/Internal" }
+
+  /v1/consents:
+    x-status: implemented
+    post:
+      operationId: recordConsents
+      tags: [Account]
+      x-status: implemented
+      summary: Record the caller's consent decisions.
+      description: |
+        **Implemented.** Bearer-authenticated, owner-scoped, strictly validated.
+        The client NEVER sends a document version — the server pins it
+        (`currentVersionFor`). A required consent (Terms, Privacy Notice) may only
+        be GRANTED here; withdrawing it is account deletion, not a consent write.
+
+        **Idempotent, by a REQUIRED `Idempotency-Key` header.** The dedup that
+        protects the data is STATE-BASED: re-POSTing a batch whose decisions
+        already match the latest recorded state inserts nothing, so a lost-response
+        retry creates no duplicate consent events. An absent or malformed key is a
+        `400 BAD_REQUEST` with `error.details.reason: INVALID_IDEMPOTENCY_KEY`.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConsentWriteRequest" }
+      responses:
+        "201":
+          description: |
+            Consents recorded — or, on an idempotent retry, the current state
+            confirmed with nothing created.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+            Vary: { $ref: "#/components/headers/VaryAuthorization" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConsentsResponse" }
+        "400":
+          description: |
+            `BAD_REQUEST`: a malformed body, a withdrawn required consent, a
+            duplicate consent type, or an absent/malformed `Idempotency-Key` (the
+            last carries `error.details.reason: INVALID_IDEMPOTENCY_KEY`).
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+            Vary: { $ref: "#/components/headers/VaryAuthorization" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiFailure" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "500": { $ref: "#/components/responses/Internal" }
 components:
   # ──────────────────────────────────────────────────────────────────────────
   securitySchemes:
@@ -849,6 +954,105 @@ components:
 
   # ──────────────────────────────────────────────────────────────────────────
   schemas:
+    ConsentType:
+      type: string
+      description: The documents/permissions a person decides about (DB enum).
+      enum: [TERMS_OF_USE, PRIVACY_NOTICE, PRODUCT_UPDATES]
+
+    ConsentDecision:
+      type: string
+      enum: [GRANTED, WITHDRAWN]
+
+    ConsentSource:
+      type: string
+      enum: [ACCOUNT_CREATION, ACCOUNT_SETTINGS]
+
+    Consent:
+      type: object
+      description: The current state of one consent (latest decision per type).
+      required: [type, decision, documentVersion, decidedAt]
+      properties:
+        type: { $ref: "#/components/schemas/ConsentType" }
+        decision: { $ref: "#/components/schemas/ConsentDecision" }
+        documentVersion:
+          type: string
+          nullable: true
+          description: |
+            The SERVER-pinned document version (an ISO date) for a versioned
+            consent; `null` for PRODUCT_UPDATES, which carries no document.
+        decidedAt: { $ref: "#/components/schemas/Timestamp" }
+
+    ConsentWriteRequest:
+      type: object
+      description: |
+        Mirrors the body of `POST /v1/consents`. `documentVersion` is NOT a field:
+        it is server-owned. `Idempotency-Key` is the required header, not a field.
+      required: [source, consents]
+      additionalProperties: false
+      properties:
+        source: { $ref: "#/components/schemas/ConsentSource" }
+        consents:
+          type: array
+          minItems: 1
+          maxItems: 3
+          description: One decision per type; a type may appear at most once.
+          items:
+            type: object
+            required: [type, decision]
+            additionalProperties: false
+            properties:
+              type: { $ref: "#/components/schemas/ConsentType" }
+              decision: { $ref: "#/components/schemas/ConsentDecision" }
+
+    ConsentsResult:
+      type: object
+      required: [consents]
+      properties:
+        consents:
+          type: array
+          description: The caller's current consent state after the write.
+          items: { $ref: "#/components/schemas/Consent" }
+
+    ConsentsResponse:
+      type: object
+      description: The success envelope for `POST /v1/consents`.
+      required: [ok, data]
+      properties:
+        ok: { type: boolean, const: true }
+        data: { $ref: "#/components/schemas/ConsentsResult" }
+
+    MeResult:
+      type: object
+      description: The caller's own account, as `/v1/me` projects it.
+      required: [fullName, email, consents]
+      properties:
+        fullName:
+          type: string
+          nullable: true
+          description: Reported as null when unset — never coerced to "".
+        email: { type: string, format: email }
+        consents:
+          type: array
+          description: Current consent state (latest decision per type).
+          items: { $ref: "#/components/schemas/Consent" }
+
+    MeResponse:
+      type: object
+      description: The success envelope for `GET`/`PATCH /v1/me`.
+      required: [ok, data]
+      properties:
+        ok: { type: boolean, const: true }
+        data: { $ref: "#/components/schemas/MeResult" }
+
+    UpdateMeRequest:
+      type: object
+      description: Mirrors the strict body of `PATCH /v1/me`. Only the name is editable.
+      required: [fullName]
+      additionalProperties: false
+      properties:
+        fullName:
+          type: string
+          description: 2–200 characters after trimming; out of range is refused.
     Uuid:
       type: string
       format: uuid
