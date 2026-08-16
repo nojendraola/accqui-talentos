@@ -19,6 +19,10 @@
 
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
+import {
+  normalizeProfileName,
+  updateOwnProfileName,
+} from "@/lib/account/profile";
 import { sendMagicLink, sendPasswordResetLink } from "@/lib/email/resend";
 import { safeNext } from "@/lib/auth/safe-next";
 import { siteOrigin } from "@/lib/auth/site-origin";
@@ -383,12 +387,21 @@ export async function updatePasswordAction(
 
 // ─── UPDATE OWN PROFILE NAME ────────────────────────────────────────────────
 // Authenticated users can edit their display name. Writes to profiles.full_name.
+//
+// The rename itself now lives in `@/lib/account/profile` so the native /v1 API
+// can perform the SAME write from a bearer token. This action keeps its
+// signature and its one job: resolve WHO is calling from the cookie session,
+// then hand that id over. It must not export the underlying function — every
+// export from a `"use server"` module is a browser-callable endpoint, and one
+// taking a caller-supplied userId would rename anybody's profile.
 
 export async function updateOwnProfileNameAction(
   rawName: string,
 ): Promise<ActionResult> {
-  const name = (rawName ?? "").trim().slice(0, 200);
-  if (!name || name.length < 2) {
+  // Validated before the session is resolved, exactly as before: an unusable
+  // name is reported as an unusable name even when nobody is signed in.
+  const name = normalizeProfileName(rawName);
+  if (name === null) {
     return { ok: false, message: "Please enter a name (at least 2 characters)." };
   }
   const supabase = await supabaseServer();
@@ -396,14 +409,30 @@ export async function updateOwnProfileNameAction(
   if (!user) {
     return { ok: false, message: "You're signed out. Please sign in again." };
   }
-  const { error } = await supabase
-    .from("profiles")
-    .update({ full_name: name })
-    .eq("id", user.id);
-  if (error) {
-    console.error("[auth] update profile name error:", error.message);
+
+  // The extracted function runs on the service role, so it can throw where the
+  // cookie client never did — a missing SUPABASE_SERVICE_ROLE_KEY throws at
+  // construction. This action's contract is an ActionResult, never a throw, so
+  // that becomes the same generic failure the user already saw on a write
+  // error; a config problem is not something to spell out on an account page.
+  try {
+    const result = await updateOwnProfileName(user.id, name);
+    if (!result.ok) {
+      // NOT_PROVISIONED (no profile row for a signed-in user) previously looked
+      // like success: the RLS update matched zero rows and reported no error,
+      // so the page said "Name updated." for a write that never happened. It is
+      // now a failure, wearing the existing failure copy so nothing user-facing
+      // changes.
+      return { ok: false, message: "We couldn't save your name. Please try again." };
+    }
+  } catch (error) {
+    console.error(
+      "[auth] update profile name failed:",
+      error instanceof Error ? error.message : "unknown error",
+    );
     return { ok: false, message: "We couldn't save your name. Please try again." };
   }
+
   return { ok: true, message: "Name updated." };
 }
 

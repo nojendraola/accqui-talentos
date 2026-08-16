@@ -14,18 +14,20 @@
 // The server re-resolves the full address from the provider and takes latitude,
 // longitude and country from THAT response. A coordinate that arrived from a
 // browser is never written.
+//
+// ── WHERE THE SETUP RULES LIVE NOW ─────────────────────────────────────────
+// `createProperty` and `addPropertyRooms` are two-line actions over
+// `src/lib/property/setup.ts`, which takes the caller's id as a PARAMETER. The
+// native /v1 routes call the same functions with a verified bearer actor —
+// they must never reach `supabaseServer()`, because a cookie would authenticate
+// exactly the cross-origin requests we have to refuse (`src/lib/auth/actor.ts`).
+// What remains in each action here is identity plus the projection back to
+// `ActionResult`; the decisions are all in the module.
 
 import { supabaseServer } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
-import { getAddressProvider } from "@/lib/address/ideal-postcodes";
-import { normalisePostcode } from "@/lib/address/types";
-import type { ResolvedAddress } from "@/lib/address/types";
-import {
-  jurisdictionMessage,
-  resolveJurisdiction,
-} from "@/lib/property/jurisdiction";
-import { validateRoomDraft, type RoomDraft } from "@/lib/property/rooms";
-import { daysBetween, isIsoDate, type IsoDate } from "@/lib/property/occupancy";
+import { isIsoDate } from "@/lib/property/occupancy";
+import type { RoomDraft } from "@/lib/property/rooms";
 import {
   defaultInviteStartsOn,
   hashPropertyInviteToken,
@@ -41,52 +43,23 @@ import {
 import type {
   PropertyOccupancyRow,
   PropertyRoomRow,
-  PropertyRoomInsert,
 } from "@/lib/property/access";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { isBetaCohortMember } from "@/lib/property/beta-cohort";
+// The property/room setup rules, and the cohort gate, now live in one module
+// that resolves no identity of its own — see the header of `setup.ts` for why.
+// These actions supply the cookie user; the /v1 routes supply the bearer actor.
+import {
+  addPropertyRoomsForUser,
+  betaCohortAllows,
+  createPropertyForUser,
+  NOT_IN_BETA_MESSAGE,
+} from "@/lib/property/setup";
+import type {
+  CreatePropertyData,
+  CreatePropertyInput,
+} from "@/lib/property/setup";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-/** How far ahead a self-declared move-in date may sit. Typo guard. */
-const SELF_START_FUTURE_MAX_DAYS = 365;
-/**
- * How far back a creator may date their OWN occupancy.
- *
- * ── CORRECTED: THERE IS NO DATABASE BACKSTOP ───────────────────────────────
- * This used to say 0027 capped it at 180 days regardless. It does not. The
- * `current_date - v_backdate_max_days` trigger guards
- * `property_invitations.proposed_starts_on` — the INVITE path, where one person
- * proposes a date for another. `property_occupancies.starts_on` has no such
- * check for a self-created occupancy, so this constant was the only bound, and
- * it was refusing something ordinary: "I moved in last September" is ten months
- * ago and was rejected as invalid.
- *
- * A year covers the overwhelming majority of "document the place I currently
- * live in" cases. It stays a bound rather than becoming unlimited because this
- * is a self-declared date with nothing checking it, and a move-in record dated
- * years back is making a claim about a condition nobody can still evidence.
- * It is a plausibility guard, not a security boundary — the invite bound, which
- * IS one, is untouched.
- */
-const SELF_START_BACKDATE_MAX_DAYS = 365;
-
-/**
- * Validate a client-supplied calendar date for the caller's OWN occupancy.
- *
- * The database guards this too, but a constraint violation surfaces as a generic
- * failure; validating here means a malformed or absurd date gets a real message
- * instead of "please try again". Returns null when the input is unusable.
- */
-function validateSelfStartsOn(raw: unknown): IsoDate | null {
-  const value = String(raw ?? "").trim();
-  if (value === "") return todayInLondon();
-  if (!isIsoDate(value)) return null;
-  const today = todayInLondon();
-  if (daysBetween(value, today) > SELF_START_BACKDATE_MAX_DAYS) return null;
-  if (daysBetween(today, value) > SELF_START_FUTURE_MAX_DAYS) return null;
-  return value;
-}
 
 export type ActionResult<T = undefined> =
   | ({ ok: true } & (T extends undefined ? { data?: undefined } : { data: T }))
@@ -102,256 +75,31 @@ async function currentUserId(): Promise<string | null> {
   return data.user?.id ?? null;
 }
 
-/**
- * The property-first Move-In product is in founder beta.
- *
- * ── WHY THE COHORT GATES SETUP AND NOT JUST AI ─────────────────────────────
- * Capture is a GLOBAL flag — `isCaptureEnabled()` consults no cohort — so the
- * moment it is switched on for the founder it is on for everyone who can reach
- * a property. Property creation itself was gated on nothing but a session, so
- * any of the ~268 production accounts could invoke it. The cohort is what makes
- * "controlled beta" mean something on this surface.
- *
- * Refused with the SAME message as an ordinary permission failure. A stranger
- * probing these actions learns that they cannot do this, not that a beta exists
- * and they are outside it.
- *
- * Reuses `beta_testers` — the one cohort in this codebase. A second cohort
- * system would be a second thing to forget to update.
- */
-async function betaCohortAllows(userId: string): Promise<boolean> {
-  return isBetaCohortMember(userId);
-}
-
-const NOT_IN_BETA = "Accqui Move-In isn't available on your account yet.";
-
 // ── Property creation ───────────────────────────────────────────────────────
-
-export interface CreatePropertyInput {
-  postcode: string;
-  /** Opaque provider address id, from GET /api/address. */
-  addressId: string;
-  /** The creator's own move-in date. */
-  startsOn: string;
-}
-
-export interface CreatePropertyData {
-  propertyId: string;
-  occupancyId: string;
-  /** True when we hold a usable coordinate; proximity capture needs one later. */
-  hasAnchor: boolean;
-  /**
-   * We resolved to a home this caller already occupies instead of creating a
-   * second copy of it. The UI says so rather than pretending it made something.
-   */
-  resolvedExisting?: boolean;
-}
 
 /**
  * Create a property, its address anchor, and the creator's own occupancy.
  *
- * Jurisdiction is resolved ONCE here from provider metadata and persisted. It is
- * never re-derived downstream. An address we cannot place in England is refused
- * rather than created with a guessed jurisdiction.
+ * ── WHAT IS LEFT HERE, AND WHY IT IS ONLY THIS ─────────────────────────────
+ * Identity, and the projection back to `ActionResult`. Everything that DECIDES
+ * anything — the cohort gate, the server-side address re-resolution, the
+ * England-only jurisdiction refusal, the duplicate resolver, the writes and the
+ * audit — is `createPropertyForUser`, which the /v1 route calls with a bearer
+ * actor instead of a cookie user. One implementation, two callers: a check
+ * written twice is a check that gets weakened once.
+ *
+ * The refusal's `message` and `code` are carried through verbatim, so this
+ * action's contract with the web is exactly what it was before the extraction.
  */
 export async function createProperty(
   input: CreatePropertyInput,
 ): Promise<ActionResult<CreatePropertyData>> {
   const userId = await currentUserId();
   if (!userId) return fail("Please sign in first.");
-  if (!(await betaCohortAllows(userId))) return fail(NOT_IN_BETA, "NOT_IN_BETA");
 
-  const postcode = normalisePostcode(String(input?.postcode ?? ""));
-  const addressId = String(input?.addressId ?? "").trim();
-  if (!postcode || !addressId) return fail("Please choose an address.");
-
-  // Re-resolve server-side. The browser's selection is an id, never a coordinate.
-  const provider = getAddressProvider();
-  if (!provider.isConfigured()) {
-    return fail("Address lookup isn't available right now.", "PROVIDER_UNCONFIGURED");
-  }
-
-  const outcome = await provider.lookupByPostcode(postcode);
-  if (outcome.kind === "not_configured") {
-    return fail("Address lookup isn't available right now.", "PROVIDER_UNCONFIGURED");
-  }
-  if (outcome.kind === "provider_error") {
-    return fail("We couldn't check that address just now. Please try again.", "PROVIDER_ERROR");
-  }
-  if (outcome.kind === "not_found") {
-    return fail("We couldn't find that address.", "ADDRESS_NOT_FOUND");
-  }
-
-  const address: ResolvedAddress | undefined = outcome.addresses.find(
-    (a) => a.providerAddressId === addressId,
-  );
-  if (!address) return fail("We couldn't find that address.", "ADDRESS_NOT_FOUND");
-
-  // ── England only, decided once ──
-  const jurisdiction = resolveJurisdiction(address);
-  if (jurisdiction.kind !== "SUPPORTED_ENGLAND") {
-    return fail(jurisdictionMessage(jurisdiction), jurisdiction.kind);
-  }
-
-  const startsOn = validateSelfStartsOn(input?.startsOn);
-  if (startsOn === null) {
-    return fail("That move-in date isn't valid.", "INVALID_START_DATE");
-  }
-
-  const db = supabaseAdmin();
-
-  // ── §6 DUPLICATE RESOLUTION, THE SMALLEST SAFE VERSION ────────────────────
-  // 0027 deliberately left `normalized_address` non-unique, and its comment
-  // says why: a hard constraint would turn a tolerable duplicate row into a
-  // dead end for a second housemate — and, worse, would leak the existence of
-  // a property to a stranger who guessed its address.
-  //
-  // So the resolver only ever looks at properties this caller ALREADY occupies.
-  // Adding the home you already added resolves to the one you have, instead of
-  // silently creating a second copy of your own house. A property somebody ELSE
-  // occupies is not consulted, not mentioned, and not refused against — this
-  // path stays exactly as blind to it as it was, which is the only answer that
-  // does not turn address entry into an occupancy oracle.
-  //
-  // Matching prefers UPRN, which is assigned per addressable location, so Flat 1
-  // and Flat 2 are correctly distinct. It falls back to the normalized address
-  // only when the provider gave no UPRN.
-  const { data: mine } = await db
-    .from("property_occupancies")
-    .select("property_id, properties!inner(id, uprn, normalized_address, status)")
-    .eq("user_id", userId)
-    .eq("status", "ACTIVE");
-
-  const sameHome = (mine ?? []).find((row) => {
-    const p = row.properties as unknown as {
-      id: string; uprn: string | null; normalized_address: string; status: string;
-    } | null;
-    if (!p || p.status !== "ACTIVE") return false;
-    return address.uprn
-      ? p.uprn === address.uprn
-      : p.normalized_address === address.normalizedAddress;
-  });
-
-  if (sameHome) {
-    const existing = sameHome.properties as unknown as { id: string };
-    const { data: anchor } = await db
-      .from("property_address_anchors")
-      .select("coordinate_quality")
-      .eq("property_id", existing.id)
-      .maybeSingle();
-    const { data: occ } = await db
-      .from("property_occupancies")
-      .select("id")
-      .eq("property_id", existing.id)
-      .eq("user_id", userId)
-      .eq("status", "ACTIVE")
-      .order("starts_on", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (occ) {
-      return {
-        ok: true,
-        data: {
-          propertyId: existing.id,
-          occupancyId: occ.id,
-          hasAnchor: !!anchor && anchor.coordinate_quality !== "NONE",
-          resolvedExisting: true,
-        },
-      };
-    }
-  }
-
-  const { data: property, error: propertyError } = await db
-    .from("properties")
-    .insert({
-      normalized_address: address.normalizedAddress,
-      address_line1: address.line1,
-      address_line2: address.line2,
-      post_town: address.postTown,
-      postcode: address.postcode,
-      country_code: address.countryCode,
-      jurisdiction: jurisdiction.jurisdiction,
-      uprn: address.uprn,
-      created_by: userId,
-    })
-    .select("id")
-    .single();
-
-  if (propertyError || !property) {
-    console.error("[property] create failed:", propertyError?.message);
-    return fail("We couldn't set up that property. Please try again.");
-  }
-
-  // Anchor row always exists, even with no coordinate: "we looked and found
-  // nothing" is a fact worth recording, and quality 'none' is what later blocks
-  // proximity capture instead of a fabricated position.
-  const { error: anchorError } = await db.from("property_address_anchors").insert({
-    property_id: property.id,
-    provider: address.provider,
-    provider_address_id: address.providerAddressId,
-    uprn: address.uprn,
-    latitude: address.latitude,
-    longitude: address.longitude,
-    coordinate_quality: address.coordinateQuality,
-    coordinate_source: address.coordinateSource,
-    resolved_at: new Date().toISOString(),
-  });
-  if (anchorError) {
-    // Non-fatal: the property is real and usable for setup. Proximity capture
-    // simply cannot be offered until an anchor exists.
-    console.error("[property] anchor insert failed (non-fatal):", anchorError.message);
-  }
-  // Report what actually landed, not what the provider offered. A swallowed
-  // insert failure must not be reported to the caller as a usable anchor.
-  const hasAnchor = !anchorError && address.coordinateQuality !== "NONE";
-
-  // The creator's own occupancy, with setup authority.
-  const { data: occupancy, error: occupancyError } = await db
-    .from("property_occupancies")
-    .insert({
-      property_id: property.id,
-      user_id: userId,
-      occupancy_role: "TENANT",
-      status: "ACTIVE",
-      can_manage: true,
-      starts_on: startsOn,
-      // SERVER-DETERMINED. Not read from input — the browser cannot forge it.
-      occupancy_source: "SELF_CREATED",
-      created_by: userId,
-    })
-    .select("id")
-    .single();
-
-  if (occupancyError || !occupancy) {
-    console.error("[property] occupancy insert failed:", occupancyError?.message);
-    // Roll back the property so a creator without an occupancy can't strand a
-    // row nobody can read (RLS keys reads on occupancy).
-    await db.from("properties").delete().eq("id", property.id);
-    return fail("We couldn't set up that property. Please try again.");
-  }
-
-  await logAudit({
-    action: "property.created",
-    actorId: userId,
-    entityType: "property",
-    entityId: property.id,
-    metadata: {
-      jurisdiction: jurisdiction.jurisdiction,
-      // Quality only — never the coordinate itself.
-      coordinate_quality: address.coordinateQuality,
-      has_uprn: address.uprn !== null,
-    },
-  });
-
-  return {
-    ok: true,
-    data: {
-      propertyId: property.id,
-      occupancyId: occupancy.id,
-      hasAnchor,
-      resolvedExisting: false,
-    },
-  };
+  const outcome = await createPropertyForUser(userId, input);
+  if (!outcome.ok) return fail(outcome.message, outcome.code);
+  return { ok: true, data: outcome.data };
 }
 
 // ── Rooms ───────────────────────────────────────────────────────────────────
@@ -359,21 +107,10 @@ export async function createProperty(
 /**
  * Add rooms, and — for the setup flow — claim the PRIVATE ones for the caller.
  *
- * ── WHY THE ASSIGNMENT HAPPENS HERE ────────────────────────────────────────
- * MEASURED, on the founder's own property: marking a room "just mine" created
- * the room with scope PRIVATE and nothing else. `isYours` in `getInspectionView`
- * resolves from a `room_occupancy_assignments` row overlapping the inspection
- * window, and there was none — so the founder's own bathroom and bedroom
- * rendered as "Housemate's room" and they could not work in either.
- *
- * Doing it in two client-driven calls is what produced that state: rooms
- * created, assignments not, with no way for the UI to know. One server call
- * either does both or reports which rooms it could not claim.
- *
- * `assignPrivateToSelf` is EXPLICIT rather than implied by scope. Adding a
- * housemate's bedroom is the same insert with a different owner, and a default
- * that silently claimed every private room for whoever typed it is exactly the
- * kind of privacy guess this codebase refuses everywhere else.
+ * The rules, including why the assignment must happen in the same call, live
+ * with the implementation in `addPropertyRoomsForUser`. This action supplies
+ * the cookie user and reports the COUNT of what was created, which is the shape
+ * the setup flow has always read.
  */
 export async function addPropertyRooms(
   propertyId: string,
@@ -382,78 +119,13 @@ export async function addPropertyRooms(
 ): Promise<ActionResult<{ created: number; assigned: number }>> {
   const userId = await currentUserId();
   if (!userId) return fail("Please sign in first.");
-  if (!(await betaCohortAllows(userId))) return fail(NOT_IN_BETA, "NOT_IN_BETA");
-  if (!(await canManagePropertyAs(propertyId, userId))) {
-    return fail("You don't have permission to configure this property.");
-  }
-  if (!Array.isArray(drafts) || drafts.length === 0) {
-    return fail("Add at least one room.");
-  }
-  if (drafts.length > 60) return fail("That's more rooms than we can add at once.");
 
-  const rows: PropertyRoomInsert[] = [];
-  for (const draft of drafts) {
-    const validated = validateRoomDraft(draft);
-    // No default scope anywhere: an unclassified room is a refusal, not a guess.
-    if (!validated.ok) return fail(validated.reason);
-    rows.push({
-      property_id: propertyId,
-      room_type: validated.room.roomType,
-      display_name: validated.room.displayName,
-      scope: validated.room.scope,
-      sequence: validated.room.sequence,
-    });
-  }
-
-  const db = supabaseAdmin();
-  const { data, error } = await db
-    .from("property_rooms").insert(rows).select("id, scope");
-  if (error) {
-    console.error("[property] room insert failed:", error.message);
-    return fail("We couldn't add those rooms. Please try again.");
-  }
-
-  const created = data ?? [];
-  let assigned = 0;
-
-  if (options?.assignPrivateToSelf) {
-    // The caller's own ACTIVE occupancy — resolved server-side from the
-    // session, never accepted as a parameter. A browser that could name the
-    // occupancy could assign somebody else's bedroom to itself.
-    const { data: occupancy } = await db
-      .from("property_occupancies")
-      .select("id, starts_on")
-      .eq("property_id", propertyId)
-      .eq("user_id", userId)
-      .eq("status", "ACTIVE")
-      .order("starts_on", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (occupancy) {
-      const privateRooms = created.filter((r) => r.scope === "PRIVATE");
-      if (privateRooms.length > 0) {
-        const { data: links, error: assignError } = await db
-          .from("room_occupancy_assignments")
-          .insert(privateRooms.map((r) => ({
-            property_id: propertyId,
-            room_id: r.id,
-            property_occupancy_id: occupancy.id,
-            starts_on: occupancy.starts_on,
-          })))
-          .select("id");
-        if (assignError) {
-          // Non-fatal: the rooms exist and the record is usable. Reporting a
-          // total failure here would strand rooms that were created fine — but
-          // `assigned` tells the caller the truth rather than implying success.
-          console.error("[property] private room assignment failed:", assignError.message);
-        }
-        assigned = links?.length ?? 0;
-      }
-    }
-  }
-
-  return { ok: true, data: { created: created.length, assigned } };
+  const outcome = await addPropertyRoomsForUser(userId, propertyId, drafts, options);
+  if (!outcome.ok) return fail(outcome.message, outcome.code);
+  return {
+    ok: true,
+    data: { created: outcome.data.rooms.length, assigned: outcome.data.assigned },
+  };
 }
 
 /**
@@ -471,7 +143,7 @@ export async function assignPrivateRoom(
 ): Promise<ActionResult<{ assignmentId: string }>> {
   const userId = await currentUserId();
   if (!userId) return fail("Please sign in first.");
-  if (!(await betaCohortAllows(userId))) return fail(NOT_IN_BETA, "NOT_IN_BETA");
+  if (!(await betaCohortAllows(userId))) return fail(NOT_IN_BETA_MESSAGE, "NOT_IN_BETA");
   if (!(await canManagePropertyAs(propertyId, userId))) {
     return fail("You don't have permission to configure this property.");
   }

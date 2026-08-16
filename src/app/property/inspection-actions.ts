@@ -19,19 +19,24 @@
 import { supabaseServer } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/audit";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { isBetaCohortMember } from "@/lib/property/beta-cohort";
 import type { Database } from "@/lib/supabase/types";
 import {
   acceptsRoomWork,
   canTransition,
   claimExpiryFrom,
-  defaultInspectionWindow,
   evaluateClaim,
   timestampsForTransition,
-  validateInspectionWindow,
   type InspectionRoomStatus,
   type InspectionStatus,
 } from "@/lib/property/inspection";
+// `CreateInspectionData` is IMPORTED as a type and not re-exported from here.
+// Every export of a "use server" file becomes a callable action reference, so a
+// re-exported type compiles to a runtime identifier that does not exist — a 500
+// on any page importing it. Consumers take it from the service module directly.
+import {
+  createInspectionForUser,
+  type CreateInspectionData,
+} from "@/lib/property/inspection-service";
 import {
   canManageInspection,
   canParticipateInInspection,
@@ -192,11 +197,6 @@ async function loadRoomAssignments(
 
 // ── Creation ───────────────────────────────────────────────────────────────
 
-export interface CreateInspectionData {
-  inspectionId: string;
-  roomCount: number;
-}
-
 /**
  * Create the property's Move-In inspection.
  *
@@ -205,95 +205,27 @@ export interface CreateInspectionData {
  * snapshot — is server-determined. There is deliberately no way for a caller to
  * choose a window, a type outside MOVE_IN, or another person's occupancy.
  *
- * Atomic: the three inserts happen inside one RPC, because a half-created
- * inspection would trip the one-live-per-property index and block every retry.
+ * ── WHY THE BODY LIVES IN lib/property/inspection-service.ts ───────────────
+ * The native /v1 API needs exactly these rules and must NOT resolve its caller
+ * from a cookie. Everything except that first line is therefore identity-source
+ * agnostic and lives in the service module; this function is now the cookie
+ * half and nothing else. One implementation, two callers — so a future change
+ * to the cohort gate, the jurisdiction check or the empty-inspection
+ * precondition cannot land on the web and miss the phone.
+ *
+ * The result shape, its messages and its codes are unchanged: the outcome
+ * carries the code this action has always published, including for the
+ * refusals that deliberately publish none.
  */
 export async function createPropertyInspection(
   propertyId: string,
 ): Promise<ActionResult<CreateInspectionData>> {
   const userId = await currentUserId();
   if (!userId) return fail("Please sign in first.");
-  // Founder beta. Starting a Move-In is the act that opens the capture surface,
-  // and capture is a GLOBAL flag with no cohort of its own — so this is where
-  // "controlled beta" has to be enforced. Same message as an ordinary
-  // permission failure: a prober learns they cannot, not that a beta exists.
-  if (!(await isBetaCohortMember(userId))) {
-    return fail("Accqui Move-In isn't available on your account yet.", "NOT_IN_BETA");
-  }
 
-  const authority = await getPropertyAuthority(String(propertyId ?? ""), userId);
-  if (!authority.occupancy || !authority.canManage) {
-    return fail("You don't have permission to start a move-in here.");
-  }
-
-  const db = supabaseAdmin();
-  const { data: property } = await db
-    .from("properties")
-    .select("id, status, jurisdiction")
-    .eq("id", propertyId)
-    .maybeSingle();
-  if (!property) return fail("We couldn't find that property.");
-
-  // Lifecycle, not authorization: an ARCHIVED property keeps its history
-  // readable but takes no new work.
-  if (property.status !== "ACTIVE") {
-    return fail("That property is archived.", "PROPERTY_ARCHIVED");
-  }
-  // Jurisdiction is READ from the property, never re-inferred from the address.
-  if (property.jurisdiction !== "ENGLAND") {
-    return fail(
-      "Accqui Move-In is currently available for properties in England.",
-      "UNSUPPORTED_JURISDICTION",
-    );
-  }
-
-  const { count: roomCount } = await db
-    .from("property_rooms")
-    .select("id", { count: "exact", head: true })
-    .eq("property_id", propertyId)
-    .eq("status", "ACTIVE");
-  if ((roomCount ?? 0) === 0) {
-    return fail("Add some rooms before starting the move-in.", "NO_ROOMS");
-  }
-
-  // Window is computed server-side and re-validated against the same bounds the
-  // database enforces.
-  const now = new Date();
-  const win = defaultInspectionWindow(now);
-  const check = validateInspectionWindow(win.startsAt, win.endsAt);
-  if (!check.ok) return fail(check.reason, check.code);
-
-  const { data: inspectionId, error } = await db.rpc(
-    "create_property_inspection",
-    {
-      p_property_id: propertyId,
-      p_occupancy_id: authority.occupancy.id,
-      p_window_starts_at: win.startsAt.toISOString(),
-      p_window_ends_at: win.endsAt.toISOString(),
-    },
-  );
-
-  if (error || !inspectionId) {
-    // 23505 here means a live move-in already exists for this property.
-    console.error("[inspection] create failed:", error?.message);
-    if (error?.code === "23505") {
-      return fail("This property already has a move-in under way.", "ALREADY_LIVE");
-    }
-    return fail("We couldn't start that move-in. Please try again.");
-  }
-
-  await logAudit({
-    action: "property_inspection.created",
-    actorId: userId,
-    entityType: "property_inspection",
-    entityId: String(inspectionId),
-    metadata: { property_id: propertyId, room_count: roomCount ?? 0 },
-  });
-
-  return {
-    ok: true,
-    data: { inspectionId: String(inspectionId), roomCount: roomCount ?? 0 },
-  };
+  const outcome = await createInspectionForUser(propertyId, userId);
+  if (!outcome.ok) return fail(outcome.message, outcome.code);
+  return { ok: true, data: outcome.data };
 }
 
 // ── Participants ───────────────────────────────────────────────────────────
