@@ -26,11 +26,23 @@ import {
   type ConsentDecision,
   type ConsentSource,
   type ConsentType,
-  consentsToRecord,
+  currentVersionFor,
 } from "@/lib/account/consent";
+
+/** The account-domain operation the consent idempotency key is scoped to. */
+export const CONSENT_OPERATION = "record_consents";
 
 /** One decision the caller is asking to record. The version is server-owned. */
 export type ConsentDecisionRequest = ConsentChoice;
+
+/** Why an atomic consent write did not return a fresh/replayed result. */
+export type ConsentWriteFailure =
+  /** The idempotency key was already used for a DIFFERENT request (a client bug). */
+  | "KEY_REUSED"
+  /** The key was claimed but never completed — safe to retry with the SAME key. */
+  | "RETRYABLE"
+  /** The query itself broke — ours, not the caller's. */
+  | "QUERY_FAILED";
 
 /** The current state of one consent, as reported to a client. */
 export interface ConsentStatusEntry {
@@ -48,7 +60,7 @@ export type ConsentStatusResult =
 
 export type ConsentRecordResult =
   | { ok: true; status: ConsentStatusEntry[] }
-  | { ok: false; reason: ConsentFailure };
+  | { ok: false; reason: ConsentWriteFailure };
 
 /**
  * The caller's latest decision per consent type. `user_consents` is append-only,
@@ -84,38 +96,91 @@ export async function getConsentStatusFor(userId: string): Promise<ConsentStatus
 }
 
 /**
- * Record consent decisions idempotently and return the resulting state.
+ * Record consent decisions ATOMICALLY and idempotently, returning the resulting
+ * state.
  *
- * For each decision, the server assigns the current document version and inserts
- * a row ONLY if that (decision, version) is not already the latest for the type
- * — so a retried batch is a no-op and a real change is recorded. All new rows go
- * in ONE insert so a partial batch cannot land.
+ * ── ONE DATABASE OPERATION, NOT SELECT-THEN-INSERT ─────────────────────────
+ * The whole write — claim the idempotency key, insert the consent rows, store
+ * the result — happens inside `record_consents_idempotent` (migration 0040,
+ * PENDING) under an advisory lock, so two concurrent identical requests produce
+ * exactly ONE consent batch. The server owns the document version
+ * (`currentVersionFor`) and the provenance (`source`); the caller supplies
+ * neither the version nor a way to duplicate.
+ *
+ * `requestHash` is the canonical fingerprint: same key + same hash replays the
+ * original result; same key + different hash is `KEY_REUSED` (the route maps it
+ * to 409).
  */
 export async function recordConsents(
   userId: string,
   decisions: readonly ConsentDecisionRequest[],
   source: ConsentSource,
+  idempotencyKey: string,
+  requestHash: string,
 ): Promise<ConsentRecordResult> {
-  const currentResult = await getConsentStatusFor(userId);
-  if (!currentResult.ok) return currentResult;
-
-  // The idempotency rule is pure and unit-tested (`consentsToRecord`); here it
-  // only decides which DB rows to write.
-  const rows = consentsToRecord(currentResult.status, decisions).map((entry) => ({
-    user_id: userId,
-    consent_type: entry.type,
-    decision: entry.decision,
-    document_version: entry.documentVersion,
-    source,
+  // The client never chooses the version — it is resolved to the CURRENT one
+  // here, at the boundary, and handed to the atomic function verbatim.
+  const consents = decisions.map((choice) => ({
+    type: choice.type,
+    decision: choice.decision,
+    documentVersion: currentVersionFor(choice.type),
   }));
 
-  if (rows.length > 0) {
-    const { error } = await supabaseAdmin().from("user_consents").insert(rows);
-    if (error) {
-      console.error("[account] record consents error:", error.message);
-      return { ok: false, reason: "QUERY_FAILED" };
-    }
+  const { data, error } = await supabaseAdmin().rpc("record_consents_idempotent", {
+    p_user_id: userId,
+    p_operation: CONSENT_OPERATION,
+    p_idempotency_key: idempotencyKey,
+    p_request_hash: requestHash,
+    p_consents: consents,
+    p_source: source,
+  });
+  if (error) {
+    console.error("[account] record consents error:", error.message);
+    return { ok: false, reason: "QUERY_FAILED" };
   }
 
-  return getConsentStatusFor(userId);
+  const result = data as unknown as {
+    outcome: "CREATED" | "REPLAYED" | "KEY_CONFLICT" | "RETRY";
+    data?: { consents: Array<ConsentRpcRow> };
+  };
+  switch (result.outcome) {
+    case "CREATED":
+    case "REPLAYED":
+      return { ok: true, status: mapStatus(result.data?.consents ?? []) };
+    case "KEY_CONFLICT":
+      return { ok: false, reason: "KEY_REUSED" };
+    case "RETRY":
+      return { ok: false, reason: "RETRYABLE" };
+    default:
+      return { ok: false, reason: "QUERY_FAILED" };
+  }
+}
+
+interface ConsentRpcRow {
+  type: string;
+  decision: string;
+  documentVersion: string | null;
+  decidedAt: string;
+}
+
+/** Map the atomic function's status rows to the wire shape. */
+function mapStatus(rows: Array<ConsentRpcRow>): ConsentStatusEntry[] {
+  return rows.flatMap((row) => {
+    // type/decision came from an enum column, so this is total in practice;
+    // filtered defensively rather than force-cast.
+    if (!isConsentType(row.type) || !isConsentDecision(row.decision)) return [];
+    return [{
+      type: row.type,
+      decision: row.decision,
+      documentVersion: row.documentVersion,
+      decidedAt: row.decidedAt,
+    }];
+  });
+}
+
+function isConsentType(value: string): value is ConsentType {
+  return value === "TERMS_OF_USE" || value === "PRIVACY_NOTICE" || value === "PRODUCT_UPDATES";
+}
+function isConsentDecision(value: string): value is ConsentDecision {
+  return value === "GRANTED" || value === "WITHDRAWN";
 }

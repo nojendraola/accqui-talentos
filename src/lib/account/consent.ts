@@ -111,48 +111,74 @@ export function accountCreationConsents(
   return [...required, marketing];
 }
 
+/** The minimum display-name length, mirrored from the profile rule of record. */
+export const PROFILE_NAME_MIN_FOR_SETUP = 2;
+
+/**
+ * The server-computed account-readiness state — the AUTHORITY for whether
+ * onboarding is complete, replacing the `createdAt === lastSignInAt` heuristic.
+ *
+ * `setupReady` is the whole answer the shell gates on: a renter who has not
+ * granted the CURRENT Terms and Privacy Notice (or has no usable name) is not
+ * ready, no matter how long ago their identity was created — so closing,
+ * reinstalling or signing in again returns them to setup, not Home.
+ */
+export interface AccountSetupState {
+  readonly profileNameRequired: boolean;
+  readonly consentRequired: boolean;
+  readonly setupReady: boolean;
+}
+
+/**
+ * Compute readiness from the two facts that decide it. Pure, so the rule is one
+ * place and is unit-tested without a database. Consent is "current" only when
+ * BOTH required documents are GRANTED at the version currently in force — a
+ * superseded grant is not current consent.
+ */
+export function computeSetupState(
+  fullName: string | null,
+  consents: readonly ConsentState[],
+): AccountSetupState {
+  const profileNameRequired = (fullName ?? "").trim().length < PROFILE_NAME_MIN_FOR_SETUP;
+  const byType = new Map(consents.map((c) => [c.type, c]));
+  const consentRequired = REQUIRED_CONSENTS.some((type) => {
+    const c = byType.get(type);
+    return !(c && c.decision === "GRANTED" && c.documentVersion === currentVersionFor(type));
+  });
+  return {
+    profileNameRequired,
+    consentRequired,
+    setupReady: !profileNameRequired && !consentRequired,
+  };
+}
+
+/**
+ * A canonical, order-independent fingerprint of a consent request. The atomic
+ * idempotency ledger stores this so "same key + same body = replay" and "same
+ * key + different body = 409" are decided by a value, not by re-reading rows.
+ * Decisions are sorted by type so `[terms, privacy]` and `[privacy, terms]`
+ * hash identically — the SET of decisions is the request, not their order.
+ */
+export function canonicalConsentRequest(
+  choices: readonly ConsentChoice[],
+): string {
+  const sorted = [...choices]
+    .map((c) => `${c.type}:${c.decision}`)
+    .sort();
+  return sorted.join("|");
+}
+
 /** A decision a caller asks to record; the version is server-owned, not sent. */
 export interface ConsentChoice {
   readonly type: ConsentType;
   readonly decision: ConsentDecision;
 }
 
-/** A recorded consent, reduced to the fields idempotency compares. */
+/** A recorded consent, reduced to the fields readiness compares. */
 export interface ConsentState {
   readonly type: ConsentType;
   readonly decision: ConsentDecision;
   readonly documentVersion: string | null;
-}
-
-/**
- * Which decisions actually need a new row, given the caller's current state.
- *
- * ── STATE-BASED IDEMPOTENCY, AS A PURE FUNCTION ────────────────────────────
- * A decision whose `(decision, current document version)` already matches the
- * latest state for its type is skipped. That is what makes a lost-response retry
- * of the same batch create NO duplicate consent events — the thing the
- * `Idempotency-Key` promises, achieved without a key column (0038 has none, and
- * adding one is a migration). The version is server-owned (`currentVersionFor`),
- * so a re-consent to a NEW document version IS a new row, not a skipped one.
- * Kept pure so this exact rule is unit-tested without a database.
- */
-export function consentsToRecord(
-  current: readonly ConsentState[],
-  decisions: readonly ConsentChoice[],
-): ConsentState[] {
-  const latest = new Map(current.map((entry) => [entry.type, entry]));
-  return decisions.flatMap((choice) => {
-    const documentVersion = currentVersionFor(choice.type);
-    const existing = latest.get(choice.type);
-    if (
-      existing &&
-      existing.decision === choice.decision &&
-      existing.documentVersion === documentVersion
-    ) {
-      return [];
-    }
-    return [{ type: choice.type, decision: choice.decision, documentVersion }];
-  });
 }
 
 /**

@@ -814,8 +814,22 @@ paths:
         "400":
           description: |
             `BAD_REQUEST`: a malformed body, a withdrawn required consent, a
-            duplicate consent type, or an absent/malformed `Idempotency-Key` (the
-            last carries `error.details.reason: INVALID_IDEMPOTENCY_KEY`).
+            duplicate consent type, a missing presented version, or an
+            absent/malformed `Idempotency-Key` (the last carries
+            `error.details.reason: INVALID_IDEMPOTENCY_KEY`).
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+            Vary: { $ref: "#/components/headers/VaryAuthorization" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiFailure" }
+        "409":
+          description: |
+            `CONFLICT`. Either the same `Idempotency-Key` was reused with a
+            DIFFERENT body (`error.details.reason: IDEMPOTENCY_KEY_REUSED`), or a
+            presented document version is no longer current
+            (`error.details.reason: CONSENT_VERSION_SUPERSEDED` — review and
+            re-accept the current documents).
           headers:
             Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
             Vary: { $ref: "#/components/headers/VaryAuthorization" }
@@ -985,12 +999,15 @@ components:
     ConsentWriteRequest:
       type: object
       description: |
-        Mirrors the body of `POST /v1/consents`. `documentVersion` is NOT a field:
-        it is server-owned. `Idempotency-Key` is the required header, not a field.
-      required: [source, consents]
+        Mirrors the body of `POST /v1/consents`. `source` is NOT a field — it is
+        derived server-side (account-creation vs settings). `documentVersion` is
+        the version the client PRESENTED for a versioned consent; the server
+        accepts it only when it equals the current version (else
+        `CONSENT_VERSION_SUPERSEDED`) and stores its own current version.
+        `Idempotency-Key` is the required header, not a field.
+      required: [consents]
       additionalProperties: false
       properties:
-        source: { $ref: "#/components/schemas/ConsentSource" }
         consents:
           type: array
           minItems: 1
@@ -1003,6 +1020,12 @@ components:
             properties:
               type: { $ref: "#/components/schemas/ConsentType" }
               decision: { $ref: "#/components/schemas/ConsentDecision" }
+              documentVersion:
+                type: string
+                description: |
+                  The version of the document the client presented (required for a
+                  GRANTED versioned consent; absent for PRODUCT_UPDATES). Validated
+                  == current server-side.
 
     ConsentsResult:
       type: object
@@ -1024,7 +1047,7 @@ components:
     MeResult:
       type: object
       description: The caller's own account, as `/v1/me` projects it.
-      required: [fullName, email, consents]
+      required: [fullName, email, consents, setup]
       properties:
         fullName:
           type: string
@@ -1035,6 +1058,22 @@ components:
           type: array
           description: Current consent state (latest decision per type).
           items: { $ref: "#/components/schemas/Consent" }
+        setup: { $ref: "#/components/schemas/AccountSetupState" }
+
+    AccountSetupState:
+      type: object
+      description: |
+        Server-computed account readiness — the AUTHORITY the iOS shell gates Home
+        on, replacing any createdAt==lastSignInAt heuristic.
+      required: [profileNameRequired, consentRequired, setupReady]
+      properties:
+        profileNameRequired: { type: boolean }
+        consentRequired:
+          type: boolean
+          description: True when a required consent is missing OR only granted at a superseded version.
+        setupReady:
+          type: boolean
+          description: True only when neither a name nor current consent is missing.
 
     MeResponse:
       type: object

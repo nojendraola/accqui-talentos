@@ -10,7 +10,8 @@ import { describe, expect, it } from "vitest";
 import {
   CONSENT_DOCUMENT_VERSIONS,
   accountCreationConsents,
-  consentsToRecord,
+  canonicalConsentRequest,
+  computeSetupState,
   currentVersionFor,
   isPermittedSettingsChange,
   isVersionedConsent,
@@ -58,39 +59,48 @@ describe("account creation records both required consents plus a marketing answe
   });
 });
 
-describe("state-based idempotency (a retry creates no duplicate events)", () => {
-  const creation = [
-    { type: "TERMS_OF_USE" as const, decision: "GRANTED" as const },
-    { type: "PRIVACY_NOTICE" as const, decision: "GRANTED" as const },
-    { type: "PRODUCT_UPDATES" as const, decision: "WITHDRAWN" as const },
-  ];
+describe("account readiness is server-computed, not a createdAt heuristic", () => {
+  const currentTerms = { type: "TERMS_OF_USE" as const, decision: "GRANTED" as const, documentVersion: currentVersionFor("TERMS_OF_USE") };
+  const currentPrivacy = { type: "PRIVACY_NOTICE" as const, decision: "GRANTED" as const, documentVersion: currentVersionFor("PRIVACY_NOTICE") };
 
-  it("the first submission records every decision", () => {
-    expect(consentsToRecord([], creation)).toHaveLength(3);
+  it("a name and both current consents means setupReady", () => {
+    const s = computeSetupState("Ada Lovelace", [currentTerms, currentPrivacy]);
+    expect(s).toEqual({ profileNameRequired: false, consentRequired: false, setupReady: true });
   });
 
-  it("re-POSTing the identical batch records NOTHING", () => {
-    const current = consentsToRecord([], creation); // now the latest state
-    expect(consentsToRecord(current, creation)).toHaveLength(0);
+  it("a missing name blocks readiness even with full consent", () => {
+    expect(computeSetupState("", [currentTerms, currentPrivacy]).profileNameRequired).toBe(true);
+    expect(computeSetupState("A", [currentTerms, currentPrivacy]).setupReady).toBe(false);
   });
 
-  it("a genuine change (product updates granted) is a new event", () => {
-    const current = consentsToRecord([], creation);
-    const change = [{ type: "PRODUCT_UPDATES" as const, decision: "GRANTED" as const }];
-    const rows = consentsToRecord(current, change);
-    expect(rows).toEqual([
-      { type: "PRODUCT_UPDATES", decision: "GRANTED", documentVersion: null },
+  it("a SUPERSEDED consent version is not current consent", () => {
+    const stale = { ...currentTerms, documentVersion: "2000-01-01" };
+    const s = computeSetupState("Ada Lovelace", [stale, currentPrivacy]);
+    expect(s.consentRequired).toBe(true);
+    expect(s.setupReady).toBe(false);
+  });
+
+  it("no consent at all requires consent", () => {
+    expect(computeSetupState("Ada Lovelace", []).consentRequired).toBe(true);
+  });
+});
+
+describe("the canonical request fingerprint is order-independent", () => {
+  it("the same SET of decisions hashes identically regardless of order", () => {
+    const a = canonicalConsentRequest([
+      { type: "TERMS_OF_USE", decision: "GRANTED" },
+      { type: "PRIVACY_NOTICE", decision: "GRANTED" },
     ]);
+    const b = canonicalConsentRequest([
+      { type: "PRIVACY_NOTICE", decision: "GRANTED" },
+      { type: "TERMS_OF_USE", decision: "GRANTED" },
+    ]);
+    expect(a).toBe(b);
   });
 
-  it("re-consent to a NEW document version IS recorded, not skipped", () => {
-    // Same GRANTED decision, but the recorded version is superseded.
-    const stale = [
-      { type: "TERMS_OF_USE" as const, decision: "GRANTED" as const, documentVersion: "2000-01-01" },
-    ];
-    const rows = consentsToRecord(stale, [{ type: "TERMS_OF_USE", decision: "GRANTED" }]);
-    expect(rows).toEqual([
-      { type: "TERMS_OF_USE", decision: "GRANTED", documentVersion: currentVersionFor("TERMS_OF_USE") },
-    ]);
+  it("a different decision changes the fingerprint (so same key + different body is a conflict)", () => {
+    const granted = canonicalConsentRequest([{ type: "PRODUCT_UPDATES", decision: "GRANTED" }]);
+    const withdrawn = canonicalConsentRequest([{ type: "PRODUCT_UPDATES", decision: "WITHDRAWN" }]);
+    expect(granted).not.toBe(withdrawn);
   });
 });

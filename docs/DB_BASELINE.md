@@ -846,3 +846,19 @@ consent status on `GET /v1/me` — is now UNBLOCKED (types exist) but not yet bu
 situation remains a separate, undecided product question, and the consent document TEXT (the actual
 Terms/Privacy copy behind version `2026-08-16`) does not exist yet — the version string points at
 nothing until it is written.
+
+### 0039 & 0040 — idempotency, **PENDING (written, NOT applied)**
+
+- **0038** (`user_consents`) is **APPLIED and verified live** (see above).
+- **0039** (`0039_property_rooms_idempotency.sql`) — property-scoped idempotency
+  ledger + `add_property_rooms_idempotent`. **PENDING.** The rooms write path
+  calls that RPC via a hand-written type shim; it does not run until 0039 lands.
+- **0040** (`0040_consent_idempotency_ledger.sql`) — account-scoped idempotency
+  ledger (`account_idempotency_records`) + the atomic `record_consents_idempotent`
+  SECURITY DEFINER function (server-role only; execute revoked from
+  public/anon/authenticated). **PENDING.** `POST /v1/consents` calls that RPC via
+  a type shim in `src/lib/supabase/types.ts`; it does not run until 0040 lands.
+
+Apply order when ready: 0039, then 0040. After each, verify column counts and
+regenerate `types.ts` (the shims become zero-diffs). Do not apply as a side
+effect of any feature work.

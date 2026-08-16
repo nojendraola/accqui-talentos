@@ -3722,6 +3722,25 @@ export type Database = {
         }
         Returns: Json
       }
+      // ── PENDING migration 0040 — HAND-WRITTEN SHIM, REPLACE ON REGEN ──────────
+      // 0040 (supabase/migrations/0040_consent_idempotency_ledger.sql) is NOT yet
+      // applied. This entry exists ONLY so `db.rpc("record_consents_idempotent")`
+      // typechecks before the DB lands. After applying 0040, REGENERATE this file
+      // (Supabase MCP generate_typescript_types) — that emits this exact signature
+      // (Args alphabetical, Returns: Json) so this block becomes a zero-diff, and
+      // ADDS `Tables.account_idempotency_records`, deliberately NOT shimmed here
+      // because no TypeScript reads that table.
+      record_consents_idempotent: {
+        Args: {
+          p_consents: Json
+          p_idempotency_key: string
+          p_operation: string
+          p_request_hash: string
+          p_source: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       can_manage_property: { Args: { p_property_id: string }; Returns: boolean }
       can_view_property_inspection: {
         Args: { p_inspection_id: string }

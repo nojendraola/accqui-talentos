@@ -1,20 +1,20 @@
 // POST /api/v1/consents — record the caller's consent decisions.
 //
 // ── WHAT THIS ROUTE PROMISES ───────────────────────────────────────────────
-// Bearer-authenticated (`withActor`), owner-scoped (the write path keys every
-// query on the verified `userId`, never a body field). Strictly validated: the
-// body names only the closed set of consent types and decisions, an unknown key
-// is a 400, and the client NEVER supplies a document version — the server pins
-// it (`currentVersionFor`) so nobody records assent to a version they were not
-// shown. A required consent (Terms, Privacy Notice) can only be GRANTED here;
-// withdrawing it is leaving the service (account deletion), not a consent write.
+// Bearer-authenticated (`withActor`), owner-scoped (the write keys every query
+// on the verified `userId`). Strictly validated. The PROVENANCE (`source`) is
+// NOT accepted from the client — it is derived server-side. The document VERSION
+// is server-authoritative: the client sends the version it PRESENTED, the server
+// accepts it only when it exactly equals the current version (else
+// `CONSENT_VERSION_SUPERSEDED`), and stores its own current version regardless.
+// A required consent (Terms, Privacy Notice) may only be GRANTED here.
 //
-// ── IDEMPOTENCY ────────────────────────────────────────────────────────────
-// A required `Idempotency-Key` header (the /v1 write contract). The dedup that
-// actually protects the data is state-based in `recordConsents`: re-POSTing the
-// same batch inserts nothing new, so a lost-response retry cannot create
-// duplicate consent events. See `consent-store.ts` for why it is content-based
-// rather than key-based (0038 has no key column; adding one is a migration).
+// ── IDEMPOTENCY IS ATOMIC ──────────────────────────────────────────────────
+// A required `Idempotency-Key` header. The dedup boundary is the atomic
+// `record_consents_idempotent` function (migration 0040), NOT a select-then-
+// insert: same key + same body replays the original result; same key + a
+// DIFFERENT body is `409 IDEMPOTENCY_KEY_REUSED`; two concurrent identical
+// requests produce ONE consent batch.
 import "server-only";
 
 import { z } from "zod";
@@ -24,27 +24,32 @@ import { ok } from "@/lib/api/v1/response";
 import {
   CONSENT_TYPES,
   REQUIRED_CONSENTS,
+  type ConsentSource,
+  canonicalConsentRequest,
+  currentVersionFor,
   isPermittedSettingsChange,
+  isVersionedConsent,
 } from "@/lib/account/consent";
-import { recordConsents } from "@/lib/account/consent-store";
+import { getConsentStatusFor, recordConsents } from "@/lib/account/consent-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * The body's shape is the promise. `document_version` is deliberately ABSENT —
- * it is server-owned. `.strict()` refuses any unknown key (including a smuggled
- * `document_version` or `user_id`) with a 400 rather than silently ignoring it.
+ * `source` is ABSENT — it is server-derived, never client-chosen (a client that
+ * claimed `ACCOUNT_CREATION` on a settings change would forge provenance).
+ * `documentVersion` is the version the client PRESENTED; the server validates it
+ * against the current one. `.strict()` refuses any unknown key.
  */
 const ConsentBody = z
   .object({
-    source: z.enum(["ACCOUNT_CREATION", "ACCOUNT_SETTINGS"]),
     consents: z
       .array(
         z
           .object({
             type: z.enum(CONSENT_TYPES),
             decision: z.enum(["GRANTED", "WITHDRAWN"]),
+            documentVersion: z.string().optional(),
           })
           .strict(),
       )
@@ -54,21 +59,16 @@ const ConsentBody = z
   .strict();
 
 export const POST = withActor(async (userId, request) => {
-  // Transport-level dedup metadata, validated before the body is even parsed.
-  requireIdempotencyKey(request.headers.get("Idempotency-Key"));
+  const idempotencyKey = requireIdempotencyKey(request.headers.get("Idempotency-Key"));
 
   const parsed = ConsentBody.safeParse(await readJson(request));
   if (!parsed.success) {
-    // The zod issue list names our field paths and echoes the input; neither
-    // belongs on the wire.
     throw ApiError.badRequest(
-      "Send { source, consents:[{type, decision}] } with valid types and decisions.",
+      "Send { consents:[{type, decision, documentVersion?}] } with valid types and decisions.",
     );
   }
-  const { source, consents } = parsed.data;
+  const { consents } = parsed.data;
 
-  // One decision per type — a body granting AND withdrawing the same consent is
-  // incoherent, and recording both would make "current" order-dependent.
   const seen = new Set<string>();
   for (const consent of consents) {
     if (seen.has(consent.type)) {
@@ -76,16 +76,45 @@ export const POST = withActor(async (userId, request) => {
     }
     seen.add(consent.type);
 
-    // A required consent can never be withdrawn through this surface.
     if (!isPermittedSettingsChange(consent.type, consent.decision)) {
-      throw ApiError.badRequest(
-        "The Terms of Use and Privacy Notice cannot be withdrawn here.",
-      );
+      throw ApiError.badRequest("The Terms of Use and Privacy Notice cannot be withdrawn here.");
+    }
+
+    // ── VERSION LOCK ──────────────────────────────────────────────────────
+    if (isVersionedConsent(consent.type)) {
+      if (consent.decision === "GRANTED") {
+        if (consent.documentVersion === undefined) {
+          throw ApiError.badRequest("Send the version of the document you accepted.");
+        }
+        if (consent.documentVersion !== currentVersionFor(consent.type)) {
+          // The renter accepted words that are no longer current — refuse and
+          // send them back to re-read. This is the reachable superseded path.
+          throw new ApiError(
+            "CONFLICT",
+            409,
+            "The documents were updated. Please review and accept the current versions.",
+            { reason: "CONSENT_VERSION_SUPERSEDED" },
+          );
+        }
+      }
+    } else if (consent.documentVersion !== undefined) {
+      throw ApiError.badRequest("Product updates carries no document version.");
     }
   }
 
-  // Account creation must actually grant the required consents — recording a
-  // "creation" that granted neither would leave an account with no basis to exist.
+  // ── SERVER-DERIVED PROVENANCE ───────────────────────────────────────────
+  // First time the required consents are granted = account creation; a later
+  // change once they exist = a settings change. Derived, never trusted from the
+  // client. (A read for provenance only — the dedup boundary is the atomic RPC.)
+  const existing = await getConsentStatusFor(userId);
+  if (!existing.ok) {
+    throw new ApiError("INTERNAL", 500, "We couldn't record your choices. Try again.");
+  }
+  const alreadyOnboarded = REQUIRED_CONSENTS.some((type) =>
+    existing.status.some((s) => s.type === type && s.decision === "GRANTED"),
+  );
+  const source: ConsentSource = alreadyOnboarded ? "ACCOUNT_SETTINGS" : "ACCOUNT_CREATION";
+
   if (source === "ACCOUNT_CREATION") {
     const granted = new Set(
       consents.filter((c) => c.decision === "GRANTED").map((c) => c.type),
@@ -97,14 +126,29 @@ export const POST = withActor(async (userId, request) => {
     }
   }
 
-  const result = await recordConsents(userId, consents, source);
+  const choices = consents.map((c) => ({ type: c.type, decision: c.decision }));
+  const result = await recordConsents(
+    userId,
+    choices,
+    source,
+    idempotencyKey,
+    canonicalConsentRequest(choices),
+  );
   if (!result.ok) {
-    // The query fault, not its message: the driver's string names tables.
-    throw new ApiError("INTERNAL", 500, "We couldn't record your choices. Try again.");
+    switch (result.reason) {
+      case "KEY_REUSED":
+        throw new ApiError(
+          "CONFLICT",
+          409,
+          "That request was already made with different choices. Start again.",
+          { reason: "IDEMPOTENCY_KEY_REUSED" },
+        );
+      case "RETRYABLE":
+        throw new ApiError("UNAVAILABLE", 503, "We couldn't record your choices just then. Try again.");
+      default:
+        throw new ApiError("INTERNAL", 500, "We couldn't record your choices. Try again.");
+    }
   }
 
-  // 201: this records new consent events (or, on an idempotent retry, confirms
-  // the state without creating any). The current state is returned so the client
-  // renders what is actually recorded, not what it hoped it sent.
   return ok({ consents: result.status }, 201);
 });

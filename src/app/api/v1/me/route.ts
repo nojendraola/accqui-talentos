@@ -38,6 +38,7 @@ import {
   type ConsentStatusEntry,
   getConsentStatusFor,
 } from "@/lib/account/consent-store";
+import { type AccountSetupState, computeSetupState } from "@/lib/account/consent";
 
 // The service-role client and the Supabase SDK need the Node runtime.
 export const runtime = "nodejs";
@@ -65,6 +66,13 @@ type MePayload = {
    * reads only `{fullName, email}` is unaffected.
    */
   consents: ConsentStatusEntry[];
+  /**
+   * Server-computed account readiness — the AUTHORITY the iOS shell gates Home
+   * on. Replaces the `createdAt === lastSignInAt` heuristic: a renter missing a
+   * name or current consent is `setupReady: false` and belongs in setup, however
+   * old their identity is.
+   */
+  setup: AccountSetupState;
 };
 
 export const GET = withActor(async (userId) => {
@@ -80,7 +88,11 @@ export const GET = withActor(async (userId) => {
     throw new ApiError("INTERNAL", 500, "We couldn't load your account. Try again.");
   }
 
-  const payload: MePayload = { ...profile.profile, consents: consents.status };
+  const payload: MePayload = {
+    ...profile.profile,
+    consents: consents.status,
+    setup: computeSetupState(profile.profile.fullName, consents.status),
+  };
   return ok(payload);
 });
 
@@ -126,9 +138,13 @@ export const PATCH = withActor(async (userId, request) => {
   }
 
   // 200, not 201: this edits the profile the caller already had. The stored row
-  // (plus current consent state) is returned so the client renders what was
-  // actually written rather than what it hoped it sent.
-  const payload: MePayload = { ...result.profile, consents: consents.status };
+  // (plus current consent state and recomputed readiness) is returned so the
+  // client renders what was actually written rather than what it hoped it sent.
+  const payload: MePayload = {
+    ...result.profile,
+    consents: consents.status,
+    setup: computeSetupState(result.profile.fullName, consents.status),
+  };
   return ok(payload);
 });
 
