@@ -150,15 +150,25 @@ create index user_consents_latest_idx
 -- cannot delete a row), and the write path never issues a delete (a withdrawal
 -- is an insert). The only deletion that happens is the cascade, which is exactly
 -- the one that must.
+-- `set search_path = ''` matches the house style for every property-domain
+-- function and clears the linter's mutable-search_path warning. The body
+-- references no objects, so it changes nothing at runtime — it is hygiene, not
+-- a fix for a real exposure (the function is SECURITY INVOKER).
 create or replace function public.user_consents_no_update()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
   raise exception 'user_consents rows are immutable; record a new decision instead of editing one';
 end;
 $$;
 
+-- `drop … if exists` first so a re-run after a partial apply is clean: the
+-- function is `create or replace` (idempotent) but a bare `create trigger`
+-- errors if the trigger already exists, which is the one statement here that a
+-- retry could trip over.
+drop trigger if exists user_consents_no_update on public.user_consents;
 create trigger user_consents_no_update
   before update on public.user_consents
   for each row execute function public.user_consents_no_update();

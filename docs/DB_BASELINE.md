@@ -790,7 +790,7 @@ Run service. `PROPERTY_MEDIA_PROCESSING_ENABLED` still `false`.
 
 ---
 
-### 0038 — user consents, **WRITTEN, NOT APPLIED** (2026-08-16)
+### 0038 — user consents, **APPLIED and verified live** (2026-08-16)
 
 The account-setup screen already records, in copy, that accepting "records the date and time you
 agreed" to versioned Terms and Privacy documents plus an optional marketing permission. Until now
@@ -800,24 +800,39 @@ version, and when). 0038 adds the destination.
 
 | | value |
 |---|---|
-| Applied | **NO** — file written, not run against any database |
-| Migration sha256 (as written) | `cdf3d558de5d7b2369c8a11dbb93431352e003db08552777ea1d4ea56e18467e` |
-| Dry run | not yet performed |
-| Live RLS script | not yet performed |
+| Applied | **YES** — project `Accqui_hiring` (`kslhjgbvivxtgbeikpsr`), ledger `20260816013142` (`user_consents`) |
+| Applied via | `apply_migration` (transaction wrapper omitted so the tool owns the tx and the ledger registers — a stray inner `commit` is exactly how earlier migrations went applied-but-unregistered) |
+| Migration sha256 (file, as reconciled to live) | `8aa80b7e3f1a0d6696899d74493de6ad663aa1ae171e5dd777da5cd4a34a2ac5` |
+| Pre-flight | 0 colliding enums / table / function; `auth.users` present; `gen_random_uuid` available |
 
-**What it creates (additive only; alters no existing table):**
+**Live counts, read from the catalog:**
 
-- Enums `consent_type` (`TERMS_OF_USE` / `PRIVACY_NOTICE` / `PRODUCT_UPDATES`),
+- Table `public.user_consents` — **8 columns**, **2 CHECKs**
+  (`user_consents_version_coherent`, `user_consents_version_nonempty`), **1 FK**
+  (`user_id → auth.users`, `on delete cascade`), **2 indexes** (PK + `user_consents_latest_idx`),
+  **1 trigger** (`user_consents_no_update`, BEFORE UPDATE), RLS on, **1 SELECT policy**
+  (`user reads own consents`), **0 write policies**.
+- **3 enums:** `consent_type` (`TERMS_OF_USE` / `PRIVACY_NOTICE` / `PRODUCT_UPDATES`),
   `consent_decision` (`GRANTED` / `WITHDRAWN`), `consent_source`
   (`ACCOUNT_CREATION` / `ACCOUNT_SETTINGS`).
-- Table `public.user_consents` — **9 columns**, 2 CHECKs
-  (`user_consents_version_coherent`, `user_consents_version_nonempty`), 1 FK
-  (`user_id → auth.users`, `on delete cascade`), 1 index
-  (`user_consents_latest_idx`), 1 trigger (`user_consents_no_update`, BEFORE UPDATE), RLS on,
-  **1 SELECT policy** (`user reads own consents`), **0 write policies**.
-- Append-only: `user_consents_no_update()` raises on any UPDATE; DELETE is left to the
-  `auth.users` cascade and the absence of a delete policy, so a row leaves the table only when
-  the account is erased.
+
+**Behaviour verified live (each test seeded and rolled back — table left at 0 rows):**
+
+- **Trigger fires:** an `UPDATE` on a seeded row raised `user_consents rows are immutable …`; a
+  `DELETE` on the same row succeeded (1 row). Append-only-except-erasure holds, and the cascade
+  path stays open — the reason the guard is UPDATE-only.
+- **RLS filters:** under `set local role authenticated` with user A's `sub` claim, A saw its own
+  row (1) and **not** user B's (0). `get_advisors` cannot check this — service role bypasses RLS —
+  so it was exercised directly, the pattern `scripts/verify-0027-rls.sql` uses.
+- **Advisors:** the migration introduced exactly one lint, `function_search_path_mutable` on
+  `user_consents_no_update`, now cleared by `set search_path = ''` on the function (matching every
+  property-domain function; the body references no objects, so it is hygiene, not an exposure).
+  All other lints (`rls_enabled_no_policy` on the deny-all tables, the SECURITY DEFINER functions,
+  leaked-password protection) pre-date this migration.
+
+**Generated types:** regenerated into `src/lib/supabase/types.ts` — **exactly +1 table
+(`user_consents`) and +3 enums, 0 removed, 0 unrelated drift**; `tsc --noEmit` clean across the
+repo.
 
 **Design notes.** Document versions are pinned in **code** — `CONSENT_DOCUMENT_VERSIONS` in
 `src/lib/account/consent.ts` — not in this table, for the reason the AI model id is pinned in code
@@ -826,14 +841,8 @@ stores which version was agreed, never what "current" is. The `version_coherent`
 structural twin of the findings source/observation CHECK: a versioned document must carry a
 version and marketing must not.
 
-**Deliberately NOT here:** renting situation (a separate, undecided product question), consent
-document TEXT (a published artefact, not a per-user row), and any write path — the route
-(`POST /v1/consents`, and consent status on `GET /v1/me`) needs the generated `types.ts`
-regenerated, which requires this migration to be **applied first**. The pure policy module
-(`src/lib/account/consent.ts`) ships now because it needs no schema; it typechecks against the
-current tree (`tsc` clean).
-
-**Ledger hazard reminder.** Per the reconciliation story above, repo migrations 0000–0037 are
-applied but not all registered in `supabase_migrations.schema_migrations`. `supabase db push`
-would try to re-run them. 0038 must be applied by hand / `apply_migration`, its live counts read
-back from the catalog, and this entry updated to APPLIED with the dry-run and RLS results.
+**Still deferred (not part of applying the schema):** the write path — `POST /v1/consents` and
+consent status on `GET /v1/me` — is now UNBLOCKED (types exist) but not yet built. Renting
+situation remains a separate, undecided product question, and the consent document TEXT (the actual
+Terms/Privacy copy behind version `2026-08-16`) does not exist yet — the version string points at
+nothing until it is written.

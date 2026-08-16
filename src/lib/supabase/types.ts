@@ -1,8 +1,3 @@
-// AUTO-GENERATED from the Accqui Supabase project (post-0037).
-// Regenerate via the Supabase MCP generate_typescript_types tool or
-// `supabase gen types typescript --project-id kslhjgbvivxtgbeikpsr`.
-// Do not hand-edit.
-
 export type Json =
   | string
   | number
@@ -3636,6 +3631,39 @@ export type Database = {
           },
         ]
       }
+      user_consents: {
+        Row: {
+          consent_type: Database["public"]["Enums"]["consent_type"]
+          created_at: string
+          decided_at: string
+          decision: Database["public"]["Enums"]["consent_decision"]
+          document_version: string | null
+          id: string
+          source: Database["public"]["Enums"]["consent_source"]
+          user_id: string
+        }
+        Insert: {
+          consent_type: Database["public"]["Enums"]["consent_type"]
+          created_at?: string
+          decided_at?: string
+          decision: Database["public"]["Enums"]["consent_decision"]
+          document_version?: string | null
+          id?: string
+          source: Database["public"]["Enums"]["consent_source"]
+          user_id: string
+        }
+        Update: {
+          consent_type?: Database["public"]["Enums"]["consent_type"]
+          created_at?: string
+          decided_at?: string
+          decision?: Database["public"]["Enums"]["consent_decision"]
+          document_version?: string | null
+          id?: string
+          source?: Database["public"]["Enums"]["consent_source"]
+          user_id?: string
+        }
+        Relationships: []
+      }
       waitlist: {
         Row: {
           city: string | null
@@ -3725,6 +3753,9 @@ export type Database = {
       bug_severity: "low" | "medium" | "high" | "critical"
       bug_status: "new" | "triaged" | "in_progress" | "fixed" | "wont_fix"
       community_post_kind: "announcement" | "discussion"
+      consent_decision: "GRANTED" | "WITHDRAWN"
+      consent_source: "ACCOUNT_CREATION" | "ACCOUNT_SETTINGS"
+      consent_type: "TERMS_OF_USE" | "PRIVACY_NOTICE" | "PRODUCT_UPDATES"
       interview_outcome:
         | "pending"
         | "passed"
@@ -3899,6 +3930,9 @@ export const Constants = {
       bug_severity: ["low", "medium", "high", "critical"],
       bug_status: ["new", "triaged", "in_progress", "fixed", "wont_fix"],
       community_post_kind: ["announcement", "discussion"],
+      consent_decision: ["GRANTED", "WITHDRAWN"],
+      consent_source: ["ACCOUNT_CREATION", "ACCOUNT_SETTINGS"],
+      consent_type: ["TERMS_OF_USE", "PRIVACY_NOTICE", "PRODUCT_UPDATES"],
       interview_outcome: [
         "pending",
         "passed",
