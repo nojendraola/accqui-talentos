@@ -189,6 +189,48 @@ export interface ConsentState {
   readonly documentVersion: string | null;
 }
 
+/** Why a presented consent batch is refused (pure, before any DB call). */
+export type ConsentValidationError =
+  | "DUPLICATE_TYPE"
+  | "REQUIRED_WITHDRAWAL"
+  | "MISSING_VERSION"
+  | "SUPERSEDED"
+  | "UNEXPECTED_VERSION";
+
+/**
+ * Validate a presented consent batch, purely — one decision per type, no
+ * withdrawing a required consent, and the version LOCK: a granted versioned
+ * consent must present the CURRENT version (else `SUPERSEDED`), and an
+ * unversioned one must present none. Returns the first error, or null if valid.
+ * Pure so the version-lock is unit-tested without a route or a database.
+ */
+export function validatePresentedConsents(
+  consents: readonly {
+    type: ConsentType;
+    decision: ConsentDecision;
+    documentVersion?: string;
+  }[],
+): ConsentValidationError | null {
+  const seen = new Set<ConsentType>();
+  for (const consent of consents) {
+    if (seen.has(consent.type)) return "DUPLICATE_TYPE";
+    seen.add(consent.type);
+
+    if (!isPermittedSettingsChange(consent.type, consent.decision)) {
+      return "REQUIRED_WITHDRAWAL";
+    }
+    if (isVersionedConsent(consent.type)) {
+      if (consent.decision === "GRANTED") {
+        if (consent.documentVersion === undefined) return "MISSING_VERSION";
+        if (consent.documentVersion !== currentVersionFor(consent.type)) return "SUPERSEDED";
+      }
+    } else if (consent.documentVersion !== undefined) {
+      return "UNEXPECTED_VERSION";
+    }
+  }
+  return null;
+}
+
 /**
  * Whether a decision a caller is asking to record is one the app is allowed to
  * make through the settings surface.

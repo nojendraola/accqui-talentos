@@ -5,19 +5,20 @@
 // `.eq("user_id", userId)` in every query IS the authorization check. `userId`
 // is always a verified identity (`resolveActor`), never read from a body.
 //
-// ── IDEMPOTENCY IS STATE-BASED, ON PURPOSE ─────────────────────────────────
-// `user_consents` (0038) is append-only and has no idempotency-key column, and
-// adding one is a migration this slice must not apply. So a lost-response retry
-// is made safe by CONTENT, not by a stored key: recording a decision whose
-// (decision, document_version) already matches the latest row for that type is
-// a no-op. Re-POSTing the exact account-creation batch therefore inserts
-// nothing new, while a genuine change (product updates granted → withdrawn, or a
-// re-consent to a NEW document version) is a real, recorded event. The
-// `Idempotency-Key` header is still required at the edge, per the /v1 write
-// contract; the dedup that protects the data is this.
+// ── IDEMPOTENCY IS AN ATOMIC LEDGER (migration 0040) ───────────────────────
+// A durable, user-scoped idempotency ledger (`account_idempotency_records`) plus
+// the `record_consents_idempotent` SECURITY DEFINER function are the dedup
+// boundary — ONE database operation under a (user, operation) advisory lock, not
+// a select-then-insert. Same key + same request replays; same key + a different
+// request (a changed decision or document version, caught by the SHA-256 request
+// hash) is a hard conflict; two concurrent identical requests produce one batch;
+// and inside that boundary the function also derives provenance, enforces
+// account-creation completeness, and skips decisions that would not change state.
 //
 // The server OWNS the document version (`currentVersionFor`) — the client never
-// sends one, so nobody can record assent to a version they were never shown.
+// records assent to a version it was not shown — and "current" is decided by the
+// monotonic `event_sequence`, not by `decided_at` (which is transaction-start
+// time and cannot order concurrent writes).
 import "server-only";
 
 import { createHash } from "node:crypto";
@@ -74,9 +75,11 @@ export type ConsentRecordResult =
 export async function getConsentStatusFor(userId: string): Promise<ConsentStatusResult> {
   const { data, error } = await supabaseAdmin()
     .from("user_consents")
-    .select("consent_type, decision, document_version, decided_at")
+    .select("consent_type, decision, document_version, decided_at, event_sequence")
+    // event_sequence, NOT decided_at: decided_at is transaction-start time and
+    // cannot order concurrent writes; the monotonic identity is the authority.
     .eq("user_id", userId)
-    .order("decided_at", { ascending: false });
+    .order("event_sequence", { ascending: false });
 
   if (error) {
     console.error("[account] read consents error:", error.message);

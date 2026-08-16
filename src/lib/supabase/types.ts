@@ -3638,6 +3638,12 @@ export type Database = {
           decided_at: string
           decision: Database["public"]["Enums"]["consent_decision"]
           document_version: string | null
+          // ── PENDING migration 0040 — HAND-WRITTEN SHIM ─────────────────────
+          // 0040 adds `event_sequence bigint generated always as identity` as the
+          // deterministic ordering authority. Shimmed so the read path can
+          // `.order("event_sequence")` before the migration lands; regenerating
+          // after 0040 makes this a zero-diff.
+          event_sequence: number
           id: string
           source: Database["public"]["Enums"]["consent_source"]
           user_id: string
@@ -3740,6 +3746,16 @@ export type Database = {
         }
         Returns: Json
       }
+      // ── PENDING migration 0040 — HAND-WRITTEN SHIMS ────────────────────────
+      account_setup_state: {
+        Args: {
+          p_privacy_version: string
+          p_terms_version: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      current_consents: { Args: { p_user_id: string }; Returns: Json }
       can_manage_property: { Args: { p_property_id: string }; Returns: boolean }
       can_view_property_inspection: {
         Args: { p_inspection_id: string }

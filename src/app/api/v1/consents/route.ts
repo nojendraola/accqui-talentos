@@ -21,12 +21,7 @@ import { z } from "zod";
 
 import { ApiError, readJson, requireIdempotencyKey, withActor } from "@/lib/api/v1/route";
 import { ok } from "@/lib/api/v1/response";
-import {
-  CONSENT_TYPES,
-  currentVersionFor,
-  isPermittedSettingsChange,
-  isVersionedConsent,
-} from "@/lib/account/consent";
+import { CONSENT_TYPES, validatePresentedConsents } from "@/lib/account/consent";
 import { recordConsents } from "@/lib/account/consent-store";
 
 export const runtime = "nodejs";
@@ -66,37 +61,27 @@ export const POST = withActor(async (userId, request) => {
   }
   const { consents } = parsed.data;
 
-  const seen = new Set<string>();
-  for (const consent of consents) {
-    if (seen.has(consent.type)) {
-      throw ApiError.badRequest("Each consent type may appear at most once.");
-    }
-    seen.add(consent.type);
-
-    if (!isPermittedSettingsChange(consent.type, consent.decision)) {
-      throw ApiError.badRequest("The Terms of Use and Privacy Notice cannot be withdrawn here.");
-    }
-
-    // ── VERSION LOCK ──────────────────────────────────────────────────────
-    if (isVersionedConsent(consent.type)) {
-      if (consent.decision === "GRANTED") {
-        if (consent.documentVersion === undefined) {
-          throw ApiError.badRequest("Send the version of the document you accepted.");
-        }
-        if (consent.documentVersion !== currentVersionFor(consent.type)) {
-          // The renter accepted words that are no longer current — refuse and
-          // send them back to re-read. This is the reachable superseded path.
-          throw new ApiError(
-            "CONFLICT",
-            409,
-            "The documents were updated. Please review and accept the current versions.",
-            { reason: "CONSENT_VERSION_SUPERSEDED" },
-          );
-        }
-      }
-    } else if (consent.documentVersion !== undefined) {
-      throw ApiError.badRequest("Product updates carries no document version.");
-    }
+  // ── VALIDATION + VERSION LOCK (pure, unit-tested in consent.test.ts) ──────
+  // A granted versioned consent must present the CURRENT version; a superseded
+  // one is the reachable 409 that sends the renter back to re-read.
+  const invalid = validatePresentedConsents(consents);
+  if (invalid === "SUPERSEDED") {
+    throw new ApiError(
+      "CONFLICT",
+      409,
+      "The documents were updated. Please review and accept the current versions.",
+      { reason: "CONSENT_VERSION_SUPERSEDED" },
+    );
+  }
+  if (invalid !== null) {
+    throw ApiError.badRequest(
+      {
+        DUPLICATE_TYPE: "Each consent type may appear at most once.",
+        REQUIRED_WITHDRAWAL: "The Terms of Use and Privacy Notice cannot be withdrawn here.",
+        MISSING_VERSION: "Send the version of the document you accepted.",
+        UNEXPECTED_VERSION: "Product updates carries no document version.",
+      }[invalid],
+    );
   }
 
   // Provenance (ACCOUNT_CREATION vs ACCOUNT_SETTINGS) and account-creation
