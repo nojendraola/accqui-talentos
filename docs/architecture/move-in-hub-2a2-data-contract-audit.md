@@ -184,6 +184,19 @@ variants — palette/typography/spacing/icons/flagship composition unchanged.)
 `InspectionRoom` (+ `InspectionRoomView`), inside the existing `READ_FAILED` discipline (an
 aggregate read fault → READ_FAILED, never a silent 0/null).
 
+**Implementation (corrected 2026-08-17).** The count is a GROUPED AGGREGATE computed inside
+Postgres — `public.accepted_photo_counts(p_inspection_id, p_viewer_occupancy_id)` (migration
+0041, PENDING / not-applied, `service_role`-only EXECUTE, SECURITY INVOKER) — returning one row
+per room and ONLY `(inspection_room_id, accepted_photo_count)`. The application NEVER
+materialises evidence rows to count them in memory (an earlier pass fetched rows behind a 50k
+cap + a fail-closed cliff; both are removed). The function counts `PHOTO`/`READY` only and
+scopes a private room to the viewer's own subject; `discloseAcceptedPhotoCounts` then applies
+the null-for-a-private-room-that-is-not-yours rule. One RPC per read (no N+1); a fault (including
+the RPC erroring until 0041 is applied) → READ_FAILED, never a fabricated 0. The **wire contract
+is unchanged** (same field, same semantics), so `openapi.yaml` and every client are unaffected.
+No new index — `property_media_inspection_idx (inspection_id, status)` (0031) serves the access
+path and the GROUP BY runs over the small per-inspection row set.
+
 ## 6. Verification verdict (item 12) — UNREACHABLE this slice
 Zero material differences on `194:605` requires either the Documents domain (a migration —
 out of bounds) or fabricated values (forbidden). Therefore `194:605` **cannot be marked

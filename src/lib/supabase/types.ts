@@ -3706,6 +3706,27 @@ export type Database = {
     }
     Functions: {
       _db_audit: { Args: never; Returns: Json }
+      // ── PENDING migration 0041 — HAND-WRITTEN SHIM, REPLACE ON REGEN ─────────
+      // 0041 (supabase/migrations/0041_accepted_photo_counts_fn.sql) is NOT yet
+      // applied. This entry exists ONLY so `db.rpc("accepted_photo_counts")`
+      // typechecks before the DB lands. It is placed in its alphabetical slot (right
+      // after `_db_audit`), where the generator emits it. After applying 0041,
+      // REGENERATE this file (Supabase MCP generate_typescript_types): a SETOF/table
+      // function emits exactly this Args + Returns shape (an array of the row), so the
+      // CONTENT is a zero-diff (regen also reorders the OTHER pending shims into
+      // alphabetical order — that reorder is theirs, not this entry's). Until applied
+      // the RPC errors at runtime, which the reader turns into READ_FAILED (never a
+      // fabricated 0) — see loadAcceptedPhotoCountsResult.
+      accepted_photo_counts: {
+        Args: {
+          p_inspection_id: string
+          p_viewer_occupancy_id: string
+        }
+        Returns: {
+          inspection_room_id: string
+          accepted_photo_count: number
+        }[]
+      }
       // ── PENDING migration 0039 — HAND-WRITTEN SHIM, REPLACE ON REGEN ─────────
       // 0039 (supabase/migrations/0039_property_rooms_idempotency.sql) is NOT yet
       // applied. This entry exists ONLY so `db.rpc("add_property_rooms_idempotent")`

@@ -26,8 +26,9 @@ const { adminState, authorityState } = vi.hoisted(() => ({
       rooms?: { data: unknown; error?: unknown };
       property?: { data: unknown; error?: unknown };
       assignments?: { data: unknown; error?: unknown };
-      media?: { data: unknown; error?: unknown };
+      photoCounts?: { data: unknown; error?: unknown };
     },
+    rpcCalls: 0,
   },
   authorityState: {
     result: null as unknown,
@@ -47,15 +48,11 @@ vi.mock("@/lib/supabase/admin", () => ({
         if (table === "inspection_rooms") return spec.rooms ?? { data: [], error: null };
         if (table === "room_occupancy_assignments")
           return spec.assignments ?? { data: [], error: null };
-        // The DB applies the media_type='PHOTO' AND status='READY' AND
-        // inspection_id filter; these fixtures are already the accepted rows.
-        if (table === "property_media") return spec.media ?? { data: [], error: null };
         return { data: [], error: null };
       };
       const builder: Record<string, unknown> = {
         select: () => builder,
         eq: () => builder,
-        limit: () => builder,
         order: () => Promise.resolve(spec.participants ?? { data: [], error: null }),
         maybeSingle: () =>
           Promise.resolve(
@@ -69,6 +66,20 @@ vi.mock("@/lib/supabase/admin", () => ({
           Promise.resolve(list()).then(res, rej),
       };
       return builder;
+    },
+    // accepted_photo_counts() is a Postgres grouped aggregate (migration 0041).
+    // The mock returns the pre-grouped rows the function would — already
+    // media_type='PHOTO' AND status='READY', and viewer-scoped for private rooms —
+    // and counts calls, so a test can prove the read is ONE query, not N per room.
+    // The PHOTO/READY (and no-VIDEO) exclusion itself lives in the function's WHERE
+    // clause and is a DB-level guarantee verified by the migration + review, not
+    // Vitest — the same way RLS is not Vitest-reachable (AGENTS.md).
+    rpc: (fnName: string) => {
+      if (fnName === "accepted_photo_counts") {
+        adminState.rpcCalls += 1;
+        return Promise.resolve(adminState.spec.photoCounts ?? { data: [], error: null });
+      }
+      return Promise.resolve({ data: null, error: null });
     },
   }),
 }));
@@ -171,6 +182,7 @@ function roomRow(over: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   adminState.spec = {};
+  adminState.rpcCalls = 0;
   authorityState.result = null;
 });
 
@@ -510,11 +522,36 @@ describe("getInspectionDetailForUser — acceptedPhotoCount", () => {
       viewerParticipant: { data: participantRow(), error: null },
       participants: { data: [participantRow()], error: null },
       rooms: { data: [roomRow({ id: "room-1", room_scope: "SHARED" })], error: null },
-      media: {
+      photoCounts: { data: [{ inspection_room_id: "room-1", accepted_photo_count: 3 }], error: null },
+    };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-lead");
+
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.data.rooms[0].acceptedPhotoCount).toBe(3);
+    // ONE aggregate call for the whole inspection — never a per-room query.
+    expect(adminState.rpcCalls).toBe(1);
+  });
+
+  it("uses ONE aggregate call for a MANY-room inspection — no N+1, no per-room query", async () => {
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: participantRow(), error: null },
+      participants: { data: [participantRow()], error: null },
+      rooms: {
         data: [
-          { inspection_room_id: "room-1", room_scope_snapshot: "SHARED", subject_occupancy_id: null },
-          { inspection_room_id: "room-1", room_scope_snapshot: "SHARED", subject_occupancy_id: null },
-          { inspection_room_id: "room-1", room_scope_snapshot: "SHARED", subject_occupancy_id: null },
+          roomRow({ id: "r1", room_scope: "SHARED", display_name_snapshot: "Kitchen", room_type_snapshot: "kitchen" }),
+          roomRow({ id: "r2", room_scope: "SHARED", display_name_snapshot: "Bathroom", room_type_snapshot: "bathroom" }),
+          roomRow({ id: "r3", room_scope: "SHARED", display_name_snapshot: "Hall", room_type_snapshot: "bedroom" }),
+        ],
+        error: null,
+      },
+      photoCounts: {
+        data: [
+          { inspection_room_id: "r1", accepted_photo_count: 5 },
+          { inspection_room_id: "r3", accepted_photo_count: 2 },
         ],
         error: null,
       },
@@ -524,7 +561,13 @@ describe("getInspectionDetailForUser — acceptedPhotoCount", () => {
 
     expect(out.ok).toBe(true);
     if (!out.ok) return;
-    expect(out.data.rooms[0].acceptedPhotoCount).toBe(3);
+    // Three rooms, still ONE aggregate call — the count is a single grouped query.
+    expect(adminState.rpcCalls).toBe(1);
+    const byId = Object.fromEntries(out.data.rooms.map((r) => [r.id, r]));
+    expect(byId.r1.acceptedPhotoCount).toBe(5);
+    expect(byId.r3.acceptedPhotoCount).toBe(2);
+    // A shared room with no aggregate row is a real 0.
+    expect(byId.r2.acceptedPhotoCount).toBe(0);
   });
 
   it("a PRIVATE room reports the viewer's own count, and NULL for a housemate's room", async () => {
@@ -554,14 +597,9 @@ describe("getInspectionDetailForUser — acceptedPhotoCount", () => {
         ],
         error: null,
       },
-      media: {
-        data: [
-          { inspection_room_id: "mine", room_scope_snapshot: "PRIVATE", subject_occupancy_id: "occ-lead" },
-          { inspection_room_id: "theirs", room_scope_snapshot: "PRIVATE", subject_occupancy_id: "occ-mate" },
-          { inspection_room_id: "theirs", room_scope_snapshot: "PRIVATE", subject_occupancy_id: "occ-mate" },
-        ],
-        error: null,
-      },
+      // The aggregate is viewer-scoped for private rooms, so it returns only the
+      // viewer's own room (mine); the housemate's room is not in the result at all.
+      photoCounts: { data: [{ inspection_room_id: "mine", accepted_photo_count: 1 }], error: null },
     };
 
     const out = await getInspectionDetailForUser(INSPECTION_ID, "user-lead");
@@ -587,13 +625,7 @@ describe("getInspectionDetailForUser — acceptedPhotoCount", () => {
       viewerParticipant: { data: null, error: null }, // overlaps, but not a participant
       participants: { data: [participantRow()], error: null },
       rooms: { data: [roomRow({ id: "room-1", room_scope: "SHARED" })], error: null },
-      media: {
-        data: [
-          { inspection_room_id: "room-1", room_scope_snapshot: "SHARED", subject_occupancy_id: null },
-          { inspection_room_id: "room-1", room_scope_snapshot: "SHARED", subject_occupancy_id: null },
-        ],
-        error: null,
-      },
+      photoCounts: { data: [{ inspection_room_id: "room-1", accepted_photo_count: 2 }], error: null },
     };
 
     const out = await getInspectionDetailForUser(INSPECTION_ID, "user-housemate");
@@ -612,7 +644,7 @@ describe("getInspectionDetailForUser — acceptedPhotoCount", () => {
       viewerParticipant: { data: participantRow(), error: null },
       participants: { data: [participantRow()], error: null },
       rooms: { data: [roomRow({ id: "room-1", room_scope: "SHARED", status: "COMPLETE" })], error: null },
-      media: { data: [], error: null },
+      photoCounts: { data: [], error: null },
     };
 
     const out = await getInspectionDetailForUser(INSPECTION_ID, "user-lead");
@@ -624,14 +656,16 @@ describe("getInspectionDetailForUser — acceptedPhotoCount", () => {
     expect(out.data.rooms[0].acceptedPhotoCount).toBe(0);
   });
 
-  it("a database error on the accepted-photo read is READ_FAILED, never a silent 0", async () => {
+  it("an aggregate (accepted_photo_counts) failure is READ_FAILED, never a silent 0", async () => {
+    // Until migration 0041 lands the RPC errors; that, and any later aggregate
+    // fault, must become READ_FAILED — never a fabricated "0 photos" per room.
     authorityState.result = overlappingAuthority("occ-lead");
     adminState.spec = {
       inspection: { data: inspectionRow(), error: null },
       viewerParticipant: { data: participantRow(), error: null },
       participants: { data: [participantRow()], error: null },
       rooms: { data: [roomRow()], error: null },
-      media: { data: null, error: { message: "media read failed" } },
+      photoCounts: { data: null, error: { message: "aggregate failed" } },
     };
 
     const out = await getInspectionDetailForUser(INSPECTION_ID, "user-lead");
@@ -718,13 +752,7 @@ describe("getInspectionViewForUser — private-room labels (moved verbatim, pinn
       participants: { data: [participantRow()], error: null },
       rooms: { data: [roomRow({ id: "room-1", room_scope: "SHARED" })], error: null },
       assignments: { data: [], error: null },
-      media: {
-        data: [
-          { inspection_room_id: "room-1", room_scope_snapshot: "SHARED", subject_occupancy_id: null },
-          { inspection_room_id: "room-1", room_scope_snapshot: "SHARED", subject_occupancy_id: null },
-        ],
-        error: null,
-      },
+      photoCounts: { data: [{ inspection_room_id: "room-1", accepted_photo_count: 2 }], error: null },
     };
 
     const outcome = await getInspectionViewForUser(INSPECTION_ID, "user-lead");
@@ -794,7 +822,7 @@ describe("getInspectionViewForUser — read-safety (NOT_FOUND vs READ_FAILED)", 
 
   it("an ACCEPTED-PHOTO aggregate failure is READ_FAILED, never a silent 'no photos' for every room", async () => {
     authorityState.result = overlappingAuthority("occ-lead");
-    adminState.spec = validSpec({ media: { data: null, error: { message: "media read failed" } } });
+    adminState.spec = validSpec({ photoCounts: { data: null, error: { message: "aggregate failed" } } });
 
     const outcome = await getInspectionViewForUser(INSPECTION_ID, "user-lead");
 

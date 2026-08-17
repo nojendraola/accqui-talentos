@@ -862,3 +862,24 @@ nothing until it is written.
 Apply order when ready: 0039, then 0040. After each, verify column counts and
 regenerate `types.ts` (the shims become zero-diffs). Do not apply as a side
 effect of any feature work.
+
+### 0041 — accepted-photo count aggregate, **PENDING (written, NOT applied)**
+
+- **0041** (`0041_accepted_photo_counts_fn.sql`) — `public.accepted_photo_counts(
+  p_inspection_id, p_viewer_occupancy_id)`, a **SECURITY INVOKER** SQL function
+  returning `(inspection_room_id, accepted_photo_count)` **grouped**, for the
+  Move-In Hub's per-room accepted-photo count. Counts `media_type='PHOTO' AND
+  status='READY'` only; private rooms scoped inside the function to the viewer's
+  own subject. EXECUTE **revoked from public/anon/authenticated, granted to
+  `service_role` only** (not a renter-facing RPC). **PENDING.**
+  `getInspection{View,Detail}ForUser` call it via `db.rpc("accepted_photo_counts",
+  …)` through a hand-written shim in `types.ts`; until it lands the RPC errors,
+  which the reader turns into **READ_FAILED** (never a fabricated 0). Adds **no
+  table and no index** — the existing `property_media_inspection_idx
+  (inspection_id, status)` (0031) serves the access path; the GROUP BY runs over
+  the small per-inspection row set.
+
+0041 is **independent** of 0039/0040 (it adds only a function over the
+already-applied `property_media`, 0031), so it may be applied on its own. After
+applying, regenerate `types.ts` (the shim becomes a zero-diff) and verify the
+grant is `service_role` only. Do not apply as a side effect of any feature work.
