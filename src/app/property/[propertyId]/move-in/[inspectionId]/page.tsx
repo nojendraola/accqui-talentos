@@ -50,10 +50,33 @@ export default async function MoveInInspectionPage({
     );
   }
 
-  const view = await getInspectionView(inspectionId);
-  // Covers: no such inspection, not an occupant, occupancy outside the window,
-  // and a propertyId that doesn't match the inspection's own property.
-  if (!view || view.propertyId !== propertyId) notFound();
+  const result = await getInspectionView(inspectionId);
+  if (!result.ok) {
+    if (result.reason === "READ_FAILED") {
+      // A database read broke. Surface it HONESTLY — never the dashboard with an
+      // empty, 0%-progress record (a fabricated inspection), and never a 404 that
+      // would tell the renter their move-in does not exist when the truth is that
+      // a query failed. A refresh re-runs the read. Same distinction the native
+      // route draws (READ_FAILED → 500, not 404).
+      return (
+        <PlayShell>
+          <section role="alert" aria-live="polite" className="insp__read-error">
+            <h1>We couldn&apos;t load your move-in</h1>
+            <p>Something went wrong on our side. Refresh to try again.</p>
+            <a href={`/property/${propertyId}/move-in/${inspectionId}`}>Refresh</a>
+          </section>
+        </PlayShell>
+      );
+    }
+    // NOT_FOUND covers: no such inspection, not an occupant, occupancy outside
+    // the window — deliberately indistinguishable so this is not an existence oracle.
+    notFound();
+  }
+
+  const view = result.data;
+  // A propertyId in the URL that doesn't match the inspection's own property is
+  // a confusing (not dangerous) URL — authority came from the inspection itself.
+  if (view.propertyId !== propertyId) notFound();
 
   // The flag is resolved server-side and passed down for rendering only — the
   // capture server actions re-check it themselves, so hiding the UI is never

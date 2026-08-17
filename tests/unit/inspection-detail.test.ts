@@ -502,10 +502,11 @@ describe("getInspectionViewForUser — private-room labels (moved verbatim, pinn
       },
     };
 
-    const view = await getInspectionViewForUser(INSPECTION_ID, "user-lead");
+    const outcome = await getInspectionViewForUser(INSPECTION_ID, "user-lead");
 
-    expect(view).not.toBeNull();
-    if (!view) return;
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    const view = outcome.data;
     const byId = Object.fromEntries(view.rooms.map((r) => [r.id, r]));
     expect(byId.mine.isYours).toBe(true);
     expect(byId.mine.assignedOccupantLabel).toBe("Your room");
@@ -514,5 +515,103 @@ describe("getInspectionViewForUser — private-room labels (moved verbatim, pinn
     expect(byId.nobody.assignedOccupantLabel).toBeNull();
     // The web view DOES carry the address the wire deliberately withholds.
     expect(view.propertyAddress).toBe("12 Test Street");
+  });
+});
+
+// ── The web read: a query fault is never a fabricated record ─────────────────
+// The bug this closes: getInspectionViewForUser used to destructure only `data`
+// on its property/participant/room/assignment reads, so a DB fault became an
+// empty, 0%-progress inspection (a fabricated record), and an inspection-read
+// fault became a 404. It now returns the SAME NOT_FOUND | READ_FAILED outcome as
+// the native detail read, so web and native tell "not yours / not there" apart
+// from "a read broke".
+
+describe("getInspectionViewForUser — read-safety (NOT_FOUND vs READ_FAILED)", () => {
+  function validSpec(over: Partial<typeof adminState.spec> = {}) {
+    return {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: participantRow(), error: null },
+      property: { data: { normalized_address: "12 Test Street" }, error: null },
+      participants: { data: [participantRow()], error: null },
+      rooms: { data: [roomRow()], error: null },
+      assignments: { data: [], error: null },
+      ...over,
+    };
+  }
+
+  it("a ROOM-query failure is READ_FAILED, never an empty 0%-progress record", async () => {
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = validSpec({ rooms: { data: null, error: { message: "rooms read failed" } } });
+
+    const outcome = await getInspectionViewForUser(INSPECTION_ID, "user-lead");
+
+    expect(outcome).toEqual({ ok: false, reason: "READ_FAILED" });
+  });
+
+  it("a PARTICIPANT-query failure is READ_FAILED, never an empty roster with dropped labels", async () => {
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = validSpec({ participants: { data: null, error: { message: "participants read failed" } } });
+
+    const outcome = await getInspectionViewForUser(INSPECTION_ID, "user-lead");
+
+    expect(outcome).toEqual({ ok: false, reason: "READ_FAILED" });
+  });
+
+  it("a PROPERTY-query failure is READ_FAILED", async () => {
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = validSpec({ property: { data: null, error: { message: "property read failed" } } });
+
+    const outcome = await getInspectionViewForUser(INSPECTION_ID, "user-lead");
+
+    expect(outcome).toEqual({ ok: false, reason: "READ_FAILED" });
+  });
+
+  it("a ROOM-ASSIGNMENTS failure is READ_FAILED, never silently dropped private-room labels", async () => {
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = validSpec({ assignments: { data: null, error: { message: "assignments read failed" } } });
+
+    const outcome = await getInspectionViewForUser(INSPECTION_ID, "user-lead");
+
+    expect(outcome).toEqual({ ok: false, reason: "READ_FAILED" });
+  });
+
+  it("an INSPECTION-read fault is READ_FAILED, NEVER a 404 (the 404-for-a-DB-fault bug)", async () => {
+    adminState.spec = validSpec({ inspection: { data: null, error: { message: "inspection read failed" } } });
+
+    const outcome = await getInspectionViewForUser(INSPECTION_ID, "user-lead");
+
+    expect(outcome).toEqual({ ok: false, reason: "READ_FAILED" });
+  });
+
+  it("a MISSING inspection is NOT_FOUND", async () => {
+    adminState.spec = validSpec({ inspection: { data: null, error: null } });
+
+    const outcome = await getInspectionViewForUser(INSPECTION_ID, "user-lead");
+
+    expect(outcome).toEqual({ ok: false, reason: "NOT_FOUND" });
+  });
+
+  it("ACCESS DENIAL (no overlapping occupancy) is NOT_FOUND, not an existence oracle", async () => {
+    authorityState.result = { occupancy: null, canRead: false, canManage: false };
+    adminState.spec = validSpec();
+
+    const outcome = await getInspectionViewForUser(INSPECTION_ID, "user-stranger");
+
+    expect(outcome).toEqual({ ok: false, reason: "NOT_FOUND" });
+  });
+
+  it("a LEGITIMATE zero-room read is OK (empty rooms, 0%, not complete) — empty is not a fault", async () => {
+    // The crux: an EMPTY successful read must NOT be treated as a failure. It is
+    // an honest, unconfigured inspection — 0% and NOT complete, never READ_FAILED.
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = validSpec({ rooms: { data: [], error: null } });
+
+    const outcome = await getInspectionViewForUser(INSPECTION_ID, "user-lead");
+
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.data.rooms).toEqual([]);
+    expect(outcome.data.progress.percentComplete).toBe(0);
+    expect(outcome.data.roomWorkflowComplete).toBe(false);
   });
 });

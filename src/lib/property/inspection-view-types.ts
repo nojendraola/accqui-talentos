@@ -71,6 +71,18 @@ export interface InspectionView {
   viewerCanManage: boolean;
 }
 
+/**
+ * The web read's outcome — the SAME explicit failure semantics as the native
+ * `InspectionDetailOutcome` below. NOT_FOUND is a real absence or a caller with
+ * no overlapping occupancy (deliberately indistinguishable); READ_FAILED is a
+ * database fault. Keeping them apart is what stops a query failure being served
+ * as an empty, 0%-progress record (a fabricated inspection) or reported as a 404
+ * ("your move-in isn't there") when the truth is that a read broke.
+ */
+export type InspectionViewOutcome =
+  | { ok: true; data: InspectionView }
+  | { ok: false; reason: "NOT_FOUND" | "READ_FAILED" };
+
 // ── /v1 wire projection (InspectionDetail) ─────────────────────────────────
 // These MIRROR the schemas of the same name in docs/api/v1/openapi.yaml. A
 // change here without the matching change there is exactly the drift the

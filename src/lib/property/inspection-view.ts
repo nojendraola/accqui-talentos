@@ -55,7 +55,7 @@ import type {
   InspectionParticipantView,
   InspectionRoom,
   InspectionRoomView,
-  InspectionView,
+  InspectionViewOutcome,
 } from "@/lib/property/inspection-view-types";
 
 type InspectionRow = Database["public"]["Tables"]["property_inspections"]["Row"];
@@ -188,21 +188,42 @@ export async function resolveInspectionContext(
   return (await resolveInspectionContextResult(inspectionId, userId)).ctx;
 }
 
-/** Periodised private-room assignments for this property. */
-export async function loadRoomAssignments(
+/**
+ * Periodised private-room assignments for this property, WITH the read fault
+ * surfaced.
+ *
+ * The web view must tell "this property has no private-room assignments" from
+ * "the assignments read broke" — the latter would silently strip every
+ * "Your room" / "Taken" label and quietly mis-state who a private room belongs
+ * to. The COMMAND actions (claim/skip) instead take the []-collapsing wrapper
+ * below, where an empty set already fails CLOSED to a safe "not yours" denial;
+ * giving them this Result would be a signature change for no behaviour change.
+ */
+export async function loadRoomAssignmentsResult(
   propertyId: string,
-): Promise<RoomAssignmentRef[]> {
+): Promise<{ assignments: RoomAssignmentRef[]; readFailed: boolean }> {
   const db = supabaseAdmin();
-  const { data } = await db
+  const { data, error } = await db
     .from("room_occupancy_assignments")
     .select("room_id, property_occupancy_id, starts_on, ends_on")
     .eq("property_id", propertyId);
-  return (data ?? []).map((a) => ({
-    roomId: a.room_id,
-    propertyOccupancyId: a.property_occupancy_id,
-    startsOn: a.starts_on,
-    endsOn: a.ends_on,
-  }));
+  if (error) return { assignments: [], readFailed: true };
+  return {
+    assignments: (data ?? []).map((a) => ({
+      roomId: a.room_id,
+      propertyOccupancyId: a.property_occupancy_id,
+      startsOn: a.starts_on,
+      endsOn: a.ends_on,
+    })),
+    readFailed: false,
+  };
+}
+
+/** Periodised private-room assignments, collapsing a read fault to `[]`. */
+export async function loadRoomAssignments(
+  propertyId: string,
+): Promise<RoomAssignmentRef[]> {
+  return (await loadRoomAssignmentsResult(propertyId)).assignments;
 }
 
 // ── Web dashboard read (InspectionView) ────────────────────────────────────
@@ -210,40 +231,68 @@ export async function loadRoomAssignments(
 /**
  * Everything the WEB dashboard renders, resolved server-side.
  *
- * Returns null for anyone who fails the temporal gate — including a current
- * occupant of the same property whose occupancy does not overlap this
- * inspection's window. Identity is a PARAMETER: the cookie wrapper
- * `getInspectionView` resolves `currentUserId()` and calls in.
+ * Returns the SAME explicit outcome the native detail read does: NOT_FOUND for
+ * anyone who fails the temporal gate (including a current occupant whose period
+ * does not overlap this window), and READ_FAILED when a database read broke — so
+ * a query fault is never dressed up as an empty, 0%-progress record, nor reported
+ * as a 404. Identity is a PARAMETER: the cookie wrapper `getInspectionView`
+ * resolves `currentUserId()` and calls in.
  */
 export async function getInspectionViewForUser(
   inspectionId: string,
   userId: string,
-): Promise<InspectionView | null> {
-  const ctx = await resolveInspectionContext(String(inspectionId ?? ""), userId);
-  if (!ctx) return null;
+): Promise<InspectionViewOutcome> {
+  const { ctx, readFailed } = await resolveInspectionContextResult(
+    String(inspectionId ?? ""),
+    userId,
+  );
+  if (readFailed) return { ok: false, reason: "READ_FAILED" };
+  if (!ctx) return { ok: false, reason: "NOT_FOUND" };
 
   const db = supabaseAdmin();
-  const [{ data: property }, { data: participantRows }, { data: roomRows }] =
-    await Promise.all([
-      db
-        .from("properties")
-        .select("normalized_address")
-        .eq("id", ctx.inspection.property_id)
-        .maybeSingle(),
-      db
-        .from("inspection_participants")
-        .select("*")
-        .eq("inspection_id", ctx.inspection.id)
-        .order("joined_at", { ascending: true }),
-      db
-        .from("inspection_rooms")
-        .select("*")
-        .eq("inspection_id", ctx.inspection.id),
-    ]);
+  const [
+    { data: property, error: propertyError },
+    { data: participantRows, error: participantError },
+    { data: roomRows, error: roomError },
+  ] = await Promise.all([
+    db
+      .from("properties")
+      .select("normalized_address")
+      .eq("id", ctx.inspection.property_id)
+      .maybeSingle(),
+    db
+      .from("inspection_participants")
+      .select("*")
+      .eq("inspection_id", ctx.inspection.id)
+      .order("joined_at", { ascending: true }),
+    db
+      .from("inspection_rooms")
+      .select("*")
+      .eq("inspection_id", ctx.inspection.id),
+  ]);
+  // A fault on ANY of these three is READ_FAILED, never a silent []: an empty
+  // rooms array reads as a real, fully-unconfigured 0%-progress inspection, and
+  // an empty participant roster drops the private-room "Your room"/"Taken"
+  // labels — both are a fabricated record shown as if it were the truth.
+  if (propertyError || participantError || roomError) {
+    console.error(
+      "[inspection] view read failed:",
+      propertyError?.message ?? participantError?.message ?? roomError?.message,
+    );
+    return { ok: false, reason: "READ_FAILED" };
+  }
+
+  // The private-room assignments read is surfaced too: a fault there would
+  // silently mis-state who a private room belongs to.
+  const { assignments, readFailed: assignmentsFailed } =
+    await loadRoomAssignmentsResult(ctx.inspection.property_id);
+  if (assignmentsFailed) {
+    console.error("[inspection] view read failed: room assignments");
+    return { ok: false, reason: "READ_FAILED" };
+  }
 
   const participants = (participantRows ?? []) as ParticipantRow[];
   const rooms = (roomRows ?? []) as InspectionRoomRow[];
-  const assignments = await loadRoomAssignments(ctx.inspection.property_id);
 
   // Map occupancy -> participant so a private room can name its occupant
   // without exposing anything beyond who is in this household already.
@@ -302,24 +351,27 @@ export async function getInspectionViewForUser(
   }));
 
   return {
-    id: ctx.inspection.id,
-    propertyId: ctx.inspection.property_id,
-    propertyAddress: property?.normalized_address ?? "",
-    status: ctx.ref.status,
-    windowStartsAt: ctx.inspection.window_starts_at,
-    windowEndsAt: ctx.inspection.window_ends_at,
-    progress: getInspectionProgress(roomLikes),
-    roomWorkflowComplete: evaluateCompleteness(roomLikes).roomWorkflowComplete,
-    participants: participants.map((p) => ({
-      id: p.id,
-      occupancyId: p.property_occupancy_id,
-      role: p.role as InspectionParticipantView["role"],
-      status: p.status as InspectionParticipantView["status"],
-      isYou: p.property_occupancy_id === ctx.occupancy.id,
-    })),
-    rooms: roomViews,
-    viewerParticipantId: ctx.participant?.id ?? null,
-    viewerCanManage: canManageInspection(ctx.participant),
+    ok: true,
+    data: {
+      id: ctx.inspection.id,
+      propertyId: ctx.inspection.property_id,
+      propertyAddress: property?.normalized_address ?? "",
+      status: ctx.ref.status,
+      windowStartsAt: ctx.inspection.window_starts_at,
+      windowEndsAt: ctx.inspection.window_ends_at,
+      progress: getInspectionProgress(roomLikes),
+      roomWorkflowComplete: evaluateCompleteness(roomLikes).roomWorkflowComplete,
+      participants: participants.map((p) => ({
+        id: p.id,
+        occupancyId: p.property_occupancy_id,
+        role: p.role as InspectionParticipantView["role"],
+        status: p.status as InspectionParticipantView["status"],
+        isYou: p.property_occupancy_id === ctx.occupancy.id,
+      })),
+      rooms: roomViews,
+      viewerParticipantId: ctx.participant?.id ?? null,
+      viewerCanManage: canManageInspection(ctx.participant),
+    },
   };
 }
 

@@ -55,7 +55,7 @@ import {
   loadRoomAssignments,
   resolveInspectionContext,
 } from "@/lib/property/inspection-view";
-import type { InspectionView } from "@/lib/property/inspection-view-types";
+import type { InspectionViewOutcome } from "@/lib/property/inspection-view-types";
 
 export type ActionResult<T = undefined> =
   | ({ ok: true } & (T extends undefined ? { data?: undefined } : { data: T }))
@@ -636,14 +636,16 @@ export async function transitionInspection(
  *
  * A thin identity wrapper: it resolves `currentUserId()` and delegates to the
  * shared `getInspectionViewForUser` in `inspection-view.ts`, which the native
- * `/v1` route reaches with a bearer actor instead. The projection — and the
- * temporal gate that returns null for anyone who fails it, including a current
- * occupant whose period does not overlap this window — lives ONCE, there.
+ * `/v1` route reaches with a bearer actor instead. It surfaces the SAME
+ * `NOT_FOUND | READ_FAILED` outcome the shared reader returns — a signed-out
+ * caller is NOT_FOUND (there is nothing to show), never a read fault — so the
+ * page can tell "not yours / not there" from "a read broke". The projection and
+ * the temporal gate live ONCE, there.
  */
 export async function getInspectionView(
   inspectionId: string,
-): Promise<InspectionView | null> {
+): Promise<InspectionViewOutcome> {
   const userId = await currentUserId();
-  if (!userId) return null;
+  if (!userId) return { ok: false, reason: "NOT_FOUND" };
   return getInspectionViewForUser(String(inspectionId ?? ""), userId);
 }
