@@ -879,10 +879,13 @@ effect of any feature work.
   (inspection_id, status)` (0031) serves the access path; the GROUP BY runs over
   the small per-inspection row set.
 
-0041 is **independent** of 0039/0040 (it adds only a function over the
-already-applied `property_media`, 0031), so it may be applied on its own. After
-applying, regenerate `types.ts` (the shim becomes a zero-diff) and verify the
-grant is `service_role` only. Do not apply as a side effect of any feature work.
+0041's FUNCTION references only the already-applied `property_media` (0031), but it
+must **NOT** be applied independently: migrations advance in strict numerical order,
+and `0039`/`0040` are also PENDING. Apply the whole chain in order (`0039` → `0040`
+→ `0041`), verifying each, and treat `0041` as blocked if an earlier migration is
+not approved or fails verification — see the runbook below. After applying,
+regenerate `types.ts` (the shim becomes a zero-diff) and verify the grant is
+`service_role` only. Do not apply as a side effect of any feature work.
 
 **Runtime verification is PENDING** — the design is approved but the function has
 not run against a real database. Before production, apply 0041 in a non-prod

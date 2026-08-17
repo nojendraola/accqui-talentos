@@ -7,40 +7,63 @@ the server code that calls it are committed to the local baseline (`ea8007d`,
 **not been exercised against a real database**. This runbook is the gate between
 "committed" and "in production".
 
-## Deployment ordering — MIGRATION FIRST (non-negotiable)
+## Migration ordering — STRICT NUMERICAL ORDER, WHOLE PENDING CHAIN
 
-`0041` MUST be applied before any server code that calls `accepted_photo_counts`
-is deployed. The Hub readers (`getInspectionViewForUser` /
-`getInspectionDetailForUser`) call the RPC via a hand-written `types.ts` shim;
-until the function exists, the RPC errors and the reader returns `READ_FAILED`
-(fail-closed — never a fabricated `0`), so a code-before-migration deploy takes the
-whole Hub read down. Deploy order is therefore: **apply 0041 → confirm → deploy code.**
+`0041` is the LAST of a PENDING CHAIN, not a standalone step. `DB_BASELINE.md`
+records `0039` and `0040` as also PENDING (written, not applied). Migrations apply
+in **strict numerical order**, and 0041 must **never** be applied independently or
+ahead of an unapplied earlier migration — doing so is exactly the split-brain state
+AGENTS.md warns against (a later object advances while earlier ones lag).
 
-`0041` is independent of the other pending migrations (it adds only a function over
-the already-applied `property_media`, 0031), so it may be applied on its own; it
-does not require 0039/0040.
+> An earlier draft of this runbook wrongly called 0041 "independent, may be applied
+> on its own" because its *function body* references only the already-applied
+> `property_media` (0031). That is true of the SQL but irrelevant to the PROCESS:
+> the ledger must advance in order, so 0041 is gated on the whole pending chain.
 
-## Pre-production verification (run in a NON-PRODUCTION Supabase environment)
+Follow this in the target NON-PRODUCTION environment; do not apply anything in
+production until it has passed there:
 
-Do all of the following against a non-prod project that has `0027`–`0032` and
-`0041` applied, then — only if every step passes — promote to production.
+1. **Confirm the actual applied migration version** in the target environment — do
+   not assume; check what has really been applied, against `DB_BASELINE.md`.
+2. **Review every pending migration** between that version and `0041` (currently
+   `0039`, `0040`, `0041`) — each migration's header and its `DB_BASELINE.md` entry.
+3. **Apply approved migrations strictly in numerical order** (`0039` → `0040` →
+   `0041`). Never skip one to reach 0041.
+4. **Run each migration's verification procedure before continuing** to the next
+   (`0039`/`0040`: their column-count + object/grant checks per `DB_BASELINE.md`;
+   `0041`: the procedure in the next section).
+5. **If `0039` or `0040` is not approved, or fails verification, STOP.** Treat
+   `0041` and all server code that depends on `accepted_photo_counts` as BLOCKED —
+   do not apply `0041` over an incomplete or red chain.
+6. **Apply `0041` only after the preceding chain is green** (0039 and 0040 applied
+   and verified).
+7. **Then run `0041`'s own verification** (next section): `verify-0041-photo-counts.sql`,
+   grants/security checks, a representative `EXPLAIN ANALYZE`, schema-type
+   regeneration, and the complete backend gate.
+8. **Deploy server code only after the whole migration chain succeeds.** Until
+   `0041` exists the RPC errors and every Hub read is `READ_FAILED` (fail-closed,
+   never a fabricated `0`), so a code-before-migration deploy takes the Hub read
+   down — migration chain first, code second.
 
-1. **Apply 0041** (Supabase SQL editor or MCP `apply_migration`). Do NOT apply as a
-   side effect of feature work; it is a deliberate, reviewed step.
+## 0041 verification (ordering step 7 — run in a NON-PRODUCTION environment)
 
-2. **Behavioural assertion.** Run `scripts/verify-0041-photo-counts.sql`. Expect it
+Run these ONLY after the migration chain is green through 0041 (ordering §, steps
+1–6), against a non-prod project that has `0027`–`0040` **and** `0041` applied.
+Promote to production only if every step passes.
+
+1. **Behavioural assertion.** Run `scripts/verify-0041-photo-counts.sql`. Expect it
    to end with `SENTINEL|PASS: …` (it seeds a real HMO fixture, asserts the SHARED
    household total, the PRIVATE subject-scoping — two subjects in one reassigned
    room, each seeing only their own — and the PENDING exclusion, then rolls back).
    A `FAIL …` or `SKIPPED` line means do not promote.
 
-3. **Permission / grant checks.**
+2. **Permission / grant checks.**
    - `select proname, prosecdef from pg_proc where proname='accepted_photo_counts';`
      → `prosecdef = f` (SECURITY INVOKER, not DEFINER).
    - `select proacl from pg_proc where proname='accepted_photo_counts';`
      → EXECUTE for `service_role` only; **no** `anon` / `authenticated` / `public`.
 
-4. **Representative query-plan test.** With a representative volume of `property_media`
+3. **Representative query-plan test.** With a representative volume of `property_media`
    for one inspection (rooms × household × captures — seed it, since capture is OFF
    in every environment today and the table is otherwise empty), run
    `EXPLAIN ANALYZE` on the function body's query and confirm it uses
@@ -50,21 +73,25 @@ Do all of the following against a non-prod project that has `0027`–`0032` and
    analysis (no live plan was available at authoring time, empty table) concluded no
    new index is warranted.
 
-5. **PostgREST resolution.** After `create function`, PostgREST reloads its schema
+4. **PostgREST resolution.** After `create function`, PostgREST reloads its schema
    cache before `db.rpc("accepted_photo_counts")` resolves. Confirm the RPC works
    through PostgREST (not only via raw SQL) — until the cache reloads, every Hub read
    is `READ_FAILED` (fail-closed, but verify the window has passed before deploying).
 
-6. **Type regeneration.** Regenerate `src/lib/supabase/types.ts`
+5. **Schema-type regeneration.** Regenerate `src/lib/supabase/types.ts`
    (Supabase MCP `generate_typescript_types`); the hand-written 0041 shim becomes a
-   zero-diff. Re-run `tsc --noEmit`.
+   zero-diff. (Regen also picks up 0039/0040's tables — expect those too.)
+
+6. **Complete backend gate.** `npx tsc --noEmit` · `npm run test:unit` ·
+   `npm run check:openapi` · `npm run lint` — all green before promotion.
 
 ## Production deployment
 
-Only after steps 1–6 pass in non-prod: apply `0041` to production, confirm the grant
-+ PostgREST checks (steps 3, 5) there, THEN deploy the server code. Register the
-applied state in `docs/DB_BASELINE.md` (move the 0041 entry from PENDING to applied,
-with column/grant verification, per the file's convention).
+Only after the non-prod chain is fully green: apply the pending chain to production
+in the SAME strict order (`0039` → `0040` → `0041`, verifying each), confirm 0041's
+grant + PostgREST checks (verification §, steps 2 and 4) there, THEN deploy the
+server code. Register the applied state in `docs/DB_BASELINE.md` (move each entry
+from PENDING to applied, with column/grant verification, per the file's convention).
 
 ## Rollback
 
