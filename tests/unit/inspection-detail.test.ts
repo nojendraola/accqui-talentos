@@ -1,0 +1,518 @@
+// The `/v1/inspections/{id}` read model — `getInspectionDetailForUser` — with
+// the two I/O seams mocked (the service-role client and property authority) and
+// EVERYTHING else running for real: the temporal gate, the fail-closed enum
+// guards, the deterministic ordering and the projection itself.
+//
+// The pure temporal predicates are proven exhaustively in
+// inspection-access.test.ts; here they are exercised end to end through the
+// reader so the WIRE contract — what actually reaches a native client — is
+// pinned. The database and RLS are NOT under test (Vitest cannot reach them);
+// the in-code checks the reader performs before touching the service role ARE.
+//
+// The same file also pins the WEB projection's private-room LABELS, because that
+// logic moved verbatim out of a "use server" file and a silent regression there
+// would mislabel a housemate's bedroom.
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { loadSpec } from "../../scripts/check-openapi-drift.mjs";
+
+// Hoisted so the mock factories (lifted above imports) can close over them.
+const { adminState, authorityState } = vi.hoisted(() => ({
+  adminState: {
+    spec: {} as {
+      inspection?: { data: unknown; error?: unknown };
+      viewerParticipant?: { data: unknown; error?: unknown };
+      participants?: { data: unknown; error?: unknown };
+      rooms?: { data: unknown; error?: unknown };
+      property?: { data: unknown; error?: unknown };
+      assignments?: { data: unknown; error?: unknown };
+    },
+  },
+  authorityState: {
+    result: null as unknown,
+  },
+}));
+
+// A chainable fake of the supabase-js query builder. `.select`/`.eq` chain;
+// `.maybeSingle()` and `.order()` are terminal Promises; a bare awaited builder
+// (`await db.from(t).select().eq(...)`) resolves through `then`. Which fixture a
+// read gets is chosen by (table, terminal) — the same table read two ways (a
+// single viewer participant vs the ordered list) is disambiguated by the method.
+vi.mock("@/lib/supabase/admin", () => ({
+  supabaseAdmin: () => ({
+    from(table: string) {
+      const spec = adminState.spec;
+      const list = () => {
+        if (table === "inspection_rooms") return spec.rooms ?? { data: [], error: null };
+        if (table === "room_occupancy_assignments")
+          return spec.assignments ?? { data: [], error: null };
+        return { data: [], error: null };
+      };
+      const builder: Record<string, unknown> = {
+        select: () => builder,
+        eq: () => builder,
+        order: () => Promise.resolve(spec.participants ?? { data: [], error: null }),
+        maybeSingle: () =>
+          Promise.resolve(
+            table === "property_inspections"
+              ? (spec.inspection ?? { data: null, error: null })
+              : table === "properties"
+                ? (spec.property ?? { data: null, error: null })
+                : (spec.viewerParticipant ?? { data: null, error: null }),
+          ),
+        then: (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) =>
+          Promise.resolve(list()).then(res, rej),
+      };
+      return builder;
+    },
+  }),
+}));
+
+vi.mock("@/lib/property/access", () => ({
+  getPropertyAuthority: () => Promise.resolve(authorityState.result),
+}));
+
+import {
+  getInspectionDetailForUser,
+  getInspectionViewForUser,
+} from "@/lib/property/inspection-view";
+
+// ── Fixtures ────────────────────────────────────────────────────────────────
+
+const PROPERTY = "11111111-1111-1111-1111-111111111111";
+const INSPECTION_ID = "22222222-2222-2222-2222-222222222222";
+
+// The September Move-In: window 1 Sep → 14 Sep 2026 (windowEndsOn is end-1ms).
+const WINDOW_STARTS = "2026-09-01T00:00:00.000Z";
+const WINDOW_ENDS = "2026-09-15T00:00:00.000Z";
+
+function inspectionRow(over: Record<string, unknown> = {}) {
+  return {
+    id: INSPECTION_ID,
+    property_id: PROPERTY,
+    inspection_type: "MOVE_IN",
+    status: "IN_PROGRESS",
+    inspection_contract_version: 1,
+    window_starts_at: WINDOW_STARTS,
+    window_ends_at: WINDOW_ENDS,
+    started_at: "2026-09-02T09:00:00.000Z",
+    completed_at: null,
+    cancelled_at: null,
+    created_by_occupancy_id: "occ-lead",
+    created_at: WINDOW_STARTS,
+    updated_at: WINDOW_STARTS,
+    ...over,
+  };
+}
+
+/** Authority for an occupant whose period OVERLAPS the window. */
+function overlappingAuthority(occupancyId: string, over: Record<string, unknown> = {}) {
+  return {
+    occupancy: {
+      id: occupancyId,
+      property_id: PROPERTY,
+      status: "ACTIVE",
+      starts_on: "2026-08-01",
+      ends_on: null,
+      ...over,
+    },
+    canRead: true,
+    canManage: false,
+  };
+}
+
+function participantRow(over: Record<string, unknown> = {}) {
+  return {
+    id: "part-lead",
+    inspection_id: INSPECTION_ID,
+    property_id: PROPERTY,
+    property_occupancy_id: "occ-lead",
+    role: "LEAD",
+    status: "ACTIVE",
+    joined_at: "2026-09-01T10:00:00.000Z",
+    left_at: null,
+    submitted_at: null,
+    created_at: WINDOW_STARTS,
+    updated_at: WINDOW_STARTS,
+    ...over,
+  };
+}
+
+function roomRow(over: Record<string, unknown> = {}) {
+  return {
+    id: "room-1",
+    inspection_id: INSPECTION_ID,
+    property_id: PROPERTY,
+    property_room_id: "proom-1",
+    display_name_snapshot: "Kitchen",
+    room_type_snapshot: "kitchen",
+    room_scope: "SHARED",
+    status: "NOT_STARTED",
+    assigned_participant_id: null,
+    claim_expires_at: null,
+    claimed_at: null,
+    completed_at: null,
+    skip_reason: null,
+    skip_accepted_at: null,
+    skip_accepted_by_participant_id: null,
+    skipped_at: null,
+    skipped_by_participant_id: null,
+    started_at: null,
+    created_at: WINDOW_STARTS,
+    updated_at: WINDOW_STARTS,
+    ...over,
+  };
+}
+
+beforeEach(() => {
+  adminState.spec = {};
+  authorityState.result = null;
+});
+
+// ── The wire read: getInspectionDetailForUser ───────────────────────────────
+
+describe("getInspectionDetailForUser — who may read it", () => {
+  it("a LEAD participant reads the record, with viewerParticipantId set to their participant", async () => {
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: participantRow(), error: null },
+      participants: { data: [participantRow()], error: null },
+      rooms: { data: [roomRow()], error: null },
+    };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-lead");
+
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.data.id).toBe(INSPECTION_ID);
+    expect(out.data.propertyId).toBe(PROPERTY);
+    expect(out.data.inspectionType).toBe("MOVE_IN");
+    expect(out.data.status).toBe("IN_PROGRESS");
+    expect(out.data.inspectionContractVersion).toBe(1);
+    expect(out.data.windowStartsAt).toBe(WINDOW_STARTS);
+    expect(out.data.windowEndsAt).toBe(WINDOW_ENDS);
+    expect(out.data.startedAt).toBe("2026-09-02T09:00:00.000Z");
+    expect(out.data.completedAt).toBeNull();
+    expect(out.data.cancelledAt).toBeNull();
+    expect(out.data.viewerParticipantId).toBe("part-lead");
+    expect(out.data.participants).toEqual([
+      {
+        id: "part-lead",
+        inspectionId: INSPECTION_ID,
+        occupancyId: "occ-lead",
+        role: "LEAD",
+        status: "ACTIVE",
+      },
+    ]);
+  });
+
+  it("an eligible OVERLAPPING occupant who is NOT a participant still reads it, viewerParticipantId null", async () => {
+    // A housemate who overlaps the window but hasn't joined the inspection.
+    authorityState.result = overlappingAuthority("occ-housemate");
+    adminState.spec = {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: null, error: null }, // no participant row for them
+      participants: { data: [participantRow()], error: null },
+      rooms: { data: [roomRow()], error: null },
+    };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-housemate");
+
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.data.viewerParticipantId).toBeNull();
+  });
+
+  it("a STRANGER (no occupancy) gets NOT_FOUND, never an existence oracle", async () => {
+    authorityState.result = { occupancy: null, canRead: false, canManage: false };
+    adminState.spec = { inspection: { data: inspectionRow(), error: null } };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-stranger");
+
+    expect(out).toEqual({ ok: false, reason: "NOT_FOUND" });
+  });
+
+  it("a same-property occupant whose period does NOT overlap the window gets NOT_FOUND", async () => {
+    // Arrived October — after the September window closed. The REAL temporal
+    // gate (canViewInspectionSetup) rejects; property membership is not enough.
+    authorityState.result = overlappingAuthority("occ-late", { starts_on: "2026-10-01" });
+    adminState.spec = {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: null, error: null },
+    };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-late");
+
+    expect(out).toEqual({ ok: false, reason: "NOT_FOUND" });
+  });
+
+  it("a missing inspection is NOT_FOUND", async () => {
+    adminState.spec = { inspection: { data: null, error: null } };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-x");
+
+    expect(out).toEqual({ ok: false, reason: "NOT_FOUND" });
+  });
+
+  it("a CLOSED (CANCELLED) inspection is still readable by an overlapping occupant", async () => {
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = {
+      inspection: {
+        data: inspectionRow({
+          status: "CANCELLED",
+          cancelled_at: "2026-09-10T12:00:00.000Z",
+        }),
+        error: null,
+      },
+      viewerParticipant: { data: participantRow(), error: null },
+      participants: { data: [participantRow()], error: null },
+      rooms: { data: [roomRow()], error: null },
+    };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-lead");
+
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.data.status).toBe("CANCELLED");
+    expect(out.data.cancelledAt).toBe("2026-09-10T12:00:00.000Z");
+  });
+});
+
+describe("getInspectionDetailForUser — a query fault is 'we broke', not 'not there'", () => {
+  it("a database error on the inspection read is READ_FAILED, never NOT_FOUND", async () => {
+    adminState.spec = { inspection: { data: null, error: { message: "db down" } } };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-x");
+
+    expect(out).toEqual({ ok: false, reason: "READ_FAILED" });
+  });
+
+  it("a database error on the rooms read is READ_FAILED", async () => {
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: participantRow(), error: null },
+      participants: { data: [participantRow()], error: null },
+      rooms: { data: null, error: { message: "rooms read failed" } },
+    };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-lead");
+
+    expect(out).toEqual({ ok: false, reason: "READ_FAILED" });
+  });
+});
+
+describe("getInspectionDetailForUser — fail closed on the closed wire enums", () => {
+  it("an unclassifiable inspection status refuses the whole read (READ_FAILED)", async () => {
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = {
+      inspection: { data: inspectionRow({ status: "GOBBLEDYGOOK" }), error: null },
+      viewerParticipant: { data: participantRow(), error: null },
+    };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-lead");
+
+    expect(out).toEqual({ ok: false, reason: "READ_FAILED" });
+  });
+
+  it("a room whose snapshot scope is not a known enum is OMITTED, never guessed", async () => {
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: participantRow(), error: null },
+      participants: { data: [participantRow()], error: null },
+      rooms: {
+        data: [
+          roomRow({ id: "room-ok", room_scope: "SHARED", display_name_snapshot: "Kitchen" }),
+          roomRow({ id: "room-bad", room_scope: "MYSTERY", display_name_snapshot: "???" }),
+        ],
+        error: null,
+      },
+    };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-lead");
+
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.data.rooms.map((r) => r.id)).toEqual(["room-ok"]);
+  });
+});
+
+describe("getInspectionDetailForUser — deterministic room ordering", () => {
+  it("orders SHARED rooms before PRIVATE, then by displayName", async () => {
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: participantRow(), error: null },
+      participants: { data: [participantRow()], error: null },
+      rooms: {
+        data: [
+          roomRow({ id: "r-bathroom", room_scope: "SHARED", display_name_snapshot: "Bathroom", room_type_snapshot: "bathroom" }),
+          roomRow({ id: "r-box", room_scope: "PRIVATE", display_name_snapshot: "Box room", room_type_snapshot: "bedroom" }),
+          roomRow({ id: "r-attic", room_scope: "PRIVATE", display_name_snapshot: "Attic", room_type_snapshot: "bedroom" }),
+          roomRow({ id: "r-kitchen", room_scope: "SHARED", display_name_snapshot: "Kitchen", room_type_snapshot: "kitchen" }),
+        ],
+        error: null,
+      },
+    };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-lead");
+
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    // SHARED first (Bathroom < Kitchen), then PRIVATE (Attic < Box room).
+    expect(out.data.rooms.map((r) => r.id)).toEqual([
+      "r-bathroom",
+      "r-kitchen",
+      "r-attic",
+      "r-box",
+    ]);
+  });
+});
+
+describe("getInspectionDetailForUser — no cross-occupant / cross-property leakage", () => {
+  it("the wire body carries ONLY the approved fields — no address, occupant names, coordinates, or 'mine' labels", async () => {
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: participantRow(), error: null },
+      participants: { data: [participantRow()], error: null },
+      rooms: {
+        data: [roomRow({ room_scope: "PRIVATE", room_type_snapshot: "bedroom", assigned_participant_id: "part-other" })],
+        error: null,
+      },
+    };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-lead");
+
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(Object.keys(out.data).sort()).toEqual(
+      [
+        "cancelledAt",
+        "completedAt",
+        "id",
+        "inspectionContractVersion",
+        "inspectionType",
+        "participants",
+        "propertyId",
+        "rooms",
+        "startedAt",
+        "status",
+        "viewerParticipantId",
+        "windowEndsAt",
+        "windowStartsAt",
+      ].sort(),
+    );
+    // A private room names its scope and its holder (a participant id), but NEVER
+    // who the occupant IS, nor a server-computed "mine" — that matching is the
+    // client's job, and is where the boundary is easiest to get wrong.
+    const room = out.data.rooms[0];
+    expect(Object.keys(room).sort()).toEqual(
+      [
+        "assignedParticipantId",
+        "claimExpiresAt",
+        "displayName",
+        "id",
+        "inspectionId",
+        "propertyRoomId",
+        "roomScope",
+        "roomType",
+        "skipReason",
+        "status",
+      ].sort(),
+    );
+    expect(room).not.toHaveProperty("isYours");
+    expect(room).not.toHaveProperty("assignedOccupantLabel");
+    const participant = out.data.participants[0];
+    expect(Object.keys(participant).sort()).toEqual(
+      ["id", "inspectionId", "occupancyId", "role", "status"].sort(),
+    );
+    expect(participant).not.toHaveProperty("isYou");
+  });
+});
+
+describe("getInspectionDetailForUser — the body agrees with the OpenAPI schema", () => {
+  it("the projected object has exactly the fields InspectionDetail declares", async () => {
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: participantRow(), error: null },
+      participants: { data: [participantRow()], error: null },
+      rooms: { data: [roomRow({ room_scope: "PRIVATE", room_type_snapshot: "bedroom" })], error: null },
+    };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-lead");
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+
+    const spec = loadSpec() as {
+      components: { schemas: Record<string, { required?: string[] }> };
+    };
+    const schemas = spec.components.schemas;
+
+    // `required` on these schemas lists EVERY field (the reader never omits an
+    // optional), so the wire object's key set must equal the schema's exactly —
+    // a field in one but not the other is precisely the drift this asserts away.
+    expect(Object.keys(out.data).sort()).toEqual(
+      [...(schemas.InspectionDetail.required ?? [])].sort(),
+    );
+    expect(Object.keys(out.data.rooms[0]).sort()).toEqual(
+      [...(schemas.InspectionRoom.required ?? [])].sort(),
+    );
+    expect(Object.keys(out.data.participants[0]).sort()).toEqual(
+      [...(schemas.InspectionParticipant.required ?? [])].sort(),
+    );
+  });
+});
+
+// ── The web read: private-room LABELS preserved across the extraction ────────
+
+describe("getInspectionViewForUser — private-room labels (moved verbatim, pinned here)", () => {
+  it("labels the viewer's own private room 'Your room', a housemate's 'Taken', and an unassigned one null", async () => {
+    // occ-lead is the viewer; occ-mate is a housemate. Each holds one private
+    // room over the window; a third private room is assigned to nobody.
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: participantRow(), error: null },
+      property: { data: { normalized_address: "12 Test Street" }, error: null },
+      participants: {
+        data: [
+          participantRow({ id: "part-lead", property_occupancy_id: "occ-lead", role: "LEAD" }),
+          participantRow({ id: "part-mate", property_occupancy_id: "occ-mate", role: "CONTRIBUTOR" }),
+        ],
+        error: null,
+      },
+      rooms: {
+        data: [
+          roomRow({ id: "mine", property_room_id: "pr-mine", room_scope: "PRIVATE", room_type_snapshot: "bedroom", display_name_snapshot: "My room" }),
+          roomRow({ id: "theirs", property_room_id: "pr-theirs", room_scope: "PRIVATE", room_type_snapshot: "bedroom", display_name_snapshot: "Their room" }),
+          roomRow({ id: "nobody", property_room_id: "pr-nobody", room_scope: "PRIVATE", room_type_snapshot: "bedroom", display_name_snapshot: "Spare room" }),
+        ],
+        error: null,
+      },
+      assignments: {
+        data: [
+          { room_id: "pr-mine", property_occupancy_id: "occ-lead", starts_on: "2026-08-01", ends_on: null },
+          { room_id: "pr-theirs", property_occupancy_id: "occ-mate", starts_on: "2026-08-01", ends_on: null },
+        ],
+        error: null,
+      },
+    };
+
+    const view = await getInspectionViewForUser(INSPECTION_ID, "user-lead");
+
+    expect(view).not.toBeNull();
+    if (!view) return;
+    const byId = Object.fromEntries(view.rooms.map((r) => [r.id, r]));
+    expect(byId.mine.isYours).toBe(true);
+    expect(byId.mine.assignedOccupantLabel).toBe("Your room");
+    expect(byId.theirs.isYours).toBe(false);
+    expect(byId.theirs.assignedOccupantLabel).toBe("Taken");
+    expect(byId.nobody.assignedOccupantLabel).toBeNull();
+    // The web view DOES carry the address the wire deliberately withholds.
+    expect(view.propertyAddress).toBe("12 Test Street");
+  });
+});

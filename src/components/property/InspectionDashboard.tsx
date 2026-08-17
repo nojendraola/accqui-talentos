@@ -27,8 +27,8 @@ import {
   releaseInspectionRoom,
   setInspectionRoomStatus,
   beginInspectionWork,
-  type InspectionView,
 } from "@/app/property/inspection-actions";
+import type { InspectionView } from "@/lib/property/inspection-view-types";
 import type { CaptureSessionView } from "@/app/property/capture-actions";
 import { LocationCheck } from "@/components/property/LocationCheck";
 import { LiveCamera } from "@/components/property/LiveCamera";

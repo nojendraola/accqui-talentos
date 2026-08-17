@@ -216,6 +216,15 @@ function checkRefsResolve(spec, errors) {
 }
 
 /**
+ * Parse and return the OpenAPI spec object. Exported so a unit test can assert
+ * that the code's shapes agree with the contract without re-importing `js-yaml`
+ * (which ships no types) into a type-checked `.ts` file.
+ */
+export function loadSpec() {
+  return yaml.load(readFileSync(SPEC_PATH, "utf8"));
+}
+
+/**
  * Run all three checks. Pure (reads files, mutates nothing) so a unit test can
  * assert the result. Returns `{ ok, errors }`.
  */

@@ -48,6 +48,10 @@ export function isInspectionType(v: unknown): v is InspectionType {
   return typeof v === "string" && (INSPECTION_TYPES as readonly string[]).includes(v);
 }
 
+export function isInspectionStatus(v: unknown): v is InspectionStatus {
+  return typeof v === "string" && (INSPECTION_STATUSES as readonly string[]).includes(v);
+}
+
 // ── Window policy ──────────────────────────────────────────────────────────
 
 /**

@@ -41,25 +41,21 @@ import {
   canManageInspection,
   canParticipateInInspection,
   canUpdateInspectionRoom,
-  canViewInspectionSetup,
   isOccupancyAssignedToPrivateRoomAtInspection,
-  type InspectionRef,
   type OccupancyRef,
-  type ParticipantRef,
-  type RoomAssignmentRef,
 } from "@/lib/property/inspection-access";
-import {
-  evaluateCompleteness,
-  getInspectionProgress,
-  type InspectionProgress,
-  type InspectionRoomLike,
-} from "@/lib/property/inspection-progress";
-import { getPropertyAuthority } from "@/lib/property/access";
+import { evaluateCompleteness } from "@/lib/property/inspection-progress";
 import type { OccupancyStatus } from "@/lib/property/occupancy";
-
-type InspectionRow = Database["public"]["Tables"]["property_inspections"]["Row"];
-type ParticipantRow = Database["public"]["Tables"]["inspection_participants"]["Row"];
-type InspectionRoomRow = Database["public"]["Tables"]["inspection_rooms"]["Row"];
+// The inspection READ MODEL and the temporal choke point moved to a `server-only`
+// module so the native `/v1` route can share them — a "use server" file's exports
+// are callable actions, not importable helpers. This file keeps only the COOKIE
+// identity wrapper (`getInspectionView`); the projection lives once, there.
+import {
+  getInspectionViewForUser,
+  loadRoomAssignments,
+  resolveInspectionContext,
+} from "@/lib/property/inspection-view";
+import type { InspectionView } from "@/lib/property/inspection-view-types";
 
 export type ActionResult<T = undefined> =
   | ({ ok: true } & (T extends undefined ? { data?: undefined } : { data: T }))
@@ -73,126 +69,6 @@ async function currentUserId(): Promise<string | null> {
   const supabase = await supabaseServer();
   const { data } = await supabase.auth.getUser();
   return data.user?.id ?? null;
-}
-
-/** timestamptz -> ISO calendar date, for period arithmetic. */
-function toIsoDate(ts: string): string {
-  return new Date(ts).toISOString().slice(0, 10);
-}
-
-/**
- * The inspection window's last COVERED day.
- *
- * window_ends_at is an EXCLUSIVE instant, and the period helpers take an
- * INCLUSIVE last day — so the answer is the date of the last moment inside the
- * window, i.e. (end - 1ms). Subtracting a whole day instead would under-grant by
- * one day whenever the window does not end exactly at midnight, which is always,
- * because windows are created at now() + 14 days.
- *
- * The DATABASE is authoritative here: inspection_participant_guard() and
- * can_view_property_inspection() compare the real tstzrange against
- * occupancy_period() in Europe/London. This conversion exists so the service can
- * answer with a useful message first, and it is deliberately no LOOSER than the
- * database — at a timezone boundary it may deny a day the database would allow,
- * which fails closed.
- */
-function windowEndsOn(windowEndsAt: string): string {
-  return new Date(Date.parse(windowEndsAt) - 1).toISOString().slice(0, 10);
-}
-
-function toInspectionRef(row: InspectionRow): InspectionRef {
-  return {
-    id: row.id,
-    propertyId: row.property_id,
-    status: row.status as InspectionStatus,
-    windowStartsOn: toIsoDate(row.window_starts_at),
-    windowEndsOn: windowEndsOn(row.window_ends_at),
-  };
-}
-
-// ── Shared resolution ──────────────────────────────────────────────────────
-
-interface InspectionContext {
-  inspection: InspectionRow;
-  ref: InspectionRef;
-  occupancy: OccupancyRef;
-  participant: ParticipantRef | null;
-}
-
-/**
- * Resolve the caller's standing on an inspection.
- *
- * This is the single choke point every action goes through. It re-reads the
- * inspection from its id, resolves the caller's own occupancy at THAT
- * inspection's property (never trusting a supplied propertyId), and applies the
- * temporal test. An IDOR attempt with someone else's inspectionId therefore
- * fails here rather than deeper in.
- */
-async function resolveInspectionContext(
-  inspectionId: string,
-  userId: string,
-): Promise<InspectionContext | null> {
-  const db = supabaseAdmin();
-
-  const { data: inspection } = await db
-    .from("property_inspections")
-    .select("*")
-    .eq("id", inspectionId)
-    .maybeSingle();
-  if (!inspection) return null;
-
-  // Authority is resolved from the INSPECTION's property, not from any id the
-  // caller supplied.
-  const authority = await getPropertyAuthority(inspection.property_id, userId);
-  if (!authority.occupancy || !authority.canRead) return null;
-
-  const occupancy: OccupancyRef = {
-    id: authority.occupancy.id,
-    propertyId: authority.occupancy.property_id,
-    status: authority.occupancy.status as OccupancyStatus,
-    startsOn: authority.occupancy.starts_on,
-    endsOn: authority.occupancy.ends_on,
-  };
-
-  const ref = toInspectionRef(inspection);
-  // THE temporal gate. A later occupant fails here.
-  if (!canViewInspectionSetup(occupancy, ref)) return null;
-
-  const { data: participantRow } = await db
-    .from("inspection_participants")
-    .select("*")
-    .eq("inspection_id", inspectionId)
-    .eq("property_occupancy_id", occupancy.id)
-    .maybeSingle();
-
-  const participant: ParticipantRef | null = participantRow
-    ? {
-        id: participantRow.id,
-        inspectionId: participantRow.inspection_id,
-        propertyOccupancyId: participantRow.property_occupancy_id,
-        role: participantRow.role as ParticipantRef["role"],
-        status: participantRow.status as ParticipantRef["status"],
-      }
-    : null;
-
-  return { inspection, ref, occupancy, participant };
-}
-
-/** Periodised private-room assignments for this property. */
-async function loadRoomAssignments(
-  propertyId: string,
-): Promise<RoomAssignmentRef[]> {
-  const db = supabaseAdmin();
-  const { data } = await db
-    .from("room_occupancy_assignments")
-    .select("room_id, property_occupancy_id, starts_on, ends_on")
-    .eq("property_id", propertyId);
-  return (data ?? []).map((a) => ({
-    roomId: a.room_id,
-    propertyOccupancyId: a.property_occupancy_id,
-    startsOn: a.starts_on,
-    endsOn: a.ends_on,
-  }));
 }
 
 // ── Creation ───────────────────────────────────────────────────────────────
@@ -753,161 +629,21 @@ export async function transitionInspection(
   return { ok: true, data: { status: to } };
 }
 
-// ── Read model ─────────────────────────────────────────────────────────────
-
-export interface InspectionRoomView {
-  id: string;
-  propertyRoomId: string;
-  displayName: string;
-  roomType: string;
-  scope: "SHARED" | "PRIVATE";
-  status: InspectionRoomStatus;
-  /** Display label for the private room's occupant, or null for shared rooms. */
-  assignedOccupantLabel: string | null;
-  /** True when the VIEWER is the assigned occupant of this private room. */
-  isYours: boolean;
-  claimedByParticipantId: string | null;
-  claimExpiresAt: string | null;
-  skipReason: string | null;
-  skipAcceptedAt: string | null;
-}
-
-export interface InspectionParticipantView {
-  id: string;
-  occupancyId: string;
-  role: ParticipantRef["role"];
-  status: ParticipantRef["status"];
-  isYou: boolean;
-}
-
-export interface InspectionView {
-  id: string;
-  propertyId: string;
-  propertyAddress: string;
-  status: InspectionStatus;
-  windowStartsAt: string;
-  windowEndsAt: string;
-  progress: InspectionProgress;
-  roomWorkflowComplete: boolean;
-  participants: InspectionParticipantView[];
-  rooms: InspectionRoomView[];
-  viewerParticipantId: string | null;
-  viewerCanManage: boolean;
-}
+// ── Read model (web identity wrapper) ──────────────────────────────────────
 
 /**
- * Everything the dashboard renders, resolved server-side.
+ * Everything the WEB dashboard renders, resolved from the COOKIE session.
  *
- * Returns null for anyone who fails the temporal gate — including a current
- * occupant of the same property whose occupancy does not overlap this
- * inspection's window.
+ * A thin identity wrapper: it resolves `currentUserId()` and delegates to the
+ * shared `getInspectionViewForUser` in `inspection-view.ts`, which the native
+ * `/v1` route reaches with a bearer actor instead. The projection — and the
+ * temporal gate that returns null for anyone who fails it, including a current
+ * occupant whose period does not overlap this window — lives ONCE, there.
  */
 export async function getInspectionView(
   inspectionId: string,
 ): Promise<InspectionView | null> {
   const userId = await currentUserId();
   if (!userId) return null;
-
-  const ctx = await resolveInspectionContext(String(inspectionId ?? ""), userId);
-  if (!ctx) return null;
-
-  const db = supabaseAdmin();
-  const [{ data: property }, { data: participantRows }, { data: roomRows }] =
-    await Promise.all([
-      db
-        .from("properties")
-        .select("normalized_address")
-        .eq("id", ctx.inspection.property_id)
-        .maybeSingle(),
-      db
-        .from("inspection_participants")
-        .select("*")
-        .eq("inspection_id", ctx.inspection.id)
-        .order("joined_at", { ascending: true }),
-      db
-        .from("inspection_rooms")
-        .select("*")
-        .eq("inspection_id", ctx.inspection.id),
-    ]);
-
-  const participants = (participantRows ?? []) as ParticipantRow[];
-  const rooms = (roomRows ?? []) as InspectionRoomRow[];
-  const assignments = await loadRoomAssignments(ctx.inspection.property_id);
-
-  // Map occupancy -> participant so a private room can name its occupant
-  // without exposing anything beyond who is in this household already.
-  const occupancyToParticipant = new Map(
-    participants.map((p) => [p.property_occupancy_id, p]),
-  );
-
-  const roomViews: InspectionRoomView[] = rooms
-    .map((r) => {
-      const assignment =
-        r.room_scope === "PRIVATE"
-          ? assignments.find(
-              (a) =>
-                a.roomId === r.property_room_id &&
-                // Only an assignment overlapping THIS window is meaningful.
-                isOccupancyAssignedToPrivateRoomAtInspection(
-                  a.propertyOccupancyId,
-                  r.property_room_id,
-                  assignments,
-                  ctx.ref,
-                ),
-            )
-          : undefined;
-      const isYours = assignment?.propertyOccupancyId === ctx.occupancy.id;
-      return {
-        id: r.id,
-        propertyRoomId: r.property_room_id,
-        displayName: r.display_name_snapshot,
-        roomType: r.room_type_snapshot,
-        scope: r.room_scope as "SHARED" | "PRIVATE",
-        status: r.status as InspectionRoomStatus,
-        assignedOccupantLabel: assignment
-          ? occupancyToParticipant.has(assignment.propertyOccupancyId)
-            ? isYours
-              ? "Your room"
-              : "Taken"
-            : null
-          : null,
-        isYours,
-        claimedByParticipantId: r.assigned_participant_id,
-        claimExpiresAt: r.claim_expires_at,
-        skipReason: r.skip_reason,
-        skipAcceptedAt: r.skip_accepted_at,
-      };
-    })
-    .sort((a, b) => {
-      if (a.scope !== b.scope) return a.scope === "SHARED" ? -1 : 1;
-      return a.displayName.localeCompare(b.displayName);
-    });
-
-  const roomLikes: InspectionRoomLike[] = rooms.map((r) => ({
-    id: r.id,
-    status: r.status as InspectionRoomStatus,
-    roomScope: r.room_scope as "SHARED" | "PRIVATE",
-    skipAcceptedAt: r.skip_accepted_at,
-  }));
-
-  return {
-    id: ctx.inspection.id,
-    propertyId: ctx.inspection.property_id,
-    propertyAddress: property?.normalized_address ?? "",
-    status: ctx.ref.status,
-    windowStartsAt: ctx.inspection.window_starts_at,
-    windowEndsAt: ctx.inspection.window_ends_at,
-    progress: getInspectionProgress(roomLikes),
-    roomWorkflowComplete: evaluateCompleteness(roomLikes).roomWorkflowComplete,
-    participants: participants.map((p) => ({
-      id: p.id,
-      occupancyId: p.property_occupancy_id,
-      role: p.role as ParticipantRef["role"],
-      status: p.status as ParticipantRef["status"],
-      isYou: p.property_occupancy_id === ctx.occupancy.id,
-    })),
-    rooms: roomViews,
-    viewerParticipantId: ctx.participant?.id ?? null,
-    viewerCanManage: canManageInspection(ctx.participant),
-  };
+  return getInspectionViewForUser(String(inspectionId ?? ""), userId);
 }

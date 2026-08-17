@@ -789,14 +789,14 @@ paths:
 
   # ────────────────────────────────────────────────────────────────────────
   /v1/inspections/{id}:
-    x-status: planned
+    x-status: implemented
     parameters:
       - $ref: "#/components/parameters/InspectionId"
     get:
       operationId: getInspection
       tags: [Inspections]
-      x-status: planned
-      summary: Read one Move-In Record. (PLANNED — not deployed.)
+      x-status: implemented
+      summary: Read one Move-In Record.
       description: |
         **Implemented.**
 
@@ -831,10 +831,12 @@ paths:
                 $ref: "#/components/schemas/InspectionDetailResponse"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenSetupRequired"
         "404":
           $ref: "#/components/responses/NotFound"
-        "429":
-          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/AuthCheckUnavailable"
         "500":
           $ref: "#/components/responses/Internal"
 
