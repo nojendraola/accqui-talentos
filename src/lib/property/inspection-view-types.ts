@@ -46,6 +46,13 @@ export interface InspectionRoomView {
   claimExpiresAt: string | null;
   skipReason: string | null;
   skipAcceptedAt: string | null;
+  /**
+   * Accepted (server-saved, READY) photo evidence for this room, or `null` when
+   * not disclosed. SHARED rooms carry the household aggregate; a PRIVATE room's
+   * count is `null` for anyone but its assigned occupant (non-disclosure, never
+   * `0`). See `evidence-counts.ts` and the 2A.2 data-contract audit.
+   */
+  acceptedPhotoCount: number | null;
 }
 
 export interface InspectionParticipantView {
@@ -101,6 +108,20 @@ export interface InspectionRoom {
   assignedParticipantId: string | null;
   claimExpiresAt: string | null;
   skipReason: string | null;
+  /**
+   * Accepted (server-saved, READY) photo evidence for this room, or `null` when
+   * not disclosed to this viewer.
+   *
+   * SHARED rooms carry the HOUSEHOLD aggregate — every authorised participant's
+   * accepted photos — so a shared room reads coherently no matter who captured
+   * them. A PRIVATE room's count is returned ONLY to its assigned occupant; for
+   * anyone else it is `null` (non-disclosure, deliberately distinct from `0`).
+   * The server computes this; the client never aggregates. It is the ONLY
+   * evidence fact on the wire — no uploader identity, timestamp, path or media id.
+   * "Room workflow complete" and "photos saved" stay separate: a COMPLETE room
+   * still reports its own count, and workflow completion never implies evidence.
+   */
+  acceptedPhotoCount: number | null;
 }
 
 export interface InspectionParticipant {

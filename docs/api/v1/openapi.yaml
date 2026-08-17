@@ -2202,6 +2202,7 @@ components:
         - assignedParticipantId
         - claimExpiresAt
         - skipReason
+        - acceptedPhotoCount
       properties:
         id:
           $ref: "#/components/schemas/Uuid"
@@ -2243,6 +2244,33 @@ components:
           description: |
             Free text, required when a room is skipped. A skipped room is a
             recorded decision with a reason, never a gap.
+        acceptedPhotoCount:
+          type: [integer, "null"]
+          minimum: 0
+          description: |
+            Accepted (server-saved, `READY`) photo evidence for this room, or
+            `null` when it is not disclosed to this viewer.
+
+            **SHARED rooms carry the HOUSEHOLD aggregate** — every authorised
+            participant's accepted photos — so a shared room reads coherently
+            regardless of who captured them, and it is disclosed to the same
+            audience that already sees the room and its workflow status: anyone
+            whose occupancy overlaps the inspection window. **A PRIVATE room's count
+            is returned only to its assigned occupant**; for anyone else it is
+            `null` (non-disclosure, deliberately distinct from `0`). The server
+            computes this; a client never aggregates. The count is shared-room
+            PROGRESS — one aggregate integer alongside the statuses already shown —
+            not evidence access: the photograph BYTES stay uploader-only, so no
+            uploader identity, timestamp, filename, path or media id crosses the
+            wire, only the tally.
+
+            Evidence completeness is SEPARATE from room workflow status: a room
+            whose `status` is `COMPLETE` still reports its own `acceptedPhotoCount`,
+            and a count of `0` never implies "not complete" (nor the reverse). Only
+            `READY` counts — pending, uploading, quarantined, failed and purged
+            evidence is excluded. A count of `0` is the zero-state ("No photos saved
+            yet"); `null` is the non-disclosure sentinel — a private room that is
+            not the viewer's — and is shown as no count at all, never as a zero.
 
     InspectionParticipant:
       type: object

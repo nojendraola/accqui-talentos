@@ -26,6 +26,7 @@ const { adminState, authorityState } = vi.hoisted(() => ({
       rooms?: { data: unknown; error?: unknown };
       property?: { data: unknown; error?: unknown };
       assignments?: { data: unknown; error?: unknown };
+      media?: { data: unknown; error?: unknown };
     },
   },
   authorityState: {
@@ -46,11 +47,15 @@ vi.mock("@/lib/supabase/admin", () => ({
         if (table === "inspection_rooms") return spec.rooms ?? { data: [], error: null };
         if (table === "room_occupancy_assignments")
           return spec.assignments ?? { data: [], error: null };
+        // The DB applies the media_type='PHOTO' AND status='READY' AND
+        // inspection_id filter; these fixtures are already the accepted rows.
+        if (table === "property_media") return spec.media ?? { data: [], error: null };
         return { data: [], error: null };
       };
       const builder: Record<string, unknown> = {
         select: () => builder,
         eq: () => builder,
+        limit: () => builder,
         order: () => Promise.resolve(spec.participants ?? { data: [], error: null }),
         maybeSingle: () =>
           Promise.resolve(
@@ -337,6 +342,28 @@ describe("getInspectionDetailForUser — fail closed on the closed wire enums", 
     if (!out.ok) return;
     expect(out.data.rooms.map((r) => r.id)).toEqual(["room-ok"]);
   });
+
+  it("a room whose snapshot room_type is not a known enum is OMITTED too, never guessed", async () => {
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: participantRow(), error: null },
+      participants: { data: [participantRow()], error: null },
+      rooms: {
+        data: [
+          roomRow({ id: "room-ok", room_type_snapshot: "kitchen" }),
+          roomRow({ id: "room-bad", room_type_snapshot: "TARDIS" }),
+        ],
+        error: null,
+      },
+    };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-lead");
+
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.data.rooms.map((r) => r.id)).toEqual(["room-ok"]);
+  });
 });
 
 describe("getInspectionDetailForUser — deterministic room ordering", () => {
@@ -411,6 +438,7 @@ describe("getInspectionDetailForUser — no cross-occupant / cross-property leak
     const room = out.data.rooms[0];
     expect(Object.keys(room).sort()).toEqual(
       [
+        "acceptedPhotoCount",
         "assignedParticipantId",
         "claimExpiresAt",
         "displayName",
@@ -467,6 +495,169 @@ describe("getInspectionDetailForUser — the body agrees with the OpenAPI schema
   });
 });
 
+// ── The wire read: per-room accepted-photo count (household / private rule) ──
+// The disclosure RULE is proven exhaustively in evidence-counts.test.ts; here it
+// is exercised end to end through the reader so the WIRE field is pinned. The
+// mock ignores the DB filters, so these fixtures ARE already the accepted
+// (media_type=PHOTO, status=READY) rows — the reader's job under test is scoping
+// and read-safety, not the SQL predicate.
+
+describe("getInspectionDetailForUser — acceptedPhotoCount", () => {
+  it("a SHARED room carries the HOUSEHOLD aggregate, whoever captured the photos", async () => {
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: participantRow(), error: null },
+      participants: { data: [participantRow()], error: null },
+      rooms: { data: [roomRow({ id: "room-1", room_scope: "SHARED" })], error: null },
+      media: {
+        data: [
+          { inspection_room_id: "room-1", room_scope_snapshot: "SHARED", subject_occupancy_id: null },
+          { inspection_room_id: "room-1", room_scope_snapshot: "SHARED", subject_occupancy_id: null },
+          { inspection_room_id: "room-1", room_scope_snapshot: "SHARED", subject_occupancy_id: null },
+        ],
+        error: null,
+      },
+    };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-lead");
+
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.data.rooms[0].acceptedPhotoCount).toBe(3);
+  });
+
+  it("a PRIVATE room reports the viewer's own count, and NULL for a housemate's room", async () => {
+    // occ-lead is the viewer. They hold pr-mine; occ-mate holds pr-theirs.
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: participantRow(), error: null },
+      participants: {
+        data: [
+          participantRow(),
+          participantRow({ id: "part-mate", property_occupancy_id: "occ-mate", role: "CONTRIBUTOR" }),
+        ],
+        error: null,
+      },
+      rooms: {
+        data: [
+          roomRow({ id: "mine", property_room_id: "pr-mine", room_scope: "PRIVATE", room_type_snapshot: "bedroom", display_name_snapshot: "My room" }),
+          roomRow({ id: "theirs", property_room_id: "pr-theirs", room_scope: "PRIVATE", room_type_snapshot: "bedroom", display_name_snapshot: "Their room" }),
+        ],
+        error: null,
+      },
+      assignments: {
+        data: [
+          { room_id: "pr-mine", property_occupancy_id: "occ-lead", starts_on: "2026-08-01", ends_on: null },
+          { room_id: "pr-theirs", property_occupancy_id: "occ-mate", starts_on: "2026-08-01", ends_on: null },
+        ],
+        error: null,
+      },
+      media: {
+        data: [
+          { inspection_room_id: "mine", room_scope_snapshot: "PRIVATE", subject_occupancy_id: "occ-lead" },
+          { inspection_room_id: "theirs", room_scope_snapshot: "PRIVATE", subject_occupancy_id: "occ-mate" },
+          { inspection_room_id: "theirs", room_scope_snapshot: "PRIVATE", subject_occupancy_id: "occ-mate" },
+        ],
+        error: null,
+      },
+    };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-lead");
+
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    const byId = Object.fromEntries(out.data.rooms.map((r) => [r.id, r]));
+    expect(byId.mine.acceptedPhotoCount).toBe(1);
+    // A housemate's private room is NOT disclosed — null, never '0 photos'.
+    expect(byId.theirs.acceptedPhotoCount).toBeNull();
+  });
+
+  it("an overlapping occupant who is NOT a participant STILL sees the shared count — audience is occupancy-overlap, not participation", async () => {
+    // The approved audience is anyone whose occupancy overlaps the window (the
+    // same audience that already sees the room + its status), NOT only
+    // participants. A housemate who reaches the Hub via the IN_PROGRESS entry
+    // state before formally joining must see the household count. Pinning this
+    // stops a future review re-narrowing it to participants-only; the BYTES stay
+    // uploader-only, only the tally is shared.
+    authorityState.result = overlappingAuthority("occ-housemate");
+    adminState.spec = {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: null, error: null }, // overlaps, but not a participant
+      participants: { data: [participantRow()], error: null },
+      rooms: { data: [roomRow({ id: "room-1", room_scope: "SHARED" })], error: null },
+      media: {
+        data: [
+          { inspection_room_id: "room-1", room_scope_snapshot: "SHARED", subject_occupancy_id: null },
+          { inspection_room_id: "room-1", room_scope_snapshot: "SHARED", subject_occupancy_id: null },
+        ],
+        error: null,
+      },
+    };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-housemate");
+
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    // Confirm the viewer really is a non-participant, and still receives the count.
+    expect(out.data.viewerParticipantId).toBeNull();
+    expect(out.data.rooms[0].acceptedPhotoCount).toBe(2);
+  });
+
+  it("a COMPLETE room still reports its own count — workflow completion is NOT evidence", async () => {
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: participantRow(), error: null },
+      participants: { data: [participantRow()], error: null },
+      rooms: { data: [roomRow({ id: "room-1", room_scope: "SHARED", status: "COMPLETE" })], error: null },
+      media: { data: [], error: null },
+    };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-lead");
+
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    // COMPLETE, yet zero accepted photos: the two facts are independent.
+    expect(out.data.rooms[0].status).toBe("COMPLETE");
+    expect(out.data.rooms[0].acceptedPhotoCount).toBe(0);
+  });
+
+  it("a database error on the accepted-photo read is READ_FAILED, never a silent 0", async () => {
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: participantRow(), error: null },
+      participants: { data: [participantRow()], error: null },
+      rooms: { data: [roomRow()], error: null },
+      media: { data: null, error: { message: "media read failed" } },
+    };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-lead");
+
+    expect(out).toEqual({ ok: false, reason: "READ_FAILED" });
+  });
+
+  it("a database error on the room-assignments read is READ_FAILED (the native count needs it)", async () => {
+    // The native path did not read assignments before this slice; the private-room
+    // disclosure rule now requires it, so its fault must surface like any other —
+    // never a silent count computed against missing assignments.
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: participantRow(), error: null },
+      participants: { data: [participantRow()], error: null },
+      rooms: { data: [roomRow()], error: null },
+      assignments: { data: null, error: { message: "assignments read failed" } },
+    };
+
+    const out = await getInspectionDetailForUser(INSPECTION_ID, "user-lead");
+
+    expect(out).toEqual({ ok: false, reason: "READ_FAILED" });
+  });
+});
+
 // ── The web read: private-room LABELS preserved across the extraction ────────
 
 describe("getInspectionViewForUser — private-room labels (moved verbatim, pinned here)", () => {
@@ -515,6 +706,32 @@ describe("getInspectionViewForUser — private-room labels (moved verbatim, pinn
     expect(byId.nobody.assignedOccupantLabel).toBeNull();
     // The web view DOES carry the address the wire deliberately withholds.
     expect(view.propertyAddress).toBe("12 Test Street");
+  });
+
+  it("carries the household accepted-photo count onto the web room view", async () => {
+    // Symmetry with the native wire: the web projection binds the same count.
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = {
+      inspection: { data: inspectionRow(), error: null },
+      viewerParticipant: { data: participantRow(), error: null },
+      property: { data: { normalized_address: "12 Test Street" }, error: null },
+      participants: { data: [participantRow()], error: null },
+      rooms: { data: [roomRow({ id: "room-1", room_scope: "SHARED" })], error: null },
+      assignments: { data: [], error: null },
+      media: {
+        data: [
+          { inspection_room_id: "room-1", room_scope_snapshot: "SHARED", subject_occupancy_id: null },
+          { inspection_room_id: "room-1", room_scope_snapshot: "SHARED", subject_occupancy_id: null },
+        ],
+        error: null,
+      },
+    };
+
+    const outcome = await getInspectionViewForUser(INSPECTION_ID, "user-lead");
+
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.data.rooms[0].acceptedPhotoCount).toBe(2);
   });
 });
 
@@ -569,6 +786,15 @@ describe("getInspectionViewForUser — read-safety (NOT_FOUND vs READ_FAILED)", 
   it("a ROOM-ASSIGNMENTS failure is READ_FAILED, never silently dropped private-room labels", async () => {
     authorityState.result = overlappingAuthority("occ-lead");
     adminState.spec = validSpec({ assignments: { data: null, error: { message: "assignments read failed" } } });
+
+    const outcome = await getInspectionViewForUser(INSPECTION_ID, "user-lead");
+
+    expect(outcome).toEqual({ ok: false, reason: "READ_FAILED" });
+  });
+
+  it("an ACCEPTED-PHOTO aggregate failure is READ_FAILED, never a silent 'no photos' for every room", async () => {
+    authorityState.result = overlappingAuthority("occ-lead");
+    adminState.spec = validSpec({ media: { data: null, error: { message: "media read failed" } } });
 
     const outcome = await getInspectionViewForUser(INSPECTION_ID, "user-lead");
 

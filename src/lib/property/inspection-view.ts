@@ -37,6 +37,10 @@ import {
   getInspectionProgress,
   type InspectionRoomLike,
 } from "@/lib/property/inspection-progress";
+import {
+  computeAcceptedPhotoCounts,
+  type AcceptedPhotoRow,
+} from "@/lib/property/evidence-counts";
 import { getPropertyAuthority } from "@/lib/property/access";
 import type { OccupancyStatus } from "@/lib/property/occupancy";
 import {
@@ -226,6 +230,63 @@ export async function loadRoomAssignments(
   return (await loadRoomAssignmentsResult(propertyId)).assignments;
 }
 
+/**
+ * Ceiling for a single inspection's accepted-photo read. Set FAR above any
+ * conceivable move-in — even a large HMO (tens of rooms × a full household × a
+ * thorough per-room capture) is comfortably under this, so a legitimate record
+ * never hits it. It bounds OUR OWN request and lets a runaway/abusive read fail
+ * closed (READ_FAILED) rather than count against a partial set.
+ *
+ * It does NOT detect a PostgREST `db-max-rows` cap set *below* this ceiling — that
+ * truncates server-side with no error, which a client length check cannot see.
+ * Keeping `db-max-rows` unset (or above this) is a deployment invariant, not
+ * something enforced here; none is configured today.
+ */
+const ACCEPTED_PHOTO_ROW_CAP = 50000;
+
+/**
+ * Accepted (READY) PHOTO evidence rows for an inspection, WITH the read fault
+ * surfaced — reduced to ONLY the three columns the count decision needs.
+ *
+ * Never selects a path, filename, hash, timestamp or media id: the Hub discloses
+ * a count and nothing else, so those columns never leave the database. The fault
+ * is surfaced for the same reason the assignments read is — a failure here must
+ * become READ_FAILED, because a silently empty result reads as the honest,
+ * alarming-to-be-wrong "no photos saved" for every room. `subject_occupancy_id`
+ * is loaded only to apply the private-room rule server-side; it is never returned
+ * on the wire.
+ */
+export async function loadAcceptedPhotoRowsResult(
+  inspectionId: string,
+): Promise<{ rows: AcceptedPhotoRow[]; readFailed: boolean }> {
+  const db = supabaseAdmin();
+  const { data, error } = await db
+    .from("property_media")
+    .select("inspection_room_id, room_scope_snapshot, subject_occupancy_id")
+    .eq("inspection_id", inspectionId)
+    .eq("media_type", "PHOTO")
+    .eq("status", "READY")
+    // Bound the read explicitly (this select scales with the whole inspection —
+    // rooms × household × captures — unlike the naturally-small room/participant
+    // reads). Reaching the ceiling is anomalous, never a legitimate move-in, so
+    // we fail closed rather than count against a partial set. See
+    // ACCEPTED_PHOTO_ROW_CAP for exactly what this does and does not guard.
+    .limit(ACCEPTED_PHOTO_ROW_CAP);
+  if (error) return { rows: [], readFailed: true };
+  if ((data ?? []).length >= ACCEPTED_PHOTO_ROW_CAP) {
+    console.error("[inspection] accepted-photo read hit the row cap — refusing a possibly-truncated count");
+    return { rows: [], readFailed: true };
+  }
+  return {
+    rows: (data ?? []).map((r) => ({
+      inspectionRoomId: r.inspection_room_id,
+      roomScopeSnapshot: r.room_scope_snapshot as "SHARED" | "PRIVATE",
+      subjectOccupancyId: r.subject_occupancy_id,
+    })),
+    readFailed: false,
+  };
+}
+
 // ── Web dashboard read (InspectionView) ────────────────────────────────────
 
 /**
@@ -282,17 +343,44 @@ export async function getInspectionViewForUser(
     return { ok: false, reason: "READ_FAILED" };
   }
 
-  // The private-room assignments read is surfaced too: a fault there would
-  // silently mis-state who a private room belongs to.
-  const { assignments, readFailed: assignmentsFailed } =
-    await loadRoomAssignmentsResult(ctx.inspection.property_id);
+  // The private-room assignments read and the accepted-photo aggregate are
+  // surfaced too: a fault in either would silently mis-state the record — the
+  // assignments decide who a private room belongs to, and the photo aggregate
+  // becomes each room's disclosed count, where a silently empty result reads as
+  // the honest-but-wrong "no photos saved" for every room.
+  const [
+    { assignments, readFailed: assignmentsFailed },
+    { rows: photoRows, readFailed: photosFailed },
+  ] = await Promise.all([
+    loadRoomAssignmentsResult(ctx.inspection.property_id),
+    loadAcceptedPhotoRowsResult(ctx.inspection.id),
+  ]);
   if (assignmentsFailed) {
     console.error("[inspection] view read failed: room assignments");
+    return { ok: false, reason: "READ_FAILED" };
+  }
+  if (photosFailed) {
+    console.error("[inspection] view read failed: accepted photo counts");
     return { ok: false, reason: "READ_FAILED" };
   }
 
   const participants = (participantRows ?? []) as ParticipantRow[];
   const rooms = (roomRows ?? []) as InspectionRoomRow[];
+
+  // Per-room disclosable accepted-photo count — HOUSEHOLD for SHARED rooms,
+  // assigned-occupant-only for PRIVATE (null for anyone else). Computed on the
+  // server; the client never aggregates. Keyed by inspection_rooms.id.
+  const photoCounts = computeAcceptedPhotoCounts(
+    photoRows,
+    rooms.map((r) => ({
+      id: r.id,
+      propertyRoomId: r.property_room_id,
+      scope: r.room_scope as "SHARED" | "PRIVATE",
+    })),
+    { occupancyId: ctx.occupancy.id },
+    assignments,
+    ctx.ref,
+  );
 
   // Map occupancy -> participant so a private room can name its occupant
   // without exposing anything beyond who is in this household already.
@@ -336,6 +424,7 @@ export async function getInspectionViewForUser(
         claimExpiresAt: r.claim_expires_at,
         skipReason: r.skip_reason,
         skipAcceptedAt: r.skip_accepted_at,
+        acceptedPhotoCount: photoCounts.get(r.id) ?? null,
       };
     })
     .sort((a, b) => {
@@ -441,6 +530,37 @@ export async function getInspectionDetailForUser(
   const participants = (participantRows ?? []) as ParticipantRow[];
   const rooms = (roomRows ?? []) as InspectionRoomRow[];
 
+  // The accepted-photo count is a SERVER decision (household for SHARED,
+  // assigned-occupant-only for PRIVATE), so the native path — which otherwise
+  // sends assignedParticipantId and lets the client decide "mine" — must load
+  // the assignments here to apply the private-room rule itself. Both reads are
+  // surfaced: a fault becomes READ_FAILED, never a silent 0/null that would read
+  // as "no photos saved". `subject_occupancy_id` stays server-side.
+  const [assignmentsResult, photosResult] = await Promise.all([
+    loadRoomAssignmentsResult(ctx.inspection.property_id),
+    loadAcceptedPhotoRowsResult(ctx.inspection.id),
+  ]);
+  if (assignmentsResult.readFailed) {
+    console.error("[inspection] detail read failed: room assignments");
+    return { ok: false, reason: "READ_FAILED" };
+  }
+  if (photosResult.readFailed) {
+    console.error("[inspection] detail read failed: accepted photo counts");
+    return { ok: false, reason: "READ_FAILED" };
+  }
+
+  const photoCounts = computeAcceptedPhotoCounts(
+    photosResult.rows,
+    rooms.flatMap((r) =>
+      isRoomScope(r.room_scope)
+        ? [{ id: r.id, propertyRoomId: r.property_room_id, scope: r.room_scope }]
+        : [],
+    ),
+    { occupancyId: ctx.occupancy.id },
+    assignmentsResult.assignments,
+    ctx.ref,
+  );
+
   const roomViews: InspectionRoom[] = rooms
     .flatMap((r) => {
       // FAIL CLOSED, per room. `scope` and `type` snapshots predate no default
@@ -462,6 +582,7 @@ export async function getInspectionDetailForUser(
           assignedParticipantId: r.assigned_participant_id,
           claimExpiresAt: r.claim_expires_at,
           skipReason: r.skip_reason,
+          acceptedPhotoCount: photoCounts.get(r.id) ?? null,
         },
       ];
     })
