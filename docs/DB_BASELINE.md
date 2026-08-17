@@ -883,3 +883,10 @@ effect of any feature work.
 already-applied `property_media`, 0031), so it may be applied on its own. After
 applying, regenerate `types.ts` (the shim becomes a zero-diff) and verify the
 grant is `service_role` only. Do not apply as a side effect of any feature work.
+
+**Runtime verification is PENDING** — the design is approved but the function has
+not run against a real database. Before production, apply 0041 in a non-prod
+environment and run the full checklist (verify script, grant checks, a
+representative query-plan test, PostgREST resolution): see
+`docs/architecture/move-in-hub-photo-count-runbook.md`. Migration-first ordering
+(apply 0041 → deploy code) is mandatory.
