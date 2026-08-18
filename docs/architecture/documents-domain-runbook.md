@@ -59,6 +59,21 @@ A run that ends `SENTINEL|...` with no `FAIL` substring passes; the transaction 
 
 ---
 
+## Environment variables (`.env.example` is gitignored — this is the tracked list)
+
+| Variable | Default | Effect |
+|---|---|---|
+| `PROPERTY_MOVE_IN_DOCUMENTS_ENABLED` | `false` | The feature flag. Only the literal `true` enables it; every renter endpoint re-checks it and fails closed. |
+| `PROPERTY_DOCUMENTS_MAX_BYTES` | `26214400` (25MB) | Per-file limit. Clamped to the 25MB schema/bucket ceiling — a larger value needs a migration. |
+| `PROPERTY_DOCUMENTS_MAX_ACTIVE` | `100` | Max active documents per property (server-enforced under the advisory lock). |
+| `PROPERTY_DOCUMENTS_MAX_TOTAL_BYTES` | `1073741824` (1GB) | Max total bytes per property (checked at authorise on declared size, re-checked at finalise on actual). |
+| `PROPERTY_DOCUMENTS_SCANNER_URL` | unset | **Unset = scanner UNAVAILABLE**; finalisation fails closed (never promotes). |
+| `PROPERTY_DOCUMENTS_SCAN_CALLBACK_AUDIENCE` | unset | Expected OIDC audience. **Unset = callback dark (401).** |
+| `PROPERTY_DOCUMENTS_SCANNER_PRINCIPAL_EMAIL` | unset | Expected scanner service-account. **REQUIRED with the audience** — the callback is dark unless BOTH are set. |
+| `PROPERTY_DOCUMENTS_STALE_HOURS` | `6` | Reaper staleness. Hardened: a blank/0/negative value falls back to 6. |
+| `PROPERTY_DOCUMENTS_UPLOAD_TTL_MINUTES` / `…_FINALISATION_GRACE_MINUTES` / `…_READ_URL_TTL_SECONDS` | `5` / `10` / `300` | Upload window, finalisation grace, download-URL TTL. |
+| `CRON_SECRET` | unset | Shared secret gating the `/api/internal/reap-documents` route + its Netlify trigger. Unset = the cleanup is dark. |
+
 ## Which harness proves which requirement (do NOT overclaim)
 
 Vitest **cannot reach the database or RLS** in this repo (AGENTS.md). The Slice D1 test
@@ -89,7 +104,9 @@ predicate's *intent*; only the SQL script proves the DB *enforces* it.
 3. **Scanner deployment + operation.** No AV/malware scanning exists anywhere in the codebase today.
    The scanner (declare formats PDF/JPEG/PNG only), the finalisation→scan enqueue (idempotent), and
    the scan-callback promote-to-clean must all be built and proven. **Fail closed**: scanner failure,
-   timeout, or suspicious content must never promote or transition READY.
+   timeout, or suspicious content must never promote or transition READY. The callback stays dark
+   (401) until BOTH `PROPERTY_DOCUMENTS_SCAN_CALLBACK_AUDIENCE` and
+   `PROPERTY_DOCUMENTS_SCANNER_PRINCIPAL_EMAIL` are configured (audience alone is not enough).
 4. **Purge executor.** Build a real, idempotent PURGE_REQUESTED→PURGED executor (storage-first, the
    reaper pattern). Keep **policy-driven** purge DISABLED until retention is approved (blocker 5).
 5. **Legal/privacy retention — UNDECIDED.** Do not invent a retention period; do not enable automatic
