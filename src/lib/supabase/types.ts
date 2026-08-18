@@ -2324,6 +2324,7 @@ export type Database = {
           uploaded_at: string | null
           uploaded_by_occupancy_id: string
           visibility_snapshot: string
+          visibility_tenancy_id: string | null
         }
         Insert: {
           access_window_end?: string | null
@@ -2359,6 +2360,7 @@ export type Database = {
           uploaded_at?: string | null
           uploaded_by_occupancy_id: string
           visibility_snapshot: string
+          visibility_tenancy_id?: string | null
         }
         Update: {
           access_window_end?: string | null
@@ -2394,6 +2396,7 @@ export type Database = {
           uploaded_at?: string | null
           uploaded_by_occupancy_id?: string
           visibility_snapshot?: string
+          visibility_tenancy_id?: string | null
         }
         Relationships: []
       }
@@ -3907,6 +3910,7 @@ export type Database = {
           p_upload_expires_at: string
           p_uploaded_by_occupancy_id: string
           p_visibility: string
+          p_visibility_tenancy_id: string | null
         }
         Returns: Json
       }

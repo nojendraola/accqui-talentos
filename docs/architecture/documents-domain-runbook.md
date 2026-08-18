@@ -12,7 +12,7 @@ The feature ships behind **`documentsEnabled=false`** and stays there until ever
 
 ## Migration ordering — STRICT NUMERICAL ORDER, WHOLE PENDING CHAIN
 
-Five migrations are PENDING: **0039 → 0040 → 0041 → 0042 → 0043**. They apply in strict numerical
+Five migrations are PENDING: **0039 → 0040 → 0041 → 0042 → 0043 → 0044**. They apply in strict numerical
 order, each verified before the next. **They must NOT be applied independently** — even though
 0042's objects reference only already-applied tables (0027 occupancy predicates, 0031
 property_media patterns), the ledger advances as one chain. 0043 (race-safe authorise/finalise/
@@ -83,7 +83,7 @@ requirements split across three harnesses, and the report must say which is whic
 |---|---|
 | Temporal overlap; former/future occupant disclosure; private-vs-shared selection | **Pure TS** — the `periodsOverlap` twin + a pure disclosure function (mirrors `discloseAcceptedPhotoCounts`) |
 | Pending/rejected/superseded excluded from counts; aggregate-failure → READ_FAILED; one-query (rpc) | **Mocked-`rpc` Vitest** (the `rpcCalls` one-query pattern) |
-| RLS admit/deny; grants; write-denial; immutability; the real aggregate output | **SQL only** — `scripts/verify-0042-documents.sql`, run against an applied DB |
+| RLS admit/deny; grants; write-denial; immutability; the real aggregate output; concurrency | **SQL + disposable DB** — `scripts/db-verify/run.sh` stands up a throwaway Postgres, applies 0042→0044, and runs `verify-0042/0043/0044` + quota/idempotency/supersession concurrency + EXPLAIN. RAN AND PASSED locally; production apply still outstanding. |
 
 An unqualified "RLS is tested" claim is false: Vitest proves the TS twin agrees with the SQL
 predicate's *intent*; only the SQL script proves the DB *enforces* it.
@@ -129,7 +129,7 @@ predicate's *intent*; only the SQL script proves the DB *enforces* it.
    authoritative household/tenancy period (which may be broader than the uploader's own occupancy).
    The derivation rule must be settled and covered by server tests.
 
-8a. **🔴 Open-ended SHARED window inherits to future occupants (needs a product decision).** When
+8a. **✅ RESOLVED by 0044 — Open-ended SHARED window no longer inherits.** When
    the tenancy/occupancy has NO end date (an ongoing/rolling tenancy, or a still-resident uploader),
    the derived `access_window_end` is null — an OPEN window `[start, +∞)`. Because the column is
    IMMUTABLE (frozen at READY), it can never close, so a LATER, disjoint occupant's period overlaps
@@ -139,9 +139,12 @@ predicate's *intent*; only the SQL script proves the DB *enforces* it.
    resolutions all need a decision: (a) forbid an open SHARED window and require the read predicate
    to also test co-residency with the uploader's occupancy; (b) bound the window to a resolved
    household end at authorise; (c) accept the exposure for rolling tenancies as a product choice.
-   This is a **flag-on blocker**: `documentsEnabled` must not flip on until it is decided. The
-   feature is flag-off, so there is no live exposure today. Bounded (dated) tenancies are already
-   correct — only the open-ended case is affected.
+   0044 pins every SHARED document to an immutable `visibility_tenancy_id` and requires the
+   viewer's occupancy to be in that SAME tenancy AND overlap the window. A later occupant of a
+   DIFFERENT tenancy is denied even with an open window (proven: `verify-0044` F3, and the
+   disposable-DB run). `tenancy_id`-as-access is a DELIBERATE, CTO-locked exception for the
+   Documents domain (it overrides the general AGENTS.md rule only here). This is no longer a
+   flag-on blocker.
 9. **Figma state variants — NOT DESIGNED.** The Documents screen (Core-19, `194:3584`) has no
    empty / loading / uploading / failed / detail / viewer state variants, and "Add a document"
    (`194:3588`) has no destination. The iOS Documents screen is **blocked** on these being designed;

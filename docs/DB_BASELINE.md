@@ -967,3 +967,36 @@ hand-written shims in `src/lib/supabase/types.ts` (Args + `Returns: Json`). Veri
 `scripts/verify-0043-documents-authorize.sql`; the advisory-lock serialisation under parallel
 connections is a post-apply concurrent-harness item. Do not apply as a side effect. Documents ships
 flag-off regardless — see the runbook.
+
+### 0044 — SHARED visibility scoped to tenancy/household period, **PENDING (written, NOT applied)**
+
+- **0044** (`0044_property_documents_visibility_scope.sql`) — the D1.1 privacy correction. Closes
+  the open-ended-window inheritance hole in 0042: a SHARED document was visible to any occupancy
+  OVERLAPPING a pinned time window, so an open window (rolling tenancy) leaked to a later, unrelated
+  occupant. **PENDING.**
+- Adds an **immutable** `visibility_tenancy_id` column (composite-FK to `tenancies(id, property_id)`;
+  a CHECK requires it for SHARED and forbids it for PRIVATE; the guard rejects ANY change to it, at
+  any status). Rewrites the SHARED predicate in ALL THREE places to **SAME TENANCY *and* WINDOW
+  OVERLAP** — `can_view_shared_document(property_id, visibility_tenancy_id, start, end)` (4-arg, drops
+  the 3-arg), `viewer_visible_document_count`, and the RLS SELECT policy. PRIVATE stays uploader-only.
+- **Security posture (per CTO):** `authorize`/`finalize`/`promote_property_document` switch to
+  **SECURITY INVOKER** (they run as service_role, which already bypasses RLS — DEFINER was
+  unnecessary). `can_view_shared_document` stays SECURITY DEFINER (an RLS predicate that must
+  authoritatively read occupancies to decide access — the genuinely-necessary case). All qualify
+  relations under `search_path=''`; write RPCs EXECUTE service_role-only, the predicate
+  authenticated+service_role.
+- `authorize_property_document` gains `p_visibility_tenancy_id` (drops the 21-arg, creates the 22-arg);
+  the service derives the scope server-side from the uploader's ACTIVE occupancy and fails closed
+  (`SHARED_SCOPE_UNAVAILABLE`) when there is no authoritative tenancy. The client never supplies it.
+
+Strict apply order is now **0039 → 0040 → 0041 → 0042 → 0043 → 0044**. 0044 depends on 0042/0043.
+
+**Disposable-DB verification RAN and PASSED.** `scripts/db-verify/run.sh` stands up a throwaway
+local Postgres (Docker), seeds the Supabase + property prerequisites, applies 0042→0043→0044, and
+runs `verify-0042/0043/0044` + concurrent-quota + idempotency + concurrent-supersession + EXPLAIN.
+All green; the run caught (and this change fixed) a real 0044 policy-drop ordering bug and two
+under-length idempotency keys in the verify scripts. **EXPLAIN at 300-doc / 61-occupancy volume:**
+the count predicate uses `property_documents_current_idx` (0042) on the doc side and
+`occupancies_id_property_uq` (0027) on the occupancy side — both existing; **0044 adds NO index**
+(evidence-backed, ~5.5 ms). This local proof NEVER touches a remote project; production apply of the
+chain remains outstanding.

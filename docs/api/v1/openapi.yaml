@@ -2063,6 +2063,7 @@ components:
         `src/lib/property/document-service.ts`.
       enum:
         - OCCUPANCY_AMBIGUOUS
+        - SHARED_SCOPE_UNAVAILABLE
         - TITLE_REQUIRED
         - TITLE_TOO_LONG
         - FILE_TOO_LARGE
@@ -2151,7 +2152,10 @@ components:
         A one-key signed upload authorisation against the PRIVATE quarantine
         bucket. `bucket`/`path` are present because the browser's
         `uploadToSignedUrl` needs them; the path is server-chosen from validated
-        UUIDs and minted without upsert.
+        UUIDs and minted without upsert. For files near the 25 MB limit, `token` +
+        `bucket` + `path` are also usable with Supabase's RESUMABLE (TUS) endpoint
+        `${storage-host}/storage/v1/upload/resumable` (`upsert=false`); see
+        docs/architecture/documents-upload-reliability-audit.md.
       required: [bucket, path, token, signedUrl, uploadExpiresAt, finalisationDeadline]
       properties:
         bucket: { type: string }
