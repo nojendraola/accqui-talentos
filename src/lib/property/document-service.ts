@@ -93,6 +93,7 @@ export type AuthorizeReason =
   | "QUOTA_ACTIVE_EXCEEDED"
   | "QUOTA_TOTAL_EXCEEDED"
   | "INVALID_IDEMPOTENCY_KEY"
+  | "SHARED_SCOPE_UNAVAILABLE"
   | "SUPERSEDE_NOT_FOUND"
   | "SUPERSEDE_FORBIDDEN"
   | "SUPERSEDE_NOT_READY"
@@ -152,6 +153,18 @@ export async function authorizeDocumentUpload(
   }
   const occupancy = resolved.occupancy;
 
+  // SHARED documents are pinned to the uploader's authoritative tenancy/household
+  // period. With no tenancy we cannot bound the household, so we FAIL CLOSED rather
+  // than fall back to a time-only scope that a later, unrelated occupant could
+  // inherit. The client never supplies this — it is derived here, server-side.
+  let visibilityTenancyId: string | null = null;
+  if (input.visibility === "SHARED") {
+    if (!occupancy.tenancyId) {
+      return refuse("SHARED_SCOPE_UNAVAILABLE", "We couldn't confirm the household for this document.");
+    }
+    visibilityTenancyId = occupancy.tenancyId;
+  }
+
   // Supersession: only the READY original's uploader may replace it.
   let supersedesId: string | null = null;
   if (input.supersedesDocumentId) {
@@ -193,6 +206,7 @@ export async function authorizeDocumentUpload(
     p_title: titleCheck.title,
     p_source: input.source,
     p_visibility: input.visibility,
+    p_visibility_tenancy_id: visibilityTenancyId,
     p_subject_occupancy_id: input.visibility === "PRIVATE" ? occupancy.id : null,
     p_access_window_start: window.start,
     p_access_window_end: window.end,

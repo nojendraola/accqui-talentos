@@ -21,6 +21,8 @@ export interface ViewerOccupancy {
   status: OccupancyStatus;
   startsOn: string;
   endsOn: string | null;
+  /** The authoritative tenancy/household-period this occupancy belongs to. */
+  tenancyId: string | null;
 }
 
 /** The client-facing shape. No path, hash, scan detail, occupancy/user id, or window. */
@@ -56,6 +58,9 @@ export type ActiveOccupancyResolution =
   | { ok: true; occupancy: ViewerOccupancy; canManage: boolean }
   | { ok: false; reason: "NO_OCCUPANCY" | "OCCUPANCY_AMBIGUOUS" | "READ_FAILED" };
 
+// The SELECT for a full occupancy record used by both resolvers.
+const OCCUPANCY_COLS = "id, status, starts_on, ends_on, can_manage, tenancy_id";
+
 /**
  * Resolve the ONE unambiguous ACTIVE occupancy for a user at a property.
  *
@@ -70,7 +75,7 @@ export async function resolveActiveOccupancy(
   const db = supabaseAdmin();
   const { data, error } = await db
     .from("property_occupancies")
-    .select("id, status, starts_on, ends_on, can_manage")
+    .select(OCCUPANCY_COLS)
     .eq("property_id", propertyId)
     .eq("user_id", userId)
     .eq("status", "ACTIVE");
@@ -81,7 +86,7 @@ export async function resolveActiveOccupancy(
   const r = rows[0];
   return {
     ok: true,
-    occupancy: { id: r.id, status: "ACTIVE", startsOn: r.starts_on, endsOn: r.ends_on },
+    occupancy: { id: r.id, status: "ACTIVE", startsOn: r.starts_on, endsOn: r.ends_on, tenancyId: r.tenancy_id },
     canManage: r.can_manage === true,
   };
 }
@@ -114,6 +119,7 @@ export async function loadViewerOccupancies(
       status: r.status as OccupancyStatus,
       startsOn: r.starts_on,
       endsOn: r.ends_on,
+      tenancyId: r.tenancy_id,
     })),
     tenancyIds: rows.map((r) => r.tenancy_id).filter((t): t is string => Boolean(t)),
   };
@@ -180,8 +186,13 @@ export function isDocumentVisibleTo(row: DocumentRow, viewerOccupancies: ViewerO
 
   if (row.visibility_snapshot === "SHARED") {
     const docWindow = { startsOn: row.access_window_start, endsOn: row.access_window_end };
-    return viewerOccupancies.some((o) =>
-      periodsOverlap(docWindow, { startsOn: o.startsOn, endsOn: o.endsOn }),
+    // SAME tenancy AND window overlap — time alone is not a household boundary, so a
+    // later occupant of a DIFFERENT tenancy never inherits, even with an open window.
+    return viewerOccupancies.some(
+      (o) =>
+        o.tenancyId !== null &&
+        o.tenancyId === row.visibility_tenancy_id &&
+        periodsOverlap(docWindow, { startsOn: o.startsOn, endsOn: o.endsOn }),
     );
   }
   if (row.visibility_snapshot === "PRIVATE") {

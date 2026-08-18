@@ -38,6 +38,8 @@ export function authorizeErrorToApi(o: Refusal<AuthorizeDocumentOutcome>): ApiEr
       return new ApiError("CONFLICT", 409, o.message, { reason: "QUOTA_ACTIVE_EXCEEDED" });
     case "QUOTA_TOTAL_EXCEEDED":
       return new ApiError("CONFLICT", 409, o.message, { reason: "QUOTA_TOTAL_EXCEEDED" });
+    case "SHARED_SCOPE_UNAVAILABLE":
+      return new ApiError("CONFLICT", 409, o.message, { reason: "SHARED_SCOPE_UNAVAILABLE" });
     case "SUPERSEDE_NOT_FOUND":
       return ApiError.notFound(o.message);
     case "SUPERSEDE_FORBIDDEN":
