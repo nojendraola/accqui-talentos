@@ -54,6 +54,17 @@ begin
   r := r || format('G3 shared-predicate-authenticated=%s; ',
     case when has_function_privilege('authenticated',
       'public.can_view_shared_document(uuid,date,date)','execute') then 'PASS' else 'FAIL' end);
+  -- 0043 authorise/finalise/promote functions: service_role ONLY (never renter-reachable).
+  r := r || format('G4 authorize-fn-NOT-authenticated=%s; ',
+    case when has_function_privilege('authenticated',
+      'public.authorize_property_document(uuid,uuid,uuid,uuid,text,text,text,text,uuid,date,date,date,text,text,bigint,text,uuid,timestamptz,timestamptz,integer,bigint)',
+      'execute') then 'FAIL' else 'PASS' end);
+  r := r || format('G5 finalize-fn-service_role=%s; ',
+    case when has_function_privilege('service_role',
+      'public.finalize_property_document(uuid,bigint,text,text,bigint)','execute') then 'PASS' else 'FAIL' end);
+  r := r || format('G6 promote-fn-NOT-authenticated=%s; ',
+    case when has_function_privilege('authenticated',
+      'public.promote_property_document(uuid)','execute') then 'FAIL' else 'PASS' end);
 
   -- ══ F0. FIXTURES ══
   insert into public.properties (normalized_address,address_line1,postcode,jurisdiction,created_by)

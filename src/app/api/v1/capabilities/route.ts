@@ -47,6 +47,7 @@ import {
   isPropertyAiVideoEnabled,
 } from "@/lib/property/ai";
 import { isVideoEnabled } from "@/lib/property/video";
+import { isDocumentsEnabled } from "@/lib/property/documents";
 import { isBetaCohortMember } from "@/lib/property/beta-cohort";
 
 // The cohort lookup needs the service-role client and the Supabase admin SDK.
@@ -66,6 +67,7 @@ type CapabilitiesPayload = {
     captureEnabled: boolean;
     videoEnabled: boolean;
     aiEnabled: boolean;
+    documentsEnabled: boolean;
     betaCohort: boolean;
   };
 };
@@ -111,6 +113,10 @@ export async function GET(request: Request): Promise<Response> {
         aiEnabled:
           isPropertyAiEnabled() &&
           (isPropertyAiImageEnabled() || isPropertyAiVideoEnabled()),
+        // A single flag, not a composed AND — the whole Documents feature is dark
+        // until the runbook's production blockers clear (Cloud Run identity,
+        // scanner, purge). Fail-closed on the literal "true".
+        documentsEnabled: isDocumentsEnabled(),
         betaCohort: await resolveCohort(actor.userId),
       },
     };

@@ -12,11 +12,12 @@ The feature ships behind **`documentsEnabled=false`** and stays there until ever
 
 ## Migration ordering — STRICT NUMERICAL ORDER, WHOLE PENDING CHAIN
 
-Four migrations are PENDING: **0039 → 0040 → 0041 → 0042**. They apply in strict numerical
-order, each verified before the next. **0042 must NOT be applied independently** — even though
-its objects reference only already-applied tables (0027 occupancy predicates, 0031 property_media
-patterns), the ledger advances as one chain. If any earlier migration is unapproved or fails
-verification, 0042 is blocked.
+Five migrations are PENDING: **0039 → 0040 → 0041 → 0042 → 0043**. They apply in strict numerical
+order, each verified before the next. **They must NOT be applied independently** — even though
+0042's objects reference only already-applied tables (0027 occupancy predicates, 0031
+property_media patterns), the ledger advances as one chain. 0043 (race-safe authorise/finalise/
+promote functions) depends on 0042's `property_documents`. If any earlier migration is unapproved
+or fails verification, the rest are blocked.
 
 1. Apply `0039`, verify (column counts), regenerate `types.ts` (its shim becomes a zero-diff).
 2. Apply `0040`, verify, regenerate.

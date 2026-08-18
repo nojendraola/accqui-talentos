@@ -987,6 +987,257 @@ paths:
               schema: { $ref: "#/components/schemas/ApiFailure" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "500": { $ref: "#/components/responses/Internal" }
+  /v1/properties/{propertyId}/documents:
+    x-status: implemented
+    parameters:
+      - $ref: "#/components/parameters/PropertyId"
+    get:
+      operationId: listDocuments
+      tags: [Properties]
+      x-status: implemented
+      summary: List a home's saved tenancy documents.
+      description: |
+        **Implemented.** READY, non-superseded documents the caller may see —
+        SHARED within the pinned household window (their occupancy overlaps it) or
+        their own PRIVATE. A read fault is `INTERNAL`, never an empty success.
+      responses:
+        "200":
+          description: The viewer-visible documents (possibly empty).
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+            Vary: { $ref: "#/components/headers/VaryAuthorization" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentListResponse" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`FORBIDDEN` — account setup incomplete."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "503":
+          description: "`FEATURE_DISABLED` — Documents is switched off."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "500": { $ref: "#/components/responses/Internal" }
+    post:
+      operationId: authorizeDocumentUpload
+      tags: [Properties]
+      x-status: implemented
+      summary: Authorise a document upload.
+      description: |
+        **Implemented.** Resolves the caller's ONE ACTIVE occupancy, derives the
+        immutable access window server-side, enforces title/MIME/size and the
+        race-safe per-property quotas, and returns a short-lived quarantine upload
+        target. Idempotent by `Idempotency-Key`.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AuthorizeDocumentRequest" }
+      responses:
+        "201":
+          description: Upload authorised (or an idempotent replay of the original).
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+            Vary: { $ref: "#/components/headers/VaryAuthorization" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UploadAuthorizationResponse" }
+        "400":
+          description: "`BAD_REQUEST`. `error.details.reason` may be a `DocumentsFailureReason`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`FORBIDDEN` — no access to this home."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "409":
+          description: "`CONFLICT` — quota reached, ambiguous occupancy, or supersede state."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "503":
+          description: "`FEATURE_DISABLED` / `UNAVAILABLE`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "500": { $ref: "#/components/responses/Internal" }
+  /v1/properties/{propertyId}/documents/summary:
+    x-status: implemented
+    parameters:
+      - $ref: "#/components/parameters/PropertyId"
+    get:
+      operationId: documentSummary
+      tags: [Properties]
+      x-status: implemented
+      summary: Count the viewer-visible READY documents.
+      description: |
+        **Implemented.** A DB-computed count for the Move-In Hub card, with the
+        SAME visibility semantics as the list. Zero visible documents is a real
+        `0`; a query fault is `INTERNAL`, never `0`.
+      responses:
+        "200":
+          description: The count.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+            Vary: { $ref: "#/components/headers/VaryAuthorization" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentSummaryResponse" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "503":
+          description: "`FEATURE_DISABLED`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "500": { $ref: "#/components/responses/Internal" }
+  /v1/documents/{documentId}/finalise:
+    x-status: implemented
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    post:
+      operationId: finaliseDocument
+      tags: [Properties]
+      x-status: implemented
+      summary: Finalise an uploaded document.
+      description: |
+        **Implemented.** Verifies the STORED bytes (size, MIME signature,
+        SHA-256), commits the provenance and enqueues exactly one scan job.
+        Idempotent — a re-call returns the current state.
+      responses:
+        "200":
+          description: The document's state after finalisation.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+            Vary: { $ref: "#/components/headers/VaryAuthorization" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentStateResponse" }
+        "400":
+          description: "`BAD_REQUEST` — bytes missing, too large, or wrong type."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`FORBIDDEN` — not the uploader."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "404":
+          description: "`NOT_FOUND`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "409":
+          description: "`CONFLICT` — window closed, quota, or not finalisable."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "503":
+          description: "`FEATURE_DISABLED` / `UNAVAILABLE` (scanner)."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "500": { $ref: "#/components/responses/Internal" }
+  /v1/documents/{documentId}/download:
+    x-status: implemented
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    get:
+      operationId: downloadDocument
+      tags: [Properties]
+      x-status: implemented
+      summary: Get a short-lived download URL.
+      description: |
+        **Implemented.** A short-lived signed URL against the clean bucket, for a
+        READY document the caller may see. No URL exists before READY.
+      responses:
+        "200":
+          description: A short-lived download URL.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+            Vary: { $ref: "#/components/headers/VaryAuthorization" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentDownloadResponse" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404":
+          description: "`NOT_FOUND` — no such document for this caller."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "409":
+          description: "`CONFLICT` — the caller's own document is not READY yet."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "503":
+          description: "`FEATURE_DISABLED` / `UNAVAILABLE`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "500": { $ref: "#/components/responses/Internal" }
+  /v1/documents/{documentId}/supersede:
+    x-status: implemented
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    post:
+      operationId: supersedeDocument
+      tags: [Properties]
+      x-status: implemented
+      summary: Authorise a replacement for a document.
+      description: |
+        **Implemented.** Authorises a new upload that replaces a READY document.
+        The original stays current until the replacement reaches READY, when it is
+        superseded in the same transaction. Idempotent by `Idempotency-Key`.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SupersedeDocumentRequest" }
+      responses:
+        "201":
+          description: Replacement authorised.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+            Vary: { $ref: "#/components/headers/VaryAuthorization" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UploadAuthorizationResponse" }
+        "400":
+          description: "`BAD_REQUEST`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`FORBIDDEN` — only the uploader may replace."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "404":
+          description: "`NOT_FOUND`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "409":
+          description: "`CONFLICT` — quota or not-ready-to-replace."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "503":
+          description: "`FEATURE_DISABLED` / `UNAVAILABLE`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "500": { $ref: "#/components/responses/Internal" }
+  /v1/documents/{documentId}/withdraw:
+    x-status: implemented
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    post:
+      operationId: withdrawDocument
+      tags: [Properties]
+      x-status: implemented
+      summary: Withdraw (remove) a document.
+      description: |
+        **Implemented.** Idempotently moves a READY (or REJECTED/FAILED) document
+        to `PURGE_REQUESTED`; an internal job later erases the bytes and tombstones
+        the row. Only the uploader may withdraw.
+      responses:
+        "200":
+          description: The document's state after withdrawal.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControlPrivate" }
+            Vary: { $ref: "#/components/headers/VaryAuthorization" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentStateResponse" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`FORBIDDEN` — not the uploader."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "404":
+          description: "`NOT_FOUND`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "409":
+          description: "`CONFLICT` — not in a withdrawable state."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "503":
+          description: "`FEATURE_DISABLED`."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "500": { $ref: "#/components/responses/Internal" }
+
 components:
   # ──────────────────────────────────────────────────────────────────────────
   securitySchemes:
@@ -1038,6 +1289,13 @@ components:
       in: path
       required: true
       description: Inspection id.
+      schema:
+        $ref: "#/components/schemas/Uuid"
+    DocumentId:
+      name: documentId
+      in: path
+      required: true
+      description: Document id.
       schema:
         $ref: "#/components/schemas/Uuid"
     IdempotencyKey:
@@ -1705,7 +1963,7 @@ components:
       description: |
         One named flag per field. **Never a pre-collapsed AND** — see the
         composition rules on the operation. The client ANDs them.
-      required: [captureEnabled, videoEnabled, aiEnabled, betaCohort]
+      required: [captureEnabled, videoEnabled, aiEnabled, documentsEnabled, betaCohort]
       properties:
         captureEnabled:
           type: boolean
@@ -1724,6 +1982,12 @@ components:
           description: |
             Whether AI analysis can actually run on the server. Capture works
             fully without it; AI is enrichment and never a precondition.
+        documentsEnabled:
+          type: boolean
+          description: |
+            Tenancy Documents is switched on. A single flag (not a composed AND):
+            the whole feature is dark until its production blockers clear, and
+            every renter-facing document endpoint re-checks it and fails closed.
 
             This is the master flag AND at least one media sub-flag (image or
             video). Reporting the master alone would fail OPEN: with both
@@ -1738,6 +2002,187 @@ components:
             (`aiEnabled && betaCohort`). Fails closed on any fault — a
             capabilities answer that claimed a capability the server would then
             deny is worse than one that under-promises.
+
+    # ── Tenancy Documents (0042 + 0043) ───────────────────────────────────
+    DocumentType:
+      type: string
+      description: Mirrors `DOCUMENT_TYPES` in `src/lib/property/documents.ts` (a SQL CHECK).
+      enum:
+        - TENANCY_AGREEMENT
+        - DEPOSIT_CERTIFICATE
+        - ELECTRICAL_SAFETY_REPORT
+        - MOVE_IN_INVENTORY
+        - OTHER
+    DocumentSource:
+      type: string
+      description: |
+        Mirrors `DOCUMENT_SOURCES`. RENTER-DECLARED provenance —
+        `RECEIVED_FROM_LANDLORD` is the renter's word and must never be shown as
+        Accqui having verified the landlord or the file.
+      enum: [RENTER_UPLOAD, RECEIVED_FROM_LANDLORD]
+    DocumentVisibility:
+      type: string
+      description: Mirrors `DOCUMENT_VISIBILITIES`. PRIVATE is uploader-only in V1.
+      enum: [SHARED, PRIVATE]
+    DocumentStatus:
+      type: string
+      description: Mirrors `DOCUMENT_STATUSES`. `scan_result` is internal and never on the wire.
+      enum:
+        - AUTHORISED
+        - UPLOADED
+        - SCANNING
+        - READY
+        - REJECTED
+        - FAILED
+        - PURGE_REQUESTED
+        - PURGED
+    DocumentMime:
+      type: string
+      description: Accepted formats (V1). Mirrors `DOCUMENT_MIME_TYPES`.
+      enum: ["application/pdf", "image/jpeg", "image/png"]
+    DocumentsFailureReason:
+      type: string
+      description: |
+        The `error.details.reason` values the document operations set. Each rides on
+        a wire code (BAD_REQUEST / CONFLICT). Mirrors the refusal unions in
+        `src/lib/property/document-service.ts`.
+      enum:
+        - OCCUPANCY_AMBIGUOUS
+        - TITLE_REQUIRED
+        - TITLE_TOO_LONG
+        - FILE_TOO_LARGE
+        - INVALID_IDEMPOTENCY_KEY
+        - QUOTA_ACTIVE_EXCEEDED
+        - QUOTA_TOTAL_EXCEEDED
+        - SUPERSEDE_NOT_READY
+        - NOT_FINALISABLE
+        - WINDOW_CLOSED
+        - UPLOAD_MISSING
+        - UNSUPPORTED_MIME
+        - NOT_WITHDRAWABLE
+        - NOT_READY
+    Document:
+      type: object
+      description: |
+        A saved document, projected for the wire. Deliberately omits the object
+        path, hash, scan internals, occupancy/user ids and the access window.
+      required: [id, documentType, title, source, visibility, mimeType, sizeBytes, expiresAt, createdAt]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        documentType: { $ref: "#/components/schemas/DocumentType" }
+        title: { type: [string, "null"], maxLength: 200 }
+        source: { $ref: "#/components/schemas/DocumentSource" }
+        visibility: { $ref: "#/components/schemas/DocumentVisibility" }
+        mimeType: { type: [string, "null"] }
+        sizeBytes: { type: [integer, "null"], minimum: 0 }
+        expiresAt: { type: [string, "null"], format: date }
+        createdAt: { type: string, format: date-time }
+    DocumentListResponse:
+      type: object
+      description: The success envelope for `GET /v1/properties/{propertyId}/documents`.
+      required: [ok, data]
+      properties:
+        ok: { type: boolean, const: true }
+        data:
+          type: object
+          required: [documents]
+          properties:
+            documents:
+              type: array
+              items: { $ref: "#/components/schemas/Document" }
+    DocumentSummaryResponse:
+      type: object
+      description: The success envelope for `GET /v1/properties/{propertyId}/documents/summary`.
+      required: [ok, data]
+      properties:
+        ok: { type: boolean, const: true }
+        data:
+          type: object
+          required: [count]
+          properties:
+            count: { type: integer, minimum: 0 }
+    AuthorizeDocumentRequest:
+      type: object
+      description: |
+        Mirrors `AuthorizeDocumentInput`. The server sets the occupancy, window and
+        object path — the client never asserts them. PRIVATE is pinned to the
+        uploader; there is no subject field.
+      required: [documentType, source, visibility, mimeType, declaredSizeBytes]
+      properties:
+        documentType: { $ref: "#/components/schemas/DocumentType" }
+        source: { $ref: "#/components/schemas/DocumentSource" }
+        visibility: { $ref: "#/components/schemas/DocumentVisibility" }
+        title: { type: [string, "null"], maxLength: 200 }
+        expiresAt: { type: [string, "null"], format: date }
+        mimeType: { $ref: "#/components/schemas/DocumentMime" }
+        declaredSizeBytes: { type: integer, minimum: 1, maximum: 26214400 }
+        supersedesDocumentId: { oneOf: [{ $ref: "#/components/schemas/Uuid" }, { type: "null" }] }
+    SupersedeDocumentRequest:
+      type: object
+      description: As `AuthorizeDocumentRequest` without `supersedesDocumentId` (the path id names the original).
+      required: [documentType, source, visibility, mimeType, declaredSizeBytes]
+      properties:
+        documentType: { $ref: "#/components/schemas/DocumentType" }
+        source: { $ref: "#/components/schemas/DocumentSource" }
+        visibility: { $ref: "#/components/schemas/DocumentVisibility" }
+        title: { type: [string, "null"], maxLength: 200 }
+        expiresAt: { type: [string, "null"], format: date }
+        mimeType: { $ref: "#/components/schemas/DocumentMime" }
+        declaredSizeBytes: { type: integer, minimum: 1, maximum: 26214400 }
+    UploadTarget:
+      type: object
+      description: |
+        A one-key signed upload authorisation against the PRIVATE quarantine
+        bucket. `bucket`/`path` are present because the browser's
+        `uploadToSignedUrl` needs them; the path is server-chosen from validated
+        UUIDs and minted without upsert.
+      required: [bucket, path, token, signedUrl, uploadExpiresAt, finalisationDeadline]
+      properties:
+        bucket: { type: string }
+        path: { type: string }
+        token: { type: string }
+        signedUrl: { type: string, format: uri }
+        uploadExpiresAt: { type: string, format: date-time }
+        finalisationDeadline: { type: string, format: date-time }
+    UploadAuthorization:
+      type: object
+      required: [documentId, status]
+      properties:
+        documentId: { $ref: "#/components/schemas/Uuid" }
+        status: { $ref: "#/components/schemas/DocumentStatus" }
+        upload: { $ref: "#/components/schemas/UploadTarget" }
+        alreadyUploaded: { type: boolean }
+    UploadAuthorizationResponse:
+      type: object
+      description: The success envelope for authorise + supersede.
+      required: [ok, data]
+      properties:
+        ok: { type: boolean, const: true }
+        data: { $ref: "#/components/schemas/UploadAuthorization" }
+    DocumentStateResponse:
+      type: object
+      description: The success envelope for finalise + withdraw.
+      required: [ok, data]
+      properties:
+        ok: { type: boolean, const: true }
+        data:
+          type: object
+          required: [documentId, status]
+          properties:
+            documentId: { $ref: "#/components/schemas/Uuid" }
+            status: { $ref: "#/components/schemas/DocumentStatus" }
+    DocumentDownloadResponse:
+      type: object
+      description: The success envelope for `GET /v1/documents/{documentId}/download`.
+      required: [ok, data]
+      properties:
+        ok: { type: boolean, const: true }
+        data:
+          type: object
+          required: [url, expiresInSeconds]
+          properties:
+            url: { type: string, format: uri }
+            expiresInSeconds: { type: integer, minimum: 1 }
 
     # ── GET /v1/entry-state ───────────────────────────────────────────────
     EntryStateResponse:

@@ -2284,6 +2284,119 @@ export type Database = {
           },
         ]
       }
+      // ── PENDING migration 0042 — HAND-WRITTEN SHIM, REPLACE ON REGEN ─────────
+      // 0042 (supabase/migrations/0042_property_documents.sql) is NOT yet applied.
+      // This block exists ONLY so code can `.from("property_documents")` before the
+      // DB lands. Placed in its alphabetical slot; regenerating after 0042 (Supabase
+      // MCP generate_typescript_types) emits the same Row/Insert/Update, a zero-diff.
+      property_documents: {
+        Row: {
+          access_window_end: string | null
+          access_window_start: string
+          authorised_at: string
+          created_at: string
+          document_type: string
+          expires_at: string | null
+          finalisation_deadline: string
+          id: string
+          idempotency_key: string
+          mime_type: string | null
+          object_path: string
+          property_id: string
+          purge_requested_at: string | null
+          purged_at: string | null
+          ready_at: string | null
+          rejected_at: string | null
+          scan_result: string
+          scanned_at: string | null
+          sha256: string | null
+          size_bytes: number | null
+          source: string
+          status: string
+          subject_occupancy_id: string | null
+          superseded_at: string | null
+          superseded_by_document_id: string | null
+          supersedes_document_id: string | null
+          tenancy_id: string | null
+          title: string | null
+          updated_at: string
+          upload_expires_at: string
+          uploaded_at: string | null
+          uploaded_by_occupancy_id: string
+          visibility_snapshot: string
+        }
+        Insert: {
+          access_window_end?: string | null
+          access_window_start: string
+          authorised_at?: string
+          created_at?: string
+          document_type: string
+          expires_at?: string | null
+          finalisation_deadline: string
+          id?: string
+          idempotency_key: string
+          mime_type?: string | null
+          object_path: string
+          property_id: string
+          purge_requested_at?: string | null
+          purged_at?: string | null
+          ready_at?: string | null
+          rejected_at?: string | null
+          scan_result?: string
+          scanned_at?: string | null
+          sha256?: string | null
+          size_bytes?: number | null
+          source: string
+          status?: string
+          subject_occupancy_id?: string | null
+          superseded_at?: string | null
+          superseded_by_document_id?: string | null
+          supersedes_document_id?: string | null
+          tenancy_id?: string | null
+          title?: string | null
+          updated_at?: string
+          upload_expires_at: string
+          uploaded_at?: string | null
+          uploaded_by_occupancy_id: string
+          visibility_snapshot: string
+        }
+        Update: {
+          access_window_end?: string | null
+          access_window_start?: string
+          authorised_at?: string
+          created_at?: string
+          document_type?: string
+          expires_at?: string | null
+          finalisation_deadline?: string
+          id?: string
+          idempotency_key?: string
+          mime_type?: string | null
+          object_path?: string
+          property_id?: string
+          purge_requested_at?: string | null
+          purged_at?: string | null
+          ready_at?: string | null
+          rejected_at?: string | null
+          scan_result?: string
+          scanned_at?: string | null
+          sha256?: string | null
+          size_bytes?: number | null
+          source?: string
+          status?: string
+          subject_occupancy_id?: string | null
+          superseded_at?: string | null
+          superseded_by_document_id?: string | null
+          supersedes_document_id?: string | null
+          tenancy_id?: string | null
+          title?: string | null
+          updated_at?: string
+          upload_expires_at?: string
+          uploaded_at?: string | null
+          uploaded_by_occupancy_id?: string
+          visibility_snapshot?: string
+        }
+        Relationships: []
+      }
       property_finding_media: {
         Row: {
           created_at: string
@@ -3766,6 +3879,62 @@ export type Database = {
           p_user_id: string
         }
         Returns: Json
+      }
+      // ── PENDING migrations 0042 + 0043 — HAND-WRITTEN SHIMS, REPLACE ON REGEN ─
+      // 0042 viewer_visible_document_count (returns table → array-of-row) and 0043
+      // authorize_/finalize_property_document (return jsonb → Json). NOT yet applied;
+      // exist so db.rpc(...) typechecks. Zero-diff after generate_typescript_types.
+      authorize_property_document: {
+        Args: {
+          p_access_window_end: string | null
+          p_access_window_start: string
+          p_declared_size_bytes: number
+          p_document_id: string
+          p_document_type: string
+          p_expires_at: string | null
+          p_finalisation_deadline: string
+          p_idempotency_key: string
+          p_max_active: number
+          p_max_total_bytes: number
+          p_mime_type: string
+          p_object_path: string
+          p_property_id: string
+          p_source: string
+          p_subject_occupancy_id: string | null
+          p_supersedes_document_id: string | null
+          p_tenancy_id: string | null
+          p_title: string | null
+          p_upload_expires_at: string
+          p_uploaded_by_occupancy_id: string
+          p_visibility: string
+        }
+        Returns: Json
+      }
+      finalize_property_document: {
+        Args: {
+          p_actual_size_bytes: number
+          p_document_id: string
+          p_max_total_bytes: number
+          p_mime_type: string
+          p_sha256: string
+        }
+        Returns: Json
+      }
+      promote_property_document: {
+        Args: {
+          p_document_id: string
+        }
+        Returns: Json
+      }
+      viewer_visible_document_count: {
+        Args: {
+          p_property_id: string
+          p_viewer_user_id: string
+        }
+        Returns: {
+          property_id: string
+          document_count: number
+        }[]
       }
       // ── PENDING migration 0040 — HAND-WRITTEN SHIMS ────────────────────────
       account_setup_state: {

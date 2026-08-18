@@ -942,3 +942,25 @@ database. Documents ships **flag-off** (`documentsEnabled=false`) until the runb
 blockers clear (Cloud Run keyless identity, scanner deployment + operation, purge execution, and
 non-prod verification all green). Legal retention duration is undecided; policy-driven purge stays
 disabled until approved.
+
+### 0043 — race-safe document authorise/finalise/promote, **PENDING (written, NOT applied)**
+
+- **0043** (`0043_property_documents_authorize.sql`) — three SECURITY DEFINER functions
+  (service_role-only EXECUTE) that are the atomic tail of the Documents write path. Adds
+  **no table**.
+  - `authorize_property_document(...)` — `pg_advisory_xact_lock` per property, then idempotency
+    (existing `(occupancy, property, key)` → REPLAYED), then quota (max 100 ACTIVE / 1GB total,
+    declared sizes), then the AUTHORISED insert. Concurrent authorisations cannot race past a
+    quota — the check and the insert are one locked step, not a read-then-insert.
+  - `finalize_property_document(...)` — re-checks the 1GB total with the SERVER-VERIFIED actual
+    size (closing declared-small-then-upload-large gaming), then CAS AUTHORISED→UPLOADED with the
+    committed provenance. The CAS makes a double finalisation idempotent.
+  - `promote_property_document(...)` — CAS SCANNING→READY and, in the SAME transaction, stamps the
+    original's `superseded_by_document_id` (idempotent via `is null`). This is why the current
+    version never vanishes mid-replacement and a failed replacement leaves the original current.
+
+0043 is the **fifth PENDING migration**. Strict apply order is now **0039 → 0040 → 0041 → 0042 →
+0043**; 0043 depends on 0042's `property_documents`. The Documents service calls all three via
+hand-written shims in `src/lib/supabase/types.ts` (Args + `Returns: Json`). Verify grants with
+`scripts/verify-0042-documents.sql` (extended for the 0043 functions). Do not apply as a side
+effect. Documents ships flag-off regardless — see the runbook.
