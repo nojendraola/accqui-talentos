@@ -90,6 +90,12 @@ alter table public.property_occupancies enable row level security;
 drop policy if exists occ_self_read on public.property_occupancies;
 create policy occ_self_read on public.property_occupancies for select to authenticated
   using (user_id = auth.uid());
+-- Production's 0027 occupancy indexes — so the EXPLAIN plan is representative, not
+-- an artifact of a bare table.
+create index if not exists property_occupancies_property_idx on public.property_occupancies (property_id);
+create index if not exists property_occupancies_user_idx on public.property_occupancies (user_id);
+create index if not exists property_occupancies_tenancy_idx on public.property_occupancies (tenancy_id) where tenancy_id is not null;
+create unique index if not exists property_occupancies_one_live on public.property_occupancies (property_id, user_id) where ends_on is null and status in ('PENDING','ACTIVE');
 
 -- occupancy_period() — VERBATIM from 0027.
 create or replace function public.occupancy_period(p_starts_on date, p_ends_on date)

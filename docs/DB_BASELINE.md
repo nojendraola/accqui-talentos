@@ -995,8 +995,12 @@ Strict apply order is now **0039 → 0040 → 0041 → 0042 → 0043 → 0044**.
 local Postgres (Docker), seeds the Supabase + property prerequisites, applies 0042→0043→0044, and
 runs `verify-0042/0043/0044` + concurrent-quota + idempotency + concurrent-supersession + EXPLAIN.
 All green; the run caught (and this change fixed) a real 0044 policy-drop ordering bug and two
-under-length idempotency keys in the verify scripts. **EXPLAIN at 300-doc / 61-occupancy volume:**
-the count predicate uses `property_documents_current_idx` (0042) on the doc side and
-`occupancies_id_property_uq` (0027) on the occupancy side — both existing; **0044 adds NO index**
-(evidence-backed, ~5.5 ms). This local proof NEVER touches a remote project; production apply of the
-chain remains outstanding.
+under-length idempotency keys in the verify scripts. **EXPLAIN at 300-doc / 61-occupancy volume,
+with production's 0027 occupancy indexes replicated in the harness** (`property_occupancies_
+property_idx`/`_user_idx`/`_tenancy_idx`/`_one_live`): the count predicate uses
+`property_documents_current_idx` (0042) on the doc side (the harness now ASSERTS this — a missing
+doc-side index fails the run) and `property_occupancies_user_idx` (0027) on the occupancy side;
+~1.1 ms. Both indexes already exist, so **0044 adds NO new index**. The occupancy side is a small
+per-property set whose scan choice varies with volume; production index adequacy at scale is
+confirmed on apply. This local proof NEVER touches a remote project; production apply of the chain
+remains outstanding.

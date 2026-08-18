@@ -2284,11 +2284,12 @@ export type Database = {
           },
         ]
       }
-      // ── PENDING migration 0042 — HAND-WRITTEN SHIM, REPLACE ON REGEN ─────────
-      // 0042 (supabase/migrations/0042_property_documents.sql) is NOT yet applied.
-      // This block exists ONLY so code can `.from("property_documents")` before the
-      // DB lands. Placed in its alphabetical slot; regenerating after 0042 (Supabase
-      // MCP generate_typescript_types) emits the same Row/Insert/Update, a zero-diff.
+      // ── PENDING migrations 0042 + 0044 — HAND-WRITTEN SHIM, REPLACE ON REGEN ─
+      // 0042 + 0044 (property_documents; 0044 adds visibility_tenancy_id) are NOT yet
+      // applied. This block exists ONLY so code can `.from("property_documents")`
+      // before the DB lands. Placed in its alphabetical slot; regenerating against a
+      // DB with the WHOLE chain (0042 AND 0044) applied is a zero-diff. Regenerating
+      // against 0042-only would DROP visibility_tenancy_id — regen only post-0044.
       property_documents: {
         Row: {
           access_window_end: string | null
@@ -3883,10 +3884,13 @@ export type Database = {
         }
         Returns: Json
       }
-      // ── PENDING migrations 0042 + 0043 — HAND-WRITTEN SHIMS, REPLACE ON REGEN ─
+      // ── PENDING migrations 0042 + 0043 + 0044 — HAND-WRITTEN SHIMS, REPLACE ON REGEN ─
       // 0042 viewer_visible_document_count (returns table → array-of-row) and 0043
-      // authorize_/finalize_property_document (return jsonb → Json). NOT yet applied;
-      // exist so db.rpc(...) typechecks. Zero-diff after generate_typescript_types.
+      // authorize_/finalize_/promote_property_document (return jsonb → Json). 0044
+      // changes authorize to the 22-arg form (adds p_visibility_tenancy_id, below).
+      // NOT yet applied; exist so db.rpc(...) typechecks. Zero-diff ONLY when
+      // regenerated against a DB with the WHOLE chain applied (0042+0043+0044) — a
+      // regen against 0042+0043 would revert authorize to 21 args.
       authorize_property_document: {
         Args: {
           p_access_window_end: string | null

@@ -83,7 +83,17 @@ rm -f "$SUP_FILE"
 log "EXPLAIN (ANALYZE, BUFFERS) — SHARED count predicate at representative volume:"
 psql_c "insert into public.property_occupancies (property_id,user_id,tenancy_id,status,can_manage,starts_on,occupancy_source) select '$PROP','$UA','$TEN','ENDED',false,current_date-100,'INVITATION' from generate_series(1,60);" >/dev/null
 psql_c "insert into public.property_documents (property_id,uploaded_by_occupancy_id,tenancy_id,document_type,source,visibility_snapshot,visibility_tenancy_id,access_window_start,status,object_path,mime_type,size_bytes,sha256,scan_result,ready_at,idempotency_key,upload_expires_at,finalisation_deadline) select '$PROP','$OCC','$TEN','DEPOSIT_CERTIFICATE','RENTER_UPLOAD','SHARED','$TEN',current_date-100,'READY','p/'||g||'.pdf','application/pdf',100,repeat('a',64),'CLEAN',now(),'ekey-doc-'||g,now()+interval '5 min',now()+interval '10 min' from generate_series(1,300) g;" >/dev/null
-docker exec -i "$CTR" psql -U postgres -d postgres -c "explain (analyze, buffers) select d.property_id, count(*) from public.property_documents d where d.property_id='$PROP' and d.status='READY' and d.superseded_by_document_id is null and d.visibility_snapshot='SHARED' and exists (select 1 from public.property_occupancies o where o.property_id=d.property_id and o.user_id='$UA' and o.tenancy_id=d.visibility_tenancy_id and o.status in ('ACTIVE','ENDED') and public.occupancy_period(o.starts_on,o.ends_on) && public.occupancy_period(d.access_window_start,d.access_window_end)) group by d.property_id;" 2>&1 | sed 's/^/  /'
+PLAN=$(docker exec -i "$CTR" psql -U postgres -d postgres -c "explain (analyze, buffers) select d.property_id, count(*) from public.property_documents d where d.property_id='$PROP' and d.status='READY' and d.superseded_by_document_id is null and d.visibility_snapshot='SHARED' and exists (select 1 from public.property_occupancies o where o.property_id=d.property_id and o.user_id='$UA' and o.tenancy_id=d.visibility_tenancy_id and o.status in ('ACTIVE','ENDED') and public.occupancy_period(o.starts_on,o.ends_on) && public.occupancy_period(d.access_window_start,d.access_window_end)) group by d.property_id;" 2>&1)
+echo "$PLAN" | sed 's/^/  /'
+# Assert the HIGH-cardinality doc side uses the 0042 index. The occupancy side is a
+# small per-property set, where a seq scan is optimal — asserting an index there would
+# be a false failure, so it is reported, not gated.
+if echo "$PLAN" | grep -q "property_documents_current_idx"; then
+  echo "  ✓ doc side uses property_documents_current_idx (0042) — 0044 needs no new index"
+else echo "  ✗ doc side did NOT use property_documents_current_idx"; FAILED=1; fi
+if echo "$PLAN" | grep -q "Seq Scan on property_occupancies"; then
+  echo "  note: occupancy side seq-scanned (optimal at this small N; production has 0027 property/user/tenancy idx)"
+else echo "  note: occupancy side used an index"; fi
 
 log "RESULT:"
 if [[ "$FAILED" == "0" ]]; then echo "  ✅ ALL DOCUMENTS DB CHECKS PASSED"; else echo "  ❌ SOME CHECKS FAILED (see above)"; fi
