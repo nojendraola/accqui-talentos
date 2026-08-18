@@ -157,7 +157,7 @@ export async function authorizeDocumentUpload(
   if (input.supersedesDocumentId) {
     const { data: target, error } = await supabaseAdmin()
       .from("property_documents")
-      .select("id, property_id, uploaded_by_occupancy_id, status")
+      .select("id, property_id, uploaded_by_occupancy_id, status, superseded_by_document_id")
       .eq("id", input.supersedesDocumentId)
       .maybeSingle();
     if (error) return refuse("READ_FAILED", "We couldn't check the original. Try again.");
@@ -167,8 +167,10 @@ export async function authorizeDocumentUpload(
     if (target.uploaded_by_occupancy_id !== occupancy.id) {
       return refuse("SUPERSEDE_FORBIDDEN", "Only the uploader can replace this document.");
     }
-    if (target.status !== "READY") {
-      return refuse("SUPERSEDE_NOT_READY", "This document can't be replaced yet.");
+    // Must be READY AND still CURRENT — an already-superseded original (a stale
+    // client list holds its id) would otherwise produce a second current version.
+    if (target.status !== "READY" || target.superseded_by_document_id !== null) {
+      return refuse("SUPERSEDE_NOT_READY", "This document can't be replaced.");
     }
     supersedesId = target.id;
   }
@@ -233,10 +235,13 @@ export async function authorizeDocumentUpload(
     return { ok: true, data: { documentId: docId, status } };
   }
 
-  // Already-uploaded replay: the bytes are in quarantine; the client should
-  // finalise, not re-upload (a no-upsert re-mint would fail anyway).
+  // Already-uploaded replay: ANY object in quarantine (even a 0-byte aborted PUT)
+  // means the client should finalise, not re-upload — a no-upsert re-mint against
+  // an existing key would fail. Finalisation rejects a 0-byte object as
+  // UPLOAD_MISSING, so keying on existence (not size) is safe and avoids a
+  // STORAGE_FAILED loop on retry.
   const stat = await documentStorage().statQuarantineObject(docPath);
-  if (stat && stat.sizeBytes > 0) {
+  if (stat) {
     return { ok: true, data: { documentId: docId, status, alreadyUploaded: true } };
   }
 
@@ -445,7 +450,7 @@ export async function withdrawDocument(
   if (!isDocumentsEnabled()) return refuse("DOCUMENTS_DISABLED", "Documents are not available yet.");
   const { data: doc, error } = await supabaseAdmin()
     .from("property_documents")
-    .select("id, uploaded_by_occupancy_id, status")
+    .select("id, uploaded_by_occupancy_id, status, supersedes_document_id")
     .eq("id", documentId)
     .maybeSingle();
   if (error) return refuse("READ_FAILED", "We couldn't load that document. Try again.");
@@ -466,6 +471,17 @@ export async function withdrawDocument(
     .eq("status", doc.status)
     .select("id")
     .maybeSingle();
+  // Withdrawing a REPLACEMENT must make its predecessor current again, or both
+  // vanish (the successor is now unreadable, and the original still points at it).
+  // Guarded on the pointer still naming this document, so it stays idempotent and
+  // both coherence-required columns clear together.
+  if (updated && doc.supersedes_document_id) {
+    await supabaseAdmin()
+      .from("property_documents")
+      .update({ superseded_by_document_id: null, superseded_at: null })
+      .eq("id", doc.supersedes_document_id)
+      .eq("superseded_by_document_id", doc.id);
+  }
   if (!updated) {
     // Raced; re-read and report the current state idempotently.
     const { data: cur } = await supabaseAdmin()

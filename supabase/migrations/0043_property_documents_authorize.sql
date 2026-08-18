@@ -205,26 +205,47 @@ returns jsonb
 language plpgsql security definer set search_path to '' as $function$
 declare
   v_doc public.property_documents%rowtype;
+  v_claimed integer;
 begin
+  select * into v_doc from public.property_documents where id = p_document_id;
+  if not found then
+    return jsonb_build_object('outcome', 'NOT_FOUND');
+  end if;
+  if v_doc.status <> 'SCANNING' then
+    return jsonb_build_object('outcome', 'NOT_SCANNING', 'document', to_jsonb(v_doc));
+  end if;
+
+  -- If this is a REPLACEMENT, claim the original's pointer FIRST. `is null` +
+  -- ROW_COUNT is the race guard: if the original is already superseded (a
+  -- concurrent replacement won, or a stale supersede slipped past the authorise
+  -- guard), claim 0 rows and REFUSE — never flip to READY, so two current
+  -- non-superseded versions cannot both exist.
+  if v_doc.supersedes_document_id is not null then
+    update public.property_documents
+    set superseded_by_document_id = v_doc.id, superseded_at = now()
+    where id = v_doc.supersedes_document_id and superseded_by_document_id is null;
+    get diagnostics v_claimed = row_count;
+    if v_claimed = 0 then
+      return jsonb_build_object('outcome', 'SUPERSEDE_STALE');
+    end if;
+  end if;
+
   update public.property_documents
   set status = 'READY', scan_result = 'CLEAN', scanned_at = now(), ready_at = now()
   where id = p_document_id and status = 'SCANNING'
   returning * into v_doc;
 
   if not found then
-    select * into v_doc from public.property_documents where id = p_document_id;
-    if not found then
-      return jsonb_build_object('outcome', 'NOT_FOUND');
+    -- Raced to terminal after our status read (astronomically rare — one callback
+    -- per document). Undo the pointer claim so a doc that never reached READY
+    -- cannot leave the original superseded.
+    if v_doc.supersedes_document_id is not null then
+      update public.property_documents
+      set superseded_by_document_id = null, superseded_at = null
+      where id = v_doc.supersedes_document_id and superseded_by_document_id = p_document_id;
     end if;
+    select * into v_doc from public.property_documents where id = p_document_id;
     return jsonb_build_object('outcome', 'NOT_SCANNING', 'document', to_jsonb(v_doc));
-  end if;
-
-  -- Same transaction: point the original at this new version. `is null` keeps it
-  -- idempotent — a second promotion cannot re-stamp an already-superseded row.
-  if v_doc.supersedes_document_id is not null then
-    update public.property_documents
-    set superseded_by_document_id = v_doc.id, superseded_at = now()
-    where id = v_doc.supersedes_document_id and superseded_by_document_id is null;
   end if;
 
   return jsonb_build_object('outcome', 'READY', 'document', to_jsonb(v_doc));

@@ -1,18 +1,30 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+interface Op {
+  table?: string;
+  rpc?: string;
+  args?: unknown;
+  filters: Record<string, unknown>;
+  terminal?: string;
+  mutate?: string;
+  payload?: unknown;
+  select?: string;
+  in?: { col: string; vals: unknown };
+}
+
 // ── Mock the three I/O seams: the service-role client, the object store and the
 // scanner. The DB rpcs are mocked to return the outcomes the 0043 functions
 // produce (the SQL itself is checked by scripts/verify-0042-documents.sql). ────
 
 const { admin } = vi.hoisted(() => ({
-  admin: { handler: (_op: unknown): { data: unknown; error: unknown } => ({ data: null, error: null }) },
+  admin: { handler: (_op: Op): { data: unknown; error: unknown } => ({ data: null, error: null }) },
 }));
 const { storage } = vi.hoisted(() => ({ storage: { impl: {} as Record<string, unknown> } }));
 const { scanner } = vi.hoisted(() => ({ scanner: { impl: {} as Record<string, unknown> } }));
 
 function client() {
   const build = (table: string) => {
-    const op: Record<string, unknown> = { table, filters: {} as Record<string, unknown> };
+    const op: Op = { table, filters: {} };
     const b: Record<string, unknown> = {
       select: (cols: string) => ((op.select = cols), b),
       eq: (c: string, v: unknown) => (((op.filters as Record<string, unknown>)[c] = v), b),
@@ -32,7 +44,7 @@ function client() {
   };
   return {
     from: (t: string) => build(t),
-    rpc: (name: string, args: unknown) => Promise.resolve(admin.handler({ rpc: name, args })),
+    rpc: (name: string, args: unknown) => Promise.resolve(admin.handler({ rpc: name, args, filters: {} })),
   };
 }
 
@@ -45,6 +57,8 @@ import {
   finalizeDocument,
   getDocumentDownload,
   getDocumentSummary,
+  listDocuments,
+  supersedeDocument,
   withdrawDocument,
 } from "@/lib/property/document-service";
 
@@ -78,8 +92,10 @@ type Db = {
   viewer: unknown[];
   owner: unknown | null;
   doc: unknown | null;
+  docList: unknown[];
   cas: unknown | null;
   rpc: Record<string, { data: unknown; error: unknown }>;
+  updates: Array<{ payload: Record<string, unknown>; filters: Record<string, unknown> }>;
 };
 let db: Db;
 
@@ -103,10 +119,12 @@ beforeEach(() => {
     viewer: [{ id: OCC, status: "ACTIVE", starts_on: "2026-01-01", ends_on: null, tenancy_id: null }],
     owner: { id: OCC },
     doc: null,
+    docList: [],
     cas: { id: DOC },
     rpc: {},
+    updates: [],
   };
-  admin.handler = (op: any) => {
+  admin.handler = (op) => {
     if (op.rpc) return db.rpc[op.rpc] ?? { data: null, error: null };
     if (op.table === "property_occupancies") {
       if (op.filters.status === "ACTIVE") return { data: db.active, error: null };
@@ -116,9 +134,12 @@ beforeEach(() => {
     }
     if (op.table === "tenancies") return { data: null, error: null };
     if (op.table === "property_documents") {
-      if (op.mutate === "update") return { data: db.cas, error: null };
+      if (op.mutate === "update") {
+        db.updates.push({ payload: (op.payload ?? {}) as Record<string, unknown>, filters: op.filters });
+        return { data: db.cas, error: null };
+      }
       if (op.terminal === "maybeSingle" || op.terminal === "single") return { data: db.doc, error: null };
-      return { data: Array.isArray(db.doc) ? db.doc : [], error: null };
+      return { data: db.docList, error: null };
     }
     return { data: null, error: null };
   };
@@ -179,7 +200,7 @@ describe("authorizeDocumentUpload", () => {
 
   it("returns alreadyUploaded on an idempotent replay whose bytes exist", async () => {
     db.rpc.authorize_property_document = { data: { outcome: "REPLAYED", document: docRow() }, error: null };
-    (storage.impl.statQuarantineObject as any) = vi.fn(async () => ({ sizeBytes: 10, declaredContentType: null }));
+    storage.impl.statQuarantineObject = vi.fn(async () => ({ sizeBytes: 10, declaredContentType: null }));
     const r = await authorizeDocumentUpload(USER, PROP, goodInput);
     expect(r.ok).toBe(true);
     if (r.ok) {
@@ -208,7 +229,7 @@ describe("finalizeDocument", () => {
   });
 
   it("rejects bytes over the size limit", async () => {
-    (storage.impl.readQuarantineObject as any) = vi.fn(async () => Buffer.concat([PDF, Buffer.alloc(26 * 1024 * 1024)]));
+    storage.impl.readQuarantineObject = vi.fn(async () => Buffer.concat([PDF, Buffer.alloc(26 * 1024 * 1024)]));
     const r = await finalizeDocument(USER, DOC);
     expect(r).toMatchObject({ ok: false, reason: "FILE_TOO_LARGE" });
   });
@@ -220,7 +241,7 @@ describe("finalizeDocument", () => {
   });
 
   it("FAILS CLOSED when the scanner is unavailable — never promotes", async () => {
-    (scanner.impl.enqueue as any) = vi.fn(async () => ({ ok: false, reason: "SCANNER_UNAVAILABLE" }));
+    scanner.impl.enqueue = vi.fn(async () => ({ ok: false, reason: "SCANNER_UNAVAILABLE" }));
     const r = await finalizeDocument(USER, DOC);
     expect(r).toMatchObject({ ok: false, reason: "SCAN_UNAVAILABLE" });
   });
@@ -301,5 +322,100 @@ describe("withdrawDocument", () => {
     db.doc = docRow({ status: "SCANNING" });
     const r = await withdrawDocument(USER, DOC);
     expect(r).toMatchObject({ ok: false, reason: "NOT_WITHDRAWABLE" });
+  });
+
+  it("withdraws a REJECTED document", async () => {
+    db.doc = docRow({ status: "REJECTED", supersedes_document_id: null });
+    const r = await withdrawDocument(USER, DOC);
+    expect(r).toMatchObject({ ok: true, data: { status: "PURGE_REQUESTED" } });
+  });
+
+  it("refuses a non-owner", async () => {
+    db.doc = docRow({ status: "READY", supersedes_document_id: null });
+    db.owner = null;
+    const r = await withdrawDocument(USER, DOC);
+    expect(r).toMatchObject({ ok: false, reason: "FORBIDDEN" });
+  });
+
+  it("REVIVES the original when a replacement is withdrawn (clears the predecessor pointer)", async () => {
+    db.doc = docRow({ status: "READY", supersedes_document_id: "prev-doc-id" });
+    const r = await withdrawDocument(USER, DOC);
+    expect(r.ok).toBe(true);
+    const revive = db.updates.find((u) => u.filters.id === "prev-doc-id");
+    expect(revive).toBeDefined();
+    expect(revive!.payload.superseded_by_document_id).toBeNull();
+    expect(revive!.payload.superseded_at).toBeNull();
+  });
+});
+
+describe("authorize + finalize quota (declared then actual)", () => {
+  it("authorize QUOTA_TOTAL → QUOTA_TOTAL_EXCEEDED", async () => {
+    db.rpc.authorize_property_document = { data: { outcome: "QUOTA_TOTAL", used: 1, limit: 1 }, error: null };
+    const r = await authorizeDocumentUpload(USER, PROP, goodInput);
+    expect(r).toMatchObject({ ok: false, reason: "QUOTA_TOTAL_EXCEEDED" });
+  });
+
+  it("finalize QUOTA_TOTAL (actual bytes over the ceiling) → QUOTA_TOTAL_EXCEEDED", async () => {
+    db.doc = docRow();
+    db.rpc.finalize_property_document = { data: { outcome: "QUOTA_TOTAL" }, error: null };
+    const r = await finalizeDocument(USER, DOC);
+    expect(r).toMatchObject({ ok: false, reason: "QUOTA_TOTAL_EXCEEDED" });
+  });
+
+  it("finalize is idempotent on ALREADY_FINALISED", async () => {
+    db.doc = docRow();
+    db.rpc.finalize_property_document = { data: { outcome: "ALREADY_FINALISED", document: docRow({ status: "SCANNING" }) }, error: null };
+    const r = await finalizeDocument(USER, DOC);
+    expect(r).toMatchObject({ ok: true, data: { status: "SCANNING" } });
+  });
+});
+
+describe("supersedeDocument", () => {
+  beforeEach(() => {
+    db.doc = { id: DOC, property_id: PROP, uploaded_by_occupancy_id: OCC, status: "READY", superseded_by_document_id: null };
+    db.rpc.authorize_property_document = { data: { outcome: "CREATED", document: docRow() }, error: null };
+  });
+
+  it("authorises a replacement for a current READY original", async () => {
+    const r = await supersedeDocument(USER, DOC, goodInput);
+    expect(r.ok).toBe(true);
+  });
+
+  it("refuses when the original is not found", async () => {
+    db.doc = null;
+    const r = await supersedeDocument(USER, DOC, goodInput);
+    expect(r).toMatchObject({ ok: false, reason: "SUPERSEDE_NOT_FOUND" });
+  });
+
+  it("refuses to replace an ALREADY-superseded original (no duplicate current version)", async () => {
+    db.doc = { id: DOC, property_id: PROP, uploaded_by_occupancy_id: OCC, status: "READY", superseded_by_document_id: "newer" };
+    const r = await supersedeDocument(USER, DOC, goodInput);
+    expect(r).toMatchObject({ ok: false, reason: "SUPERSEDE_NOT_READY" });
+  });
+});
+
+describe("listDocuments", () => {
+  it("returns only READY, visible documents (visibility filter mirrors the count)", async () => {
+    db.docList = [
+      docRow({ id: "vis", status: "READY", visibility_snapshot: "SHARED", access_window_start: "2026-01-01", access_window_end: null }),
+      docRow({ id: "hidden", status: "READY", visibility_snapshot: "SHARED", access_window_start: "2020-01-01", access_window_end: "2020-06-30" }),
+    ];
+    db.viewer = [{ id: OCC, status: "ACTIVE", starts_on: "2026-01-01", ends_on: null, tenancy_id: null }];
+    const r = await listDocuments(USER, PROP);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.data.documents.map((d) => d.id)).toEqual(["vis"]);
+  });
+});
+
+describe("all renter endpoints fail closed when disabled", () => {
+  beforeEach(() => {
+    delete process.env.PROPERTY_MOVE_IN_DOCUMENTS_ENABLED;
+  });
+  it("finalize / download / summary / list / withdraw all refuse DOCUMENTS_DISABLED", async () => {
+    expect(await finalizeDocument(USER, DOC)).toMatchObject({ ok: false, reason: "DOCUMENTS_DISABLED" });
+    expect(await getDocumentDownload(USER, DOC)).toMatchObject({ ok: false, reason: "DOCUMENTS_DISABLED" });
+    expect(await getDocumentSummary(USER, PROP)).toMatchObject({ ok: false, reason: "DOCUMENTS_DISABLED" });
+    expect(await listDocuments(USER, PROP)).toMatchObject({ ok: false, reason: "DOCUMENTS_DISABLED" });
+    expect(await withdrawDocument(USER, DOC)).toMatchObject({ ok: false, reason: "DOCUMENTS_DISABLED" });
   });
 });

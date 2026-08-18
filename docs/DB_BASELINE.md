@@ -962,5 +962,8 @@ disabled until approved.
 0043 is the **fifth PENDING migration**. Strict apply order is now **0039 → 0040 → 0041 → 0042 →
 0043**; 0043 depends on 0042's `property_documents`. The Documents service calls all three via
 hand-written shims in `src/lib/supabase/types.ts` (Args + `Returns: Json`). Verify grants with
-`scripts/verify-0042-documents.sql` (extended for the 0043 functions). Do not apply as a side
-effect. Documents ships flag-off regardless — see the runbook.
+`scripts/verify-0042-documents.sql` (extended for the 0043 functions) and the outcomes
+(CREATED/REPLAYED/QUOTA at the ceiling/COMMITTED/ALREADY_FINALISED/READY/SUPERSEDE_STALE) with
+`scripts/verify-0043-documents-authorize.sql`; the advisory-lock serialisation under parallel
+connections is a post-apply concurrent-harness item. Do not apply as a side effect. Documents ships
+flag-off regardless — see the runbook.

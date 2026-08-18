@@ -19,11 +19,14 @@ import "server-only";
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { documentStorage } from "./document-storage";
-import { isUuid } from "./documents";
+import { isUuid, positiveIntEnv } from "./documents";
 
 const BATCH = 200;
 const MAX_ITER = 10;
-const STALE_HOURS = Number(process.env.PROPERTY_DOCUMENTS_STALE_HOURS ?? 6);
+// Hardened: an empty `PROPERTY_DOCUMENTS_STALE_HOURS=` (a copied template) would
+// otherwise be Number("") === 0 → cutoff = now → the reaper destroys legitimate
+// in-progress uploads. positiveIntEnv falls back to 6 on any unusable value.
+const STALE_HOURS = positiveIntEnv(process.env.PROPERTY_DOCUMENTS_STALE_HOURS, 6);
 
 // Sweep bounds — one run examines at most MAX_OBJECTS quarantine objects.
 const SWEEP_MAX_PROPERTIES = 50;
@@ -122,6 +125,30 @@ function documentIdFromPath(path: string): string | null {
   return null;
 }
 
+// Page through a prefix up to `max`, advancing the offset — one Supabase page
+// (default 100) is not the whole level, so a single offset:0 call would miss
+// everything past the first page. NB: coverage is still bounded to `max` PER RUN
+// and there is no persisted cross-run cursor (0042 has no column for one), so a
+// fleet larger than the caps reconciles its head every run; a rotating cursor is
+// a future improvement, acceptable because true orphans are rare by design.
+async function listAllQuarantine(
+  storage: ReturnType<typeof documentStorage>,
+  prefix: string,
+  max: number,
+) {
+  const out: { path: string; isFile: boolean }[] = [];
+  const PAGE = 100;
+  let offset = 0;
+  while (out.length < max) {
+    const page = await storage.listQuarantine(prefix, Math.min(PAGE, max - out.length), offset);
+    if (page.length === 0) break;
+    out.push(...page);
+    if (page.length < PAGE) break;
+    offset += page.length;
+  }
+  return out.slice(0, max);
+}
+
 export async function sweepQuarantine(): Promise<{
   examined: number;
   orphansDeleted: number;
@@ -133,10 +160,10 @@ export async function sweepQuarantine(): Promise<{
 
   // Walk the three path levels, collecting object paths up to the bound.
   const objectPaths: string[] = [];
-  const properties = await storage.listQuarantine("properties", SWEEP_MAX_PROPERTIES, 0);
+  const properties = await listAllQuarantine(storage, "properties", SWEEP_MAX_PROPERTIES);
   for (const prop of properties) {
     if (prop.isFile || objectPaths.length >= SWEEP_MAX_OBJECTS) continue;
-    const docs = await storage.listQuarantine(`${prop.path}/documents`, SWEEP_MAX_DOCS_PER_PROPERTY, 0);
+    const docs = await listAllQuarantine(storage, `${prop.path}/documents`, SWEEP_MAX_DOCS_PER_PROPERTY);
     for (const doc of docs) {
       if (doc.isFile || objectPaths.length >= SWEEP_MAX_OBJECTS) continue;
       const objs = await storage.listQuarantine(doc.path, 10, 0);

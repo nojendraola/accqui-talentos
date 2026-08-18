@@ -111,6 +111,20 @@ predicate's *intent*; only the SQL script proves the DB *enforces* it.
    pins and freezes it at READY, but it cannot itself verify that the pinned window is the
    authoritative household/tenancy period (which may be broader than the uploader's own occupancy).
    The derivation rule must be settled and covered by server tests.
+
+8a. **🔴 Open-ended SHARED window inherits to future occupants (needs a product decision).** When
+   the tenancy/occupancy has NO end date (an ongoing/rolling tenancy, or a still-resident uploader),
+   the derived `access_window_end` is null — an OPEN window `[start, +∞)`. Because the column is
+   IMMUTABLE (frozen at READY), it can never close, so a LATER, disjoint occupant's period overlaps
+   it and they inherit a former household's SHARED documents — contradicting CTO decision 6 and
+   AGENTS.md "Temporal access". `tenancy_id` must NEVER be an access input (AGENTS.md), so it cannot
+   distinguish a same-tenancy joiner (should see) from a later-tenancy occupant (must not). The
+   resolutions all need a decision: (a) forbid an open SHARED window and require the read predicate
+   to also test co-residency with the uploader's occupancy; (b) bound the window to a resolved
+   household end at authorise; (c) accept the exposure for rolling tenancies as a product choice.
+   This is a **flag-on blocker**: `documentsEnabled` must not flip on until it is decided. The
+   feature is flag-off, so there is no live exposure today. Bounded (dated) tenancies are already
+   correct — only the open-ended case is affected.
 9. **Figma state variants — NOT DESIGNED.** The Documents screen (Core-19, `194:3584`) has no
    empty / loading / uploading / failed / detail / viewer state variants, and "Add a document"
    (`194:3588`) has no destination. The iOS Documents screen is **blocked** on these being designed;

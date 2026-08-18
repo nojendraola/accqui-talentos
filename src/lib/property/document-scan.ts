@@ -70,6 +70,14 @@ export async function applyDocumentScanResult(
       if (cur?.status === "READY") return { ok: true, documentId: doc.id, status: "READY", replayed: true };
       return { ok: false, status: 409, reason: "CONFLICT" };
     }
+    if (outcome === "SUPERSEDE_STALE") {
+      // The original was already replaced by a concurrent version. This
+      // replacement is stale — fail it CLOSED (never a second current version)
+      // and drop the clean copy we made, leaving the original current.
+      await db.from("property_documents").update({ status: "FAILED" }).eq("id", doc.id).eq("status", "SCANNING");
+      await documentStorage().deleteCleanObject(doc.object_path);
+      return { ok: true, documentId: doc.id, status: "FAILED", replayed: false };
+    }
     return { ok: false, status: 500, reason: "APPLY_FAILED" };
   }
 

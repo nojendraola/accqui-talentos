@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isDocumentVisibleTo, type DocumentRow, type ViewerOccupancy } from "@/lib/property/document-authority";
+import { isDocumentVisibleTo, toDocumentView, type DocumentRow, type ViewerOccupancy } from "@/lib/property/document-authority";
 
 // The pure twin of the 0042 SELECT policy: SHARED = an ACTIVE|ENDED occupancy
 // OVERLAPPING the pinned window; PRIVATE = the uploader. This is where the
@@ -97,6 +97,34 @@ describe("isDocumentVisibleTo — READY + non-superseded gate", () => {
   it("excludes a superseded (old version) document — only the current version shows", () => {
     const superseded = doc({ superseded_by_document_id: "doc-2" });
     expect(isDocumentVisibleTo(superseded, [occ("occ-current", "2026-05-01", null)])).toBe(false);
+  });
+});
+
+describe("toDocumentView — wire projection strips everything sensitive", () => {
+  it("exposes ONLY the safe metadata keys", () => {
+    const view = toDocumentView(doc({}));
+    expect(Object.keys(view).sort()).toEqual(
+      ["createdAt", "documentType", "expiresAt", "id", "mimeType", "sizeBytes", "source", "title", "visibility"].sort(),
+    );
+  });
+  it("never carries the object path, hash, scan result, occupancy/user ids, tenancy or the window", () => {
+    const view = toDocumentView(doc({})) as unknown as Record<string, unknown>;
+    for (const forbidden of [
+      "object_path",
+      "sha256",
+      "scan_result",
+      "uploaded_by_occupancy_id",
+      "subject_occupancy_id",
+      "tenancy_id",
+      "access_window_start",
+      "access_window_end",
+      "idempotency_key",
+      "supersedes_document_id",
+      "superseded_by_document_id",
+      "status",
+    ]) {
+      expect(view[forbidden]).toBeUndefined();
+    }
   });
 });
 

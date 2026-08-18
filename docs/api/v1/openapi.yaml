@@ -1050,6 +1050,9 @@ paths:
         "403":
           description: "`FORBIDDEN` — no access to this home."
           content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
+        "404":
+          description: "`NOT_FOUND` — a supersedesDocumentId that does not resolve to a document on this property."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
         "409":
           description: "`CONFLICT` — quota reached, ambiguous occupancy, or supersede state."
           content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
@@ -1080,6 +1083,9 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/DocumentSummaryResponse" }
         "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`FORBIDDEN` — account setup incomplete."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
         "503":
           description: "`FEATURE_DISABLED`."
           content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
@@ -1144,7 +1150,13 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DocumentDownloadResponse" }
+        "400":
+          description: "`BAD_REQUEST` — the documentId path segment is not a UUID."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403":
+          description: "`FORBIDDEN` — account setup incomplete."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
         "404":
           description: "`NOT_FOUND` — no such document for this caller."
           content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
@@ -1223,6 +1235,9 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DocumentStateResponse" }
+        "400":
+          description: "`BAD_REQUEST` — the documentId path segment is not a UUID."
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiFailure" } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403":
           description: "`FORBIDDEN` — not the uploader."
@@ -1982,12 +1997,6 @@ components:
           description: |
             Whether AI analysis can actually run on the server. Capture works
             fully without it; AI is enrichment and never a precondition.
-        documentsEnabled:
-          type: boolean
-          description: |
-            Tenancy Documents is switched on. A single flag (not a composed AND):
-            the whole feature is dark until its production blockers clear, and
-            every renter-facing document endpoint re-checks it and fails closed.
 
             This is the master flag AND at least one media sub-flag (image or
             video). Reporting the master alone would fail OPEN: with both
@@ -1995,6 +2004,12 @@ components:
             client would show a control that fails when pressed — the exact
             failure this endpoint exists to prevent. Composed server-side
             because the sub-flags are deployment detail a client must not learn.
+        documentsEnabled:
+          type: boolean
+          description: |
+            Tenancy Documents is switched on. A single flag (not a composed AND):
+            the whole feature is dark until its production blockers clear, and
+            every renter-facing document endpoint re-checks it and fails closed.
         betaCohort:
           type: boolean
           description: |
@@ -2089,6 +2104,7 @@ components:
           properties:
             documents:
               type: array
+              description: Ordered by creation time, newest first.
               items: { $ref: "#/components/schemas/Document" }
     DocumentSummaryResponse:
       type: object

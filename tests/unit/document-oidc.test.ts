@@ -15,7 +15,12 @@ const jwk: Jwk = { kid: KID, kty: "RSA", n: jwkExport.n, e: jwkExport.e };
 const fetchJwks = async () => [jwk];
 
 const AUDIENCE = "https://accqui.com/api/internal/document-scan-callback";
-const env = { PROPERTY_DOCUMENTS_SCAN_CALLBACK_AUDIENCE: AUDIENCE };
+const PRINCIPAL = "scanner@project.iam.gserviceaccount.com";
+// Both the audience AND the principal must be configured, or the callback is dark.
+const env = {
+  PROPERTY_DOCUMENTS_SCAN_CALLBACK_AUDIENCE: AUDIENCE,
+  PROPERTY_DOCUMENTS_SCANNER_PRINCIPAL_EMAIL: PRINCIPAL,
+};
 const NOW = new Date("2026-08-18T00:00:00Z");
 const now = () => NOW;
 const nowSec = Math.floor(NOW.getTime() / 1000);
@@ -39,6 +44,8 @@ function claims(overrides: Record<string, unknown> = {}): Record<string, unknown
     iss: "https://accounts.google.com",
     aud: AUDIENCE,
     sub: "scanner-sa",
+    email: PRINCIPAL,
+    email_verified: true,
     exp: nowSec + 300,
     iat: nowSec,
     ...overrides,
@@ -53,6 +60,15 @@ describe("verifyGoogleOidcToken", () => {
 
   it("is DARK (UNCONFIGURED) when no audience is set — fails closed", async () => {
     const r = await verifyGoogleOidcToken(signJwt(claims()), { fetchJwks, now, env: {} });
+    expect(r).toEqual({ ok: false, reason: "UNCONFIGURED" });
+  });
+
+  it("is DARK when the audience is set but the principal is NOT (both are required)", async () => {
+    const r = await verifyGoogleOidcToken(signJwt(claims()), {
+      fetchJwks,
+      now,
+      env: { PROPERTY_DOCUMENTS_SCAN_CALLBACK_AUDIENCE: AUDIENCE },
+    });
     expect(r).toEqual({ ok: false, reason: "UNCONFIGURED" });
   });
 
@@ -89,16 +105,18 @@ describe("verifyGoogleOidcToken", () => {
     expect(r).toEqual({ ok: false, reason: "BAD_SIGNATURE" });
   });
 
-  it("enforces the configured service-account principal when set", async () => {
-    const withPrincipal = { ...env, PROPERTY_DOCUMENTS_SCANNER_PRINCIPAL_EMAIL: "scanner@project.iam.gserviceaccount.com" };
-    const good = await verifyGoogleOidcToken(
-      signJwt(claims({ email: "scanner@project.iam.gserviceaccount.com", email_verified: true })),
-      { fetchJwks, now, env: withPrincipal },
-    );
-    expect(good.ok).toBe(true);
+  it("rejects a valid-audience token from a DIFFERENT principal (aud is caller-chosen)", async () => {
     const wrong = await verifyGoogleOidcToken(
-      signJwt(claims({ email: "someone@else.com", email_verified: true })),
-      { fetchJwks, now, env: withPrincipal },
+      signJwt(claims({ email: "someone@else.com" })),
+      { fetchJwks, now, env },
+    );
+    expect(wrong).toEqual({ ok: false, reason: "UNTRUSTED_PRINCIPAL" });
+  });
+
+  it("rejects a matching email that is not email_verified", async () => {
+    const wrong = await verifyGoogleOidcToken(
+      signJwt(claims({ email_verified: false })),
+      { fetchJwks, now, env },
     );
     expect(wrong).toEqual({ ok: false, reason: "UNTRUSTED_PRINCIPAL" });
   });

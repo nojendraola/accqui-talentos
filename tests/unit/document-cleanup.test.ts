@@ -1,13 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+interface Op {
+  table?: string;
+  rpc?: string;
+  args?: unknown;
+  filters: Record<string, unknown>;
+  terminal?: string;
+  mutate?: string;
+  payload?: unknown;
+  select?: string;
+  in?: { col: string; vals: unknown };
+}
+
 const { admin } = vi.hoisted(() => ({
-  admin: { handler: (_op: unknown): { data: unknown; error: unknown } => ({ data: null, error: null }) },
+  admin: { handler: (_op: Op): { data: unknown; error: unknown } => ({ data: null, error: null }) },
 }));
 const { storage } = vi.hoisted(() => ({ storage: { impl: {} as Record<string, unknown> } }));
 
 function client() {
   const build = (table: string) => {
-    const op: Record<string, unknown> = { table, filters: {} as Record<string, unknown> };
+    const op: Op = { table, filters: {} };
     const b: Record<string, unknown> = {
       select: (c: string) => ((op.select = c), b),
       eq: (c: string, v: unknown) => (((op.filters as Record<string, unknown>)[c] = v), b),
@@ -47,7 +59,7 @@ beforeEach(() => {
 describe("reapStuckDocuments", () => {
   it("is storage-first and status-guarded: delete the object, THEN flip to FAILED", async () => {
     let page = [{ id: D1, object_path: "properties/p/documents/d1/original.pdf", status: "AUTHORISED" }];
-    admin.handler = (op: any) => {
+    admin.handler = (op) => {
       if (op.table !== "property_documents") return { data: null, error: null };
       if (op.mutate === "update") return (calls.push("update"), { data: [{ id: D1 }], error: null });
       const out = page;
@@ -61,10 +73,10 @@ describe("reapStuckDocuments", () => {
   });
 
   it("leaves the row for next run when the object removal fails (never orphans bytes)", async () => {
-    (storage.impl.deleteQuarantineObject as any) = vi.fn(async () => false);
+    storage.impl.deleteQuarantineObject = vi.fn(async () => false);
     let page = [{ id: D1, object_path: "x", status: "SCANNING" }];
     let updated = false;
-    admin.handler = (op: any) => {
+    admin.handler = (op) => {
       if (op.table !== "property_documents") return { data: null, error: null };
       if (op.mutate === "update") return (updated = true, { data: [], error: null });
       const out = page;
@@ -81,7 +93,7 @@ describe("reapStuckDocuments", () => {
 describe("executePurges", () => {
   it("erases BOTH buckets before tombstoning the row", async () => {
     let page = [{ id: D1, object_path: "properties/p/documents/d1/original.pdf" }];
-    admin.handler = (op: any) => {
+    admin.handler = (op) => {
       if (op.table !== "property_documents") return { data: null, error: null };
       if (op.mutate === "update") return (calls.push("update"), { data: [{ id: D1 }], error: null });
       const out = page;
@@ -96,10 +108,10 @@ describe("executePurges", () => {
   });
 
   it("leaves the row PURGE_REQUESTED when a bucket delete fails (retryable)", async () => {
-    (storage.impl.deleteCleanObject as any) = vi.fn(async () => false);
+    storage.impl.deleteCleanObject = vi.fn(async () => false);
     let page = [{ id: D1, object_path: "x" }];
     let updated = false;
-    admin.handler = (op: any) => {
+    admin.handler = (op) => {
       if (op.table !== "property_documents") return { data: null, error: null };
       if (op.mutate === "update") return (updated = true, { data: [], error: null });
       const out = page;
@@ -116,7 +128,7 @@ describe("executePurges", () => {
 describe("sweepQuarantine", () => {
   it("deletes orphans (no row) and READY leftovers, keeps in-flight objects", async () => {
     const objOf = (d: string) => `properties/${PROP}/documents/${d}/original.pdf`;
-    (storage.impl.listQuarantine as any) = vi.fn(async (prefix: string) => {
+    storage.impl.listQuarantine = vi.fn(async (prefix: string) => {
       if (prefix === "properties") return [{ path: `properties/${PROP}`, isFile: false }];
       if (prefix === `properties/${PROP}/documents`) {
         return [D1, D2, D3].map((d) => ({ path: `properties/${PROP}/documents/${d}`, isFile: false }));
@@ -126,8 +138,10 @@ describe("sweepQuarantine", () => {
       return [{ path: `properties/${PROP}/documents/${d}/original.pdf`, isFile: true }];
     });
     // D1 READY (post-promotion leftover), D2 AUTHORISED (in-flight), D3 absent (orphan)
-    admin.handler = (op: any) => {
+    let statQueries = 0;
+    admin.handler = (op) => {
       if (op.table === "property_documents" && op.in) {
+        statQueries++;
         return { data: [{ id: D1, status: "READY" }, { id: D2, status: "AUTHORISED" }], error: null };
       }
       return { data: null, error: null };
@@ -141,5 +155,23 @@ describe("sweepQuarantine", () => {
     expect(calls).toContain(`delQ:${objOf(D1)}`);
     expect(calls).toContain(`delQ:${objOf(D3)}`);
     expect(calls).not.toContain(`delQ:${objOf(D2)}`);
+    // NO N+1: one batched status query for all objects, not one per object.
+    expect(statQueries).toBe(1);
+  });
+});
+
+describe("bounded batch loops", () => {
+  it("the reaper terminates at MAX_ITER when a row cannot be removed (no infinite loop)", async () => {
+    // A row that never clears (storage removal always fails) is re-selected every
+    // iteration; the MAX_ITER cap stops the loop. objectFailures = 1 row × 10 iters.
+    storage.impl.deleteQuarantineObject = vi.fn(async () => false);
+    admin.handler = (op) => {
+      if (op.table !== "property_documents") return { data: null, error: null };
+      if (op.mutate === "update") return { data: [], error: null };
+      return { data: [{ id: D1, object_path: "x", status: "AUTHORISED" }], error: null }; // never drains
+    };
+    const r = await reapStuckDocuments();
+    expect(r.reaped).toBe(0);
+    expect(r.objectFailures).toBe(10); // MAX_ITER = 10 iterations, bounded
   });
 });

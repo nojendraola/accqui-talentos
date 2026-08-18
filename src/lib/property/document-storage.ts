@@ -120,14 +120,31 @@ class SupabaseDocumentStorage implements DocumentObjectStorage {
     return Buffer.from(await data.arrayBuffer());
   }
 
+  private async statCleanObject(path: string): Promise<{ sizeBytes: number } | null> {
+    const slash = path.lastIndexOf("/");
+    const prefix = slash > 0 ? path.slice(0, slash) : "";
+    const name = slash > 0 ? path.slice(slash + 1) : path;
+    const { data, error } = await this.clean().list(prefix, { search: name, limit: 1 });
+    if (error || !data) return null;
+    const entry = data.find((e) => e.name === name);
+    if (!entry) return null;
+    const meta = entry.metadata as { size?: number } | null;
+    return { sizeBytes: Number(meta?.size ?? 0) };
+  }
+
   async promoteToClean(path: string): Promise<boolean> {
     const bytes = await this.readQuarantineObject(path);
     if (!bytes) return false;
-    // No upsert: the clean object is written exactly once. A retry after a
-    // partial success is refused, which is correct — the reconciliation job, not
-    // an overwrite, resolves a half-promoted object.
+    // No upsert — a clean original is write-once. A first write succeeds; a retry
+    // (the promote RPC failed after the copy) is refused because the object
+    // exists. That refusal is IDEMPOTENT, not a failure: verify the committed
+    // object's size matches the bytes we hold and treat it as promoted, so the
+    // retry proceeds to promote_property_document and reaches READY rather than
+    // looping on PROMOTE_FAILED.
     const { error } = await this.clean().upload(path, bytes, { upsert: false });
-    return !error;
+    if (!error) return true;
+    const existing = await this.statCleanObject(path);
+    return existing !== null && existing.sizeBytes === bytes.length;
   }
 
   async createCleanReadAuthorization(path: string, ttlSeconds: number): Promise<string | null> {

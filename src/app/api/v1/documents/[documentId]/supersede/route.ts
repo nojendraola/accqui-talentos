@@ -5,6 +5,7 @@ import { withReadyActor } from "@/lib/api/v1/ready";
 import { ok } from "@/lib/api/v1/response";
 import { authorizeErrorToApi } from "@/lib/property/document-http";
 import { supersedeDocument } from "@/lib/property/document-service";
+import { isIsoDate } from "@/lib/property/occupancy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ const SupersedeBody = z.object({
   source: z.string(),
   visibility: z.string(),
   title: z.string().nullish(),
-  expiresAt: z.string().nullish(),
+  expiresAt: z.string().refine(isIsoDate, "expiresAt must be an ISO calendar date").nullish(),
   mimeType: z.string(),
   declaredSizeBytes: z.number().int().positive(),
 });

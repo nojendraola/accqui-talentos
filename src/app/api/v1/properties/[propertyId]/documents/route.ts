@@ -5,6 +5,7 @@ import { withReadyActor } from "@/lib/api/v1/ready";
 import { ok } from "@/lib/api/v1/response";
 import { authorizeErrorToApi } from "@/lib/property/document-http";
 import { authorizeDocumentUpload, listDocuments } from "@/lib/property/document-service";
+import { isIsoDate } from "@/lib/property/occupancy";
 
 // The service role + the DB advisory-lock RPC + storage seam all need Node.
 export const runtime = "nodejs";
@@ -16,7 +17,7 @@ const AuthorizeBody = z.object({
   source: z.string(),
   visibility: z.string(),
   title: z.string().nullish(),
-  expiresAt: z.string().nullish(),
+  expiresAt: z.string().refine(isIsoDate, "expiresAt must be an ISO calendar date").nullish(),
   mimeType: z.string(),
   declaredSizeBytes: z.number().int().positive(),
   supersedesDocumentId: z.string().uuid().nullish(),

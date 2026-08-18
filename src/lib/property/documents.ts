@@ -99,8 +99,14 @@ export interface DocumentLimits {
   maxTotalBytes: number;
 }
 
-function positiveIntEnv(raw: string | undefined, fallback: number): number {
-  if (raw === undefined) return fallback;
+/**
+ * Read a positive-integer env value, falling back on ANY unusable input — unset,
+ * empty (`X=` in a copied .env), non-numeric (NaN), zero or negative. A bare
+ * `Number("")` is 0, which for a staleness/TTL window is catastrophic (cutoff =
+ * now), so every numeric env in this module goes through here.
+ */
+export function positiveIntEnv(raw: string | undefined, fallback: number): number {
+  if (raw === undefined || raw === "") return fallback;
   const n = Number(raw);
   return Number.isInteger(n) && n > 0 ? n : fallback;
 }
@@ -136,14 +142,17 @@ export const DOCUMENT_ACTIVE_STATUSES: readonly DocumentStatus[] = [
 // security boundary — finalisation refusing late bytes is. The READ URL's TTL IS
 // provider-enforced.
 
-export const DOCUMENT_UPLOAD_TTL_MINUTES = Number(
-  process.env.PROPERTY_DOCUMENTS_UPLOAD_TTL_MINUTES ?? 5,
+export const DOCUMENT_UPLOAD_TTL_MINUTES = positiveIntEnv(
+  process.env.PROPERTY_DOCUMENTS_UPLOAD_TTL_MINUTES,
+  5,
 );
-export const DOCUMENT_FINALISATION_GRACE_MINUTES = Number(
-  process.env.PROPERTY_DOCUMENTS_FINALISATION_GRACE_MINUTES ?? 10,
+export const DOCUMENT_FINALISATION_GRACE_MINUTES = positiveIntEnv(
+  process.env.PROPERTY_DOCUMENTS_FINALISATION_GRACE_MINUTES,
+  10,
 );
-export const DOCUMENT_READ_URL_TTL_SECONDS = Number(
-  process.env.PROPERTY_DOCUMENTS_READ_URL_TTL_SECONDS ?? 300,
+export const DOCUMENT_READ_URL_TTL_SECONDS = positiveIntEnv(
+  process.env.PROPERTY_DOCUMENTS_READ_URL_TTL_SECONDS,
+  300,
 );
 
 export function documentUploadExpiry(authorisedAt: Date): Date {
@@ -268,11 +277,21 @@ export interface AccessWindow {
  *
  * Prefer the TENANCY period — that is the "household period" a SHARED document
  * belongs to, and it is the same window every co-tenant's occupancy falls
- * within, so a mid-tenancy joiner correctly sees the tenancy's agreement while a
- * later tenancy's occupants (a disjoint window) do not inherit it. Fall back to
- * the uploader's own occupancy period only when the tenancy carries no dates
- * (a DRAFT tenancy, or none linked). The caller derives these dates from the
- * DB; this function never trusts a client-supplied bound.
+ * within, so a mid-tenancy joiner correctly sees the tenancy's agreement. Fall
+ * back to the uploader's own occupancy period only when the tenancy carries no
+ * dates (a DRAFT tenancy, or none linked). The caller derives these dates from
+ * the DB; this function never trusts a client-supplied bound.
+ *
+ * ⚠️ FLAG-ON BLOCKER (open-ended window). When the tenancy/occupancy has NO end
+ * date (an ongoing/rolling tenancy, or a still-resident uploader), `end` is null
+ * — an OPEN window [start, +∞). Because `access_window_end` is IMMUTABLE (frozen
+ * at READY, 0042), that window can never close, so a LATER, disjoint occupant
+ * would overlap it and inherit a former household's SHARED documents — which
+ * contradicts CTO decision 6 and AGENTS.md "Temporal access". tenancy_id must
+ * NEVER be an access input (AGENTS.md), so it cannot distinguish same-vs-later
+ * tenancy. This needs a product decision before `documentsEnabled` flips on — see
+ * docs/architecture/documents-domain-runbook.md ("Open-ended SHARED window").
+ * The feature is flag-off, so there is no live exposure today.
  */
 export function deriveAccessWindow(input: {
   occupancyStart: string;

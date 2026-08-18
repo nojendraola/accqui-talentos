@@ -2,10 +2,11 @@
 //
 // There is no inbound OIDC verification anywhere else in this codebase and `jose`
 // is not a dependency, so this is implemented directly on node:crypto: fetch
-// Google's public JWKS, verify the RS256 signature, and check issuer, audience
-// and expiry (plus, if configured, the calling service-account principal). It is
-// DARK until an expected audience is configured — with no audience there is no
-// way to bind the token to us, so verification fails closed (UNCONFIGURED).
+// Google's public JWKS, verify the RS256 signature, and check issuer, audience,
+// expiry AND the calling service-account principal. It is DARK until BOTH an
+// expected audience and an expected principal are configured — audience alone
+// only proves some Google identity targeted our URL, so without the principal
+// verification fails closed (UNCONFIGURED).
 
 import "server-only";
 
@@ -99,8 +100,13 @@ export async function verifyGoogleOidcToken(
   const now = deps.now ?? (() => new Date());
   const nowSeconds = Math.floor(now().getTime() / 1000);
 
+  // Audience alone only proves SOME Google identity targeted our URL (the aud is
+  // caller-chosen). Require BOTH the audience AND the expected scanner principal,
+  // so the callback stays dark until we can bind the token to the scanner's
+  // service account — never merely to "a valid Google token for our audience".
   const expectedAudience = env[DOCUMENT_SCAN_CALLBACK_AUDIENCE_ENV];
-  if (!expectedAudience) return { ok: false, reason: "UNCONFIGURED" };
+  const expectedPrincipal = env[DOCUMENT_SCANNER_PRINCIPAL_ENV];
+  if (!expectedAudience || !expectedPrincipal) return { ok: false, reason: "UNCONFIGURED" };
 
   if (!token || typeof token !== "string") return { ok: false, reason: "MALFORMED" };
   const parts = token.split(".");
@@ -154,11 +160,11 @@ export async function verifyGoogleOidcToken(
     return { ok: false, reason: "EXPIRED" };
   }
 
-  const expectedPrincipal = env[DOCUMENT_SCANNER_PRINCIPAL_ENV];
-  if (expectedPrincipal) {
-    if (claims.email !== expectedPrincipal || claims.email_verified !== true) {
-      return { ok: false, reason: "UNTRUSTED_PRINCIPAL" };
-    }
+  // Principal is guaranteed set (checked above). The token must carry the exact,
+  // verified scanner service-account email — a valid-audience token from any other
+  // Google identity is refused.
+  if (claims.email !== expectedPrincipal || claims.email_verified !== true) {
+    return { ok: false, reason: "UNTRUSTED_PRINCIPAL" };
   }
 
   return { ok: true, claims };
