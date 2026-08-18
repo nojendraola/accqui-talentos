@@ -1,0 +1,135 @@
+# Deployment runbook — Tenancy Documents domain (migration 0042)
+
+Migration `0042_property_documents.sql` is written and **PENDING** (not applied). This
+runbook is how it reaches production safely. It also records every unresolved blocker, so
+"Documents" is never switched on before the ground under it is real. Nothing here authorises
+an apply, a deploy, or a flag flip — those are explicit human decisions.
+
+The feature ships behind **`documentsEnabled=false`** and stays there until every item in
+"Production blockers" below is green.
+
+---
+
+## Migration ordering — STRICT NUMERICAL ORDER, WHOLE PENDING CHAIN
+
+Four migrations are PENDING: **0039 → 0040 → 0041 → 0042**. They apply in strict numerical
+order, each verified before the next. **0042 must NOT be applied independently** — even though
+its objects reference only already-applied tables (0027 occupancy predicates, 0031 property_media
+patterns), the ledger advances as one chain. If any earlier migration is unapproved or fails
+verification, 0042 is blocked.
+
+1. Apply `0039`, verify (column counts), regenerate `types.ts` (its shim becomes a zero-diff).
+2. Apply `0040`, verify, regenerate.
+3. Apply `0041`, verify (`scripts/verify-0041-photo-counts.sql` + grants), regenerate.
+4. Apply `0042`, verify (below), regenerate `types.ts` — the Documents contract shim becomes a
+   zero-diff.
+5. Only after 0042 is applied and verified may Documents server code be deployed. **Migration
+   first, then code** — the contracts call `property_documents` and `viewer_visible_document_count`
+   through a hand-written shim (0042 is unseen by type-gen until it lands); deploying code first
+   means the RPC errors, which the reader turns into READ_FAILED — degraded, not dangerous, but
+   avoidable by ordering.
+
+Do not apply as a side effect of any feature work.
+
+---
+
+## 0042 verification (ordering step 4 — run in a NON-PRODUCTION environment)
+
+Existence checks pass on a migration whose logic is wrong. The verification here tests
+**behaviour**.
+
+- **`scripts/verify-0042-documents.sql`** — one rolled-back transaction that IMPERSONATES real
+  users (`set local role authenticated` + `request.jwt.claims`) and asserts:
+  - **RLS admit/deny matrix** — current occupant, overlapping *former* occupant (admit), and
+    non-overlapping *future/earlier* occupant (deny) on the same SHARED doc; a housemate denied
+    someone else's PRIVATE doc; non-READY and superseded rows invisible to all.
+  - **Grants** — `viewer_visible_document_count` EXECUTE is **false** for `authenticated`, true
+    for `service_role`; `can_view_shared_document` EXECUTE true for `authenticated`.
+  - **Write-denial** — `authenticated` INSERT/UPDATE/DELETE all refused (no policy exists).
+  - **Count aggregate** — actually **called** and compared to a hand-counted expectation
+    (ua→2, ub→2), plus the non-occupant → absent-row (honest 0-via-absence).
+  - **Immutability** — frozen columns rejected on a READY row; illegal status jump refused;
+    erasure (PURGE_REQUESTED→PURGED) still reachable.
+- Then the standard structural checks from the migration footer (column count, one SELECT policy,
+  `relrowsecurity=t`, both buckets `public=f`, **zero** `storage.objects` policies naming either
+  bucket).
+
+A run that ends `SENTINEL|...` with no `FAIL` substring passes; the transaction leaves no trace.
+
+---
+
+## Which harness proves which requirement (do NOT overclaim)
+
+Vitest **cannot reach the database or RLS** in this repo (AGENTS.md). The Slice D1 test
+requirements split across three harnesses, and the report must say which is which:
+
+| Requirement | Harness |
+|---|---|
+| Temporal overlap; former/future occupant disclosure; private-vs-shared selection | **Pure TS** — the `periodsOverlap` twin + a pure disclosure function (mirrors `discloseAcceptedPhotoCounts`) |
+| Pending/rejected/superseded excluded from counts; aggregate-failure → READ_FAILED; one-query (rpc) | **Mocked-`rpc` Vitest** (the `rpcCalls` one-query pattern) |
+| RLS admit/deny; grants; write-denial; immutability; the real aggregate output | **SQL only** — `scripts/verify-0042-documents.sql`, run against an applied DB |
+
+An unqualified "RLS is tested" claim is false: Vitest proves the TS twin agrees with the SQL
+predicate's *intent*; only the SQL script proves the DB *enforces* it.
+
+---
+
+## Production blockers (Documents stays flag-off until ALL are green)
+
+1. **CONFIRM the PRIVATE-subject interpretation.** 0042's `documents_private_subject_is_uploader`
+   CHECK encodes the narrow reading of decision 7 ("uploader/assigned occupancy") as
+   *private-to-uploader*. This is the safe fail-closed default and trivially widened later
+   (`drop constraint`), but it is a schema encoding of a locked product decision — get an explicit
+   yes before apply.
+2. **Cloud Run keyless identity — UNRESOLVED.** The malware scanner runs on Cloud Run and must use
+   keyless OIDC / Workload Identity (the org enforces `disableServiceAccountKeyCreation`; no SA key
+   files, ever). The Netlify→Cloud Run production identity is not yet established. Until it is, no
+   scan can run, so no document can reach READY.
+3. **Scanner deployment + operation.** No AV/malware scanning exists anywhere in the codebase today.
+   The scanner (declare formats PDF/JPEG/PNG only), the finalisation→scan enqueue (idempotent), and
+   the scan-callback promote-to-clean must all be built and proven. **Fail closed**: scanner failure,
+   timeout, or suspicious content must never promote or transition READY.
+4. **Purge executor.** Build a real, idempotent PURGE_REQUESTED→PURGED executor (storage-first, the
+   reaper pattern). Keep **policy-driven** purge DISABLED until retention is approved (blocker 5).
+5. **Legal/privacy retention — UNDECIDED.** Do not invent a retention period; do not enable automatic
+   hard deletion. **Note a schema consequence:** the guard freezes document metadata at READY, so the
+   purge executor can only flip status and stamp `purged_at` — PURGED is a **tombstone**, it does NOT
+   erase `title`/`sha256`/`object_path`/etc. If legal later requires metadata *erasure*, that is a
+   **migration**, not a config change. Decide the retention model before relying on purge for
+   compliance.
+6. **Quarantine sweep (contract, #37).** Two leaks have no reconciliation column: (a) a lost
+   idempotency race leaves an orphaned quarantine object with no row; (b) the happy path copies
+   quarantine→clean and, if the quarantine delete fails, leftover bytes remain. A blind storage-first
+   sweep (list quarantine, check each object's row status/age) closes both without a schema change.
+7. **Quota enforcement + TOCTOU (contract, #37).** Per-file size is capped in schema (25MB). The
+   other two decision-14 limits — **100 active docs** and **1GB total** per property — are
+   per-property aggregates enforced in the server at authorise time. Two concurrent authorisations
+   can race past either; the authorise path must take a per-property advisory lock (or re-check
+   post-insert).
+8. **Access-window derivation is a server trust boundary.** The DB stores whatever window the server
+   pins and freezes it at READY, but it cannot itself verify that the pinned window is the
+   authoritative household/tenancy period (which may be broader than the uploader's own occupancy).
+   The derivation rule must be settled and covered by server tests.
+9. **Figma state variants — NOT DESIGNED.** The Documents screen (Core-19, `194:3584`) has no
+   empty / loading / uploading / failed / detail / viewer state variants, and "Add a document"
+   (`194:3588`) has no destination. The iOS Documents screen is **blocked** on these being designed;
+   do not invent them in code.
+
+---
+
+## Production deployment (only when blockers clear + human approval)
+
+1. Chain applied and verified in non-prod (above).
+2. Scanner live on Cloud Run with keyless identity; finalisation→scan→promote proven end to end;
+   purge executor proven; quarantine sweep running.
+3. Apply the chain in production, verify, regenerate `types.ts`.
+4. Deploy Documents server code (still `documentsEnabled=false`).
+5. Flip `documentsEnabled=true` only after a non-prod green run of the full lifecycle. Separate,
+   explicit, human decision.
+
+## Rollback
+
+0042 is additive (new table, buckets, functions, one policy). If code is not yet deployed, the
+safe rollback is to leave the objects in place and keep `documentsEnabled=false`; the table is
+inert with no writer. A destructive rollback (drop table/functions/buckets) is only for a non-prod
+environment and must never `drop policy` against `storage.objects`.

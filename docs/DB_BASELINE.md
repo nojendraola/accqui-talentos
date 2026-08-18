@@ -893,3 +893,52 @@ environment and run the full checklist (verify script, grant checks, a
 representative query-plan test, PostgREST resolution): see
 `docs/architecture/move-in-hub-photo-count-runbook.md`. Migration-first ordering
 (apply 0041 → deploy code) is mandatory.
+
+### 0042 — property_documents (Tenancy Documents domain), **PENDING (written, NOT applied)**
+
+- **0042** (`0042_property_documents.sql`) — the property-scoped document store behind
+  the Move-In Hub "Tenancy documents" card and the Documents screen. Adds **one table**
+  (`property_documents`), **two PRIVATE storage buckets** (`property-documents-quarantine`,
+  `property-documents-clean`, both with **ZERO** `storage.objects` policies — signed-URL
+  only, the 0031 pattern), **three functions**, **one SELECT policy**, five indexes and a
+  status-machine/immutability guard trigger. **PENDING.**
+- **The first household-shared read predicate in this DB.** `can_view_shared_document(
+  property_id, window_start, window_end)` (SECURITY DEFINER, granted authenticated+service_role)
+  admits a SHARED document only to a viewer whose ACTIVE|ENDED occupancy at THAT property
+  **overlaps the pinned access window** via `occupancy_period()` — property membership alone
+  is never enough. PRIVATE is `owns_capture_session(subject)` (the uploader). The SELECT
+  policy also requires `status='READY'` and `superseded_by_document_id is null`.
+- **Count aggregate.** `viewer_visible_document_count(property_id, **user_id**)` — SECURITY
+  INVOKER, **service_role-only EXECUTE** (revoked from public/anon/authenticated), returns
+  `(property_id, document_count)` **grouped**. Keyed on the viewer's **user id** (NOT one
+  occupancy) so it mirrors the auth.uid()-scoped RLS EXACTLY — a two-stint occupant's Hub
+  count never undercounts its own list. A read fault must surface as **READ_FAILED**, never
+  a fabricated 0; a non-occupant returns **no row** (the honest "0 via absence").
+- **Immutability.** `property_documents_guard()` enforces the status machine `AUTHORISED →
+  UPLOADED → SCANNING → READY → PURGE_REQUESTED → PURGED` (+ FAILED/REJECTED off-ramps) and
+  freezes provenance + visibility + access-window + lifecycle timestamps once READY. The
+  frozen-column list is **hand-maintained** (the 0032 lesson): any later migration adding a
+  provenance/visibility column MUST extend it. Erasure stays reachable (READY→PURGE_REQUESTED
+  →PURGED); supersession pointers stay settable (a new version, never an overwrite).
+
+**⚠️ ONE PRODUCT INTERPRETATION TO CONFIRM BEFORE APPLY.** CTO decision 7 says PRIVATE is
+visible to "uploader/**assigned occupancy**". 0042 encodes the **narrow** reading —
+`documents_private_subject_is_uploader` CHECK forces a PRIVATE doc's subject to equal its
+uploader (private-to-me). This is the fail-closed default (un-disclosing is impossible;
+widening to manager→member private docs is a trivial `drop constraint` migration). It is
+NOT applied yet — **confirm the reading before apply**, since it is the harder layer to change.
+
+0042 is the **fourth PENDING migration**. Strict apply order is **0039 → 0040 → 0041 → 0042**;
+0042 must **NOT** be applied independently even though its objects reference only already-applied
+tables (0027 occupancy, 0031 property_media). Type-gen will not see `property_documents` until
+0042 lands, so the Documents contracts (Slice D1 #37) call it through a **hand-written shim in
+`src/lib/supabase/types.ts` + `db.rpc()`**, the 0041 pattern. Apply the whole chain in order,
+verify each (`scripts/verify-0042-documents.sql` for RLS admit/deny + grants + count + write-
+denial + immutability), then regenerate `types.ts` (the shim becomes a zero-diff). See
+`docs/architecture/documents-domain-runbook.md`. Do not apply as a side effect of feature work.
+
+**Runtime verification is PENDING** — the schema is approved but has never run against a real
+database. Documents ships **flag-off** (`documentsEnabled=false`) until the runbook's production
+blockers clear (Cloud Run keyless identity, scanner deployment + operation, purge execution, and
+non-prod verification all green). Legal retention duration is undecided; policy-driven purge stays
+disabled until approved.
