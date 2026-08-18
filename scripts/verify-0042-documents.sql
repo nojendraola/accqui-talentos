@@ -53,11 +53,11 @@ begin
       'public.viewer_visible_document_count(uuid,uuid)','execute') then 'PASS' else 'FAIL' end);
   r := r || format('G3 shared-predicate-authenticated=%s; ',
     case when has_function_privilege('authenticated',
-      'public.can_view_shared_document(uuid,date,date)','execute') then 'PASS' else 'FAIL' end);
+      'public.can_view_shared_document(uuid,uuid,date,date)','execute') then 'PASS' else 'FAIL' end);
   -- 0043 authorise/finalise/promote functions: service_role ONLY (never renter-reachable).
   r := r || format('G4 authorize-fn-NOT-authenticated=%s; ',
     case when has_function_privilege('authenticated',
-      'public.authorize_property_document(uuid,uuid,uuid,uuid,text,text,text,text,uuid,date,date,date,text,text,bigint,text,uuid,timestamptz,timestamptz,integer,bigint)',
+      'public.authorize_property_document(uuid,uuid,uuid,uuid,text,text,text,text,uuid,uuid,date,date,date,text,text,bigint,text,uuid,timestamptz,timestamptz,integer,bigint)',
       'execute') then 'FAIL' else 'PASS' end);
   r := r || format('G5 finalize-fn-service_role=%s; ',
     case when has_function_privilege('service_role',
@@ -84,20 +84,20 @@ begin
   -- documents_ready_is_complete demands, and title where document_type=OTHER.
   insert into public.property_documents
     (property_id,uploaded_by_occupancy_id,tenancy_id,document_type,source,
-     visibility_snapshot,access_window_start,access_window_end,status,object_path,
+     visibility_snapshot,visibility_tenancy_id,access_window_start,access_window_end,status,object_path,
      mime_type,size_bytes,sha256,scan_result,ready_at,idempotency_key,
      upload_expires_at,finalisation_deadline)
-  values (pa,o_ua,t1,'TENANCY_AGREEMENT','RENTER_UPLOAD','SHARED',
+  values (pa,o_ua,t1,'TENANCY_AGREEMENT','RENTER_UPLOAD','SHARED',t1,
      current_date-100,current_date-50,'READY','p/'||pa||'/d-shared.pdf',
      'application/pdf',1000,h64,'CLEAN',now(),'idem-doc-shared-01',
      now()+interval '5 min',now()+interval '10 min') returning id into d_shared;
 
   insert into public.property_documents
     (property_id,uploaded_by_occupancy_id,tenancy_id,document_type,source,
-     visibility_snapshot,access_window_start,access_window_end,status,object_path,
+     visibility_snapshot,visibility_tenancy_id,access_window_start,access_window_end,status,object_path,
      mime_type,size_bytes,sha256,scan_result,ready_at,idempotency_key,
      upload_expires_at,finalisation_deadline)
-  values (pa,o_ub,t1,'DEPOSIT_CERTIFICATE','RENTER_UPLOAD','SHARED',
+  values (pa,o_ub,t1,'DEPOSIT_CERTIFICATE','RENTER_UPLOAD','SHARED',t1,
      current_date-10,null,'READY','p/'||pa||'/d-current.pdf',
      'application/pdf',1000,h64,'CLEAN',now(),'idem-doc-curr-01',
      now()+interval '5 min',now()+interval '10 min') returning id into d_current;
@@ -115,9 +115,9 @@ begin
   -- Non-READY (would otherwise be ub-visible) — must be invisible to everyone.
   insert into public.property_documents
     (property_id,uploaded_by_occupancy_id,tenancy_id,document_type,source,
-     visibility_snapshot,access_window_start,access_window_end,status,object_path,
+     visibility_snapshot,visibility_tenancy_id,access_window_start,access_window_end,status,object_path,
      idempotency_key,upload_expires_at,finalisation_deadline)
-  values (pa,o_ub,t1,'MOVE_IN_INVENTORY','RENTER_UPLOAD','SHARED',
+  values (pa,o_ub,t1,'MOVE_IN_INVENTORY','RENTER_UPLOAD','SHARED',t1,
      current_date-10,null,'UPLOADED','p/'||pa||'/d-pending.pdf',
      'idem-doc-pend-01',now()+interval '5 min',now()+interval '10 min')
   returning id into d_pending;
@@ -125,19 +125,19 @@ begin
   -- Supersession pair (both READY, ub-visible); D_v1 superseded by D_v2.
   insert into public.property_documents
     (property_id,uploaded_by_occupancy_id,tenancy_id,document_type,source,
-     visibility_snapshot,access_window_start,access_window_end,status,object_path,
+     visibility_snapshot,visibility_tenancy_id,access_window_start,access_window_end,status,object_path,
      mime_type,size_bytes,sha256,scan_result,ready_at,idempotency_key,
      upload_expires_at,finalisation_deadline)
-  values (pa,o_ub,t1,'ELECTRICAL_SAFETY_REPORT','RENTER_UPLOAD','SHARED',
+  values (pa,o_ub,t1,'ELECTRICAL_SAFETY_REPORT','RENTER_UPLOAD','SHARED',t1,
      current_date-10,null,'READY','p/'||pa||'/d-v1.pdf',
      'application/pdf',1000,h64,'CLEAN',now(),'idem-doc-v1-01',
      now()+interval '5 min',now()+interval '10 min') returning id into d_v1;
   insert into public.property_documents
     (property_id,uploaded_by_occupancy_id,tenancy_id,document_type,source,
-     visibility_snapshot,access_window_start,access_window_end,status,object_path,
+     visibility_snapshot,visibility_tenancy_id,access_window_start,access_window_end,status,object_path,
      mime_type,size_bytes,sha256,scan_result,ready_at,idempotency_key,
      supersedes_document_id,upload_expires_at,finalisation_deadline)
-  values (pa,o_ub,t1,'ELECTRICAL_SAFETY_REPORT','RENTER_UPLOAD','SHARED',
+  values (pa,o_ub,t1,'ELECTRICAL_SAFETY_REPORT','RENTER_UPLOAD','SHARED',t1,
      current_date-10,null,'READY','p/'||pa||'/d-v2.pdf',
      'application/pdf',1000,h64,'CLEAN',now(),'idem-doc-v2-01',
      d_v1,now()+interval '5 min',now()+interval '10 min') returning id into d_v2;
@@ -210,11 +210,11 @@ begin
   wrote:=false;
   begin
     insert into public.property_documents
-      (property_id,uploaded_by_occupancy_id,document_type,source,visibility_snapshot,
+      (property_id,uploaded_by_occupancy_id,document_type,source,visibility_snapshot,visibility_tenancy_id,
        access_window_start,status,object_path,idempotency_key,upload_expires_at,finalisation_deadline)
     -- Otherwise fully valid (typed category, no title needed): the ONLY thing that
     -- can block it is the absent INSERT policy, so a refusal proves write-denial.
-    values (pa,o_ub,'MOVE_IN_INVENTORY','RENTER_UPLOAD','SHARED',current_date,'AUTHORISED',
+    values (pa,o_ub,'MOVE_IN_INVENTORY','RENTER_UPLOAD','SHARED',t1,current_date,'AUTHORISED',
        'p/w.pdf','idem-w-01',now()+interval '5 min',now()+interval '10 min');
     wrote:=true;
   exception when others then null; end;
@@ -252,9 +252,9 @@ begin
   -- ══ P. ERASURE still reachable despite immutability (throwaway READY doc) ══
   insert into public.property_documents
     (property_id,uploaded_by_occupancy_id,tenancy_id,document_type,source,
-     visibility_snapshot,access_window_start,status,object_path,mime_type,size_bytes,
+     visibility_snapshot,visibility_tenancy_id,access_window_start,status,object_path,mime_type,size_bytes,
      sha256,scan_result,ready_at,idempotency_key,upload_expires_at,finalisation_deadline)
-  values (pa,o_ub,t1,'MOVE_IN_INVENTORY','RENTER_UPLOAD','SHARED',current_date-10,'READY',
+  values (pa,o_ub,t1,'MOVE_IN_INVENTORY','RENTER_UPLOAD','SHARED',t1,current_date-10,'READY',
      'p/'||pa||'/d-purge.pdf','application/pdf',1000,h64,'CLEAN',now(),'idem-purge-01',
      now()+interval '5 min',now()+interval '10 min') returning id into d_purge;
   update public.property_documents set status='PURGE_REQUESTED', purge_requested_at=now() where id=d_purge;

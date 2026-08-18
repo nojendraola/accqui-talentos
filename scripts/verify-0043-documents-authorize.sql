@@ -37,30 +37,30 @@ begin
   -- ── authorize: CREATED / REPLAYED / QUOTA_ACTIVE (ceiling) / QUOTA_TOTAL ──
   d1 := gen_random_uuid();
   res := public.authorize_property_document(d1, pa, o_a, t1, 'TENANCY_AGREEMENT', null, 'RENTER_UPLOAD',
-    'SHARED', null, win, null, null, 'properties/'||pa||'/documents/'||d1||'/original.pdf',
+    'SHARED', t1, null, win, null, null, 'properties/'||pa||'/documents/'||d1||'/original.pdf',
     'application/pdf', 1000, 'idem-a-01', null, now()+interval '5 min', now()+interval '10 min', 2, 1000000);
   r := r || format('A1 CREATED=%s; ', case when res->>'outcome' = 'CREATED' then 'PASS' else 'FAIL('||(res->>'outcome')||')' end);
 
   res := public.authorize_property_document(gen_random_uuid(), pa, o_a, t1, 'TENANCY_AGREEMENT', null,
-    'RENTER_UPLOAD', 'SHARED', null, win, null, null, 'properties/'||pa||'/documents/dup/original.pdf',
+    'RENTER_UPLOAD', 'SHARED', t1, null, win, null, null, 'properties/'||pa||'/documents/dup/original.pdf',
     'application/pdf', 1000, 'idem-a-01', null, now()+interval '5 min', now()+interval '10 min', 2, 1000000);
   r := r || format('A2 REPLAYED(same key)=%s; ', case when res->>'outcome' = 'REPLAYED' then 'PASS' else 'FAIL('||(res->>'outcome')||')' end);
 
   d2 := gen_random_uuid();
   res := public.authorize_property_document(d2, pa, o_a, t1, 'DEPOSIT_CERTIFICATE', null, 'RENTER_UPLOAD',
-    'SHARED', null, win, null, null, 'properties/'||pa||'/documents/'||d2||'/original.pdf',
+    'SHARED', t1, null, win, null, null, 'properties/'||pa||'/documents/'||d2||'/original.pdf',
     'application/pdf', 1000, 'idem-a-02', null, now()+interval '5 min', now()+interval '10 min', 2, 1000000);
   r := r || format('A3 second CREATED=%s; ', case when res->>'outcome' = 'CREATED' then 'PASS' else 'FAIL' end);
 
   -- 2 active, max_active=2 → the third is refused at the '>=' boundary.
   res := public.authorize_property_document(gen_random_uuid(), pa, o_a, t1, 'OTHER', 'x', 'RENTER_UPLOAD',
-    'SHARED', null, win, null, null, 'properties/'||pa||'/documents/over/original.pdf',
+    'SHARED', t1, null, win, null, null, 'properties/'||pa||'/documents/over/original.pdf',
     'application/pdf', 1000, 'idem-a-03', null, now()+interval '5 min', now()+interval '10 min', 2, 1000000);
   r := r || format('A4 QUOTA_ACTIVE at ceiling=%s; ', case when res->>'outcome' = 'QUOTA_ACTIVE' then 'PASS' else 'FAIL('||(res->>'outcome')||')' end);
 
   -- 2000 declared used; declaring 5000 more against a 3000 total → refused.
   res := public.authorize_property_document(gen_random_uuid(), pa, o_a, t1, 'OTHER', 'x', 'RENTER_UPLOAD',
-    'SHARED', null, win, null, null, 'properties/'||pa||'/documents/big/original.pdf',
+    'SHARED', t1, null, win, null, null, 'properties/'||pa||'/documents/big/original.pdf',
     'application/pdf', 5000, 'idem-a-04', null, now()+interval '5 min', now()+interval '10 min', 100, 3000);
   r := r || format('A5 QUOTA_TOTAL=%s; ', case when res->>'outcome' = 'QUOTA_TOTAL' then 'PASS' else 'FAIL('||(res->>'outcome')||')' end);
 
@@ -78,26 +78,26 @@ begin
   -- ── promote SUPERSEDE_STALE: a replacement whose original is already superseded ──
   d3 := gen_random_uuid(); d3b := gen_random_uuid(); d4 := gen_random_uuid();
   insert into public.property_documents (id, property_id, uploaded_by_occupancy_id, tenancy_id, document_type,
-    source, visibility_snapshot, access_window_start, status, object_path, mime_type, size_bytes, sha256,
+    source, visibility_snapshot, visibility_tenancy_id, access_window_start, status, object_path, mime_type, size_bytes, sha256,
     scan_result, ready_at, idempotency_key, upload_expires_at, finalisation_deadline)
-   values (d3, pa, o_a, t1, 'ELECTRICAL_SAFETY_REPORT', 'RENTER_UPLOAD', 'SHARED', win, 'READY',
+   values (d3, pa, o_a, t1, 'ELECTRICAL_SAFETY_REPORT', 'RENTER_UPLOAD', 'SHARED', t1, win, 'READY',
     'properties/'||pa||'/documents/'||d3||'/original.pdf', 'application/pdf', 1000, h64, 'CLEAN', now(),
-    'idem-d3', now()+interval '5 min', now()+interval '10 min');
+    'idem-doc-d3', now()+interval '5 min', now()+interval '10 min');
   insert into public.property_documents (id, property_id, uploaded_by_occupancy_id, tenancy_id, document_type,
-    source, visibility_snapshot, access_window_start, status, object_path, mime_type, size_bytes, sha256,
+    source, visibility_snapshot, visibility_tenancy_id, access_window_start, status, object_path, mime_type, size_bytes, sha256,
     scan_result, ready_at, idempotency_key, upload_expires_at, finalisation_deadline)
-   values (d3b, pa, o_a, t1, 'ELECTRICAL_SAFETY_REPORT', 'RENTER_UPLOAD', 'SHARED', win, 'READY',
+   values (d3b, pa, o_a, t1, 'ELECTRICAL_SAFETY_REPORT', 'RENTER_UPLOAD', 'SHARED', t1, win, 'READY',
     'properties/'||pa||'/documents/'||d3b||'/original.pdf', 'application/pdf', 1000, h64, 'CLEAN', now(),
     'idem-d3b', now()+interval '5 min', now()+interval '10 min');
   -- d3 is already superseded by d3b.
   update public.property_documents set superseded_by_document_id = d3b, superseded_at = now() where id = d3;
   -- d4 is a SCANNING replacement that ALSO claims to supersede d3 (stale).
   insert into public.property_documents (id, property_id, uploaded_by_occupancy_id, tenancy_id, document_type,
-    source, visibility_snapshot, access_window_start, status, object_path, mime_type, size_bytes, sha256,
+    source, visibility_snapshot, visibility_tenancy_id, access_window_start, status, object_path, mime_type, size_bytes, sha256,
     scan_result, supersedes_document_id, idempotency_key, upload_expires_at, finalisation_deadline)
-   values (d4, pa, o_a, t1, 'ELECTRICAL_SAFETY_REPORT', 'RENTER_UPLOAD', 'SHARED', win, 'SCANNING',
+   values (d4, pa, o_a, t1, 'ELECTRICAL_SAFETY_REPORT', 'RENTER_UPLOAD', 'SHARED', t1, win, 'SCANNING',
     'properties/'||pa||'/documents/'||d4||'/original.pdf', 'application/pdf', 1000, h64, 'PENDING', d3,
-    'idem-d4', now()+interval '5 min', now()+interval '10 min');
+    'idem-doc-d4', now()+interval '5 min', now()+interval '10 min');
   res := public.promote_property_document(d4);
   r := r || format('P2 SUPERSEDE_STALE=%s; ', case when res->>'outcome' = 'SUPERSEDE_STALE' then 'PASS' else 'FAIL('||(res->>'outcome')||')' end);
   -- d4 must NOT have become READY (no second current version).

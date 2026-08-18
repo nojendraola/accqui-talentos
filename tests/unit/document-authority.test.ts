@@ -17,6 +17,7 @@ function doc(overrides: Partial<DocumentRow>): DocumentRow {
     title: null,
     source: "RENTER_UPLOAD",
     visibility_snapshot: "SHARED",
+    visibility_tenancy_id: "ten-1",
     subject_occupancy_id: null,
     access_window_start: "2026-01-01",
     access_window_end: "2026-06-30",
@@ -46,8 +47,14 @@ function doc(overrides: Partial<DocumentRow>): DocumentRow {
   };
 }
 
-function occ(id: string, startsOn: string, endsOn: string | null, status: ViewerOccupancy["status"] = "ACTIVE"): ViewerOccupancy {
-  return { id, status, startsOn, endsOn };
+function occ(
+  id: string,
+  startsOn: string,
+  endsOn: string | null,
+  status: ViewerOccupancy["status"] = "ACTIVE",
+  tenancyId: string | null = "ten-1",
+): ViewerOccupancy {
+  return { id, status, startsOn, endsOn, tenancyId };
 }
 
 describe("isDocumentVisibleTo — SHARED household window", () => {
@@ -75,6 +82,31 @@ describe("isDocumentVisibleTo — SHARED household window", () => {
   it("admits when ANY of the viewer's stints overlaps (two-stint occupant)", () => {
     const stints = [occ("occ-p1", "2025-06-01", "2025-12-31", "ENDED"), occ("occ-p2", "2026-05-01", null)];
     expect(isDocumentVisibleTo(shared, stints)).toBe(true);
+  });
+});
+
+describe("isDocumentVisibleTo — SHARED is scoped to the SAME tenancy (D1.1)", () => {
+  // The open-window inheritance fix: even an OPEN window does not leak across tenancies.
+  const openShared = doc({ visibility_snapshot: "SHARED", visibility_tenancy_id: "ten-1", access_window_end: null });
+
+  it("DENIES a later occupant of a DIFFERENT tenancy, even though the window is open and overlaps", () => {
+    // Time-only would have ADMITTED this (open window ∩ any later period). The tenancy
+    // scope is what denies it — the whole point of D1.1.
+    const laterOtherTenant = occ("occ-new", "2027-01-01", null, "ACTIVE", "ten-2");
+    expect(isDocumentVisibleTo(openShared, [laterOtherTenant])).toBe(false);
+  });
+
+  it("ADMITS an occupant of the SAME tenancy whose period overlaps", () => {
+    expect(isDocumentVisibleTo(openShared, [occ("occ-same", "2026-05-01", null, "ACTIVE", "ten-1")])).toBe(true);
+  });
+
+  it("DENIES a same-tenancy occupant whose period does NOT overlap the window", () => {
+    const closed = doc({ visibility_snapshot: "SHARED", visibility_tenancy_id: "ten-1", access_window_start: "2026-01-01", access_window_end: "2026-06-30" });
+    expect(isDocumentVisibleTo(closed, [occ("occ-late", "2026-08-01", null, "ACTIVE", "ten-1")])).toBe(false);
+  });
+
+  it("DENIES an occupant with no tenancy (null cannot match the pinned scope)", () => {
+    expect(isDocumentVisibleTo(openShared, [occ("occ-none", "2026-05-01", null, "ACTIVE", null)])).toBe(false);
   });
 });
 
@@ -118,6 +150,7 @@ describe("toDocumentView — wire projection strips everything sensitive", () =>
       "tenancy_id",
       "access_window_start",
       "access_window_end",
+      "visibility_tenancy_id",
       "idempotency_key",
       "supersedes_document_id",
       "superseded_by_document_id",

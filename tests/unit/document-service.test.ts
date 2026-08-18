@@ -78,6 +78,7 @@ function docRow(over: Record<string, unknown> = {}) {
     mime_type: "application/pdf",
     finalisation_deadline: "2099-01-01T00:00:00Z",
     visibility_snapshot: "SHARED",
+    visibility_tenancy_id: "ten-1",
     subject_occupancy_id: null,
     superseded_by_document_id: null,
     access_window_start: "2026-01-01",
@@ -115,8 +116,8 @@ beforeEach(() => {
   };
   scanner.impl = { available: true, enqueue: vi.fn(async () => ({ ok: true })) };
   db = {
-    active: [{ id: OCC, status: "ACTIVE", starts_on: "2026-01-01", ends_on: null, can_manage: false }],
-    viewer: [{ id: OCC, status: "ACTIVE", starts_on: "2026-01-01", ends_on: null, tenancy_id: null }],
+    active: [{ id: OCC, status: "ACTIVE", starts_on: "2026-01-01", ends_on: null, can_manage: false, tenancy_id: "ten-1" }],
+    viewer: [{ id: OCC, status: "ACTIVE", starts_on: "2026-01-01", ends_on: null, tenancy_id: "ten-1" }],
     owner: { id: OCC },
     doc: null,
     docList: [],
@@ -177,6 +178,22 @@ describe("authorizeDocumentUpload", () => {
   it("rejects a missing OTHER title before any DB write", async () => {
     const r = await authorizeDocumentUpload(USER, PROP, { ...goodInput, documentType: "OTHER" as const });
     expect(r).toMatchObject({ ok: false, reason: "TITLE_REQUIRED" });
+  });
+
+  it("fails closed with SHARED_SCOPE_UNAVAILABLE when the ACTIVE occupancy has no tenancy", async () => {
+    db.active = [{ id: OCC, status: "ACTIVE", starts_on: "2026-01-01", ends_on: null, can_manage: false, tenancy_id: null }];
+    const r = await authorizeDocumentUpload(USER, PROP, goodInput);
+    expect(r).toMatchObject({ ok: false, reason: "SHARED_SCOPE_UNAVAILABLE" });
+  });
+
+  it("PRIVATE needs no tenancy scope (uploader-only)", async () => {
+    db.active = [{ id: OCC, status: "ACTIVE", starts_on: "2026-01-01", ends_on: null, can_manage: false, tenancy_id: null }];
+    db.rpc.authorize_property_document = {
+      data: { outcome: "CREATED", document: docRow({ visibility_snapshot: "PRIVATE", visibility_tenancy_id: null, subject_occupancy_id: OCC }) },
+      error: null,
+    };
+    const r = await authorizeDocumentUpload(USER, PROP, { ...goodInput, visibility: "PRIVATE" as const });
+    expect(r.ok).toBe(true);
   });
 
   it("maps the quota outcome to QUOTA_ACTIVE_EXCEEDED", async () => {
@@ -279,7 +296,7 @@ describe("getDocumentDownload", () => {
 
   it("mints a short-lived URL for a READY, visible document", async () => {
     db.doc = docRow({ status: "READY", ready_at: "2026-05-01T00:00:00Z" });
-    db.viewer = [{ id: OCC, status: "ACTIVE", starts_on: "2026-01-01", ends_on: null, tenancy_id: null }];
+    db.viewer = [{ id: OCC, status: "ACTIVE", starts_on: "2026-01-01", ends_on: null, tenancy_id: "ten-1" }];
     const r = await getDocumentDownload(USER, DOC);
     expect(r).toMatchObject({ ok: true, data: { url: "https://clean/url", expiresInSeconds: 300 } });
   });
@@ -400,7 +417,7 @@ describe("listDocuments", () => {
       docRow({ id: "vis", status: "READY", visibility_snapshot: "SHARED", access_window_start: "2026-01-01", access_window_end: null }),
       docRow({ id: "hidden", status: "READY", visibility_snapshot: "SHARED", access_window_start: "2020-01-01", access_window_end: "2020-06-30" }),
     ];
-    db.viewer = [{ id: OCC, status: "ACTIVE", starts_on: "2026-01-01", ends_on: null, tenancy_id: null }];
+    db.viewer = [{ id: OCC, status: "ACTIVE", starts_on: "2026-01-01", ends_on: null, tenancy_id: "ten-1" }];
     const r = await listDocuments(USER, PROP);
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.data.documents.map((d) => d.id)).toEqual(["vis"]);
