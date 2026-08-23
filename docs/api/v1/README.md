@@ -90,6 +90,9 @@ removes the marker without the route handler landing in the same change.
 | `POST /v1/properties` | planned |
 | `GET /v1/properties/{id}` | planned |
 | `GET /v1/inspections/{id}` | planned |
+| `GET /v1/inspections/{inspectionId}/capture-session` | implemented — `src/app/api/v1/inspections/[inspectionId]/capture-session/route.ts` |
+| `POST /v1/inspections/{inspectionId}/capture-session` | implemented — `src/app/api/v1/inspections/[inspectionId]/capture-session/route.ts` |
+| `DELETE /v1/inspections/{inspectionId}/capture-session` | implemented — `src/app/api/v1/inspections/[inspectionId]/capture-session/route.ts` |
 
 ## Conventions the whole surface obeys
 

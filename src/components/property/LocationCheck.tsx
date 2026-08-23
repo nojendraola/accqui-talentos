@@ -21,8 +21,8 @@ import {
 import {
   recordLocationPermissionDenied,
   verifyPropertyProximity,
-  type CaptureSessionView,
 } from "@/app/property/capture-actions";
+import type { CaptureSessionView } from "@/lib/property/capture-contracts";
 
 interface Props {
   inspectionId: string;

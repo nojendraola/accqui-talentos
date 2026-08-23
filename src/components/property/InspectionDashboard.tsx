@@ -29,7 +29,7 @@ import {
   beginInspectionWork,
   type InspectionView,
 } from "@/app/property/inspection-actions";
-import type { CaptureSessionView } from "@/app/property/capture-actions";
+import type { CaptureSessionView } from "@/lib/property/capture-contracts";
 import { LocationCheck } from "@/components/property/LocationCheck";
 import { LiveCamera } from "@/components/property/LiveCamera";
 import { RoomAiPanel } from "@/components/property/RoomAiPanel";

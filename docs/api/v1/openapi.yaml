@@ -475,6 +475,283 @@ paths:
         "500":
           $ref: "#/components/responses/Internal"
 
+  # ────────────────────────────────────────────────────────────────────────
+  /v1/inspections/{inspectionId}/capture-session:
+    x-status: implemented
+    parameters:
+      - name: inspectionId
+        in: path
+        required: true
+        description: The inspection the caller wants to capture for.
+        schema:
+          $ref: "#/components/schemas/Uuid"
+    get:
+      operationId: getCaptureSession
+      tags: [Inspections]
+      x-status: implemented
+      summary: Current capture session state for this actor.
+      description: |
+        **Implemented.**
+
+        Returns whether this actor has a live capture session for this
+        inspection. Only two states are possible:
+
+        - `NONE` — no active session; the actor must pass the proximity gate
+          before capturing.
+        - `ACTIVE` — a usable session exists and the camera surface may mount.
+
+        **Expiry is always evaluated server-side.** A client timer that drifted
+        or was tampered with cannot keep a dead session alive. The `expiresAt`
+        field is a display hint, not a grant: liveness is re-derived from
+        `expiresAt` against the server clock on every render.
+
+        **No gate is run.** This is a read of current state, not a location
+        check. Use `POST` to run the gate.
+
+        **Non-enumerating.** An unknown `inspectionId` and one the actor has
+        no authority over return `NONE` — not a 404. Returning different states
+        for "unknown" and "known but not yours" would be an existence oracle.
+      responses:
+        "200":
+          description: Current capture session state.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaptureSessionStateResponse"
+        "400":
+          description: |
+            `BAD_REQUEST`. The `inspectionId` path parameter is not a valid UUID.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "503":
+          description: |
+            `UNAVAILABLE` — a dependency read failed. The session state is
+            unknown; the client should retry. Distinct from 500 (unexpected
+            server error) and from `FEATURE_DISABLED` 503 (pipeline dark).
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
+        "500":
+          $ref: "#/components/responses/Internal"
+
+    post:
+      operationId: checkCaptureLocation
+      tags: [Inspections]
+      x-status: implemented
+      summary: Run the proximity gate or record a location-permission refusal.
+      description: |
+        **Implemented.**
+
+        The body is a tagged union on `kind`:
+
+        ### `CHECK_LOCATION`
+
+        Evaluate the device fix against the property anchor. The outcome is
+        always in the 200 `data`, never in the HTTP status — a gate that
+        evaluated and said "no" is a successful evaluation.
+
+        **Accuracy is evaluated before distance.** A fix whose
+        `reportedAccuracyMetres` exceeds the threshold fails on `FAILED_ACCURACY`,
+        not `FAILED_DISTANCE`. "You appear to be away from the property" is
+        wrong and unhelpful for someone standing in their hallway with a 70m
+        indoor fix; "your position is too imprecise" is true and actionable.
+
+        **No TTL extension on re-check.** If the actor already holds a usable
+        session, the gate records the new check and returns the existing session
+        unchanged. Its `expiresAt` is not moved forward — re-checking is not
+        a way to walk the TTL indefinitely.
+
+        **Rate limited at 20 checks per 10 minutes per actor per inspection.**
+        Sized for the honest failure case (someone with poor indoor GPS), not the
+        attacker. Returns `RATE_LIMITED` (429) when exceeded.
+
+        **`reportedAccuracyMetres` must be a JSON number, never `null`.** The
+        schema enforces this: `null` would coerce to `0` via `Number(null)`,
+        claiming a perfect fix. Absent accuracy must fail the gate.
+
+        ### `PERMISSION_DENIED`
+
+        The device refused to provide a location. A server row is recorded for
+        diagnostics, but with no location provenance child (there is no position
+        to record). The browser's own error text is not accepted or stored.
+
+        **Rate limited** on the same per-user/per-inspection bucket as
+        `CHECK_LOCATION` (20 checks per 10 minutes). Returns 429 when exceeded.
+
+        **The client NEVER sends:** property id, participant id, occupancy id,
+        coordinates of any kind beyond the fix itself. Those are resolved
+        server-side from the inspection id.
+
+        **Coordinates never appear in any response.** No distance, accuracy,
+        radius, or anchor detail is returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CaptureSessionPostRequest"
+      responses:
+        "200":
+          description: |
+            Gate evaluated. The `kind` field in `data` is the outcome:
+
+            - `PASSED` — fix was near enough; `session` carries the live session.
+            - `FAILED_ACCURACY` — fix reported imprecise; move closer to a window.
+            - `FAILED_DISTANCE` — fix says the actor is away from the property.
+            - `NO_ANCHOR` — no property coordinate on file; contact support.
+            - `PERMISSION_DENIED` — location refusal was recorded. If recording
+              fails (feature disabled, no authority, or operational error) the
+              response is a non-200 error envelope, never a false-success 200.
+
+            Note: `PASSED` is the only outcome that carries a `session`.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaptureSessionPostResponse"
+        "400":
+          description: |
+            `BAD_REQUEST`. The `inspectionId` path parameter is not a valid UUID,
+            or the body is missing, malformed JSON, or fails schema validation
+            (wrong `kind`, missing fields, non-numeric accuracy).
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: |
+            `FORBIDDEN`. The actor has no authority over this inspection: it does
+            not exist, the occupancy is not enrolled, the property is not ACTIVE,
+            or the jurisdiction is not ENGLAND. All failure modes return the same
+            code — distinguishing them would reveal existence.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          description: |
+            Two `503` error codes are possible — check the `error.code` field:
+
+            - `FEATURE_DISABLED` — the capture pipeline is switched off for
+              everyone. Distinct from 403 (this person lacks the gate): the
+              pipeline is dark, and the right client message is "try again
+              later" rather than "you can't do this".
+            - `UNAVAILABLE` — a dependency read or RPC failed transiently.
+              The gate was not evaluated; the client should retry.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
+        "500":
+          $ref: "#/components/responses/Internal"
+
+    delete:
+      operationId: closeCaptureSession
+      tags: [Inspections]
+      x-status: implemented
+      summary: Close this actor's active capture session early.
+      description: |
+        **Implemented.**
+
+        Surrenders capture authority before the TTL runs out. Idempotent: if
+        there is no active session, the response is the same as if one was
+        closed — 200. Telling a caller "there was nothing to close" would be
+        an existence oracle.
+
+        Ownership is verified row-bound from `capture_sessions`: the actor's
+        `property_occupancy_id` must appear in the active session rows for this
+        inspection. Current capture eligibility is **not** re-checked — revocation
+        must not prevent a user from closing their own session after inspection or
+        property state changes.
+
+        **The camera must go down when the session does.** A client that only
+        hides the UI on DELETE may leave a live stream attached; it must also
+        tear down the `getUserMedia` stream.
+      responses:
+        "200":
+          description: Session closed, or there was none to close.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NullDataResponse"
+        "400":
+          description: |
+            `BAD_REQUEST`. The `inspectionId` path parameter is not a valid UUID.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "503":
+          description: |
+            `UNAVAILABLE` — a dependency read failed. Session ownership could
+            not be determined; the client should retry. No session was closed.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CacheControlPrivate"
+            Vary:
+              $ref: "#/components/headers/VaryAuthorization"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiFailure"
+        "500":
+          $ref: "#/components/responses/Internal"
+
 components:
   # ──────────────────────────────────────────────────────────────────────────
   securitySchemes:
@@ -1415,3 +1692,254 @@ components:
             explicitly so a client never has to match on user id to work out
             which room is "mine" — that matching is exactly where the
             private-room boundary gets got wrong.
+
+    # ── Capture session ───────────────────────────────────────────────────
+
+    CaptureSession:
+      type: object
+      description: |
+        A live capture session. The EXISTENCE of this object is the record that
+        the proximity gate passed. There is no `isVerified` flag — a flag can
+        be cleared while leaving the row, which is exactly the "second-class
+        capture" the product rules forbid.
+
+        No token. No coordinates. No internal identifiers beyond `id`.
+
+        **`expiresAt` is a display hint, not a trust anchor.** Liveness is
+        re-derived from `expiresAt` against the server clock on every render;
+        the client never stores or trusts the computed boolean.
+
+        **`minutesRemaining` is an approximation for UI only.** It is floored
+        to the nearest whole minute and floored at 0 — never use it for access
+        decisions. Use `expiresAt` for display, and always re-check server-side.
+      required: [id, expiresAt, minutesRemaining]
+      properties:
+        id:
+          $ref: "#/components/schemas/Uuid"
+        expiresAt:
+          $ref: "#/components/schemas/Timestamp"
+          description: |
+            When the session expires, as an RFC 3339 instant. Display hint only.
+        minutesRemaining:
+          type: integer
+          minimum: 0
+          description: |
+            Whole minutes remaining, floored at 0. For display only.
+
+    CaptureSessionStateResponse:
+      type: object
+      description: The success envelope for `GET /v1/inspections/{inspectionId}/capture-session`.
+      required: [ok, data]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          $ref: "#/components/schemas/CaptureSessionState"
+
+    CaptureSessionState:
+      description: |
+        Current session state for this actor. Exactly two variants.
+
+        **Non-enumerating.** An unknown inspection and one the actor has no
+        authority over both return `NONE`. Returning different states would be
+        an existence oracle.
+      oneOf:
+        - $ref: "#/components/schemas/CaptureSessionStateNone"
+        - $ref: "#/components/schemas/CaptureSessionStateActive"
+      discriminator:
+        propertyName: kind
+        mapping:
+          NONE: "#/components/schemas/CaptureSessionStateNone"
+          ACTIVE: "#/components/schemas/CaptureSessionStateActive"
+
+    CaptureSessionStateNone:
+      type: object
+      description: No active session. The actor must pass the proximity gate before capturing.
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          const: NONE
+
+    CaptureSessionStateActive:
+      type: object
+      description: |
+        A live session. The camera surface may mount. Liveness is derived from
+        `expiresAt` against the clock on every render — never stored as a flag.
+      required: [kind, id, expiresAt, minutesRemaining]
+      properties:
+        kind:
+          type: string
+          const: ACTIVE
+        id:
+          $ref: "#/components/schemas/Uuid"
+        expiresAt:
+          $ref: "#/components/schemas/Timestamp"
+        minutesRemaining:
+          type: integer
+          minimum: 0
+
+    CaptureSessionPostRequest:
+      description: |
+        Tagged union. `kind` selects the action.
+
+        **The client NEVER sends:** property id, participant id, occupancy id,
+        or any coordinate beyond the device fix itself. Those are resolved
+        server-side from the `inspectionId` path segment.
+      oneOf:
+        - $ref: "#/components/schemas/CheckLocationRequest"
+        - $ref: "#/components/schemas/PermissionDeniedRequest"
+      discriminator:
+        propertyName: kind
+        mapping:
+          CHECK_LOCATION: "#/components/schemas/CheckLocationRequest"
+          PERMISSION_DENIED: "#/components/schemas/PermissionDeniedRequest"
+
+    CheckLocationRequest:
+      type: object
+      additionalProperties: false
+      description: |
+        The device has a fix. The server evaluates it against the property anchor
+        and records the decision either way.
+
+        **`reportedAccuracyMetres` must be a JSON number, never `null`.** The
+        Zod schema refuses non-numbers: `Number(null)` is 0 — a perfect-fix
+        claim — and absent accuracy must fail the gate, not pass as flawless.
+        Non-finite values (Infinity) are also refused.
+      required: [kind, deviceLatitude, deviceLongitude, reportedAccuracyMetres]
+      properties:
+        kind:
+          type: string
+          const: CHECK_LOCATION
+        deviceLatitude:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+          description: Device-reported WGS-84 latitude. Must be in [-90, 90].
+        deviceLongitude:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+          description: Device-reported WGS-84 longitude. Must be in [-180, 180].
+        reportedAccuracyMetres:
+          type: number
+          format: double
+          minimum: 0
+          description: |
+            Device-reported horizontal accuracy in metres. Must be a finite number ≥ 0.
+            `null` is refused — `Number(null)` is 0, the strongest claim, and
+            an absent fix must not pass as perfect.
+        clientObservedAt:
+          type: [string, "null"]
+          format: date-time
+          description: |
+            Device clock at the moment of the fix. Must be a valid RFC 3339
+            date-time with timezone offset (e.g. `Z` or `+01:00`). `null` is
+            accepted and treated as absent. Stored as a device-reported claim;
+            never used to decide anything. Optional.
+
+    PermissionDeniedRequest:
+      type: object
+      additionalProperties: false
+      description: |
+        The device refused to provide a location. No coordinates are accepted or
+        stored. Extra fields are rejected, not silently stripped — coordinates
+        in a denial body are never legitimate. The browser's own error text is
+        not accepted or stored.
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          const: PERMISSION_DENIED
+
+    CaptureSessionPostResponse:
+      type: object
+      description: The success envelope for `POST /v1/inspections/{inspectionId}/capture-session`.
+      required: [ok, data]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          $ref: "#/components/schemas/CaptureSessionPostData"
+
+    CaptureSessionPostData:
+      description: |
+        The gate outcome. Exactly one variant applies.
+
+        **No location fields anywhere.** No distance, accuracy, radius, anchor
+        coordinate, or device coordinate appears in any variant. Those are written
+        to deny-all provenance tables and are never returned.
+      oneOf:
+        - $ref: "#/components/schemas/GateOutcomePassed"
+        - $ref: "#/components/schemas/GateOutcomeFailed"
+        - $ref: "#/components/schemas/GateOutcomePermissionDenied"
+      discriminator:
+        propertyName: kind
+        mapping:
+          PASSED: "#/components/schemas/GateOutcomePassed"
+          FAILED_ACCURACY: "#/components/schemas/GateOutcomeFailed"
+          FAILED_DISTANCE: "#/components/schemas/GateOutcomeFailed"
+          NO_ANCHOR: "#/components/schemas/GateOutcomeFailed"
+          PERMISSION_DENIED: "#/components/schemas/GateOutcomePermissionDenied"
+
+    GateOutcomePassed:
+      type: object
+      description: |
+        The device was close enough. A session has been created or reused.
+        **Re-checking does not extend the session TTL.** The returned
+        `expiresAt` is the original session's, never freshly computed.
+      required: [kind, message, session]
+      properties:
+        kind:
+          type: string
+          const: PASSED
+        message:
+          type: string
+          description: Human-readable confirmation. Safe to display.
+        session:
+          $ref: "#/components/schemas/CaptureSession"
+
+    GateOutcomeFailed:
+      type: object
+      description: |
+        The gate evaluated and said no. `kind` identifies why.
+        `FAILED_ACCURACY` means the fix was too imprecise — move near a window.
+        `FAILED_DISTANCE` means the fix says the device is away from the property.
+        `NO_ANCHOR` means no property coordinate is on file — contact support.
+      required: [kind, message]
+      properties:
+        kind:
+          type: string
+          enum: [FAILED_ACCURACY, FAILED_DISTANCE, NO_ANCHOR]
+        message:
+          type: string
+          description: |
+            Human-readable explanation. Safe to display. Contains no distance,
+            accuracy, radius or coordinate values.
+
+    GateOutcomePermissionDenied:
+      type: object
+      description: Location-permission refusal was recorded.
+      required: [kind, message]
+      properties:
+        kind:
+          type: string
+          const: PERMISSION_DENIED
+        message:
+          type: string
+
+    NullDataResponse:
+      type: object
+      description: A 200 success with no payload. Used by idempotent deletes.
+      required: [ok, data]
+      properties:
+        ok:
+          type: boolean
+          const: true
+        data:
+          type: "null"
+          description: Always null.
