@@ -34,6 +34,7 @@ import { z } from "zod";
 import { ApiError, readJson } from "@/lib/api/v1/route";
 import { withReadyActor } from "@/lib/api/v1/ready";
 import { fail, ok } from "@/lib/api/v1/response";
+import { checkRateLimit } from "@/lib/api/rate-limit";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { UK_POSTCODE_RE, normalisePostcode } from "@/lib/address/types";
 import { isIsoDate } from "@/lib/property/occupancy";
@@ -113,20 +114,14 @@ export const POST = withReadyActor(async (userId, request) => {
   // a bucket keyed on their own id cannot be a probe signal about anyone else.
   // Only the service role may execute this RPC (migration 0025), hence the admin
   // client — it reads and writes nothing else on this path.
-  const db = supabaseAdmin();
-  const { data: allowed, error: rlError } = await db.rpc("rate_limit_hit", {
-    p_bucket: `v1-property-create:${userId}`,
-    p_window_seconds: CREATE_RATE_WINDOW_SECONDS,
-    p_max: CREATE_RATE_MAX,
+  // Fail-closed throttle — `checkRateLimit` owns the "a fault denies exactly as an
+  // exceeded window does" decision and logs a fault once.
+  const { allowed } = await checkRateLimit(supabaseAdmin(), {
+    bucket: `v1-property-create:${userId}`,
+    windowSeconds: CREATE_RATE_WINDOW_SECONDS,
+    max: CREATE_RATE_MAX,
   });
-  if (rlError || allowed === false) {
-    // A limiter that is failing outright is not a reason to let spend through,
-    // so a fault denies exactly as an exceeded window does — but it is logged,
-    // because "the throttle is broken" and "someone is hammering us" produce the
-    // same response and must not produce the same diagnosis.
-    if (rlError) {
-      console.error("[v1/properties] rate_limit_hit failed:", rlError.message);
-    }
+  if (!allowed) {
     return fail(
       "RATE_LIMITED",
       429,
