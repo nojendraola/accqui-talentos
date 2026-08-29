@@ -10,7 +10,7 @@
 //      pre-refactor response shape (RunAiReviewButton depends on it).
 
 import { missingConfig } from "@/lib/ai/provider";
-import { supabaseServer } from "@/lib/supabase/server";
+import { authorizeAdmin } from "@/lib/admin/guards";
 import {
   runAiReview,
   httpStatusForAiReviewError,
@@ -37,26 +37,11 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   // --- 2. Authenticate + verify admin role --------------------------------
-  const s = await supabaseServer();
-  const {
-    data: { user },
-  } = await s.auth.getUser();
-  if (!user) {
-    return json({ error: "Not authenticated." }, 401);
-  }
-
-  const { data: profile, error: profileError } = await s
-    .from("profiles")
-    .select("role, email")
-    .eq("id", user.id)
-    .single();
-
-  if (profileError || !profile) {
-    return json({ error: "Could not resolve your profile." }, 403);
-  }
-  if (profile.role !== "admin" && profile.role !== "super_admin") {
-    return json({ error: "Admin access required." }, 403);
-  }
+  // Single source of truth for the admin boundary — the same guard every
+  // api/admin/** route uses. Re-implementing getUser + profiles.role inline is
+  // how the two copies drift (miss super_admin, change the 401/403 split).
+  const auth = await authorizeAdmin();
+  if (!auth.ok) return json({ error: auth.error }, auth.status);
 
   // --- 3. Graceful degradation when no model provider is configured -------
   // The reason comes from the seam so it names the variable that is actually
@@ -69,8 +54,8 @@ export async function POST(request: Request): Promise<Response> {
 
   // --- 4. Delegate to the shared pipeline ----------------------------------
   const result = await runAiReview(applicantId, "manual", {
-    id: user.id,
-    email: profile.email,
+    id: auth.ctx.userId,
+    email: auth.ctx.email,
   });
 
   if (!result.ok) {

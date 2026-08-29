@@ -9,7 +9,7 @@
 
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
+import { authorizeAdmin } from "@/lib/admin/guards";
 import { listTeamAction, listInvitesAction } from "./actions";
 import { TeamPanel } from "@/components/admin/TeamPanel";
 
@@ -27,20 +27,14 @@ export const metadata: Metadata = {
 export default async function AdminTeamPage() {
   // Resolve the current user's role to gate the invite/revoke controls.
   // (The actions also re-check on every call; this is purely for UI state.)
-  const supabase = await supabaseServer();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/auth/signin?next=/admin/team");
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .maybeSingle();
-  const role = profile?.role;
-  if (role !== "admin" && role !== "super_admin") {
-    redirect("/portal");
+  // Same admin guard the rest of the tree uses. (The layout already gates
+  // /admin; this is belt-and-braces plus the super-admin flag for UI state,
+  // and the team actions re-check on every call.)
+  const auth = await authorizeAdmin();
+  if (!auth.ok) {
+    redirect(auth.status === 401 ? "/auth/signin?next=/admin/team" : "/portal");
   }
-  const isSuperAdmin = role === "super_admin";
+  const isSuperAdmin = auth.ctx.role === "super_admin";
 
   // Server-fetch both lists in parallel.
   const [team, invites] = await Promise.all([
