@@ -3,6 +3,7 @@
 // preview, Slack, etc.) will pull this 1200×630 image instead of nothing.
 
 import { ImageResponse } from "next/og";
+import { siteOrigin } from "@/lib/seo";
 
 export const runtime = "edge";
 export const alt =
@@ -31,9 +32,11 @@ export default function OG() {
             posters rather than app screenshots. next/og's edge runtime
             fetches the URL at render time; same-domain so it's CDN-warm. */}
         <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {/* Derive the origin so deploy previews pull the preview's own asset
+              rather than always the production logo. (next/og renders to PNG,
+              not the DOM, so a plain <img> is correct here — not next/image.) */}
           <img
-            src="https://accqui.com/logo-wide-960.png"
+            src={`${siteOrigin()}/logo-wide-960.png`}
             alt="Accqui"
             width={280}
             height={140}
