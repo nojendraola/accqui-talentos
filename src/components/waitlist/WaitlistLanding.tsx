@@ -17,12 +17,15 @@ import { ReviewFlow } from "./ReviewFlow";
 export function WaitlistLanding() {
   return (
     <div className="dsgn-play wl">
-      <div className="nav">
-        <div className="brand">Accqui</div>
+      <a href="#main" className="play-skip">Skip to content</a>
+      <nav className="nav" aria-label="Primary">
+        <Link href="/" className="brand" aria-label="Accqui, home">
+          Accqui
+        </Link>
         <div className="count">JOIN THE RENTERS WAITLIST</div>
-      </div>
+      </nav>
 
-      <div className="wrap">
+      <main id="main" className="wrap">
         <section className="hero">
           <div>
             <span className="eyebrow">Renting reviews · UK</span>
@@ -154,7 +157,7 @@ export function WaitlistLanding() {
             <Link href="/home">See the full site &rarr;</Link>
           </span>
         </footer>
-      </div>
+      </main>
     </div>
   );
 }

@@ -56,6 +56,19 @@ function FlowEngine() {
   const router = useRouter();
   const reducedMotion = useReducedMotion();
 
+  // A11y: move focus to each new question heading on step change so keyboard /
+  // screen-reader users land on the new screen instead of the now-unmounted
+  // Continue button. Skipped on first mount so we don't steal focus on load.
+  // The ref callback fires on the real mount, which — with AnimatePresence
+  // mode="wait" — is after the previous screen's exit, so timing is correct.
+  const firstScreenRef = useRef(true);
+  useEffect(() => {
+    firstScreenRef.current = false;
+  }, []);
+  const focusQuestionHeading = useCallback((node: HTMLHeadingElement | null) => {
+    if (node && !firstScreenRef.current) node.focus();
+  }, []);
+
   const [applicantId, setApplicantId] = useState<string | null>(null);
   const [basics, setBasics] = useState<BasicsState>(EMPTY_BASICS);
   // True after the latest saveDraft failed (rejection included). While set
@@ -481,7 +494,15 @@ function FlowEngine() {
                     />
                   ) : (
                     <>
-                      <h2 className="play-flow__heading">{current.heading}</h2>
+                      <h2
+                        id="flow-question"
+                        className="play-flow__heading"
+                        tabIndex={-1}
+                        ref={focusQuestionHeading}
+                        style={{ outline: "none" }}
+                      >
+                        {current.heading}
+                      </h2>
                       <div className="play-flow__card">
                         <ScreenRenderer
                           screen={current}
