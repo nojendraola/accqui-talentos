@@ -21,9 +21,10 @@ import {
 // Jobs indexing. Anything dynamic (a signed-in "Portal" nav) would force this
 // off the static path for no real gain, so we deliberately keep it static.
 //
-// /careers used to be a bare redirect to /join. It is now the real shop window;
-// /join remains the application wizard, and every "Apply" here funnels into it —
-// there is intentionally no second application flow on this page.
+// /careers is the single careers hub. The old /join hub (also titled "Open
+// roles") is retired to a redirect here, so there is exactly one careers page.
+// Every "Apply" funnels straight into the application wizard at /join/apply —
+// the proper path, skipping the retired hub. There is no second listing.
 export const revalidate = 3600;
 
 export const metadata: Metadata = buildMetadata({
@@ -33,8 +34,11 @@ export const metadata: Metadata = buildMetadata({
   path: "/careers",
 });
 
-// The Careers hub / application wizard. Every apply CTA lands here.
-const APPLY_HREF = "/join";
+// The application wizard. Every apply CTA lands on the proper wizard path
+// (not the retired /join hub, which now redirects back to /careers).
+const APPLY_HREF = "/join/apply";
+// Returning applicants sign in here to check where their application stands.
+const SIGNIN_HREF = "/auth/signin?next=/portal";
 
 // Roles grouped by team, preserving declared order within each group.
 function groupByTeam(roles: Role[]): [string, Role[]][] {
@@ -312,6 +316,14 @@ export default function CareersPage() {
             </span>
           </Link>
           <p className="play-join__footnote" style={{ marginTop: "20px" }}>
+            Already applied?{" "}
+            <Link href={SIGNIN_HREF}>Sign in to check where it stands →</Link>
+          </p>
+          <p className="play-join__footnote">
+            Renting, and here for the product?{" "}
+            <Link href="/">You want the waitlist →</Link>
+          </p>
+          <p className="play-join__footnote">
             Questions first? Write to us at{" "}
             <a href="mailto:careers@accqui.com">careers@accqui.com</a>.
           </p>

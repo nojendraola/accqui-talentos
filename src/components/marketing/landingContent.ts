@@ -9,23 +9,21 @@
 
 export const NAV = {
   brand: "Accqui",
+  // In-page section anchors only. The single jobs entry is the CTA button
+  // below — deliberately NOT also a text link here, so "Careers" appears once
+  // in the nav, not twice.
   links: [
     { label: "Why we exist", href: "#why" },
     { label: "What's coming", href: "#product" },
     { label: "What we owe you", href: "#how" },
-    // "Help build it" text link removed — the nav CTA below now carries the
-    // contributor path prominently (one door, one name: Help build Accqui).
-    // Careers is a real route (not an in-page anchor): the shop window at
-    // /careers, which funnels into the application wizard at /join.
-    { label: "Careers", href: "/careers" },
   ],
   // Returning applicants — entry to /portal via /auth/signin.
-  signIn: { label: "Sign in", href: "/join#signin" },
-  // Primary nav button → the Careers shop window at /careers, which lists the
-  // open roles and funnels into the application wizard at /join. (The waitlist
+  signIn: { label: "Sign in", href: "/auth/signin?next=/portal" },
+  // Primary nav button → the one careers hub at /careers, which lists the open
+  // roles and funnels into the application wizard at /join/apply. (The waitlist
   // still lives in the hero inline form, the closing three-door, and the
   // footer.)
-  cta: { label: "Open roles", href: "/careers" },
+  cta: { label: "Careers", href: "/careers" },
 };
 
 export const HERO = {
@@ -49,7 +47,7 @@ export const HERO = {
   ctaPrimary: { label: "Join the waitlist", href: "/" },
   ctaSecondary: { label: "Share your renting story →", href: "/story" },
   // Quiet third door — rendered as hero small print, visually subordinate.
-  ctaTertiary: { label: "Help build Accqui →", href: "/join" },
+  ctaTertiary: { label: "Help build Accqui →", href: "/careers" },
   // Hero stats removed (Sprint 5): they were unsourced here and duplicated,
   // sourced, in TRUST below — unsourced numbers teach readers to discount
   // the sourced ones.
@@ -209,7 +207,7 @@ export const BUILD = {
     "You need to believe the problem is real.",
     "If you've ever looked at renting and thought, “surely this could be better than this,” we'd like to hear from you.",
   ],
-  cta: { label: "Help build Accqui →", href: "/join" },
+  cta: { label: "Help build Accqui →", href: "/careers" },
 };
 
 // The closing CTA is now a genuine three-door fork — equal weight, no
@@ -233,7 +231,7 @@ export const CTA = {
       title: "Help build Accqui",
       who: "For people who want to help create something better.",
       line: "Researchers. Designers. Engineers. Writers. Students. The careful and the curious.",
-      href: "/join",
+      href: "/careers",
       cta: "Help build Accqui →",
     },
   },

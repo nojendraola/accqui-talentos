@@ -10,9 +10,9 @@
 // and Move-In evidence, carefully and privacy-first) but written to be replaced
 // with your actual openings. Swap the roles, keep the shape.
 //
-// Applying: every role routes to the existing application wizard at /join. The
-// careers page is the shop window; /join is the till. Do not fork a second
-// application flow here.
+// Applying: every role routes to the application wizard at /join/apply. The
+// careers page is the shop window; /join/apply is the till. Do not fork a
+// second application flow here.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Where a role sits. Drives the JobPosting employmentType in JSON-LD. */
