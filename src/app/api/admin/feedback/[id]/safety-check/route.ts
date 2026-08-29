@@ -13,6 +13,29 @@ export const runtime = "nodejs";
 
 type FeedbackRow = Database["public"]["Tables"]["candidate_feedback_reports"]["Row"];
 
+// Only the candidate-facing text columns the validator reads. Selecting these
+// explicitly (rather than "*") keeps the wide, sensitive report row's other
+// columns off the wire — the codebase's stated rule.
+type FeedbackTextRow = Pick<
+  FeedbackRow,
+  | "feedback_summary"
+  | "thank_you_message"
+  | "what_went_well"
+  | "strengths"
+  | "improvement_areas"
+  | "role_specific_feedback"
+  | "communication_feedback"
+  | "suggested_next_steps"
+  | "recommended_learning_areas"
+  | "recommended_resources"
+  | "future_fit_note"
+  | "encouragement"
+  | "email_version"
+>;
+
+const FEEDBACK_TEXT_COLUMNS =
+  "feedback_summary, thank_you_message, what_went_well, strengths, improvement_areas, role_specific_feedback, communication_feedback, suggested_next_steps, recommended_learning_areas, recommended_resources, future_fit_note, encouragement, email_version, applicant_id, interview_id";
+
 function json(body: unknown, status: number): Response {
   return Response.json(body, { status });
 }
@@ -23,7 +46,7 @@ function asLines(value: Json | null): string {
 }
 
 // Build the exact text the candidate would read, so the validator sees it all.
-function composeCandidateText(r: FeedbackRow): string {
+function composeCandidateText(r: FeedbackTextRow): string {
   return [
     r.feedback_summary,
     r.thank_you_message,
@@ -56,7 +79,7 @@ export async function POST(
 
   const { data: report } = await admin
     .from("candidate_feedback_reports")
-    .select("*")
+    .select(FEEDBACK_TEXT_COLUMNS)
     .eq("id", id)
     .maybeSingle();
   if (!report) return json({ error: "Feedback report not found." }, 404);
