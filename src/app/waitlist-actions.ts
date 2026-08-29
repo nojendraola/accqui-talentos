@@ -6,6 +6,7 @@
 import { headers } from "next/headers";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sendWaitlistWelcome } from "@/lib/email/resend";
+import { allowByIp } from "@/lib/rate-limit";
 
 // Pragmatic shape check, not full RFC 5322 — the table's unique index dedupes
 // and Resend rejects undeliverable addresses downstream.
@@ -28,6 +29,14 @@ export async function joinWaitlistAction(input: {
 
     const h = await headers();
     const db = supabaseAdmin();
+
+    // Per-IP throttle BEFORE any write or email — an unthrottled anonymous
+    // action is an enumerable welcome-email fan-out and a row-flood vector.
+    // Fails closed. Generous ceiling so real signups are never blocked.
+    if (!(await allowByIp(db, h, { action: "waitlist-join", windowSeconds: 3600, max: 10 }))) {
+      return { ok: false };
+    }
+
     const { error } = await db.from("waitlist").insert({
       email,
       city,

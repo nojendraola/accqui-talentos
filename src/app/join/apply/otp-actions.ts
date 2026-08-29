@@ -32,8 +32,10 @@
 //     attempt cap).
 
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { headers } from "next/headers";
 import { sendOtpCode } from "@/lib/email/resend";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { allowByIp } from "@/lib/rate-limit";
 
 /** Generate a strong 16-char temp password the applicant can use to sign in
  *  later and resume their draft. Uses URL-safe alphanumerics + `-` and `_`
@@ -91,6 +93,17 @@ export async function sendVerificationOtpAction(
   }
 
   const admin = supabaseAdmin();
+
+  // Per-IP cap IN ADDITION to the per-email cooldown below: the cooldown is
+  // keyed on email, so rotating victim addresses would otherwise let one client
+  // send an unbounded number of OTP emails. Fails closed; generous ceiling.
+  const h = await headers();
+  if (!(await allowByIp(admin, h, { action: "otp-send", windowSeconds: 3600, max: 15 }))) {
+    return {
+      ok: false,
+      message: "Too many code requests just now. Please wait a little and try again.",
+    };
+  }
 
   // Cooldown check — refuse if a previous send was under 60s ago.
   const { data: existing } = await admin
