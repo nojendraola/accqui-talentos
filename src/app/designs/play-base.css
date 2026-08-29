@@ -17,7 +17,11 @@
   --ink:      #111111;
   --ink-2:    #2a2824;    /* warm near-black for nested type */
   --muted:    #6b675f;
-  --muted-2:  #918c82;    /* very-quiet meta */
+  --muted-2:  #726e66;    /* very-quiet meta — AA on paper (4.79:1). Was
+                             #918c82 (3.1:1), which failed 1.4.3 for text and
+                             was already overridden to this value inside .wl;
+                             promoted to the base token so every Play surface
+                             (feedback, etc.) inherits the accessible value. */
 
   --blue:     #2d5bff;
   --blue-2:   #4f74ff;    /* lighter companion (gradients, hovers) */

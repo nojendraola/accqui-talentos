@@ -17,10 +17,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
   const urls = [
     { url: "/",              priority: 1.0,  freq: "weekly"  as const },
-    { url: "/home",          priority: 1.0,  freq: "weekly"  as const },
-    { url: "/join",          priority: 0.9,  freq: "weekly"  as const },
+    // /home is the fuller marketing page but / is the primary root — keep one
+    // unambiguous priority-1.0 root so ranking authority isn't split.
+    { url: "/home",          priority: 0.8,  freq: "weekly"  as const },
+    { url: "/careers",       priority: 0.9,  freq: "weekly"  as const },
     { url: "/join/apply",  priority: 0.95, freq: "weekly"  as const },
     { url: "/story",       priority: 0.8,  freq: "monthly" as const },
+    { url: "/heard",       priority: 0.6,  freq: "monthly" as const },
     { url: "/beta",        priority: 0.7,  freq: "monthly" as const },
     { url: "/community",   priority: 0.7,  freq: "weekly"  as const },
     { url: "/feedback",    priority: 0.6,  freq: "monthly" as const },

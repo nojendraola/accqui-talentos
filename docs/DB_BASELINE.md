@@ -846,3 +846,21 @@ consent status on `GET /v1/me` — is now UNBLOCKED (types exist) but not yet bu
 situation remains a separate, undecided product question, and the consent document TEXT (the actual
 Terms/Privacy copy behind version `2026-08-16`) does not exist yet — the version string points at
 nothing until it is written.
+
+### 0039 — review index hygiene, **PENDING APPLY** (not yet run against prod)
+
+From the website audit (findings D1/D2). Index-only, no data change, no code dependency — safe to
+apply at any time. **Not yet applied** to `Accqui_hiring`; run manually and update this entry when
+it lands.
+
+| | value |
+|---|---|
+| Applied | **NO — pending.** Apply via `apply_migration` (let the tool own the tx; the file wraps `begin/commit` for editor use, so strip the wrapper when applying via the tool, matching the 0038 note) |
+| Adds | 3 B-tree indexes: `reviews_submission_idx` (on `reviews.submission_id`), `reviews_created_idx` (`reviews.created_at desc`), `review_submissions_created_idx` (`review_submissions.created_at desc`) |
+
+**Why.** `reviews.submission_id` is an `ON DELETE CASCADE` FK (0022) with no index → a submission
+delete (abuse cleanup per 0025, or GDPR erasure) seq-scans `reviews`. And both tables are read with
+`ORDER BY created_at DESC LIMIT N` on hot paths (the admin dashboard, and the **public**
+`/api/review-stats` which sorts the whole table per cache-miss) with no `created_at` index. All
+three are pure performance fixes; no column/constraint/policy change, so generated types are
+unaffected.
