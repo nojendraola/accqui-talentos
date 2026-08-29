@@ -1,6 +1,6 @@
 # Netlify deployment configuration.
 #
-# Tells Netlify this is a Next.js 15 (App Router) project. Without this file,
+# Tells Netlify this is a Next.js 16 (App Router) project. Without this file,
 # Netlify defaulted to publish dir "." and didn't install the Next.js adapter
 # — every deploy since the Phase 1 migration was failing because the framework
 # wasn't auto-detected.
@@ -14,7 +14,7 @@
   publish = ".next"
 
 [build.environment]
-  # Next 15 + React 19 require Node 20+. Pin so we never silently break on
+  # Next 16 + React 19 require Node 20+. Pin so we never silently break on
   # a Netlify image bump.
   NODE_VERSION = "20"
   # Skip Husky install in CI (no .git hooks needed for the build).
@@ -22,6 +22,30 @@
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
+
+# ── Security headers ──────────────────────────────────────────────────────────
+# Applied to every response (these were absent — notable for a product that
+# mounts a live getUserMedia camera + a geolocation capture gate).
+#
+# Permissions-Policy GRANTS the capabilities the app genuinely uses — camera,
+# microphone (voice answers), geolocation (the capture gate) — scoped to 'self',
+# and disables browsing-topics. Do NOT tighten camera/microphone/geolocation to
+# () — that would break capture, voice and the proximity gate.
+#
+# The Content-Security-Policy here is anti-clickjacking ONLY (frame-ancestors),
+# belt-and-braces with X-Frame-Options. A full script/style CSP is deliberately
+# deferred: the app renders inline JSON-LD and relies on Next's inline hydration
+# bootstrap, so an enforcing script-src needs nonces + careful testing to avoid
+# breaking hydration. Tracked as a follow-up, not shipped blind here.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    Permissions-Policy = "camera=(self), microphone=(self), geolocation=(self), browsing-topics=()"
+    Content-Security-Policy = "frame-ancestors 'none'"
 
 # ── Cache headers ─────────────────────────────────────────────────────────────
 # Static assets (JS/CSS chunks with content-hashed filenames): immutable cache.
@@ -75,11 +99,8 @@
   [headers.values]
     Cache-Control = "public, s-maxage=3600, stale-while-revalidate=86400"
 
-# /join landing: likewise marketing-static.
-[[headers]]
-  for = "/join"
-  [headers.values]
-    Cache-Control = "public, s-maxage=3600, stale-while-revalidate=86400"
+# (The former /join marketing cache block was removed: /join is now a 308
+# redirect to /careers, so caching it as static HTML was stale config.)
 
 # ── sharp's native binary ───────────────────────────────────────────────────
 # MEASURED IN PRODUCTION, the day capture was switched on:
