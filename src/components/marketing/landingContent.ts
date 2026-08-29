@@ -15,12 +15,17 @@ export const NAV = {
     { label: "What we owe you", href: "#how" },
     // "Help build it" text link removed — the nav CTA below now carries the
     // contributor path prominently (one door, one name: Help build Accqui).
+    // Careers is a real route (not an in-page anchor): the shop window at
+    // /careers, which funnels into the application wizard at /join.
+    { label: "Careers", href: "/careers" },
   ],
   // Returning applicants — entry to /portal via /auth/signin.
   signIn: { label: "Sign in", href: "/join#signin" },
-  // Primary nav button → the contributor path. (The waitlist still lives in
-  // the hero inline form, the closing three-door, and the footer.)
-  cta: { label: "Open roles", href: "/join" },
+  // Primary nav button → the Careers shop window at /careers, which lists the
+  // open roles and funnels into the application wizard at /join. (The waitlist
+  // still lives in the hero inline form, the closing three-door, and the
+  // footer.)
+  cta: { label: "Open roles", href: "/careers" },
 };
 
 export const HERO = {
@@ -257,7 +262,10 @@ export const FOOTER = {
       links: [
         { label: "Join the waitlist", href: "/" },
         { label: "Share your story", href: "/story" },
-        { label: "Open roles", href: "/join" },
+        // Careers now has a dedicated shop-window page (/careers) that lists
+        // open roles and funnels into /join. Point here rather than straight
+        // at the application wizard.
+        { label: "Careers", href: "/careers" },
         { label: "Community", href: "/community" },
         { label: "Feature requests", href: "/feedback" },
         { label: "Application portal", href: "/portal" },

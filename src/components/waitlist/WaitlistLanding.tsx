@@ -149,6 +149,7 @@ export function WaitlistLanding() {
         <footer>
           <span>© 2026 Accqui · Listening first.</span>
           <span>
+            <Link href="/careers">Careers</Link> &nbsp;·&nbsp;{" "}
             <Link href="/privacy">Privacy</Link> &nbsp;·&nbsp;{" "}
             <Link href="/home">See the full site &rarr;</Link>
           </span>
