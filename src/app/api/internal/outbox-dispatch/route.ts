@@ -228,13 +228,6 @@ export async function POST(request: Request): Promise<Response> {
         error: null,
       });
       sent += 1;
-    } else if (outcome === "skipped") {
-      // The template is paused (admin kill-switch) or sending is
-      // unconfigured. Either way nothing was delivered — that must surface
-      // as a failure the admin can see, never vanish as a phantom success.
-      // The matching email_sends row records precisely which case it was.
-      await updateRow(db, row.id, { status: "failed", error: "template paused" });
-      failed += 1;
     } else if (failureDetail?.startsWith("Unknown template key")) {
       await updateRow(db, row.id, {
         status: "failed",
@@ -243,8 +236,17 @@ export async function POST(request: Request): Promise<Response> {
       });
       failed += 1;
     } else {
+      // Retryable: a real send failure, OR a "skipped" (template paused via the
+      // admin kill-switch, or sending unconfigured). A transient pause must NOT
+      // permanently drop a queued batch — back off and retry, so un-pausing
+      // resumes delivery. Only fail terminally once attempts are exhausted, so a
+      // genuinely-permanent pause still surfaces as a visible failure rather
+      // than re-queuing forever. (email_sends records which case each attempt was.)
       const attempts = row.attempts + 1;
-      const errorMsg = failureDetail ?? "Send failed (see email_sends for detail).";
+      const errorMsg =
+        outcome === "skipped"
+          ? "template paused / send skipped — will retry (see email_sends)"
+          : failureDetail ?? "Send failed (see email_sends for detail).";
       if (attempts >= MAX_ATTEMPTS) {
         await updateRow(db, row.id, {
           status: "failed",

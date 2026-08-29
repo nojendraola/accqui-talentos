@@ -54,7 +54,9 @@ export function RoleSelector({
             fontWeight: 800,
             textTransform: "uppercase",
             letterSpacing: "0.14em",
-            color: warn ? "var(--coral)" : "var(--muted)",
+            // --error (not --coral): coral is 2.97:1 on paper and is documented
+            // as decorative-only, never for text. This is a warning message.
+            color: warn ? "var(--error)" : "var(--muted)",
           }}
         >
           {warn ?? `${value.length} of ${MAX_ROLE_SELECTIONS} selected`}

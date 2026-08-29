@@ -11,8 +11,10 @@
 // payload. Email is optional and only stored when the visitor asks to hear
 // what we learn.
 
+import { headers } from "next/headers";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sendStoryThanks } from "@/lib/email/resend";
+import { allowByIp } from "@/lib/rate-limit";
 import type { Database } from "@/lib/supabase/types";
 
 // Same permissive-but-sane email shape used across the public write actions.
@@ -117,6 +119,16 @@ export async function submitStory(
   };
 
   const supabase = supabaseAdmin();
+
+  // Per-IP throttle BEFORE the write or the thank-you email. Unlike waitlist/OTP
+  // (one email per address), the thank-you re-sends on every submission, so an
+  // unthrottled action can flood one victim's inbox. Fails closed; generous
+  // ceiling so a genuine storyteller is never blocked.
+  const h = await headers();
+  if (!(await allowByIp(supabase, h, { action: "story-submit", windowSeconds: 3600, max: 10 }))) {
+    return { ok: false, message: "You've sent a few already — give it a little while and try again." };
+  }
+
   try {
     const { error } = await supabase.from("story_submissions").insert(row);
     if (error) throw error;

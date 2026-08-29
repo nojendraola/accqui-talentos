@@ -35,6 +35,14 @@ async function writeAuditLog(entry: AuditInsert) {
   if (error) console.error("audit_logs insert failed:", error);
 }
 
+/** Union rows by id, keeping one per id. Used to merge the two applicant reads
+ *  (by user_id and by email) without a PostgREST `.or()` — see below. */
+function dedupeById<T extends { id: string }>(rows: T[]): T[] {
+  const byId = new Map<string, T>();
+  for (const row of rows) byId.set(row.id, row);
+  return [...byId.values()];
+}
+
 // ── exportMyData ─────────────────────────────────────────────────────────────
 
 /**
@@ -55,30 +63,42 @@ export async function exportMyData(): Promise<
   const admin = supabaseAdmin();
 
   try {
-    // 1. Fetch profile and applicants (matched on user_id OR email to cover
-    //    rows created before sign-in, which have no user_id yet).
-    const orFilter = `user_id.eq.${user.id},email.eq.${email}`;
+    // 1. Fetch profile and applicants. Applicants match on user_id OR email
+    //    (rows created before sign-in have no user_id yet). We run two
+    //    parameterised .eq() reads and union them, rather than interpolating the
+    //    email into a PostgREST `.or()` string: this runs on the service role,
+    //    and an address containing a PostgREST metacharacter (a comma) could
+    //    break out of the `email.eq.` predicate and widen the read. A UUID is
+    //    safe to interpolate; a user-derived email is not.
+    const [
+      profileResult,
+      applicantsByIdResult,
+      applicantsByEmailResult,
+      waitlistResult,
+      storiesResult,
+    ] = await Promise.all([
+      admin.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+      admin.from("applicants").select("*").eq("user_id", user.id),
+      admin.from("applicants").select("*").eq("email", email),
+      // The homepage's primary audience: waitlist rows match on email.
+      admin
+        .from("waitlist")
+        .select("id, email, city, source, referrer, created_at")
+        .eq("email", email),
+      // Stories are anonymous unless an email was left — only those rows
+      // are matchable (and exportable) by definition.
+      admin
+        .from("story_submissions")
+        .select(
+          "id, created_at, ever_rented, city, story, discovered_after, issues, challenged, wished_existed, consent_research, consent_publish, wants_updates, email",
+        )
+        .eq("email", email),
+    ]);
 
-    const [profileResult, applicantsResult, waitlistResult, storiesResult] =
-      await Promise.all([
-        admin.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-        admin.from("applicants").select("*").or(orFilter),
-        // The homepage's primary audience: waitlist rows match on email.
-        admin
-          .from("waitlist")
-          .select("id, email, city, source, referrer, created_at")
-          .eq("email", email),
-        // Stories are anonymous unless an email was left — only those rows
-        // are matchable (and exportable) by definition.
-        admin
-          .from("story_submissions")
-          .select(
-            "id, created_at, ever_rented, city, story, discovered_after, issues, challenged, wished_existed, consent_research, consent_publish, wants_updates, email",
-          )
-          .eq("email", email),
-      ]);
-
-    const applicantRows = applicantsResult.data ?? [];
+    const applicantRows = dedupeById([
+      ...(applicantsByIdResult.data ?? []),
+      ...(applicantsByEmailResult.data ?? []),
+    ]);
     const applicantIds = applicantRows.map((a) => a.id);
 
     // 2. Fetch related rows only if we have applicant IDs to avoid the
@@ -227,15 +247,21 @@ export async function requestDeletion(): Promise<
   const admin = supabaseAdmin();
 
   try {
-    // Find all applicant rows for this user.
-    const { data: applicantRows, error: readErr } = await admin
-      .from("applicants")
-      .select("id")
-      .or(`user_id.eq.${user.id},email.eq.${email}`);
+    // Find all applicant rows for this user — two parameterised .eq() reads
+    // unioned, not an interpolated .or() (see exportMyData for why: the email is
+    // user-derived and this runs on the service role).
+    const [byIdRes, byEmailRes] = await Promise.all([
+      admin.from("applicants").select("id").eq("user_id", user.id),
+      admin.from("applicants").select("id").eq("email", email),
+    ]);
+    if (byIdRes.error) throw byIdRes.error;
+    if (byEmailRes.error) throw byEmailRes.error;
 
-    if (readErr) throw readErr;
-
-    const applicantIds = (applicantRows ?? []).map((a) => a.id);
+    const applicantIds = [
+      ...new Set(
+        [...(byIdRes.data ?? []), ...(byEmailRes.data ?? [])].map((a) => a.id),
+      ),
+    ];
 
     if (applicantIds.length) {
       const now = new Date().toISOString();

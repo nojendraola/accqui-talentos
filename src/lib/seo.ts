@@ -168,6 +168,117 @@ export function articleLD({
   };
 }
 
+export interface JobPostingLD {
+  "@context": "https://schema.org";
+  "@type": "JobPosting";
+  title: string;
+  description: string;
+  datePosted: string;
+  validThrough?: string;
+  employmentType: string;
+  hiringOrganization: {
+    "@type": "Organization";
+    name: string;
+    sameAs: string;
+    logo: string;
+  };
+  jobLocationType?: "TELECOMMUTE";
+  applicantLocationRequirements?: { "@type": "Country"; name: string };
+  jobLocation?: {
+    "@type": "Place";
+    address: { "@type": "PostalAddress"; addressLocality: string; addressCountry: string };
+  };
+  directApply: boolean;
+}
+
+/**
+ * schema.org JobPosting for a careers listing — powers Google Jobs rich results.
+ *
+ * `description` should be plain text or safe HTML that describes the role; per
+ * Google's spec it is required and must be substantive. Location handling is
+ * mutually exclusive by design: a UK-remote role advertises
+ * `TELECOMMUTE` + an applicant-location country, otherwise a physical
+ * `jobLocation` is set — mixing them is what trips the Rich Results validator.
+ */
+export function jobPostingLD({
+  title,
+  description,
+  datePosted,
+  validThrough,
+  employmentType,
+  remoteUk,
+  locality = "London",
+}: {
+  title: string;
+  description: string;
+  datePosted: string;
+  validThrough?: string;
+  employmentType: string;
+  remoteUk: boolean;
+  locality?: string;
+}): JobPostingLD {
+  const origin = siteOrigin();
+  return {
+    "@context": "https://schema.org",
+    "@type": "JobPosting",
+    title,
+    description,
+    datePosted,
+    ...(validThrough && { validThrough }),
+    employmentType,
+    hiringOrganization: {
+      "@type": "Organization",
+      name: "Accqui",
+      sameAs: origin,
+      logo: `${origin}/icon-512.png`,
+    },
+    ...(remoteUk
+      ? {
+          jobLocationType: "TELECOMMUTE",
+          applicantLocationRequirements: {
+            "@type": "Country",
+            name: "United Kingdom",
+          },
+        }
+      : {
+          jobLocation: {
+            "@type": "Place",
+            address: {
+              "@type": "PostalAddress",
+              addressLocality: locality,
+              addressCountry: "GB",
+            },
+          },
+        }),
+    directApply: true,
+  };
+}
+
+export interface BreadcrumbLD {
+  "@context": "https://schema.org";
+  "@type": "BreadcrumbList";
+  itemListElement: {
+    "@type": "ListItem";
+    position: number;
+    name: string;
+    item: string;
+  }[];
+}
+
+/** schema.org BreadcrumbList — feed it `[label, path]` pairs, root first. */
+export function breadcrumbLD(trail: [string, string][]): BreadcrumbLD {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: trail.map(([name, path], i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name,
+      item: absoluteUrl(path),
+    })),
+  };
+}
+
 /**
  * Renders JSON-LD as the inner HTML of a <script type="application/ld+json">.
  * Use:  <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(orgLD()) }} />

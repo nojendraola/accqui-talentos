@@ -11,7 +11,9 @@
 // writes (submit, upvote) are funnelled through here.
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { allowByIp } from "@/lib/rate-limit";
 
 const TITLE_MIN = 3;
 const TITLE_MAX = 200;
@@ -43,6 +45,13 @@ export async function submitFeatureRequest(
   }
 
   const supabase = supabaseAdmin();
+
+  // Per-IP throttle — an unthrottled anonymous write is a public-board spam
+  // vector. Fails closed; generous ceiling for genuine contributors.
+  const h = await headers();
+  if (!(await allowByIp(supabase, h, { action: "feedback-submit", windowSeconds: 3600, max: 15 }))) {
+    return { ok: false, error: "You've posted a few already — give it a little while." };
+  }
 
   try {
     const { error } = await supabase.from("feature_requests").insert({
@@ -85,6 +94,13 @@ export async function upvoteFeatureRequest(
   if (!id || !UUID_RE.test(id)) return { ok: false, votes: 0 };
 
   const supabase = supabaseAdmin();
+
+  // Per-IP throttle. Vote de-dup is client-side only (documented below), so a
+  // server-side per-IP cap is the one guard against automated vote inflation.
+  const h = await headers();
+  if (!(await allowByIp(supabase, h, { action: "feedback-upvote", windowSeconds: 3600, max: 60 }))) {
+    return { ok: false, votes: 0 };
+  }
 
   try {
     // Atomic single-statement increment via the SECURITY DEFINER RPC.

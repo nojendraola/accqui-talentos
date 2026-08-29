@@ -1,6 +1,6 @@
 # Deploying Accqui TalentOS to Netlify
 
-The app deploys to **Netlify** as a Next.js 15 (App Router) project. The
+The app deploys to **Netlify** as a Next.js 16 (App Router) project. The
 `netlify.toml` in the repo root tells Netlify to use the
 `@netlify/plugin-nextjs` adapter — that adapter is what makes server
 components, server actions, route handlers and the dynamic OG image work on
@@ -10,7 +10,7 @@ Netlify's runtime. Without it, deploys fall back to publish dir `.` and fail.
 |---|---|
 | **Site ID** | `8fce58ac-544d-4e6c-bc58-5baaf3e6cd6c` |
 | **Production URL** | <https://accqui.com> |
-| **Framework** | Next.js 15 (App Router), React 19 |
+| **Framework** | Next.js 16 (App Router), React 19 |
 | **Node** | 20 (pinned in `netlify.toml`) |
 | **Build command** | `npm run build` (from `netlify.toml`) |
 | **Publish dir** | `.next` (from `netlify.toml`) |

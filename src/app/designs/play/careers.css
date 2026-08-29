@@ -1,0 +1,168 @@
+/* ============================================================
+   Careers — /careers. Scoped under .dsgn-play, reuses the Play
+   tokens + the play-join card/grid vocabulary. This file adds only
+   what's genuinely new: the open-roles list rows, the section
+   rhythm, and the EEO panel. Everything else (hero, value/benefit
+   grids, buttons, badges) comes from play-base.css + join.css.
+============================================================ */
+
+.dsgn-play .play-careers {
+  padding-bottom: clamp(56px, 9vw, 120px);
+}
+
+/* Section container — a touch narrower than the 1280 page max so long
+   sections stay readable, matching the editorial rhythm of /join + /beta. */
+.dsgn-play .play-careers__section {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: clamp(48px, 8vw, 104px) clamp(20px, 5vw, 48px) 0;
+}
+.dsgn-play .play-careers__section--prose {
+  max-width: 760px;
+}
+
+.dsgn-play .play-careers__lead {
+  font-size: clamp(16px, 2.1vw, 19px);
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 60ch;
+  margin: 14px 0 0;
+}
+
+/* ── Open roles ─────────────────────────────────────────────────────────── */
+.dsgn-play .play-careers__group + .play-careers__group {
+  margin-top: var(--space-5);
+}
+.dsgn-play .play-careers__group-title {
+  font-family: var(--font-mono, ui-monospace);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+.dsgn-play .play-careers__roles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.dsgn-play .play-careers__role {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 22px 20px;
+  border: 1px solid var(--line);
+  border-top: 0;
+  background: var(--card);
+  transition:
+    background var(--dur-mid) var(--ease-out),
+    transform var(--dur-mid) var(--ease-out),
+    box-shadow var(--dur-mid) var(--ease-out);
+}
+.dsgn-play .play-careers__roles > li:first-child .play-careers__role {
+  border-top-left-radius: var(--r-card);
+  border-top-right-radius: var(--r-card);
+}
+.dsgn-play .play-careers__roles > li:last-child .play-careers__role {
+  border-bottom-left-radius: var(--r-card);
+  border-bottom-right-radius: var(--r-card);
+}
+.dsgn-play .play-careers__role:hover {
+  background: var(--paper);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-hover);
+}
+.dsgn-play .play-careers__role-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.dsgn-play .play-careers__role-title {
+  font-family: var(--font-display);
+  font-size: clamp(18px, 2.4vw, 22px);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  margin: 0 0 4px;
+}
+.dsgn-play .play-careers__role-summary {
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 0 0 12px;
+  max-width: 68ch;
+}
+.dsgn-play .play-careers__role-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dsgn-play .play-careers__role-arrow {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-2);
+  color: var(--ink);
+  font-size: 18px;
+  transition:
+    background var(--dur-mid) var(--ease-out),
+    color var(--dur-mid) var(--ease-out),
+    transform var(--dur-mid) var(--ease-out);
+}
+.dsgn-play .play-careers__role:hover .play-careers__role-arrow {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+  transform: translateX(3px);
+}
+
+/* ── EEO / equal-opportunity panel ──────────────────────────────────────── */
+.dsgn-play .play-careers__eeo {
+  margin-top: var(--space-4);
+}
+.dsgn-play .play-careers__eeo p {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+.dsgn-play .play-careers__eeo p:last-child {
+  margin-bottom: 0;
+}
+.dsgn-play .play-careers__eeo a {
+  color: var(--blue);
+  text-decoration: underline;
+}
+
+/* ── Closing CTA ────────────────────────────────────────────────────────── */
+.dsgn-play .play-careers__cta {
+  text-align: center;
+  margin-top: var(--space-5);
+}
+.dsgn-play .play-careers__cta .play-h2 {
+  margin-bottom: 12px;
+}
+.dsgn-play .play-careers__cta-sub {
+  font-size: 16px;
+  color: var(--muted);
+  margin: 0 auto 24px;
+  max-width: 46ch;
+}
+
+@media (max-width: 560px) {
+  .dsgn-play .play-careers__role {
+    align-items: flex-start;
+    gap: 14px;
+    padding: 18px 16px;
+  }
+  .dsgn-play .play-careers__role-arrow {
+    width: 38px;
+    height: 38px;
+    font-size: 16px;
+  }
+}

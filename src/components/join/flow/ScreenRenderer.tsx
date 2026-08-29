@@ -212,6 +212,10 @@ function TextInput(props: ScreenRendererProps) {
     <input
       type="text"
       className="play-input"
+      // When wrapped in a <label> below the <span> names it; when returned bare
+      // it has no label, so point it at the visible question heading (rendered
+      // by FlowEngine with id="flow-question").
+      aria-labelledby={label ? undefined : "flow-question"}
       value={value}
       autoFocus={CAN_AUTOFOCUS && !props.noAutoFocus}
       placeholder={screen.placeholder}
@@ -241,6 +245,7 @@ function DateInput(props: ScreenRendererProps) {
     <input
       type="date"
       className="play-input"
+      aria-labelledby="flow-question"
       value={answers[key] ?? ""}
       autoFocus={CAN_AUTOFOCUS && !props.noAutoFocus}
       onChange={(e) => key && setAnswer(key, e.target.value, screen.legacyStep)}
@@ -258,6 +263,7 @@ function DropdownInput(props: ScreenRendererProps) {
   return (
     <select
       className="play-input"
+      aria-labelledby="flow-question"
       value={answers[key] ?? ""}
       autoFocus={CAN_AUTOFOCUS && !props.noAutoFocus}
       onChange={(e) => key && setAnswer(key, e.target.value, screen.legacyStep)}
@@ -303,6 +309,7 @@ function TextareaInput(props: ScreenRendererProps) {
   return (
     <textarea
       className="play-textarea"
+      aria-labelledby="flow-question"
       value={value}
       rows={isAvailability ? 3 : 6}
       autoFocus={CAN_AUTOFOCUS && !props.noAutoFocus}
@@ -327,7 +334,11 @@ function SelectInput(props: ScreenRendererProps & { multi: boolean }) {
       setAnswer(key, writeArray([...next]), screen.legacyStep);
     };
     return (
-      <div className="play-flow__options" role="group">
+      <div
+        className="play-flow__options"
+        role="group"
+        aria-labelledby="flow-question"
+      >
         {options.map((o) => (
           <OptionCard
             key={o.id}
@@ -345,7 +356,11 @@ function SelectInput(props: ScreenRendererProps & { multi: boolean }) {
   // (reference stacks all single-choice rows vertically).
   const current = answers[key] ?? "";
   return (
-    <div className="play-flow__options" role="radiogroup">
+    <div
+      className="play-flow__options"
+      role="radiogroup"
+      aria-labelledby="flow-question"
+    >
       {options.map((o) => (
         <OptionCard
           key={o.id}
@@ -701,7 +716,11 @@ function ConsentsInput({ answers, setAnswer }: ScreenRendererProps) {
     { key: "consent_beta", label: "Early beta access", sub: "Test what we ship before anyone else." },
   ];
   return (
-    <div className="play-flow__options" role="group">
+    <div
+      className="play-flow__options"
+      role="group"
+      aria-labelledby="flow-question"
+    >
       {items.map((it) => {
         const on = answers[it.key] === "yes";
         return (
