@@ -2,7 +2,7 @@
 
 /**
  * ClosingMovement — Accqui's homepage closing arc.
- * Manifesto · Owe · Founder · CTA · Footer
+ * Manifesto · Owe · Footer
  * Warm, activist, rallying — calm in tone, urgent in intent.
  * Lint-safe: motion values only in pointer handlers; whileInView for reveals;
  * no setState in effects; reduced-motion + touch respected throughout.
@@ -16,8 +16,7 @@ import {
   useReducedMotion,
 } from "motion/react";
 import Link from "next/link";
-import { MANIFESTO, OWE, FOUNDER, FOOTER } from "../landingContent";
-import { IMG } from "../landingImages";
+import { MANIFESTO, OWE, FOOTER } from "../landingContent";
 import { legalLine } from "@/lib/legal";
 
 /* ── Shared constants ─────────────────────────────────────── */
@@ -266,118 +265,6 @@ function OweSection() {
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   FOUNDER SECTION — portrait, quote, body, warm + personal
-═══════════════════════════════════════════════════════════════ */
-
-function FounderSection() {
-  /* REAL-FACTS SLOTS (landingContent doctrine): surname, photoSrc and
-     historyLines render only when the founder supplies them — the page
-     never shows placeholder facts. Pure derivation, safe in render. */
-  const fullName = FOUNDER.surname
-    ? `${FOUNDER.name} ${FOUNDER.surname}`
-    : FOUNDER.name;
-
-  return (
-    <section className="cm-founder play-section" aria-label={FOUNDER.eyebrow}>
-      <motion.span
-        className="play-eyebrow"
-        initial={{ opacity: 0 }}
-        whileInView={{ opacity: 1 }}
-        viewport={{ once: true, amount: 0.4 }}
-        transition={{ duration: 0.45, ease: EASE_OUT }}
-      >
-        {FOUNDER.eyebrow}
-      </motion.span>
-
-      <div className="cm-founder__layout">
-        {/* Portrait column */}
-        <motion.div
-          className="cm-founder__portrait-col"
-          initial={{ opacity: 0, x: -24 }}
-          whileInView={{ opacity: 1, x: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.56, ease: EASE_OUT_EXPO, delay: 0.06 }}
-        >
-          <div className="cm-founder__frame">
-            {FOUNDER.photoSrc ? (
-              /* Real photograph, founder-supplied — alt names the person. */
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={FOUNDER.photoSrc}
-                alt={fullName}
-                className="cm-founder__portrait"
-                loading="lazy"
-                width={900}
-                height={900}
-              />
-            ) : (
-              /* Placeholder monogram, not a photograph — the alt must not
-                 claim otherwise. The real photo lands via FOUNDER.photoSrc. */
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={IMG.founder}
-                alt=""
-                role="presentation"
-                className="cm-founder__portrait"
-                loading="lazy"
-                width={900}
-                height={900}
-              />
-            )}
-          </div>
-          {/* Playful initial badge — real-photo state only. The placeholder
-              SVG already carries the "NO" monogram, so rendering the badge
-              here too would double the initial. Setting FOUNDER.photoSrc
-              swaps in the real photo AND brings the corner badge back. */}
-          {FOUNDER.photoSrc && (
-            <div className="cm-founder__initial-badge" aria-hidden="true">
-              {FOUNDER.initial}
-            </div>
-          )}
-          {/* Coral accent blob */}
-          <div className="cm-founder__blob" aria-hidden="true" />
-        </motion.div>
-
-        {/* Copy column */}
-        <motion.div
-          className="cm-founder__copy"
-          initial={{ opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.15 }}
-          transition={{ duration: 0.56, ease: EASE_OUT_EXPO, delay: 0.12 }}
-        >
-          {/* Pull-quote — the founder's own sentence (FOUNDER.quote),
-              no longer recycled testimony. */}
-          <blockquote className="cm-founder__quote">
-            {FOUNDER.quote}
-          </blockquote>
-          <p className="cm-founder__body">{FOUNDER.body}</p>
-
-          {/* True renting-history lines — quiet list, founder-supplied.
-              Empty array ⇒ nothing renders. Never placeholder lines. */}
-          {FOUNDER.historyLines.length > 0 && (
-            <ul className="cm-founder__history" role="list">
-              {FOUNDER.historyLines.map((line) => (
-                <li key={line} className="cm-founder__history-line">
-                  {line}
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div className="cm-founder__sig">
-            {/* Surname renders only when supplied (real-facts slot). */}
-            <span className="cm-founder__name">{fullName}</span>
-            <span className="cm-founder__role">{FOUNDER.role}</span>
-          </div>
-        </motion.div>
-      </div>
-    </section>
-  );
-}
-
-
-/* ═══════════════════════════════════════════════════════════════
    FOOTER
 ═══════════════════════════════════════════════════════════════ */
 
@@ -446,7 +333,6 @@ export function ClosingMovement() {
     <div className="play-closing">
       <ManifestoSection />
       <OweSection />
-      <FounderSection />
       <FooterSection />
     </div>
   );

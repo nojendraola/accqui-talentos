@@ -10,16 +10,11 @@
 export const NAV = {
   brand: "Accqui",
   links: [
-    { label: "Why we exist", href: "#why" },
-    { label: "What's coming", href: "#product" },
-    { label: "What we owe you", href: "#how" },
-    // "Help build it" text link removed — the nav CTA below now carries the
-    // contributor path prominently (one door, one name: Help build Accqui).
+    { label: "Why Accqui", href: "#why" },
+    { label: "Platform", href: "#product" },
+    { label: "Research", href: "#voices" },
   ],
-  // Returning applicants — entry to /portal via /auth/signin.
-  signIn: { label: "Sign in", href: "/careers#signin" },
-  // Primary nav button → the contributor path. (The waitlist still lives in
-  // the hero inline form, the closing three-door, and the footer.)
+  signIn: { label: "Sign in", href: "/auth/signin?next=/portal" },
   cta: { label: "Open roles", href: "/careers" },
 };
 
@@ -102,21 +97,15 @@ export const VOICES = {
 };
 
 export const FEATURES = {
-  eyebrow: "What's coming",
-  heading: "What we're building, in the order renting hurts.",
-  // Stages are deliberately undated: First / Next / Later / Researching.
-  // Quarter-dates were on-page promises that would visibly slip — the exact
-  // behaviour renters get from landlords. Direction without deadlines.
+  eyebrow: "The platform",
+  heading: "Three journeys. One accountable operating model.",
   items: [
-    { num: "01", title: ["Move-in,", "documented."], scenario: "\"Proof of every wall, floor, and meter.\"", body: "A guided ten-minute walkthrough. Timestamped photos. Beautifully exported.", stage: "First" },
-    { num: "02", title: ["Letters that", "work."], scenario: "\"The response that lands.\"", body: "Cited, dated, structured correspondence for deductions, repairs, disputes.", stage: "Next" },
-    { num: "03", title: ["Deadlines,", "tracked."], scenario: "\"We start the clock for you.\"", body: "Every clock the rental system runs, quietly monitored.", stage: "Later" },
-    { num: "04", title: ["Notice,", "understood."], scenario: "\"We check it's valid before you pack.\"", body: "When a notice arrives, we read it carefully. We check it's valid.", stage: "Later" },
-    { num: "05", title: ["Your tenancy,", "remembered."], scenario: "\"Yours, across every home.\"", body: "A private record of every home you've lived in. Never sold.", stage: "Researching" },
-    { num: "06", title: ["When all else", "fails."], scenario: "\"We help you escalate properly.\"", body: "The right next steps: calmly, carefully, with everything documented.", stage: "Researching" },
+    { num: "01", title: ["Rent reviews,", "structured."], scenario: "\"Lived experience becomes useful signal.\"", body: "A detailed rental review, anonymous publishing consent and a place on the renter waitlist.", stage: "Live" },
+    { num: "02", title: ["Careers,", "connected."], scenario: "\"One journey from vacancy to decision.\"", body: "Open roles, structured applications, interviews, a candidate portal and human-owned decisions.", stage: "Live" },
+    { num: "03", title: ["Stories,", "heard."], scenario: "\"Listening becomes accountable research.\"", body: "Renter testimony enters a private research queue before approved learning is published in What we heard.", stage: "Live" },
   ],
   footnote:
-    "No dates you can hold against us. We'd rather build it right than announce it twice. The waitlist hears first.",
+    "AI helps organise the work. People remain accountable for every hiring decision and published conclusion.",
 };
 
 export const SHOWCASE = {
@@ -244,8 +233,8 @@ export const FOOTER = {
     {
       heading: "The plan",
       links: [
-        { label: "Why we exist", href: "#why" },
-        { label: "What's coming", href: "#product" },
+        { label: "Why Accqui", href: "#why" },
+        { label: "Platform", href: "#product" },
         { label: "What we owe you", href: "#how" },
         { label: "What we heard", href: "/heard" },
       ],
@@ -255,12 +244,10 @@ export const FOOTER = {
       // Mirrors the three doors: waitlist · story · build. "Beta programme"
       // removed — beta folds into the waitlist (the /beta page stays live).
       links: [
-        { label: "Join the waitlist", href: "/" },
+        { label: "Review your rent", href: "/" },
         { label: "Share your story", href: "/story" },
         { label: "Open roles", href: "/careers" },
-        { label: "Community", href: "/community" },
-        { label: "Feature requests", href: "/feedback" },
-        { label: "Application portal", href: "/portal" },
+        { label: "Application portal", href: "/auth/signin?next=/portal" },
       ],
     },
     {

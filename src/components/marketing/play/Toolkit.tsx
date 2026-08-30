@@ -1,15 +1,12 @@
 "use client";
 
 /**
- * Toolkit — what Accqui is building, in the order renting hurts.
+ * Toolkit — the three active Accqui workflows.
  * Interactive text cards with 3D tilt, staggered scroll entrance, and accent
  * colour cycling. Fully responsive (3→2→1 cols). Lint-safe.
  *
- * Sprint 5: fake feature thumbnails removed — the tools are unshipped, so
- * mock screenshots were a quiet capability claim. Cards are now type-only;
- * the scenario quote renders in the body (it was hover-hidden over the
- * image). Stage labels (First / Next / Later / Researching) are quiet mono
- * text, not pricing-style chips — direction without deadlines.
+ * Each card links to its real entry point. Stage labels remain quiet mono
+ * text so the journey, rather than a sales badge, carries the hierarchy.
  */
 
 import {
@@ -45,18 +42,11 @@ const ACCENTS = [
   { bg: "var(--lime)",  name: "lime"  },
 ] as const;
 
-/* ── In-page anchors for the two demos that already exist ──────
-   Cards 01 (Move-in, documented.) and 02 (Letters that work.) each
-   have a live interactive demo elsewhere on the page — MoveInStudio
-   (#move-in) and LettersLab (#letters). Those two roadmap cards become
-   real in-page anchor links that jump to their demo. Cards 03–06 have
-   no demo yet, so they stay as plain, non-interactive type.
-   Labels use "demo" (not "tool") deliberately: the tools are unshipped
-   ("What we're building"), so a shipped-capability phrasing would be a
-   quiet claim we don't make. */
-const TOOL_ANCHORS: Record<string, { href: string; label: string }> = {
-  "01": { href: "#move-in", label: "Jump to the move-in demo" },
-  "02": { href: "#letters", label: "Jump to the letters demo" },
+/* ── Entry points for the three live journeys ────────────────── */
+const WORKFLOW_LINKS: Record<string, { href: string; label: string }> = {
+  "01": { href: "/", label: "Start a renter review" },
+  "02": { href: "/careers", label: "Explore open roles" },
+  "03": { href: "/story", label: "Share your renting story" },
 };
 
 /* ── Stagger animation ────────────────────────────────────────── */
@@ -107,9 +97,8 @@ function ToolCard({ item, index }: ToolCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const accent = ACCENTS[index];
 
-  /* Present only for cards 01/02 — the two demos that exist. Undefined
-     for 03–06, so everything below no-ops and those cards are unchanged. */
-  const link = TOOL_ANCHORS[item.num];
+  /* Every mounted card represents a live journey with a real entry point. */
+  const link = WORKFLOW_LINKS[item.num];
 
   const handlePointerMove = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -168,7 +157,7 @@ function ToolCard({ item, index }: ToolCardProps) {
 
         {/* ── Body ─────────────────────────────────────────── */}
         <div className="tk-card__body">
-          {/* Mono "0N / TOOL" label — the Accqui section-chrome signal
+          {/* Mono "0N / WORKFLOW" label — the Accqui section-chrome signal
               that replaces the giant playful number above each card. */}
           <span
             className="tk-card__meta"
@@ -185,7 +174,7 @@ function ToolCard({ item, index }: ToolCardProps) {
           >
             <span style={{ color: "var(--blue-ink)" }}>{item.num}</span>
             <span style={{ margin: "0 6px" }}>/</span>
-            <span>Tool</span>
+            <span>Workflow</span>
           </span>
 
           {/* Big playful number — kept but quieter; mono label above
@@ -212,20 +201,14 @@ function ToolCard({ item, index }: ToolCardProps) {
           {/* Body copy */}
           <p className="tk-card__desc">{item.body}</p>
 
-          {/* Stage label — quiet mono text, deliberately not a chip.
-              First / Next / Later / Researching: order, never dates. */}
+          {/* Stage label — quiet mono text, deliberately not a chip. */}
           <p className="tk-card__stage">{item.stage}</p>
         </div>
       </motion.div>
   );
 
-  /* Cards 01/02 wrap the tilt card in a native in-page anchor so the
-     whole card jumps to its live demo. It's a plain <a href="#…"> sitting
-     between the entrance-animation layer (tk-card-outer) and the tilt
-     layer (tk-card) — the pointer handlers stay on the inner .tk-card, so
-     tilt + entrance are untouched, and with no JS in the scroll path it
-     degrades gracefully. Cards 03–06 (link === undefined) render the card
-     exactly as before. */
+  /* The native anchor sits between the entrance and tilt layers so the
+     original interaction remains intact while the whole card is actionable. */
   return (
     <motion.div
       {...cardVariants(index, reduced ?? false)}

@@ -35,11 +35,9 @@ const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 // Magnetic delta — reduced from 0.28 → 0.18 per directive (subtler pull).
 const MAG_DELTA = 0.18;
 
-// Roadmap CTA — label hardcoded locally (intentionally NOT added to
-// landingContent). Points at the in-page Toolkit "What's coming" section
-// (#product) so the hero has a visible door to the product roadmap, which
-// is otherwise only reachable via the nav link that's hidden on mobile.
-const ROADMAP_CTA_LABEL = "See what we're building →";
+// A visible route to the three-workflow platform section. This stays separate
+// from the transactional CTAs so the hero remains easy to scan.
+const PLATFORM_CTA_LABEL = "Explore the platform →";
 
 /* ══════════════════════════════════════════════════════════════════
    CANVAS — drifting dots that repel from the pointer
@@ -306,7 +304,7 @@ function PlayNav() {
       <div className="play-nav__inner">
         {/* Wordmark — icon + lockup. The icon is a tiny app-style square
             so the nav reads as a real brand mark, not just typography. */}
-        <Link href="/" className="play-nav__brand" aria-label="Accqui home" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
+        <Link href="/home" className="play-nav__brand" aria-label="Accqui home" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
           <span>{NAV.brand}</span>
         </Link>
 
@@ -329,7 +327,6 @@ function PlayNav() {
           <Link
             href={NAV.signIn.href}
             className="play-nav__signin"
-            aria-label="Sign in to your portal"
           >
             {NAV.signIn.label}
           </Link>
@@ -474,10 +471,9 @@ function PlayHero() {
           >
             {HERO.ctaSecondary.label}
           </MagneticLink>
-          {/* Roadmap door — a low-weight ghost pill pointing at the in-page
-              Toolkit "What's coming" section (#product). */}
+          {/* Platform overview — a low-weight door into the three workflows. */}
           <a href="#product" className="play-btn play-btn-ghost">
-            {ROADMAP_CTA_LABEL}
+            {PLATFORM_CTA_LABEL}
           </a>
         </motion.div>
 

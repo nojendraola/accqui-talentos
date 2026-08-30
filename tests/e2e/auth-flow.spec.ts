@@ -20,7 +20,7 @@ import { test, expect } from "@playwright/test";
 test.describe("Sign-in entry from the marketing homepage (/home)", () => {
   test("marketing homepage loads", async ({ page }) => {
     await page.goto("/home");
-    await expect(page.locator(".saas-hero")).toBeVisible();
+    await expect(page.locator(".play-hero")).toBeVisible();
   });
 
   test('"Sign in" link exists in the marketing homepage nav', async ({ page }) => {
@@ -80,8 +80,8 @@ test.describe("Sign-in entry from the marketing homepage (/home)", () => {
   test("marketing homepage skip-link targets the hero (Group 8 A10 — landing-above-h1 bug)", async ({ page }) => {
     await page.goto("/home");
     const skipLink = page.locator(".play-skip").first();
-    await expect(skipLink).toHaveAttribute("href", "#main");
+    await expect(skipLink).toHaveAttribute("href", "#hero-content");
     // The target id must exist in the DOM.
-    await expect(page.locator("#main")).toBeVisible();
+    await expect(page.locator("#hero-content")).toBeVisible();
   });
 });
