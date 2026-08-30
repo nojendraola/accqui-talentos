@@ -5,54 +5,19 @@
 
 import { z } from "zod";
 import { authorizeAdmin } from "@/lib/admin/guards";
-import { supabaseAdmin } from "@/lib/supabase/admin";
 import { logAudit } from "@/lib/audit";
-import { updateApplicantStatus } from "@/app/admin/actions";
-import type { Database } from "@/lib/supabase/types";
+import { INTERVIEW_DECISIONS } from "@/modules/talent/interviews/domain/decision";
+import { recordInterviewDecision } from "@/modules/talent/interviews/application/record-interview-decision";
+import { createSupabaseInterviewDecisionRepository } from "@/modules/talent/interviews/infrastructure/supabase-interview-decision-repository";
+import { updateApplicantStatusForAdmin } from "@/modules/talent/applications/application/update-applicant-status";
+import { createApplicantStatusDependencies } from "@/modules/talent/applications/infrastructure/applicant-status-dependencies";
+import { revalidateApplicantStatus } from "@/modules/talent/applications/presentation/revalidate-applicant-status";
 
 export const runtime = "nodejs";
 
-type InterviewOutcome = Database["public"]["Enums"]["interview_outcome"];
-
-// All supported decision values.
-const DECISIONS = [
-  "move_to_next_stage",
-  "offer",
-  "waitlist",
-  "second_interview",
-  "keep_warm",
-  "not_selected",
-  "reject",
-] as const;
-
-type Decision = (typeof DECISIONS)[number];
-
 const Body = z.object({
-  decision: z.enum(DECISIONS),
+  decision: z.enum(INTERVIEW_DECISIONS),
 });
-
-// Map each decision to the DB interview outcome + the applicant status to set.
-function mapDecision(decision: Decision): {
-  outcome: InterviewOutcome;
-  status: string;
-} {
-  switch (decision) {
-    case "offer":
-      return { outcome: "passed", status: "offer" };
-    case "move_to_next_stage":
-      return { outcome: "passed", status: "interview_complete" };
-    case "second_interview":
-      return { outcome: "passed", status: "interview_complete" };
-    case "keep_warm":
-      return { outcome: "passed", status: "waitlisted" };
-    case "waitlist":
-      return { outcome: "failed", status: "waitlisted" };
-    case "not_selected":
-      return { outcome: "failed", status: "rejected" };
-    case "reject":
-      return { outcome: "failed", status: "rejected" };
-  }
-}
 
 export async function PATCH(
   req: Request,
@@ -76,69 +41,57 @@ export async function PATCH(
   if (!parsed.success) {
     return Response.json(
       {
-        error: `decision must be one of: ${DECISIONS.join(", ")}.`,
+        error: `decision must be one of: ${INTERVIEW_DECISIONS.join(", ")}.`,
       },
       { status: 400 },
     );
   }
 
-  const { decision } = parsed.data;
-  const { outcome, status } = mapDecision(decision);
-
-  // --- 3. Load the interview to get applicant_id ----------------------------
-  const admin = supabaseAdmin();
-
-  const { data: interview, error: interviewErr } = await admin
-    .from("interviews")
-    .select("id, applicant_id")
-    .eq("id", id)
-    .maybeSingle();
-
-  if (interviewErr) {
-    console.error("[decision] fetch interview failed:", interviewErr);
-    return Response.json({ error: "Could not load the interview." }, { status: 500 });
-  }
-  if (!interview) {
-    return Response.json({ error: "Interview not found." }, { status: 404 });
-  }
-
-  // --- 4. Set the interview outcome -----------------------------------------
-  const { error: outcomeErr } = await admin
-    .from("interviews")
-    .update({ outcome })
-    .eq("id", id);
-
-  if (outcomeErr) {
-    console.error("[decision] update outcome failed:", outcomeErr);
-    return Response.json({ error: "Could not record the interview outcome." }, { status: 500 });
-  }
-
-  // --- 5. Advance applicant status via the established path -----------------
-  // updateApplicantStatus re-verifies admin role, writes the status, creates
-  // a notification if appropriate, and writes its own audit row.
-  try {
-    await updateApplicantStatus(interview.applicant_id, status);
-  } catch (err) {
-    // Non-fatal: the outcome is already saved. Log and surface a warning.
-    console.error("[decision] updateApplicantStatus failed:", err);
-    return Response.json(
-      {
-        error: `Interview outcome was recorded, but the applicant status could not be updated: ${err instanceof Error ? err.message : "unexpected error"}.`,
+  const result = await recordInterviewDecision(
+    {
+      interviewId: id,
+      decision: parsed.data.decision,
+      actor: { userId: auth.ctx.userId, email: auth.ctx.email },
+    },
+    {
+      repository: createSupabaseInterviewDecisionRepository(),
+      updateApplicantStatus: async (applicantId, status) => {
+        await updateApplicantStatusForAdmin(
+          { applicantId, status, actor: auth.ctx },
+          createApplicantStatusDependencies(),
+        );
+        revalidateApplicantStatus(applicantId);
       },
-      { status: 500 },
-    );
+      audit: logAudit,
+    },
+  );
+
+  if (result.ok) {
+    return Response.json({ ok: true, status: result.status });
   }
 
-  // --- 6. Audit (best-effort) -----------------------------------------------
-  await logAudit({
-    action: "interview.decision_changed",
-    entityType: "interview",
-    entityId: id,
-    actorId: auth.ctx.userId,
-    actorEmail: auth.ctx.email,
-    interviewId: id,
-    metadata: { decision, status, outcome },
-  });
-
-  return Response.json({ ok: true, status });
+  switch (result.reason) {
+    case "INTERVIEW_LOAD_FAILED":
+      console.error("[decision] fetch interview failed:", result.error);
+      return Response.json(
+        { error: "Could not load the interview." },
+        { status: 500 },
+      );
+    case "INTERVIEW_NOT_FOUND":
+      return Response.json({ error: "Interview not found." }, { status: 404 });
+    case "OUTCOME_UPDATE_FAILED":
+      console.error("[decision] update outcome failed:", result.error);
+      return Response.json(
+        { error: "Could not record the interview outcome." },
+        { status: 500 },
+      );
+    case "APPLICANT_STATUS_UPDATE_FAILED":
+      console.error("[decision] updateApplicantStatus failed:", result.error);
+      return Response.json(
+        {
+          error: `Interview outcome was recorded, but the applicant status could not be updated: ${result.error instanceof Error ? result.error.message : "unexpected error"}.`,
+        },
+        { status: 500 },
+      );
+  }
 }

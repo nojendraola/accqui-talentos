@@ -4,6 +4,53 @@ import nextTs from "eslint-config-next/typescript";
 
 const eslintConfig = defineConfig([
   {
+    // Clean-architecture domain modules are pure business policy. They may
+    // depend on another module's domain vocabulary, but never on delivery,
+    // persistence, SDK or orchestration layers.
+    files: ["src/modules/**/domain/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          group: [
+            "next",
+            "next/**",
+            "@supabase/**",
+            "@/app/**",
+            "@/components/**",
+            "@/lib/supabase/**",
+            "**/application/**",
+            "**/infrastructure/**",
+            "**/presentation/**",
+          ],
+          message: "Domain modules may depend only on pure domain/shared code.",
+        }],
+      }],
+    },
+  },
+  {
+    // Application modules coordinate use cases through ports. Framework and
+    // vendor implementations belong in infrastructure or presentation.
+    files: ["src/modules/**/application/**/*.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          group: [
+            "next",
+            "next/**",
+            "@supabase/**",
+            "@/app/**",
+            "@/components/**",
+            "@/lib/supabase/**",
+            "**/infrastructure/**",
+            "**/presentation/**",
+          ],
+          message: "Application modules must use ports instead of framework or infrastructure imports.",
+        }],
+      }],
+    },
+  },
+
+  {
     // ── THE AI PROVIDER BOUNDARY ────────────────────────────────────────────
     // Domain code must never import a model SDK. The V1 talent product
     // (`src/lib/ai/review.ts`) imports the Anthropic SDK straight into domain

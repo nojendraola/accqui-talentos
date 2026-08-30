@@ -15,7 +15,7 @@ import type { Metadata } from "next";
 import { supabaseServer } from "@/lib/supabase/server";
 import { ROLE_LABELS } from "@/lib/constants/roles";
 import { ApproveButton } from "@/components/admin/InterviewControls";
-import type { OfferedSlot } from "@/app/admin/interviews/actions";
+import type { OfferedSlot } from "@/modules/talent/interviews/domain/offered-slots";
 import {
   INTERVIEW_OUTCOME_BADGE,
   INTERVIEW_OUTCOME_LABELS,

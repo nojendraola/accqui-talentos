@@ -19,6 +19,7 @@ import "./designs/play/voices.css";
 import "./designs/play/closing.css";
 import "./designs/play/forms.css";
 import "./designs/play/join.css";
+import "./designs/play/careers.css";
 import "./designs/play/portal.css";
 import "./designs/play/inspection.css";
 import "./designs/play/move-in-entry.css";
@@ -117,6 +118,7 @@ export default function RootLayout({
       lang="en-GB"
       className={`${inter.variable} ${dmSerif.variable} ${outfit.variable} h-full antialiased`}
       data-brand="mission"
+      data-scroll-behavior="smooth"
     >
       <head>
         {/* Preconnect to Supabase: cuts ~50-200ms off the first auth/DB

@@ -18,8 +18,8 @@ import {
   recordInterviewDetails,
   recordInterviewOutcome,
   cancelInterview,
-  type OfferedSlot,
 } from "@/app/admin/interviews/actions";
+import type { OfferedSlot } from "@/modules/talent/interviews/domain/offered-slots";
 import {
   INTERVIEW_OUTCOMES,
   INTERVIEW_OUTCOME_LABELS,

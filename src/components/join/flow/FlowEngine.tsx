@@ -44,20 +44,27 @@ const EMPTY_BASICS: BasicsState = {
   availability: "",
 };
 
-export function ApplicationFlow() {
+export function ApplicationFlow({
+  initialRoleId,
+}: {
+  initialRoleId?: string;
+}) {
   return (
     <VoiceConsentProvider>
-      <FlowEngine />
+      <FlowEngine initialRoleId={initialRoleId} />
     </VoiceConsentProvider>
   );
 }
 
-function FlowEngine() {
+function FlowEngine({ initialRoleId }: { initialRoleId?: string }) {
   const router = useRouter();
   const reducedMotion = useReducedMotion();
 
   const [applicantId, setApplicantId] = useState<string | null>(null);
-  const [basics, setBasics] = useState<BasicsState>(EMPTY_BASICS);
+  const [basics, setBasics] = useState<BasicsState>(() => ({
+    ...EMPTY_BASICS,
+    role_interests: initialRoleId ? [initialRoleId] : [],
+  }));
   // True after the latest saveDraft failed (rejection included). While set
   // with no applicantId, the email screen blocks advancing — otherwise the
   // user can finish the whole flow with nothing persisted.

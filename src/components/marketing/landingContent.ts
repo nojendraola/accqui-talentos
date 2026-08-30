@@ -17,10 +17,10 @@ export const NAV = {
     // contributor path prominently (one door, one name: Help build Accqui).
   ],
   // Returning applicants — entry to /portal via /auth/signin.
-  signIn: { label: "Sign in", href: "/join#signin" },
+  signIn: { label: "Sign in", href: "/careers#signin" },
   // Primary nav button → the contributor path. (The waitlist still lives in
   // the hero inline form, the closing three-door, and the footer.)
-  cta: { label: "Open roles", href: "/join" },
+  cta: { label: "Open roles", href: "/careers" },
 };
 
 export const HERO = {
@@ -44,7 +44,7 @@ export const HERO = {
   ctaPrimary: { label: "Join the waitlist", href: "/" },
   ctaSecondary: { label: "Share your renting story →", href: "/story" },
   // Quiet third door — rendered as hero small print, visually subordinate.
-  ctaTertiary: { label: "Help build Accqui →", href: "/join" },
+  ctaTertiary: { label: "Help build Accqui →", href: "/careers" },
   // Hero stats removed (Sprint 5): they were unsourced here and duplicated,
   // sourced, in TRUST below — unsourced numbers teach readers to discount
   // the sourced ones.
@@ -204,7 +204,7 @@ export const BUILD = {
     "You need to believe the problem is real.",
     "If you've ever looked at renting and thought, “surely this could be better than this,” we'd like to hear from you.",
   ],
-  cta: { label: "Help build Accqui →", href: "/join" },
+  cta: { label: "Help build Accqui →", href: "/careers" },
 };
 
 // The closing CTA is now a genuine three-door fork — equal weight, no
@@ -228,7 +228,7 @@ export const CTA = {
       title: "Help build Accqui",
       who: "For people who want to help create something better.",
       line: "Researchers. Designers. Engineers. Writers. Students. The careful and the curious.",
-      href: "/join",
+      href: "/careers",
       cta: "Help build Accqui →",
     },
   },
@@ -257,7 +257,7 @@ export const FOOTER = {
       links: [
         { label: "Join the waitlist", href: "/" },
         { label: "Share your story", href: "/story" },
-        { label: "Open roles", href: "/join" },
+        { label: "Open roles", href: "/careers" },
         { label: "Community", href: "/community" },
         { label: "Feature requests", href: "/feedback" },
         { label: "Application portal", href: "/portal" },

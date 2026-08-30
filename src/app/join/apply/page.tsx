@@ -3,6 +3,7 @@
 // escape hatch were retired once the flow was verified in production.)
 import type { Metadata } from "next";
 import { ApplicationFlow } from "@/components/join/flow/FlowEngine";
+import { isCareerVacancyId } from "@/lib/careers/vacancies";
 import { buildMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildMetadata({
@@ -12,6 +13,19 @@ export const metadata: Metadata = buildMetadata({
   path: "/join/apply",
 });
 
-export default function ApplyPage() {
-  return <ApplicationFlow />;
+export default async function ApplyPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ role?: string | string[] }>;
+}) {
+  const requestedRole = (await searchParams).role;
+  const roleId = Array.isArray(requestedRole) ? requestedRole[0] : requestedRole;
+
+  return (
+    <ApplicationFlow
+      initialRoleId={
+        roleId && isCareerVacancyId(roleId) ? roleId : undefined
+      }
+    />
+  );
 }

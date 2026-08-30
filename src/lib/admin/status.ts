@@ -2,30 +2,22 @@
 // the application_status enum, plus a resolver from candidate_answers
 // question_key → the original prompt text (so admins read questions, not keys).
 import type { Database } from "@/lib/supabase/types";
+import {
+  APPLICATION_STATUSES,
+  isApplicationStatus,
+  type ApplicationStatus,
+} from "@/modules/talent/applications/domain/application-status";
+import {
+  INTERVIEW_OUTCOMES,
+  isInterviewOutcome,
+  type InterviewOutcome,
+} from "@/modules/talent/interviews/domain/outcome";
 
-export type ApplicationStatus = Database["public"]["Enums"]["application_status"];
-
-// All enum values, in pipeline order — the single source of truth for the
-// StatusControl and any filter UI.
-export const APPLICATION_STATUSES: ApplicationStatus[] = [
-  "new",
-  "ai_reviewed",
-  "manual_review",
-  "shortlisted",
-  "interview_invited",
-  "interview_booked",
-  "interview_complete",
-  "task_sent",
-  "offer",
-  "accepted",
-  "waitlisted",
-  "rejected",
-  "withdrawn",
-];
-
-export function isApplicationStatus(value: string): value is ApplicationStatus {
-  return (APPLICATION_STATUSES as string[]).includes(value);
-}
+// Compatibility exports while callers move into the talent module.
+export { APPLICATION_STATUSES, isApplicationStatus };
+export type { ApplicationStatus };
+export { INTERVIEW_OUTCOMES, isInterviewOutcome };
+export type { InterviewOutcome };
 
 export const STATUS_LABELS: Record<ApplicationStatus, string> = {
   new: "New",
@@ -158,21 +150,6 @@ export function humaniseQuestionKey(key: string): string {
 // ── Interview outcomes ──────────────────────────────────────────────────────
 // Mirrors the interview_outcome enum. Single source of truth for the admin
 // interview controls and any outcome filtering.
-export type InterviewOutcome = Database["public"]["Enums"]["interview_outcome"];
-
-export const INTERVIEW_OUTCOMES: InterviewOutcome[] = [
-  "pending",
-  "passed",
-  "failed",
-  "no_show",
-  "rescheduled",
-  "cancelled",
-];
-
-export function isInterviewOutcome(value: string): value is InterviewOutcome {
-  return (INTERVIEW_OUTCOMES as string[]).includes(value);
-}
-
 export const INTERVIEW_OUTCOME_LABELS: Record<InterviewOutcome, string> = {
   pending: "Pending",
   passed: "Passed",

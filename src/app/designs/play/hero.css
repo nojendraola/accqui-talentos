@@ -319,7 +319,7 @@
 
 /* ── Quiet demoted text link ("Help build Accqui →") ──
    A low-weight underlined link that sits below the ghost pills in the CTA
-   hierarchy. It duplicates the nav "Careers" destination (/join), so it
+   hierarchy. It duplicates the nav "Careers" destination (/careers), so it
    stays deliberately quiet rather than reading as a fourth peer button. */
 .dsgn-play .play-hero__ctas .play-hero__textlink {
   display: inline-flex;

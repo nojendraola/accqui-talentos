@@ -3,12 +3,11 @@
 // Reached from the link we email a shortlisted candidate: /book/<interviewId>.
 // The visitor is NOT authenticated — the interview-id UUID in the link is the
 // capability, so we load the interview + applicant with the service-role
-// client (supabaseAdmin) rather than the session client. We expose only the
-// minimum: the candidate's first name, the role(s) they applied for, and any
-// already-booked time / meeting link. No status, scores, or notes.
+// client behind a server-only repository rather than the session client. We
+// expose only the minimum: the candidate's first name, the role(s) they applied
+// for, and any already-booked time / meeting link. No status, scores, or notes.
 import type { Metadata } from "next";
 import Link from "next/link";
-import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getBookingUrl, getAppBaseUrl, getCandidateBookingPath } from "@/lib/cal/client";
 import { googleCalendarUrl } from "@/lib/calendar";
 import { ROLE_LABELS } from "@/lib/constants/roles";
@@ -16,6 +15,8 @@ import { InterviewConsentForm } from "@/components/book/InterviewConsentForm";
 import { SlotPicker, type BookSlot } from "@/components/book/SlotPicker";
 import { buildMetadata } from "@/lib/seo";
 import { PlayMagneticLink } from "@/components/ui/play/PlayMagneticLink";
+import { loadCandidateBookingPage } from "@/modules/talent/interviews/application/load-candidate-booking-page";
+import { createSupabaseCandidateBookingReadRepository } from "@/modules/talent/interviews/infrastructure/supabase-candidate-booking-read-repository";
 
 export const metadata: Metadata = buildMetadata({
   title: "Book your conversation",
@@ -35,11 +36,6 @@ const dateTimeFmt = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/London",
 });
 
-// Cheap UUID v4-ish guard so a malformed id becomes a friendly not-found
-// rather than a database error.
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 function roleList(roleInterests: string[] | null): string[] {
   return (roleInterests ?? []).filter(Boolean).map((id) => ROLE_LABELS[id] ?? id);
 }
@@ -51,41 +47,14 @@ export default async function BookInterviewPage({
 }) {
   const { interviewId } = await params;
 
-  // Look up the interview + its applicant (service role; the id is the
-  // capability). Two small queries — the schema has no PostgREST embed.
-  let interview:
-    | {
-        scheduled_at: string | null;
-        meeting_url: string | null;
-        duration_minutes: number | null;
-        applicant_id: string;
-        offered_slots: unknown;
-        interview_recording_consent: boolean;
-        interview_transcript_consent: boolean;
-        feedback_processing_consent: boolean;
-      }
-    | null = null;
-  let applicant: { full_name: string; role_interests: string[] } | null = null;
-
-  if (UUID_RE.test(interviewId)) {
-    const db = supabaseAdmin();
-    const { data: iv } = await db
-      .from("interviews")
-      .select(
-        "scheduled_at, meeting_url, duration_minutes, applicant_id, offered_slots, interview_recording_consent, interview_transcript_consent, feedback_processing_consent",
-      )
-      .eq("id", interviewId)
-      .maybeSingle();
-    if (iv) {
-      interview = iv;
-      const { data: app } = await db
-        .from("applicants")
-        .select("full_name, role_interests")
-        .eq("id", iv.applicant_id)
-        .maybeSingle();
-      if (app) applicant = app;
-    }
-  }
+  // The applicant query depends on the interview's applicant id. The use case
+  // validates the capability before the lazy service-role client is created.
+  const pageData = await loadCandidateBookingPage(
+    interviewId,
+    createSupabaseCandidateBookingReadRepository(),
+  );
+  const interview = pageData?.interview ?? null;
+  const applicant = pageData?.applicant ?? null;
 
   // Friendly, on-brand not-found for unknown / malformed links.
   if (!interview) {
@@ -120,27 +89,27 @@ export default async function BookInterviewPage({
   }
 
   const firstName =
-    (applicant?.full_name ?? "").trim().split(/\s+/)[0] || "there";
-  const roles = roleList(applicant?.role_interests ?? null);
+    (applicant?.fullName ?? "").trim().split(/\s+/)[0] || "there";
+  const roles = roleList(applicant?.roleInterests ?? null);
   const bookingUrl = getBookingUrl();
-  const alreadyBooked = Boolean(interview.scheduled_at);
-  const offeredSlots: BookSlot[] = Array.isArray(interview.offered_slots)
-    ? (interview.offered_slots as BookSlot[]).filter(
+  const alreadyBooked = Boolean(interview.scheduledAt);
+  const offeredSlots: BookSlot[] = Array.isArray(interview.offeredSlots)
+    ? (interview.offeredSlots as BookSlot[]).filter(
         (s) => s && typeof s.start === "string",
       )
     : [];
   const showSlotPicker = !alreadyBooked && offeredSlots.length > 0;
   const icsUrl = `/book/${interviewId}/calendar`;
   const googleUrl =
-    alreadyBooked && interview.scheduled_at
+    alreadyBooked && interview.scheduledAt
       ? googleCalendarUrl({
           title: "Accqui interview",
-          startIso: interview.scheduled_at,
-          durationMinutes: interview.duration_minutes ?? 30,
+          startIso: interview.scheduledAt,
+          durationMinutes: interview.durationMinutes ?? 30,
           description:
             "Your Accqui interview. An honest conversation, not an interrogation.",
           location:
-            interview.meeting_url ??
+            interview.meetingUrl ??
             `${getAppBaseUrl()}${getCandidateBookingPath(interviewId)}`,
         })
       : "";
@@ -183,15 +152,15 @@ export default async function BookInterviewPage({
                 You&apos;re booked in
               </span>
               <p style={{ marginTop: "12px", fontSize: "18px", fontWeight: 600, color: "var(--ink)" }}>
-                {dateTimeFmt.format(new Date(interview.scheduled_at as string))}{" "}
+                {dateTimeFmt.format(new Date(interview.scheduledAt as string))}{" "}
                 <span style={{ fontSize: "13px", fontWeight: 400, color: "var(--muted)" }}>
                   (UK time)
                 </span>
               </p>
-              {interview.meeting_url ? (
+              {interview.meetingUrl ? (
                 <p style={{ marginTop: "16px" }}>
                   <a
-                    href={interview.meeting_url}
+                    href={interview.meetingUrl}
                     target="_blank"
                     rel="noreferrer noopener"
                     className="play-btn play-btn-primary play-btn--sm"
@@ -268,9 +237,9 @@ export default async function BookInterviewPage({
               from the primary action, but is clearly visible on the same page. */}
           <InterviewConsentForm
             interviewId={interviewId}
-            initialRecording={interview.interview_recording_consent}
-            initialTranscript={interview.interview_transcript_consent}
-            initialFeedbackProcessing={interview.feedback_processing_consent}
+            initialRecording={interview.recordingConsent}
+            initialTranscript={interview.transcriptConsent}
+            initialFeedbackProcessing={interview.feedbackProcessingConsent}
           />
 
           <Signature />
