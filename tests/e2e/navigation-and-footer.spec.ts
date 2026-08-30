@@ -42,6 +42,52 @@ test.describe("Platform homepage navigation", () => {
   });
 });
 
+test.describe("Progressive homepage depth", () => {
+  test("shows the decorative spatial hero on desktop", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto("/");
+
+    const scene = page.locator(".play-depth");
+    await expect(scene).toBeVisible();
+    await expect(scene).toHaveAttribute("aria-hidden", "true");
+    await expect(scene.getByText("Experience becomes signal.")).toBeVisible();
+  });
+
+  test("removes the spatial hero from the mobile layout", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+
+    await expect(page.locator(".play-depth")).toBeHidden();
+  });
+
+  test("stops decorative depth animation when reduced motion is requested", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto("/");
+
+    await expect(page.locator(".play-depth__room")).toHaveCSS("animation-name", "none");
+    const transitionDuration = await page.locator(".play-depth__rig").evaluate((element) =>
+      Number.parseFloat(getComputedStyle(element).transitionDuration),
+    );
+    expect(transitionDuration).toBeLessThan(0.001);
+  });
+
+  test("keeps the Move-In and letter previews interactive", async ({ page }) => {
+    await page.goto("/");
+
+    const hotspot = page.getByRole("button", { name: "Document Walls" });
+    await hotspot.click();
+    await expect(hotspot).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("1 / 6 documented", { exact: true })).toBeVisible();
+
+    const letterChoice = page.getByRole("button", { name: "Unfair deposit deduction" });
+    await letterChoice.click();
+    await expect(letterChoice).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".ll-paper")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Finish draft" })).toBeVisible();
+  });
+});
+
 test.describe("Platform footer", () => {
   test("contains active product, company and legal links", async ({ page }) => {
     await page.goto("/");

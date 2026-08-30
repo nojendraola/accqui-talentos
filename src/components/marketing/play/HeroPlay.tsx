@@ -23,6 +23,7 @@ import { motion, useMotionValue, useSpring, useReducedMotion } from "motion/reac
 import Link from "next/link";
 import { CursorGlow } from "../extreme/CursorGlow";
 import { NAV, HERO } from "../landingContent";
+import { HeroDepthScene } from "./HeroDepthScene";
 
 /* ─── Constants ──────────────────────────────────────────────────── */
 // NOTE: When src/lib/play-motion.ts ships (see directives §4.2), replace
@@ -373,6 +374,7 @@ function PlayHero() {
       aria-labelledby="hero-headline"
     >
       <HeroCanvas />
+      <HeroDepthScene />
 
       <div className="play-hero__inner">
         {/* ── Tag badge ── */}

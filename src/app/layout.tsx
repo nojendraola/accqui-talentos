@@ -11,6 +11,7 @@ import "./globals.css";
 // affects pages that haven't opted in.
 import "./designs/play-base.css";
 import "./designs/play/hero.css";
+import "./designs/play/depth.css";
 import "./designs/play/stakes.css";
 import "./designs/play/movein.css";
 import "./designs/play/toolkit.css";
