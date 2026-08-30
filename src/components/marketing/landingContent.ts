@@ -109,9 +109,9 @@ export const FEATURES = {
 };
 
 export const SHOWCASE = {
-  eyebrow: "First on the roadmap",
+  eyebrow: "Concept preview · Move-In",
   heading: "Ten quiet minutes that change everything.",
-  body: "Move-in day is the only moment in a tenancy where you have nothing to prove and everything to capture. We've made that moment count.",
+  body: "Move-in day is the only moment in a tenancy where you have nothing to prove and everything to capture. Explore the interaction here; the standalone product remains dormant.",
   caption: "A MOVE-IN, DOCUMENTED.",
   // Design commitments, not capability claims — the tool is unshipped.
   bullets: [

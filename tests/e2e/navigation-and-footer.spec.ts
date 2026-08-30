@@ -20,6 +20,14 @@ test.describe("Platform homepage navigation", () => {
     await expect(page.locator("#why")).toHaveCount(1);
   });
 
+  test("Move-In and Letters are homepage-only previews", async ({ page }) => {
+    await page.goto("/home");
+    await expect(page.locator("#move-in")).toBeVisible();
+    await expect(page.locator("#letters")).toBeVisible();
+    await expect(page.getByText("Concept preview · Move-In", { exact: true })).toBeVisible();
+    await expect(page.getByText("Concept preview · Letters", { exact: true })).toBeVisible();
+  });
+
   test("sign in goes directly to the applicant portal flow", async ({ page }) => {
     await page.goto("/home");
     await expect(

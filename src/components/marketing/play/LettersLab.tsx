@@ -435,7 +435,7 @@ export function LettersLab() {
       {/* ── Section head ─────────────────────────────────────── */}
       <div className="ll-head">
         <span className="play-eyebrow play-eyebrow--numbered" data-num="04">
-          The drafter
+          Concept preview · Letters
         </span>
         <h2 id="letters-heading" className="play-h2 ll-heading">
           Pick a problem.
@@ -448,9 +448,9 @@ export function LettersLab() {
         </p>
         {/* The gift — quiet, confident, no strings */}
         <p className="ll-gift">
-          These six letters are free, today. Copy one, adapt it, send it. No account,
-          no email, no catch. They cite the actual law because we checked the actual
-          law.
+          This interactive reference preview lives only on the homepage while the
+          standalone Letters product remains dormant. Copy, adapt and review any
+          draft carefully before sending it.
         </p>
       </div>
 
