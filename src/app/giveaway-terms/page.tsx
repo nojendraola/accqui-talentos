@@ -40,7 +40,7 @@ export default function GiveawayTermsPage() {
             <a href="mailto:hello@accqui.com">hello@accqui.com</a>.
           </p>
           <p>
-            <Link href="/">Back to the review</Link>
+            <Link href="/review">Back to the review</Link>
           </p>
         </article>
       </main>

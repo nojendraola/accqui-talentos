@@ -3,13 +3,8 @@
 // Verifies the Phase 1 fix (homepage NAV had no Sign-in link before) and the
 // Phase 5 fix (form inputs get aria-invalid on validation failure).
 //
-// ── WHY THESE TESTS POINT AT /home AND NOT / ───────────────────────────────
-// The site root is now the renting-reviews waitlist landing (`WaitlistLanding`,
-// see src/app/page.tsx); the editorial marketing homepage — the one that owns
-// the play-hero, the sticky play-nav and the skip-link — moved to /home
-// (src/app/home/page.tsx renders `DesignPlay`). These assertions describe that
-// marketing homepage, so they follow it. They are NOT a reason to put a
-// play-hero back on the root.
+// The canonical marketing homepage lives at `/`; the renter review journey
+// begins at `/review`.
 //
 // Does NOT test real magic-link delivery — that involves Resend + Supabase
 // admin API and is exercised manually. We stop at the point where the server
@@ -17,21 +12,21 @@
 
 import { test, expect } from "@playwright/test";
 
-test.describe("Sign-in entry from the marketing homepage (/home)", () => {
+test.describe("Sign-in entry from the marketing homepage", () => {
   test("marketing homepage loads", async ({ page }) => {
-    await page.goto("/home");
+    await page.goto("/");
     await expect(page.locator(".play-hero")).toBeVisible();
   });
 
   test('"Sign in" link exists in the marketing homepage nav', async ({ page }) => {
-    await page.goto("/home");
+    await page.goto("/");
     const signInLink = page.getByRole("link", { name: /^Sign in$/ });
     await expect(signInLink).toBeVisible();
     await expect(signInLink).toHaveAttribute("href", "/auth/signin?next=/portal");
   });
 
   test("a returning applicant can reach /auth/signin from the marketing homepage", async ({ page }) => {
-    await page.goto("/home");
+    await page.goto("/");
     await page.getByRole("link", { name: /^Sign in$/ }).click();
     await expect(page).toHaveURL(/\/auth\/signin(\?.*)?$/);
     // Page is the SignInForm — find the email input by label.
@@ -78,7 +73,7 @@ test.describe("Sign-in entry from the marketing homepage (/home)", () => {
   });
 
   test("marketing homepage skip-link targets the hero (Group 8 A10 — landing-above-h1 bug)", async ({ page }) => {
-    await page.goto("/home");
+    await page.goto("/");
     const skipLink = page.locator(".play-skip").first();
     await expect(skipLink).toHaveAttribute("href", "#hero-content");
     // The target id must exist in the DOM.

@@ -52,6 +52,7 @@ test.describe("Public routes remain public", () => {
   const PUBLIC = [
     "/",
     "/home",
+    "/review",
     "/careers",
     "/join/apply",
     "/auth/signin",

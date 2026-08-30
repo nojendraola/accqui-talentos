@@ -36,7 +36,7 @@ export const HERO = {
   // The play hero renders the waitlist capture inline (WaitlistForm compact)
   // as the primary action; ctaPrimary stays as the data contract for any
   // layout that renders a button instead.
-  ctaPrimary: { label: "Join the waitlist", href: "/" },
+  ctaPrimary: { label: "Join the waitlist", href: "/review" },
   ctaSecondary: { label: "Share your renting story →", href: "/story" },
   // Quiet third door — rendered as hero small print, visually subordinate.
   ctaTertiary: { label: "Help build Accqui →", href: "/careers" },
@@ -244,7 +244,7 @@ export const FOOTER = {
       // Mirrors the three doors: waitlist · story · build. "Beta programme"
       // removed — beta folds into the waitlist (the /beta page stays live).
       links: [
-        { label: "Review your rent", href: "/" },
+        { label: "Review your rent", href: "/review" },
         { label: "Share your story", href: "/story" },
         { label: "Open roles", href: "/careers" },
         { label: "Application portal", href: "/auth/signin?next=/portal" },

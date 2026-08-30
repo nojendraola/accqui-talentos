@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
-import { WaitlistLanding } from "@/components/waitlist/WaitlistLanding";
+import { DesignPlay } from "@/components/marketing/designs/DesignPlay";
 import { buildMetadata } from "@/lib/seo";
 
-// The site root is the renting-reviews waitlist landing. The full editorial
-// marketing homepage moved to /home. All Play CSS modules (including
-// waitlist.css) load once in the root layout, so this page only renders the
-// landing composition.
+export const revalidate = 3600;
 
-export const metadata: Metadata = buildMetadata({
-  title: "Review your rent",
-  description:
-    "Rate your landlord, letting agent, property and area. Submit an anonymous renter review and join the Accqui waitlist.",
-  path: "/",
-});
+export const metadata: Metadata = {
+  ...buildMetadata({
+    title: "Accqui: The renter intelligence platform",
+    description:
+      "Structured renter intelligence, AI-assisted talent operations, and accountable research workflows for the UK rental market.",
+    path: "/",
+  }),
+  title: { absolute: "Accqui: The renter intelligence platform" },
+};
 
 export default function Page() {
-  return <WaitlistLanding />;
+  return <DesignPlay />;
 }

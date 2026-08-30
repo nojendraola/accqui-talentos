@@ -130,7 +130,7 @@ export default async function AuthCallbackPage({
           </a>
         </noscript>
         <Link
-          href="/home"
+          href="/"
           style={{
             position: "fixed",
             bottom: 28,

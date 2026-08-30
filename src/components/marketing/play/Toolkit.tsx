@@ -44,7 +44,7 @@ const ACCENTS = [
 
 /* ── Entry points for the three live journeys ────────────────── */
 const WORKFLOW_LINKS: Record<string, { href: string; label: string }> = {
-  "01": { href: "/", label: "Start a renter review" },
+  "01": { href: "/review", label: "Start a renter review" },
   "02": { href: "/careers", label: "Explore open roles" },
   "03": { href: "/story", label: "Share your renting story" },
 };

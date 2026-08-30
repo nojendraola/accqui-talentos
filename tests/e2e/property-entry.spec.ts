@@ -8,8 +8,8 @@ test.describe("Paused Move-In product", () => {
     });
   }
 
-  test("active public pages do not advertise Move-In", async ({ page }) => {
-    for (const path of ["/", "/home", "/careers"]) {
+  test("public pages never link into dormant Move-In routes", async ({ page }) => {
+    for (const path of ["/", "/review", "/careers"]) {
       await page.goto(path);
       await expect(page.locator('a[href^="/property"], a[href^="/record"]')).toHaveCount(0);
     }

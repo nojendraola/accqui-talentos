@@ -10,9 +10,9 @@
 //   - moderate / minor → logged for visibility, never fail.
 //
 // Routes covered:
-//   /              — homepage
+//   /              — platform homepage
+//   /review        — renter review and waitlist
 //   /auth/signin   — most-used authenticated entry point
-//   /home          — platform positioning and primary navigation
 //   /join/apply    — application wizard root (Step 1)
 
 import { test, expect } from "@playwright/test";
@@ -116,8 +116,8 @@ test.describe("Accessibility — public routes (critical + serious only)", () =>
     await runAxe(page);
   });
 
-  test("/home has no critical/serious a11y violations", async ({ page }) => {
-    await page.goto("/home");
+  test("/review has no critical/serious a11y violations", async ({ page }) => {
+    await page.goto("/review");
     await page.waitForLoadState("networkidle");
     await runAxe(page);
   });

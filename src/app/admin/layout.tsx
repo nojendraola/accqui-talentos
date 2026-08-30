@@ -86,7 +86,7 @@ export default async function AdminLayout({
           {/* Brand — clickable home-link escape back to the public site. */}
           <div className="px-6 pt-6 pb-5">
             <Link
-              href="/home"
+              href="/"
               aria-label="Accqui, public site"
               className="flex items-center gap-2.5 rounded-md transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] focus-visible:outline-offset-2"
             >

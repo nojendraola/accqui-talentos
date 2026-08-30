@@ -6,9 +6,10 @@ const nextConfig: NextConfig = {
   // redirects so a future reactivation does not fight a cached 308.
   async redirects() {
     return [
-      { source: "/community/:path*", destination: "/home", permanent: false },
-      { source: "/feedback", destination: "/home", permanent: false },
-      { source: "/beta", destination: "/", permanent: false },
+      { source: "/home", destination: "/", permanent: false },
+      { source: "/community/:path*", destination: "/", permanent: false },
+      { source: "/feedback", destination: "/", permanent: false },
+      { source: "/beta", destination: "/review", permanent: false },
       { source: "/property/:path*", destination: "/portal", permanent: false },
       { source: "/record/:path*", destination: "/portal", permanent: false },
       { source: "/giveaway-terms", destination: "/terms", permanent: false },

@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { ReviewFlow } from "./ReviewFlow";
 
-// Renting-reviews waitlist landing (site root "/"). Light Play design ported
+// Renting-reviews waitlist landing (`/review`). Light Play design ported
 // from the approved mockup. Server Component: all the marketing copy renders
 // on the server for SEO; only the one-question-per-screen ReviewFlow below is
 // a Client Component.
 //
-// Scope: the root carries `dsgn-play` (so every Play design token resolves)
+// Scope: the page carries `dsgn-play` (so every Play design token resolves)
 // plus `wl` (every rule in play/waitlist.css is scoped under `.wl`, so nothing
 // leaks into or out of the shared Play classes).
 //
@@ -18,7 +18,7 @@ export function WaitlistLanding() {
   return (
     <div className="dsgn-play wl">
       <div className="nav">
-        <Link href="/home" className="brand">Accqui</Link>
+        <Link href="/" className="brand">Accqui</Link>
         <div className="nav-links">
           <Link href="/story">Research</Link>
           <Link href="/careers">Careers</Link>
@@ -153,7 +153,7 @@ export function WaitlistLanding() {
           <span>© 2026 Accqui · Listening first.</span>
           <span>
             <Link href="/privacy">Privacy</Link> &nbsp;·&nbsp;{" "}
-            <Link href="/home">Explore the platform &rarr;</Link>
+            <Link href="/">Explore the platform &rarr;</Link>
           </span>
         </footer>
       </div>

@@ -1,5 +1,5 @@
 /* ============================================================
-   Play — waitlist / renting-reviews landing (site root "/").
+   Play — waitlist / renting-reviews landing (`/review`).
    Ported from the approved "Ink & Electric" light mockup.
 
    Scope: every rule is nested under `.wl`. The landing root also carries
@@ -28,7 +28,7 @@
      lands on --paper (#f6f6f8) and --card (#fff) at 3.09:1 and 3.34:1 — both
      below AA. axe flagged .hero-note and the footer line; the same token also
      carries the flow's step labels, hints and captions, so the fix belongs on
-     the token. Overridden HERE, inside .wl, so /home keeps Play's original
+     the token. Overridden HERE, inside .wl, so the homepage keeps Play's original
      scale untouched. #726e66 clears AA on both surfaces (4.79:1 / 5.17:1)
      while staying lighter than --muted, which is what the hierarchy needs. */
   --muted-2: #726e66;

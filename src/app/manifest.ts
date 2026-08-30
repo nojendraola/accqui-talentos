@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Accqui",
     description:
       "Structured renter intelligence and human-governed AI operations.",
-    start_url: "/home",
+    start_url: "/",
     display: "standalone",
     background_color: "#F7F6F3", // --paper
     theme_color: "#1c2233", // matches the icon's navy background for native chrome

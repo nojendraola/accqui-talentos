@@ -304,7 +304,7 @@ function PlayNav() {
       <div className="play-nav__inner">
         {/* Wordmark — icon + lockup. The icon is a tiny app-style square
             so the nav reads as a real brand mark, not just typography. */}
-        <Link href="/home" className="play-nav__brand" aria-label="Accqui home" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
+        <Link href="/" className="play-nav__brand" aria-label="Accqui home" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
           <span>{NAV.brand}</span>
         </Link>
 
@@ -461,7 +461,7 @@ function PlayHero() {
         >
           {/* Primary action — the join path is now the review survey at "/",
               so the hero drives straight there (no inline email form). */}
-          <Link href="/" className="play-btn play-btn-primary">
+          <Link href="/review" className="play-btn play-btn-primary">
             Review your rent{" "}
             <span className="play-btn__arrow" aria-hidden="true">→</span>
           </Link>

@@ -39,7 +39,7 @@ export function AuthShell({ title, subtitle, children, legalNote }: AuthShellPro
         <div className="play-auth__container">
           {/* Top-left: subtle Home link (Resend pattern) */}
           <header className="play-auth__topbar">
-            <Link href="/home" className="play-auth__home-link">
+            <Link href="/" className="play-auth__home-link">
               <span aria-hidden="true" className="play-auth__home-link__arrow">←</span>
               <span>Home</span>
             </Link>
