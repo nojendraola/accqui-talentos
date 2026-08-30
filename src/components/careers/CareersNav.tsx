@@ -8,8 +8,8 @@ export function CareersNav() {
         <Logo
           variant="lockup"
           size="sm"
-          href="/"
-          ariaLabel="Accqui, home"
+          href="/home"
+          ariaLabel="Accqui platform home"
           hideMark
         />
         <div className="careers-nav__links" aria-label="On this page">

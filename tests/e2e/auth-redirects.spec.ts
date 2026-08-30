@@ -51,14 +51,14 @@ test.describe("Public routes remain public", () => {
   // public route. 200 (or 308 trailing-slash normalisation) is fine.
   const PUBLIC = [
     "/",
-    "/join",
+    "/home",
+    "/careers",
     "/join/apply",
     "/auth/signin",
     "/auth/signup",
     "/auth/forgot",
-    "/community",
-    "/feedback",
-    "/beta",
+    "/story",
+    "/heard",
     "/privacy",
   ];
   for (const path of PUBLIC) {

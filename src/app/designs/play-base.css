@@ -165,6 +165,19 @@
   justify-content: space-between;
   gap: 12px;
 }
+.dsgn-play .play-publicnav__links {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-left: auto;
+}
+.dsgn-play .play-publicnav__links a {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+  transition: color var(--dur-mid) var(--ease-out);
+}
+.dsgn-play .play-publicnav__links a:hover { color: var(--ink); }
 .dsgn-play .play-publicnav__signin {
   display: inline-flex;
   align-items: center;
@@ -192,6 +205,7 @@
 }
 @media (max-width: 480px) {
   .dsgn-play .play-publicnav__inner { padding: 12px 16px; }
+  .dsgn-play .play-publicnav__links { display: none; }
   .dsgn-play .play-publicnav__signin {
     font-size: 13px;
     padding: 9px 14px;

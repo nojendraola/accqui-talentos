@@ -1,11 +1,4 @@
-// Minimal top-bar for public Play pages that don't have HeroPlay's full nav
-// (i.e. everything except the homepage). Logo on the left → /, "Sign in"
-// link on the right → /careers#signin. Sticky. Two elements, no hamburger
-// needed — works on every viewport.
-//
-// Mounted on: /join, /join/apply/submitted, /community, /community/[postId],
-// /feedback, /beta, /privacy. The application wizard injects its own variant
-// because StepProgress already occupies the top.
+// Shared platform navigation for focused public pages outside the homepage.
 //
 // Pure Server Component — uses the Logo component which is itself server-safe
 // (no client hooks).
@@ -16,7 +9,7 @@ import { Logo } from "@/components/ui/Logo";
 interface PublicNavProps {
   /** Optional: override the "Sign in" CTA label (e.g. "Portal" if signed-in). */
   signInLabel?: string;
-  /** Optional: override the sign-in destination (defaults to /careers#signin). */
+  /** Optional: override the sign-in destination (defaults to the unified portal). */
   signInHref?: string;
   /** Optional: hide the sign-in link entirely (rare). */
   hideSignIn?: boolean;
@@ -24,16 +17,18 @@ interface PublicNavProps {
 
 export function PublicNav({
   signInLabel = "Sign in",
-  // Sign-in is reached through the Careers hub (/careers), which is the
-  // site's front door — so the public top-bar routes "Sign in" to the hub's
-  // sign-in anchor rather than straight to /auth/signin.
-  signInHref = "/careers#signin",
+  signInHref = "/auth/signin?next=/portal",
   hideSignIn = false,
 }: PublicNavProps) {
   return (
     <nav className="play-publicnav" aria-label="Site navigation">
       <div className="play-publicnav__inner">
-        <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui, home" hideMark />
+        <Logo variant="lockup" size="sm" href="/home" ariaLabel="Accqui platform home" hideMark />
+        <div className="play-publicnav__links">
+          <Link href="/">Renter reviews</Link>
+          <Link href="/story">Research</Link>
+          <Link href="/careers">Careers</Link>
+        </div>
         {!hideSignIn && (
           <Link href={signInHref} className="play-publicnav__signin">
             {signInLabel} <span aria-hidden>→</span>

@@ -1,6 +1,27 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Keep paused product areas recoverable in code while exposing only the
+  // three approved journeys in the live application. These are temporary
+  // redirects so a future reactivation does not fight a cached 308.
+  async redirects() {
+    return [
+      { source: "/community/:path*", destination: "/home", permanent: false },
+      { source: "/feedback", destination: "/home", permanent: false },
+      { source: "/beta", destination: "/", permanent: false },
+      { source: "/property/:path*", destination: "/portal", permanent: false },
+      { source: "/record/:path*", destination: "/portal", permanent: false },
+      { source: "/giveaway-terms", destination: "/terms", permanent: false },
+      { source: "/admin/restart-london", destination: "/admin", permanent: false },
+      { source: "/admin/intelligence", destination: "/admin", permanent: false },
+      { source: "/admin/contributors", destination: "/admin", permanent: false },
+      { source: "/admin/ambassadors", destination: "/admin", permanent: false },
+      { source: "/admin/community", destination: "/admin", permanent: false },
+      { source: "/admin/beta-cohort", destination: "/admin", permanent: false },
+      { source: "/admin/bugs", destination: "/admin", permanent: false },
+    ];
+  },
+
   // Optimize heavy packages — tree-shake to only the modules actually used.
   // motion/react is the heaviest client dep; this cuts ~30-40 kB from first-load JS.
   experimental: {

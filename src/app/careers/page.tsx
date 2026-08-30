@@ -41,19 +41,19 @@ const PRINCIPLES = [
 
 const WORKSTREAMS = [
   {
-    label: "01 · Product",
-    title: "Turn renter moments into calmer workflows.",
-    body: "Build tools around the moments where records, timing, and clarity matter: starting with move-in and expanding carefully from there.",
+    label: "01 · Renter intelligence",
+    title: "Turn renter experience into structured signal.",
+    body: "Build trustworthy review systems that separate landlord, agent, property and area experience while protecting the renter behind the data.",
   },
   {
-    label: "02 · Intelligence",
-    title: "Use signal without pretending it is certainty.",
-    body: "Help the team learn from research, product behaviour, and responsible AI-assisted systems while keeping claims inspectable.",
+    label: "02 · TalentOS",
+    title: "Operate a human hiring system at software speed.",
+    body: "Connect role discovery, applications, interviews and decisions in a workflow where AI assists and people remain accountable.",
   },
   {
-    label: "03 · Community",
-    title: "Keep the people affected close to the work.",
-    body: "Create honest loops between renters, contributors, and the team so the roadmap is shaped by lived problems rather than startup folklore.",
+    label: "03 · Research operations",
+    title: "Close the loop between listening and strategy.",
+    body: "Turn consented renter stories into a governed research queue and publish useful learning without exposing the people behind it.",
   },
 ] as const;
 
@@ -74,9 +74,9 @@ export default function CareersPage() {
               <span>forgot the renter.</span>
             </h1>
             <p className="careers-hero__lede">
-              Accqui is building tenant-protection tools for millions of people
-              who rent in Britain. We are early, deliberately careful, and
-              looking for people who want meaningful ownership of a hard
+              Accqui is building the renter intelligence platform for Britain.
+              We combine structured data, responsible AI and human judgement,
+              and we are hiring people who want meaningful ownership of a hard
               real-world problem.
             </p>
             <div className="careers-hero__actions">
@@ -97,7 +97,7 @@ export default function CareersPage() {
 
           <div className="careers-signal" aria-label="Accqui careers overview">
             <div className="careers-signal__top">
-              <span>ACCQUI / BUILD SYSTEM</span>
+              <span>ACCQUI / TALENTOS</span>
               <span className="careers-signal__live">
                 <i aria-hidden="true" /> Applications open
               </span>
@@ -146,11 +146,11 @@ export default function CareersPage() {
         <section id="life" className="careers-section careers-life">
           <div className="careers-section__intro">
             <p className="careers-kicker">How we work</p>
-            <h2>Early-stage energy. Grown-up responsibility.</h2>
+            <h2>High-velocity execution. Grown-up responsibility.</h2>
             <p>
-              We want the pace and creative range of a small technology team
-              without the mythology that care, clarity, or user trust can wait
-              until later.
+              We operate with the pace and creative range of a focused technology
+              company, backed by clear systems for quality, privacy and human
+              accountability.
             </p>
           </div>
           <div className="careers-principles">
@@ -169,7 +169,7 @@ export default function CareersPage() {
             <p className="careers-kicker careers-kicker--light">
               What you will help shape
             </p>
-            <h2>The product is early enough for your decisions to matter.</h2>
+            <h2>The platform is focused enough for your decisions to matter.</h2>
           </div>
           <div className="careers-work__grid">
             {WORKSTREAMS.map((stream) => (

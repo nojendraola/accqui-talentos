@@ -20,40 +20,19 @@ import { test, expect } from "@playwright/test";
 test.describe("Sign-in entry from the marketing homepage (/home)", () => {
   test("marketing homepage loads", async ({ page }) => {
     await page.goto("/home");
-    // The page renders without error; the play-hero region is the landmark
-    // we anchor on (Phase 5 changed aria-labelledby to point to the h1).
-    await expect(page.locator("header.play-hero")).toBeVisible();
+    await expect(page.locator(".saas-hero")).toBeVisible();
   });
 
   test('"Sign in" link exists in the marketing homepage nav', async ({ page }) => {
     await page.goto("/home");
-    // Phase 1 added .play-nav__signin to the right-side action cluster.
-    // The link's accessible name comes from its aria-label, not the visible
-    // text, so we query by accessible-name with role=link.
-    const signInLink = page.getByRole("link", { name: "Sign in to your portal" });
+    const signInLink = page.getByRole("link", { name: /^Sign in$/ });
     await expect(signInLink).toBeVisible();
-    // The destination is the /join hub's sign-in section, not /auth/signin
-    // directly — "Turn /join into a Careers hub" (6b54182) made /join the
-    // site's front door, and NAV.signIn in landingContent.ts is the single
-    // source for both this nav and PublicNav. Still emphatically NOT the
-    // legacy bare /portal bounce, which is what this test was written to
-    // catch.
-    await expect(signInLink).toHaveAttribute("href", "/join#signin");
+    await expect(signInLink).toHaveAttribute("href", "/auth/signin?next=/portal");
   });
 
   test("a returning applicant can reach /auth/signin from the marketing homepage", async ({ page }) => {
-    // The shipped journey is two hops, so the test walks two hops. Asserting
-    // a direct /home → /auth/signin jump would be asserting a product that no
-    // longer exists; asserting only the first hop would stop short of proving
-    // the sign-in form is actually reachable.
     await page.goto("/home");
-    await page.getByRole("link", { name: "Sign in to your portal" }).click();
-    await expect(page).toHaveURL(/\/join#signin$/);
-
-    // Hop 2 — the hub's applicant path.
-    await page
-      .getByRole("link", { name: /sign in to check your application/i })
-      .click();
+    await page.getByRole("link", { name: /^Sign in$/ }).click();
     await expect(page).toHaveURL(/\/auth\/signin(\?.*)?$/);
     // Page is the SignInForm — find the email input by label.
     await expect(page.getByLabel("Email")).toBeVisible();
@@ -99,16 +78,10 @@ test.describe("Sign-in entry from the marketing homepage (/home)", () => {
   });
 
   test("marketing homepage skip-link targets the hero (Group 8 A10 — landing-above-h1 bug)", async ({ page }) => {
-    // Before the Group 8 fix, the skip-link href="#main" landed users
-    // BELOW the hero (past the h1). It now targets #hero-content on the
-    // <header className="play-hero"> so keyboard users land at the start
-    // of meaningful content, immediately preceding the h1.
-    // DesignPlay owns this skip-link, so it lives at /home — see the file
-    // header for why these tests moved off the root.
     await page.goto("/home");
     const skipLink = page.locator(".play-skip").first();
-    await expect(skipLink).toHaveAttribute("href", "#hero-content");
+    await expect(skipLink).toHaveAttribute("href", "#main");
     // The target id must exist in the DOM.
-    await expect(page.locator("#hero-content")).toBeVisible();
+    await expect(page.locator("#main")).toBeVisible();
   });
 });

@@ -20,6 +20,7 @@ import "./designs/play/closing.css";
 import "./designs/play/forms.css";
 import "./designs/play/join.css";
 import "./designs/play/careers.css";
+import "./designs/play/saas-home.css";
 import "./designs/play/portal.css";
 import "./designs/play/inspection.css";
 import "./designs/play/move-in-entry.css";
@@ -56,20 +57,20 @@ export const metadata: Metadata = {
   // "TalentOS" is the internal tooling name — it never faces the public
   // (Sprint 3 truth review R3/R7). Tabs and SERPs say Accqui, full stop.
   title: {
-    default: "Accqui: Renting in Britain is broken. We're listening first.",
+    default: "Accqui: The renter intelligence platform",
     template: "%s · Accqui",
   },
   description:
-    "Join the waitlist, share your renting story, or help build Accqui: tenant-protection tools, launching across the UK from 2026.",
+    "Structured renter intelligence, AI-assisted talent operations, and accountable research workflows for the UK rental market.",
   // Phase 6 audit fix: production fallback changed to accqui.com (was the
   // legacy join.accqui.com subdomain which isn't the canonical host).
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ?? "https://accqui.com",
   ),
   openGraph: {
-    title: "Accqui: Renting in Britain is broken. We're listening first.",
+    title: "Accqui: The renter intelligence platform",
     description:
-      "Join the waitlist, share your renting story, or help build Accqui.",
+      "Renter intelligence and human-governed AI operations for the UK rental market.",
     type: "website",
     locale: "en_GB",
   },

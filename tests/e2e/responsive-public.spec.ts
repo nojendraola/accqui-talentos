@@ -24,12 +24,12 @@ const VIEWPORTS = [
 
 const PUBLIC_ROUTES = [
   "/",
-  "/join",
+  "/home",
+  "/careers",
   "/join/apply",
   "/auth/signin",
-  "/community",
-  "/feedback",
-  "/beta",
+  "/story",
+  "/heard",
   "/privacy",
 ];
 

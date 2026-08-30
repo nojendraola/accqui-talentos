@@ -18,7 +18,7 @@ import { NotificationBell } from "@/components/NotificationBell";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: { default: "Admin", template: "%s · Admin · Accqui TalentOS" },
+  title: { default: "Admin", template: "%s · Accqui Intelligence" },
   robots: { index: false, follow: false },
 };
 
@@ -86,7 +86,7 @@ export default async function AdminLayout({
           {/* Brand — clickable home-link escape back to the public site. */}
           <div className="px-6 pt-6 pb-5">
             <Link
-              href="/"
+              href="/home"
               aria-label="Accqui, public site"
               className="flex items-center gap-2.5 rounded-md transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] focus-visible:outline-offset-2"
             >
@@ -98,7 +98,7 @@ export default async function AdminLayout({
                 className="h-7 w-7 rounded-[8px] shadow-[0_2px_8px_rgba(0,0,0,0.25)]"
               />
               <span className="text-sm font-semibold tracking-tight">
-                Accqui TalentOS
+                Accqui Intelligence
               </span>
             </Link>
             <p className="mt-1 text-[11px] uppercase tracking-[0.18em] text-[var(--brand-gold)]/80">

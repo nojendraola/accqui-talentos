@@ -18,8 +18,12 @@ export function WaitlistLanding() {
   return (
     <div className="dsgn-play wl">
       <div className="nav">
-        <div className="brand">Accqui</div>
-        <div className="count">JOIN THE RENTERS WAITLIST</div>
+        <Link href="/home" className="brand">Accqui</Link>
+        <div className="nav-links">
+          <Link href="/story">Research</Link>
+          <Link href="/careers">Careers</Link>
+          <Link href="/auth/signin?next=/portal">Sign in</Link>
+        </div>
       </div>
 
       <div className="wrap">
@@ -31,9 +35,8 @@ export function WaitlistLanding() {
             </h1>
             <p className="sub">
               Rate and review your landlord, your place, and your area. Join the
-              waitlist and you&apos;re entered to{" "}
-              <b>win free Diljit Dosanjh tickets</b>. Your honest review helps the
-              next renter and tells us what to build first.
+              Accqui waitlist. Your structured review helps us understand where
+              renting breaks down and what renters need next.
             </p>
             <div className="hero-cta">
               <a className="btn-primary" href="#flow">
@@ -44,15 +47,15 @@ export function WaitlistLanding() {
           </div>
           <div className="concert">
             <span className="tk">
-              <span className="dot"></span> Free ticket giveaway
+              <span className="dot"></span> Accqui renter intelligence
             </span>
-            <h3>Ready to vibe with Diljit?</h3>
-            <p>Share your review, join the waitlist, and you&apos;re in the draw.</p>
+            <h3>One review. Four dimensions. Better signal.</h3>
+            <p>Landlord, agent, property and area — captured separately, read together.</p>
             <a className="cbtn" href="#flow">
-              Enter now &rarr;
+              Add your review &rarr;
             </a>
             <span className="silh" aria-hidden="true">
-              🎤
+              ◫
             </span>
           </div>
         </section>
@@ -133,15 +136,15 @@ export function WaitlistLanding() {
           </div>
           <div className="give-sec">
             <div className="em" aria-hidden="true">
-              🎤
+              ◫
             </div>
-            <h3>Ready to vibe with Diljit?</h3>
+            <h3>Help build the renter intelligence layer.</h3>
             <p>
-              Share your review, join the waitlist, and you&apos;re entered to win
-              free tickets to see Diljit Dosanjh live.
+              Share a structured review, join the waitlist, and help Accqui
+              decide which renter problems need action first.
             </p>
             <a className="give-a" href="#flow">
-              Start my review &rarr;
+              Add my review &rarr;
             </a>
           </div>
         </section>
@@ -150,7 +153,7 @@ export function WaitlistLanding() {
           <span>© 2026 Accqui · Listening first.</span>
           <span>
             <Link href="/privacy">Privacy</Link> &nbsp;·&nbsp;{" "}
-            <Link href="/home">See the full site &rarr;</Link>
+            <Link href="/home">Explore the platform &rarr;</Link>
           </span>
         </footer>
       </div>

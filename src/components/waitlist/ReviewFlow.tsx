@@ -15,7 +15,7 @@ import { submitRentingReview } from "@/app/review-actions";
 //   12 success (Wrapped).
 //
 // The four delight mechanics: red/green flag chips per dimension, tap-to-fill
-// suggestion chips, a ticket-fill progress bar toward the giveaway entry, and
+// suggestion chips, a completion progress bar, and
 // honest live reactions (real stats from /api/review-stats, shown only once a
 // meaningful sample exists). Voice is witty-warm, and it flexes to warm on the
 // heavy answers (eviction, safety) — no jokes there.
@@ -260,7 +260,7 @@ export function ReviewFlow() {
   const [university, setUniversity] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [consentGiveaway, setConsentGiveaway] = useState(false);
+  const [consentWaitlist, setConsentWaitlist] = useState(false);
   const [consentPublic, setConsentPublic] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -314,7 +314,7 @@ export function ReviewFlow() {
   const rawPct = order.length ? Math.round(((pos + 1) / order.length) * 100) : 8;
   const width = Math.min(rawPct, 100);
   const backVisible = pos > 0 && step < SUCCESS;
-  const ticketLabel = step >= SUCCESS ? "🎫 Entry secured" : `🎫 ${width}% to your entry`;
+  const progressLabel = step >= SUCCESS ? "Review submitted" : `${width}% complete`;
 
   function transitionTo(target: number, dir: "fwd" | "back") {
     if (target === step) return;
@@ -456,7 +456,9 @@ export function ReviewFlow() {
       university: student === "yes" ? university.trim() || null : null,
       name: name.trim(),
       email: email.trim(),
-      consentGiveaway,
+      // Compatibility: the database column retains its historical name while
+      // the live product uses this permission for the renter waitlist only.
+      consentGiveaway: consentWaitlist,
       consentPublic,
       draftId: draftIdRef.current,
     };
@@ -491,7 +493,7 @@ export function ReviewFlow() {
   const v8 = student === "no" || (student === "yes" && university.trim() !== "");
   const v9 = name.trim() !== "";
   const v10 = EMAIL_RE.test(email.trim());
-  const v11 = consentGiveaway && consentPublic;
+  const v11 = consentWaitlist && consentPublic;
 
   // Wrapped: a light, derived personality + the top flag chosen.
   // Only count flags for entities actually being submitted (handleSubmit nulls
@@ -531,7 +533,7 @@ export function ReviewFlow() {
         >
           &larr; Back
         </button>
-        <span className="flow-step ticket">{ticketLabel}</span>
+        <span className="flow-step ticket">{progressLabel}</span>
       </div>
       <div className="flow-prog">
         <i style={{ width: `${width}%` }} />
@@ -766,7 +768,7 @@ export function ReviewFlow() {
         {/* 8 — student */}
         <div {...screenProps(8)}>
           <p className="q">Are you a university student?</p>
-          <p className="q-help">Everyone&apos;s entered either way. This just helps us read the student picture.</p>
+          <p className="q-help">This helps us understand the student-renter picture accurately.</p>
           <div className="yesno">
             <button type="button" className="yn" aria-checked={student === "yes"} role="radio" onClick={() => setStudent("yes")}>Yes</button>
             <button type="button" className="yn" aria-checked={student === "no"} role="radio" onClick={() => setStudent("no")}>No</button>
@@ -812,26 +814,26 @@ export function ReviewFlow() {
         {/* 10 — email */}
         <div {...screenProps(10)}>
           <div className="give-note">
-            <span className="em" aria-hidden="true">🎫</span>
-            <span>Last step. This confirms your <b>giveaway entry</b>, we&apos;ll only email if you win or when Accqui opens near you.</span>
+            <span className="em" aria-hidden="true">✓</span>
+            <span>Last step. We&apos;ll send your confirmation and keep you informed as Accqui opens to more renters.</span>
           </div>
-          <p className="q">Where do we send your entry?</p>
+          <p className="q">Where should we send your confirmation?</p>
           <div className="field">
             <input className="inp" type="email" placeholder="you@example.com" autoComplete="email" value={email}
               onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v10} onClick={goNext}>Confirm my entry</button>
+            <button type="button" className="flow-cta" disabled={!v10} onClick={goNext}>Continue</button>
           </div>
         </div>
 
         {/* 11 — consent + submit */}
         <div {...screenProps(11)}>
           <p className="q">One last thing.</p>
-          <p className="q-help">So we can run the draw fairly and share what renters live through.</p>
+          <p className="q-help">Choose how Accqui may use your contact details and your review.</p>
           <label className="consent">
-            <input type="checkbox" checked={consentGiveaway} onChange={(e) => setConsentGiveaway(e.target.checked)} />
-            <span>Enter me in the <b>Diljit ticket draw</b> and email me only if I win or when Accqui opens near me.</span>
+            <input type="checkbox" checked={consentWaitlist} onChange={(e) => setConsentWaitlist(e.target.checked)} />
+            <span>Add me to the <b>Accqui renter waitlist</b> and email me when the platform opens near me.</span>
           </label>
           <label className="consent">
             <input type="checkbox" checked={consentPublic} onChange={(e) => setConsentPublic(e.target.checked)} />
@@ -844,7 +846,7 @@ export function ReviewFlow() {
           {error ? <p className="flow-error" role="alert">{error}</p> : null}
           <div className="cta-row">
             <button type="button" className="flow-cta" disabled={!v11 || submitting} onClick={handleSubmit}>
-              {submitting ? "Submitting…" : "Submit review + enter the draw"}
+              {submitting ? "Submitting…" : "Submit review + join waitlist"}
             </button>
           </div>
         </div>
@@ -853,7 +855,7 @@ export function ReviewFlow() {
         <div {...screenProps(12)}>
           <div className="done">
             <div className="em" aria-hidden="true">🎉</div>
-            <h2>{name.trim() ? `${name.trim()}, you're in.` : "You're in."}</h2>
+            <h2>{name.trim() ? `${name.trim()}, your review is in.` : "Your review is in."}</h2>
             <div className="wrapped">
               <div className="wk">Your tenancy, wrapped</div>
               <div className="wrow"><span>Overall</span><span>{"★".repeat(Math.max(0, overall.rating))}{"☆".repeat(5 - Math.max(0, overall.rating))}</span></div>
@@ -863,7 +865,7 @@ export function ReviewFlow() {
               <div className="persona"><b>You&apos;re {who_persona.name}</b><p>{who_persona.blurb}</p></div>
             </div>
             <p className="impact">🔑 Your review is now part of <b>{impactArea}</b>&apos;s history, the next renter there sees the truth before they sign.</p>
-            <div className="tick">🎫 Entry secured, and shown anonymously, never with your name.</div>
+            <div className="tick">✓ Waitlist confirmed. Your review is shown anonymously, never with your name.</div>
             <WrappedShareButton
               area={impactArea}
               overallRating={overall.rating}

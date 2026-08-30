@@ -56,7 +56,7 @@ type NextRouteArgs = { params: Promise<Record<string, string>> };
 export function withActor(handler: ActorHandler) {
   return async function route(
     request: Request,
-    args?: NextRouteArgs,
+    args: NextRouteArgs,
   ): Promise<Response> {
     try {
       // `request.headers`, not the request: the resolver is typed on "something
@@ -73,7 +73,7 @@ export function withActor(handler: ActorHandler) {
           : fail("UNAUTHENTICATED", 401, "Sign in to continue.");
       }
 
-      const params = args?.params ? await args.params : {};
+      const params = await args.params;
       return await handler(actor.userId, request, { params });
     } catch (error) {
       // "We could not check the token" is not "the token is bad". Auth being

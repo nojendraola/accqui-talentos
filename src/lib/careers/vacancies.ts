@@ -154,13 +154,13 @@ const TEAM_PROFILES: Record<string, Omit<CareerTeam, "id">> = {
 
 const ROLE_SUMMARIES: Record<string, string> = {
   "product-ops-intern":
-    "Help turn renter insight and early product work into organised experiments, decisions, and follow-through.",
+    "Help turn renter intelligence and platform work into organised experiments, decisions, and follow-through.",
   "business-strategy-intern":
     "Research the choices behind Accqui's growth and help shape clear, evidence-led strategic work.",
   "operations-intern":
     "Make the day-to-day system around a fast-moving team simpler, clearer, and more dependable.",
   "founding-engineer":
-    "Set strong technical foundations and ship across the stack as Accqui moves from early product to a platform renters trust.",
+    "Set strong technical foundations and ship across the stack as Accqui scales a platform renters can trust.",
   "software-engineering-intern":
     "Build real product work with close support, thoughtful review, and meaningful ownership from the start.",
   "ai-engineer":

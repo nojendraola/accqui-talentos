@@ -89,12 +89,12 @@ export default function NotFound() {
               marginTop: "var(--space-5)",
             }}
           >
-            <Link href="/" className="play-btn play-btn-primary">
+            <Link href="/home" className="play-btn play-btn-primary">
               Back to home
               <span className="play-btn__arrow" aria-hidden>→</span>
             </Link>
-            <Link href="/feedback" className="play-btn play-btn-ghost">
-              See what we&apos;re building
+            <Link href="/careers" className="play-btn play-btn-ghost">
+              Explore careers
             </Link>
           </div>
 

@@ -4,11 +4,11 @@ import type { MetadataRoute } from "next";
 // address-bar chrome, and lets users "Add to Home Screen".
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Accqui, Renting on the Record",
+    name: "Accqui Renter Intelligence",
     short_name: "Accqui",
     description:
-      "Tenant protection, built slowly and carefully. Listening first. UK-wide.",
-    start_url: "/",
+      "Structured renter intelligence and human-governed AI operations.",
+    start_url: "/home",
     display: "standalone",
     background_color: "#F7F6F3", // --paper
     theme_color: "#1c2233", // matches the icon's navy background for native chrome

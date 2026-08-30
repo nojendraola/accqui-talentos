@@ -12,7 +12,7 @@
 // Routes covered:
 //   /              — homepage
 //   /auth/signin   — most-used authenticated entry point
-//   /community     — public-facing signed-out CTA + content
+//   /home          — platform positioning and primary navigation
 //   /join/apply    — application wizard root (Step 1)
 
 import { test, expect } from "@playwright/test";
@@ -116,8 +116,8 @@ test.describe("Accessibility — public routes (critical + serious only)", () =>
     await runAxe(page);
   });
 
-  test("/community (signed-out) has no critical/serious a11y violations", async ({ page }) => {
-    await page.goto("/community");
+  test("/home has no critical/serious a11y violations", async ({ page }) => {
+    await page.goto("/home");
     await page.waitForLoadState("networkidle");
     await runAxe(page);
   });

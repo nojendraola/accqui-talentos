@@ -128,7 +128,7 @@ export default function SubmittedPage() {
               Sign in to your portal{" "}
               <span className="play-btn__arrow" aria-hidden="true">→</span>
             </Link>
-            <Link href="/" className="play-btn play-btn-ghost">
+            <Link href="/home" className="play-btn play-btn-ghost">
               Back to home
             </Link>
           </div>

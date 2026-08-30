@@ -222,7 +222,7 @@ export function StoryFlow() {
               <span className="play-flow__back__arrow" aria-hidden="true">‹</span>
               Back
             </button>
-            <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui, home" />
+            <Logo variant="lockup" size="sm" href="/home" ariaLabel="Accqui platform home" />
             <div aria-hidden="true" />
           </div>
           <div
@@ -264,7 +264,7 @@ export function StoryFlow() {
                     Join the waitlist
                     <span className="play-flow__cta__arrow" aria-hidden="true">→</span>
                   </Link>
-                  <Link href="/" className="play-flow__skip">
+                  <Link href="/home" className="play-flow__skip">
                     Back to Accqui
                   </Link>
                 </div>

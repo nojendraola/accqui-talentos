@@ -18,45 +18,32 @@ export interface AdminNavSection {
   links: AdminNavLink[];
 }
 
-// Grouped for the sidebar: daily-driver pipeline work first, then insights,
-// community surfaces, and rarely-touched system config last.
+// Grouped around the three active products: renter reviews, talent operations,
+// and research publishing. Dormant product modules stay in code but do not
+// appear in the operational navigation.
 export const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
   {
-    title: "Pipeline",
+    title: "Operations",
     links: [
       { href: "/admin", label: "Dashboard", exact: true },
+      { href: "/admin/reviews", label: "Renter reviews" },
       { href: "/admin/applications", label: "Applications" },
       { href: "/admin/applications/in-progress", label: "In progress", child: true },
-      { href: "/admin/restart-london", label: "Restart London" },
       { href: "/admin/interviews", label: "Interviews" },
       { href: "/admin/interviews/intelligence", label: "Interview intel", child: true },
     ],
   },
   {
-    title: "Insights",
+    title: "Research",
     links: [
-      { href: "/admin/intelligence", label: "Intelligence" },
       { href: "/admin/stories", label: "Stories" },
       { href: "/admin/heard", label: "What we heard" },
       { href: "/admin/waitlist", label: "Waitlist" },
     ],
   },
   {
-    title: "Community",
-    links: [
-      { href: "/admin/contributors", label: "Contributors" },
-      { href: "/admin/ambassadors", label: "Ambassadors" },
-      { href: "/admin/community", label: "Community" },
-    ],
-  },
-  {
-    title: "London beta",
-    links: [{ href: "/admin/beta-cohort", label: "Beta cohort" }],
-  },
-  {
     title: "System",
     links: [
-      { href: "/admin/bugs", label: "Bug reports" },
       { href: "/admin/deletion-requests", label: "Deletion requests" },
       { href: "/admin/email-templates", label: "Email templates" },
       { href: "/admin/emails", label: "Email health" },

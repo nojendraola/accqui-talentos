@@ -112,7 +112,7 @@ export default async function VacancyPage({
               <p className="careers-kicker">The opportunity</p>
               <h2>Work close to the problem and the decisions.</h2>
               <p>
-                Accqui is an early team, so this role is broader than a list of
+                Accqui is a focused team, so this role is broader than a list of
                 tickets. You will collaborate across disciplines, learn from
                 renter experiences, and help decide what responsible progress
                 looks like in your area.

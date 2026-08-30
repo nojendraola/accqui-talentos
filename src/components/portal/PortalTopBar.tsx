@@ -45,7 +45,7 @@ export function PortalTopBar({
       {/* The context caption sits OUTSIDE the home link — clicking the page
           caption used to unexpectedly navigate to /. */}
       <div className="play-portal__topbar-brand">
-        <Link href="/" aria-label="Accqui home" className="play-portal__brand">
+        <Link href="/home" aria-label="Accqui platform home" className="play-portal__brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/icon.svg"

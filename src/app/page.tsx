@@ -8,9 +8,9 @@ import { buildMetadata } from "@/lib/seo";
 // landing composition.
 
 export const metadata: Metadata = buildMetadata({
-  title: "Join the waitlist + review your rent",
+  title: "Review your rent",
   description:
-    "Rate and review your landlord, your property and your area, join the free waitlist, and enter the Diljit Dosanjh ticket giveaway. Anonymous, honest, and built from what renters actually live.",
+    "Rate your landlord, letting agent, property and area. Submit an anonymous renter review and join the Accqui waitlist.",
   path: "/",
 });
 

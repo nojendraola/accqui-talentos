@@ -9,8 +9,8 @@ export function CareersFooter() {
           <Logo
             variant="lockup"
             size="md"
-            href="/"
-            ariaLabel="Accqui, home"
+            href="/home"
+            ariaLabel="Accqui platform home"
             hideMark
           />
           <p>Tenant protection, built carefully across the UK.</p>
@@ -24,9 +24,10 @@ export function CareersFooter() {
           </div>
           <div>
             <h2>Accqui</h2>
-            <Link href="/">Home</Link>
-            <Link href="/community">Community</Link>
-            <Link href="/feedback">Feature requests</Link>
+            <Link href="/home">Platform</Link>
+            <Link href="/">Renter reviews</Link>
+            <Link href="/story">Share a story</Link>
+            <Link href="/heard">What we heard</Link>
           </div>
           <div>
             <h2>Your application</h2>

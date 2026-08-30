@@ -18,13 +18,13 @@ export const revalidate = 3600;
 // back to the template.
 export const metadata: Metadata = {
   ...buildMetadata({
-    title: "Accqui: Renting in Britain is broken. We're listening first.",
+    title: "Accqui: The renter intelligence platform",
     description:
-      "Tenant protection, built the slow way, by listening to renters first. Share your renting story, use the free letters, join the London waitlist. Nothing to sell you yet.",
+      "Structured renter intelligence, AI-assisted talent operations, and accountable research workflows for the UK rental market.",
     path: "/home",
   }),
   title: {
-    absolute: "Accqui: Renting in Britain is broken. We're listening first.",
+    absolute: "Accqui: The renter intelligence platform",
   },
 };
 
