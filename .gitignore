@@ -46,6 +46,7 @@ next-env.d.ts
 
 # Local Netlify folder
 .netlify
+deno.lock
 
 # Agent scratch — worktrees and local skill state
 .claude/worktrees/
