@@ -80,25 +80,27 @@ export default function TermsPage() {
 
           <h2>What Accqui is right now</h2>
           <p>
-            Accqui is pre-launch. What you can do today: join the waitlist,
-            apply to help build Accqui, take part in the community and beta
-            programme, and use the demos and letter templates we publish.
-            Where the site shows a preview of a future tool, we label it.
-            Previews don&apos;t create records, send letters, or store
-            evidence. If we ever say something works before it does, tell us
-            and we&apos;ll fix the words.
+            Accqui Rewards is being released in phases and is available only
+            in participating launch areas and to the members we have admitted
+            to that release. The wider tenant-protection platform remains
+            pre-launch: visitors can join the waitlist, apply to help build
+            Accqui, take part in approved beta programmes, and use the demos
+            and letter templates we publish. Where the site shows a preview of
+            a future tool, we label it. Previews don&apos;t create records, send
+            letters, or store evidence. If we ever say something works before
+            it does, tell us and we&apos;ll fix the words.
           </p>
 
           <h2>Your account</h2>
           <p>
-            Applying to help build Accqui creates an account once you verify your
-            email. That&apos;s how your application is saved and how you get
-            back into it. You&apos;re responsible for keeping your password
-            private. You can change it any time in your portal, and you can
-            ask us to delete the account (and the data with it) whenever you
-            like: see{" "}
-            <Link href="/privacy">our privacy notice</Link> and your{" "}
-            <Link href="/portal/data">data rights page</Link>.
+            Creating an Accqui Rewards account or applying to help build Accqui
+            requires a verified email. You&apos;re responsible for keeping your
+            password private. You can ask us to delete an account whenever you
+            like: Rewards members can do this in the app or through the{" "}
+            <Link href="/account-deletion">account-deletion page</Link>;
+            website members can use their{" "}
+            <Link href="/portal/data">data rights page</Link>. See also our{" "}
+            <Link href="/privacy">privacy notice</Link>.
           </p>
 
           <h2>Applications</h2>

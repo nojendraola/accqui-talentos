@@ -64,6 +64,15 @@ export default function PrivacyPage() {
             awarded, voucher or check-in status, and the minimum timestamps
             needed to operate, support and reconcile that reward.
           </p>
+          <p>
+            Firebase Authentication and our Google Cloud hosting automatically
+            process technical request and security information such as your IP
+            address, user-agent, request time, requested service path, response
+            status and latency. We use this only to sign you in, protect the
+            service, investigate abuse and keep it reliable—not for advertising
+            or cross-app tracking. The production log and backup retention
+            schedule will be recorded here before the public Rewards launch.
+          </p>
 
           <h2>What we collect</h2>
           <ul>
