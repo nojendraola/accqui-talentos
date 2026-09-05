@@ -59,8 +59,10 @@ export default function PrivacyPage() {
             photos, camera, advertising identifier or bank data. Distances in
             the app are calculated from a public launch-area centre. We do not
             sell Rewards data or give participating businesses your name or
-            email. A business sees only its own validation result and a
-            partner-scoped reference needed to operate the reward.
+            email. A business sees only records for its own venue and
+            campaign: a partner-scoped pseudonymous reference, the points
+            awarded, voucher or check-in status, and the minimum timestamps
+            needed to operate, support and reconcile that reward.
           </p>
 
           <h2>What we collect</h2>
