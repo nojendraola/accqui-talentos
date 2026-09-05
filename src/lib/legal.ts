@@ -28,7 +28,10 @@ export const LEGAL = {
   /** The date the current Terms + Privacy notice were last materially
       changed. Update BY HAND when (and only when) the documents change —
       never stamp this programmatically. */
-  documentsUpdated: "16 June 2026",
+  documentsUpdated: "5 September 2026",
+  /** Privacy notice version date; separate because privacy can change without
+      silently re-versioning the terms. */
+  privacyUpdated: "5 September 2026",
 } as const;
 
 /**

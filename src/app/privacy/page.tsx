@@ -25,7 +25,7 @@ export default function PrivacyPage() {
         <article className="play-prose">
           <header className="play-prose__header">
             <p className="play-prose__lede">
-              Privacy notice · last updated {LEGAL.documentsUpdated}
+              Privacy notice · last updated {LEGAL.privacyUpdated}
             </p>
             <h1 className="play-prose__h1">How we handle your data.</h1>
           </header>
@@ -41,8 +41,26 @@ export default function PrivacyPage() {
               ? `, ICO registration ${LEGAL.icoRegistration}`
               : ""}
             . This notice covers our applicant, contributor, beta, community,
-            and waitlist platforms. Contact:{" "}
+            waitlist, Move-In and Accqui Rewards services. Contact:{" "}
             <a href="mailto:hello@accqui.com">hello@accqui.com</a>.
+          </p>
+
+          <h2>Accqui Rewards app</h2>
+          <p>
+            If you use Accqui Rewards, we process your name, email, internal
+            member identifier, saved places, return-visit journeys, points
+            ledger, voucher reservations and redemption history. We also keep
+            the minimum pseudonymous evidence needed to validate a partner
+            visit, prevent duplicate claims, reconcile campaign budgets and
+            investigate fraud or support requests.
+          </p>
+          <p>
+            Version 1.0 does not request your device location, contacts,
+            photos, camera, advertising identifier or bank data. Distances in
+            the app are calculated from a public launch-area centre. We do not
+            sell Rewards data or give participating businesses your name or
+            email. A business sees only its own validation result and a
+            partner-scoped reference needed to operate the reward.
           </p>
 
           <h2>What we collect</h2>
@@ -113,7 +131,18 @@ export default function PrivacyPage() {
             <li><strong>Accepted contributors</strong>: until you delete your account.</li>
             <li><strong>Research data</strong>: anonymised after {RETENTION_POLICY.research_anonymise_months} months.</li>
             <li><strong>Audit logs</strong>: up to {RETENTION_POLICY.audit_logs_years} years. This is our chosen limit so security incidents and disputes about decisions can be investigated long after the fact.</li>
+            <li><strong>Rewards account preferences</strong>: while your account is active, then deleted or anonymised after account closure.</li>
+            <li><strong>Rewards ledger, voucher and validation records</strong>: only for the approved reconciliation, fraud-prevention, dispute and legal retention period, then deleted or anonymised. We will confirm that schedule before the public Rewards launch and update this notice if the period changes.</li>
           </ul>
+
+          <h2>International transfers</h2>
+          <p>
+            Some service providers may process information outside the UK. Where
+            that happens, we use the provider&apos;s data-processing agreement and
+            an approved transfer safeguard, such as the UK International Data
+            Transfer Agreement or the UK Addendum to the EU standard contractual
+            clauses, unless an adequacy regulation applies.
+          </p>
 
           <h2>Your rights</h2>
           <p>You can at any time:</p>
@@ -182,6 +211,8 @@ export default function PrivacyPage() {
           </p>
           <ul>
             <li>Supabase (database + storage, EU region)</li>
+            <li>Google Cloud (Rewards API, database hosting, security logging and operational processing)</li>
+            <li>Google Firebase / Identity Platform (Rewards account sign-in and identity)</li>
             <li>Netlify (website hosting)</li>
             <li>Resend (transactional email)</li>
             <li>Cal.com (interview scheduling)</li>
@@ -236,7 +267,7 @@ export default function PrivacyPage() {
             {" · "}
             <a href="https://ico.org.uk/">ICO complaints</a>
             {" · "}
-            Last updated {LEGAL.documentsUpdated}
+            Last updated {LEGAL.privacyUpdated}
           </footer>
         </article>
       </main>

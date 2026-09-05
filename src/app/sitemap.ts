@@ -16,6 +16,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: "/story",       priority: 0.8,  freq: "monthly" as const },
     { url: "/heard",       priority: 0.75, freq: "monthly" as const },
     { url: "/privacy",     priority: 0.3,  freq: "yearly"  as const },
+    { url: "/support",     priority: 0.3,  freq: "yearly"  as const },
+    { url: "/account-deletion", priority: 0.3, freq: "yearly" as const },
     { url: "/terms",       priority: 0.3,  freq: "yearly"  as const },
     ...CAREER_VACANCIES.map((vacancy) => ({
       url: `/careers/${vacancy.id}`,

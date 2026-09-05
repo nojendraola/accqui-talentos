@@ -31,11 +31,37 @@ export default function TermsPage() {
 
           <p>
             These terms cover your use of accqui.com and everything on it:
-            the site, the application process, the community, the beta
-            programme, and the tools and templates we publish. By using the
+            the site, Accqui Rewards, the application process, the community,
+            the beta programme, and the tools and templates we publish. By using the
             site you agree to them. If anything here is unclear, write to{" "}
             <a href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>{" "}
             and a human will explain it.
+          </p>
+
+          <h2>Accqui Rewards</h2>
+          <p>
+            Consumer membership is free. Accqui Points are promotional units,
+            not money, electronic money, savings or a bank balance. They cannot
+            be withdrawn as cash, transferred to another person or used outside
+            the rewards shown in Accqui. A reference value shown in the app is
+            illustrative; each reward&apos;s exact points cost, benefit, expiry and
+            restrictions are shown before you confirm.
+          </p>
+          <p>
+            Points are earned only for eligible activity that our systems and
+            participating business validate. They may remain pending while we
+            complete checks. We may withhold or reverse points created by a
+            duplicate, refund, error, abuse or invalid visit, using an auditable
+            correction rather than silently changing history. A partner cannot
+            directly alter your points balance.
+          </p>
+          <p>
+            Local rewards are subject to availability, location, campaign
+            limits and the terms shown in the app. Reserving a reward can hold
+            the stated points until its short expiry. Successful one-use
+            validation completes the redemption; an unused expired reservation
+            releases the held points. Closing your account ends access to unused
+            points, subject to any consumer rights that cannot lawfully be excluded.
           </p>
 
           <h2>Who we are</h2>

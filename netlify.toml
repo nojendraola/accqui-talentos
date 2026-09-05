@@ -60,6 +60,16 @@
   [headers.values]
     Cache-Control = "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400"
 
+[[headers]]
+  for = "/support"
+  [headers.values]
+    Cache-Control = "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400"
+
+[[headers]]
+  for = "/account-deletion"
+  [headers.values]
+    Cache-Control = "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400"
+
 # Site root is now the renting-reviews waitlist landing: static server-rendered
 # marketing HTML (the interactive review flow hydrates client-side), so the CDN
 # can hold it for up to an hour.
