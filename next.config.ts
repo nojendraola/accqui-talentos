@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // This repository is sometimes checked out below a home directory that has
+  // its own unrelated package-lock.json. Pinning the root prevents Turbopack
+  // and the Netlify adapter from writing or deploying another project's .next.
+  turbopack: {
+    root: process.cwd(),
+  },
+
   // Keep paused product areas recoverable in code while exposing only the
   // three approved journeys in the live application. These are temporary
   // redirects so a future reactivation does not fight a cached 308.
