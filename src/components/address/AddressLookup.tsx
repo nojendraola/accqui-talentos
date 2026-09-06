@@ -41,6 +41,10 @@ export function AddressLookup({
   const [results, setResults] = useState<Address[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
+  // Picking an address collapses the results so a block of flats doesn't
+  // leave a hundred rows to scroll past; "Change address" reopens the same
+  // results without a new lookup.
+  const [listOpen, setListOpen] = useState(true);
   const [manual, setManual] = useState(false);
   const [manualAddr, setManualAddr] = useState("");
 
@@ -56,6 +60,7 @@ export function AddressLookup({
     setStatus("loading");
     setMessage(null);
     setChosen(null);
+    setListOpen(true);
 
     try {
       const res = await fetch(
@@ -121,6 +126,7 @@ export function AddressLookup({
   function handlePick(a: Address) {
     const area = a.town || a.postcode;
     setChosen(a.full);
+    setListOpen(false);
     onSelect({ full: a.full, postcode: a.postcode, area });
   }
 
@@ -176,8 +182,9 @@ export function AddressLookup({
         </div>
       </div>
 
-      {/* Manual fallback so the flow never dead-ends. */}
-      {!manual ? (
+      {/* Manual fallback so the flow never dead-ends. Hidden once an address
+          has been picked from the results - "Change address" covers that. */}
+      {chosen && !listOpen ? null : !manual ? (
         <button
           type="button"
           onClick={() => setManual(true)}
@@ -224,8 +231,20 @@ export function AddressLookup({
         </p>
       )}
 
+      {/* Collapsed after a pick: the parent shows the chosen address; this
+          just offers a way back to the same list. */}
+      {status === "results" && results.length > 0 && !listOpen && (
+        <button
+          type="button"
+          onClick={() => setListOpen(true)}
+          className="adlk__manual-toggle"
+        >
+          Change address
+        </button>
+      )}
+
       {/* Results. */}
-      {status === "results" && results.length > 0 && (
+      {status === "results" && results.length > 0 && listOpen && (
         <div className="adlk__results" role="listbox" aria-label="Matching addresses">
           {results.map((a, i) => {
             const isChosen = chosen === a.full;
