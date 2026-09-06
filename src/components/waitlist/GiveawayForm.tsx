@@ -3,11 +3,10 @@
 import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { joinWaitlistAction } from "@/app/waitlist-actions";
+import { AddressLookup } from "@/components/address/AddressLookup";
 import {
-  ADDRESS_MAX,
   EMAIL_MAX,
   FULL_NAME_MAX,
-  GIVEAWAY_FIELDS,
   validateGiveawayEntry,
   type GiveawayField,
   type GiveawayFieldErrors,
@@ -15,16 +14,18 @@ import {
 import { InstagramHandleLink } from "./InstagramHandleLink";
 import { CheckIcon, GiftIcon } from "./GiveawayIcons";
 
-// The elevated "Get early access" card: four required fields, the Instagram
-// info bar, one primary CTA. Validation runs here first (same pure module the
-// server uses) so errors appear inline without a round trip; the server
-// re-validates and its field errors are rendered the same way.
+// The elevated "Get early access" card: name, email, postcode -> select your
+// address (the same AddressLookup the renting-review flow uses), Instagram
+// handle, the Instagram info bar, one primary CTA. Validation runs here first
+// (the pure module the server also uses) so errors appear inline without a
+// round trip; the server re-validates and its field errors render the same way.
 
 type Status = "idle" | "submitting" | "success" | "error";
 type Values = Record<GiveawayField, string>;
+type TextField = Exclude<GiveawayField, "postcode" | "address">;
 
 const FIELD_META: Record<
-  GiveawayField,
+  TextField,
   {
     label: string;
     placeholder: string;
@@ -36,24 +37,36 @@ const FIELD_META: Record<
 > = {
   fullName: { label: "Full name", placeholder: "Your full name", autoComplete: "name", type: "text", maxLength: FULL_NAME_MAX },
   email: { label: "Email address", placeholder: "you@example.com", autoComplete: "email", type: "email", inputMode: "email", maxLength: EMAIL_MAX },
-  address: { label: "Address", placeholder: "Your home address", autoComplete: "street-address", type: "text", maxLength: ADDRESS_MAX },
   instagramHandle: { label: "Instagram handle", placeholder: "@yourhandle", autoComplete: "off", type: "text", maxLength: 64 },
 };
 
-const EMPTY: Values = { fullName: "", email: "", address: "", instagramHandle: "" };
+const EMPTY: Values = { fullName: "", email: "", postcode: "", address: "", instagramHandle: "" };
 
 export function GiveawayForm() {
   const uid = useId();
   const [values, setValues] = useState<Values>(EMPTY);
   const [errors, setErrors] = useState<GiveawayFieldErrors>({});
   const [status, setStatus] = useState<Status>("idle");
-  const inputs = useRef<Partial<Record<GiveawayField, HTMLInputElement | null>>>({});
+  const inputs = useRef<Partial<Record<TextField, HTMLInputElement | null>>>({});
+  const lookupRef = useRef<HTMLDivElement | null>(null);
   // Ref, not state: a second click in the same tick must see the lock.
   const pending = useRef(false);
 
   function focusFirstError(errs: GiveawayFieldErrors) {
-    const first = GIVEAWAY_FIELDS.find((f) => errs[f]);
-    if (first) inputs.current[first]?.focus();
+    if (errs.fullName) return inputs.current.fullName?.focus();
+    if (errs.email) return inputs.current.email?.focus();
+    if (errs.postcode || errs.address) return lookupRef.current?.querySelector("input")?.focus();
+    if (errs.instagramHandle) return inputs.current.instagramHandle?.focus();
+  }
+
+  function onAddressSelect(a: { full: string; postcode: string; area: string }) {
+    setValues((v) => ({ ...v, address: a.full, postcode: a.postcode }));
+    setErrors((e) => {
+      const next = { ...e };
+      delete next.postcode;
+      delete next.address;
+      return next;
+    });
   }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -75,6 +88,7 @@ export function GiveawayForm() {
       const res = await joinWaitlistAction({
         fullName: values.fullName,
         email: values.email,
+        postcode: values.postcode,
         address: values.address,
         instagramHandle: values.instagramHandle,
         source: "waitlist-giveaway",
@@ -97,7 +111,55 @@ export function GiveawayForm() {
 
   const headingId = `${uid}-heading`;
   const noteId = `${uid}-ig-note`;
+  const addressErrorId = `${uid}-address-error`;
+  const addressError = errors.postcode ?? errors.address;
   const submitting = status === "submitting";
+
+  const renderText = (field: TextField) => {
+    const meta = FIELD_META[field];
+    const id = `${uid}-${field}`;
+    const errorId = `${id}-error`;
+    const error = errors[field];
+    const describedBy =
+      [error ? errorId : null, field === "instagramHandle" ? noteId : null].filter(Boolean).join(" ") ||
+      undefined;
+    return (
+      <div key={field} className="gw-fieldwrap">
+        <label htmlFor={id} className={`gw-field${error ? " gw-field--error" : ""}`}>
+          <span className="gw-field__label">{meta.label}</span>
+          <input
+            id={id}
+            name={field}
+            type={meta.type}
+            inputMode={meta.inputMode}
+            autoComplete={meta.autoComplete}
+            autoCapitalize={field === "fullName" ? undefined : "none"}
+            spellCheck={field === "fullName" ? undefined : false}
+            placeholder={meta.placeholder}
+            maxLength={meta.maxLength}
+            value={values[field]}
+            onChange={(e) => {
+              const next = e.target.value;
+              setValues((v) => ({ ...v, [field]: next }));
+            }}
+            ref={(el) => {
+              inputs.current[field] = el;
+            }}
+            className="gw-field__input"
+            required
+            aria-required="true"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={describedBy}
+          />
+        </label>
+        {error ? (
+          <p id={errorId} className="play-field__error gw-field__error">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    );
+  };
 
   return (
     <section className="gw-card" id="waitlist-form" tabIndex={-1} aria-labelledby={headingId}>
@@ -123,52 +185,39 @@ export function GiveawayForm() {
       ) : (
         <form onSubmit={onSubmit} noValidate className="gw-form" aria-busy={submitting}>
           <div className="gw-fields">
-            {GIVEAWAY_FIELDS.map((field) => {
-              const meta = FIELD_META[field];
-              const id = `${uid}-${field}`;
-              const errorId = `${id}-error`;
-              const error = errors[field];
-              const describedBy =
-                [error ? errorId : null, field === "instagramHandle" ? noteId : null]
-                  .filter(Boolean)
-                  .join(" ") || undefined;
-              return (
-                <div key={field} className="gw-fieldwrap">
-                  <label htmlFor={id} className={`gw-field${error ? " gw-field--error" : ""}`}>
-                    <span className="gw-field__label">{meta.label}</span>
-                    <input
-                      id={id}
-                      name={field}
-                      type={meta.type}
-                      inputMode={meta.inputMode}
-                      autoComplete={meta.autoComplete}
-                      autoCapitalize={field === "instagramHandle" || field === "email" ? "none" : undefined}
-                      spellCheck={field === "instagramHandle" || field === "email" ? false : undefined}
-                      placeholder={meta.placeholder}
-                      maxLength={meta.maxLength}
-                      value={values[field]}
-                      onChange={(e) => {
-                        const next = e.target.value;
-                        setValues((v) => ({ ...v, [field]: next }));
-                      }}
-                      ref={(el) => {
-                        inputs.current[field] = el;
-                      }}
-                      className="gw-field__input"
-                      required
-                      aria-required="true"
-                      aria-invalid={error ? true : undefined}
-                      aria-describedby={describedBy}
-                    />
-                  </label>
-                  {error ? (
-                    <p id={errorId} className="play-field__error gw-field__error">
-                      {error}
-                    </p>
-                  ) : null}
-                </div>
-              );
-            })}
+            {renderText("fullName")}
+            {renderText("email")}
+
+            {/* Postcode -> pick your address. The lookup owns its own labelled
+                postcode input, "Find address" button, result list and manual
+                fallback; the group carries the error for both fields. */}
+            <div
+              ref={lookupRef}
+              className={`gw-addr${addressError ? " gw-addr--error" : ""}`}
+              role="group"
+              aria-label="Your address"
+              aria-describedby={addressError ? addressErrorId : undefined}
+            >
+              <AddressLookup onSelect={onAddressSelect} />
+              {values.address ? (
+                <p className="gw-picked" role="status">
+                  <CheckIcon size={16} className="gw-picked__icon" />
+                  <span>
+                    {values.address}
+                    {values.postcode && !values.address.toUpperCase().includes(values.postcode)
+                      ? `, ${values.postcode}`
+                      : ""}
+                  </span>
+                </p>
+              ) : null}
+              {addressError ? (
+                <p id={addressErrorId} className="play-field__error gw-field__error">
+                  {addressError}
+                </p>
+              ) : null}
+            </div>
+
+            {renderText("instagramHandle")}
           </div>
 
           <p id={noteId} className="gw-note">

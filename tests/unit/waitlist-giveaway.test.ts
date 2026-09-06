@@ -8,6 +8,7 @@ import {
   GIVEAWAY_MESSAGES,
   normalizeEmail,
   normalizeInstagramHandle,
+  normalizePostcode,
   validateGiveawayEntry,
 } from "@/lib/waitlist/giveaway";
 
@@ -46,6 +47,18 @@ describe("normalizeInstagramHandle", () => {
   });
 });
 
+describe("normalizePostcode", () => {
+  it("accepts UK postcode shapes in any case/spacing and normalises them", () => {
+    expect(normalizePostcode("ls1 4ab")).toBe("LS1 4AB");
+    expect(normalizePostcode("LS14AB")).toBe("LS1 4AB");
+    expect(normalizePostcode("  sw1a 1aa ")).toBe("SW1A 1AA");
+    expect(normalizePostcode("EC1A1BB")).toBe("EC1A 1BB");
+  });
+  it("returns null for anything that is not a postcode", () => {
+    for (const raw of ["", "12345", "LS1", "hello", "LS1 4ABC"]) expect(normalizePostcode(raw)).toBeNull();
+  });
+});
+
 describe("normalizeEmail", () => {
   it("trims and lowercases", () => {
     expect(normalizeEmail("  Someone@Example.COM ")).toBe("someone@example.com");
@@ -57,6 +70,7 @@ describe("validateGiveawayEntry", () => {
   const good = {
     fullName: "  Priya   Sharma ",
     email: " Priya@Example.com ",
+    postcode: " ls1 4ab ",
     address: "  Flat 3, 12 Harbour Street,  Leeds ",
     instagramHandle: " @Priya_S ",
   };
@@ -68,6 +82,7 @@ describe("validateGiveawayEntry", () => {
       entry: {
         fullName: "Priya Sharma",
         email: "priya@example.com",
+        postcode: "LS1 4AB",
         address: "Flat 3, 12 Harbour Street, Leeds",
         instagramHandle: "priya_s",
       },
@@ -89,7 +104,17 @@ describe("validateGiveawayEntry", () => {
     const v = validateGiveawayEntry({});
     expect(v.ok).toBe(false);
     if (v.ok) return;
-    expect(Object.keys(v.fieldErrors).sort()).toEqual(["address", "email", "fullName", "instagramHandle"]);
+    expect(Object.keys(v.fieldErrors).sort()).toEqual(["address", "email", "fullName", "instagramHandle", "postcode"]);
+  });
+
+  it("requires a selected address and a real postcode, with their own messages", () => {
+    const v = validateGiveawayEntry({ ...good, postcode: "nope", address: "" });
+    expect(v.ok).toBe(false);
+    if (v.ok) return;
+    expect(v.fieldErrors).toEqual({
+      postcode: GIVEAWAY_MESSAGES.postcode,
+      address: GIVEAWAY_MESSAGES.address,
+    });
   });
 
   it("names the URL mistake specifically", () => {

@@ -67,7 +67,7 @@ export async function exportMyData(): Promise<
         admin
           .from("waitlist")
           .select(
-            "id, email, city, source, referrer, created_at, full_name, address, instagram_handle, instagram_verification_status",
+            "id, email, city, source, referrer, created_at, full_name, postcode, address, instagram_handle, instagram_verification_status",
           )
           .eq("email", email),
         // Stories are anonymous unless an email was left — only those rows

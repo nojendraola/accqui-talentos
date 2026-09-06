@@ -5,7 +5,8 @@ import { InstagramHandleLink } from "./InstagramHandleLink";
 import { CheckIcon, TicketIcon } from "./GiveawayIcons";
 
 // /waitlist — the Accqui waitlist landing with the Diljit Dosanjh ticket
-// giveaway (Figma: Accqui Waitlist / Desktop 50:3, / Mobile 50:4). Server
+// giveaway (Figma: Accqui Waitlist / Desktop 50:3, / Mobile 50:4). The prize
+// count is deliberately not stated anywhere on the page. Server
 // Component: all copy renders on the server; only GiveawayForm is a client
 // island. Scope: `dsgn-play` (Play tokens) + `gw` (every rule in
 // play/giveaway.css is nested under .gw).
@@ -32,10 +33,7 @@ export function GiveawayLanding() {
       <main id="main">
         <section className="gw-hero" aria-labelledby="gw-headline">
           <div className="gw-story">
-            <span className="gw-badge">
-              Waitlist giveaway <span className="gw-badge__dot" aria-hidden="true">•</span>{" "}
-              <span className="gw-sr">, </span>2 tickets
-            </span>
+            <span className="gw-badge">Waitlist giveaway</span>
             <h1 id="gw-headline" className="gw-h1">Your next reward could be front row.</h1>
             <p className="gw-lede">
               Join Accqui early and enter our Diljit Dosanjh giveaway. Follow <InstagramHandleLink />{" "}
@@ -60,8 +58,8 @@ export function GiveawayLanding() {
                 </div>
               </div>
               <div className="gw-ticket__qty">
-                <span className="gw-ticket__n">2×</span>
-                <span className="gw-ticket__unit">Tickets</span>
+                <span className="gw-ticket__n">Tickets</span>
+                <span className="gw-ticket__unit">Giveaway</span>
               </div>
             </div>
           </div>

@@ -29,6 +29,7 @@ export type JoinWaitlistInput = {
   source?: string;
   // Giveaway entry (all three required together when any is present).
   fullName?: string;
+  postcode?: string;
   address?: string;
   instagramHandle?: string;
 };
@@ -46,6 +47,7 @@ export async function joinWaitlistAction(
   try {
     const isGiveaway =
       input.fullName !== undefined ||
+      input.postcode !== undefined ||
       input.address !== undefined ||
       input.instagramHandle !== undefined;
 
@@ -56,6 +58,7 @@ export async function joinWaitlistAction(
       const v = validateGiveawayEntry({
         fullName: input.fullName,
         email: input.email,
+        postcode: input.postcode,
         address: input.address,
         instagramHandle: input.instagramHandle,
       });
@@ -89,6 +92,7 @@ export async function joinWaitlistAction(
       ...(giveaway
         ? {
             full_name: giveaway.fullName,
+            postcode: giveaway.postcode,
             address: giveaway.address,
             instagram_handle: giveaway.instagramHandle,
             // Submitting a handle never verifies anything; a person checks the
@@ -139,7 +143,7 @@ async function backfillGiveawayFields(
   const pattern = email.replace(/[\\%_]/g, (m) => `\\${m}`);
   const { data: row, error } = await db
     .from("waitlist")
-    .select("id, full_name, address, instagram_handle")
+    .select("id, full_name, postcode, address, instagram_handle")
     .ilike("email", pattern)
     .limit(1)
     .maybeSingle();
@@ -149,6 +153,7 @@ async function backfillGiveawayFields(
   }
   const patch: Database["public"]["Tables"]["waitlist"]["Update"] = {};
   if (!row.full_name) patch.full_name = entry.fullName;
+  if (!row.postcode) patch.postcode = entry.postcode;
   if (!row.address) patch.address = entry.address;
   if (!row.instagram_handle) {
     patch.instagram_handle = entry.instagramHandle;

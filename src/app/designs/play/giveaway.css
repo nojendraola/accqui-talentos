@@ -212,7 +212,7 @@
   border-radius: 18px;
   background: rgba(255, 255, 255, 0.1);
 }
-.gw .gw-ticket__n { font-size: 30px; font-weight: 700; line-height: 1; }
+.gw .gw-ticket__n { font-size: 17px; font-weight: 700; line-height: 1.1; }
 .gw .gw-ticket__unit {
   font-size: 10px;
   font-weight: 600;
@@ -322,6 +322,58 @@
 .gw .gw-status--error a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .gw .gw-notice { margin: 0; font-size: 11px; line-height: 17px; text-align: center; color: var(--gw-muted); }
 .gw .gw-notice a { color: var(--gw-primary); text-decoration: underline; text-underline-offset: 2px; }
+
+/* postcode -> address lookup (shared AddressLookup, restyled to the card) */
+.gw .gw-addr { display: flex; flex-direction: column; }
+.gw .gw-addr .play-field__label {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--gw-label);
+  margin-bottom: 6px;
+}
+.gw .gw-addr .play-input {
+  border: 1px solid var(--gw-border);
+  border-radius: 16px;
+  padding: 14px 15px;
+  font-size: 16px;
+  color: var(--gw-body);
+}
+.gw .gw-addr--error .play-input { border-color: var(--error); }
+.gw .gw-addr .play-input::placeholder { color: #7c8aa3; opacity: 1; }
+.gw .gw-addr .play-btn-primary {
+  min-height: 52px;
+  padding: 0 18px;
+  border-radius: 16px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: none;
+}
+.gw .gw-addr .adlk__results { border-radius: 16px; border-color: var(--gw-border); }
+.gw .gw-addr .adlk__option-full { font-family: var(--font-sans); font-size: 15px; }
+.gw .gw-addr .adlk__option-meta { font-family: var(--font-sans); font-size: 11px; letter-spacing: 0.04em; }
+.gw .gw-addr .adlk__manual-toggle {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gw-primary);
+}
+.gw .gw-picked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #e6f7ee;
+  color: #0b4f33;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.gw .gw-picked__icon { flex-shrink: 0; }
 
 /* status banner (success) */
 .gw .gw-banner {
@@ -434,7 +486,7 @@
   .gw .gw-ticket__title { font-size: 18px; }
   .gw .gw-ticket__sub { font-size: 11px; }
   .gw .gw-ticket__qty { padding: 12px; }
-  .gw .gw-ticket__n { font-size: 25px; }
+  .gw .gw-ticket__n { font-size: 15px; }
   .gw .gw-card { padding: 28px 24px; }
   .gw .gw-how { padding-left: 20px; padding-right: 20px; }
 }

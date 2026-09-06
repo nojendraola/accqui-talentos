@@ -3,7 +3,7 @@
 -- the ledger entry) or the SQL editor, then record it in docs/DB_BASELINE.md.
 --
 -- ── WHAT THIS ADDS ────────────────────────────────────────────────────────────
--- Four nullable columns on public.waitlist plus four CHECKs. Additive only: nothing
+-- Five nullable columns on public.waitlist plus five CHECKs. Additive only: nothing
 -- is dropped, renamed or retyped, and every existing email-only row is untouched —
 -- its new columns stay NULL, which the coherence CHECK reads as "no handle given",
 -- never as "pending".
@@ -21,15 +21,16 @@
 --
 -- Verify after applying:
 --   select count(*) from information_schema.columns
---   where table_schema = 'public' and table_name = 'waitlist';   -- expect 11
+--   where table_schema = 'public' and table_name = 'waitlist';   -- expect 12
 --   select conname from pg_constraint where conrelid = 'public.waitlist'::regclass
---   and conname like 'waitlist_%';                                -- expect the 4 below
+--   and conname like 'waitlist_%';                                -- expect the 5 below
 
 begin;
 
 alter table public.waitlist
   add column if not exists full_name text,
   add column if not exists address text,
+  add column if not exists postcode text,
   add column if not exists instagram_handle text,
   add column if not exists instagram_verification_status text;
 
@@ -40,6 +41,12 @@ alter table public.waitlist add constraint waitlist_full_name_length
 alter table public.waitlist drop constraint if exists waitlist_address_length;
 alter table public.waitlist add constraint waitlist_address_length
   check (address is null or char_length(address) between 1 and 400);
+
+-- UK postcode, normalised to upper case with the single standard space
+-- (outward + inward). Address is the line the person selected for it.
+alter table public.waitlist drop constraint if exists waitlist_postcode_format;
+alter table public.waitlist add constraint waitlist_postcode_format
+  check (postcode is null or postcode ~ '^[A-Z]{1,2}[0-9][A-Z0-9]? [0-9][A-Z]{2}$');
 
 -- Stored lowercase and WITHOUT the leading "@": Instagram usernames are
 -- case-insensitive and limited to letters, digits, dots and underscores (max 30).

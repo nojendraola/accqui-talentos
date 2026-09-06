@@ -7,13 +7,16 @@ export const INSTAGRAM_ACCOUNT = {
   url: "https://instagram.com/accqui.ai",
 } as const;
 
-export const GIVEAWAY_FIELDS = ["fullName", "email", "address", "instagramHandle"] as const;
+export const GIVEAWAY_FIELDS = ["fullName", "email", "postcode", "address", "instagramHandle"] as const;
 export type GiveawayField = (typeof GIVEAWAY_FIELDS)[number];
 export type GiveawayFieldErrors = Partial<Record<GiveawayField, string>>;
 
 export type GiveawayEntry = {
   fullName: string;
   email: string;
+  /** Upper case, single standard space, e.g. "LS1 4AB". */
+  postcode: string;
+  /** The address line the person selected for that postcode (or typed). */
   address: string;
   /** Lowercase, no leading "@". */
   instagramHandle: string;
@@ -37,7 +40,8 @@ export const GIVEAWAY_MESSAGES = {
   fullName: "Enter your full name.",
   fullNameLong: `Keep your name under ${FULL_NAME_MAX} characters.`,
   email: "Enter a valid email address.",
-  address: "Enter your home address.",
+  postcode: "Enter a valid UK postcode.",
+  address: "Find your postcode, then select your address.",
   addressLong: `Keep your address under ${ADDRESS_MAX} characters.`,
   handleEmpty: "Enter your Instagram handle.",
   handleUrl: "Enter just your handle, for example @yourhandle, not a link.",
@@ -51,6 +55,15 @@ export function collapseWhitespace(raw: unknown): string {
 
 export function normalizeEmail(raw: unknown): string {
   return String(raw ?? "").trim().toLowerCase();
+}
+
+// Pragmatic UK postcode shape (outward + inward); the address provider does
+// the real lookup. Normalised to upper case with the single standard space.
+const POSTCODE_RE = /^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/;
+export function normalizePostcode(raw: unknown): string | null {
+  const compact = String(raw ?? "").toUpperCase().replace(/\s+/g, "");
+  if (!POSTCODE_RE.test(compact)) return null;
+  return `${compact.slice(0, -3)} ${compact.slice(-3)}`;
 }
 
 export function isValidEmail(email: string): boolean {
@@ -100,8 +113,11 @@ export function validateGiveawayEntry(
   const email = normalizeEmail(input.email);
   if (!isValidEmail(email)) fieldErrors.email = GIVEAWAY_MESSAGES.email;
 
+  const postcode = normalizePostcode(input.postcode);
+  if (!postcode) fieldErrors.postcode = GIVEAWAY_MESSAGES.postcode;
+
   const address = collapseWhitespace(input.address);
-  if (address.length < 5) fieldErrors.address = GIVEAWAY_MESSAGES.address;
+  if (address.length < 3) fieldErrors.address = GIVEAWAY_MESSAGES.address;
   else if (address.length > ADDRESS_MAX) fieldErrors.address = GIVEAWAY_MESSAGES.addressLong;
 
   const handle = normalizeInstagramHandle(input.instagramHandle);
@@ -114,8 +130,8 @@ export function validateGiveawayEntry(
           : GIVEAWAY_MESSAGES.handleInvalid;
   }
 
-  if (Object.keys(fieldErrors).length > 0 || !handle.ok) {
+  if (Object.keys(fieldErrors).length > 0 || !handle.ok || !postcode) {
     return { ok: false, fieldErrors };
   }
-  return { ok: true, entry: { fullName, email, address, instagramHandle: handle.handle } };
+  return { ok: true, entry: { fullName, email, postcode, address, instagramHandle: handle.handle } };
 }

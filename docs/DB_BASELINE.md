@@ -849,8 +849,8 @@ nothing until it is written.
 
 ### 0039 — waitlist giveaway fields, **WRITTEN, NOT APPLIED**
 
-The `/waitlist` giveaway landing collects a full name, home address and Instagram handle
-alongside the email the `waitlist` table already stores. 0039 adds those three columns plus
+The `/waitlist` giveaway landing collects a full name, postcode + selected address and Instagram handle
+alongside the email the `waitlist` table already stores. 0039 adds those four columns plus
 an `instagram_verification_status` that stays NULL until a handle exists and is `pending`
 from then on — the app never writes `verified`; there is no Instagram integration, so the
 follow check is a manual admin step.
@@ -858,6 +858,6 @@ follow check is a manual admin step.
 | | value |
 |---|---|
 | Applied | **NO** — apply with `apply_migration` before deploying the `/waitlist` page; the form's server action inserts these columns and will fail closed without them |
-| Change class | additive: 4 nullable columns, 4 CHECKs (`waitlist_full_name_length`, `waitlist_address_length`, `waitlist_instagram_handle_format`, `waitlist_instagram_status_coherent`), 2 column comments; no policy change |
+| Change class | additive: 5 nullable columns, 5 CHECKs (`waitlist_full_name_length`, `waitlist_address_length`, `waitlist_postcode_format`, `waitlist_instagram_handle_format`, `waitlist_instagram_status_coherent`), 2 column comments; no policy change |
 | Existing rows | untouched; new columns NULL, so status reads "no handle given", not "pending" |
-| Verify | `public.waitlist` has **11 columns** (was 7) and the 4 named constraints exist |
+| Verify | `public.waitlist` has **12 columns** (was 7) and the 5 named constraints exist |
