@@ -673,7 +673,7 @@
 .careers-page .vacancy-hero {
   width: min(100%, 1280px);
   margin: 0 auto;
-  padding: 42px clamp(20px, 4vw, 56px) clamp(72px, 9vw, 122px);
+  padding: 42px clamp(20px, 4vw, 56px) clamp(40px, 5vw, 64px);
 }
 
 .careers-page .vacancy-breadcrumb {
@@ -755,15 +755,17 @@
 .careers-page .vacancy-body {
   width: min(100%, 1180px);
   margin: 0 auto;
-  padding: 0 clamp(20px, 4vw, 56px) clamp(88px, 11vw, 150px);
+  padding: 0 clamp(20px, 4vw, 56px) clamp(56px, 7vw, 88px);
   display: grid;
   grid-template-columns: minmax(0, 1fr) 310px;
   align-items: start;
   gap: clamp(50px, 9vw, 120px);
 }
 
+.careers-page .vacancy-description .careers-kicker { margin-bottom: 12px; }
+
 .careers-page .vacancy-description section {
-  padding: clamp(48px, 6vw, 76px) 0;
+  padding: clamp(26px, 3.2vw, 38px) 0;
   border-top: 1px solid rgba(17, 24, 39, 0.12);
 }
 
@@ -775,14 +777,14 @@
   margin: 0;
   color: var(--careers-ink);
   font-family: var(--font-display);
-  font-size: clamp(32px, 4vw, 48px);
+  font-size: clamp(24px, 2.6vw, 32px);
   font-weight: 620;
-  letter-spacing: -0.04em;
-  line-height: 1.04;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
 }
 
 .careers-page .vacancy-description ul {
-  margin: 30px 0 0;
+  margin: 16px 0 0;
   padding: 0;
   display: grid;
   gap: 0;
@@ -790,7 +792,7 @@
 }
 
 .careers-page .vacancy-description li {
-  padding: 17px 0 17px 32px;
+  padding: 11px 0 11px 30px;
   position: relative;
   border-top: 1px solid rgba(17, 24, 39, 0.09);
   color: #525e72;
@@ -802,19 +804,20 @@
   content: "↗";
   position: absolute;
   left: 2px;
-  top: 17px;
+  top: 11px;
   color: var(--careers-blue);
   font-weight: 700;
 }
 
 .careers-page .vacancy-description__note {
-  padding: 40px !important;
+  margin-top: 8px;
+  padding: 28px !important;
   border: 0 !important;
   border-radius: 22px;
   background: var(--careers-wash);
 }
 
-.careers-page .vacancy-description__note h2 { font-size: clamp(28px, 3vw, 38px); }
+.careers-page .vacancy-description__note h2 { font-size: clamp(22px, 2.4vw, 28px); }
 
 .careers-page .vacancy-apply-card {
   /* Sits at the foot of the right column, level with the closing section. */
@@ -986,16 +989,16 @@
 /* Vacancy detail: description body copy, steps, legal */
 .careers-page .vacancy-description section > p {
   max-width: 66ch;
-  margin: 22px 0 0;
+  margin: 14px 0 0;
   color: #626d80;
   font-size: 16px;
   line-height: 1.72;
 }
 
-.careers-page .vacancy-description section > p + p { margin-top: 16px; }
+.careers-page .vacancy-description section > p + p { margin-top: 10px; }
 
 .careers-page .vacancy-steps {
-  margin: 30px 0 0;
+  margin: 16px 0 0;
   padding: 0;
   display: grid;
   gap: 0;
@@ -1005,7 +1008,7 @@
 
 .careers-page .vacancy-steps li {
   position: relative;
-  padding: 18px 0 18px 44px;
+  padding: 12px 0 12px 44px;
   border-top: 1px solid rgba(17, 24, 39, 0.09);
   color: #525e72;
   font-size: 15px;
@@ -1017,7 +1020,7 @@
   content: counter(vacancy-step, decimal-leading-zero);
   position: absolute;
   left: 0;
-  top: 21px;
+  top: 15px;
   color: var(--careers-blue);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -1193,7 +1196,7 @@
   .careers-page .vacancy-breadcrumb { align-items: flex-start; flex-wrap: wrap; }
   .careers-page .vacancy-hero h1 { font-size: clamp(45px, 13vw, 68px); }
   .careers-page .vacancy-snapshot > div { grid-template-columns: 92px minmax(0, 1fr); }
-  .careers-page .vacancy-description__note { padding: 28px !important; }
+  .careers-page .vacancy-description__note { padding: 22px !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
