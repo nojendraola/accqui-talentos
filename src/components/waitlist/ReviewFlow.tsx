@@ -7,18 +7,24 @@ import { ReviewPhotoUploader } from "@/components/waitlist/ReviewPhotoUploader";
 import { WrappedShareButton } from "@/components/waitlist/WrappedShareButton";
 import { submitRentingReview } from "@/app/review-actions";
 
-// One-question-per-screen renting-review flow — the gamified build.
+// One-question-per-screen renting-review flow — the gamified build, shortened.
 //
-// Screens (13; 2/3 are conditional on "who"):
-//   0 frustration · 1 who · 2 landlord · 3 agent · 4 property · 5 area ·
-//   6 overall · 7 lightning · 8 student · 9 name · 10 email · 11 consent ·
-//   12 success (Wrapped).
+// Screens (8; 2/3 conditional on "who"):
+//   0 frustration · 1 who · 2 landlord · 3 agent ·
+//   4 place + neighbourhood · 5 wrap-up (title, score, quick taps) ·
+//   6 confirm (name + email + consent) · 7 success (Wrapped).
 //
-// The four delight mechanics: red/green flag chips per dimension, tap-to-fill
-// suggestion chips, a completion progress bar, and
-// honest live reactions (real stats from /api/review-stats, shown only once a
-// meaningful sample exists). Voice is witty-warm, and it flexes to warm on the
-// heavy answers (eviction, safety) — no jokes there.
+// Screens 0–5 are the review itself and are the only ones the progress bar
+// counts: the bar reads "Review complete ✓" the moment those are done, so it
+// never stalls mid-nineties while the user finishes the light confirmation
+// coda (screen 6). property+area and overall+lightning+student were merged so
+// the flow feels like a handful of steps, not a survey.
+//
+// The delight mechanics kept: red/green flag chips per dimension, tap-to-fill
+// suggestion chips, a completion progress bar, and honest live reactions (real
+// stats from /api/review-stats, shown only once a meaningful sample exists).
+// Voice is witty-warm, and it flexes to warm on the heavy answers (eviction,
+// safety) — no jokes there.
 
 type Who = "landlord" | "both" | "agent";
 type YesNo = "" | "yes" | "no";
@@ -60,8 +66,11 @@ type Stats = {
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const TOTAL = 13;
-const SUCCESS = 12;
+// 8 screens (0..7). 0..5 are the review and drive the progress bar; FINAL (6)
+// is the confirmation coda shown at 100%; SUCCESS (7) is the Wrapped screen.
+const TOTAL = 8;
+const FINAL = 6;
+const SUCCESS = 7;
 
 const FRUSTRATIONS = [
   { em: "💸", label: "Deposit issues", key: "deposit" },
@@ -311,10 +320,21 @@ export function ReviewFlow() {
   for (let i = 0; i < TOTAL; i++) if (isVisible(i)) order.push(i);
 
   const pos = order.indexOf(step);
-  const rawPct = order.length ? Math.round(((pos + 1) / order.length) * 100) : 8;
-  const width = Math.min(rawPct, 100);
+  // Progress reflects the review screens only (0..FINAL-1). The last review
+  // screen tops out just under 100% and the confirmation coda (FINAL) reads a
+  // full "Review complete ✓" — so the bar signals done when the actual
+  // questions are done, not when the very last keystroke lands.
+  const substantive = order.filter((s) => s < FINAL);
+  const subPos = substantive.indexOf(step);
+  const reviewDone = step >= FINAL;
+  const width = reviewDone
+    ? 100
+    : substantive.length
+      ? Math.min(Math.round(((subPos + 1) / (substantive.length + 1)) * 100), 99)
+      : 8;
   const backVisible = pos > 0 && step < SUCCESS;
-  const progressLabel = step >= SUCCESS ? "Review submitted" : `${width}% complete`;
+  const progressLabel =
+    step >= SUCCESS ? "Review submitted" : reviewDone ? "Review complete ✓" : `${width}% complete`;
 
   function transitionTo(target: number, dir: "fwd" | "back") {
     if (target === step) return;
@@ -389,7 +409,7 @@ export function ReviewFlow() {
     setArea((ar) => (ar.name ? ar : { ...ar, name: a.area }));
   }
 
-  // Deposit reaction on the lightning round — warm, with a real fraction when
+  // Deposit reaction on the quick-taps block — warm, with a real fraction when
   // we have the sample for it, no invented number otherwise.
   function depositReaction(): string | null {
     if (depositReturned !== "No" && depositReturned !== "Partly") return null;
@@ -484,16 +504,22 @@ export function ReviewFlow() {
     inert: activated === i ? undefined : true,
   });
 
-  const v2 = landlord.name.trim() !== "" && landlord.rating > 0 && landlord.text.trim() !== "";
-  const v3 = agent.name.trim() !== "" && agent.rating > 0 && agent.text.trim() !== "";
-  const v4 = property.address !== "" && property.rating > 0 && property.text.trim() !== "";
-  const v5 = area.name.trim() !== "" && area.rating > 0 && area.text.trim() !== "";
-  const v6 = overall.title.trim() !== "" && overall.rating > 0;
-  const v7 = stayLength !== "" && rentAmount !== "" && rentAgain !== "" && depositReturned !== "";
-  const v8 = student === "no" || (student === "yes" && university.trim() !== "");
-  const v9 = name.trim() !== "";
-  const v10 = EMAIL_RE.test(email.trim());
-  const v11 = consentWaitlist && consentPublic;
+  // Per-screen gates. Free-text stays required only where it is the whole point
+  // of the question (the "what should the next tenant know" fields); the area
+  // note and the student question are optional so a merged screen never feels
+  // like a wall of required inputs.
+  const vLandlord = landlord.name.trim() !== "" && landlord.rating > 0 && landlord.text.trim() !== "";
+  const vAgent = agent.name.trim() !== "" && agent.rating > 0 && agent.text.trim() !== "";
+  const vProperty = property.address !== "" && property.rating > 0 && property.text.trim() !== "";
+  const vArea = area.name.trim() !== "" && area.rating > 0;
+  const vPlace = vProperty && vArea; // screen 4 (place + neighbourhood)
+  const vOverall = overall.title.trim() !== "" && overall.rating > 0;
+  const vQuick = stayLength !== "" && rentAmount !== "" && rentAgain !== "" && depositReturned !== "";
+  const vWrap = vOverall && vQuick; // screen 5 (title + score + quick taps)
+  const vName = name.trim() !== "";
+  const vEmail = EMAIL_RE.test(email.trim());
+  const vConsent = consentWaitlist && consentPublic;
+  const vConfirm = vName && vEmail && vConsent; // screen 6 (confirmation coda)
 
   // Wrapped: a light, derived personality + the top flag chosen.
   // Only count flags for entities actually being submitted (handleSubmit nulls
@@ -605,7 +631,7 @@ export function ReviewFlow() {
             <Suggs items={SUGG.landlord} onPick={(t) => setLandlord((p) => ({ ...p, text: appendText(p.text, t) }))} />
           </div>
           <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v2} onClick={goNext}>Continue</button>
+            <button type="button" className="flow-cta" disabled={!vLandlord} onClick={goNext}>Continue</button>
           </div>
         </div>
 
@@ -633,20 +659,21 @@ export function ReviewFlow() {
             <Suggs items={SUGG.agent} onPick={(t) => setAgent((p) => ({ ...p, text: appendText(p.text, t) }))} />
           </div>
           <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v3} onClick={goNext}>Continue</button>
+            <button type="button" className="flow-cta" disabled={!vAgent} onClick={goNext}>Continue</button>
           </div>
         </div>
 
-        {/* 4 — property */}
+        {/* 4 — place + neighbourhood (property merged with area) */}
         <div {...screenProps(4)}>
-          <p className="q">Review your property</p>
+          <p className="q">Your place &amp; the neighbourhood</p>
+          <p className="q-help">Two quick ratings for where you actually lived.</p>
           <div className="field">
             <label className="lbl">Postcode and address</label>
             <AddressLookup onSelect={onAddressSelect} />
             {property.address ? <div className="picked on">✓ {property.address}</div> : null}
           </div>
           <div className="field">
-            <label className="lbl">Rating</label>
+            <label className="lbl">The property</label>
             <Stars name="Property" value={property.rating} onChange={(v) => setProperty({ ...property, rating: v })} />
           </div>
           <div className="field">
@@ -663,43 +690,39 @@ export function ReviewFlow() {
             <label className="lbl">Photos of the place <span className="opt">Optional</span></label>
             <ReviewPhotoUploader getDraftId={getDraftId} />
           </div>
+
+          <div className="qgroup">
+            <p className="qsub">Now the neighbourhood</p>
+            <div className="field">
+              <label className="lbl">Area</label>
+              <input className="inp" placeholder="Filled from your postcode, or type it" value={area.name}
+                onChange={(e) => setArea({ ...area, name: e.target.value })} />
+            </div>
+            <div className="field">
+              <label className="lbl">Rating</label>
+              <Stars name="Area" value={area.rating} onChange={(v) => setArea({ ...area, rating: v })} />
+            </div>
+            <div className="field">
+              <label className="lbl">Tap what fits</label>
+              <FlagPicker sets={FLAGS.area} value={area.flags} onToggle={(f) => toggleFlag(setArea, f)} />
+            </div>
+            <div className="field">
+              <label className="lbl">Anything people only learn after living here? <span className="opt">Optional</span></label>
+              <textarea className="txta" placeholder="Local knowledge a newcomer wouldn't have…" value={area.text}
+                onChange={(e) => setArea({ ...area, text: e.target.value })} />
+              <Suggs items={SUGG.area} onPick={(t) => setArea((p) => ({ ...p, text: appendText(p.text, t) }))} />
+            </div>
+          </div>
+
           <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v4} onClick={goNext}>Continue</button>
+            <button type="button" className="flow-cta" disabled={!vPlace} onClick={goNext}>Continue</button>
           </div>
         </div>
 
-        {/* 5 — area */}
+        {/* 5 — wrap-up: title + overall score + quick taps + student */}
         <div {...screenProps(5)}>
-          <p className="q">Review your area</p>
-          <p className="q-help">The neighbourhood you actually lived in.</p>
-          <div className="field">
-            <label className="lbl">Area</label>
-            <input className="inp" placeholder="Filled from your postcode, or type it" value={area.name}
-              onChange={(e) => setArea({ ...area, name: e.target.value })} />
-          </div>
-          <div className="field">
-            <label className="lbl">Rating</label>
-            <Stars name="Area" value={area.rating} onChange={(v) => setArea({ ...area, rating: v })} />
-          </div>
-          <div className="field">
-            <label className="lbl">Tap what fits</label>
-            <FlagPicker sets={FLAGS.area} value={area.flags} onToggle={(f) => toggleFlag(setArea, f)} />
-          </div>
-          <div className="field">
-            <label className="lbl">What&apos;s something people only learn after living here?</label>
-            <textarea className="txta" placeholder="Local knowledge a newcomer wouldn't have…" value={area.text}
-              onChange={(e) => setArea({ ...area, text: e.target.value })} />
-            <Suggs items={SUGG.area} onPick={(t) => setArea((p) => ({ ...p, text: appendText(p.text, t) }))} />
-          </div>
-          <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v5} onClick={goNext}>Continue</button>
-          </div>
-        </div>
-
-        {/* 6 — overall */}
-        <div {...screenProps(6)}>
-          <p className="q">Sum it up</p>
-          <p className="q-help">A title and one overall score for the whole experience.</p>
+          <p className="q">Wrap up your review</p>
+          <p className="q-help">A title, one overall score, then a few quick taps.</p>
           <div className="field">
             <label className="lbl">Title your review</label>
             <input className="inp" placeholder="e.g. Lovely flat, slow landlord" value={overall.title}
@@ -716,16 +739,11 @@ export function ReviewFlow() {
             <Stars name="Overall" big value={overall.rating} onChange={(v) => setOverall({ ...overall, rating: v })} />
             <div className="star-lbl">{OVERALL_LABELS[overall.rating]}</div>
           </div>
-          <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v6} onClick={goNext}>Continue</button>
-          </div>
-        </div>
 
-        {/* 7 — lightning */}
-        <div {...screenProps(7)}>
-          <span className="lightning">⚡ Lightning round</span>
-          <p className="q">A few quick taps.</p>
-          <p className="q-help">The fastest, most useful part.</p>
+          <div className="qgroup">
+            <p className="qsub">⚡ Quick taps</p>
+            <p className="qhint">Fast, and the most useful part for the next renter.</p>
+          </div>
           <div className="qgroup">
             <p className="qsub">How long did you live there?</p>
             <div className="opts">
@@ -760,77 +778,56 @@ export function ReviewFlow() {
             </div>
             {depositReaction() ? <div className="react warm">{depositReaction()}</div> : null}
           </div>
-          <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v7} onClick={goNext}>Continue</button>
-          </div>
-        </div>
-
-        {/* 8 — student */}
-        <div {...screenProps(8)}>
-          <p className="q">Are you a university student?</p>
-          <p className="q-help">This helps us understand the student-renter picture accurately.</p>
-          <div className="yesno">
-            <button type="button" className="yn" aria-checked={student === "yes"} role="radio" onClick={() => setStudent("yes")}>Yes</button>
-            <button type="button" className="yn" aria-checked={student === "no"} role="radio" onClick={() => setStudent("no")}>No</button>
-          </div>
-          {student === "yes" ? (
-            <div className="uni on">
-              <div className="field" style={{ marginTop: 14 }}>
-                <label className="lbl">Which university?</label>
-                <input className="inp" list="wl-unis" placeholder="Start typing…" value={university}
-                  onChange={(e) => setUniversity(e.target.value)} />
-                <datalist id="wl-unis">
-                  <option>University of Leeds</option><option>Leeds Beckett University</option>
-                  <option>University of Manchester</option><option>Manchester Metropolitan University</option>
-                  <option>University College London</option><option>King&apos;s College London</option>
-                  <option>University of Birmingham</option><option>University of Bristol</option>
-                  <option>University of Sheffield</option><option>University of Nottingham</option>
-                  <option>Cardiff University</option><option>University of Glasgow</option>
-                  <option>University of Edinburgh</option><option>Newcastle University</option>
-                  <option>University of Liverpool</option><option>Durham University</option>
-                  <option>University of Warwick</option><option>Coventry University</option>
-                </datalist>
-              </div>
+          <div className="qgroup">
+            <p className="qsub">Are you a university student? <span className="opt">Optional</span></p>
+            <div className="yesno">
+              <button type="button" className="yn" aria-checked={student === "yes"} role="radio" onClick={() => setStudent(student === "yes" ? "" : "yes")}>Yes</button>
+              <button type="button" className="yn" aria-checked={student === "no"} role="radio" onClick={() => setStudent(student === "no" ? "" : "no")}>No</button>
             </div>
-          ) : null}
+            {student === "yes" ? (
+              <div className="uni on">
+                <div className="field" style={{ marginTop: 14 }}>
+                  <label className="lbl">Which university?</label>
+                  <input className="inp" list="wl-unis" placeholder="Start typing…" value={university}
+                    onChange={(e) => setUniversity(e.target.value)} />
+                  <datalist id="wl-unis">
+                    <option>University of Leeds</option><option>Leeds Beckett University</option>
+                    <option>University of Manchester</option><option>Manchester Metropolitan University</option>
+                    <option>University College London</option><option>King&apos;s College London</option>
+                    <option>University of Birmingham</option><option>University of Bristol</option>
+                    <option>University of Sheffield</option><option>University of Nottingham</option>
+                    <option>Cardiff University</option><option>University of Glasgow</option>
+                    <option>University of Edinburgh</option><option>Newcastle University</option>
+                    <option>University of Liverpool</option><option>Durham University</option>
+                    <option>University of Warwick</option><option>Coventry University</option>
+                  </datalist>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
           <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v8} onClick={goNext}>Continue</button>
+            <button type="button" className="flow-cta" disabled={!vWrap} onClick={goNext}>Continue</button>
           </div>
         </div>
 
-        {/* 9 — name */}
-        <div {...screenProps(9)}>
-          <p className="q">What should we call you?</p>
-          <p className="q-help">First name is plenty. We never publish it.</p>
-          <div className="field">
-            <input className="inp" placeholder="Your first name" autoComplete="given-name" value={name}
-              onChange={(e) => setName(e.target.value)} />
-          </div>
-          <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v9} onClick={goNext}>Continue</button>
-          </div>
-        </div>
-
-        {/* 10 — email */}
-        <div {...screenProps(10)}>
+        {/* 6 — confirm: name + email + consent + submit (the light coda) */}
+        <div {...screenProps(6)}>
           <div className="give-note">
-            <span className="em" aria-hidden="true">✓</span>
-            <span>Last step. We&apos;ll send your confirmation and keep you informed as Accqui opens to more renters.</span>
+            <span className="em" aria-hidden="true">🎉</span>
+            <span>That&apos;s your review done — thank you. Last thing, so we can confirm it and keep you posted as Accqui opens to more renters.</span>
           </div>
           <p className="q">Where should we send your confirmation?</p>
           <div className="field">
+            <label className="lbl">Your first name <span className="q-help" style={{ display: "inline" }}>— we never publish it</span></label>
+            <input className="inp" placeholder="Your first name" autoComplete="given-name" value={name}
+              onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div className="field">
+            <label className="lbl">Email</label>
             <input className="inp" type="email" placeholder="you@example.com" autoComplete="email" value={email}
               onChange={(e) => setEmail(e.target.value)} />
           </div>
-          <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v10} onClick={goNext}>Continue</button>
-          </div>
-        </div>
-
-        {/* 11 — consent + submit */}
-        <div {...screenProps(11)}>
-          <p className="q">One last thing.</p>
-          <p className="q-help">Choose how Accqui may use your contact details and your review.</p>
           <label className="consent">
             <input type="checkbox" checked={consentWaitlist} onChange={(e) => setConsentWaitlist(e.target.checked)} />
             <span>Add me to the <b>Accqui renter waitlist</b> and email me when the platform opens near me.</span>
@@ -845,14 +842,14 @@ export function ReviewFlow() {
           </p>
           {error ? <p className="flow-error" role="alert">{error}</p> : null}
           <div className="cta-row">
-            <button type="button" className="flow-cta" disabled={!v11 || submitting} onClick={handleSubmit}>
+            <button type="button" className="flow-cta" disabled={!vConfirm || submitting} onClick={handleSubmit}>
               {submitting ? "Submitting…" : "Submit review + join waitlist"}
             </button>
           </div>
         </div>
 
-        {/* 12 — success / wrapped */}
-        <div {...screenProps(12)}>
+        {/* 7 — success / wrapped */}
+        <div {...screenProps(7)}>
           <div className="done">
             <div className="em" aria-hidden="true">🎉</div>
             <h2>{name.trim() ? `${name.trim()}, your review is in.` : "Your review is in."}</h2>
