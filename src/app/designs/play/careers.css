@@ -825,38 +825,20 @@
   color: #fff;
 }
 
-.careers-page .vacancy-apply-card > span {
-  color: #9bb1ff;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
 .careers-page .vacancy-apply-card h2 {
-  margin-top: 26px;
+  margin-top: 0;
   color: #fff;
   font-size: 32px;
 }
 
 .careers-page .vacancy-apply-card p {
-  margin: 16px 0 24px;
+  margin: 14px 0 24px;
   color: rgba(255, 255, 255, 0.6);
   font-size: 14px;
   line-height: 1.6;
 }
 
 .careers-page .vacancy-apply-card .careers-light-btn { width: 100%; }
-
-.careers-page .vacancy-apply-card small {
-  margin-top: 16px;
-  display: block;
-  color: rgba(255, 255, 255, 0.4);
-  font-size: 10px;
-  line-height: 1.5;
-  text-align: center;
-}
 
 .careers-page .related-vacancies {
   width: min(100%, 1280px);
@@ -1138,19 +1120,6 @@
   outline: 3px solid var(--careers-blue);
   outline-offset: 3px;
 }
-
-.careers-page .vacancy-apply-card__secondary {
-  margin-top: 12px;
-  display: block;
-  color: rgba(255, 255, 255, 0.78);
-  font-size: 13px;
-  font-weight: 650;
-  text-align: center;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.careers-page .vacancy-apply-card__secondary:hover { color: #fff; }
 
 /* Responsive */
 @media (max-width: 1080px) {

@@ -1,19 +1,21 @@
 // Job description PDF generator (pdf-lib). Server-only.
 //
-// Renders ONE career vacancy as a clean, paginated A4 document built from the
+// Renders ONE career vacancy as a plain, paginated A4 document built from the
 // same `CareerVacancy` record that drives the web page, so the download can
 // never drift from what a candidate read on screen. Pure pdf-lib, no images.
 //
+// Deliberately monochrome and unadorned: black text, hairline rules, no tint,
+// no colour, no footer. It should print cleanly and read like a document, not
+// a web page.
+//
 // Copy discipline matches the page: nothing here states or implies pay, hours
-// or benefits, and the informal-contact and closing-date lines are the shared
-// constants from `@/lib/careers/vacancies`, not retyped strings.
+// or benefits, and the informal-contact line is the shared constant from
+// `@/lib/careers/vacancies`, not a retyped string.
 
-import { PDFDocument, StandardFonts } from "pdf-lib";
-import { legalLine } from "@/lib/legal";
+import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
 import {
   ADJUSTMENTS_EMAIL,
   CLOSING_NOTE,
-  closingLine,
   informalContactLine,
   type CareerVacancy,
 } from "@/lib/careers/vacancies";
@@ -22,121 +24,122 @@ import {
   PAGE_H,
   MARGIN,
   CONTENT_W,
-  MIN_Y,
-  INK,
-  MUTED,
-  BLUE,
-  HAIRLINE,
-  TILE_FILL,
-  formatDate,
   sanitise,
   wrapText,
-  addPage,
-  drawWrapped,
   type Ctx,
-  type Cursor,
 } from "./primitives";
 
 export interface VacancyPdfInput {
   vacancy: CareerVacancy;
-  /** Absolute URL of the web page this document mirrors. */
+  /** Absolute URL of the web page this document mirrors; printed as the apply link. */
   pageUrl: string;
-  /** When the document was produced. */
+  /** When the document was produced. Recorded in metadata only. */
   generatedAt: Date;
 }
 
-// ── Drawing helpers ────────────────────────────────────────────────────────
+// ── Monochrome palette ─────────────────────────────────────────────────────
+
+const BLACK = rgb(0, 0, 0);
+const GREY = rgb(0.4, 0.4, 0.4);
+const RULE = rgb(0.75, 0.75, 0.75);
+
+// Content stops here so nothing runs into the bottom margin. There is no
+// footer, so the floor is simply the page margin.
+const FLOOR = MARGIN;
+
+interface Cursor {
+  page: PDFPage;
+  y: number;
+}
+
+// ── Page + text helpers (local: the shared ones draw a footer) ─────────────
+
+function newPage(ctx: Ctx): PDFPage {
+  return ctx.doc.addPage([PAGE_W, PAGE_H]);
+}
 
 function ensureSpace(ctx: Ctx, cur: Cursor, needed: number): void {
-  if (cur.y - needed < MIN_Y) {
-    cur.page = addPage(ctx);
+  if (cur.y - needed < FLOOR) {
+    cur.page = newPage(ctx);
     cur.y = PAGE_H - MARGIN;
   }
 }
 
-function kicker(ctx: Ctx, cur: Cursor, text: string): void {
-  ensureSpace(ctx, cur, 60);
-  cur.y -= 26;
+function drawLines(
+  ctx: Ctx,
+  cur: Cursor,
+  lines: string[],
+  opts: { font: PDFFont; size: number; color: ReturnType<typeof rgb>; leading: number; x?: number },
+): void {
+  for (const line of lines) {
+    ensureSpace(ctx, cur, opts.leading);
+    cur.y -= opts.leading;
+    if (line) {
+      cur.page.drawText(line, {
+        x: opts.x ?? MARGIN,
+        y: cur.y,
+        size: opts.size,
+        font: opts.font,
+        color: opts.color,
+      });
+    }
+  }
+}
+
+function wrapped(
+  ctx: Ctx,
+  cur: Cursor,
+  text: string,
+  opts: { font: PDFFont; size: number; color: ReturnType<typeof rgb>; leading: number },
+): void {
+  drawLines(ctx, cur, wrapText(opts.font, sanitise(ctx, text), opts.size, CONTENT_W), opts);
+}
+
+function rule(cur: Cursor): void {
   cur.page.drawLine({
-    start: { x: MARGIN, y: cur.y + 4 },
-    end: { x: MARGIN + 18, y: cur.y + 4 },
-    thickness: 1.2,
-    color: BLUE,
-  });
-  cur.page.drawText(sanitise(ctx, text.toUpperCase()), {
-    x: MARGIN + 26,
-    y: cur.y,
-    size: 8,
-    font: ctx.bold,
-    color: BLUE,
+    start: { x: MARGIN, y: cur.y },
+    end: { x: PAGE_W - MARGIN, y: cur.y },
+    thickness: 0.5,
+    color: RULE,
   });
 }
 
 function heading(ctx: Ctx, cur: Cursor, text: string): void {
-  cur.y -= 4;
-  drawWrapped(ctx, cur, text, { font: ctx.bold, size: 16, color: INK, leading: 20 });
-  cur.y -= 4;
+  // Keep the heading with at least two lines of what follows it.
+  ensureSpace(ctx, cur, 100);
+  cur.y -= 22;
+  rule(cur);
+  cur.y -= 2;
+  wrapped(ctx, cur, text, { font: ctx.bold, size: 13, color: BLACK, leading: 20 });
+  cur.y -= 2;
 }
 
 function paragraph(ctx: Ctx, cur: Cursor, text: string): void {
-  drawWrapped(ctx, cur, text, { font: ctx.regular, size: 10.5, color: INK, leading: 15 });
+  wrapped(ctx, cur, text, { font: ctx.regular, size: 10.5, color: BLACK, leading: 15 });
   cur.y -= 6;
 }
 
-function bullets(ctx: Ctx, cur: Cursor, items: readonly string[]): void {
-  const indent = 14;
-  for (const item of items) {
-    const lines = wrapText(ctx.regular, sanitise(ctx, item), 10.5, CONTENT_W - indent);
-    ensureSpace(ctx, cur, 15 * Math.min(lines.length, 2) + 4);
-    let first = true;
-    for (const line of lines) {
-      if (cur.y - 15 < MIN_Y) {
-        cur.page = addPage(ctx);
-        cur.y = PAGE_H - MARGIN;
-      }
-      cur.y -= 15;
-      if (first) {
-        cur.page.drawText("-", {
-          x: MARGIN + 2,
-          y: cur.y,
-          size: 10.5,
-          font: ctx.bold,
-          color: BLUE,
-        });
-        first = false;
-      }
-      cur.page.drawText(line, {
-        x: MARGIN + indent,
-        y: cur.y,
-        size: 10.5,
-        font: ctx.regular,
-        color: INK,
-      });
-    }
-    cur.y -= 3;
-  }
-  cur.y -= 4;
-}
-
-function numbered(ctx: Ctx, cur: Cursor, items: readonly string[]): void {
-  const indent = 22;
+function list(
+  ctx: Ctx,
+  cur: Cursor,
+  items: readonly string[],
+  marker: (index: number) => string,
+  indent: number,
+): void {
   items.forEach((item, index) => {
     const lines = wrapText(ctx.regular, sanitise(ctx, item), 10.5, CONTENT_W - indent);
-    ensureSpace(ctx, cur, 15 * Math.min(lines.length, 2) + 4);
+    ensureSpace(ctx, cur, 15 * Math.min(lines.length, 2) + 3);
     let first = true;
     for (const line of lines) {
-      if (cur.y - 15 < MIN_Y) {
-        cur.page = addPage(ctx);
-        cur.y = PAGE_H - MARGIN;
-      }
+      ensureSpace(ctx, cur, 15);
       cur.y -= 15;
       if (first) {
-        cur.page.drawText(String(index + 1).padStart(2, "0"), {
+        cur.page.drawText(marker(index), {
           x: MARGIN,
           y: cur.y,
-          size: 8.5,
-          font: ctx.bold,
-          color: BLUE,
+          size: 10.5,
+          font: ctx.regular,
+          color: BLACK,
         });
         first = false;
       }
@@ -145,7 +148,7 @@ function numbered(ctx: Ctx, cur: Cursor, items: readonly string[]): void {
         y: cur.y,
         size: 10.5,
         font: ctx.regular,
-        color: INK,
+        color: BLACK,
       });
     }
     cur.y -= 3;
@@ -153,54 +156,50 @@ function numbered(ctx: Ctx, cur: Cursor, items: readonly string[]): void {
   cur.y -= 4;
 }
 
-/** Two-column label/value rows on a tinted panel. Height is measured first so the panel never splits a row. */
-function factsPanel(ctx: Ctx, cur: Cursor, rows: readonly [string, string][]): void {
-  const labelW = 110;
-  const valueW = CONTENT_W - labelW - 28;
-  const rowLeading = 13;
-  const wrapped = rows.map(([label, value]) => ({
+const bullets = (ctx: Ctx, cur: Cursor, items: readonly string[]) =>
+  list(ctx, cur, items, () => "•", 14);
+const numbered = (ctx: Ctx, cur: Cursor, items: readonly string[]) =>
+  list(ctx, cur, items, (i) => `${i + 1}.`, 18);
+
+/** Label / value rows separated by hairlines. Height is measured first so the table never splits a row. */
+function facts(ctx: Ctx, cur: Cursor, rows: readonly [string, string][]): void {
+  const labelW = 100;
+  const valueW = CONTENT_W - labelW;
+  const leading = 13;
+  const wrappedRows = rows.map(([label, value]) => ({
     label,
-    lines: wrapText(ctx.bold, sanitise(ctx, value), 10, valueW),
+    lines: wrapText(ctx.regular, sanitise(ctx, value), 10, valueW),
   }));
-  const height =
-    wrapped.reduce((sum, row) => sum + row.lines.length * rowLeading + 8, 0) + 16;
 
-  ensureSpace(ctx, cur, height + 12);
-  const top = cur.y - 12;
-  cur.page.drawRectangle({
-    x: MARGIN,
-    y: top - height,
-    width: CONTENT_W,
-    height,
-    color: TILE_FILL,
-    borderColor: HAIRLINE,
-    borderWidth: 0.5,
-  });
-
-  let y = top - 12;
-  for (const row of wrapped) {
-    y -= rowLeading;
-    cur.page.drawText(sanitise(ctx, row.label.toUpperCase()), {
-      x: MARGIN + 14,
-      y,
-      size: 7.5,
+  cur.y -= 6;
+  rule(cur);
+  for (const row of wrappedRows) {
+    const height = row.lines.length * leading + 10;
+    ensureSpace(ctx, cur, height);
+    cur.y -= 5;
+    const labelY = cur.y - leading;
+    cur.page.drawText(sanitise(ctx, row.label), {
+      x: MARGIN,
+      y: labelY,
+      size: 8.5,
       font: ctx.regular,
-      color: MUTED,
+      color: GREY,
     });
-    let lineY = y;
+    let lineY = cur.y;
     for (const line of row.lines) {
+      lineY -= leading;
       cur.page.drawText(line, {
-        x: MARGIN + 14 + labelW,
+        x: MARGIN + labelW,
         y: lineY,
         size: 10,
-        font: ctx.bold,
-        color: INK,
+        font: ctx.regular,
+        color: BLACK,
       });
-      lineY -= rowLeading;
     }
-    y = lineY + rowLeading - 8;
+    cur.y = lineY - 5;
+    rule(cur);
   }
-  cur.y = top - height - 6;
+  cur.y -= 6;
 }
 
 // ── Generator ──────────────────────────────────────────────────────────────
@@ -219,60 +218,38 @@ export async function generateVacancyPdf(input: VacancyPdfInput): Promise<Uint8A
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const charset = new Set(regular.getCharacterSet());
 
-  const ctx: Ctx = {
-    doc,
-    regular,
-    bold,
-    charset,
-    footerLine1: `${legalLine()}`,
-    footerLine2: `Job description generated ${formatDate(generatedAt)} from ${pageUrl}. The web page is the current version.`,
-  };
-
-  const cur: Cursor = { page: addPage(ctx), y: PAGE_H - MARGIN };
+  const ctx: Ctx = { doc, regular, bold, charset, footerLine1: "", footerLine2: "" };
+  const cur: Cursor = { page: newPage(ctx), y: PAGE_H - MARGIN };
 
   // ── Masthead ────────────────────────────────────────────────────────────
-  cur.page.drawText("Accqui", {
-    x: MARGIN,
-    y: cur.y - 18,
-    size: 18,
-    font: bold,
-    color: INK,
-  });
-  const right = "JOB DESCRIPTION";
-  cur.page.drawText(right, {
-    x: PAGE_W - MARGIN - bold.widthOfTextAtSize(right, 8),
+  cur.page.drawText("Accqui", { x: MARGIN, y: cur.y - 16, size: 16, font: bold, color: BLACK });
+  const label = "Job description";
+  cur.page.drawText(label, {
+    x: PAGE_W - MARGIN - regular.widthOfTextAtSize(label, 9),
     y: cur.y - 14,
-    size: 8,
-    font: bold,
-    color: BLUE,
+    size: 9,
+    font: regular,
+    color: GREY,
   });
-  cur.y -= 34;
-  cur.page.drawLine({
-    start: { x: MARGIN, y: cur.y },
-    end: { x: PAGE_W - MARGIN, y: cur.y },
-    thickness: 0.75,
-    color: HAIRLINE,
-  });
+  cur.y -= 30;
+  rule(cur);
 
   // ── Title block ─────────────────────────────────────────────────────────
-  cur.y -= 26;
-  cur.page.drawText(sanitise(ctx, `${vacancy.team}  /  ${vacancy.engagement}`.toUpperCase()), {
-    x: MARGIN,
-    y: cur.y,
-    size: 8,
-    font: bold,
-    color: BLUE,
-  });
+  cur.y -= 22;
+  const kicker = [
+    vacancy.team,
+    vacancy.engagement,
+    ...(vacancy.openings > 1 ? [`${vacancy.openings} places`] : []),
+  ].join("  /  ");
+  cur.page.drawText(sanitise(ctx, kicker), { x: MARGIN, y: cur.y, size: 9, font: regular, color: GREY });
   cur.y -= 6;
-  drawWrapped(ctx, cur, vacancy.title, { font: bold, size: 26, color: INK, leading: 30 });
+  wrapped(ctx, cur, vacancy.title, { font: bold, size: 24, color: BLACK, leading: 28 });
   cur.y -= 4;
-  drawWrapped(ctx, cur, vacancy.summary, { font: regular, size: 12, color: MUTED, leading: 17 });
-  cur.y -= 8;
+  wrapped(ctx, cur, vacancy.summary, { font: regular, size: 11.5, color: BLACK, leading: 16 });
+  cur.y -= 6;
 
   // ── Facts ───────────────────────────────────────────────────────────────
-  factsPanel(ctx, cur, [
-    ["Team", vacancy.team],
-    ["Type", vacancy.openings > 1 ? `${vacancy.engagement} · ${vacancy.openings} places` : vacancy.engagement],
+  facts(ctx, cur, [
     ["Level", vacancy.level],
     ["Location", `${vacancy.workPattern}, ${vacancy.location}`],
     ["Reports to", vacancy.reportsTo],
@@ -280,55 +257,41 @@ export async function generateVacancyPdf(input: VacancyPdfInput): Promise<Uint8A
     ["Closing", `${vacancy.closing}. ${CLOSING_NOTE}`],
   ]);
 
-  // ── Before you apply ────────────────────────────────────────────────────
-  cur.y -= 8;
+  cur.y -= 4;
   paragraph(ctx, cur, informalContactLine());
-  paragraph(ctx, cur, closingLine());
 
   // ── Sections ────────────────────────────────────────────────────────────
-  kicker(ctx, cur, "About the role");
-  heading(ctx, cur, "What this role is for");
+  heading(ctx, cur, "About the role");
   for (const p of vacancy.about) paragraph(ctx, cur, p);
 
-  kicker(ctx, cur, "What you will do");
-  heading(ctx, cur, "Responsibilities");
+  heading(ctx, cur, "What you will do");
   bullets(ctx, cur, vacancy.responsibilities);
 
-  kicker(ctx, cur, "What you will bring");
-  heading(ctx, cur, "What we are looking for");
+  heading(ctx, cur, "What you will bring");
   bullets(ctx, cur, vacancy.requirements);
 
-  kicker(ctx, cur, "Nice to have");
-  heading(ctx, cur, "Helpful, not required");
+  heading(ctx, cur, "Nice to have");
   bullets(ctx, cur, vacancy.niceToHave);
 
-  kicker(ctx, cur, "What you will get");
-  heading(ctx, cur, "Why this is worth your time");
+  heading(ctx, cur, "What you will get");
   bullets(ctx, cur, vacancy.youWillGet);
 
-  kicker(ctx, cur, "How we hire for this role");
-  heading(ctx, cur, "Four steps, no mystery stage");
+  heading(ctx, cur, "How we hire for this role");
   numbered(ctx, cur, [
-    `Apply. One question at a time, auto-saved. Around 25 to 35 minutes. You can choose up to three roles in one application. Applications close on ${vacancy.closing}.`,
+    "Apply. One question at a time, auto-saved. Around 25 to 35 minutes. You can choose up to three roles in one application.",
     "A person reads it. Every application is read by someone on the team. Software keeps us organised; it does not decide.",
     `A conversation. ${vacancy.conversation}`,
     "A clear answer. Either way, you hear back, and you can follow your status in your portal.",
   ]);
 
-  kicker(ctx, cur, "How to apply");
-  heading(ctx, cur, "Apply online");
+  heading(ctx, cur, "How to apply");
   paragraph(
     ctx,
     cur,
     `Apply at ${pageUrl}. Job descriptions describe a direction, not a perfect person. If the problem pulls you in and you can show us how you think, we would rather hear from you.`,
   );
 
-  kicker(ctx, cur, "Right to work, equal opportunities and adjustments");
-  paragraph(
-    ctx,
-    cur,
-    "You need to already have the right to work in the UK for the duration of the role. We are not able to sponsor visas.",
-  );
+  heading(ctx, cur, "Equal opportunities and adjustments");
   paragraph(
     ctx,
     cur,

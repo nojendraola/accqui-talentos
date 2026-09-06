@@ -231,7 +231,6 @@ export default async function VacancyPage({
                 <li>
                   <strong>Apply.</strong> One question at a time, auto-saved.
                   Around 25 to 35 minutes. You can choose up to three roles.
-                  Applications close on {vacancy.closing}.
                 </li>
                 <li>
                   <strong>A person reads it.</strong> Every application is read
@@ -258,11 +257,7 @@ export default async function VacancyPage({
             </section>
 
             <section className="vacancy-description__legal">
-              <h2>Right to work, equal opportunities and adjustments</h2>
-              <p>
-                You need to already have the right to work in the UK for the
-                duration of the role. We are not able to sponsor visas.
-              </p>
+              <h2>Equal opportunities and adjustments</h2>
               <p>
                 Accqui is an equal opportunities organisation. We assess
                 applications on judgement, curiosity and evidence, and we
@@ -275,19 +270,14 @@ export default async function VacancyPage({
           </article>
 
           <aside className="vacancy-apply-card">
-            <span>{vacancy.engagement}</span>
-            <h2>Show us how you think.</h2>
+            <h2>Ready to apply?</h2>
             <p>
-              One application can cover up to three roles. It auto-saves, so
-              you can leave and return.
+              Show us how you think. The application auto-saves, so you can
+              leave and come back.
             </p>
             <Link href={applyHref} className="careers-light-btn">
               Start your application <span aria-hidden="true">↗</span>
             </Link>
-            <a href={pdfHref} className="vacancy-apply-card__secondary">
-              Download the job description (PDF)
-            </a>
-            <small>25 to 35 minutes when completed thoughtfully.</small>
           </aside>
         </div>
 
