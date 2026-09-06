@@ -1011,52 +1011,20 @@
   color: var(--ink);
   font-weight: 600;
 }
-.wl .give-sec {
-  margin-top: 36px;
+.wl .back-up {
+  margin: 48px 0 0;
   text-align: center;
-  border-radius: 20px;
-  padding: 34px 26px;
-  color: #eaf0fb;
-  background: var(--navy);
-  background-image: radial-gradient(500px 260px at 78% -20%, rgba(79, 116, 255, 0.5), transparent 62%);
 }
-.wl .give-sec .em {
-  font-size: 38px;
-}
-.wl .give-sec h3 {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: clamp(23px, 3.4vw, 32px);
-  margin: 8px 0 6px;
-}
-.wl .give-sec p {
-  color: #aeb9d8;
-  max-width: 46ch;
-  margin: 0 auto 6px;
-}
-.wl .give-a {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 16px;
+.wl .back-up a {
   font: 700 14px var(--font-display);
-  color: var(--navy);
-  background: #fff;
-  border-radius: 999px;
-  padding: 11px 20px;
+  color: var(--blue-ink);
   text-decoration: none;
+  border-bottom: 2px solid rgba(45, 91, 255, 0.35);
+  padding-bottom: 2px;
 }
-.wl .give-terms {
-  margin-top: 14px;
-}
-.wl .give-terms a {
-  color: #c9d7ff;
-  font: 600 12px var(--font-display);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
+.wl .back-up a:hover { border-bottom-color: var(--blue); }
 .wl footer {
-  margin-top: 60px;
+  margin-top: 28px;
   border-top: 1px solid var(--line);
   padding: 26px 0 60px;
   color: var(--muted-2);

@@ -101,25 +101,17 @@ export function WaitlistLanding() {
               change what you see.
             </p>
           </div>
-          <div className="give-sec">
-            <div className="em" aria-hidden="true">
-              ◫
-            </div>
-            <h3>Help build the renter intelligence layer.</h3>
-            <p>
-              Share a structured review, join the waitlist, and help Accqui
-              decide which renter problems need action first.
-            </p>
-            <a className="give-a" href="#flow">
-              Add my review &rarr;
-            </a>
-          </div>
         </section>
 
+        <p className="back-up">
+          <a href="#flow">Add your review &uarr;</a>
+        </p>
+
         <footer>
-          <span>© 2026 Accqui · Listening first.</span>
+          <span>&copy; 2026 Accqui</span>
           <span>
-            <Link href="/privacy">Privacy</Link> &nbsp;·&nbsp;{" "}
+            <Link href="/privacy">Privacy</Link> &nbsp;&middot;&nbsp;{" "}
+            <Link href="/terms">Terms</Link> &nbsp;&middot;&nbsp;{" "}
             <Link href="/">Explore the platform &rarr;</Link>
           </span>
         </footer>
