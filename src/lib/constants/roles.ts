@@ -1,5 +1,9 @@
 // Roles applicants can express interest in.
 // Multi-select, up to 3, plus "other" with free text (role_other column).
+//
+// The catalogue below is the CURRENT set of open roles. Ids are stored in
+// `applicants.role_interests` and `ai_reviews.recommended_role`, so an id that
+// was ever published must keep resolving to a label — see LEGACY_ROLE_LABELS.
 
 export type RoleId = string;
 
@@ -16,70 +20,38 @@ export interface RoleCategory {
 
 export const ROLE_CATEGORIES: RoleCategory[] = [
   {
-    id: "product-ops",
-    label: "Product & Operations",
-    roles: [
-      { id: "product-ops-intern", label: "Product Operations Intern" },
-      { id: "business-strategy-intern", label: "Business Strategy Intern" },
-      { id: "operations-intern", label: "Operations Intern" },
-    ],
-  },
-  {
     id: "engineering",
     label: "Engineering",
     roles: [
-      { id: "founding-engineer", label: "Founding Engineer" },
-      { id: "software-engineering-intern", label: "Software Engineering Intern" },
-      { id: "ai-engineer", label: "AI Engineer" },
-      { id: "full-stack-engineer", label: "Full Stack Engineer" },
+      { id: "product-engineer", label: "Product Engineer" },
+      { id: "product-engineer-intern", label: "Product Engineer Intern" },
     ],
   },
   {
-    id: "design",
-    label: "Design",
+    id: "growth",
+    label: "Social & Growth",
     roles: [
-      { id: "ui-ux-designer", label: "UI/UX Designer" },
-      { id: "product-designer", label: "Product Designer" },
-      { id: "graphic-designer", label: "Graphic Designer" },
-      { id: "carousel-designer", label: "Carousel Designer" },
+      { id: "social-growth-lead", label: "Social and Growth Lead" },
+      { id: "social-growth-intern", label: "Social and Growth Intern" },
     ],
   },
   {
-    id: "content",
-    label: "Content",
+    id: "operations",
+    label: "Business Operations",
     roles: [
-      { id: "content-head", label: "Content Head" },
-      { id: "content-creator", label: "Content Creator" },
-      { id: "script-writer", label: "Script Writer" },
-      { id: "social-media-creator", label: "Social Media Creator" },
-      { id: "video-creator", label: "Video Creator" },
+      { id: "business-operations-lead", label: "Business Operations Lead" },
+      { id: "business-operations-intern", label: "Business Operations Intern" },
     ],
-  },
-  {
-    id: "community",
-    label: "Community",
-    roles: [
-      { id: "community-manager", label: "Community Manager" },
-      { id: "university-ambassador", label: "University Ambassador" },
-    ],
-  },
-  {
-    id: "research",
-    label: "Research & Intelligence",
-    roles: [
-      { id: "research-intern", label: "Research Intern" },
-      { id: "research-lead", label: "Research Lead" },
-    ],
-  },
-  {
-    id: "partnerships",
-    label: "Partnerships",
-    roles: [{ id: "partnership-intern", label: "Partnership Intern" }],
   },
   {
     id: "legal",
     label: "Legal",
-    roles: [{ id: "legal-policy-intern", label: "Legal & Policy Intern" }],
+    roles: [{ id: "legal-team-intern", label: "Legal Team Intern" }],
+  },
+  {
+    id: "partnerships",
+    label: "Partnerships",
+    roles: [{ id: "partnerships-intern", label: "Partnerships Intern" }],
   },
   {
     id: "other",
@@ -90,7 +62,39 @@ export const ROLE_CATEGORIES: RoleCategory[] = [
 
 export const MAX_ROLE_SELECTIONS = 3;
 
+// Ids that were published previously and may still appear on stored
+// applications, drafts, interview bookings and AI reviews. They are no longer
+// selectable, but admin views, emails and PDFs must still show a readable name.
+export const LEGACY_ROLE_LABELS: Record<RoleId, string> = {
+  "product-ops-intern": "Product Operations Intern",
+  "business-strategy-intern": "Business Strategy Intern",
+  "operations-intern": "Operations Intern",
+  "founding-engineer": "Founding Engineer",
+  "software-engineering-intern": "Software Engineering Intern",
+  "ai-engineer": "AI Engineer",
+  "full-stack-engineer": "Full Stack Engineer",
+  "ui-ux-designer": "UI/UX Designer",
+  "product-designer": "Product Designer",
+  "graphic-designer": "Graphic Designer",
+  "carousel-designer": "Carousel Designer",
+  "content-head": "Content Head",
+  "content-creator": "Content Creator",
+  "script-writer": "Script Writer",
+  "social-media-creator": "Social Media Creator",
+  "video-creator": "Video Creator",
+  "community-manager": "Community Manager",
+  "university-ambassador": "University Ambassador",
+  "research-intern": "Research Intern",
+  "research-lead": "Research Lead",
+  "partnership-intern": "Partnership Intern",
+  "legal-policy-intern": "Legal & Policy Intern",
+};
+
 // Flat lookup for label resolution in admin views, emails, etc.
-export const ROLE_LABELS: Record<RoleId, string> = Object.fromEntries(
-  ROLE_CATEGORIES.flatMap((c) => c.roles.map((r) => [r.id, r.label])),
-);
+// Current roles win over legacy ones if an id is ever reused.
+export const ROLE_LABELS: Record<RoleId, string> = {
+  ...LEGACY_ROLE_LABELS,
+  ...Object.fromEntries(
+    ROLE_CATEGORIES.flatMap((c) => c.roles.map((r) => [r.id, r.label])),
+  ),
+};

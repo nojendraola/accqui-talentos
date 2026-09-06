@@ -6,15 +6,32 @@ import { VacancyExplorer } from "@/components/careers/VacancyExplorer";
 import {
   CAREER_TEAMS,
   CAREER_VACANCIES,
+  TOTAL_OPENINGS,
+  WORK_PATTERN,
 } from "@/lib/careers/vacancies";
 import { buildMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildMetadata({
   title: "Careers",
   description:
-    "Join Accqui and help build careful, trusted technology for UK renters. Explore open roles across engineering, product, design, research, content and more.",
+    "Join Accqui and help build careful, trusted technology for UK renters. Open roles in engineering, social and growth, business operations, legal and partnerships.",
   path: "/careers",
 });
+
+const ABOUT = [
+  {
+    title: "What we are building",
+    body: "A renter intelligence platform for the UK: structured reviews of landlords, agents, properties and areas, evidence-grade move-in records, and tools that help renters understand what is happening and what to do next.",
+  },
+  {
+    title: "Where we are",
+    body: "Early stage and founder-led, founded in London and building for renters across the UK. Small team, live product, real users, and a lot still to decide.",
+  },
+  {
+    title: "How the team is shaped",
+    body: "Lead roles report directly to the founder. Interns report to the lead for their area, or to the founder until that lead is in place. Everyone sees the whole system, not one corner of it.",
+  },
+] as const;
 
 const PRINCIPLES = [
   {
@@ -39,21 +56,34 @@ const PRINCIPLES = [
   },
 ] as const;
 
-const WORKSTREAMS = [
+const FAQ = [
   {
-    label: "01 · Renter intelligence",
-    title: "Turn renter experience into structured signal.",
-    body: "Build trustworthy review systems that separate landlord, agent, property and area experience while protecting the renter behind the data.",
+    q: "Can I apply for more than one role?",
+    a: "Yes. Choose up to three roles in one application. We care more about where your strengths fit than forcing you into one label.",
   },
   {
-    label: "02 · TalentOS",
-    title: "Operate a human hiring system at software speed.",
-    body: "Connect role discovery, applications, interviews and decisions in a workflow where AI assists and people remain accountable.",
+    q: "What level are these roles?",
+    a: "Entry level to early career. Internships suit students and recent graduates. Lead roles suit people early in their career who are ready to own an area and work directly with the founder.",
   },
   {
-    label: "03 · Research operations",
-    title: "Close the loop between listening and strategy.",
-    body: "Turn consented renter stories into a governed research queue and publish useful learning without exposing the people behind it.",
+    q: "Where would I work?",
+    a: "Remote or hybrid, anywhere in the UK. Accqui was founded in London and we meet in person when it helps, but none of the roles require you to be in an office every day.",
+  },
+  {
+    q: "Do you sponsor visas?",
+    a: "No. You need to already have the right to work in the UK for the duration of the role.",
+  },
+  {
+    q: "Is there a closing date?",
+    a: "Applications are reviewed as they arrive and roles close when they are filled. If a role is listed, it is open.",
+  },
+  {
+    q: "Do I need housing-sector experience?",
+    a: "No. Direct experience can help, but curiosity, judgement, learning speed, and care for renters matter across every team.",
+  },
+  {
+    q: "What happens after I submit?",
+    a: "A person reviews your application. You can then sign in to your portal to follow its status and see any next steps.",
   },
 ] as const;
 
@@ -74,74 +104,69 @@ export default function CareersPage() {
               <span>forgot the renter.</span>
             </h1>
             <p className="careers-hero__lede">
-              Accqui is building the renter intelligence platform for Britain.
+              Accqui is building the renter intelligence platform for the UK.
               We combine structured data, responsible AI and human judgement,
-              and we are hiring people who want meaningful ownership of a hard
-              real-world problem.
+              and we are looking for early-career people who want real
+              ownership of a hard, real-world problem.
             </p>
             <div className="careers-hero__actions">
               <Link href="#vacancies" className="play-btn play-btn-primary">
-                Explore open roles{" "}
+                See open roles{" "}
                 <span className="play-btn__arrow" aria-hidden="true">↓</span>
               </Link>
-              <Link href="#life" className="careers-text-link">
-                See how we work <span aria-hidden="true">↗</span>
+              <Link href="#process" className="careers-text-link">
+                How we hire <span aria-hidden="true">↗</span>
               </Link>
             </div>
-            <ul className="careers-hero__proof" aria-label="How Accqui works">
-              <li>Evidence before claims</li>
-              <li>Human judgement stays human</li>
-              <li>Privacy by design</li>
-            </ul>
           </div>
 
-          <div className="careers-signal" aria-label="Accqui careers overview">
-            <div className="careers-signal__top">
-              <span>ACCQUI / TALENTOS</span>
-              <span className="careers-signal__live">
-                <i aria-hidden="true" /> Applications open
-              </span>
+          <dl className="careers-glance" aria-label="Careers at a glance">
+            <div>
+              <dt>Open roles</dt>
+              <dd>
+                {CAREER_VACANCIES.length}
+                {TOTAL_OPENINGS > CAREER_VACANCIES.length && (
+                  <small>{TOTAL_OPENINGS} places</small>
+                )}
+              </dd>
             </div>
-            <div className="careers-signal__orb" aria-hidden="true">
-              <span className="careers-signal__orbit careers-signal__orbit--one" />
-              <span className="careers-signal__orbit careers-signal__orbit--two" />
-              <span className="careers-signal__core">A</span>
+            <div>
+              <dt>Teams</dt>
+              <dd>{CAREER_TEAMS.length}</dd>
             </div>
-            <div className="careers-signal__grid">
-              <div>
-                <strong>{CAREER_VACANCIES.length}</strong>
-                <span>open roles</span>
-              </div>
-              <div>
-                <strong>{CAREER_TEAMS.length}</strong>
-                <span>teams</span>
-              </div>
-              <div>
-                <strong>UK</strong>
-                <span>wide</span>
-              </div>
-              <div>
-                <strong>01</strong>
-                <span>shared mission</span>
-              </div>
+            <div>
+              <dt>Work pattern</dt>
+              <dd>{WORK_PATTERN}</dd>
             </div>
-            <div className="careers-signal__line">
-              <span>RESEARCH</span>
-              <i aria-hidden="true" />
-              <span>BUILD</span>
-              <i aria-hidden="true" />
-              <span>LISTEN</span>
+            <div>
+              <dt>Level</dt>
+              <dd>Entry to early career</dd>
             </div>
-          </div>
+            <div>
+              <dt>Applications</dt>
+              <dd>Rolling, reviewed by a person</dd>
+            </div>
+            <div>
+              <dt>Right to work</dt>
+              <dd>UK required, no sponsorship</dd>
+            </div>
+          </dl>
         </section>
 
-        <div className="careers-marquee" aria-label="Teams hiring">
-          {CAREER_TEAMS.map((team) => (
-            <span key={team.id}>
-              {team.name} <i aria-hidden="true">✦</i>
-            </span>
-          ))}
-        </div>
+        <section id="about" className="careers-section careers-about">
+          <div className="careers-section__intro">
+            <p className="careers-kicker">About Accqui</p>
+            <h2>A small team on a large problem.</h2>
+          </div>
+          <div className="careers-about__grid">
+            {ABOUT.map((item) => (
+              <article key={item.title}>
+                <h3>{item.title}</h3>
+                <p>{item.body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
 
         <section id="life" className="careers-section careers-life">
           <div className="careers-section__intro">
@@ -164,33 +189,16 @@ export default function CareersPage() {
           </div>
         </section>
 
-        <section className="careers-work">
-          <div className="careers-work__heading">
-            <p className="careers-kicker careers-kicker--light">
-              What you will help shape
-            </p>
-            <h2>The platform is focused enough for your decisions to matter.</h2>
-          </div>
-          <div className="careers-work__grid">
-            {WORKSTREAMS.map((stream) => (
-              <article key={stream.label}>
-                <span>{stream.label}</span>
-                <h3>{stream.title}</h3>
-                <p>{stream.body}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-
         <section id="vacancies" className="careers-section careers-vacancies">
           <div className="careers-section__intro careers-section__intro--wide">
             <div>
-              <p className="careers-kicker">Open vacancies</p>
+              <p className="careers-kicker">Open roles</p>
               <h2>Find the problem you want to own.</h2>
             </div>
             <p>
-              Browse every current opening. You can choose up to three areas
-              in one application, so curiosity across disciplines is welcome.
+              Every role listed here is open. Each page sets out the work, what
+              we are looking for, who you would report to, and how the process
+              runs. You can choose up to three roles in one application.
             </p>
           </div>
           <VacancyExplorer teams={CAREER_TEAMS} vacancies={CAREER_VACANCIES} />
@@ -213,7 +221,7 @@ export default function CareersPage() {
                 <p>
                   The application is one question at a time and auto-saves.
                   Choose up to three roles and answer the questions that matter
-                  for those areas.
+                  for those areas. Around 25 to 35 minutes.
                 </p>
               </div>
             </li>
@@ -234,7 +242,8 @@ export default function CareersPage() {
                 <h3>A useful conversation</h3>
                 <p>
                   If there is a promising match, we talk about the work, your
-                  questions, and how you approach uncertain problems.
+                  questions, and how you approach uncertain problems. Each
+                  role page says what that conversation covers.
                 </p>
               </div>
             </li>
@@ -257,35 +266,12 @@ export default function CareersPage() {
             <h2>Before you apply.</h2>
           </div>
           <div className="careers-faq__list">
-            <details>
-              <summary>Can I apply for more than one role?</summary>
-              <p>
-                Yes. Choose up to three roles in one application. We care more
-                about where your strengths fit than forcing you into one label.
-              </p>
-            </details>
-            <details>
-              <summary>Do I need housing-sector experience?</summary>
-              <p>
-                No. Direct experience can help, but curiosity, judgement,
-                learning speed, and care for renters matter across every team.
-              </p>
-            </details>
-            <details>
-              <summary>Where is Accqui based?</summary>
-              <p>
-                Accqui was founded in London and is building for renters across
-                the United Kingdom. Each vacancy page states the location
-                information currently available.
-              </p>
-            </details>
-            <details>
-              <summary>What happens after I submit?</summary>
-              <p>
-                A person reviews your application. You can then sign in to your
-                portal to follow its status and see any next steps.
-              </p>
-            </details>
+            {FAQ.map((item) => (
+              <details key={item.q}>
+                <summary>{item.q}</summary>
+                <p>{item.a}</p>
+              </details>
+            ))}
           </div>
         </section>
 

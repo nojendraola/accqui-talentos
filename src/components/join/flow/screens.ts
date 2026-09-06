@@ -271,7 +271,13 @@ export const SCREENS: ScreenConfig[] = [
     heading: "A few engineering questions",
     showIf: (a) =>
       readArray(a.role_interests).some((r) =>
-        ["software-engineering-intern", "full-stack-engineer"].includes(r),
+        [
+          "product-engineer",
+          "product-engineer-intern",
+          // Legacy ids kept so saved drafts still see their questions.
+          "software-engineering-intern",
+          "full-stack-engineer",
+        ].includes(r),
       ),
     fields: [
       { id: "eng_wellbuilt_product", kind: "voice", chapter: "Role questions", legacyStep: 6, questionKey: "eng_wellbuilt_product", heading: "Describe a product you've used recently that felt exceptionally well-built. What made it stand out?", voice: true, validate: nonEmpty("eng_wellbuilt_product", "Tell us about one.") },
@@ -357,7 +363,10 @@ export const SCREENS: ScreenConfig[] = [
     legacyStep: 6,
     questionKey: "social_grow_ig",
     heading: "How would you grow Accqui's Instagram account from 0 to 1,000 followers?",
-    showIf: (a) => readArray(a.role_interests).some((r) => ["social-media-creator"].includes(r)),
+    showIf: (a) =>
+      readArray(a.role_interests).some((r) =>
+        ["social-growth-lead", "social-growth-intern", "social-media-creator"].includes(r),
+      ),
     validate: nonEmpty("social_grow_ig", "Walk us through your plan."),
   },
   {
@@ -378,7 +387,15 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "ops_identify_inefficiencies",
     heading: "How would you identify inefficiencies in a process you've never seen before?",
     voice: true,
-    showIf: (a) => readArray(a.role_interests).some((r) => ["product-ops-intern", "operations-intern"].includes(r)),
+    showIf: (a) =>
+      readArray(a.role_interests).some((r) =>
+        [
+          "business-operations-lead",
+          "business-operations-intern",
+          "product-ops-intern",
+          "operations-intern",
+        ].includes(r),
+      ),
     validate: nonEmpty("ops_identify_inefficiencies", "How would you approach it?"),
   },
   {
@@ -434,7 +451,10 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "partnership_orgs_first",
     heading: "Which organisations would you approach first to help Accqui grow, and why?",
     voice: true,
-    showIf: (a) => readArray(a.role_interests).some((r) => ["partnership-intern"].includes(r)),
+    showIf: (a) =>
+      readArray(a.role_interests).some((r) =>
+        ["partnerships-intern", "partnership-intern"].includes(r),
+      ),
     validate: nonEmpty("partnership_orgs_first", "Who, and why?"),
   },
   {
@@ -445,7 +465,10 @@ export const SCREENS: ScreenConfig[] = [
     questionKey: "legal_tenant_challenge",
     heading: "What do you think is the biggest challenge tenants face from a legal or policy perspective?",
     voice: true,
-    showIf: (a) => readArray(a.role_interests).some((r) => ["legal-policy-intern"].includes(r)),
+    showIf: (a) =>
+      readArray(a.role_interests).some((r) =>
+        ["legal-team-intern", "legal-policy-intern"].includes(r),
+      ),
     validate: nonEmpty("legal_tenant_challenge", "What's the biggest one?"),
   },
 
