@@ -141,6 +141,14 @@ export function GiveawayForm() {
             onChange={(e) => {
               const next = e.target.value;
               setValues((v) => ({ ...v, [field]: next }));
+              // Editing a field clears its error; the next submit re-checks it.
+              if (errors[field]) {
+                setErrors((prev) => {
+                  const rest = { ...prev };
+                  delete rest[field];
+                  return rest;
+                });
+              }
             }}
             ref={(el) => {
               inputs.current[field] = el;
