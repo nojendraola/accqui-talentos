@@ -1,6 +1,8 @@
 -- 0039 — Waitlist giveaway entry fields.
--- STATUS: WRITTEN, NOT APPLIED. Apply via Supabase MCP apply_migration (it registers
--- the ledger entry) or the SQL editor, then record it in docs/DB_BASELINE.md.
+-- STATUS: APPLIED to production and verified live (2026-09-06 23:07 UTC) via
+-- Supabase MCP apply_migration; ledger 20260906230740 (waitlist_giveaway_fields).
+-- The wrapper below is kept for local/CLI replay; apply_migration ran the body
+-- without it so the tool owned the transaction and the ledger registered.
 --
 -- ── WHAT THIS ADDS ────────────────────────────────────────────────────────────
 -- Five nullable columns on public.waitlist plus five CHECKs. Additive only: nothing
