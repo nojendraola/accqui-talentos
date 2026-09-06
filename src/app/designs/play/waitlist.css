@@ -312,9 +312,20 @@
 }
 
 .wl .chips {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr;
   gap: 10px;
+}
+/* Two columns once there is room: eleven single-line chips stacked in one
+   column made the first screen alone ~600px tall on desktop. An odd last
+   chip spans both columns so a 3- or 11-item list never leaves an orphan. */
+@media (min-width: 560px) {
+  .wl .chips {
+    grid-template-columns: 1fr 1fr;
+  }
+  .wl .chips > .chip:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 .wl .chip {
   display: flex;
@@ -330,7 +341,7 @@
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 12px;
-  padding: 14px 16px;
+  padding: 13px 15px;
   transition: 0.14s;
 }
 .wl .chip:hover {
