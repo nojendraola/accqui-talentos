@@ -817,8 +817,8 @@
 .careers-page .vacancy-description__note h2 { font-size: clamp(28px, 3vw, 38px); }
 
 .careers-page .vacancy-apply-card {
-  position: sticky;
-  top: 98px;
+  /* Sits at the foot of the right column, level with the closing section. */
+  align-self: end;
   padding: 28px;
   border-radius: 22px;
   background: var(--careers-navy);
@@ -1157,7 +1157,7 @@
   .careers-page .vacancy-hero__grid { align-items: start; }
   .careers-page .vacancy-aside { max-width: 520px; padding-top: 0; }
   .careers-page .vacancy-body { gap: 20px; }
-  .careers-page .vacancy-apply-card { position: static; grid-row: 1; }
+  .careers-page .vacancy-apply-card { align-self: auto; }
   .careers-page .related-vacancies__grid { grid-template-columns: 1fr 1fr; }
 }
 
