@@ -6,6 +6,9 @@ import { VacancyExplorer } from "@/components/careers/VacancyExplorer";
 import {
   CAREER_TEAMS,
   CAREER_VACANCIES,
+  CLOSING_LABEL,
+  CLOSING_NOTE,
+  CLOSING_SHORT,
   TOTAL_OPENINGS,
   WORK_PATTERN,
 } from "@/lib/careers/vacancies";
@@ -75,7 +78,7 @@ const FAQ = [
   },
   {
     q: "Is there a closing date?",
-    a: "Applications are reviewed as they arrive and roles close when they are filled. If a role is listed, it is open.",
+    a: `Yes. Every role currently listed closes on ${CLOSING_LABEL}. ${CLOSING_NOTE} Applications are read as they arrive, so there is no advantage in waiting.`,
   },
   {
     q: "Do I need housing-sector experience?",
@@ -143,8 +146,8 @@ export default function CareersPage() {
               <dd>Entry to early career</dd>
             </div>
             <div>
-              <dt>Applications</dt>
-              <dd>Rolling, reviewed by a person</dd>
+              <dt>Closing date</dt>
+              <dd>{CLOSING_SHORT}</dd>
             </div>
             <div>
               <dt>Right to work</dt>
@@ -196,9 +199,10 @@ export default function CareersPage() {
               <h2>Find the problem you want to own.</h2>
             </div>
             <p>
-              Every role listed here is open. Each page sets out the work, what
-              we are looking for, who you would report to, and how the process
-              runs. You can choose up to three roles in one application.
+              Every role listed here is open until {CLOSING_SHORT}. Each page
+              sets out the work, what we are looking for, who you would report
+              to, and how the process runs, and you can download it as a PDF.
+              You can choose up to three roles in one application.
             </p>
           </div>
           <VacancyExplorer teams={CAREER_TEAMS} vacancies={CAREER_VACANCIES} />

@@ -52,8 +52,31 @@ export interface CareerVacancy {
 
 export const LOCATION = "United Kingdom";
 export const WORK_PATTERN = "Remote or hybrid";
-export const CLOSING = "Rolling — reviewed as they arrive";
 export const ADJUSTMENTS_EMAIL = "hello@accqui.com";
+
+// Every current role closes at the same moment. The ISO value is the source of
+// truth (UK time, BST in September); the labels are derived by hand so the
+// page never shows a machine-formatted date, and a test keeps them in step.
+export const CLOSING_AT_ISO = "2026-09-30T23:29:00+01:00";
+export const CLOSING_LABEL = "Wednesday 30 September 2026 at 23:29";
+export const CLOSING_SHORT = "30 September 2026, 23:29";
+export const CLOSING_NOTE = "This may be subject to change.";
+
+// Who a candidate can talk to before applying. Named on every listing and in
+// every PDF, so keep it here rather than in a page.
+export const INFORMAL_CONTACT = {
+  name: "Nojendra Ola",
+  title: "Founder",
+  email: "ola@accqui.com",
+} as const;
+
+export function informalContactLine(): string {
+  return `For an informal discussion about this role, please contact ${INFORMAL_CONTACT.name}, ${INFORMAL_CONTACT.title}, at ${INFORMAL_CONTACT.email}.`;
+}
+
+export function closingLine(): string {
+  return `Closing date: ${CLOSING_LABEL} (${CLOSING_NOTE.replace(/\.$/, "").toLowerCase()}).`;
+}
 
 const TEAM_PROFILES: Record<string, Omit<CareerTeam, "id">> = {
   engineering: {
@@ -437,7 +460,7 @@ export const CAREER_VACANCIES: readonly CareerVacancy[] = VACANCY_DRAFTS.map(
       (draft.engagement === "Internship" ? LEVEL_INTERN : LEVEL_CORE),
     location: LOCATION,
     workPattern: WORK_PATTERN,
-    closing: CLOSING,
+    closing: CLOSING_LABEL,
   }),
 );
 

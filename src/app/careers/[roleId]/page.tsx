@@ -6,6 +6,9 @@ import { CareersNav } from "@/components/careers/CareersNav";
 import {
   ADJUSTMENTS_EMAIL,
   CAREER_VACANCIES,
+  CLOSING_LABEL,
+  CLOSING_NOTE,
+  INFORMAL_CONTACT,
   findCareerVacancy,
 } from "@/lib/careers/vacancies";
 import { absoluteUrl, buildMetadata, jsonLd } from "@/lib/seo";
@@ -90,6 +93,7 @@ export default async function VacancyPage({
   };
 
   const applyHref = `/join/apply?role=${vacancy.id}`;
+  const pdfHref = `/careers/${vacancy.id}/pdf`;
 
   return (
     <div className="dsgn-play careers-page">
@@ -126,43 +130,66 @@ export default async function VacancyPage({
                 </Link>
               </div>
             </div>
-            <dl className="vacancy-snapshot" aria-label="Role summary">
-              <div>
-                <dt>Team</dt>
-                <dd>{vacancy.team}</dd>
+            <div className="vacancy-aside">
+              <dl className="vacancy-snapshot" aria-label="Role summary">
+                <div>
+                  <dt>Team</dt>
+                  <dd>{vacancy.team}</dd>
+                </div>
+                <div>
+                  <dt>Type</dt>
+                  <dd>
+                    {vacancy.engagement}
+                    {vacancy.openings > 1 && ` · ${vacancy.openings} places`}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Level</dt>
+                  <dd>{vacancy.level}</dd>
+                </div>
+                <div>
+                  <dt>Location</dt>
+                  <dd>
+                    {vacancy.workPattern}, {vacancy.location}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Reports to</dt>
+                  <dd>{vacancy.reportsTo}</dd>
+                </div>
+                <div>
+                  <dt>Right to work</dt>
+                  <dd>UK right to work required. No visa sponsorship.</dd>
+                </div>
+                <div>
+                  <dt>Closing</dt>
+                  <dd>
+                    {vacancy.closing}
+                    <small>{CLOSING_NOTE}</small>
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="vacancy-contact" aria-label="Before you apply">
+                <p>
+                  For an informal discussion about this role, please contact{" "}
+                  <strong>{INFORMAL_CONTACT.name}</strong>,{" "}
+                  {INFORMAL_CONTACT.title}, at{" "}
+                  <a href={`mailto:${INFORMAL_CONTACT.email}`}>
+                    {INFORMAL_CONTACT.email}
+                  </a>
+                  .
+                </p>
+                <p>
+                  <strong>Closing date:</strong> {CLOSING_LABEL}{" "}
+                  <span>({CLOSING_NOTE.replace(/\.$/, "").toLowerCase()})</span>
+                </p>
+                <a href={pdfHref} className="vacancy-download">
+                  <span aria-hidden="true">↓</span> Download this job description
+                  (PDF)
+                </a>
               </div>
-              <div>
-                <dt>Type</dt>
-                <dd>
-                  {vacancy.engagement}
-                  {vacancy.openings > 1 && ` · ${vacancy.openings} places`}
-                </dd>
-              </div>
-              <div>
-                <dt>Level</dt>
-                <dd>{vacancy.level}</dd>
-              </div>
-              <div>
-                <dt>Location</dt>
-                <dd>
-                  {vacancy.workPattern}, {vacancy.location}
-                </dd>
-              </div>
-              <div>
-                <dt>Reports to</dt>
-                <dd>{vacancy.reportsTo}</dd>
-              </div>
-              <div>
-                <dt>Right to work</dt>
-                <dd>UK right to work required. No visa sponsorship.</dd>
-              </div>
-              <div>
-                <dt>Closing</dt>
-                <dd className="vacancy-snapshot__status">
-                  <i aria-hidden="true" /> {vacancy.closing}
-                </dd>
-              </div>
-            </dl>
+            </div>
           </div>
         </header>
 
@@ -211,6 +238,7 @@ export default async function VacancyPage({
                 <li>
                   <strong>Apply.</strong> One question at a time, auto-saved.
                   Around 25 to 35 minutes. You can choose up to three roles.
+                  Applications close on {vacancy.closing}.
                 </li>
                 <li>
                   <strong>A person reads it.</strong> Every application is read
@@ -258,11 +286,14 @@ export default async function VacancyPage({
             <h2>Show us how you think.</h2>
             <p>
               One application can cover up to three roles. It auto-saves, so
-              you can leave and return.
+              you can leave and return. Closes {vacancy.closing}.
             </p>
             <Link href={applyHref} className="careers-light-btn">
               Start your application <span aria-hidden="true">↗</span>
             </Link>
+            <a href={pdfHref} className="vacancy-apply-card__secondary">
+              Download the job description (PDF)
+            </a>
             <small>25 to 35 minutes when completed thoughtfully.</small>
           </aside>
         </div>
