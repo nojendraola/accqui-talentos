@@ -28,35 +28,28 @@ export function WaitlistLanding() {
 
       <div className="wrap">
         <section className="hero">
-          <div>
-            <span className="eyebrow">Renting reviews · UK</span>
-            <h1 className="headline">
-              Review your rent. <span className="hl">Shape what gets built.</span>
-            </h1>
-            <p className="sub">
-              Rate and review your landlord, your place, and your area. Join the
-              Accqui waitlist. Your structured review helps us understand where
-              renting breaks down and what renters need next.
-            </p>
-            <div className="hero-cta">
-              <a className="btn-primary" href="#flow">
-                Start my review <span className="arr">&rarr;</span>
-              </a>
-              <span className="hero-note">Anonymous · 2 minutes</span>
-            </div>
-          </div>
-          <div className="concert">
-            <span className="tk">
-              <span className="dot"></span> Accqui renter intelligence
-            </span>
-            <h3>One review. Four dimensions. Better signal.</h3>
-            <p>Landlord, agent, property and area — captured separately, read together.</p>
-            <a className="cbtn" href="#flow">
-              Add your review &rarr;
+          <span className="eyebrow">Renting reviews · UK</span>
+          <h1 className="headline">
+            Review your rent. <span className="hl">Shape what gets built.</span>
+          </h1>
+          <p className="sub">
+            Four quick ratings, in your own words, so the next renter can check
+            before they sign.
+          </p>
+          <div className="hero-cta">
+            <a className="btn-primary" href="#flow">
+              Start my review <span className="arr">&rarr;</span>
             </a>
-            <span className="silh" aria-hidden="true">
-              ◫
-            </span>
+            <span className="hero-note">Anonymous · 2 minutes</span>
+          </div>
+          <div className="rate-strip">
+            <span className="rs-lbl">You&apos;ll rate</span>
+            <ul aria-label="What you'll rate">
+              <li><span className="rs-n" aria-hidden="true">1</span>Landlord</li>
+              <li><span className="rs-n" aria-hidden="true">2</span>Letting agent</li>
+              <li><span className="rs-n" aria-hidden="true">3</span>Property</li>
+              <li><span className="rs-n" aria-hidden="true">4</span>Area</li>
+            </ul>
           </div>
         </section>
 
