@@ -6,6 +6,7 @@ import { AddressLookup } from "@/components/address/AddressLookup";
 import { ReviewPhotoUploader } from "@/components/waitlist/ReviewPhotoUploader";
 import { WrappedShareButton } from "@/components/waitlist/WrappedShareButton";
 import { submitRentingReview } from "@/app/review-actions";
+import { UK_UNIVERSITIES } from "@/lib/constants/universities";
 
 // One-question-per-screen renting-review flow — the gamified build, shortened.
 //
@@ -260,6 +261,9 @@ export function ReviewFlow() {
     flags: [] as string[],
   });
   const [area, setArea] = useState({ name: "", rating: 0, text: "", flags: [] as string[] });
+  // The area note is optional; keep it behind a link so the merged place
+  // screen stays short unless someone actually wants to write one.
+  const [areaNoteOpen, setAreaNoteOpen] = useState(false);
   const [overall, setOverall] = useState({ title: "", rating: 0 });
   const [stayLength, setStayLength] = useState("");
   const [rentAmount, setRentAmount] = useState("");
@@ -668,7 +672,6 @@ export function ReviewFlow() {
           <p className="q">Your place &amp; the neighbourhood</p>
           <p className="q-help">Two quick ratings for where you actually lived.</p>
           <div className="field">
-            <label className="lbl">Postcode and address</label>
             <AddressLookup onSelect={onAddressSelect} />
             {property.address ? <div className="picked on">✓ {property.address}</div> : null}
           </div>
@@ -706,12 +709,18 @@ export function ReviewFlow() {
               <label className="lbl">Tap what fits</label>
               <FlagPicker sets={FLAGS.area} value={area.flags} onToggle={(f) => toggleFlag(setArea, f)} />
             </div>
-            <div className="field">
-              <label className="lbl">Anything people only learn after living here? <span className="opt">Optional</span></label>
-              <textarea className="txta" placeholder="Local knowledge a newcomer wouldn't have…" value={area.text}
-                onChange={(e) => setArea({ ...area, text: e.target.value })} />
-              <Suggs items={SUGG.area} onPick={(t) => setArea((p) => ({ ...p, text: appendText(p.text, t) }))} />
-            </div>
+            {areaNoteOpen || area.text.trim() !== "" ? (
+              <div className="field">
+                <label className="lbl">Anything people only learn after living here? <span className="opt">Optional</span></label>
+                <textarea className="txta" placeholder="Local knowledge a newcomer wouldn't have…" value={area.text}
+                  onChange={(e) => setArea({ ...area, text: e.target.value })} />
+                <Suggs items={SUGG.area} onPick={(t) => setArea((p) => ({ ...p, text: appendText(p.text, t) }))} />
+              </div>
+            ) : (
+              <button type="button" className="linkish" onClick={() => setAreaNoteOpen(true)}>
+                + Add a note about the area <span className="opt">Optional</span>
+              </button>
+            )}
           </div>
 
           <div className="cta-row">
@@ -740,10 +749,7 @@ export function ReviewFlow() {
             <div className="star-lbl">{OVERALL_LABELS[overall.rating]}</div>
           </div>
 
-          <div className="qgroup">
-            <p className="qsub">⚡ Quick taps</p>
-            <p className="qhint">Fast, and the most useful part for the next renter.</p>
-          </div>
+          <p className="qdiv">⚡ Quick taps</p>
           <div className="qgroup">
             <p className="qsub">How long did you live there?</p>
             <div className="opts">
@@ -780,9 +786,9 @@ export function ReviewFlow() {
           </div>
           <div className="qgroup">
             <p className="qsub">Are you a university student? <span className="opt">Optional</span></p>
-            <div className="yesno">
-              <button type="button" className="yn" aria-checked={student === "yes"} role="radio" onClick={() => setStudent(student === "yes" ? "" : "yes")}>Yes</button>
-              <button type="button" className="yn" aria-checked={student === "no"} role="radio" onClick={() => setStudent(student === "no" ? "" : "no")}>No</button>
+            <div className="opts" role="radiogroup" aria-label="University student">
+              <button type="button" className={`opt${student === "yes" ? " on" : ""}`} role="radio" aria-checked={student === "yes"} onClick={() => setStudent(student === "yes" ? "" : "yes")}>Yes</button>
+              <button type="button" className={`opt${student === "no" ? " on" : ""}`} role="radio" aria-checked={student === "no"} onClick={() => setStudent(student === "no" ? "" : "no")}>No</button>
             </div>
             {student === "yes" ? (
               <div className="uni on">
@@ -791,15 +797,9 @@ export function ReviewFlow() {
                   <input className="inp" list="wl-unis" placeholder="Start typing…" value={university}
                     onChange={(e) => setUniversity(e.target.value)} />
                   <datalist id="wl-unis">
-                    <option>University of Leeds</option><option>Leeds Beckett University</option>
-                    <option>University of Manchester</option><option>Manchester Metropolitan University</option>
-                    <option>University College London</option><option>King&apos;s College London</option>
-                    <option>University of Birmingham</option><option>University of Bristol</option>
-                    <option>University of Sheffield</option><option>University of Nottingham</option>
-                    <option>Cardiff University</option><option>University of Glasgow</option>
-                    <option>University of Edinburgh</option><option>Newcastle University</option>
-                    <option>University of Liverpool</option><option>Durham University</option>
-                    <option>University of Warwick</option><option>Coventry University</option>
+                    {UK_UNIVERSITIES.map((u) => (
+                      <option key={u} value={u} />
+                    ))}
                   </datalist>
                 </div>
               </div>
@@ -815,7 +815,7 @@ export function ReviewFlow() {
         <div {...screenProps(6)}>
           <div className="give-note">
             <span className="em" aria-hidden="true">🎉</span>
-            <span>That&apos;s your review done — thank you. Last thing, so we can confirm it and keep you posted as Accqui opens to more renters.</span>
+            <span>That&apos;s your review done &mdash; thank you. One last step so we can confirm it.</span>
           </div>
           <p className="q">Where should we send your confirmation?</p>
           <div className="field">
@@ -837,8 +837,7 @@ export function ReviewFlow() {
             <span>I&apos;m happy for my review to be shown <b>publicly and anonymously</b>, never with my name.</span>
           </label>
           <p className="reassure">
-            🔒 Your name and email are never shown publicly, and your review appears anonymously.
-            We never charge landlords, so no one can pay to bury a bad review.
+            🔒 We never charge landlords, so no one can pay to bury a review.
           </p>
           {error ? <p className="flow-error" role="alert">{error}</p> : null}
           <div className="cta-row">
