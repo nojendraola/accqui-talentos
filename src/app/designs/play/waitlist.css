@@ -716,6 +716,7 @@
   color: var(--blue-ink);
 }
 .wl .linkish:hover { text-decoration: underline; text-underline-offset: 3px; }
+.wl .linkish .opt { color: var(--muted-2); font-weight: 500; margin-left: 4px; }
 .wl .qgroup {
   margin-bottom: 18px;
 }
