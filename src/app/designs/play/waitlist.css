@@ -940,17 +940,11 @@
   text-wrap: balance;
   color: var(--ink);
 }
-.wl .why .lede {
-  color: var(--muted);
-  max-width: 60ch;
-  font-size: 17px;
-  margin: 0;
-}
 .wl .pillars {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
-  margin-top: 32px;
+  margin-top: 26px;
 }
 @media (max-width: 720px) {
   .wl .pillars {

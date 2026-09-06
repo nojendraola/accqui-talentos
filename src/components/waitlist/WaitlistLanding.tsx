@@ -58,14 +58,8 @@ export function WaitlistLanding() {
         </section>
 
         <section className="why">
-          <span className="eyebrow">Why we&apos;re doing this</span>
-          <h2>We&apos;re listening to renters first, because your voice matters.</h2>
-          <p className="lede">
-            We&apos;re building tenant tools for the eleven million people who rent
-            in Britain. Your review joins thousands of others
-            so the next renter can see the truth, and so what we build reflects
-            what you actually lived.
-          </p>
+          <span className="eyebrow">What your review builds</span>
+          <h2>What we&apos;re building with it.</h2>
           <div className="pillars">
             <div className="pillar hi">
               <div className="em" aria-hidden="true">
@@ -84,31 +78,11 @@ export function WaitlistLanding() {
               </div>
               <h3>See a property&apos;s history before you rent</h3>
               <p>
-                Every review becomes searchable history, the landlord, the
-                property, the area, so you can check before you sign, not after
-                you&apos;ve moved in.
+                Every review becomes searchable history &mdash; landlord,
+                property and area &mdash; so you can check before you sign,
+                not after you&apos;ve moved in.
               </p>
               <span className="tag">Building</span>
-            </div>
-            <div className="pillar">
-              <div className="em" aria-hidden="true">
-                🛡️
-              </div>
-              <h3>We never charge landlords</h3>
-              <p>
-                Not a penny. No landlord can pay us to hide a bad review or
-                manipulate what renters see. We answer to tenants only.
-              </p>
-            </div>
-            <div className="pillar">
-              <div className="em" aria-hidden="true">
-                👂
-              </div>
-              <h3>Built from your experience</h3>
-              <p>
-                Every answer shapes the roadmap. We&apos;d rather build what
-                renters actually need than guess, so we ask you first.
-              </p>
             </div>
           </div>
           <div className="band">
