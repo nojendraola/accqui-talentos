@@ -6,7 +6,6 @@ import { CareersNav } from "@/components/careers/CareersNav";
 import {
   ADJUSTMENTS_EMAIL,
   CAREER_VACANCIES,
-  CLOSING_LABEL,
   CLOSING_NOTE,
   INFORMAL_CONTACT,
   findCareerVacancy,
@@ -115,8 +114,16 @@ export default async function VacancyPage({
           <div className="vacancy-hero__grid">
             <div>
               <p className="careers-kicker">
-                {vacancy.team} <span aria-hidden="true">/</span>{" "}
-                {vacancy.engagement}
+                <span>
+                  {vacancy.team} <span aria-hidden="true">/</span>{" "}
+                  {vacancy.engagement}
+                  {vacancy.openings > 1 && (
+                    <>
+                      {" "}
+                      <span aria-hidden="true">/</span> {vacancy.openings} places
+                    </>
+                  )}
+                </span>
               </p>
               <h1>{vacancy.title}</h1>
               <p className="vacancy-hero__summary">{vacancy.summary}</p>
@@ -132,17 +139,6 @@ export default async function VacancyPage({
             </div>
             <div className="vacancy-aside">
               <dl className="vacancy-snapshot" aria-label="Role summary">
-                <div>
-                  <dt>Team</dt>
-                  <dd>{vacancy.team}</dd>
-                </div>
-                <div>
-                  <dt>Type</dt>
-                  <dd>
-                    {vacancy.engagement}
-                    {vacancy.openings > 1 && ` · ${vacancy.openings} places`}
-                  </dd>
-                </div>
                 <div>
                   <dt>Level</dt>
                   <dd>{vacancy.level}</dd>
@@ -171,6 +167,7 @@ export default async function VacancyPage({
               </dl>
 
               <div className="vacancy-contact" aria-label="Before you apply">
+                <p className="vacancy-contact__label">Before you apply</p>
                 <p>
                   For an informal discussion about this role, please contact{" "}
                   <strong>{INFORMAL_CONTACT.name}</strong>,{" "}
@@ -179,10 +176,6 @@ export default async function VacancyPage({
                     {INFORMAL_CONTACT.email}
                   </a>
                   .
-                </p>
-                <p>
-                  <strong>Closing date:</strong> {CLOSING_LABEL}{" "}
-                  <span>({CLOSING_NOTE.replace(/\.$/, "").toLowerCase()})</span>
                 </p>
                 <a href={pdfHref} className="vacancy-download">
                   <span aria-hidden="true">↓</span> Download this job description
@@ -286,7 +279,7 @@ export default async function VacancyPage({
             <h2>Show us how you think.</h2>
             <p>
               One application can cover up to three roles. It auto-saves, so
-              you can leave and return. Closes {vacancy.closing}.
+              you can leave and return.
             </p>
             <Link href={applyHref} className="careers-light-btn">
               Start your application <span aria-hidden="true">↗</span>
