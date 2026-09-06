@@ -1,0 +1,445 @@
+/* ============================================================
+   Play — waitlist giveaway landing (`/waitlist`).
+   Figma: Accqui Waitlist / Desktop (50:3) and / Mobile (50:4).
+
+   Scope: every rule is nested under `.gw`. The root also carries `.dsgn-play`,
+   so Play tokens and components (play-btn, play-field__error, play-skip)
+   resolve; the Figma `--accqui-*` tokens map onto scoped `--gw-*` values
+   below, and `--blue` / `--ink` / `--paper` are re-pointed inside .gw so the
+   reused Play components pick up the campaign palette.
+
+   Contrast: four Figma text colours fail WCAG AA at their sizes, so the
+   nearest passing values are used: muted copy #718096 -> #5F6E87 (4.9:1 on
+   paper), field labels #63789C -> #5C7092 (5.0:1 on white), step titles
+   #0D8C59 -> #0B7A4E (4.7:1) and #B2610A -> #9A5308 (5.0:1).
+============================================================ */
+
+.gw {
+  --gw-navy: #14213d;
+  --gw-primary: #315be8;
+  --gw-primary-ink: #2646b8;
+  --gw-soft: #edf2ff;
+  --gw-paper: #f6f8fc;
+  --gw-gold: #f5ad29;
+  --gw-ink: #182238;
+  --gw-body: #142445;
+  --gw-muted: #5f6e87;
+  --gw-label: #5c7092;
+  --gw-border: #d6deeb;
+  --gw-border-subtle: #e6ebf2;
+  --gw-shadow: 0 14px 36px rgba(20, 36, 69, 0.14);
+
+  --blue: var(--gw-primary);
+  --blue-ink: var(--gw-primary-ink);
+  --blue-tint-2: rgba(49, 91, 232, 0.18);
+  --ink: var(--gw-ink);
+  --paper: var(--gw-paper);
+  --shadow-cta: 0 8px 20px rgba(49, 91, 232, 0.28);
+
+  font-family: var(--font-sans);
+  background: var(--gw-paper);
+  color: var(--gw-body);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  -webkit-font-smoothing: antialiased;
+}
+.gw * { box-sizing: border-box; }
+.gw main { flex: 1 0 auto; }
+
+.gw .gw-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.gw a:focus-visible,
+.gw button:focus-visible,
+.gw [tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--gw-primary);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+/* ── links to the Instagram account ──────────────────────── */
+.gw .gw-ig {
+  color: var(--gw-primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.gw .gw-ig:hover { color: var(--gw-primary-ink); }
+.gw .gw-ig--inherit { color: inherit; }
+
+/* ── header ──────────────────────────────────────────────── */
+.gw .gw-header {
+  min-height: 88px;
+  padding: 0 72px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+}
+.gw .gw-brand { display: flex; align-items: center; gap: 14px; }
+.gw .gw-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--gw-soft);
+  color: var(--gw-primary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1;
+  white-space: nowrap;
+}
+.gw .gw-badge--early { padding: 7px 12px; font-size: 11px; letter-spacing: 0.06em; }
+.gw .gw-badge__dot { opacity: 0.8; }
+.gw .gw-hcta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  min-width: 176px;
+  padding: 0 22px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid var(--gw-border-subtle);
+  color: var(--gw-body);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s, transform 0.15s;
+}
+.gw .gw-hcta:hover { border-color: var(--gw-border); background: var(--gw-soft); }
+.gw .gw-hcta__short { display: none; }
+
+/* ── hero ────────────────────────────────────────────────── */
+.gw .gw-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 440px;
+  gap: 48px;
+  align-items: center;
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 56px 72px 72px;
+}
+.gw .gw-story { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; max-width: 680px; }
+.gw .gw-h1 {
+  font-size: clamp(42px, 4.3vw, 58px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  color: var(--gw-ink);
+  margin: 0;
+  text-wrap: balance;
+}
+.gw .gw-lede {
+  font-size: clamp(16px, 1.35vw, 19px);
+  line-height: 1.53;
+  color: var(--gw-muted);
+  max-width: 620px;
+  margin: 0;
+}
+.gw .gw-req {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gw-ink);
+}
+.gw .gw-req__icon { flex-shrink: 0; }
+
+/* ticket card */
+.gw .gw-ticket {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  max-width: 620px;
+  padding: 26px 24px 26px 28px;
+  border-radius: 24px;
+  background: var(--gw-navy);
+  color: #fff;
+  box-shadow: var(--gw-shadow);
+}
+.gw .gw-ticket__event { display: flex; align-items: center; gap: 18px; min-width: 0; }
+.gw .gw-ticket__icon {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: var(--gw-primary);
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+.gw .gw-ticket__copy { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.gw .gw-ticket__copy p { margin: 0; }
+.gw .gw-ticket__eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--gw-gold);
+}
+.gw .gw-ticket__title { font-size: 23px; font-weight: 700; line-height: 1.15; }
+.gw .gw-ticket__sub { font-size: 13px; color: #c2cfe5; line-height: 1.4; }
+.gw .gw-ticket__qty {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 15px 18px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.gw .gw-ticket__n { font-size: 30px; font-weight: 700; line-height: 1; }
+.gw .gw-ticket__unit {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--gw-gold);
+}
+
+/* ── form card ───────────────────────────────────────────── */
+.gw .gw-formcol { width: 100%; }
+.gw .gw-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  padding: 36px 40px 32px;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: var(--gw-shadow);
+  scroll-margin-top: 24px;
+}
+.gw .gw-card:focus { outline: none; }
+.gw .gw-eyebrow {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--gw-primary);
+}
+.gw .gw-card__title { margin: 0; font-size: 30px; line-height: 36px; font-weight: 700; color: var(--gw-ink); }
+.gw .gw-card__copy { margin: 0; font-size: 14px; line-height: 1.5; color: var(--gw-muted); }
+.gw .gw-form { display: flex; flex-direction: column; gap: 14px; }
+.gw .gw-fields { display: flex; flex-direction: column; gap: 14px; }
+.gw .gw-field {
+  display: block;
+  cursor: text;
+  padding: 11px 15px 12px;
+  border: 1px solid var(--gw-border);
+  border-radius: 16px;
+  background: #fff;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.gw .gw-field:focus-within {
+  border-color: var(--gw-primary);
+  box-shadow: var(--shadow-focus);
+}
+.gw .gw-field--error { border-color: var(--error); }
+.gw .gw-field--error:focus-within { box-shadow: 0 0 0 4px rgba(196, 21, 62, 0.14); }
+.gw .gw-field__label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gw-label);
+}
+.gw .gw-field__input {
+  display: block;
+  width: 100%;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 16px; /* 16px stops iOS zoom-on-focus */
+  line-height: 22px;
+  color: var(--gw-body);
+}
+.gw .gw-field__input::placeholder { color: #7c8aa3; opacity: 1; }
+.gw .gw-field__error { margin: 8px 0 0 4px; }
+.gw .gw-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--gw-soft);
+  color: var(--gw-primary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.gw .gw-note__icon { flex-shrink: 0; }
+.gw .gw-submit {
+  width: 100%;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 20px;
+  border-radius: 18px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+}
+.gw .gw-submit:disabled {
+  opacity: 0.72;
+  cursor: progress;
+  transform: none;
+}
+.gw .gw-statusline { min-height: 20px; }
+.gw .gw-status { display: block; margin: 0; font-size: 13px; line-height: 20px; color: var(--gw-muted); }
+.gw .gw-status--error { color: var(--error); font-weight: 600; }
+.gw .gw-status--error a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.gw .gw-notice { margin: 0; font-size: 11px; line-height: 17px; text-align: center; color: var(--gw-muted); }
+.gw .gw-notice a { color: var(--gw-primary); text-decoration: underline; text-underline-offset: 2px; }
+
+/* status banner (success) */
+.gw .gw-banner {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px 18px;
+  border-radius: 16px;
+}
+.gw .gw-banner--success { background: #e6f7ee; border: 1px solid #bfead3; color: #0b4f33; }
+.gw .gw-banner__icon { flex-shrink: 0; margin-top: 2px; }
+.gw .gw-banner p { margin: 0; }
+.gw .gw-banner__title { font-size: 15px; font-weight: 700; margin-bottom: 4px !important; }
+.gw .gw-banner__body { font-size: 13px; line-height: 1.5; }
+.gw .gw-banner .gw-ig { color: inherit; }
+
+/* ── how it works ────────────────────────────────────────── */
+.gw .gw-how {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 36px;
+  padding: 72px;
+  background: #fff;
+}
+.gw .gw-how__head { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.gw .gw-how__title {
+  margin: 0;
+  font-size: clamp(30px, 3vw, 38px);
+  line-height: 1.2;
+  font-weight: 700;
+  color: var(--gw-ink);
+  text-wrap: balance;
+}
+.gw .gw-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 340px));
+  justify-content: center;
+  gap: 24px;
+  width: 100%;
+}
+.gw .gw-step { min-height: 92px; padding: 18px; border-radius: 18px; }
+.gw .gw-step__title { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+.gw .gw-step__body { margin: 0; font-size: 13px; line-height: 1.35; color: var(--gw-body); }
+.gw .gw-step--one { background: #e8f0ff; }
+.gw .gw-step--one .gw-step__title { color: #2e57e5; }
+.gw .gw-step--two { background: #d4f7e3; }
+.gw .gw-step--two .gw-step__title { color: #0b7a4e; }
+.gw .gw-step--three { background: #ffedbf; }
+.gw .gw-step--three .gw-step__title { color: #9a5308; }
+
+/* ── footer ──────────────────────────────────────────────── */
+.gw .gw-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 104px;
+  padding: 20px 72px;
+  background: var(--gw-navy);
+  color: #fff;
+}
+/* The Logo lockup sets its own wordmark colour; on navy it must read white.
+   A scoped !important is the one rule that beats an inline style. */
+.gw .gw-footer__brand,
+.gw .gw-footer__brand * { color: #fff !important; }
+.gw .gw-footer__disclaimer { margin: 0; font-size: 12px; color: #bdc9e0; }
+.gw .gw-footer__links { display: flex; align-items: center; gap: 12px; font-size: 12px; font-weight: 600; }
+.gw .gw-footer__links a { color: #fff; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.gw .gw-footer__links a:focus-visible { outline-color: #fff; }
+
+/* ── responsive ──────────────────────────────────────────── */
+@media (max-width: 1100px) {
+  .gw .gw-header, .gw .gw-hero { padding-left: 40px; padding-right: 40px; }
+  .gw .gw-how, .gw .gw-footer { padding-left: 40px; padding-right: 40px; }
+  .gw .gw-hero { grid-template-columns: minmax(0, 1fr) 400px; gap: 36px; }
+}
+@media (max-width: 960px) {
+  .gw .gw-hero { grid-template-columns: 1fr; gap: 28px; align-items: start; padding-top: 32px; padding-bottom: 48px; }
+  .gw .gw-story { max-width: none; gap: 20px; }
+  .gw .gw-ticket { max-width: none; }
+  .gw .gw-how { padding-top: 48px; padding-bottom: 48px; gap: 28px; }
+  .gw .gw-steps { grid-template-columns: 1fr; gap: 12px; }
+  .gw .gw-footer { flex-direction: column; text-align: center; gap: 12px; padding: 24px 20px; }
+}
+@media (max-width: 600px) {
+  .gw .gw-header { min-height: 72px; padding: 0 20px; }
+  .gw .gw-badge--early { display: none; }
+  .gw .gw-hcta {
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 18px;
+    background: var(--gw-primary);
+    border-color: var(--gw-primary);
+    color: #fff;
+  }
+  .gw .gw-hcta:hover { background: var(--gw-primary-ink); border-color: var(--gw-primary-ink); }
+  .gw .gw-hcta__long { display: none; }
+  .gw .gw-hcta__short { display: inline; }
+  .gw .gw-hero { padding: 32px 16px 48px; }
+  .gw .gw-h1 { font-size: clamp(34px, 10.5vw, 42px); }
+  .gw .gw-req { font-size: 12px; gap: 8px; }
+  .gw .gw-ticket { padding: 20px 16px 20px 18px; gap: 12px; }
+  .gw .gw-ticket__event { gap: 12px; }
+  .gw .gw-ticket__icon { width: 44px; height: 44px; border-radius: 12px; }
+  .gw .gw-ticket__copy { gap: 5px; }
+  .gw .gw-ticket__title { font-size: 18px; }
+  .gw .gw-ticket__sub { font-size: 11px; }
+  .gw .gw-ticket__qty { padding: 12px; }
+  .gw .gw-ticket__n { font-size: 25px; }
+  .gw .gw-card { padding: 28px 24px; }
+  .gw .gw-how { padding-left: 20px; padding-right: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gw * { transition: none !important; }
+  .gw .gw-hcta:hover, .gw .gw-submit:hover { transform: none; }
+}

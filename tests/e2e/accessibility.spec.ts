@@ -122,6 +122,12 @@ test.describe("Accessibility — public routes (critical + serious only)", () =>
     await runAxe(page);
   });
 
+  test("/waitlist has no critical/serious a11y violations", async ({ page }) => {
+    await page.goto("/waitlist");
+    await page.waitForLoadState("networkidle");
+    await runAxe(page);
+  });
+
   test("/join/apply has no critical/serious a11y violations", async ({ page }) => {
     await page.goto("/join/apply");
     await page.waitForLoadState("networkidle");

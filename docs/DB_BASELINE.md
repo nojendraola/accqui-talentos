@@ -846,3 +846,18 @@ consent status on `GET /v1/me` — is now UNBLOCKED (types exist) but not yet bu
 situation remains a separate, undecided product question, and the consent document TEXT (the actual
 Terms/Privacy copy behind version `2026-08-16`) does not exist yet — the version string points at
 nothing until it is written.
+
+### 0039 — waitlist giveaway fields, **WRITTEN, NOT APPLIED**
+
+The `/waitlist` giveaway landing collects a full name, home address and Instagram handle
+alongside the email the `waitlist` table already stores. 0039 adds those three columns plus
+an `instagram_verification_status` that stays NULL until a handle exists and is `pending`
+from then on — the app never writes `verified`; there is no Instagram integration, so the
+follow check is a manual admin step.
+
+| | value |
+|---|---|
+| Applied | **NO** — apply with `apply_migration` before deploying the `/waitlist` page; the form's server action inserts these columns and will fail closed without them |
+| Change class | additive: 4 nullable columns, 4 CHECKs (`waitlist_full_name_length`, `waitlist_address_length`, `waitlist_instagram_handle_format`, `waitlist_instagram_status_coherent`), 2 column comments; no policy change |
+| Existing rows | untouched; new columns NULL, so status reads "no handle given", not "pending" |
+| Verify | `public.waitlist` has **11 columns** (was 7) and the 4 named constraints exist |

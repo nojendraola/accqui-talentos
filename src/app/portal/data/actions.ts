@@ -66,7 +66,9 @@ export async function exportMyData(): Promise<
         // The homepage's primary audience: waitlist rows match on email.
         admin
           .from("waitlist")
-          .select("id, email, city, source, referrer, created_at")
+          .select(
+            "id, email, city, source, referrer, created_at, full_name, address, instagram_handle, instagram_verification_status",
+          )
           .eq("email", email),
         // Stories are anonymous unless an email was left — only those rows
         // are matchable (and exportable) by definition.
