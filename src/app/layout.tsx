@@ -29,6 +29,7 @@ import "./designs/play/community.css";
 import "./designs/play/prose.css";
 import "./designs/play/flow.css";
 import "./designs/play/waitlist.css";
+import "./designs/play/giveaway.css";
 
 const inter = Inter({
   variable: "--font-inter",

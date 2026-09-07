@@ -3666,6 +3666,11 @@ export type Database = {
       }
       waitlist: {
         Row: {
+          address: string | null
+          full_name: string | null
+          instagram_handle: string | null
+          instagram_verification_status: string | null
+          postcode: string | null
           city: string | null
           created_at: string
           email: string
@@ -3675,6 +3680,11 @@ export type Database = {
           user_agent: string | null
         }
         Insert: {
+          address?: string | null
+          full_name?: string | null
+          instagram_handle?: string | null
+          instagram_verification_status?: string | null
+          postcode?: string | null
           city?: string | null
           created_at?: string
           email: string
@@ -3684,6 +3694,11 @@ export type Database = {
           user_agent?: string | null
         }
         Update: {
+          address?: string | null
+          full_name?: string | null
+          instagram_handle?: string | null
+          instagram_verification_status?: string | null
+          postcode?: string | null
           city?: string | null
           created_at?: string
           email?: string

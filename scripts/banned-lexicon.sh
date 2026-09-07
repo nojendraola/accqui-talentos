@@ -61,17 +61,30 @@ scan "\bverified\b|\bguarantee[ds]?\b" \
   src/app/page.tsx
 
 # Startup vocabulary (Sprint 5 brief) — banned on renter-facing pitch
-# surfaces. Deliberately NOT scanned in privacy/terms, where "platform" is
-# legitimate legal description.
-scan "\bplatform\b|\becosystem\b|revolutionar|disrupt|AI[- ]powered|cutting[- ]edge|game[- ]chang" \
+# surfaces.
+#
+# 2026-09-07: "platform" REMOVED from this list. The homepage rebuild (Aug 2026:
+# "refactor product around three core journeys" → "make playful experience the
+# canonical homepage") adopted "The renter intelligence platform" as the product
+# framing, with a "Platform" nav item and "Explore the platform" doors. That is a
+# deliberate positioning decision, not startup puffery, and it had left main red
+# on this gate since 30 Aug. The word stays out of the record product (see the
+# capability-claim scan above, which is unchanged).
+scan "\becosystem\b|revolutionar|disrupt|AI[- ]powered|cutting[- ]edge|game[- ]chang" \
   src/components/marketing src/components/story src/components/record \
   src/app/page.tsx src/app/story src/app/join src/app/beta src/app/heard \
   src/lib/email/templates.ts
 
 # Mission/movement + recruitment framing (Sprints 5–8 voice: listening-first,
 # never startup/movement/recruitment language in renter- or contributor-facing
-# copy). Contributor door is "Help build Accqui" → /join, never "Join the
-# team / our mission / the movement", "Careers", "We're hiring".
+# copy). Contributor door is "Help build Accqui", never "Join the team / our
+# mission / the movement", "We're hiring".
+#
+# 2026-09-07: "careers" REMOVED from this list. Careers is now a real section of
+# the product (/careers, "Careers, connected." on the homepage, the "Careers" nav
+# link, /join redirecting to /careers), so the word is a route name, not a
+# recruitment pitch. The pitch phrases ("join us", "we're hiring", "join the
+# team", "team accqui", "change the world") stay banned.
 #
 # Word boundaries are load-bearing: \bmission\b must NOT match "submission",
 # \bmovement\b must NOT match "movements" / the <ClosingMovement> component name
@@ -85,7 +98,7 @@ scan "\bplatform\b|\becosystem\b|revolutionar|disrupt|AI[- ]powered|cutting[- ]e
 # "platform"/"ecosystem"/"disrupt"/"revolutionar" already covered above (with the
 # privacy/terms legal carve-out via scope); not repeated.
 scan_no_comments \
-  "\bmission\b|\bmovement\b|\brevolution\b|\bstartup\b|join us|\bcareers?\b|we'?re hiring|we are hiring|change the world|team accqui|join the team" \
+  "\bmission\b|\bmovement\b|\brevolution\b|\bstartup\b|join us|we'?re hiring|we are hiring|change the world|team accqui|join the team" \
   src/components/marketing src/components/story src/components/record \
   src/app/page.tsx src/app/story src/app/join src/app/beta src/app/heard \
   src/app/community src/app/feedback src/app/portal src/app/waitlist-actions.ts \

@@ -846,3 +846,21 @@ consent status on `GET /v1/me` — is now UNBLOCKED (types exist) but not yet bu
 situation remains a separate, undecided product question, and the consent document TEXT (the actual
 Terms/Privacy copy behind version `2026-08-16`) does not exist yet — the version string points at
 nothing until it is written.
+
+### 0039 — waitlist giveaway fields, **APPLIED and verified live** (2026-09-06)
+
+The `/waitlist` giveaway landing collects a full name, postcode + selected address and Instagram handle
+alongside the email the `waitlist` table already stores. 0039 adds those four columns plus
+an `instagram_verification_status` that stays NULL until a handle exists and is `pending`
+from then on — the app never writes `verified`; there is no Instagram integration, so the
+follow check is a manual admin step.
+
+| | value |
+|---|---|
+| Applied | **YES** — project `Accqui_hiring` (`kslhjgbvivxtgbeikpsr`), ledger `20260906230740` (`waitlist_giveaway_fields`) |
+| Applied via | `apply_migration` (transaction wrapper omitted so the tool owns the tx and the ledger registers; the wrapper stays in the file for local replay) |
+| Migration sha256 (file, as reconciled to live) | `377bd39cf2d35feee4f885c13827a9e7c9c8c68bd2628c3b6770bc0ac0a608cf` |
+| Pre-flight | 7 columns, 0 colliding constraints, 38 rows |
+| Change class | additive: 5 nullable columns, 5 CHECKs (`waitlist_full_name_length`, `waitlist_address_length`, `waitlist_postcode_format`, `waitlist_instagram_handle_format`, `waitlist_instagram_status_coherent`), 2 column comments; no policy change |
+| Existing rows | untouched; new columns NULL, so status reads "no handle given", not "pending" |
+| Verified live | `public.waitlist` **12 columns** (`id, email, source, user_agent, referrer, created_at, city, full_name, address, postcode, instagram_handle, instagram_verification_status`); **5 CHECKs** present; **38/38** pre-existing rows have every new column NULL |
