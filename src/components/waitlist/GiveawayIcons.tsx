@@ -35,3 +35,43 @@ export function GiftIcon({ size = 18, className }: IconProps) {
     </svg>
   );
 }
+
+// Field affordances for the entry form: a leading glyph per field so the eye
+// can scan the card without reading every label. Decorative; the labels carry
+// the meaning.
+export function UserIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true" focusable="false" className={className}>
+      <circle cx="10" cy="6.5" r="3.4" fill="none" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M3.6 17c.7-3.3 3.2-5 6.4-5s5.7 1.7 6.4 5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function MailIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true" focusable="false" className={className}>
+      <rect x="2.5" y="4.5" width="15" height="11" rx="2.2" fill="none" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M3.5 6.5l6.5 4.6 6.5-4.6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function PinIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true" focusable="false" className={className}>
+      <path d="M10 17.5s5-4.6 5-9a5 5 0 1 0-10 0c0 4.4 5 9 5 9z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+      <circle cx="10" cy="8.5" r="1.8" fill="none" stroke="currentColor" strokeWidth="1.7" />
+    </svg>
+  );
+}
+
+export function InstagramIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true" focusable="false" className={className}>
+      <rect x="3" y="3" width="14" height="14" rx="4" fill="none" stroke="currentColor" strokeWidth="1.7" />
+      <circle cx="10" cy="10" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.7" />
+      <circle cx="14.1" cy="5.9" r="1" fill="currentColor" />
+    </svg>
+  );
+}
