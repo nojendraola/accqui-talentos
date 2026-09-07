@@ -10,6 +10,11 @@
 //                       wordmark-style usage (nav bars, footers, email
 //                       headers) where the design system's typography
 //                       palette should drive it.
+//   - /logo-lockup-ink.png / /logo-lockup-paper.png
+//                     — the horizontal brand lockup (A mark + "Accqui"
+//                       wordmark), composed from the same pixels as
+//                       /logo-wide.png. Ink for light grounds, paper for
+//                       dark ones. Use <Logo variant="wordmark" tone=… />.
 //
 // Use <Logo variant="square" /> for the full app icon, <Logo variant="mark" />
 // for the standalone A glyph that picks up the parent's `color`, or
@@ -18,7 +23,8 @@
 
 import Link from "next/link";
 
-type Variant = "square" | "mark" | "lockup";
+type Variant = "square" | "mark" | "lockup" | "wordmark";
+type Tone = "ink" | "paper";
 type Size = "xs" | "sm" | "md" | "lg" | "xl";
 
 const SIZE_PX: Record<Size, number> = {
@@ -28,6 +34,10 @@ const SIZE_PX: Record<Size, number> = {
   lg: 40,
   xl: 64,
 };
+
+// Natural pixel size of the horizontal lockup PNGs; the rendered width is
+// derived from it so the image never reflows once it loads.
+const WORDMARK_NATURAL = { width: 965, height: 268 } as const;
 
 interface LogoProps {
   variant?: Variant;
@@ -45,6 +55,9 @@ interface LogoProps {
   /** Hide the square icon, rendering the wordmark alone (only used by
    *  "lockup"). The nav uses this to show just "Accqui". */
   hideMark?: boolean;
+  /** Colour of the horizontal lockup (only used by "wordmark"): ink on
+   *  light grounds, paper on dark ones. Default "ink". */
+  tone?: Tone;
   /** Inline style override for the wrapper. */
   style?: React.CSSProperties;
   /** Additional className passed to the outer element. */
@@ -68,11 +81,47 @@ export function Logo({
   // for the favicon / app icon / auth badge). Pass hideMark={false} to bring
   // the square mark back for a specific lockup.
   hideMark = true,
+  tone = "ink",
   style,
   className,
 }: LogoProps) {
   const px = SIZE_PX[size];
   const label = ariaLabel ?? "Accqui, home";
+
+  if (variant === "wordmark") {
+    // Horizontal brand lockup as a flat image. `size` sets the rendered
+    // height; the width keeps the asset's natural aspect ratio.
+    const height = Math.round(px * 1.1);
+    const width = Math.round((height * WORDMARK_NATURAL.width) / WORDMARK_NATURAL.height);
+    const img = (
+      <img
+        src={tone === "paper" ? "/logo-lockup-paper.png" : "/logo-lockup-ink.png"}
+        alt={asLink ?? true ? "" : label}
+        width={width}
+        height={height}
+        decoding="async"
+        style={{ display: "block", width, height }}
+      />
+    );
+    const wrapperStyle: React.CSSProperties = {
+      display: "inline-flex",
+      alignItems: "center",
+      lineHeight: 0,
+      ...style,
+    };
+    if (asLink ?? true) {
+      return (
+        <Link href={href} aria-label={label} className={className} style={wrapperStyle}>
+          {img}
+        </Link>
+      );
+    }
+    return (
+      <span className={className} style={wrapperStyle}>
+        {img}
+      </span>
+    );
+  }
 
   if (variant === "square") {
     return (

@@ -368,7 +368,6 @@
   min-height: 100px; padding: 20px clamp(20px, 5vw, 72px);
   background: var(--ink); color: var(--paper);
 }
-.gw .gw-footer__brand, .gw .gw-footer__brand * { color: var(--paper) !important; }
 .gw .gw-footer__disclaimer { margin: 0; font-size: 12px; color: rgba(247, 246, 243, 0.62); }
 .gw .gw-footer__links { display: flex; align-items: center; gap: 12px; font-size: 12px; font-weight: 600; }
 .gw .gw-footer__links a { color: var(--paper); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }

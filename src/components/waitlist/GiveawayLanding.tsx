@@ -23,7 +23,7 @@ export function GiveawayLanding() {
 
       <header className="gw-header">
         <div className="gw-brand">
-          <Logo variant="lockup" size="sm" hideMark href="/" ariaLabel="Accqui home" />
+          <Logo variant="wordmark" tone="ink" size="lg" href="/" ariaLabel="Accqui home" />
           <span className="gw-badge gw-badge--early">Early access</span>
         </div>
         <a href="#waitlist-form" className="gw-hcta" aria-label="Join the waitlist">
@@ -176,7 +176,7 @@ export function GiveawayLanding() {
 
       <footer className="gw-footer">
         <span className="gw-footer__brand">
-          <Logo variant="lockup" size="sm" hideMark href="/" ariaLabel="Accqui home" />
+          <Logo variant="wordmark" tone="paper" size="md" href="/" ariaLabel="Accqui home" />
         </span>
         <p className="gw-footer__disclaimer">
           Giveaway subject to official terms, eligibility and availability.
