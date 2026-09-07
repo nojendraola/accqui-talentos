@@ -4,6 +4,7 @@ import { GiveawayForm } from "./GiveawayForm";
 import { InstagramHandleLink } from "./InstagramHandleLink";
 import { CheckIcon, TicketIcon } from "./GiveawayIcons";
 import { DepthRig } from "./DepthRig";
+import { ScrollParallax } from "./ScrollParallax";
 
 // /waitlist — the Accqui waitlist landing with the Diljit Dosanjh ticket
 // giveaway (Figma: Accqui Waitlist / Desktop 50:3, / Mobile 50:4). The prize
@@ -39,7 +40,7 @@ export function GiveawayLanding() {
             what Accqui is being built to do — cashback is not live, and a
             waitlist page must not read as an offer. */}
         <section className="gw-why" aria-labelledby="gw-why-heading">
-          <div className="gw-why__inner">
+          <ScrollParallax className="gw-why__inner">
             <div className="gw-why__copy">
               <p className="gw-why__eyebrow">Why Accqui</p>
               <h2 id="gw-why-heading" className="gw-why__title">
@@ -60,6 +61,13 @@ export function GiveawayLanding() {
 
             <div className="gw-why__scene">
               <div className="gw-why__halo" aria-hidden="true" />
+              <div className="gw-orbit gw-orbit--outer" aria-hidden="true">
+                <span>Same rent</span>
+                <span>More back</span>
+              </div>
+              <div className="gw-orbit gw-orbit--inner" aria-hidden="true">
+                <span>Renters first</span>
+              </div>
               <DepthRig>
                 <ul className="gw-why__points">
                   <li className="gw-why__point">
@@ -80,7 +88,7 @@ export function GiveawayLanding() {
                 </ul>
               </DepthRig>
             </div>
-          </div>
+          </ScrollParallax>
         </section>
 
         <section className="gw-hero" aria-labelledby="gw-headline">
@@ -98,6 +106,17 @@ export function GiveawayLanding() {
               </span>
             </p>
 
+            <div className="gw-scene gw-scene--ticket">
+              <div className="gw-signal gw-signal--one" aria-hidden="true">
+                <span>01</span><strong>Renter reviews</strong><small>Live</small>
+              </div>
+              <div className="gw-signal gw-signal--two" aria-hidden="true">
+                <span>02</span><strong>Rewards</strong><small>Building</small>
+              </div>
+              <div className="gw-signal gw-signal--three" aria-hidden="true">
+                <span>03</span><strong>Move-in tools</strong><small>Building</small>
+              </div>
+              <DepthRig intensity={0.8} className="gw-rig--ticket">
             <div className="gw-ticket" role="group" aria-labelledby="gw-ticket-title">
               <div className="gw-ticket__event">
                 <span className="gw-ticket__icon" aria-hidden="true">
@@ -114,10 +133,14 @@ export function GiveawayLanding() {
                 <span className="gw-ticket__unit">Giveaway</span>
               </div>
             </div>
+              </DepthRig>
+            </div>
           </div>
 
-          <div className="gw-formcol">
-            <GiveawayForm />
+          <div className="gw-formcol gw-scene gw-scene--form">
+            <div className="gw-lift">
+              <GiveawayForm />
+            </div>
           </div>
         </section>
 
@@ -127,19 +150,25 @@ export function GiveawayLanding() {
             <h2 id="gw-how-heading" className="gw-how__title">Three simple steps. One brilliant bonus.</h2>
           </div>
           <ul className="gw-steps">
-            <li className="gw-step gw-step--one">
+            <li className="gw-scene gw-scene--step">
+              <DepthRig intensity={0.6} className="gw-step gw-step--one">
               <h3 className="gw-step__title">1. Join the waitlist</h3>
               <p className="gw-step__body">Add your details and Instagram handle.</p>
+              </DepthRig>
             </li>
-            <li className="gw-step gw-step--two">
+            <li className="gw-scene gw-scene--step">
+              <DepthRig intensity={0.6} className="gw-step gw-step--two">
               <h3 className="gw-step__title">
                 2. Follow <InstagramHandleLink className="gw-ig gw-ig--inherit" />
               </h3>
               <p className="gw-step__body">Follow our Instagram account so we can verify it.</p>
+              </DepthRig>
             </li>
-            <li className="gw-step gw-step--three">
+            <li className="gw-scene gw-scene--step">
+              <DepthRig intensity={0.6} className="gw-step gw-step--three">
               <h3 className="gw-step__title">3. Tag 2 people</h3>
               <p className="gw-step__body">Comment on the giveaway post and tag two people.</p>
+              </DepthRig>
             </li>
           </ul>
         </section>

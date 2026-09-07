@@ -6,7 +6,16 @@ import { useEffect, useRef, type ReactNode } from "react";
 // children are real HTML (keyboard- and screen-reader-visible); this only sets
 // two rotation variables from the pointer. Reduced-motion and touch users get
 // the static frame, and small screens flatten it entirely via CSS.
-export function DepthRig({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function DepthRig({
+  children,
+  className = "",
+  intensity = 1,
+}: {
+  children: ReactNode;
+  className?: string;
+  /** Scales the pointer tilt; 1 = the homepage hero feel, ~0.6 for cards. */
+  intensity?: number;
+}) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -23,8 +32,8 @@ export function DepthRig({ children, className = "" }: { children: ReactNode; cl
       frame = 0;
       const x = px - 0.5;
       const y = py - 0.5;
-      el.style.setProperty("--depth-rotate-y", `${x * 12}deg`);
-      el.style.setProperty("--depth-rotate-x", `${y * -9}deg`);
+      el.style.setProperty("--depth-rotate-y", `${x * 12 * intensity}deg`);
+      el.style.setProperty("--depth-rotate-x", `${y * -9 * intensity}deg`);
     };
     const onMove = (e: PointerEvent) => {
       const r = el.getBoundingClientRect();
@@ -45,7 +54,7 @@ export function DepthRig({ children, className = "" }: { children: ReactNode; cl
       scene.removeEventListener("pointerleave", onLeave);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [intensity]);
 
   return (
     <div ref={ref} className={`gw-rig ${className}`.trim()}>
