@@ -3,6 +3,7 @@ import { Logo } from "@/components/ui/Logo";
 import { GiveawayForm } from "./GiveawayForm";
 import { InstagramHandleLink } from "./InstagramHandleLink";
 import { CheckIcon, TicketIcon } from "./GiveawayIcons";
+import { DepthRig } from "./DepthRig";
 
 // /waitlist — the Accqui waitlist landing with the Diljit Dosanjh ticket
 // giveaway (Figma: Accqui Waitlist / Desktop 50:3, / Mobile 50:4). The prize
@@ -31,6 +32,57 @@ export function GiveawayLanding() {
       </header>
 
       <main id="main">
+        {/* "Why Accqui" — the opening statement, set larger than the hero so it
+            reads like a poster. Same spatial treatment as the homepage hero:
+            real HTML cards on a CSS-3D rig, decorative halo aria-hidden.
+            Deliberately not labelled a "mission" (voice rule) and phrased as
+            what Accqui is being built to do — cashback is not live, and a
+            waitlist page must not read as an offer. */}
+        <section className="gw-why" aria-labelledby="gw-why-heading">
+          <div className="gw-why__inner">
+            <div className="gw-why__copy">
+              <p className="gw-why__eyebrow">Why Accqui</p>
+              <h2 id="gw-why-heading" className="gw-why__title">
+                You pay your landlord every month.{" "}
+                <span className="gw-why__q">Who pays you back?</span>
+              </h2>
+              <p className="gw-why__answer">Accqui does.</p>
+              <p className="gw-why__lede">
+                Rent is the biggest bill most of us pay, and nothing comes back. We&apos;re
+                building Accqui so it does: cashback, rewards and benefits earned from the rent
+                you already pay.
+              </p>
+              <p className="gw-why__signoff">Same rent. More back.</p>
+              <a href="#waitlist-form" className="play-btn play-btn-primary gw-why__cta">
+                Join the waitlist <span className="play-btn__arrow" aria-hidden="true">&darr;</span>
+              </a>
+            </div>
+
+            <div className="gw-why__scene">
+              <div className="gw-why__halo" aria-hidden="true" />
+              <DepthRig>
+                <ul className="gw-why__points">
+                  <li className="gw-why__point">
+                    <b className="gw-why__node gw-why__node--blue" aria-hidden="true">01</b>
+                    <h3>Get something back</h3>
+                    <p>Cashback, rewards and benefits from the rent you already pay.</p>
+                  </li>
+                  <li className="gw-why__point">
+                    <b className="gw-why__node gw-why__node--lime" aria-hidden="true">02</b>
+                    <h3>Know more before you rent</h3>
+                    <p>Renter reviews of landlords, agents, homes and areas.</p>
+                  </li>
+                  <li className="gw-why__point">
+                    <b className="gw-why__node gw-why__node--coral" aria-hidden="true">03</b>
+                    <h3>Protect yourself while you rent</h3>
+                    <p>Deposit and move-in tools, built for renters.</p>
+                  </li>
+                </ul>
+              </DepthRig>
+            </div>
+          </div>
+        </section>
+
         <section className="gw-hero" aria-labelledby="gw-headline">
           <div className="gw-story">
             <span className="gw-badge">Waitlist giveaway</span>
