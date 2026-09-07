@@ -892,73 +892,181 @@ const waitlistWelcome: EmailTemplate = {
   key: "waitlist-welcome",
   name: "Waitlist welcome",
   description:
-    "Confirmation sent when someone joins the early access waitlist. No product-capability claims, only what the landing page already says.",
+    "Confirmation sent when someone joins the waitlist. Leads with what Accqui is for (rent that gives something back), then what happens next. A giveaway entrant also gets the two steps that complete their entry. No product-capability claims beyond what /waitlist already says.",
   when:
-    "Triggered by joinWaitlistAction after a fresh waitlist insert (not re-sent when a duplicate email signs up again).",
+    "Triggered by joinWaitlistAction after a fresh waitlist insert, or when an existing member completes a giveaway entry. Not re-sent for a plain duplicate signup. Admins can also send it from /admin/waitlist.",
   criticality: "best-effort",
   variables: [
     {
-      name: "storyUrl",
-      description: "Absolute URL to the /story page.",
-      sample: "https://accqui.com/story",
+      name: "firstName",
+      description: "First name if we have one (the caller passes the full name; only the first word is used). Empty falls back to a plain greeting.",
+      sample: "Priya",
+    },
+    {
+      name: "giveaway",
+      description: "true when the person entered the Instagram giveaway; adds the two steps that complete the entry.",
+      sample: true,
+    },
+    {
+      name: "instagramHandle",
+      description: "The entrant's Instagram handle without the @ (giveaway entries only).",
+      sample: "priya.rents",
+    },
+    {
+      name: "instagramAccount",
+      description: "Accqui's Instagram handle, with the @.",
+      sample: "@accqui.ai",
+    },
+    {
+      name: "instagramUrl",
+      description: "Absolute URL to Accqui's Instagram profile.",
+      sample: "https://instagram.com/accqui.ai",
+    },
+    {
+      name: "waitlistUrl",
+      description: "Absolute URL to the /waitlist page (giveaway entry).",
+      sample: "https://accqui.com/waitlist",
     },
   ],
   render: (vars) => {
-    const storyUrl = String(vars.storyUrl ?? "https://accqui.com/story");
-    const subject = "You're on the list";
+    const firstName = String(vars.firstName ?? "").trim().split(/\s+/)[0] || "";
+    const greeting = firstName ? `Hi ${firstName},` : "Hi,";
+    const giveaway = vars.giveaway === true || vars.giveaway === "true";
+    const handle = String(vars.instagramHandle ?? "").replace(/^@+/, "").trim();
+    const account = String(vars.instagramAccount ?? "@accqui.ai");
+    const instagramUrl = String(vars.instagramUrl ?? "https://instagram.com/accqui.ai");
+    const waitlistUrl = String(vars.waitlistUrl ?? "https://accqui.com/waitlist");
+
+    const subject = giveaway
+      ? "You're on the Accqui waitlist, and in the draw"
+      : "You're on the Accqui waitlist";
+
+    const giveawayText = giveaway
+      ? [
+          "YOUR GIVEAWAY ENTRY",
+          handle ? `We've got your entry as @${handle}.` : "We've got your entry.",
+          "Two quick things complete it:",
+          `1. Follow ${account} on Instagram: ${instagramUrl}`,
+          "2. Tag 2 people in the giveaway-post comments.",
+          "We check the follow before the draw, so until then your entry shows as pending. Concert, venue and date details are in the official draw terms.",
+        ]
+      : [
+          "THE GIVEAWAY",
+          "Want a shot at our Diljit Dosanjh ticket giveaway? Enter the draw from the waitlist page:",
+          waitlistUrl,
+        ];
+
     const text = [
-      "Hi,",
+      "YOU PAY YOUR LANDLORD EVERY MONTH. WHO PAYS YOU BACK?",
+      "Accqui does.",
       "",
-      "You're on the Accqui early access list. Thank you.",
+      greeting,
       "",
-      "What you've joined: we're building tools for tenants across the UK, launching from 2026. We'll write to you the moment Accqui opens in your city.",
+      "You're on the Accqui waitlist. Thank you. Here's what you've joined:",
       "",
-      "We're opening city by city across the UK. Telling us where you rent is how we choose where next.",
+      "Rent is the biggest bill most of us pay, and nothing comes back. We're building Accqui so it does: cashback, rewards and benefits earned from the rent you already pay.",
       "",
-      "Between now and then, we write when something real happens, not weekly.",
+      "- Get something back: cashback, rewards and benefits from the rent you already pay.",
+      "- Know more before you rent: renter reviews of landlords, agents, homes and areas.",
+      "- Protect yourself while you rent: deposit and move-in tools, built for renters.",
       "",
-      "While you wait, make your story count. Tell us what renting has been like for you:",
-      storyUrl,
+      "Same rent. More back.",
+      "",
+      ...giveawayText,
+      "",
+      "WHAT HAPPENS NEXT",
+      "We'll email you when early access opens. Between now and then, we write when something real happens, not weekly.",
       "",
       "Want off the list? Reply to this email and we'll remove you.",
       "",
       "Nojendra Ola",
+      "Accqui",
     ].join("\n");
+
+    const para = (inner: string, extra = "") =>
+      `<p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};${extra}">${inner}</p>`;
+    const point = (title: string, body: string) => `
+        <tr>
+          <td style="padding:0 0 12px;">
+            <div style="padding:14px 16px;border-radius:14px;background:#ffffff;border:1px solid #e6e6ea;">
+              <div style="font-size:15px;font-weight:800;letter-spacing:-0.01em;color:${PLAY_INK};margin:0 0 3px;">${title}</div>
+              <div style="font-size:14px;line-height:1.5;color:${PLAY_MUTED};">${body}</div>
+            </div>
+          </td>
+        </tr>`;
+    const button = (href: string, label: string) => `
+      <p style="margin:0 0 28px;">
+        <a href="${href}" style="display:inline-block;background:${PLAY_BLUE};color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
+          ${label} &rarr;
+        </a>
+      </p>`;
+
+    const giveawayHtml = giveaway
+      ? `
+      <div style="margin:0 0 28px;padding:20px 20px 8px;border-radius:18px;background:#111111;color:#ffffff;">
+        <div style="font-size:11px;font-weight:800;letter-spacing:0.22em;text-transform:uppercase;color:#c6f24e;margin:0 0 10px;">Your giveaway entry</div>
+        <p style="margin:0 0 14px;font-size:16px;line-height:1.6;color:#ffffff;">
+          ${handle ? `We&rsquo;ve got your entry as <strong>@${escapeHtml(handle)}</strong>.` : "We&rsquo;ve got your entry."} Two quick things complete it:
+        </p>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+          <tr>
+            <td style="padding:0 0 10px;font-size:15px;line-height:1.5;color:#ffffff;">
+              <span style="display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:12px;background:#c6f24e;color:#111111;font-weight:800;font-size:12px;margin-right:10px;">1</span>
+              Follow <a href="${instagramUrl}" style="color:#c6f24e;font-weight:700;">${escapeHtml(account)}</a> on Instagram
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:0 0 16px;font-size:15px;line-height:1.5;color:#ffffff;">
+              <span style="display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:12px;background:#c6f24e;color:#111111;font-weight:800;font-size:12px;margin-right:10px;">2</span>
+              Tag 2 people in the giveaway-post comments
+            </td>
+          </tr>
+        </table>
+        <p style="margin:0 0 16px;">
+          <a href="${instagramUrl}" style="display:inline-block;background:#c6f24e;color:#111111;text-decoration:none;font-size:15px;font-weight:700;padding:12px 24px;border-radius:999px;">Open Instagram &rarr;</a>
+        </p>
+        <p style="margin:0 0 12px;font-size:13px;line-height:1.5;color:rgba(255,255,255,0.7);">
+          We check the follow before the draw, so until then your entry shows as pending. Concert, venue and date details are in the official draw terms.
+        </p>
+      </div>`
+      : `
+      <div style="margin:0 0 28px;padding:20px;border-radius:18px;background:#ffffff;border:1px solid #e6e6ea;">
+        <div style="font-size:11px;font-weight:800;letter-spacing:0.22em;text-transform:uppercase;color:${PLAY_BLUE};margin:0 0 8px;">The giveaway</div>
+        <p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+          Want a shot at our Diljit Dosanjh ticket giveaway? Enter the draw from the waitlist page.
+        </p>
+        ${button(waitlistUrl, "Enter the giveaway")}
+      </div>`;
+
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
-    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
-      ${emailHeader("Accqui · early access", PLAY_BLUE)}
-      <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
-        You&rsquo;re on the list.
+    <div style="max-width:560px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · waitlist", PLAY_BLUE)}
+      <h1 style="margin:0 0 6px;font-size:26px;line-height:1.08;font-weight:800;letter-spacing:-0.02em;text-transform:uppercase;color:${PLAY_INK};">
+        You pay your landlord every month.<br/>Who pays you back?
       </h1>
-      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        Hi,
+      <p style="margin:0 0 28px;font-size:26px;line-height:1.1;font-weight:800;letter-spacing:-0.02em;color:${PLAY_BLUE};">
+        Accqui does.
       </p>
-      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        You&rsquo;re on the Accqui early access list. Thank you.
+      ${para(escapeHtml(greeting))}
+      ${para("You&rsquo;re on the Accqui waitlist. Thank you. Here&rsquo;s what you&rsquo;ve joined:")}
+      ${para("Rent is the biggest bill most of us pay, and nothing comes back. We&rsquo;re building Accqui so it does: cashback, rewards and benefits earned from the rent you already pay.")}
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 10px;">
+        ${point("Get something back", "Cashback, rewards and benefits from the rent you already pay.")}
+        ${point("Know more before you rent", "Renter reviews of landlords, agents, homes and areas.")}
+        ${point("Protect yourself while you rent", "Deposit and move-in tools, built for renters.")}
+      </table>
+      <p style="margin:0 0 28px;font-size:20px;line-height:1.2;font-weight:800;letter-spacing:-0.01em;color:${PLAY_INK};">
+        Same rent. More back.
       </p>
-      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        What you&rsquo;ve joined: we&rsquo;re building tools for tenants across the UK, launching from 2026. We&rsquo;ll write to you the moment Accqui opens in your city.
-      </p>
-      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        We&rsquo;re opening city by city across the UK. Telling us where you rent is how we choose where next.
-      </p>
-      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        Between now and then, we write when something real happens, not weekly.
-      </p>
-      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        While you wait, make your story count. Tell us what renting has been like for you.
-      </p>
-      <p style="margin:0 0 28px;">
-        <a href="${storyUrl}" style="display:inline-block;background:${PLAY_INK};color:${PLAY_PAPER};text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
-          Tell your story &rarr;
-        </a>
-      </p>
+      ${giveawayHtml}
+      <div style="font-size:11px;font-weight:800;letter-spacing:0.22em;text-transform:uppercase;color:${PLAY_MUTED};margin:0 0 8px;">What happens next</div>
+      ${para("We&rsquo;ll email you when early access opens. Between now and then, we write when something real happens, not weekly.")}
       <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
         Want off the list? Reply to this email and we&rsquo;ll remove you.
       </p>
       <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
-        Nojendra Ola
+        Nojendra Ola<br/>Accqui
       </p>
     </div>
   </div>`;

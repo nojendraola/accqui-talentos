@@ -111,18 +111,16 @@ export async function joinWaitlistAction(
       return { ok: false, reason: "server" };
     }
     if (error) {
-      if (giveaway) await backfillGiveawayFields(db, email, giveaway);
+      if (giveaway) {
+        const completed = await backfillGiveawayFields(db, email, giveaway);
+        // Someone already on the list who has just entered the giveaway gets
+        // the entry steps once; a plain re-signup gets nothing.
+        if (completed) await welcome(email, giveaway);
+      }
       return { ok: true };
     }
 
-    // Best-effort: an email failure must never fail the join — the row is
-    // already committed by this point.
-    try {
-      await sendWaitlistWelcome(email);
-    } catch {
-      console.error("[waitlist] welcome email failed (non-fatal)");
-    }
-
+    await welcome(email, giveaway);
     return { ok: true };
   } catch (err) {
     console.error(
@@ -133,13 +131,29 @@ export async function joinWaitlistAction(
   }
 }
 
+// Best-effort: an email failure must never fail the join — the row is
+// already committed by the time this runs.
+async function welcome(email: string, giveaway: GiveawayEntry | null): Promise<void> {
+  try {
+    await sendWaitlistWelcome(email, {
+      fullName: giveaway?.fullName ?? null,
+      giveaway: giveaway !== null,
+      instagramHandle: giveaway?.instagramHandle ?? null,
+    });
+  } catch {
+    console.error("[waitlist] welcome email failed (non-fatal)");
+  }
+}
+
 // The unique index is on lower(email), so match the same way. LIKE wildcards
 // in the address itself are escaped so "a_b@x.com" cannot match "aab@x.com".
+// Resolves true when the row went from "no handle" to "handle" (a completed
+// giveaway entry), false otherwise.
 async function backfillGiveawayFields(
   db: SupabaseClient<Database>,
   email: string,
   entry: GiveawayEntry,
-): Promise<void> {
+): Promise<boolean> {
   const pattern = email.replace(/[\\%_]/g, (m) => `\\${m}`);
   const { data: row, error } = await db
     .from("waitlist")
@@ -149,17 +163,22 @@ async function backfillGiveawayFields(
     .maybeSingle();
   if (error || !row) {
     if (error) console.error("[waitlist] backfill lookup failed:", error.code);
-    return;
+    return false;
   }
   const patch: Database["public"]["Tables"]["waitlist"]["Update"] = {};
   if (!row.full_name) patch.full_name = entry.fullName;
   if (!row.postcode) patch.postcode = entry.postcode;
   if (!row.address) patch.address = entry.address;
-  if (!row.instagram_handle) {
+  const newEntry = !row.instagram_handle;
+  if (newEntry) {
     patch.instagram_handle = entry.instagramHandle;
     patch.instagram_verification_status = "pending";
   }
-  if (Object.keys(patch).length === 0) return;
+  if (Object.keys(patch).length === 0) return false;
   const { error: updErr } = await db.from("waitlist").update(patch).eq("id", row.id);
-  if (updErr) console.error("[waitlist] backfill update failed:", updErr.code);
+  if (updErr) {
+    console.error("[waitlist] backfill update failed:", updErr.code);
+    return false;
+  }
+  return newEntry;
 }
