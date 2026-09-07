@@ -1,11 +1,11 @@
-// Waitlist intelligence — internal shape-of-the-waitlist read. Server Component.
+// Waitlist dashboard. Server Component.
 //
-// This page is for one founder reading in ten seconds: how big is the
-// waitlist, where is it growing, which signup surface pulls, and whether
-// story-sharing looks at all connected to joining. COUNTS ONLY — it is
-// deliberately about shape, not people. It exposes no individual emails;
-// everything here is an aggregate. (Admins can already see individual rows
-// elsewhere — this surface adds no new disclosure.)
+// Two halves. The top is the shape of the waitlist for a founder reading in
+// ten seconds: how big it is, where it is growing, which surface pulls, and
+// how the giveaway is going. Below that is the members table: every entry
+// with its giveaway details, follow status and welcome-email outcome, with
+// search, filters, a CSV export and the controls (verification, send welcome)
+// that live in ./actions.ts and the WaitlistTable island.
 //
 // Reads use supabaseAdmin() (service role, bypasses RLS) because these are
 // cross-row aggregates; the /admin layout gates the tree and we re-check
@@ -17,6 +17,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { authorizeAdmin } from "@/lib/admin/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { WaitlistTable, type WaitlistMemberRow } from "@/components/admin/WaitlistTable";
+import type { VerificationStatus } from "./actions";
 
 export const metadata: Metadata = { title: "Waitlist" };
 
@@ -30,12 +32,30 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const TOP_CITIES = 15;
 
 const numberFmt = new Intl.NumberFormat("en-GB");
+const dateFmt = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+
+const WELCOME_KEY = "waitlist-welcome";
+// Explicit caps with a stable order so PostgREST's server max-rows can never
+// silently truncate an unordered read.
+const MEMBERS_FETCH_CAP = 5000;
+const SENDS_FETCH_CAP = 20000;
 
 // city/source rows we fetch — the only two dimensions this page groups on,
 // plus created_at for the time windows.
 interface WaitlistRow {
+  id: string;
+  email: string;
+  full_name: string | null;
+  postcode: string | null;
   city: string | null;
+  instagram_handle: string | null;
+  instagram_verification_status: string | null;
   source: string;
+  created_at: string;
+}
+interface SendRow {
+  to_email: string;
+  status: string;
   created_at: string;
 }
 interface StoryCityRow {
@@ -60,7 +80,19 @@ function cityKey(raw: string | null): string {
 const SOURCE_LABELS: Record<string, string> = {
   "signup-hero-talentos": "Hero signup",
   "signup-cta-talentos": "Call-to-action signup",
+  "waitlist-review": "Review flow",
+  "waitlist-giveaway": "Giveaway entry",
 };
+
+function asVerification(v: string | null): VerificationStatus | null {
+  return v === "pending" || v === "verified" || v === "rejected" ? v : null;
+}
+
+function asWelcome(v: string | undefined): WaitlistMemberRow["welcome"] {
+  if (v === "sent" || v === "failed") return v;
+  if (v === "skipped_disabled" || v === "skipped_no_key") return "skipped";
+  return null;
+}
 
 function ErrorState({ detail }: { detail: string }) {
   return (
@@ -116,9 +148,20 @@ export default async function WaitlistPage() {
   // Two reads: the whole waitlist (city/source/created_at only — no emails),
   // and just the cities + created_at from story_submissions for the coarse
   // signal. Both small tables; we aggregate in JS rather than fan out queries.
-  const [waitlistRes, storyRes] = await Promise.all([
-    admin.from("waitlist").select("city, source, created_at"),
+  const [waitlistRes, storyRes, sendsRes, suppressedRes] = await Promise.all([
+    admin
+      .from("waitlist")
+      .select("id, email, full_name, postcode, city, instagram_handle, instagram_verification_status, source, created_at")
+      .order("created_at", { ascending: false })
+      .limit(MEMBERS_FETCH_CAP),
     admin.from("story_submissions").select("city, created_at"),
+    admin
+      .from("email_sends")
+      .select("to_email, status, created_at")
+      .eq("template_key", WELCOME_KEY)
+      .order("created_at", { ascending: false })
+      .limit(SENDS_FETCH_CAP),
+    admin.from("email_suppressions").select("email"),
   ]);
 
   if (waitlistRes.error) {
@@ -133,8 +176,51 @@ export default async function WaitlistPage() {
     return <ErrorState detail="The story-signal read failed." />;
   }
 
+  if (sendsRes.error) {
+    console.error("admin/waitlist email_sends read error:", sendsRes.error);
+    return <ErrorState detail="The welcome-email log read failed." />;
+  }
+  if (suppressedRes.error) {
+    console.error("admin/waitlist suppressions read error:", suppressedRes.error);
+    return <ErrorState detail="The suppression-list read failed." />;
+  }
+
   const waitlist = (waitlistRes.data ?? []) as WaitlistRow[];
   const stories = (storyRes.data ?? []) as StoryCityRow[];
+  const sends = (sendsRes.data ?? []) as SendRow[];
+  const suppressed = new Set((suppressedRes.data ?? []).map((r) => r.email.toLowerCase()));
+
+  // Latest welcome outcome per address (the read is newest-first, so the
+  // first row we see for an address wins), plus the set that has ever had one
+  // delivered, which is what the bulk send excludes.
+  const latestWelcome = new Map<string, string>();
+  const everSent = new Set<string>();
+  for (const s of sends) {
+    const key = s.to_email.toLowerCase();
+    if (!latestWelcome.has(key)) latestWelcome.set(key, s.status);
+    if (s.status === "sent") everSent.add(key);
+  }
+
+  const members: WaitlistMemberRow[] = waitlist.map((r) => ({
+    id: r.id,
+    fullName: r.full_name,
+    email: r.email,
+    postcode: r.postcode,
+    city: r.city,
+    instagramHandle: r.instagram_handle,
+    verification: asVerification(r.instagram_verification_status),
+    source: r.source,
+    joined: dateFmt.format(new Date(r.created_at)),
+    welcome: asWelcome(latestWelcome.get(r.email.toLowerCase())),
+    suppressed: suppressed.has(r.email.toLowerCase()),
+  }));
+  const unsentCount = waitlist.filter(
+    (r) => !everSent.has(r.email.toLowerCase()) && !suppressed.has(r.email.toLowerCase()),
+  ).length;
+
+  const giveawayEntries = waitlist.filter((r) => r.instagram_handle !== null);
+  const giveawayPending = giveawayEntries.filter((r) => r.instagram_verification_status === "pending").length;
+  const giveawayVerified = giveawayEntries.filter((r) => r.instagram_verification_status === "verified").length;
 
   const total = waitlist.length;
   const joins7 = waitlist.filter((r) => r.created_at >= since7).length;
@@ -201,17 +287,22 @@ export default async function WaitlistPage() {
         </h1>
         <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
           {total === 0
-            ? "No one on the waitlist yet. When someone joins, the shape of it shows up here."
-            : "The shape of the waitlist: counts only, no individual emails. Windows are measured from now."}
+            ? "No one on the waitlist yet. When someone joins, they show up here."
+            : "The shape of the waitlist, then every member. Windows are measured from now."}
         </p>
       </header>
 
       {/* Headline counts */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         <StatCard label="On the waitlist" value={total} />
-        <StatCard label="Joined in the last 7 days" value={joins7} />
-        <StatCard label="Joined in the last 30 days" value={joins30} />
+        <StatCard label="Last 7 days" value={joins7} />
+        <StatCard label="Last 30 days" value={joins30} />
+        <StatCard label="Giveaway entries" value={giveawayEntries.length} />
+        <StatCard label="Follows to check" value={giveawayPending} />
+        <StatCard label="Follows verified" value={giveawayVerified} />
       </section>
+
+      <WaitlistTable rows={members} unsentCount={unsentCount} canBulkSend={auth.ctx.role === "super_admin"} />
 
       {/* Top cities */}
       <section className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(12,35,72,0.04)]">

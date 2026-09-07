@@ -18,6 +18,7 @@ import { Resend } from "resend";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { EMAIL_TEMPLATES, type EmailTemplateKey, type RenderedEmail } from "./templates";
 import { renderWithOverrides } from "./template-loader";
+import { INSTAGRAM_ACCOUNT } from "@/lib/waitlist/giveaway";
 
 /** Optional entity context recorded on the email_sends row so a send can be
  *  traced back to the applicant/interview/etc. it relates to. */
@@ -407,14 +408,39 @@ export async function sendOtpCode(
   );
 }
 
-/** Welcome a new waitlist member. Best-effort. */
+export interface WaitlistWelcomeDetails {
+  /** Full name if we have one; the template uses only the first word. */
+  fullName?: string | null;
+  /** True for a giveaway entry: adds the two steps that complete it. */
+  giveaway?: boolean;
+  /** The entrant's Instagram handle without the @ (giveaway entries only). */
+  instagramHandle?: string | null;
+}
+
+/** Welcome a new waitlist member. Best-effort: resolves to true when the
+ *  provider accepted the message, false when the send was skipped (template
+ *  paused, or no API key), and throws on provider failure. */
 export async function sendWaitlistWelcome(
   to: string,
+  details: WaitlistWelcomeDetails = {},
   opts?: SendContext,
-): Promise<void> {
+): Promise<boolean> {
   const origin =
     process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "https://accqui.com";
-  await send("waitlist-welcome", to, { storyUrl: `${origin}/story` }, opts);
+  const rendered = await send(
+    "waitlist-welcome",
+    to,
+    {
+      firstName: details.fullName ?? "",
+      giveaway: details.giveaway === true,
+      instagramHandle: details.instagramHandle ?? "",
+      instagramAccount: `@${INSTAGRAM_ACCOUNT.handle}`,
+      instagramUrl: INSTAGRAM_ACCOUNT.url,
+      waitlistUrl: `${origin}/waitlist`,
+    },
+    opts,
+  );
+  return rendered !== null;
 }
 
 /** Thank someone who shared their renting story via the waitlist review flow,
