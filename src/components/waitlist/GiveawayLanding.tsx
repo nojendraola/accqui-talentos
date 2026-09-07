@@ -3,6 +3,8 @@ import { Logo } from "@/components/ui/Logo";
 import { GiveawayForm } from "./GiveawayForm";
 import { InstagramHandleLink } from "./InstagramHandleLink";
 import { CheckIcon, TicketIcon } from "./GiveawayIcons";
+import { DepthRig } from "./DepthRig";
+import { ScrollParallax } from "./ScrollParallax";
 
 // /waitlist — the Accqui waitlist landing with the Diljit Dosanjh ticket
 // giveaway (Figma: Accqui Waitlist / Desktop 50:3, / Mobile 50:4). The prize
@@ -21,7 +23,7 @@ export function GiveawayLanding() {
 
       <header className="gw-header">
         <div className="gw-brand">
-          <Logo variant="lockup" size="sm" hideMark href="/" ariaLabel="Accqui home" />
+          <Logo variant="wordmark" tone="ink" size="lg" href="/" ariaLabel="Accqui home" />
           <span className="gw-badge gw-badge--early">Early access</span>
         </div>
         <a href="#waitlist-form" className="gw-hcta" aria-label="Join the waitlist">
@@ -31,6 +33,64 @@ export function GiveawayLanding() {
       </header>
 
       <main id="main">
+        {/* "Why Accqui" — the opening statement, set larger than the hero so it
+            reads like a poster. Same spatial treatment as the homepage hero:
+            real HTML cards on a CSS-3D rig, decorative halo aria-hidden.
+            Deliberately not labelled a "mission" (voice rule) and phrased as
+            what Accqui is being built to do — cashback is not live, and a
+            waitlist page must not read as an offer. */}
+        <section className="gw-why" aria-labelledby="gw-why-heading">
+          <ScrollParallax className="gw-why__inner">
+            <div className="gw-why__copy">
+              <p className="gw-why__eyebrow">Why Accqui</p>
+              <h2 id="gw-why-heading" className="gw-why__title">
+                You pay your landlord every month.{" "}
+                <span className="gw-why__q">Who pays you back?</span>
+              </h2>
+              <p className="gw-why__answer">Accqui does.</p>
+              <p className="gw-why__lede">
+                Rent is the biggest bill most of us pay, and nothing comes back. We&apos;re
+                building Accqui so it does: cashback, rewards and benefits earned from the rent
+                you already pay.
+              </p>
+              <p className="gw-why__signoff">Same rent. More back.</p>
+              <a href="#waitlist-form" className="play-btn play-btn-primary gw-why__cta">
+                Join the waitlist <span className="play-btn__arrow" aria-hidden="true">&darr;</span>
+              </a>
+            </div>
+
+            <div className="gw-why__scene">
+              <div className="gw-why__halo" aria-hidden="true" />
+              <div className="gw-orbit gw-orbit--outer" aria-hidden="true">
+                <span>Same rent</span>
+                <span>More back</span>
+              </div>
+              <div className="gw-orbit gw-orbit--inner" aria-hidden="true">
+                <span>Renters first</span>
+              </div>
+              <DepthRig>
+                <ul className="gw-why__points">
+                  <li className="gw-why__point">
+                    <b className="gw-why__node gw-why__node--blue" aria-hidden="true">01</b>
+                    <h3>Get something back</h3>
+                    <p>Cashback, rewards and benefits from the rent you already pay.</p>
+                  </li>
+                  <li className="gw-why__point">
+                    <b className="gw-why__node gw-why__node--lime" aria-hidden="true">02</b>
+                    <h3>Know more before you rent</h3>
+                    <p>Renter reviews of landlords, agents, homes and areas.</p>
+                  </li>
+                  <li className="gw-why__point">
+                    <b className="gw-why__node gw-why__node--coral" aria-hidden="true">03</b>
+                    <h3>Protect yourself while you rent</h3>
+                    <p>Deposit and move-in tools, built for renters.</p>
+                  </li>
+                </ul>
+              </DepthRig>
+            </div>
+          </ScrollParallax>
+        </section>
+
         <section className="gw-hero" aria-labelledby="gw-headline">
           <div className="gw-story">
             <span className="gw-badge">Waitlist giveaway</span>
@@ -46,6 +106,17 @@ export function GiveawayLanding() {
               </span>
             </p>
 
+            <div className="gw-scene gw-scene--ticket">
+              <div className="gw-signal gw-signal--one" aria-hidden="true">
+                <span>01</span><strong>Renter reviews</strong><small>Live</small>
+              </div>
+              <div className="gw-signal gw-signal--two" aria-hidden="true">
+                <span>02</span><strong>Rewards</strong><small>Building</small>
+              </div>
+              <div className="gw-signal gw-signal--three" aria-hidden="true">
+                <span>03</span><strong>Move-in tools</strong><small>Building</small>
+              </div>
+              <DepthRig intensity={0.8} className="gw-rig--ticket">
             <div className="gw-ticket" role="group" aria-labelledby="gw-ticket-title">
               <div className="gw-ticket__event">
                 <span className="gw-ticket__icon" aria-hidden="true">
@@ -62,10 +133,14 @@ export function GiveawayLanding() {
                 <span className="gw-ticket__unit">Giveaway</span>
               </div>
             </div>
+              </DepthRig>
+            </div>
           </div>
 
-          <div className="gw-formcol">
-            <GiveawayForm />
+          <div className="gw-formcol gw-scene gw-scene--form">
+            <div className="gw-lift">
+              <GiveawayForm />
+            </div>
           </div>
         </section>
 
@@ -75,19 +150,25 @@ export function GiveawayLanding() {
             <h2 id="gw-how-heading" className="gw-how__title">Three simple steps. One brilliant bonus.</h2>
           </div>
           <ul className="gw-steps">
-            <li className="gw-step gw-step--one">
+            <li className="gw-scene gw-scene--step">
+              <DepthRig intensity={0.6} className="gw-step gw-step--one">
               <h3 className="gw-step__title">1. Join the waitlist</h3>
               <p className="gw-step__body">Add your details and Instagram handle.</p>
+              </DepthRig>
             </li>
-            <li className="gw-step gw-step--two">
+            <li className="gw-scene gw-scene--step">
+              <DepthRig intensity={0.6} className="gw-step gw-step--two">
               <h3 className="gw-step__title">
                 2. Follow <InstagramHandleLink className="gw-ig gw-ig--inherit" />
               </h3>
               <p className="gw-step__body">Follow our Instagram account so we can verify it.</p>
+              </DepthRig>
             </li>
-            <li className="gw-step gw-step--three">
+            <li className="gw-scene gw-scene--step">
+              <DepthRig intensity={0.6} className="gw-step gw-step--three">
               <h3 className="gw-step__title">3. Tag 2 people</h3>
               <p className="gw-step__body">Comment on the giveaway post and tag two people.</p>
+              </DepthRig>
             </li>
           </ul>
         </section>
@@ -95,7 +176,7 @@ export function GiveawayLanding() {
 
       <footer className="gw-footer">
         <span className="gw-footer__brand">
-          <Logo variant="lockup" size="sm" hideMark href="/" ariaLabel="Accqui home" />
+          <Logo variant="wordmark" tone="paper" size="md" href="/" ariaLabel="Accqui home" />
         </span>
         <p className="gw-footer__disclaimer">
           Giveaway subject to official terms, eligibility and availability.
