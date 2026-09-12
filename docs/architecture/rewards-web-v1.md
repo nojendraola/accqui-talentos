@@ -197,3 +197,18 @@ Verification: 15 mocked partner boundary tests plus the existing 11 favourites
 boundary tests and 907 pure-domain tests pass. These mocks are not deployed RLS
 evidence. Local duplicate generated `.next/types` files were moved to a recoverable
 temporary directory before type-checking; source configuration was not weakened.
+
+Staging deploy `6aa5d3329a24fcfb22756594` serves source commit `bf0f18d` at
+`https://rewards-supabase-staging--accqui.netlify.app`. Production build, application
+type-check, targeted lint and diff checks passed. Draft PR: #26, stacked on #25.
+Live acceptance used two temporary confirmed Auth accounts with separate invited,
+readonly web assignments. Unfiltered session-bound table reads returned only each
+account's own assignment (deployed RLS check). Signed-out portal access redirected
+to sign-in; signed-in mobile rendering showed only the caller's reference, with no
+horizontal overflow. Validate/settlement/offers displayed the operational block,
+not fixture metrics. User-editable `role: admin` metadata did not grant admin access.
+Both exact assignments and Auth accounts were removed after session revocation.
+The admin-positive count path is covered by mocks, not a live privileged-session
+acceptance test yet. No real user roles, financial data, API flags or production
+deployments were modified. Rollback: redeploy preceding staging source `877388c`
+with its staging environment; no database rollback is needed.
