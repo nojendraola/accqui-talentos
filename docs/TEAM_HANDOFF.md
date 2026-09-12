@@ -23,6 +23,7 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
 - Saved places passed live web persistence, cross-account isolation and hosted rollback. Only catalogue personalisation is enabled in staging; financial capabilities remain off. See `docs/architecture/rewards-web-v1.md` for exact revisions and cleanup evidence.
 - Migration credential follow-up resolved: the one-off fixture runner omitted the whitespace trimming already present in the real migrator. A hosted read-only check authenticated successfully and confirmed migration records 1–13. No password reset or secret change was needed.
 - Cloud SQL remains authoritative for points, offers, journeys, rent awards, redemptions and settlement.
+- Partner/admin read-only access update is staging-deployed on `ola/rewards-partner-access`, draft PR #26 stacked on #25. Hosted demo business/financial metrics are removed. Own-assignment browser and deployed RLS checks passed; admin-positive count rendering still needs a live authorised-session check. Operational permissions remain unconnected and financial writes remain off.
 
 ## Start-of-task checklist
 

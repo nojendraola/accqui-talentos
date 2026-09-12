@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { PartnerAccessStatus } from "@/components/rewards/PartnerAccessStatus";
 import { PartnerCodeDemo } from "@/components/rewards/PartnerCodeDemo";
 
 type Props = { params: Promise<{ section?: string[] }> };
@@ -16,7 +18,7 @@ const sections: Record<string, { title: string; copy: string }> = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const key = (await params).section?.[0] ?? "overview";
-  return { title: sections[key]?.title ?? "Partner portal" };
+  return { title: key === "overview" ? "Partner access" : sections[key]?.title ?? "Partner portal" };
 }
 
 function Metrics() {
@@ -33,9 +35,13 @@ function GenericSection({ section }: { section: string }) {
 }
 
 export default async function PartnerPortalPage({ params }: Props) {
-  const section = (await params).section?.[0] ?? "overview";
+  const segments = (await params).section;
+  const section = segments?.[0] ?? "overview";
+  if ((segments?.length ?? 0) > 1 || (!Object.hasOwn(sections, section) && section !== "validate")) notFound();
+  if (!(process.env.NODE_ENV !== "production" && process.env.ACCQUI_REWARDS_DESIGN_PREVIEW === "true")) {
+    return <PartnerAccessStatus title={section === "overview" ? "Your partner workspace" : section === "validate" ? "Validate reward" : sections[section].title} />;
+  }
   if (section === "validate") return <><span className="portal-kicker">Partner workspace · Staging preview</span><h1>Validate reward</h1><p className="partner-portal__lede">A fast staff flow with no point-of-sale integration required.</p><PartnerCodeDemo /></>;
   if (section === "overview") return <Overview />;
   return <GenericSection section={section} />;
 }
-
