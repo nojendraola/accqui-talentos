@@ -1,6 +1,6 @@
 # Accqui Rewards web v1
 
-Status: interface implemented; staging integration contract defined; production financial writes disabled.
+Status: live read gateway implemented; Product Staging tenant migration applied; production financial writes disabled.
 
 ## Product boundary
 
@@ -52,19 +52,19 @@ Cloud SQL remains authoritative for points, offers, journeys, rent awards, redem
 
 ## Identity and authorization contract
 
-The existing website uses Supabase Auth while the first mobile Rewards service accepts Firebase identities. Staging must add a deliberate bridge before live data is switched on:
+The existing website uses Supabase Auth while the mobile app continues to use Firebase identities. The bridge preserves both providers deliberately:
 
 1. Supabase becomes the canonical member identity for new web traffic.
-2. The Rewards gateway verifies the Supabase access token server-side and maps its immutable subject to one Rewards member id.
+2. The website validates the signed Supabase session and forwards its access token only from the server. The Rewards API verifies ES256, the exact Supabase issuer and the `authenticated` audience before mapping `supabase:<sub>` to one Rewards member id.
 3. Existing Firebase members are linked once through a verified migration record; accounts are never joined by an unverified email alone.
-4. Partner access requires an active row in `rewards_partner_access`; the partner id and role are rechecked on every privileged operation.
+4. Partner access requires an active row in `rewards_partner_access`; the partner/admin assertion bridge remains closed until that row and the Rewards operations membership can both be rechecked on every request.
 5. Admin access continues to require the existing Supabase admin role, and the Rewards service separately authorizes each operation.
 
 The browser never receives a service-role credential, a Google service-account key or direct Cloud SQL access.
 
 ## Same-origin gateway contract
 
-The web app should call only `/api/rewards/*`. Each handler obtains the server-validated Supabase user, creates a short-lived downstream identity assertion, and calls the private Rewards API. The minimum v1 surface is:
+The web app calls only server-side Rewards code or `/api/rewards/*`; browser code never receives a downstream credential. `GET /api/rewards/overview` now returns the member's validated balance, ledger, catalogue, offers and journeys with `private, no-store` caching. The remaining v1 surface is:
 
 - `GET /me`, `/ledger`, `/partners`, `/offers`, `/journeys`, `/rent-submissions`;
 - `POST /rent-submissions`, `/redemptions`, `/visits/validate`;
@@ -75,18 +75,101 @@ Every mutation requires an idempotency key, returns a durable operation id and w
 
 ## Staging rollout
 
-1. Deploy this branch as a Netlify preview with all financial actions read-only.
-2. Apply migration `0040_rewards_partner_access.sql` to staging and regenerate Supabase types.
-3. Add the identity bridge and private Netlify-to-Cloud-Run authentication without long-lived keys.
-4. Connect read endpoints and verify renter, partner and admin tenant isolation.
-5. Enable writes one capability at a time: partner validation, rent evidence, then redemptions.
+1. Deploy the API identity branch to Cloud Run staging with `SUPABASE_AUTH_PROJECT_URL` set and `SUPABASE_ALLOWED_WRITE_CAPABILITIES` empty.
+2. Migrations `0040_rewards_partner_access.sql`, `0041_rewards_partner_access_policy_efficiency.sql` and `0042_rewards_partner_access_inviter_index.sql` are applied to Accqui Product Staging; generated types are checked in.
+3. Deploy the web branch as a Netlify preview with `REWARDS_API_BASE_URL` pointing to the staging Rewards API.
+4. Verify renter reads and zero/demo-free states. Partner/admin tenant reads remain closed until their dual-membership bridge is implemented.
+5. Enable writes one capability at a time: catalogue personalisation, visit validation, rent, redemptions, then open banking when separately approved.
 6. Run reconciliation, accessibility, abuse and rollback checks before promoting the same artefact to production.
 
 ## Launch controls
 
-- `REWARDS_WEB_ENABLED`: exposes the authenticated renter experience.
-- `REWARDS_PARTNER_PORTAL_ENABLED`: exposes approved partner workspaces.
-- `REWARDS_FINANCIAL_WRITES_ENABLED`: final kill switch; off until staging reconciliation passes.
+- `REWARDS_API_BASE_URL`: exact server-side Rewards API origin used by the website.
+- `SUPABASE_AUTH_PROJECT_URL`: exact Supabase project origin accepted by the Rewards API.
+- `SUPABASE_ALLOWED_WRITE_CAPABILITIES`: comma-separated API capability allow-list; empty is read-only.
+- `SUPABASE_AUTH_PUBLISHABLE_KEY`: required only when at least one Supabase write capability is enabled so the API can introspect live Auth state. It is never a service-role key.
 - Per-offer budgets, member limits, date windows and partner status are enforced by the Rewards service, not CSS or client state.
 
 The development-only design preview is guarded by `NODE_ENV !== "production"`; it cannot bypass authentication in a production build.
+
+## Staging evidence — 12 September 2026
+
+- Draft: `https://rewards-supabase-staging--accqui.netlify.app`
+- Netlify deploy: `6aa5c5afdace990ea0262394`
+- Web source at that deployment: `e6351b4`
+- Supabase project: `jikothqjmoefpmqukeup` (`Accqui Product Staging`)
+- Rewards API: `https://accqui-rewards-api-staging-872601241637.europe-west2.run.app`
+- Unauthenticated `/app` redirects to sign-in; unauthenticated
+  `/api/rewards/overview` returns a private, no-store `401` response.
+- This initial read-only deployment was superseded by the verified catalogue-only
+  activation recorded below. Financial capabilities remain disabled.
+
+### Authenticated smoke test and remaining work
+
+- The exact staging `/auth/callback?next=%2Fapp` destination is now present
+  in Product Staging's redirect allowlist. Google OAuth uses that project's
+  callback and successfully reaches `/app`.
+- Dashboard, activity and discovery were checked in a signed-in browser:
+  zero points, no ledger activity, and no published partners displayed.
+- The previous preview had missing static assets and a build-time production
+  Auth URL. Rebuilding with staging public variables at build time AND function
+  runtime fixed both. A successful HTML response alone is not a deployment test.
+- Source cleanup removes invented nearby counts, rent submission status,
+  pending rent points, membership number and rent profile. An unknown partner
+  URL no longer falls back to another partner. These edits are deployed.
+- Catalogue personalisation now has web save/remove controls and a Saved places
+  filter, plus a session-authenticated server action to the existing desired-state
+  PUT endpoint. Browser input cannot choose a member. Unknown reads remain unavailable
+  rather than becoming an empty saved list; failed writes do not change the displayed
+  saved state. Source `877388c` is deployed to staging. Catalogue-only writes are
+  enabled after the live acceptance and rollback run below. Do not publish invented
+  commercial partner offers.
+
+### Favourites verification
+
+- Eight pure contract tests cover strict UUID/boolean inputs, forbidden ownership
+  fields, response validation and safe failure messages.
+- Eleven mocked web-boundary tests cover absent/mismatched sessions, server-only
+  bearer forwarding, downstream denial, transport failure and acknowledgement mismatch.
+- Run the latter with `npx vitest run --config vitest.rewards.config.ts`.
+- These unit/boundary tests are distinct from the real PostgreSQL and hosted
+  browser verification recorded below.
+- Nonfinancial favourites use idempotent desired-state PUT; they do not mint points
+  or create a financial operation. Financial mutation requirements above remain intact.
+
+### Saved places staging deployment — 12 September 2026
+
+- Netlify deployment `6aa5cb513de1606ead416565`, source `877388c`, at the
+  existing `rewards-supabase-staging` alias. Production was not deployed.
+- A fresh signed-in browser load displays the new discovery copy and Saved places
+  filter, with zero available points and an honestly empty published catalogue.
+- The initial read-only API revision was `accqui-rewards-api-staging-00003-c2k`;
+  the current catalogue-only revision is recorded below.
+
+### Live favourites acceptance and activation — 12 September 2026
+
+- Run `4601999f` used two temporary, confirmed Product Staging Auth accounts,
+  independent Playwright browser contexts and an explicitly TEST ONLY partner.
+  Neither test partner had an offer, campaign, funding or points award.
+- Both accounts signed in using the deployed web form. Account A saved a partner,
+  reloaded, and still saw it saved. Account B could not see A's saved state or
+  remove A's favourite. Removing through the web persisted.
+- Before enablement and after rollback, the API returned `503 web_write_unavailable`.
+  The web showed the exact safe error, left the favourite unsaved and re-enabled
+  the Save button. Reads continued to work. Both accounts' points activity was unchanged.
+- Rollback revision `accqui-rewards-api-staging-00007-wjf` restored an empty capability
+  list. After reviewing the passing checks and successful cleanup, only
+  `catalogue-personalization` was enabled on `accqui-rewards-api-staging-00008-vff`.
+- Visits, rent, redemptions and open banking remain absent from the capability list;
+  `FEATURE_OPEN_BANKING` and `FEATURE_AUTOMATED_RENT_DETECTION` remain false.
+- Temporary Auth accounts and Cloud Run jobs were deleted. Exact test partner rows
+  were closed/hidden, locations made inactive, test favourites removed and Rewards
+  test member records closed with required timestamps. The signed-in real-user
+  discovery page was rechecked: zero points and no published partners.
+- Resolved diagnostic: the one-off fixture runner passed trailing whitespace from
+  `accqui-rewards-migration-db-staging:1` as part of the postgres password. The real
+  migration runner already trims it. A read-only hosted check
+  (`accqui-verify-migration-auth-20260912-4j9cs`) authenticated successfully as
+  postgres and confirmed migration records 1–13. The earlier stale-credential
+  diagnosis was incorrect; no password reset, secret change, migration or grant
+  change was needed. This check did not verify schema checksums or reprovision logins.

@@ -18,8 +18,10 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
 - Responsive renter, public partner, partner portal and Rewards admin interfaces are implemented.
 - Netlify preview, CI build, lint, type checks, 899 unit tests and 114 Playwright tests passed for PR #23.
 - Financial actions remain disabled until staging identity, API and reconciliation checks pass.
-- `supabase/migrations/0040_rewards_partner_access.sql` is written but not applied.
-- The website uses Supabase Auth; the first mobile Rewards API uses Firebase identity. The identity bridge is the next critical integration boundary.
+- Partner-access migrations 0040–0042 are applied to Accqui Product Staging.
+- The Supabase renter identity bridge is deployed to staging; existing Firebase mobile identities remain separate unless explicitly linked.
+- Saved places passed live web persistence, cross-account isolation and hosted rollback. Only catalogue personalisation is enabled in staging; financial capabilities remain off. See `docs/architecture/rewards-web-v1.md` for exact revisions and cleanup evidence.
+- Migration credential follow-up resolved: the one-off fixture runner omitted the whitespace trimming already present in the real migrator. A hosted read-only check authenticated successfully and confirmed migration records 1–13. No password reset or secret change was needed.
 - Cloud SQL remains authoritative for points, offers, journeys, rent awards, redemptions and settlement.
 
 ## Start-of-task checklist

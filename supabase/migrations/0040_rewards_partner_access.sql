@@ -1,6 +1,6 @@
 -- 0040_rewards_partner_access.sql — tenant-scoped access to Rewards partners.
 --
--- STATUS: WRITTEN, NOT APPLIED.
+-- STATUS: APPLIED TO ACCQUI PRODUCT STAGING ON 2026-09-12.
 --
 -- Rewards balances, ledger entries, redemptions and settlement stay in the
 -- governed Rewards service. This table stores only the web identity-to-partner
