@@ -8,7 +8,7 @@ Claim an owner and branch before changing code. One person owns a workstream at 
 | --- | --- | --- | --- | --- | --- |
 | WEB-01 | Rewards renter, partner and admin interface | In review | `feat/rewards-web-v1`, PR #23 | — | `src/app/app`, `src/app/partners`, `src/app/admin/rewards`, Rewards CSS/components |
 | ID-01 | Supabase ↔ Rewards identity bridge | Implemented; staging deploy pending | `ola/supabase-rewards-identity` in web and API repos | WEB-01 | ES256 issuer/audience verification; provider-namespaced member mapping |
-| DB-01 | Partner tenant access migration | Applied to Accqui Product Staging | Migrations 0040 + 0041 on ID-01 branch | Identity contract | Read-only RLS verified; anonymous and authenticated writes denied |
+| DB-01 | Partner tenant access migration | Applied to Accqui Product Staging | Migrations 0040–0042 on ID-01 branch | Identity contract | Read-only RLS verified; anonymous and authenticated writes denied |
 | API-01 | Web Rewards read gateway | Implemented; staging E2E pending | `ola/supabase-rewards-identity` | ID-01 | Live balance, ledger, catalogue, offers and journeys; no fixture fallback |
 | API-02 | Governed Rewards writes | Gates implemented; all Supabase writes off | API branch | API-01, DB-01, reconciliation | Independent personalisation, visits, rent, redemptions and open-banking gates |
 | PARTNER-01 | Partner onboarding and tenant management | Planned | New dedicated branch | DB-01, API-01 | Invitations, roles, branches and status; no direct client writes |

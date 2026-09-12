@@ -76,7 +76,7 @@ Every mutation requires an idempotency key, returns a durable operation id and w
 ## Staging rollout
 
 1. Deploy the API identity branch to Cloud Run staging with `SUPABASE_AUTH_PROJECT_URL` set and `SUPABASE_ALLOWED_WRITE_CAPABILITIES` empty.
-2. Migration `0040_rewards_partner_access.sql` and policy consolidation `0041_rewards_partner_access_policy_efficiency.sql` are applied to Accqui Product Staging; generated types are checked in.
+2. Migrations `0040_rewards_partner_access.sql`, `0041_rewards_partner_access_policy_efficiency.sql` and `0042_rewards_partner_access_inviter_index.sql` are applied to Accqui Product Staging; generated types are checked in.
 3. Deploy the web branch as a Netlify preview with `REWARDS_API_BASE_URL` pointing to the staging Rewards API.
 4. Verify renter reads and zero/demo-free states. Partner/admin tenant reads remain closed until their dual-membership bridge is implemented.
 5. Enable writes one capability at a time: catalogue personalisation, visit validation, rent, redemptions, then open banking when separately approved.
