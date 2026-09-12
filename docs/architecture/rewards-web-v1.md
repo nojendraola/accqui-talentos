@@ -101,9 +101,8 @@ The development-only design preview is guarded by `NODE_ENV !== "production"`; i
 - Rewards API: `https://accqui-rewards-api-staging-872601241637.europe-west2.run.app`
 - Unauthenticated `/app` redirects to sign-in; unauthenticated
   `/api/rewards/overview` returns a private, no-store `401` response.
-- Supabase write capabilities remain empty. The first capability,
-  `catalogue-personalization`, must not be enabled until a real staging member
-  completes the signed-in read smoke test and rollback rehearsal.
+- This initial read-only deployment was superseded by the verified catalogue-only
+  activation recorded below. Financial capabilities remain disabled.
 
 ### Authenticated smoke test and remaining work
 
@@ -117,16 +116,14 @@ The development-only design preview is guarded by `NODE_ENV !== "production"`; i
   runtime fixed both. A successful HTML response alone is not a deployment test.
 - Source cleanup removes invented nearby counts, rent submission status,
   pending rent points, membership number and rent profile. An unknown partner
-  URL no longer falls back to another partner. These follow-up edits require
-  a new preview deployment.
+  URL no longer falls back to another partner. These edits are deployed.
 - Catalogue personalisation now has web save/remove controls and a Saved places
   filter, plus a session-authenticated server action to the existing desired-state
   PUT endpoint. Browser input cannot choose a member. Unknown reads remain unavailable
   rather than becoming an empty saved list; failed writes do not change the displayed
-  saved state. Source `877388c` is deployed to staging; writes remain disabled.
-  Provide a clearly labelled staging test partner, verify
-  persistence and cross-member isolation, and rehearse rollback before enabling
-  the capability. Do not publish invented commercial partner offers.
+  saved state. Source `877388c` is deployed to staging. Catalogue-only writes are
+  enabled after the live acceptance and rollback run below. Do not publish invented
+  commercial partner offers.
 
 ### Favourites verification
 
@@ -135,8 +132,8 @@ The development-only design preview is guarded by `NODE_ENV !== "production"`; i
 - Eleven mocked web-boundary tests cover absent/mismatched sessions, server-only
   bearer forwarding, downstream denial, transport failure and acknowledgement mismatch.
 - Run the latter with `npx vitest run --config vitest.rewards.config.ts`.
-- These are not live database isolation or browser interaction tests. Real-member
-  persistence, second-member isolation, visual QA and rollback remain release gates.
+- These unit/boundary tests are distinct from the real PostgreSQL and hosted
+  browser verification recorded below.
 - Nonfinancial favourites use idempotent desired-state PUT; they do not mint points
   or create a financial operation. Financial mutation requirements above remain intact.
 
@@ -146,8 +143,31 @@ The development-only design preview is guarded by `NODE_ENV !== "production"`; i
   existing `rewards-supabase-staging` alias. Production was not deployed.
 - A fresh signed-in browser load displays the new discovery copy and Saved places
   filter, with zero available points and an honestly empty published catalogue.
-- Staging API remains on `accqui-rewards-api-staging-00003-c2k`.
-- Save/remove persistence and cross-member isolation have NOT been verified in the
-  deployed browser. They require isolated staging identities and a clearly labelled
-  test partner, followed by capability enable/disable rehearsal. Do not interpret
-  this read-only smoke test as approval to enable financial operations.
+- The initial read-only API revision was `accqui-rewards-api-staging-00003-c2k`;
+  the current catalogue-only revision is recorded below.
+
+### Live favourites acceptance and activation — 12 September 2026
+
+- Run `4601999f` used two temporary, confirmed Product Staging Auth accounts,
+  independent Playwright browser contexts and an explicitly TEST ONLY partner.
+  Neither test partner had an offer, campaign, funding or points award.
+- Both accounts signed in using the deployed web form. Account A saved a partner,
+  reloaded, and still saw it saved. Account B could not see A's saved state or
+  remove A's favourite. Removing through the web persisted.
+- Before enablement and after rollback, the API returned `503 web_write_unavailable`.
+  The web showed the exact safe error, left the favourite unsaved and re-enabled
+  the Save button. Reads continued to work. Both accounts' points activity was unchanged.
+- Rollback revision `accqui-rewards-api-staging-00007-wjf` restored an empty capability
+  list. After reviewing the passing checks and successful cleanup, only
+  `catalogue-personalization` was enabled on `accqui-rewards-api-staging-00008-vff`.
+- Visits, rent, redemptions and open banking remain absent from the capability list;
+  `FEATURE_OPEN_BANKING` and `FEATURE_AUTOMATED_RENT_DETECTION` remain false.
+- Temporary Auth accounts and Cloud Run jobs were deleted. Exact test partner rows
+  were closed/hidden, locations made inactive, test favourites removed and Rewards
+  test member records closed with required timestamps. The signed-in real-user
+  discovery page was rechecked: zero points and no published partners.
+- Separate operational issue: the migration job's pinned postgres credential
+  (`accqui-rewards-migration-db-staging:1`) failed authentication. No password was
+  reset. The fixture runner used existing `accqui_api` grants and its working secret.
+  Resolve migration-credential drift before the next hosted migration; never weaken
+  grants or reset credentials merely to make a test pass.
