@@ -91,3 +91,16 @@ Every mutation requires an idempotency key, returns a durable operation id and w
 - Per-offer budgets, member limits, date windows and partner status are enforced by the Rewards service, not CSS or client state.
 
 The development-only design preview is guarded by `NODE_ENV !== "production"`; it cannot bypass authentication in a production build.
+
+## Staging evidence — 12 September 2026
+
+- Draft: `https://rewards-supabase-staging--accqui.netlify.app`
+- Netlify deploy: `6aa5c0b2f919908d111a011e`
+- Web source: `4a0306de5165fba792a8339cec979280ca045481`
+- Supabase project: `jikothqjmoefpmqukeup` (`Accqui Product Staging`)
+- Rewards API: `https://accqui-rewards-api-staging-872601241637.europe-west2.run.app`
+- Unauthenticated `/app` redirects to sign-in; unauthenticated
+  `/api/rewards/overview` returns a private, no-store `401` response.
+- Supabase write capabilities remain empty. The first capability,
+  `catalogue-personalization`, must not be enabled until a real staging member
+  completes the signed-in read smoke test and rollback rehearsal.
