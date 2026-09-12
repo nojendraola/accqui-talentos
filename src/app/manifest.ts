@@ -7,12 +7,17 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Accqui Renter Intelligence",
     short_name: "Accqui",
     description:
-      "Structured renter intelligence and human-governed AI operations.",
+      "Rent intelligence, local discovery and transparent rewards for renters.",
     start_url: "/",
     display: "standalone",
     background_color: "#F7F6F3", // --paper
     theme_color: "#1c2233", // matches the icon's navy background for native chrome
     lang: "en-GB",
+    shortcuts: [
+      { name: "Accqui Rewards", short_name: "Rewards", url: "/app" },
+      { name: "Review my rent", short_name: "Rent review", url: "/review" },
+      { name: "Partner portal", short_name: "Partners", url: "/partners/portal" },
+    ],
     icons: [
       // The app icon (final logo) is a raster PNG; PWA install / home-screen
       // use the generated PNG set below.

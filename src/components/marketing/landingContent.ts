@@ -10,6 +10,7 @@
 export const NAV = {
   brand: "Accqui",
   links: [
+    { label: "Rewards", href: "/app" },
     { label: "Why Accqui", href: "#why" },
     { label: "Platform", href: "#product" },
     { label: "Research", href: "#voices" },

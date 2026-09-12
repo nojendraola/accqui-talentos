@@ -1,0 +1,97 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  BadgePoundSterling,
+  Compass,
+  House,
+  MapPinned,
+  Menu,
+  Repeat2,
+  UserRound,
+  WalletCards,
+  X,
+} from "lucide-react";
+import { useState } from "react";
+
+const navigation = [
+  { href: "/app", label: "Home", icon: House, exact: true },
+  { href: "/app/discover", label: "Discover", icon: Compass },
+  { href: "/app/rewards", label: "Rewards", icon: WalletCards },
+  { href: "/app/journeys", label: "Journeys", icon: Repeat2 },
+  { href: "/app/rent", label: "Rent", icon: BadgePoundSterling },
+];
+
+function active(pathname: string, href: string, exact?: boolean) {
+  return exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function RewardsShell({
+  children,
+  displayName,
+}: {
+  children: React.ReactNode;
+  displayName: string;
+}) {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="rewards-app" data-rewards-shell>
+      <a className="rewards-skip" href="#rewards-main">Skip to content</a>
+      <aside className={open ? "rewards-sidebar is-open" : "rewards-sidebar"}>
+        <div className="rewards-sidebar__head">
+          <Link className="rewards-brand" href="/app" aria-label="Accqui Rewards home">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo-lockup-paper.png" alt="Accqui" />
+          </Link>
+          <button className="rewards-sidebar__close" onClick={() => setOpen(false)} aria-label="Close navigation">
+            <X size={20} />
+          </button>
+        </div>
+        <p className="rewards-sidebar__eyebrow">Your renting advantage</p>
+        <nav className="rewards-nav" aria-label="Rewards navigation">
+          {navigation.map((item) => {
+            const Icon = item.icon;
+            const isActive = active(pathname, item.href, item.exact);
+            return (
+              <Link key={item.href} href={item.href} className={isActive ? "is-active" : ""} onClick={() => setOpen(false)}>
+                <Icon size={19} strokeWidth={1.8} />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="rewards-sidebar__nearby">
+          <MapPinned size={22} />
+          <strong>Leicester launch area</strong>
+          <span>6 places within 2 miles</span>
+          <Link href="/app/discover">Explore nearby</Link>
+        </div>
+        <div className="rewards-sidebar__account">
+          <div className="rewards-avatar">{displayName.slice(0, 1).toUpperCase()}</div>
+          <div><strong>{displayName}</strong><span>Free member</span></div>
+          <Link href="/app/account" aria-label="Open account"><UserRound size={18} /></Link>
+        </div>
+      </aside>
+      {open ? <button className="rewards-overlay" aria-label="Close navigation" onClick={() => setOpen(false)} /> : null}
+      <div className="rewards-stage">
+        <header className="rewards-topbar">
+          <button className="rewards-menu" onClick={() => setOpen(true)} aria-label="Open navigation"><Menu size={22} /></button>
+          <Link href="/app" className="rewards-mobile-brand">Accqui</Link>
+          <Link className="rewards-points-pill" href="/app/activity"><span>Available</span><strong>2,470 pts</strong></Link>
+        </header>
+        <main id="rewards-main" className="rewards-main">{children}</main>
+        <nav className="rewards-bottom-nav" aria-label="Mobile rewards navigation">
+          {navigation.slice(0, 4).map((item) => {
+            const Icon = item.icon;
+            const isActive = active(pathname, item.href, item.exact);
+            return <Link key={item.href} href={item.href} className={isActive ? "is-active" : ""}><Icon size={20} /><span>{item.label}</span></Link>;
+          })}
+        </nav>
+      </div>
+    </div>
+  );
+}
+
