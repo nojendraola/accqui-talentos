@@ -4,7 +4,7 @@
 
 Base: `feat/rewards-web-v1` at `a811c6a`, reviewed alongside draft PR #23.
 Task branch: `fix/rewards-web-dependency-vulnerabilities`.
-Draft PR: [#24](https://github.com/nojendraola/accqui-talentos/pull/24).
+Review PR: [#24](https://github.com/nojendraola/accqui-talentos/pull/24).
 Integrated the subsequent team-context commit `14e4933` without altering its
 decisions. This branch name predates that commit's naming convention.
 
@@ -59,6 +59,12 @@ Primary advisories: [Next.js image optimization](https://github.com/advisories/G
 
 ### Verification
 
+[CI run 34707900582](https://github.com/nojendraola/accqui-talentos/actions/runs/34707900582)
+passed on implementation commit `c321541`: all audits, lint, both TypeScript
+checks, 899 unit tests, six dispatcher tests, production build and Playwright
+(121 passed, one existing wizard click-through skip). This final handoff update
+changes documentation only.
+
 Local runtime: Node 24.11.1 / npm 11.6.2. CI uses Node 20.
 
 Initial CI exposed optional `@emnapi/core` / `@emnapi/runtime` entries missing
@@ -99,9 +105,9 @@ the CLI is unavailable and no local graph exists.
 
 ### Remaining checks and next implementation work
 
-- Browser execution must be confirmed on CI or an environment that can launch
-  Chromium; local request-only Playwright results do not establish visual or
-  accessibility behavior. Check the fix PR's CI before merging.
+- Browser confirmation is complete on Linux CI, including the new Rewards
+  regression spec. The existing unconditional wizard click-through skip remains
+  unchanged; it is not coverage provided by this fix.
 - Live Supabase/RLS/storage integration tests were not run: they require real
   credentials and create rows/objects. This change does not modify their policies.
 - Docker is installed but its daemon is unavailable. The worker image's copy,
@@ -109,3 +115,10 @@ the CLI is unavailable and no local graph exists.
   the actual Linux image and live Google authentication were not exercised.
 - Staging identity bridge, gateway, reconciliation and write approvals remain
   the separate next phase described in `architecture/rewards-web-v1.md`.
+
+### Rollback
+
+Revert this PR through a reviewed follow-up if an upgrade regression is found;
+restore manifests and lockfiles together, including worker Docker install steps.
+That would reintroduce the recorded vulnerable dependencies, so prefer a patched
+forward fix and withhold deployment until verified. Keep financial writes off.

@@ -7,7 +7,7 @@ Claim an owner and branch before changing code. One person owns a workstream at 
 | ID | Workstream | State | Base / branch | Depends on | Primary boundary |
 | --- | --- | --- | --- | --- | --- |
 | WEB-01 | Rewards renter, partner and admin interface | In review | `feat/rewards-web-v1`, PR #23 | — | `src/app/app`, `src/app/partners`, `src/app/admin/rewards`, Rewards CSS/components |
-| SEC-01 | Dependency remediation (owner: Codex) | Draft PR; CI verification | `fix/rewards-web-dependency-vulnerabilities`, PR #24; base WEB-01 | Browser CI and maintainer review | Dependency manifests/locks, worker installs, regression tests; no financial behavior changes |
+| SEC-01 | Dependency remediation (owner: Codex) | In review; CI passed | `fix/rewards-web-dependency-vulnerabilities`, PR #24; base WEB-01 | Maintainer review | Dependency manifests/locks, worker installs, regression tests; no financial behavior changes |
 | ID-01 | Supabase ↔ Rewards identity bridge | Ready | Branch from WEB-01 until merged | WEB-01 | Same-origin gateway and Rewards authentication; no UI redesign |
 | DB-01 | Partner tenant access migration | Ready for staging review | Migration 0040 on WEB-01 | Identity contract | `rewards_partner_access`; apply staging only, regenerate types afterward |
 | API-01 | Web Rewards read gateway | Blocked by ID-01 | New dedicated branch | ID-01 | `/api/rewards/*` reads; no financial mutation |
@@ -34,9 +34,9 @@ All launch gates ── RELEASE-01
 
 SEC-01: local audits report zero vulnerabilities across all three dependency
 trees; 899 unit tests, six dispatcher tests, lint/type/build and 23 production
-request checks pass. Local Chromium launch is sandbox-blocked. CI exposed
-missing optional native lockfile entries; portable npm 10 lockfile verification
-is part of this fix. Next reviewer: maintainer after CI/browser confirmation.
+request checks pass. Local Chromium launch is sandbox-blocked, but Linux CI run 34707900582
+passed the full suite: 121 Playwright tests, one existing skip. Portable npm 10
+lockfile verification and all CI gates passed. Next reviewer: maintainer.
 Detailed evidence and limitations: `docs/REWARDS_WEB_HANDOFF.md`.
 
 When a workstream changes state, update its row with:
