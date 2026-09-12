@@ -119,8 +119,23 @@ The development-only design preview is guarded by `NODE_ENV !== "production"`; i
   pending rent points, membership number and rent profile. An unknown partner
   URL no longer falls back to another partner. These follow-up edits require
   a new preview deployment.
-- Catalogue personalisation is not yet a usable web feature: the API supports
-  favourites, but the web has no favourite control or mutation gateway yet.
-  Implement those, provide a clearly labelled staging test partner, verify
+- Catalogue personalisation now has web save/remove controls and a Saved places
+  filter, plus a session-authenticated server action to the existing desired-state
+  PUT endpoint. Browser input cannot choose a member. Unknown reads remain unavailable
+  rather than becoming an empty saved list; failed writes do not change the displayed
+  saved state. These source changes are not yet deployed or enabled.
+  Provide a clearly labelled staging test partner, verify
   persistence and cross-member isolation, and rehearse rollback before enabling
   the capability. Do not publish invented commercial partner offers.
+
+### Favourites verification
+
+- Eight pure contract tests cover strict UUID/boolean inputs, forbidden ownership
+  fields, response validation and safe failure messages.
+- Eleven mocked web-boundary tests cover absent/mismatched sessions, server-only
+  bearer forwarding, downstream denial, transport failure and acknowledgement mismatch.
+- Run the latter with `npx vitest run --config vitest.rewards.config.ts`.
+- These are not live database isolation or browser interaction tests. Real-member
+  persistence, second-member isolation, visual QA and rollback remain release gates.
+- Nonfinancial favourites use idempotent desired-state PUT; they do not mint points
+  or create a financial operation. Financial mutation requirements above remain intact.

@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { supabaseServer } from "@/lib/supabase/server";
+import { favouriteInput, favouriteState } from "./favourites";
 
 export type LivePointsBalance = {
   available: number;
@@ -142,6 +143,28 @@ function record(value: unknown, name: string): Record<string, unknown> {
     throw new RewardsGatewayError(`Invalid ${name} response`);
   }
   return value as Record<string, unknown>;
+}
+
+export async function getMemberFavourites(): Promise<string[]> {
+  return favouriteState.parse(await rewardsGet("/v1/catalogue/member-state")).favourites;
+}
+
+export async function setMemberFavourite(input: unknown): Promise<{ partnerId: string; favourite: boolean }> {
+  const value = favouriteInput.parse(input);
+  const token = await rewardsAccessToken();
+  const response = await fetch(`${apiOrigin()}/v1/catalogue/favourites/${value.partnerId}`, {
+    method: "PUT",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ favourite: value.favourite }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.ok) throw new RewardsGatewayError("Unable to save favourite", response.status);
+  const result = favouriteInput.parse(await response.json());
+  if (result.partnerId !== value.partnerId || result.favourite !== value.favourite) {
+    throw new RewardsGatewayError("Favourite acknowledgement mismatch");
+  }
+  return result;
 }
 
 function text(value: unknown, name: string): string {

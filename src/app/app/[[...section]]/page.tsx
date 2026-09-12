@@ -20,6 +20,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { DiscoveryFilters } from "@/components/rewards/DiscoveryFilters";
+import { getMemberFavourites } from "@/lib/rewards/gateway";
 import type { PointsActivity } from "@/lib/rewards/catalogue";
 import { getRewardsViewModel, type RewardsViewModel } from "@/lib/rewards/view-model";
 
@@ -67,8 +68,12 @@ function HomePage({ rewards }: { rewards: RewardsViewModel }) {
   </>;
 }
 
-function DiscoverPage({ rewards }: { rewards: RewardsViewModel }) {
-  return <><PageHead eyebrow="Local discovery" title="Find a new favourite." copy="Independent places, useful everyday offers and reasons to return—ordered around you, not who paid for placement." /><DiscoveryFilters partners={[...rewards.partners]} /></>;
+async function DiscoverPage({ rewards }: { rewards: RewardsViewModel }) {
+  let favourites: string[] | null = null;
+  if (rewards.mode === "live") {
+    try { favourites = await getMemberFavourites(); } catch { /* Unknown is not an empty saved list. */ }
+  }
+  return <><PageHead eyebrow="Local discovery" title="Find a new favourite." copy="Explore independent places, everyday offers and reasons to return." /><DiscoveryFilters partners={[...rewards.partners]} initialFavourites={favourites} /></>;
 }
 
 function RewardsPage({ rewards }: { rewards: RewardsViewModel }) {
