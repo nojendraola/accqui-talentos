@@ -30,8 +30,11 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
 Onboarding continuation: `ola/partner-onboarding-status` adds own-assignment next
 steps and the proposed contract in `docs/architecture/partner-invitation-contract.md`.
 It does not send or accept invitations. 915 pure tests, 44 mocked Rewards boundary
-tests, application typecheck and targeted lint passed. Not staging-deployed or
-browser-accepted yet; staging remains the verified partner-locations release below.
+tests, application typecheck and targeted lint passed. PR #28 is staging-deployed
+as `6aa5e05eb05d0260d4962bf5` (runtime `d324f8d`); two-account browser acceptance
+passed on mobile and desktop, fixtures cleaned up. See the contract's deployment
+lessons before building: Netlify can override shell public Auth values. Invitation
+acceptance is still unimplemented; API flags and production remain unchanged.
 
 Latest partner continuation: `ola/partner-locations` / PR #27 is deployed to web
 staging (source `75b31f0`). Location reads, safe error states and active navigation

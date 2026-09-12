@@ -16,8 +16,47 @@ Verification: 915 pure-domain tests and 44 mocked Rewards boundary tests passed
 (16 new cases), plus application typecheck, targeted ESLint and diff checks.
 The rendered-component tests cover redirect, unavailable, empty, each assignment
 state and truncation. These are not browser acceptance or live RLS tests. This
-slice is not deployed. Graphify AST update completed; it reported pre-existing
+slice subsequently passed hosted acceptance below. Graphify AST update completed; it reported pre-existing
 partial extraction warnings in two unrelated admin reviews files.
+
+## Hosted acceptance and deployment — 13 September 2026
+
+PR #28, runtime source `d324f8d`, is deployed to
+`https://rewards-supabase-staging--accqui.netlify.app` as
+`6aa5e05eb05d0260d4962bf5`. Full Next.js build, typecheck and Netlify adapter
+packaging passed. Candidate `6aa5df7a7b7306bf072ec7c1` passed before staging.
+
+Browser acceptance passed on both URLs using two independent synthetic accounts:
+signed-out redirect, empty account, invited/active/suspended/revoked guidance,
+own-tenant references only, no acceptance controls, active web-only assignment
+denied by the authoritative API, 390px mobile and 1440px desktop layouts without
+horizontal overflow. Mobile and desktop screenshots were visually inspected.
+Local evidence: `outputs/staging-onboarding-mobile.png` and
+`outputs/staging-onboarding-desktop.png` in the parent workspace.
+
+All temporary assignments, sessions and Auth accounts were cleaned up after each
+run, including failed diagnostics. No Cloud SQL fixtures or real memberships were
+created. API remains `00016-w9p`; no API flag or production change was made.
+
+Deployment lessons (do not repeat blindly):
+
+- Initial candidate `6aa5debf88403e242697cb76` compiled inherited non-staging public
+  Auth values despite shell environment overrides. It was never promoted. Apply
+  the verified staging values inside the build subprocess, not only around the
+  Netlify command; also supply deploy-specific function values. Verify compiled
+  project URL and real browser sign-in before promotion. A temporary local build
+  wrapper was used; the repository's normal netlify.toml was restored afterwards.
+- Preserve accepted_at when moving synthetic active assignments to suspended or
+  revoked: the acceptance-coherence constraint requires it. The failed fixture
+  was corrected, not the constraint.
+- Bare `netlify deploy --no-build` selected the raw .next file set instead of the
+  adapter's publish set. Upload `6aa5e01ccfe13798a0f65267` was interrupted before
+  readiness and explicitly cancelled (state error). Use the verified full adapter
+  build for this workflow. Do not pass --context with --no-build; CLI rejects it.
+
+Rollback: redeploy preceding source `75b31f0` using the same verified staging
+build/runtime configuration (previous deployment `6aa5dadfdace999930262384`). No
+schema rollback is needed. Sending/accepting invitations is STILL unimplemented.
 
 ## Next write boundary (requires implementation and review)
 
