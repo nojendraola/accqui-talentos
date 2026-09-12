@@ -2,6 +2,8 @@
 
 Status: interface implemented; staging integration contract defined; production financial writes disabled.
 
+Implementation and verification handoff: [Rewards web handoff](../REWARDS_WEB_HANDOFF.md).
+
 ## Product boundary
 
 The web experience exposes the same product model as the mobile app without creating a second financial system:
