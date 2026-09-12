@@ -4,6 +4,18 @@
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
 
+# Team coordination
+
+Before planning or changing Accqui, read these checked-in sources of truth:
+
+- `docs/TEAM_HANDOFF.md` — current repositories, release state and start/finish checklist.
+- `docs/DECISIONS.md` — accepted commercial and technical decisions; do not silently reverse them.
+- `docs/WORKSTREAMS.md` — ownership, branch boundaries, dependencies and integration order.
+- `docs/architecture/rewards-web-v1.md` — Rewards web architecture and launch controls.
+
+Use one branch and one pull request per workstream. Never share an uncommitted working tree,
+push directly to `main`, or use a conversation transcript as the only record of a decision.
+
 # Accqui Move-In (property-first) — invariants
 
 Scope note: migrations 0027 (property/occupancy), 0029 (inspections), 0030 (proximity
