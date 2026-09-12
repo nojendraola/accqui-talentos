@@ -29,9 +29,9 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
 
 Latest partner continuation: `ola/partner-locations` / PR #27 is deployed to web
 staging (source `75b31f0`). Location reads, safe error states and active navigation
-are implemented. API dual-membership acceptance passed and rollback left partner
-reads off (`00013-shm`). Finish enabled browser-list acceptance before ongoing
-enablement; do not re-run older one-off fixture scripts without their cleanup and
+are implemented. Enabled two-session browser acceptance and rollback passed;
+partner location reads are enabled on API `00016-w9p`. Financial operations remain
+off. Do not re-run older one-off fixture scripts without their cleanup and
 credential-handling notes. See Rewards architecture for exact evidence.
 
 1. Read `AGENTS.md`, `CLAUDE.md`, this file, `docs/DECISIONS.md` and `docs/WORKSTREAMS.md`.

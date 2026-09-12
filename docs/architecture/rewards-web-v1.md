@@ -1,5 +1,25 @@
 # Accqui Rewards web v1
 
+## Current partner-location rollout — 13 September 2026
+
+Enabled browser acceptance passed in run `6542020f`. Two independent authenticated
+browser contexts displayed only their own live test branch, including reload and
+390px mobile layout. Cross-business URLs were denied, role mismatch hid data,
+restoration recovered it, and Cloud SQL revocation hid it again. Rollback showed
+the disabled state in both browsers. Screenshots were visually inspected.
+
+Temporary users/assignments/job were removed; test partners were closed/hidden,
+staff revoked and locations inactive (retained records). After reviewing those
+results, partner location reads were enabled on API `00016-w9p`. Web runtime remains
+source `75b31f0`, deploy `6aa5dadfdace999930262384`. This supersedes the historical
+pending-browser and disabled-gate notes below. Financial operations remain off;
+only catalogue personalisation is in the renter-write allowlist. Production is
+unchanged. Real businesses still need matching active memberships in both systems.
+
+Rollback: set `SUPABASE_PARTNER_READS_ENABLED=false` on the staging API. The web
+then renders its tested disabled state without a web redeploy. Full API fixture
+and revision evidence is in the API repository's Supabase identity rollout notes.
+
 Status: live read gateway implemented; Product Staging tenant migration applied; production financial writes disabled.
 
 ## Product boundary
