@@ -2,18 +2,32 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getOwnPartnerAccess, getAdminPartnerAccessSummary } from "@/lib/rewards/partner-access";
 import { rewardsAdminSections } from "@/lib/rewards/catalogue";
+import { partnerOnboardingStatus } from "@/lib/rewards/partner-onboarding";
 
 export async function PartnerAccessStatus({ title }: { title: string }) {
   const access = await getOwnPartnerAccess();
   if (access.state === "unauthenticated") redirect("/auth/signin?next=/partners/portal");
   return <><span className="portal-kicker">Partner workspace · Read-only</span><h1>{title}</h1>
-    <p className="partner-portal__lede">Your web access assignments. Business operations are not connected yet.</p>
+    <p className="partner-portal__lede">See your invitation status and next step. Location reads require a separate business membership check; editing and financial operations remain unavailable.</p>
     <section className="partner-panel"><h2>Your partner access</h2>
       {access.state !== "ready" ? <p role="alert">We couldn’t load your access. Please refresh to try again.</p> : <>
         {access.assignments.length === 0 ? <p>No partner access has been assigned to this account. <Link href="/partners">Explore becoming a partner</Link>.</p> :
-          <ul>{access.assignments.map((row) => <li key={row.id} className="border-b py-4"><p className="break-all">Partner reference: {row.partner_id}</p><p>Role: {row.role} · Assignment: {row.status}</p></li>)}</ul>}
+          <ul>{access.assignments.map((row) => {
+            const status = partnerOnboardingStatus(row.status);
+            return <li key={row.id} className="border-b py-4">
+              <h3 className="font-semibold">{status.title}</h3>
+              <p className="break-all">Partner reference: {row.partner_id}</p>
+              <p>Role: {row.role} · Assignment: {row.status}</p>
+              <p>{status.detail}</p>
+              {status.showLocationsLink && <Link className="mt-3 inline-block underline" prefetch={false} href={`/partners/portal/locations?partner=${encodeURIComponent(row.partner_id)}`}>Check business locations</Link>}
+            </li>;
+          })}</ul>}
         {access.hasMore && <p>Showing your first 100 assignments. Contact Accqui for additional assignments.</p>}
       </>}
+    </section><section className="partner-panel mt-5"><h2>How partner setup works</h2>
+      <ol className="list-decimal space-y-3 pl-5"><li>Accqui reviews the business and the person authorised to represent it.</li><li>An invitation identifies one business, one account and an approved role. It does not grant access by itself.</li><li>Access must be activated and match in both systems before locations can be read.</li></ol>
+      <p className="mt-4">Inviting teammates and accepting invitations online are not enabled yet. No invitation email has been sent by this page.</p>
+      <Link className="mt-3 inline-block underline" href="mailto:partners@accqui.com?subject=Accqui%20partner%20access">Contact the Accqui partner team</Link>
     </section><section className="partner-panel mt-5"><h2>Operations connection pending</h2><p>Offers, visit validation, customer insights, journeys and settlement are unavailable here. Even an active web assignment does not authorise these operations until the Rewards API verifies the matching business membership.</p><p>No business performance or financial figures are being estimated.</p></section>
   </>;
 }

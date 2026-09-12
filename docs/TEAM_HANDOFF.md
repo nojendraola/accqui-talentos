@@ -27,6 +27,12 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
 
 ## Start-of-task checklist
 
+Onboarding continuation: `ola/partner-onboarding-status` adds own-assignment next
+steps and the proposed contract in `docs/architecture/partner-invitation-contract.md`.
+It does not send or accept invitations. 915 pure tests, 44 mocked Rewards boundary
+tests, application typecheck and targeted lint passed. Not staging-deployed or
+browser-accepted yet; staging remains the verified partner-locations release below.
+
 Latest partner continuation: `ola/partner-locations` / PR #27 is deployed to web
 staging (source `75b31f0`). Location reads, safe error states and active navigation
 are implemented. Enabled two-session browser acceptance and rollback passed;
