@@ -239,7 +239,7 @@
 .partner-portal__body { display: grid; grid-template-columns: 220px 1fr; width: min(1320px, calc(100% - 36px)); margin: 22px auto; gap: 22px; }
 .partner-portal__nav { display: flex; flex-direction: column; gap: 5px; padding: 14px; border: 1px solid #e3e6ec; border-radius: 18px; background: #fff; align-self: start; position: sticky; top: 22px; }
 .partner-portal__nav a { padding: 10px 11px; border-radius: 10px; color: #596273; font-size: 13px; text-decoration: none; }
-.partner-portal__nav a:first-child { color: #fff; background: #10182b; }
+.partner-portal__nav a[aria-current="page"] { color: #fff; background: #10182b; }
 .partner-portal__content { min-width: 0; padding: 14px 0 60px; }
 .portal-kicker { color: #375dfb; font-size: 10px; font-weight: 750; text-transform: uppercase; letter-spacing: .12em; }
 .partner-portal__content > h1 { margin: 7px 0 8px; font-size: clamp(32px, 4vw, 48px); letter-spacing: -.04em; }

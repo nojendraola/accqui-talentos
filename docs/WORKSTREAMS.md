@@ -19,6 +19,12 @@ Claim an owner and branch before changing code. One person owns a workstream at 
 
 ## Integration order
 
+Partner locations follow-up: Ola/Codex owns `ola/partner-locations`, PR #27 stacked
+on #26. The read-only screen is staging-deployed. API PR #2 passed live
+dual-membership HTTP and browser isolation/revocation/rollback. Partner reads are
+enabled on API `00016-w9p` after cleanup. Next: governed onboarding/invitations;
+no real business memberships have been automatically granted. Financial operations remain off.
+
 ```text
 WEB-01
   ├─ ID-01 ── API-01 ── API-02 ── RENT-01

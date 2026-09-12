@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PartnerPortalNav } from "@/components/rewards/PartnerPortalNav";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Logo } from "@/components/ui/Logo";
@@ -33,6 +33,6 @@ export default async function PartnerPortalLayout({ children }: { children: Reac
 function PartnerPortalFrame({ children, preview = false }: { children: React.ReactNode; preview?: boolean }) {
   return <div className="partner-portal">
     <header className="partner-portal__top"><Logo variant="wordmark" size="md" href="/partners" ariaLabel="Accqui partner home" /><div><span>{preview ? "Green Room Kitchen · Design preview" : "Partner access · Read-only"}</span><form action="/auth/signout" method="post"><button type="submit">Sign out</button></form></div></header>
-    <div className="partner-portal__body"><nav className="partner-portal__nav" aria-label="Partner portal">{links.map(([href, label]) => <Link href={href} key={href}>{label}</Link>)}</nav><main className="partner-portal__content">{children}</main></div>
+    <div className="partner-portal__body"><PartnerPortalNav links={links} /><main className="partner-portal__content">{children}</main></div>
   </div>;
 }

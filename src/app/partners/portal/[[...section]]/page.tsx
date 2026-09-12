@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { PartnerLocations } from "@/components/rewards/PartnerLocations";
 import { notFound } from "next/navigation";
 import { PartnerAccessStatus } from "@/components/rewards/PartnerAccessStatus";
 import { PartnerCodeDemo } from "@/components/rewards/PartnerCodeDemo";
 
-type Props = { params: Promise<{ section?: string[] }> };
+type Props = { params: Promise<{ section?: string[] }>; searchParams: Promise<{ partner?: string | string[]; offset?: string | string[] }> };
 
 const sections: Record<string, { title: string; copy: string }> = {
   overview: { title: "Good afternoon, Green Room.", copy: "Here’s how your Accqui offer and return journey are performing." },
@@ -34,11 +35,15 @@ function GenericSection({ section }: { section: string }) {
   return <><span className="portal-kicker">Partner workspace · Staging preview</span><h1>{info.title}</h1><p className="partner-portal__lede">{info.copy}</p><div className="partner-panel-grid"><section className="partner-panel"><span className="portal-kicker">Current state</span><h2>{section === "offers" ? "20% off first order" : section === "journeys" ? "Return twice in 30 days" : section === "locations" ? "Clarendon Park" : section === "team" ? "4 active staff" : "Ready for staging connection"}</h2><p>This workspace is screen-complete. Mutations stay disabled until tenant claims and the Rewards API are connected.</p><div className="partner-panel-list"><div><span>Status</span><strong>Active preview</strong></div><div><span>Last updated</span><strong>Today, 10:42</strong></div><div><span>Owner</span><strong>Green Room Kitchen</strong></div></div></section><section className="partner-panel"><span className="portal-kicker">Launch control</span><h2>No silent financial actions</h2><p>Offer publication, campaign funding and settlement remain server-authorised, idempotent and auditable.</p></section></div></>;
 }
 
-export default async function PartnerPortalPage({ params }: Props) {
+export default async function PartnerPortalPage({ params, searchParams }: Props) {
   const segments = (await params).section;
   const section = segments?.[0] ?? "overview";
   if ((segments?.length ?? 0) > 1 || (!Object.hasOwn(sections, section) && section !== "validate")) notFound();
   if (!(process.env.NODE_ENV !== "production" && process.env.ACCQUI_REWARDS_DESIGN_PREVIEW === "true")) {
+    if (section === "locations") {
+      const query = await searchParams;
+      return <PartnerLocations partner={typeof query.partner === "string" ? query.partner : query.partner ? "invalid" : undefined} offset={typeof query.offset === "string" ? query.offset : query.offset ? "invalid" : undefined} />;
+    }
     return <PartnerAccessStatus title={section === "overview" ? "Your partner workspace" : section === "validate" ? "Validate reward" : sections[section].title} />;
   }
   if (section === "validate") return <><span className="portal-kicker">Partner workspace · Staging preview</span><h1>Validate reward</h1><p className="partner-portal__lede">A fast staff flow with no point-of-sale integration required.</p><PartnerCodeDemo /></>;

@@ -1,5 +1,25 @@
 # Accqui Rewards web v1
 
+## Current partner-location rollout — 13 September 2026
+
+Enabled browser acceptance passed in run `6542020f`. Two independent authenticated
+browser contexts displayed only their own live test branch, including reload and
+390px mobile layout. Cross-business URLs were denied, role mismatch hid data,
+restoration recovered it, and Cloud SQL revocation hid it again. Rollback showed
+the disabled state in both browsers. Screenshots were visually inspected.
+
+Temporary users/assignments/job were removed; test partners were closed/hidden,
+staff revoked and locations inactive (retained records). After reviewing those
+results, partner location reads were enabled on API `00016-w9p`. Web runtime remains
+source `75b31f0`, deploy `6aa5dadfdace999930262384`. This supersedes the historical
+pending-browser and disabled-gate notes below. Financial operations remain off;
+only catalogue personalisation is in the renter-write allowlist. Production is
+unchanged. Real businesses still need matching active memberships in both systems.
+
+Rollback: set `SUPABASE_PARTNER_READS_ENABLED=false` on the staging API. The web
+then renders its tested disabled state without a web redeploy. Full API fixture
+and revision evidence is in the API repository's Supabase identity rollout notes.
+
 Status: live read gateway implemented; Product Staging tenant migration applied; production financial writes disabled.
 
 ## Product boundary
@@ -173,6 +193,35 @@ The development-only design preview is guarded by `NODE_ENV !== "production"`; i
   postgres and confirmed migration records 1–13. The earlier stale-credential
   diagnosis was incorrect; no password reset, secret change, migration or grant
   change was needed. This check did not verify schema checksums or reprovision logins.
+# Partner locations — 13 September 2026
+
+`ola/partner-locations` / draft PR #27 is stacked on partner-access PR #26 and
+depends on API PR #2. Netlify staging deploy `6aa5dadfdace999930262384` serves
+source `75b31f0`. The locations page now performs server-authenticated, bounded
+reads through `/v1/web/partners/:partnerId/locations`, with an active own-assignment
+selector and independent authoritative API tenant checks. No service-role token
+enters the web reader. Private responses are uncached, validated and stripped to
+display fields. Empty, denied, disabled and unavailable are distinct; no fixtures
+are substituted. No edits, publication, rewards or financial writes were added.
+Partner navigation now marks the current route, rather than always Overview, and
+brings the selected tab into view on narrow screens.
+
+Verification: 907 pure-domain and 36 mocked boundary tests passed, including ten
+new locations-reader cases; typecheck, targeted lint and production deploy build
+passed. Mobile browser checks verify no-assignment denial, active-assignment
+disabled state, rejection of an unassigned requested partner and no horizontal
+overflow. Temporary browser Auth accounts and assignments were removed.
+
+API run `743c673a` passed real two-account HTTP isolation, exact role matching,
+Supabase and Cloud SQL revocation, suspended-business refusal, restoration and
+hosted rollback. The final API revision is `00013-shm`, partner reads disabled;
+only catalogue personalisation remains enabled. See the API repository's
+`docs/cto/SUPABASE_REWARDS_IDENTITY.md` for fixture IDs and cleanup records.
+The enabled browser list path is NOT yet acceptance-tested: do that with exact
+temporary dual memberships before retaining the enabled gate. Production is
+unchanged. Web rollback is preceding source `bf0f18d`/deploy
+`6aa5d3329a24fcfb22756594`; no database rollback is required.
+
 # Partner access read boundary — 12 September 2026
 
 Branch `ola/rewards-partner-access` builds on the identity integration, not production main.
