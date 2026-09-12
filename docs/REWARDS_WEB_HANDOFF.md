@@ -4,6 +4,9 @@
 
 Base: `feat/rewards-web-v1` at `a811c6a`, reviewed alongside draft PR #23.
 Task branch: `fix/rewards-web-dependency-vulnerabilities`.
+Draft PR: [#24](https://github.com/nojendraola/accqui-talentos/pull/24).
+Integrated the subsequent team-context commit `14e4933` without altering its
+decisions. This branch name predates that commit's naming convention.
 
 ### Boundaries preserved
 
@@ -57,6 +60,10 @@ Primary advisories: [Next.js image optimization](https://github.com/advisories/G
 ### Verification
 
 Local runtime: Node 24.11.1 / npm 11.6.2. CI uses Node 20.
+
+Initial CI exposed optional `@emnapi/core` / `@emnapi/runtime` entries missing
+from the npm 11-generated lockfile. Refreshed the lock in an empty directory
+with CI's npm 10.8.2 and checked clean-install resolution with that version.
 
 - Clean `npm ci` for the application and both workers: passed.
 - `npm audit` at root and with `--prefix services/property-ai-worker` and
