@@ -30,9 +30,11 @@ function active(pathname: string, href: string, exact?: boolean) {
 export function RewardsShell({
   children,
   displayName,
+  availablePoints,
 }: {
   children: React.ReactNode;
   displayName: string;
+  availablePoints: number | null;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -80,7 +82,7 @@ export function RewardsShell({
         <header className="rewards-topbar">
           <button className="rewards-menu" onClick={() => setOpen(true)} aria-label="Open navigation"><Menu size={22} /></button>
           <Link href="/app" className="rewards-mobile-brand">Accqui</Link>
-          <Link className="rewards-points-pill" href="/app/activity"><span>Available</span><strong>2,470 pts</strong></Link>
+          <Link className="rewards-points-pill" href="/app/activity"><span>Available</span><strong>{availablePoints === null ? "—" : availablePoints.toLocaleString()} pts</strong></Link>
         </header>
         <main id="rewards-main" className="rewards-main">{children}</main>
         <nav className="rewards-bottom-nav" aria-label="Mobile rewards navigation">
@@ -94,4 +96,3 @@ export function RewardsShell({
     </div>
   );
 }
-

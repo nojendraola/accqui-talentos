@@ -36,6 +36,7 @@ Production + Deploy previews). Copy the values from your local `.env.local`
 | `NEXT_PUBLIC_SITE_URL` | the deployed URL, e.g. `https://accqui.com` |
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://kslhjgbvivxtgbeikpsr.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…` (safe to expose) |
+| `REWARDS_API_BASE_URL` | server-only exact Rewards API origin; use the staging Cloud Run URL for deploy previews |
 | `SUPABASE_SERVICE_ROLE_KEY` | secret — server only |
 | `RESEND_API_KEY` | secret — email |
 | `ANTHROPIC_API_KEY` | secret — AI review |
@@ -43,6 +44,11 @@ Production + Deploy previews). Copy the values from your local `.env.local`
 | `CAL_API_KEY` | secret — interviews (optional) |
 | `CAL_EVENT_TYPE_ID` | optional |
 | `CAL_BOOKING_URL` | optional — your public cal.com booking link; enables self-serve booking on /book |
+
+For the Rewards identity rollout, keep deploy-preview values scoped to the
+Accqui Product Staging Supabase project. Do not replace the production website
+project globally. The Rewards API must accept the same project origin, and its
+Supabase write-capability list remains empty until staged reconciliation passes.
 
 ## 3. Deploy
 

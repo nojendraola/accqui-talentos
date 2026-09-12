@@ -1,6 +1,6 @@
 # Accqui Rewards web v1
 
-Status: interface implemented; staging integration contract defined; production financial writes disabled.
+Status: live read gateway implemented; Product Staging tenant migration applied; production financial writes disabled.
 
 ## Product boundary
 
@@ -52,19 +52,19 @@ Cloud SQL remains authoritative for points, offers, journeys, rent awards, redem
 
 ## Identity and authorization contract
 
-The existing website uses Supabase Auth while the first mobile Rewards service accepts Firebase identities. Staging must add a deliberate bridge before live data is switched on:
+The existing website uses Supabase Auth while the mobile app continues to use Firebase identities. The bridge preserves both providers deliberately:
 
 1. Supabase becomes the canonical member identity for new web traffic.
-2. The Rewards gateway verifies the Supabase access token server-side and maps its immutable subject to one Rewards member id.
+2. The website validates the signed Supabase session and forwards its access token only from the server. The Rewards API verifies ES256, the exact Supabase issuer and the `authenticated` audience before mapping `supabase:<sub>` to one Rewards member id.
 3. Existing Firebase members are linked once through a verified migration record; accounts are never joined by an unverified email alone.
-4. Partner access requires an active row in `rewards_partner_access`; the partner id and role are rechecked on every privileged operation.
+4. Partner access requires an active row in `rewards_partner_access`; the partner/admin assertion bridge remains closed until that row and the Rewards operations membership can both be rechecked on every request.
 5. Admin access continues to require the existing Supabase admin role, and the Rewards service separately authorizes each operation.
 
 The browser never receives a service-role credential, a Google service-account key or direct Cloud SQL access.
 
 ## Same-origin gateway contract
 
-The web app should call only `/api/rewards/*`. Each handler obtains the server-validated Supabase user, creates a short-lived downstream identity assertion, and calls the private Rewards API. The minimum v1 surface is:
+The web app calls only server-side Rewards code or `/api/rewards/*`; browser code never receives a downstream credential. `GET /api/rewards/overview` now returns the member's validated balance, ledger, catalogue, offers and journeys with `private, no-store` caching. The remaining v1 surface is:
 
 - `GET /me`, `/ledger`, `/partners`, `/offers`, `/journeys`, `/rent-submissions`;
 - `POST /rent-submissions`, `/redemptions`, `/visits/validate`;
@@ -75,18 +75,19 @@ Every mutation requires an idempotency key, returns a durable operation id and w
 
 ## Staging rollout
 
-1. Deploy this branch as a Netlify preview with all financial actions read-only.
-2. Apply migration `0040_rewards_partner_access.sql` to staging and regenerate Supabase types.
-3. Add the identity bridge and private Netlify-to-Cloud-Run authentication without long-lived keys.
-4. Connect read endpoints and verify renter, partner and admin tenant isolation.
-5. Enable writes one capability at a time: partner validation, rent evidence, then redemptions.
+1. Deploy the API identity branch to Cloud Run staging with `SUPABASE_AUTH_PROJECT_URL` set and `SUPABASE_ALLOWED_WRITE_CAPABILITIES` empty.
+2. Migration `0040_rewards_partner_access.sql` and policy consolidation `0041_rewards_partner_access_policy_efficiency.sql` are applied to Accqui Product Staging; generated types are checked in.
+3. Deploy the web branch as a Netlify preview with `REWARDS_API_BASE_URL` pointing to the staging Rewards API.
+4. Verify renter reads and zero/demo-free states. Partner/admin tenant reads remain closed until their dual-membership bridge is implemented.
+5. Enable writes one capability at a time: catalogue personalisation, visit validation, rent, redemptions, then open banking when separately approved.
 6. Run reconciliation, accessibility, abuse and rollback checks before promoting the same artefact to production.
 
 ## Launch controls
 
-- `REWARDS_WEB_ENABLED`: exposes the authenticated renter experience.
-- `REWARDS_PARTNER_PORTAL_ENABLED`: exposes approved partner workspaces.
-- `REWARDS_FINANCIAL_WRITES_ENABLED`: final kill switch; off until staging reconciliation passes.
+- `REWARDS_API_BASE_URL`: exact server-side Rewards API origin used by the website.
+- `SUPABASE_AUTH_PROJECT_URL`: exact Supabase project origin accepted by the Rewards API.
+- `SUPABASE_ALLOWED_WRITE_CAPABILITIES`: comma-separated API capability allow-list; empty is read-only.
+- `SUPABASE_AUTH_PUBLISHABLE_KEY`: required only when at least one Supabase write capability is enabled so the API can introspect live Auth state. It is never a service-role key.
 - Per-offer budgets, member limits, date windows and partner status are enforced by the Rewards service, not CSS or client state.
 
 The development-only design preview is guarded by `NODE_ENV !== "production"`; it cannot bypass authentication in a production build.
