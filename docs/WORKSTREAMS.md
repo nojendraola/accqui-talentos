@@ -19,6 +19,14 @@ Claim an owner and branch before changing code. One person owns a workstream at 
 
 ## Integration order
 
+Onboarding status follow-up: Ola/Codex owns `ola/partner-onboarding-status`, stacked
+on `ola/partner-locations`. Scope: own-assignment status guidance and a proposed
+invitation activation contract only. No invitation writes, emails or access grants.
+PR #28 is staging-deployed (`6aa5e05eb05d0260d4962bf5`); two-account browser
+acceptance and fixture cleanup passed. Next: implement the reviewed invitation
+activation boundary, keeping its write gate off until failure/retry tests pass.
+See `docs/architecture/partner-invitation-contract.md` before implementing writes.
+
 Partner locations follow-up: Ola/Codex owns `ola/partner-locations`, PR #27 stacked
 on #26. The read-only screen is staging-deployed. API PR #2 passed live
 dual-membership HTTP and browser isolation/revocation/rollback. Partner reads are
