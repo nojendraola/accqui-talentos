@@ -21,7 +21,7 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
 - Partner-access migrations 0040–0042 are applied to Accqui Product Staging.
 - The Supabase renter identity bridge is deployed to staging; existing Firebase mobile identities remain separate unless explicitly linked.
 - Saved places passed live web persistence, cross-account isolation and hosted rollback. Only catalogue personalisation is enabled in staging; financial capabilities remain off. See `docs/architecture/rewards-web-v1.md` for exact revisions and cleanup evidence.
-- Before another hosted Rewards migration, resolve the stale pinned migration database credential; no password was reset during testing.
+- Migration credential follow-up resolved: the one-off fixture runner omitted the whitespace trimming already present in the real migrator. A hosted read-only check authenticated successfully and confirmed migration records 1–13. No password reset or secret change was needed.
 - Cloud SQL remains authoritative for points, offers, journeys, rent awards, redemptions and settlement.
 
 ## Start-of-task checklist

@@ -166,8 +166,10 @@ The development-only design preview is guarded by `NODE_ENV !== "production"`; i
   were closed/hidden, locations made inactive, test favourites removed and Rewards
   test member records closed with required timestamps. The signed-in real-user
   discovery page was rechecked: zero points and no published partners.
-- Separate operational issue: the migration job's pinned postgres credential
-  (`accqui-rewards-migration-db-staging:1`) failed authentication. No password was
-  reset. The fixture runner used existing `accqui_api` grants and its working secret.
-  Resolve migration-credential drift before the next hosted migration; never weaken
-  grants or reset credentials merely to make a test pass.
+- Resolved diagnostic: the one-off fixture runner passed trailing whitespace from
+  `accqui-rewards-migration-db-staging:1` as part of the postgres password. The real
+  migration runner already trims it. A read-only hosted check
+  (`accqui-verify-migration-auth-20260912-4j9cs`) authenticated successfully as
+  postgres and confirmed migration records 1–13. The earlier stale-credential
+  diagnosis was incorrect; no password reset, secret change, migration or grant
+  change was needed. This check did not verify schema checksums or reprovision logins.
