@@ -173,6 +173,35 @@ The development-only design preview is guarded by `NODE_ENV !== "production"`; i
   postgres and confirmed migration records 1–13. The earlier stale-credential
   diagnosis was incorrect; no password reset, secret change, migration or grant
   change was needed. This check did not verify schema checksums or reprovision logins.
+# Partner locations — 13 September 2026
+
+`ola/partner-locations` / draft PR #27 is stacked on partner-access PR #26 and
+depends on API PR #2. Netlify staging deploy `6aa5dadfdace999930262384` serves
+source `75b31f0`. The locations page now performs server-authenticated, bounded
+reads through `/v1/web/partners/:partnerId/locations`, with an active own-assignment
+selector and independent authoritative API tenant checks. No service-role token
+enters the web reader. Private responses are uncached, validated and stripped to
+display fields. Empty, denied, disabled and unavailable are distinct; no fixtures
+are substituted. No edits, publication, rewards or financial writes were added.
+Partner navigation now marks the current route, rather than always Overview, and
+brings the selected tab into view on narrow screens.
+
+Verification: 907 pure-domain and 36 mocked boundary tests passed, including ten
+new locations-reader cases; typecheck, targeted lint and production deploy build
+passed. Mobile browser checks verify no-assignment denial, active-assignment
+disabled state, rejection of an unassigned requested partner and no horizontal
+overflow. Temporary browser Auth accounts and assignments were removed.
+
+API run `743c673a` passed real two-account HTTP isolation, exact role matching,
+Supabase and Cloud SQL revocation, suspended-business refusal, restoration and
+hosted rollback. The final API revision is `00013-shm`, partner reads disabled;
+only catalogue personalisation remains enabled. See the API repository's
+`docs/cto/SUPABASE_REWARDS_IDENTITY.md` for fixture IDs and cleanup records.
+The enabled browser list path is NOT yet acceptance-tested: do that with exact
+temporary dual memberships before retaining the enabled gate. Production is
+unchanged. Web rollback is preceding source `bf0f18d`/deploy
+`6aa5d3329a24fcfb22756594`; no database rollback is required.
+
 # Partner access read boundary — 12 September 2026
 
 Branch `ola/rewards-partner-access` builds on the identity integration, not production main.
