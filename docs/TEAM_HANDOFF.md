@@ -15,6 +15,12 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
 
 ## Current state
 
+- Dependency remediation is in PR #24, owned by Codex on
+  `fix/rewards-web-dependency-vulnerabilities` (created before this team's
+  branch naming convention was added). Application, property worker and
+  dispatcher audits are clean; see [verification handoff](REWARDS_WEB_HANDOFF.md)
+  for the passing CI evidence (899 unit tests, six dispatcher tests and 121
+  Playwright tests, one existing skip). Maintainer review is next. Financial boundaries are unchanged.
 - Responsive renter, public partner, partner portal and Rewards admin interfaces are implemented.
 - Netlify preview, CI build, lint, type checks, 899 unit tests and 114 Playwright tests passed for PR #23.
 - Financial actions remain disabled until staging identity, API and reconciliation checks pass.

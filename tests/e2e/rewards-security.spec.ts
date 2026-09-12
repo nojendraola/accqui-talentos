@@ -1,0 +1,39 @@
+import { test, expect } from "@playwright/test";
+
+// Run with design preview disabled. These checks exercise the real Next.js
+// request boundary without credentials, database mutations or financial writes.
+for (const [path, destination] of [
+  ["/app", "/auth/signin?next=/app"],
+  ["/app/rewards", "/auth/signin?next=/app"],
+  ["/partners/portal", "/auth/signin?next=/partners/portal"],
+  ["/partners/portal/settlement", "/auth/signin?next=/partners/portal"],
+  ["/admin/rewards", "/"],
+]) {
+  test(`signed-out Rewards access redirects: ${path}`, async ({ request }) => {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status()).toBe(307);
+    const target = new URL(response.headers().location, "http://localhost:3000");
+    const expected = new URL(destination, "http://localhost:3000");
+    expect(target.pathname).toBe(expected.pathname);
+    expect(target.searchParams.get("next")).toBe(expected.searchParams.get("next"));
+  });
+}
+
+test("public partner page retains its sign-in destination", async ({ page }) => {
+  await page.goto("/partners");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "New customers. More reasons to come back.",
+  );
+  await expect(page.getByRole("link", { name: "Partner sign in" })).toHaveAttribute(
+    "href", "/auth/signin?next=/partners/portal",
+  );
+});
+
+test("patched image optimizer serves a local asset as AVIF", async ({ request }) => {
+  const response = await request.get("/_next/image?url=%2Ficon-512.png&w=256&q=75", {
+    headers: { Accept: "image/avif" },
+  });
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("image/avif");
+  expect((await response.body()).length).toBeGreaterThan(0);
+});

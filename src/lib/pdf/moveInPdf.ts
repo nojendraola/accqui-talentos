@@ -42,29 +42,7 @@ import {
   type Cursor,
 } from "./primitives";
 
-// sharp 0.35's package.json "exports" map has no "types" entry, so this
-// project's bundler-mode resolution cannot see its declarations. Typing the
-// narrow surface this module uses keeps the checker honest without touching
-// package.json or tsconfig; the expect-error self-expires if sharp ships
-// resolvable types.
-// @ts-expect-error -- sharp 0.35 ships no bundler-resolvable declarations
-import sharpUntyped from "sharp";
-
-interface SharpPipeline {
-  rotate(): SharpPipeline;
-  resize(options: {
-    width: number;
-    height: number;
-    fit: "inside";
-    withoutEnlargement: boolean;
-  }): SharpPipeline;
-  jpeg(options: { quality: number }): SharpPipeline;
-  toBuffer(options: {
-    resolveWithObject: true;
-  }): Promise<{ data: Uint8Array; info: { width: number; height: number } }>;
-}
-
-const sharp = sharpUntyped as (input: Uint8Array) => SharpPipeline;
+import sharp from "sharp";
 
 // ── Input shapes (route maps DB rows into these) ───────────────────────────
 
