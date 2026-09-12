@@ -82,12 +82,12 @@ function JourneysPage({ rewards }: { rewards: RewardsViewModel }) {
 
 function RentPage() {
   const steps = [
-    { icon: Building2, title: "Who do you pay?", copy: "Landlord, letting agency, friend or student accommodation", state: "Complete" },
-    { icon: UploadCloud, title: "Show the payment", copy: "Upload a statement, receipt or accommodation confirmation", state: "Received" },
-    { icon: ShieldCheck, title: "Private review", copy: "Sensitive details are minimised and evidence is access-controlled", state: "In review" },
-    { icon: CalendarCheck2, title: "Monthly reward", copy: "Eligible payments can earn 1,000 Accqui Points", state: "Next" },
+    { icon: Building2, title: "Who do you pay?", copy: "Landlord, letting agency, friend or student accommodation", state: "Step 1" },
+    { icon: UploadCloud, title: "Show the payment", copy: "Upload a statement, receipt or accommodation confirmation when submissions open", state: "Step 2" },
+    { icon: ShieldCheck, title: "Private review", copy: "Your evidence will be reviewed against the published eligibility rules", state: "Step 3" },
+    { icon: CalendarCheck2, title: "Receive your reward", copy: "Eligible awards will appear in your points activity after confirmation", state: "Step 4" },
   ];
-  return <><PageHead eyebrow="Rent rewards" title="Prove rent simply—wherever it was paid from." copy="Built for UK renters and international students, with no landlord or accommodation integration required." /><section className="rewards-rent-summary"><div><span>Current month</span><h2>September evidence received</h2><p>Submitted 10 September · expected review by 12 September</p></div><strong>+1,000 <span>points pending</span></strong></section><div className="rewards-rent-steps">{steps.map((step, index) => { const Icon = step.icon; return <article key={step.title}><span className="rewards-step-number">0{index + 1}</span><Icon size={24} /><div><h3>{step.title}</h3><p>{step.copy}</p></div><b>{step.state}</b></article>; })}</div><section className="rewards-evidence-note"><FileCheck2 size={24} /><div><h2>Accepted for v1</h2><p>Bank statement, transfer receipt, tenancy ledger, landlord or agency receipt, university accommodation invoice, or an overseas payment confirmation. You can hide unrelated transactions.</p></div></section></>;
+  return <><PageHead eyebrow="Rent rewards" title="Prove rent simply—wherever it was paid from." copy="Built for UK renters and international students, with no landlord or accommodation integration required." /><section className="rewards-rent-summary"><div><span>Coming soon</span><h2>Rent submissions are not open yet</h2><p>Your submission history is not available on the website yet. Check points activity for any confirmed or pending awards.</p></div><Link href="/app/activity">View points activity</Link></section><div className="rewards-rent-steps">{steps.map((step, index) => { const Icon = step.icon; return <article key={step.title}><span className="rewards-step-number">0{index + 1}</span><Icon size={24} /><div><h3>{step.title}</h3><p>{step.copy}</p></div><b>{step.state}</b></article>; })}</div><section className="rewards-evidence-note"><FileCheck2 size={24} /><div><h2>Prepare your evidence</h2><p>Keep your payment confirmation and tenancy or accommodation documents ready. Accepted documents and eligibility rules will be shown when submissions open.</p></div></section></>;
 }
 
 function ActivityPage({ rewards }: { rewards: RewardsViewModel }) {
@@ -97,16 +97,16 @@ function ActivityPage({ rewards }: { rewards: RewardsViewModel }) {
 
 function AccountPage() {
   return <><PageHead eyebrow="Membership" title="Your Accqui account." copy="One free account across web, iOS and Android, with controls for privacy and communications." /><div className="rewards-settings-list">{[
-    ["Membership", "ACQ-4827-1936 · Free", "/app/rewards"],
-    ["Rent profile", "Pays a student accommodation provider", "/app/rent"],
-    ["Home area", "Leicester · 2-mile discovery radius", "/app/discover"],
+    ["Membership", "Free Accqui account", "/app/rewards"],
+    ["Rent rewards", "View availability and how verification will work", "/app/rent"],
+    ["Discover", "Browse available partners and offers", "/app/discover"],
     ["Notifications", "Rent updates and saved places", "/portal/settings"],
     ["Privacy & your data", "Export or delete your information", "/portal/data"],
   ].map(([title, copy, href]) => <Link href={href} key={title}><div><strong>{title}</strong><span>{copy}</span></div><ChevronRight size={19} /></Link>)}</div><form action="/auth/signout" method="post"><button className="rewards-signout" type="submit">Sign out</button></form></>;
 }
 
 function PartnerPage({ slug, rewards }: { slug?: string; rewards: RewardsViewModel }) {
-  const partner = rewards.partners.find((item) => item.slug === slug) ?? rewards.partners[0];
+  const partner = rewards.partners.find((item) => item.slug === slug);
   if (!partner) return <><Link className="rewards-back" href="/app/discover">← Back to discovery</Link><PageHead eyebrow="Local discovery" title="Partner unavailable" copy="This partner is not currently published in the live catalogue." /></>;
   return <><Link className="rewards-back" href="/app/discover">← Back to discovery</Link><section className="rewards-partner-hero" style={{ background: partner.tint }}><span>{partner.category} · {partner.distance}</span><h1>{partner.name}</h1><p>{partner.area}</p><div><MapPin size={18} /> Open today · directions available at launch</div></section><div className="rewards-partner-grid"><section><span className="rewards-kicker">Member offer</span><h2>{partner.headline}</h2><p>{partner.detail}</p><div className="rewards-offer-value"><strong>Earn {partner.points} points</strong><span>when the visit is confirmed</span></div><button disabled>Reserve after staging connection</button></section><section><span className="rewards-kicker">Come back bonus</span><Repeat2 size={26} /><h2>{partner.repeatVisit}</h2><p>Progress starts only after a staff-verified visit. The partner funds this journey.</p></section></div><section className="rewards-terms"><h2>Before you use it</h2><p>Show your Accqui membership before paying. One use per member unless the offer says otherwise. The business may exclude special events or already-discounted items. Full terms are shown again before redemption.</p></section></>;
 }

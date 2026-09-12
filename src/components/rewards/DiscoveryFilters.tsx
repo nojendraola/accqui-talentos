@@ -41,8 +41,7 @@ export function DiscoveryFilters({ partners }: { partners: RewardPartner[] }) {
           </Link>
         ))}
       </div>
-      {filtered.length === 0 ? <div className="rewards-empty"><strong>No matches yet</strong><p>Try another category or a broader search.</p></div> : null}
+      {filtered.length === 0 ? <div className="rewards-empty"><strong>{partners.length === 0 ? "No partners available yet" : "No matches yet"}</strong><p>{partners.length === 0 ? "Published partners and their offers will appear here when available." : "Try another category or a broader search."}</p></div> : null}
     </>
   );
 }
-

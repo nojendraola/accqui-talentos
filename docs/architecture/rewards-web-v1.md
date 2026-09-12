@@ -95,8 +95,8 @@ The development-only design preview is guarded by `NODE_ENV !== "production"`; i
 ## Staging evidence — 12 September 2026
 
 - Draft: `https://rewards-supabase-staging--accqui.netlify.app`
-- Netlify deploy: `6aa5c0b2f919908d111a011e`
-- Web source: `4a0306de5165fba792a8339cec979280ca045481`
+- Netlify deploy: `6aa5c5afdace990ea0262394`
+- Web source at that deployment: `e6351b4`
 - Supabase project: `jikothqjmoefpmqukeup` (`Accqui Product Staging`)
 - Rewards API: `https://accqui-rewards-api-staging-872601241637.europe-west2.run.app`
 - Unauthenticated `/app` redirects to sign-in; unauthenticated
@@ -104,3 +104,23 @@ The development-only design preview is guarded by `NODE_ENV !== "production"`; i
 - Supabase write capabilities remain empty. The first capability,
   `catalogue-personalization`, must not be enabled until a real staging member
   completes the signed-in read smoke test and rollback rehearsal.
+
+### Authenticated smoke test and remaining work
+
+- The exact staging `/auth/callback?next=%2Fapp` destination is now present
+  in Product Staging's redirect allowlist. Google OAuth uses that project's
+  callback and successfully reaches `/app`.
+- Dashboard, activity and discovery were checked in a signed-in browser:
+  zero points, no ledger activity, and no published partners displayed.
+- The previous preview had missing static assets and a build-time production
+  Auth URL. Rebuilding with staging public variables at build time AND function
+  runtime fixed both. A successful HTML response alone is not a deployment test.
+- Source cleanup removes invented nearby counts, rent submission status,
+  pending rent points, membership number and rent profile. An unknown partner
+  URL no longer falls back to another partner. These follow-up edits require
+  a new preview deployment.
+- Catalogue personalisation is not yet a usable web feature: the API supports
+  favourites, but the web has no favourite control or mutation gateway yet.
+  Implement those, provide a clearly labelled staging test partner, verify
+  persistence and cross-member isolation, and rehearse rollback before enabling
+  the capability. Do not publish invented commercial partner offers.
