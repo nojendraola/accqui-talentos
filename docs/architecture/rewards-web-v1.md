@@ -123,7 +123,7 @@ The development-only design preview is guarded by `NODE_ENV !== "production"`; i
   filter, plus a session-authenticated server action to the existing desired-state
   PUT endpoint. Browser input cannot choose a member. Unknown reads remain unavailable
   rather than becoming an empty saved list; failed writes do not change the displayed
-  saved state. These source changes are not yet deployed or enabled.
+  saved state. Source `877388c` is deployed to staging; writes remain disabled.
   Provide a clearly labelled staging test partner, verify
   persistence and cross-member isolation, and rehearse rollback before enabling
   the capability. Do not publish invented commercial partner offers.
@@ -139,3 +139,15 @@ The development-only design preview is guarded by `NODE_ENV !== "production"`; i
   persistence, second-member isolation, visual QA and rollback remain release gates.
 - Nonfinancial favourites use idempotent desired-state PUT; they do not mint points
   or create a financial operation. Financial mutation requirements above remain intact.
+
+### Saved places staging deployment — 12 September 2026
+
+- Netlify deployment `6aa5cb513de1606ead416565`, source `877388c`, at the
+  existing `rewards-supabase-staging` alias. Production was not deployed.
+- A fresh signed-in browser load displays the new discovery copy and Saved places
+  filter, with zero available points and an honestly empty published catalogue.
+- Staging API remains on `accqui-rewards-api-staging-00003-c2k`.
+- Save/remove persistence and cross-member isolation have NOT been verified in the
+  deployed browser. They require isolated staging identities and a clearly labelled
+  test partner, followed by capability enable/disable rehearsal. Do not interpret
+  this read-only smoke test as approval to enable financial operations.
