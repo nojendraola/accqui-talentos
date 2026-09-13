@@ -3239,7 +3239,7 @@ export type Database = {
           {
             foreignKeyName: "rewards_partner_invitations_exact_assignment_fk"
             columns: ["access_id", "user_id", "partner_id", "role"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "rewards_partner_access"
             referencedColumns: ["id", "user_id", "partner_id", "role"]
           },
@@ -3832,6 +3832,22 @@ export type Database = {
         Args: { p_claim_id: string; p_invitation_id: string; p_user_id: string }
         Returns: boolean
       }
+      provision_rewards_partner_invitation: {
+        Args: {
+          p_authorised_by: string
+          p_expires_at: string
+          p_invitation_id: string
+          p_partner_id: string
+          p_role: string
+          p_token_hash: string
+          p_user_id: string
+        }
+        Returns: {
+          access_id: string
+          invitation_id: string
+          provision_state: string
+        }[]
+      }
       can_manage_property: { Args: { p_property_id: string }; Returns: boolean }
       can_view_property_inspection: {
         Args: { p_inspection_id: string }
@@ -3853,6 +3869,17 @@ export type Database = {
           p_claim_id: string
           p_error_code: string
           p_invitation_id: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
+      revoke_rewards_partner_invitation: {
+        Args: {
+          p_authorised_by: string
+          p_invitation_id: string
+          p_partner_id: string
+          p_reason: string
+          p_role: string
           p_user_id: string
         }
         Returns: boolean

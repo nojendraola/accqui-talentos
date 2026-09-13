@@ -38,6 +38,9 @@ Production + Deploy previews). Copy the values from your local `.env.local`
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…` (safe to expose) |
 | `REWARDS_API_BASE_URL` | server-only exact Rewards API origin; use the staging Cloud Run URL for deploy previews |
 | `SUPABASE_SERVICE_ROLE_KEY` | secret — server only |
+| `REWARDS_PARTNER_INVITATIONS_ENABLED` | server-only acceptance switch; exact `true` enables, otherwise off |
+| `REWARDS_PARTNER_PROVISIONING_ENABLED` | server-only admin creation switch; exact `true` enables, otherwise off; disabling it does not disable revocation |
+| `REWARDS_PARTNER_INVITE_PEPPER` | secret — server only, at least 32 characters; rotation invalidates pending invitation links |
 | `RESEND_API_KEY` | secret — email |
 | `ANTHROPIC_API_KEY` | secret — AI review |
 | `RESEND_FROM_EMAIL` | `Accqui <onboarding@resend.dev>` until accqui.com is verified in Resend |
@@ -49,6 +52,10 @@ For the Rewards identity rollout, keep deploy-preview values scoped to the
 Accqui Product Staging Supabase project. Do not replace the production website
 project globally. The Rewards API must accept the same project origin, and its
 Supabase write-capability list remains empty until staged reconciliation passes.
+Keep both partner invitation switches false until the API and Supabase migrations,
+service-role-only RPC grants, exact dual-store fixtures, revocation and rollback
+have passed in staging. Apply the administrator migration before deploying or
+enabling its endpoints because it closes authenticated profile-role escalation.
 
 ## 3. Deploy
 

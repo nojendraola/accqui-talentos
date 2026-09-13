@@ -1,8 +1,8 @@
 # Partner invitations: implementation contract
 
-13 September 2026. Status: acceptance code complete, NOT an enabled workflow.
-Owner: Ola/Codex, `ola/partner-invitation-acceptance`, stacked on
-`ola/partner-onboarding-status`.
+13 September 2026. Status: acceptance and administrator provisioning code
+complete, NOT an enabled workflow. Owner: Ola/Codex,
+`ola/partner-invitation-admin`, stacked on `ola/partner-invitation-acceptance`.
 
 ## Implemented in this slice
 
@@ -114,14 +114,52 @@ completion, exactly one acceptance audit, active replay and wrong-subject denial
 The disposable container was removed after verification. This proves SQL syntax
 and transaction behaviour locally; it is not a hosted Supabase/RLS acceptance.
 
-Still required before staging: an authorised admin provisioning/revocation flow
-that creates the Supabase assignment and invitation plus the exact pre-bound
-Cloud SQL staff row, a generated-type check against an applied disposable
-Supabase database, a staging deployment build, and the real two-user/two-business
-acceptance and rollback matrix below. Both web and API invitation gates remain
-off; no invitation has been issued.
+### Administrator provisioning and revocation — code complete, not applied
 
-## Next write boundary (requires implementation and review)
+Branch `ola/partner-invitation-admin` adds the authorised V1 control plane. Only
+a currently signed-in and live `super_admin` may bind a confirmed Supabase user
+UUID to an active partner as `readonly`. Email and display name are delivery
+metadata; neither can create identity authority. The operator action creates or
+rotates a hash-only invitation in Supabase, pre-binds the exact
+`supabase:<uuid>` staff row in Cloud SQL, reads both records back, and only then
+returns the one-time fragment link. A retry rotates the token hash instead of
+persisting recoverable plaintext.
+
+Creation is independently default-off on both sides with
+`REWARDS_PARTNER_PROVISIONING_ENABLED` and
+`SUPABASE_PARTNER_PROVISIONING_ENABLED`. Revocation deliberately remains
+available when creation is disabled: the API revokes the broad membership first,
+then the web action atomically revokes the Supabase assignment and invitation.
+If the second store fails, the UI reports reconciliation required and never
+claims success. Every operation is idempotent and append-only audited without a
+token, hash or bearer credential.
+
+Migration `20260913154605_rewards_partner_invitation_admin.sql` also closes a
+pre-existing privilege-escalation path: every authenticated profile-role change
+is rejected, including an administrator changing their own role. Only trusted
+server-side service-role administration may change roles. Its provisioning and
+revocation functions use an empty search path, fully qualified objects and
+service-role-only execution grants. The migration has not been applied to a
+hosted project.
+
+Local evidence: 13 new action/boundary tests, all 75 Rewards-boundary tests, all
+915 unit tests, typecheck, targeted ESLint and a deterministic webpack production
+build pass. The migration passed executable provision, token-rotation,
+self-escalation rejection, pre-acceptance revocation, replay and audit assertions
+in disposable PostgreSQL 16. Supabase CLI type generation against the applied
+disposable schema matched the checked-in RPC signatures and relationship
+cardinality. The container was removed. No hosted migration, deployment, account,
+membership, invitation, role or financial state changed.
+
+Rollout order is mandatory: review and merge both stacked web/API changes; deploy
+both applications with provisioning and acceptance flags false; apply API
+migration 014; apply both pending Supabase invitation migrations including the
+profile-role fix; verify grants and functions; run the real two-user/two-business
+matrix; enable provisioning for a controlled operator test; enable acceptance
+only after successful dual-store read-back; rehearse disabling creation while
+confirming revocation still works. No invitation has been issued.
+
+## Implemented write-boundary requirements
 
 Keep business onboarding separate from staff acceptance. Accqui operations reviews
 the business and representative first. A staff invitation must reference that exact
