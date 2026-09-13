@@ -1,7 +1,8 @@
 # Partner invitations: implementation contract
 
-13 September 2026. Status: proposed next-write contract, NOT an enabled workflow.
-Owner: Ola/Codex, `ola/partner-onboarding-status`, stacked on `ola/partner-locations`.
+13 September 2026. Status: acceptance code complete, NOT an enabled workflow.
+Owner: Ola/Codex, `ola/partner-invitation-acceptance`, stacked on
+`ola/partner-onboarding-status`.
 
 ## Implemented in this slice
 
@@ -56,7 +57,69 @@ Deployment lessons (do not repeat blindly):
 
 Rollback: redeploy preceding source `75b31f0` using the same verified staging
 build/runtime configuration (previous deployment `6aa5dadfdace999930262384`). No
-schema rollback is needed. Sending/accepting invitations is STILL unimplemented.
+schema rollback is needed. Sending/accepting invitations was still unimplemented
+at that deployment.
+
+## Acceptance implementation — code complete, not applied
+
+Branch `ola/partner-invitation-acceptance` adds the default-off web acceptance
+path, stacked on the deployed onboarding-status branch. The Supabase CLI created
+pending migration `20260912235408_rewards_partner_invitation_acceptance.sql`; it
+has not been applied to any hosted project.
+
+The migration creates a service-role-only invitation record bound by a composite
+foreign key to one exact assignment ID, user UUID, partner UUID and role. It
+stores a peppered hash, never the token, and adds a two-minute claim lease so
+concurrent or crashed requests can safely retry. Service-role-only transaction
+functions claim, fail or complete one exact operation. Completion changes the
+assignment from invited to active and inserts the acceptance audit in the same
+transaction. Failure leaves the assignment invited and records only a bounded
+error code. Browser roles have no table policy and no RPC execution grant.
+
+The signed-in server action has a separate
+`REWARDS_PARTNER_INVITATIONS_ENABLED` gate, which is false unless set to the exact
+string `true`. It revalidates the user and exact session, requires confirmed
+email, rate-limits by subject, claims by hash, calls API draft PR #3 with the
+session bearer token, completes Supabase only after the API acknowledges the
+same invitation/business/role tuple, then reads both active authorities back
+before showing success. It does not touch points, rewards, payments or settlement.
+
+Invitation links use `/partners/invitations/accept#<token>`. The fragment is
+captured into session storage and immediately removed from browser history; it is
+not sent in the page request, referrer or sign-in redirect. Opening the page never
+accepts. The explicit same-origin form POST is the only activation action.
+
+Runtime controls remain independent: the web requires
+`REWARDS_PARTNER_INVITATIONS_ENABLED=true`, the API requires
+`SUPABASE_PARTNER_INVITATIONS_ENABLED=true`, and the web hashes credentials with
+the server-only `REWARDS_PARTNER_INVITE_PEPPER` secret (minimum 32 characters).
+Rotating that pepper intentionally invalidates every still-pending link, so issue
+fresh invitations after a rotation. Never expose this secret as a `NEXT_PUBLIC_`
+variable.
+
+Local evidence: 18 invitation boundary/action tests pass, including default-off,
+malformed token, unconfirmed session, rate limit, downstream failure, exact
+acknowledgement and two-authority read-back cases. Application type-check and
+targeted ESLint pass. The complete local suites also pass: 62 Rewards-boundary
+tests and 915 unit tests. Both the repository's normal Turbopack production build
+and an independent webpack production build pass with documented non-secret CI
+placeholders; the new acceptance page is emitted as a dynamic route. An initial
+build regenerated stale duplicate Next type artefacts and was stopped before these
+clean passes, so it is not counted as evidence.
+
+The migration also applied cleanly to a disposable PostgreSQL 16 container with
+a minimal Supabase-compatible prelude. Executable SQL assertions passed for the
+first claim, competing claim returning busy, atomic assignment/invitation
+completion, exactly one acceptance audit, active replay and wrong-subject denial.
+The disposable container was removed after verification. This proves SQL syntax
+and transaction behaviour locally; it is not a hosted Supabase/RLS acceptance.
+
+Still required before staging: an authorised admin provisioning/revocation flow
+that creates the Supabase assignment and invitation plus the exact pre-bound
+Cloud SQL staff row, a generated-type check against an applied disposable
+Supabase database, a staging deployment build, and the real two-user/two-business
+acceptance and rollback matrix below. Both web and API invitation gates remain
+off; no invitation has been issued.
 
 ## Next write boundary (requires implementation and review)
 
