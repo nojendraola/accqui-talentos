@@ -20,6 +20,8 @@ describe("partner invitation admin migration", () => {
     expect(migration).toMatch(/new\.role is distinct from old\.role and auth\.uid\(\) is not null/i);
     const guard = migration.slice(migration.indexOf("create or replace function public.prevent_profile_role_escalation"), migration.indexOf("create or replace function public.provision_rewards_partner_invitation"));
     expect(guard).not.toContain("is_admin()");
+    expect(guard).toMatch(/drop trigger if exists prevent_profile_role_escalation on public\.profiles/i);
+    expect(guard).toMatch(/create trigger prevent_profile_role_escalation[\s\S]*before update of role on public\.profiles/i);
     expect(guard).toMatch(/revoke execute[\s\S]*from public, anon, authenticated/i);
   });
 

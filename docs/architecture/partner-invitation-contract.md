@@ -142,6 +142,12 @@ revocation functions use an empty search path, fully qualified objects and
 service-role-only execution grants. The migration has not been applied to a
 hosted project.
 
+The staging preflight found that `Accqui Product Staging` has the self-profile
+UPDATE policy but does not have migration 0023's protection trigger. The admin
+migration therefore creates the trigger explicitly instead of assuming an older
+unregistered migration ran. It remains unapplied; this finding changed code and
+tests only, not hosted state.
+
 Local evidence: 13 new action/boundary tests, all 75 Rewards-boundary tests, all
 915 unit tests, typecheck, targeted ESLint and a deterministic webpack production
 build pass. The migration passed executable provision, token-rotation,

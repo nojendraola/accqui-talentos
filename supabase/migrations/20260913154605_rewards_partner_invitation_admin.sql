@@ -24,6 +24,15 @@ begin
 end;
 $$;
 
+-- Do not assume migration 0023 was registered or applied. Some hosted
+-- environments predate the repository's migration ledger and have the
+-- self-update policy without this trigger. Recreate it explicitly so this
+-- migration closes the role-escalation path on the schema it is applied to.
+drop trigger if exists prevent_profile_role_escalation on public.profiles;
+create trigger prevent_profile_role_escalation
+  before update of role on public.profiles
+  for each row execute function public.prevent_profile_role_escalation();
+
 revoke execute on function public.prevent_profile_role_escalation()
   from public, anon, authenticated;
 
