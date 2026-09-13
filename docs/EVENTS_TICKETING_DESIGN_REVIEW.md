@@ -2,6 +2,9 @@
 
 Status: awaiting explicit Figma approval; application implementation has not started.
 
+[Draft PR #31](https://github.com/nojendraola/accqui-talentos/pull/31) targets
+`feat/rewards-web-v1`. Initial design/contract commit: `850bbc0`.
+
 - [Figma designs](https://www.figma.com/design/Kyyi4Cv7gAQWO12UHozJEI)
 - [Clickable prototype: start here](https://www.figma.com/proto/Kyyi4Cv7gAQWO12UHozJEI?node-id=3-2&starting-point-node-id=3%3A2)
 - [Customer phone flow](https://www.figma.com/proto/Kyyi4Cv7gAQWO12UHozJEI?node-id=4-2&starting-point-node-id=4%3A2)
@@ -40,5 +43,21 @@ This is a scripted Figma prototype, not running application code. Buttons naviga
 - No application code, migration, deployment, real payment, email send, production financial write or merge performed.
 
 ## Next implementation and rollback
+
+Command record for this increment:
+
+| Command / action | Result |
+| --- | --- |
+| `git fetch --all --prune` | Passed after granting network access; latest branches inspected. |
+| GitHub connector search for open PRs | #23–30 open; WEB-01 remains the documented base. |
+| `gh pr list ...` | CLI not authenticated; used the connected GitHub tool instead. |
+| `git worktree add -b dev/codex/events-ticketing-v1 <isolated path> origin/feat/rewards-web-v1` | Passed; base `14e4933`. |
+| `git diff --check` | Passed. |
+| `python3 -m json.tool docs/design/events-ticketing-v1-figma.json` | Passed. |
+| `git commit` and `git push -u origin dev/codex/events-ticketing-v1` | Passed; `850bbc0` pushed. |
+| GitHub connector create draft PR | Passed; #31, target `feat/rewards-web-v1`. |
+
+The temporary design QR generator used qrcode 8.2 in a separate work-directory
+virtual environment. No application dependency manifest or lockfile was modified.
 
 See [architecture and contracts](architecture/events-ticketing-v1.md) for states, proposed APIs, failure handling, identity migration/rollback and verification matrix. Coordinate shared boundaries with ID-01 before edits. Keep all production gates closed. This review increment rolls back by reverting its documentation commit; Figma remains an editable review artifact. Future booking rollback must continue reconciliation/refund processing for existing commitments.
