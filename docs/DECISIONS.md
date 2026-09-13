@@ -24,6 +24,17 @@ Accepted decisions are changed through a reviewed pull request that explains the
 
 ## Open decisions
 
+- Events v1 user brief (14 September): authorized allocation reseller; one GA type;
+  200 points = £1, per-ticket price floors, no booking fee; ordinary Stripe Payments;
+  Cloud Run/Cloud SQL ticketing and authoritative Rewards ledger; one active offline
+  scanner. These scope requirements are recorded in `architecture/events-ticketing-v1.md`.
+- Proposed successor to ACC-010: Identity Platform is the eventual destination;
+  retain verified Supabase sessions and stable account IDs during a phased bridge.
+  Do not treat this proposal as approval to change existing login boundaries or migrate production.
+- Events O1/O2/O3: sales/finality freeze before pack preparation, post-pack revocation
+  coordination, and handover requiring old-device surrender. Explicit operating-policy
+  approval remains pending, separately from the mandatory Figma design approval.
+
 - Final Supabase-to-Rewards identity assertion mechanism and existing Firebase account migration sequence.
 - Launch gift-card supplier and commercial rates.
 - Exact v1 rent-award limits, evidence retention period and manual-review service level.

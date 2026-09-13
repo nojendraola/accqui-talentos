@@ -1,0 +1,44 @@
+# Events ticketing v1 — design review
+
+Status: awaiting explicit Figma approval; application implementation has not started.
+
+- [Figma designs](https://www.figma.com/design/Kyyi4Cv7gAQWO12UHozJEI)
+- [Clickable prototype: start here](https://www.figma.com/proto/Kyyi4Cv7gAQWO12UHozJEI?node-id=3-2&starting-point-node-id=3%3A2)
+- [Customer phone flow](https://www.figma.com/proto/Kyyi4Cv7gAQWO12UHozJEI?node-id=4-2&starting-point-node-id=4%3A2)
+- [Customer desktop flow](https://www.figma.com/proto/Kyyi4Cv7gAQWO12UHozJEI?node-id=9-284&starting-point-node-id=9%3A284)
+- [Staff desktop flow](https://www.figma.com/proto/Kyyi4Cv7gAQWO12UHozJEI?node-id=10-324&starting-point-node-id=10%3A324)
+- [Scanner phone flow](https://www.figma.com/proto/Kyyi4Cv7gAQWO12UHozJEI?node-id=12-573&starting-point-node-id=12%3A573)
+
+Created in Nojendra Ola's Figma team. Use the connected Figma account to view the private draft; no public access or extra collaborators were added.
+
+## Review scope
+
+54 phone screen/state frames, 9 desktop layouts and one review cover. 131 linked navigation actions, 3 reusable components and shared Accqui colors. Outfit matches the Rewards stylesheet. Mobile frames are 390 × 844 with vertical scrolling; desktop frames are 1440 wide.
+
+Customer: Partners, Events, event facts/entry terms, quantity choices 1/2/3, maximum and reduced points, test checkout, payment pending, confirmation, individual/grouped QR tickets and email. Staff: event metadata/prices/allocation/sales window, saved/audit state, order lookup, delivery retry, refund/recovery, scanner preparation and authorization/validation errors. Scanner: staff sign-in, installation/preparation, offline-ready, scan/admit/repeat/reject, manual lookup, storage failure, reconnect conflicts and controlled handover. Grouped error-state boards summarize several exceptional outcomes for this first review.
+
+This is a scripted Figma prototype, not running application code. Buttons navigate fixed examples; fields and Stripe areas are design representations. QR images encode distinct demo references and explicitly say NOT VALID FOR ENTRY; they are not signed production credentials. Actual scanning, authentication, storage, payment, email and service integrations are not implemented or tested here.
+
+## Decisions needed
+
+1. Explicit approval of the Figma designs, or requested changes. Approval does not authorize deployment or merging to main.
+2. O1: close sales and resolve outstanding payments before offline preparation; proposed maximum pack age 24 hours and expiry event end + 2 hours (requires event end input).
+3. O2: after preparation, refund/cancellation revocations wait for scanner refresh/acknowledgement, or admission is stopped operationally for urgent changes. An unreachable phone cannot learn revocations.
+4. O3: handover requires old-device synchronization, surrender and physical removal from the door. An unreachable old device blocks a replacement offline authority.
+5. Review the proposed Identity Platform transition with ID-01, preserving existing Supabase account/session flows. Rewards hold lifetime/API and keyless service ingress require contract agreement before code changes.
+
+## Verification for this increment
+
+- Read required repository guidance and architecture; fetched all branches with pruning.
+- Verified open PR #23 and inspected newer PR #25–30 branches before choosing WEB-01 base at 14e4933.
+- Created isolated dev/codex/events-ticketing-v1 worktree; original checkout preserved.
+- Figma structural audit: 64 top-level frames, 735 text nodes, 131 navigation actions; no invalid destinations, font mismatches, zero-sized text or horizontal text overflow.
+- Visually inspected the review cover, phone price calculation, ticket QR, scanner ready screen and desktop event details. Fixed Figma text resize behavior and invalid self-navigation.
+- Browser prototype URL reaches Figma's sign-in screen in the unauthenticated in-app browser. End-to-end browser click-through is therefore NOT claimed; native Figma reactions and entry points were inspected successfully.
+- git diff --check passes. Only documentation/design metadata is changed.
+- Lint, application/test TypeScript, unit tests, production build, Playwright, real-phone tests and dependency audits are deferred until the approved implementation increments. They were not run for this documentation-only change and no inherited results are presented as current evidence.
+- No application code, migration, deployment, real payment, email send, production financial write or merge performed.
+
+## Next implementation and rollback
+
+See [architecture and contracts](architecture/events-ticketing-v1.md) for states, proposed APIs, failure handling, identity migration/rollback and verification matrix. Coordinate shared boundaries with ID-01 before edits. Keep all production gates closed. This review increment rolls back by reverting its documentation commit; Figma remains an editable review artifact. Future booking rollback must continue reconciliation/refund processing for existing commitments.

@@ -2,6 +2,13 @@
 
 Status: interface implemented; staging integration contract defined; production financial writes disabled.
 
+Events follow-up (14 September 2026): [Events ticketing design contract](events-ticketing-v1.md)
+proposes an isolated booking service consuming Rewards holds/redemptions/reversals.
+The requested Identity Platform destination is a phased successor to the current
+Supabase web identity contract below, not an implemented replacement. Coordinate
+with ID-01 / PR #25 and later partner PRs before changing shared authentication.
+Application implementation is gated on explicit Figma approval; production remains unchanged.
+
 ## Product boundary
 
 The web experience exposes the same product model as the mobile app without creating a second financial system:
