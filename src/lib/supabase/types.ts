@@ -3177,6 +3177,74 @@ export type Database = {
         }
         Relationships: []
       }
+      rewards_partner_invitations: {
+        Row: {
+          accepted_at: string | null
+          access_id: string
+          attempt_count: number
+          authorised_by: string
+          claim_expires_at: string | null
+          claim_id: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          last_error_code: string | null
+          partner_id: string
+          revoked_at: string | null
+          role: string
+          status: string
+          token_hash: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          access_id: string
+          attempt_count?: number
+          authorised_by: string
+          claim_expires_at?: string | null
+          claim_id?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          last_error_code?: string | null
+          partner_id: string
+          revoked_at?: string | null
+          role: string
+          status?: string
+          token_hash: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          accepted_at?: string | null
+          access_id?: string
+          attempt_count?: number
+          authorised_by?: string
+          claim_expires_at?: string | null
+          claim_id?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          last_error_code?: string | null
+          partner_id?: string
+          revoked_at?: string | null
+          role?: string
+          status?: string
+          token_hash?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rewards_partner_invitations_exact_assignment_fk"
+            columns: ["access_id", "user_id", "partner_id", "role"]
+            isOneToOne: true
+            referencedRelation: "rewards_partner_access"
+            referencedColumns: ["id", "user_id", "partner_id", "role"]
+          },
+        ]
+      }
       restart_london_recipients: {
         Row: {
           created_at: string
@@ -3751,6 +3819,19 @@ export type Database = {
     }
     Functions: {
       _db_audit: { Args: never; Returns: Json }
+      claim_rewards_partner_invitation: {
+        Args: { p_claim_id: string; p_token_hash: string; p_user_id: string }
+        Returns: {
+          claim_state: string
+          invitation_id: string
+          partner_id: string
+          role: string
+        }[]
+      }
+      complete_rewards_partner_invitation: {
+        Args: { p_claim_id: string; p_invitation_id: string; p_user_id: string }
+        Returns: boolean
+      }
       can_manage_property: { Args: { p_property_id: string }; Returns: boolean }
       can_view_property_inspection: {
         Args: { p_inspection_id: string }
@@ -3767,6 +3848,15 @@ export type Database = {
       }
       get_user_id_by_email: { Args: { p_email: string }; Returns: string }
       increment_feature_vote: { Args: { request_id: string }; Returns: number }
+      fail_rewards_partner_invitation: {
+        Args: {
+          p_claim_id: string
+          p_error_code: string
+          p_invitation_id: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
       is_admin: { Args: never; Returns: boolean }
       is_property_occupant: {
         Args: { p_property_id: string }
