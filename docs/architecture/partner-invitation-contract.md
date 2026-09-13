@@ -1,7 +1,7 @@
 # Partner invitations: implementation contract
 
 13 September 2026. Status: acceptance and administrator provisioning code
-complete, NOT an enabled workflow. Owner: Ola/Codex,
+complete; Supabase staging schema applied; NOT an enabled workflow. Owner: Ola/Codex,
 `ola/partner-invitation-admin`, stacked on `ola/partner-invitation-acceptance`.
 
 ## Implemented in this slice
@@ -60,12 +60,12 @@ build/runtime configuration (previous deployment `6aa5dadfdace999930262384`). No
 schema rollback is needed. Sending/accepting invitations was still unimplemented
 at that deployment.
 
-## Acceptance implementation — code complete, not applied
+## Acceptance implementation — code complete, staging schema applied
 
 Branch `ola/partner-invitation-acceptance` adds the default-off web acceptance
-path, stacked on the deployed onboarding-status branch. The Supabase CLI created
-pending migration `20260912235408_rewards_partner_invitation_acceptance.sql`; it
-has not been applied to any hosted project.
+path, stacked on the deployed onboarding-status branch. Migration
+`20260912235408_rewards_partner_invitation_acceptance.sql` is applied and
+registered on Accqui Product Staging. It is not applied to production.
 
 The migration creates a service-role-only invitation record bound by a composite
 foreign key to one exact assignment ID, user UUID, partner UUID and role. It
@@ -114,7 +114,7 @@ completion, exactly one acceptance audit, active replay and wrong-subject denial
 The disposable container was removed after verification. This proves SQL syntax
 and transaction behaviour locally; it is not a hosted Supabase/RLS acceptance.
 
-### Administrator provisioning and revocation — code complete, not applied
+### Administrator provisioning and revocation — code complete, staging schema applied
 
 Branch `ola/partner-invitation-admin` adds the authorised V1 control plane. Only
 a currently signed-in and live `super_admin` may bind a confirmed Supabase user
@@ -139,31 +139,39 @@ pre-existing privilege-escalation path: every authenticated profile-role change
 is rejected, including an administrator changing their own role. Only trusted
 server-side service-role administration may change roles. Its provisioning and
 revocation functions use an empty search path, fully qualified objects and
-service-role-only execution grants. The migration has not been applied to a
-hosted project.
+service-role-only execution grants. It is applied and registered on Accqui
+Product Staging and is not applied to production.
 
 The staging preflight found that `Accqui Product Staging` has the self-profile
 UPDATE policy but does not have migration 0023's protection trigger. The admin
 migration therefore creates the trigger explicitly instead of assuming an older
-unregistered migration ran. It remains unapplied; this finding changed code and
-tests only, not hosted state.
+unregistered migration ran. After the security review, both invitation migrations
+were applied individually to the exact staging project and only their two versions
+were repaired into migration history; the legacy history mismatch was untouched.
+Live catalog checks confirmed invitation-table RLS, no browser table read, no
+browser RPC execution and service-role-only administration. A rolled-back
+authenticated request simulation confirmed that self-promotion to `super_admin`
+is rejected.
 
 Local evidence: 13 new action/boundary tests, all 75 Rewards-boundary tests, all
 915 unit tests, typecheck, targeted ESLint and a deterministic webpack production
-build pass. The migration passed executable provision, token-rotation,
+build pass. Codex Security diff scan
+`a0efb18d-d90f-4b6e-aaab-8b64672d9a07` reviewed all seven changed runtime
+surfaces and completed with zero reportable findings. The migration passed
+executable provision, token-rotation,
 self-escalation rejection, pre-acceptance revocation, replay and audit assertions
 in disposable PostgreSQL 16. Supabase CLI type generation against the applied
 disposable schema matched the checked-in RPC signatures and relationship
-cardinality. The container was removed. No hosted migration, deployment, account,
-membership, invitation, role or financial state changed.
+cardinality. The container was removed. The later staging schema application
+created no account, membership, invitation, role or financial row.
 
-Rollout order is mandatory: review and merge both stacked web/API changes; deploy
-both applications with provisioning and acceptance flags false; apply API
-migration 014; apply both pending Supabase invitation migrations including the
-profile-role fix; verify grants and functions; run the real two-user/two-business
-matrix; enable provisioning for a controlled operator test; enable acceptance
-only after successful dual-store read-back; rehearse disabling creation while
-confirming revocation still works. No invitation has been issued.
+Remaining rollout order is mandatory: authenticate Google Cloud; apply API
+migration 014; deploy both applications with provisioning and acceptance flags
+false; verify exact staging origins and issuer binding; run the real
+two-user/two-business matrix; enable provisioning for a controlled operator test;
+enable acceptance only after successful dual-store read-back; rehearse disabling
+creation while confirming revocation still works. Merge the stacked pull requests
+in dependency order after their gates pass. No invitation has been issued.
 
 ## Implemented write-boundary requirements
 
