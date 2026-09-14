@@ -1,17 +1,18 @@
 {
   "fileKey": "Kyyi4Cv7gAQWO12UHozJEI",
   "approval": "pending",
-  "frameCount": 64,
+  "frameCount": 65,
   "componentCount": 3,
-  "textCount": 735,
-  "links": 131,
+  "textCount": 746,
+  "links": 227,
+  "officialLogoCount": 65,
   "problems": [],
   "frames": [
     {
       "id": "3:2",
       "name": "00 · Start here / Design approval",
       "width": 960,
-      "height": 953,
+      "height": 947,
       "overflow": "NONE"
     },
     {
@@ -326,7 +327,7 @@
       "id": "10:344",
       "name": "Desktop / edit",
       "width": 1440,
-      "height": 1058,
+      "height": 1076,
       "overflow": "NONE"
     },
     {
@@ -454,6 +455,13 @@
       "width": 390,
       "height": 844,
       "overflow": "VERTICAL"
+    },
+    {
+      "id": "33:465",
+      "name": "Home & unrelated pages / Navigation scope reference",
+      "width": 960,
+      "height": 391,
+      "overflow": "NONE"
     }
   ],
   "flows": [
@@ -476,6 +484,10 @@
     {
       "nodeId": "12:573",
       "name": "Scanner · Phone"
+    },
+    {
+      "nodeId": "33:465",
+      "name": "Home → Partners · Ticket navigation scope"
     }
   ]
 }

@@ -20,6 +20,13 @@ No production deployment, hosted migration, live Stripe activation, production f
 
 Accqui resells its purchased allocation. One general-admission type per event; multi-ticket orders, no seating or transfers. Customer journey: Partners → Events → details → quantity → points → pay → tickets. No booking fee. Partner merchants cannot administer events merely because they hold partner access.
 
+Design feedback: use the official Accqui logo assets through the existing Logo
+component convention. The My tickets navigation shortcut belongs inside Partners
+and its Events/booking/ticket routes. Do not expose it in the global homepage or
+unrelated app navigation. Leaving Partners removes the shortcut; do not persist
+a global visibility flag just because the user previously visited Partners.
+Direct authenticated ticket links still require normal order ownership checks.
+
 TalentOS keeps the frontend. Proposed same-origin `/api/events/*` gateway forwards verified user context to authoritative Cloud Run ticketing services. It owns no booking logic. Identity Platform authenticates ticketing users through the phased bridge below. Cloud SQL PostgreSQL `ticketing` schema owns events, allocation counters, reservations, orders/lines, payments, tickets, admission records, scanner authorities/packs, webhook inbox, outbox, recovery operations and audit events. Separate migration owner and restricted runtime/worker roles; no unrelated tables or browser database grants.
 
 Rewards Cloud SQL ledger alone owns available points and holds/redemptions/reversals. Ticketing records immutable operation references, never a mutable balance. Cloud Storage holds artwork and generated assets. Secret Manager and keyless service identities provide secrets/signing access. Private signing keys remain server-side. Cloud Run worker handles leased outbox jobs with backoff, dead-letter visibility and periodic reconciliation; Cloud Tasks may dispatch jobs but the SQL outbox remains durable intent.

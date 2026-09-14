@@ -2,6 +2,29 @@
 
 Status: awaiting explicit Figma approval; application implementation has not started.
 
+## Review revision — official logo and navigation scope
+
+User feedback applied: use the official Accqui logo and show the My tickets
+shortcut only inside Partners and its Events/booking/ticket journey. It must not
+appear on the homepage or unrelated pages, even after a prior visit to Partners.
+This is route/context scope, not a persistent browser-wide "has visited Partners" flag.
+
+- Replaced text approximations on every screen with the original
+  `public/logo-lockup-ink.png` / `public/logo-lockup-paper.png` assets used by
+  `src/components/ui/Logo.tsx`, preserving the 965:268 aspect ratio.
+- Made the Partners header shortcut a distinct 44px clickable prototype target.
+- Removed the shortcut from general sign-in and email headers; staff/scanner
+  headers remain scoped to their own workspaces.
+- Added a [global navigation reference](https://www.figma.com/proto/Kyyi4Cv7gAQWO12UHozJEI?node-id=33-465&starting-point-node-id=33%3A465).
+  Enter Partners to reveal My tickets; click the official logo to return to the
+  global reference without that shortcut. This reference is not a homepage redesign.
+- Verified 65 official logo placements, 65 review frames and 227 navigation
+  actions. No missing image fills, invalid destinations or ticket shortcuts in
+  excluded headers. Partners and global navigation were visually inspected.
+
+The counts below describe the initial review; the checked-in Figma inventory
+now reflects this revision. Application implementation remains gated.
+
 [Draft PR #31](https://github.com/nojendraola/accqui-talentos/pull/31) targets
 `feat/rewards-web-v1`. Initial design/contract commit: `850bbc0`.
 

@@ -25,6 +25,8 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   identity contracts must be coordinated before overlapping code changes.
   [Design review and verification record](EVENTS_TICKETING_DESIGN_REVIEW.md)
   contains prototype entry points, limitations and the remaining approval decisions.
+  Latest Figma feedback applied: official logo assets and Partners-scoped My tickets
+  navigation. No application code changed; explicit design approval is still pending.
 
 - Responsive renter, public partner, partner portal and Rewards admin interfaces are implemented.
 - Netlify preview, CI build, lint, type checks, 899 unit tests and 114 Playwright tests passed for PR #23.
