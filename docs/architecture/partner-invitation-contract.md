@@ -163,10 +163,16 @@ self-escalation rejection, pre-acceptance revocation, replay and audit assertion
 in disposable PostgreSQL 16. Supabase CLI type generation against the applied
 disposable schema matched the checked-in RPC signatures and relationship
 cardinality. The container was removed. The later staging schema application
-created no account, membership, invitation, role or financial row.
+created no account, membership, invitation, role or financial row. Cloud SQL
+migration 014 was then applied by one-shot staging execution
+`accqui-rewards-migrate-staging-gb4nt`, with all 106 grant checks passing. API
+revision `accqui-rewards-api-staging-00017-gzm` now serves reviewed image digest
+`sha256:1c48087a03160c3ff6acb0298eaae366f5cf30d6681fc5e6f5356c02d6839f40`
+at 100% traffic. Health checks return 200 and both disabled invitation endpoints
+return their expected 503 responses.
 
-Remaining rollout order is mandatory: authenticate Google Cloud; apply API
-migration 014; deploy both applications with provisioning and acceptance flags
+Remaining rollout order is mandatory: configure Netlify's staging-only
+Supabase/API/site values and secrets; deploy web with provisioning and acceptance
 false; verify exact staging origins and issuer binding; run the real
 two-user/two-business matrix; enable provisioning for a controlled operator test;
 enable acceptance only after successful dual-store read-back; rehearse disabling

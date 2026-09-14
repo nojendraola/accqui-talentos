@@ -24,6 +24,10 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   protection) are applied and registered on Accqui Product Staging. RLS, RPC
   grants and an authenticated self-promotion rejection were verified live. Both
   invitation feature flags remain off; no invitation or membership was created.
+- Cloud SQL migration 014 is applied to Rewards staging. API revision
+  `accqui-rewards-api-staging-00017-gzm` serves the immutable reviewed image at
+  100% traffic; health checks return 200 and both invitation endpoints fail closed
+  with their feature-disabled 503 responses.
 - The Supabase renter identity bridge is deployed to staging; existing Firebase mobile identities remain separate unless explicitly linked.
 - Saved places passed live web persistence, cross-account isolation and hosted rollback. Only catalogue personalisation is enabled in staging; financial capabilities remain off. See `docs/architecture/rewards-web-v1.md` for exact revisions and cleanup evidence.
 - Migration credential follow-up resolved: the one-off fixture runner omitted the whitespace trimming already present in the real migrator. A hosted read-only check authenticated successfully and confirmed migration records 1–13. No password reset or secret change was needed.
@@ -35,9 +39,11 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
 Invitation continuation: web PRs #29–#30 and API PRs #3–#4 implement default-off
 acceptance plus super-admin-only readonly provisioning/revocation. The web admin
 diff passed a complete Codex Security review with zero reportable findings. The
-two Supabase migrations are now applied to staging, but the API migration,
-default-off deployments and two-user/two-business runtime matrix are still
-pending. Do not enable either invitation flag or issue an invitation yet.
+two Supabase migrations and Cloud SQL migration 014 are now applied to staging,
+and the API is deployed with both invitation flags off. The web staging deployment
+is pending the correct Netlify staging-only environment configuration; the
+two-user/two-business runtime matrix also remains pending. Do not enable either
+invitation flag or issue an invitation yet.
 
 Latest partner continuation: `ola/partner-locations` / PR #27 is deployed to web
 staging (source `75b31f0`). Location reads, safe error states and active navigation
