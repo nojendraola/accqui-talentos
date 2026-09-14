@@ -7,7 +7,7 @@ Claim an owner and branch before changing code. One person owns a workstream at 
 | ID | Workstream | State | Base / branch | Depends on | Primary boundary |
 | --- | --- | --- | --- | --- | --- |
 | WEB-01 | Rewards renter, partner and admin interface | In review | `feat/rewards-web-v1`, PR #23 | — | `src/app/app`, `src/app/partners`, `src/app/admin/rewards`, Rewards CSS/components |
-| EVENTS-01 | Events ticketing v1 | Design APPROVED 14 Sep 2026; implementation started in bounded increments | `claude/events-ticketing-v1-pricing` from Events `19f68ce`; draft PR #31 on `dev/codex/events-ticketing-v1`, base WEB-01 `14e4933` | Offline operating policy O1/O2/O3; ID-01 bridge; an order-scoped Rewards hold API that does not yet exist | Isolated Cloud Run/Cloud SQL ticketing; TalentOS UI. Done: pure pricing core `src/lib/events/pricing.ts`. Not built: schema, state machines, routes, UI, identity, Stripe, scanner |
+| EVENTS-01 | Events ticketing v1 | Design APPROVED 14 Sep 2026; pricing core PR #32; customer preview PR #33 | `claude/events-ticketing-v1-pricing` from Events `19f68ce`; draft PR #31 on `dev/codex/events-ticketing-v1`, base WEB-01 `14e4933` | Offline operating policy O1/O2/O3; ID-01 bridge; an order-scoped Rewards hold API that does not yet exist | Isolated Cloud Run/Cloud SQL ticketing; TalentOS UI. Done: pure pricing core `src/lib/events/pricing.ts`. Not built: schema, state machines, routes, UI, identity, Stripe, scanner |
 | ID-01 | Supabase ↔ Rewards identity bridge | Ready | Branch from WEB-01 until merged | WEB-01 | Same-origin gateway and Rewards authentication; no UI redesign |
 | DB-01 | Partner tenant access migration | Ready for staging review | Migration 0040 on WEB-01 | Identity contract | `rewards_partner_access`; apply staging only, regenerate types afterward |
 | API-01 | Web Rewards read gateway | Blocked by ID-01 | New dedicated branch | ID-01 | `/api/rewards/*` reads; no financial mutation |
@@ -48,6 +48,23 @@ exist anywhere (the only reservation is offer-and-voucher-scoped and is not reus
 Events), while the Supabase-to-Rewards identity bridge DOES exist, unmerged, on
 `ola/supabase-rewards-identity` (`b9db817`, PR #1). EVENTS-01 must consume that bridge
 and must not change its files without ID-01's agreement. O1/O2/O3 remain unapproved.
+
+14 September (GCP decision): the owner set GCP as the destination for TalentOS databases
+and authentication. Events ticketing data is Cloud SQL only — no Events table in Supabase,
+no second mutable points balance anywhere. Three contracts are now written and awaiting
+review: `architecture/events-cloud-sql.md`, `architecture/events-rewards-points-api.md`
+and `architecture/talentos-gcp-migration.md`. None authorizes provisioning, migration or
+edits to accqui-mobile. The recommended sequence is: build Events greenfield on Cloud SQL,
+merge and deploy the EXISTING identity bridge (accqui-mobile PR #1) rather than writing a
+second one, and migrate no existing TalentOS domain as a side effect of Events.
+
+14 September (preview): the customer journey preview is on
+`claude/events-ticketing-v1-preview`. The next backend increment targets **local
+PostgreSQL**, not Cloud SQL — nothing chargeable is provisioned. The order-scoped Rewards
+points API stays owned by `accqui-mobile`; a coordinated implementation proposal is in
+`architecture/events-rewards-points-api.md` and no file in that repository has been changed.
+Zero-cash orders are an OPEN decision with three options costed in
+`architecture/events-cloud-sql.md`; a positive minimum price is respected in all of them.
 
 When a workstream changes state, update its row with:
 

@@ -42,6 +42,41 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   `accqui-mobile` `main` (`881c00b`) still accepts Identity Platform tokens only.
   Events must consume that bridge, not build a second one.
 
+- **GCP is the agreed destination for TalentOS databases and authentication** (owner
+  decision, 14 September 2026). Events ticketing data goes to Cloud SQL PostgreSQL; the
+  Rewards Cloud SQL ledger stays the sole authority for points; no Events table and no
+  second mutable points balance may be created in Supabase. Booking, webhook and scanner
+  services run on Cloud Run; artwork on Cloud Storage; credentials and signing keys in
+  Secret Manager behind service identities. The frontend stays in TalentOS with
+  browser → TalentOS → Cloud Run boundaries and no database credential in a browser.
+  This decision does NOT authorize moving existing production data or users. See
+  [TalentOS GCP migration](architecture/talentos-gcp-migration.md) for the inventory and
+  the phased plan, [Events Cloud SQL design](architecture/events-cloud-sql.md) and the
+  [order-scoped Rewards points API proposal](architecture/events-rewards-points-api.md).
+
+- Events customer preview is on `claude/events-ticketing-v1-preview`. It renders the
+  approved journey: the customer Partners area (`/app/discover`) carries the journey
+  navigation and an Events entry point, then `/app/events` → event detail → checkout →
+  sample confirmation → My tickets. Prices come from the tested `src/lib/events/pricing.ts`.
+  Gated behind `EVENTS_PREVIEW_ENABLED="true"` AND `NODE_ENV !== "production"`; the whole
+  subtree 404s otherwise, and the Partners entry point does not render. No Supabase
+  dependency, no payment, no points movement, no email, no admissible ticket. 33 Events
+  Playwright tests plus 14 guard unit tests.
+
+- **My tickets scope**, asserted in `tests/e2e/events-journey.spec.ts`: present on
+  `/app/discover`, `/app/partner/<slug>` and `/app/events/**`; absent from `/`, `/app`,
+  `/app/rewards`, `/app/journeys`, `/app/rent` and the public `/partners` merchant page.
+  Route-derived on the server every request — no cookie, no localStorage, no visited flag.
+
+- **Correction to the infrastructure picture, independently checked.** A read-only
+  Supabase account listing found the staging project carrying whole feature families this
+  repository has no migration for (`property_walk_*`, document interpretation, sealed
+  inspection versions; a table comment cites migration 0048 while this repo stops at 0040),
+  and no visible database holds this repository's schema with production data. Treat
+  `DB_BASELINE.md` and AGENTS.md applied-migration claims as documented, not verified, and
+  re-introspect before any migration work. Detail:
+  [TalentOS GCP migration](architecture/talentos-gcp-migration.md).
+
 - Responsive renter, public partner, partner portal and Rewards admin interfaces are implemented.
 - Netlify preview, CI build, lint, type checks, 899 unit tests and 114 Playwright tests passed for PR #23.
 - Financial actions remain disabled until staging identity, API and reconciliation checks pass.
