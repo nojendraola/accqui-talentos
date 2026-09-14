@@ -22,6 +22,8 @@ Accepted decisions are changed through a reviewed pull request that explains the
 | ACC-014 | Production financial writes remain behind a kill switch until staging reconciliation, authorization and rollback checks pass. | Accepted |
 | ACC-015 | Apple Wallet and Google Wallet membership passes reflect server-confirmed membership and points state; the pass itself is not a financial ledger. | Accepted |
 
+| ACC-016 | GCP is the destination for TalentOS databases and authentication. Events ticketing uses Cloud SQL PostgreSQL for events, inventory, reservations, orders, payments, tickets, admissions, audit and outbox; Cloud Run for booking, webhook and scanner services; Cloud Storage for assets; Secret Manager and service identities for credentials and signing keys. The Rewards Cloud SQL ledger remains the sole authority for points. No Events table and no second mutable points balance in Supabase. The frontend stays in TalentOS; browsers never receive database access or service credentials. Does not authorize moving existing production data or users; existing domains keep working through a phased transition. | Accepted 14 Sep 2026 |
+
 ## Open decisions
 
 - Events v1 user brief (14 September): authorized allocation reseller; one GA type;

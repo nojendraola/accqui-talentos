@@ -21,6 +21,12 @@ import {
   WalletCards,
 } from "lucide-react";
 import { DiscoveryFilters } from "@/components/rewards/DiscoveryFilters";
+import { EventsEntryCard } from "@/components/events/EventsEntryCard";
+import { PartnersJourneyNav } from "@/components/events/PartnersJourneyNav";
+import { isPreviewEnabled, previewEvents, isOnSale } from "@/lib/events/preview-fixtures";
+// The Partners area renders the shared journey navigation and Events entry
+// card, so it needs their stylesheet as well as the Events subtree does.
+import "@/app/designs/events.css";
 import { pointsActivity, rewardPartners } from "@/lib/rewards/catalogue";
 
 type Props = { params: Promise<{ section?: string[] }> };
@@ -64,8 +70,25 @@ function HomePage() {
   </>;
 }
 
+// The customer's PARTNERS AREA. This is the screen the approved design calls
+// "partners" — local partner discovery for a renter — and it is a different
+// surface from the public /partners page, which is merchant acquisition and is
+// deliberately left untouched.
+//
+// When the Events preview is on, this is where the journey starts: the shared
+// journey navigation (including My tickets) and an entry point into Events.
+// When it is off, this renders exactly as it did before.
 function DiscoverPage() {
-  return <><PageHead eyebrow="Local discovery" title="Find a new favourite." copy="Independent places, useful everyday offers and reasons to return—ordered around you, not who paid for placement." /><DiscoveryFilters partners={rewardPartners} /></>;
+  const eventsPreview = isPreviewEnabled();
+  const onSaleCount = eventsPreview ? previewEvents().filter(isOnSale).length : 0;
+  return (
+    <>
+      {eventsPreview ? <PartnersJourneyNav active="partners" /> : null}
+      <PageHead eyebrow="Local discovery" title="Find a new favourite." copy="Independent places, useful everyday offers and reasons to return—ordered around you, not who paid for placement." />
+      {eventsPreview ? <EventsEntryCard count={onSaleCount} /> : null}
+      <DiscoveryFilters partners={rewardPartners} />
+    </>
+  );
 }
 
 function RewardsPage() {
@@ -105,9 +128,11 @@ function AccountPage() {
   ].map(([title, copy, href]) => <Link href={href} key={title}><div><strong>{title}</strong><span>{copy}</span></div><ChevronRight size={19} /></Link>)}</div><form action="/auth/signout" method="post"><button className="rewards-signout" type="submit">Sign out</button></form></>;
 }
 
+// A single partner INSIDE the customer's Partners area, so the journey
+// navigation (including My tickets) belongs here too.
 function PartnerPage({ slug }: { slug?: string }) {
   const partner = rewardPartners.find((item) => item.slug === slug) ?? rewardPartners[0];
-  return <><Link className="rewards-back" href="/app/discover">← Back to discovery</Link><section className="rewards-partner-hero" style={{ background: partner.tint }}><span>{partner.category} · {partner.distance}</span><h1>{partner.name}</h1><p>{partner.area}</p><div><MapPin size={18} /> Open today · directions available at launch</div></section><div className="rewards-partner-grid"><section><span className="rewards-kicker">Member offer</span><h2>{partner.headline}</h2><p>{partner.detail}</p><div className="rewards-offer-value"><strong>Earn {partner.points} points</strong><span>when the visit is confirmed</span></div><button disabled>Reserve after staging connection</button></section><section><span className="rewards-kicker">Come back bonus</span><Repeat2 size={26} /><h2>{partner.repeatVisit}</h2><p>Progress starts only after a staff-verified visit. The partner funds this journey.</p></section></div><section className="rewards-terms"><h2>Before you use it</h2><p>Show your Accqui membership before paying. One use per member unless the offer says otherwise. The business may exclude special events or already-discounted items. Full terms are shown again before redemption.</p></section></>;
+  return <>{isPreviewEnabled() ? <PartnersJourneyNav active="partners" /> : null}<Link className="rewards-back" href="/app/discover">← Back to discovery</Link><section className="rewards-partner-hero" style={{ background: partner.tint }}><span>{partner.category} · {partner.distance}</span><h1>{partner.name}</h1><p>{partner.area}</p><div><MapPin size={18} /> Open today · directions available at launch</div></section><div className="rewards-partner-grid"><section><span className="rewards-kicker">Member offer</span><h2>{partner.headline}</h2><p>{partner.detail}</p><div className="rewards-offer-value"><strong>Earn {partner.points} points</strong><span>when the visit is confirmed</span></div><button disabled>Reserve after staging connection</button></section><section><span className="rewards-kicker">Come back bonus</span><Repeat2 size={26} /><h2>{partner.repeatVisit}</h2><p>Progress starts only after a staff-verified visit. The partner funds this journey.</p></section></div><section className="rewards-terms"><h2>Before you use it</h2><p>Show your Accqui membership before paying. One use per member unless the offer says otherwise. The business may exclude special events or already-discounted items. Full terms are shown again before redemption.</p></section></>;
 }
 
 export default async function RewardsPageRouter({ params }: Props) {

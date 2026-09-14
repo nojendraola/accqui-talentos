@@ -1,0 +1,479 @@
+/* Events customer preview.
+ *
+ * Imported by the two surfaces that use it: src/app/app/events/layout.tsx (the
+ * Events journey) and the renter catch-all page, which renders the shared
+ * journey navigation and Events entry card on the customer Partners area
+ * (/app/discover and /app/partner/<slug>). No other page pays for it.
+ *
+ * Every selector is `.ev-` prefixed, so nothing here can reach the existing
+ * renter, partner or admin surfaces even where the sheet is loaded.
+ *
+ * Colours reuse the Rewards palette variables from designs/rewards.css, with
+ * literal fallbacks so this sheet still renders correctly if it is ever loaded
+ * outside the Rewards shell.
+ */
+
+:where(.ev-journey, .ev-header, .ev-entry) {
+  --ev-blue: var(--rw-blue, #375dfb);
+  --ev-blue-soft: var(--rw-blue-soft, #e9eeff);
+  --ev-ink: var(--rw-ink, #101425);
+  --ev-muted: var(--rw-muted, #667085);
+  --ev-line: var(--rw-line, #e4e7ec);
+  --ev-card: var(--rw-card, #fff);
+  --ev-green: var(--rw-green, #16794a);
+  --ev-amber: #96590a;
+  --ev-red: #b42318;
+  color: var(--ev-ink);
+}
+
+.ev-journey *,
+.ev-journey *::before,
+.ev-journey *::after,
+.ev-header *,
+.ev-entry * {
+  box-sizing: border-box;
+}
+
+/* ── Events entry point on the customer Partners area ─────────────────────── */
+
+.ev-entry {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  margin: 0 0 20px;
+  border: 1px solid var(--ev-line);
+  border-radius: 16px;
+  background: linear-gradient(120deg, var(--ev-blue-soft), var(--ev-card) 62%);
+  color: var(--ev-ink);
+}
+
+.ev-entry__icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: var(--ev-blue);
+  color: #fff;
+}
+
+.ev-entry__body { flex: 1 1 260px; min-width: 0; }
+.ev-entry__body span {
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ev-blue);
+  margin-bottom: 3px;
+}
+.ev-entry__body h2 { margin: 0 0 4px; font-size: 1.05rem; line-height: 1.25; }
+.ev-entry__body p { margin: 0; font-size: 0.87rem; line-height: 1.5; color: var(--ev-muted); }
+
+.ev-entry__cta {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--ev-blue);
+  color: #fff;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.ev-entry__cta:hover { filter: brightness(1.07); }
+
+@media (max-width: 560px) {
+  .ev-entry { gap: 12px; }
+  .ev-entry__cta { width: 100%; justify-content: center; }
+}
+
+/* ── Demo banner ─────────────────────────────────────────────────────────── */
+
+.ev-demo-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 18px;
+  border: 1px solid #f0c36b;
+  border-left: 4px solid #d99312;
+  border-radius: 12px;
+  background: #fff8e8;
+  color: #6b4708;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.ev-demo-banner strong {
+  display: block;
+  font-size: 0.9rem;
+  margin-bottom: 2px;
+}
+
+.ev-demo-banner svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+/* ── Journey header (this is where My tickets lives) ─────────────────────── */
+
+.ev-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--ev-line);
+}
+
+.ev-header__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ev-header__nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ev-header__nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  /* 44px minimum target, matching the approved prototype. */
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--ev-line);
+  background: var(--ev-card);
+  color: var(--ev-ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.ev-header__nav a:hover { border-color: var(--ev-blue); color: var(--ev-blue); }
+.ev-header__nav a.is-active { background: var(--ev-blue); border-color: var(--ev-blue); color: #fff; }
+
+/* ── Page furniture ──────────────────────────────────────────────────────── */
+
+.ev-head { margin-bottom: 20px; }
+.ev-head span {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ev-blue);
+  margin-bottom: 6px;
+}
+.ev-head h1 { margin: 0 0 6px; font-size: clamp(1.5rem, 1.1rem + 1.6vw, 2.1rem); line-height: 1.15; }
+.ev-head p { margin: 0; color: var(--ev-muted); max-width: 62ch; line-height: 1.55; }
+
+.ev-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--ev-muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.ev-back:hover { color: var(--ev-blue); }
+
+/* ── Listing grid ────────────────────────────────────────────────────────── */
+
+.ev-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+  gap: 18px;
+}
+
+.ev-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--ev-line);
+  border-radius: 16px;
+  background: var(--ev-card);
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+}
+
+.ev-card:hover { border-color: var(--ev-blue); }
+.ev-card.is-unavailable { opacity: 0.72; }
+
+.ev-card__art {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: flex-end;
+  padding: 12px;
+}
+
+.ev-card__body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.ev-card__body h2 { margin: 0; font-size: 1.05rem; line-height: 1.25; }
+.ev-card__strap { margin: 0; color: var(--ev-muted); font-size: 0.86rem; line-height: 1.45; }
+
+.ev-meta { display: flex; flex-direction: column; gap: 5px; margin-top: auto; padding-top: 10px; }
+.ev-meta div { display: flex; align-items: center; gap: 7px; font-size: 0.83rem; color: var(--ev-muted); }
+.ev-meta svg { flex: 0 0 auto; }
+
+.ev-card__foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  margin-top: 10px;
+  border-top: 1px solid var(--ev-line);
+}
+.ev-card__price { font-size: 1.05rem; font-weight: 700; }
+.ev-card__price span { font-size: 0.78rem; font-weight: 500; color: var(--ev-muted); }
+
+/* ── Status pills ────────────────────────────────────────────────────────── */
+
+.ev-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: #fff;
+  color: var(--ev-ink);
+}
+.ev-pill--low { background: #fdf3e4; color: var(--ev-amber); }
+.ev-pill--sold { background: #fdeceb; color: var(--ev-red); }
+.ev-pill--closed { background: #eef0f4; color: var(--ev-muted); }
+.ev-pill--ok { background: #e7f4ed; color: var(--ev-green); }
+
+/* ── Detail layout ───────────────────────────────────────────────────────── */
+
+.ev-detail { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.ev-detail__main { min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+
+.ev-hero {
+  aspect-ratio: 21 / 9;
+  border-radius: 18px;
+  display: flex;
+  align-items: flex-end;
+  padding: 16px;
+}
+
+.ev-panel { border: 1px solid var(--ev-line); border-radius: 16px; background: var(--ev-card); padding: 18px; }
+.ev-panel h2 { margin: 0 0 10px; font-size: 1.02rem; }
+.ev-panel p { margin: 0 0 10px; color: var(--ev-muted); line-height: 1.6; font-size: 0.92rem; }
+.ev-panel p:last-child { margin-bottom: 0; }
+
+.ev-facts { display: grid; gap: 12px; margin: 0; }
+.ev-facts > div { display: flex; gap: 11px; align-items: flex-start; }
+.ev-facts svg { flex: 0 0 auto; margin-top: 2px; color: var(--ev-blue); }
+.ev-facts dt { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ev-muted); margin-bottom: 2px; }
+.ev-facts dd { margin: 0; font-size: 0.93rem; line-height: 1.45; }
+
+.ev-conditions { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+.ev-conditions li { display: flex; gap: 9px; align-items: flex-start; font-size: 0.9rem; line-height: 1.5; }
+.ev-conditions svg { flex: 0 0 auto; margin-top: 3px; color: var(--ev-green); }
+
+/* ── Booking panel ───────────────────────────────────────────────────────── */
+
+.ev-booking { position: sticky; top: 18px; border: 1px solid var(--ev-line); border-radius: 16px; background: var(--ev-card); padding: 18px; }
+.ev-booking__price { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.ev-booking__price strong { font-size: 1.6rem; }
+.ev-booking__price span { color: var(--ev-muted); font-size: 0.85rem; }
+.ev-booking__floor { margin: 0 0 16px; font-size: 0.8rem; color: var(--ev-muted); line-height: 1.5; }
+
+.ev-field { margin-bottom: 18px; }
+.ev-field > label,
+.ev-field__label { display: block; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ev-muted); margin-bottom: 8px; }
+
+.ev-qty { display: flex; flex-wrap: wrap; gap: 8px; }
+.ev-qty button {
+  min-width: 46px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 11px;
+  border: 1px solid var(--ev-line);
+  background: #fff;
+  color: var(--ev-ink);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ev-qty button:hover:not(:disabled) { border-color: var(--ev-blue); color: var(--ev-blue); }
+.ev-qty button[aria-pressed="true"] { background: var(--ev-blue); border-color: var(--ev-blue); color: #fff; }
+.ev-qty button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.ev-points__row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.ev-points__value { font-size: 0.95rem; font-weight: 700; }
+.ev-points__value em { font-style: normal; color: var(--ev-green); }
+.ev-points__balance { font-size: 0.8rem; color: var(--ev-muted); }
+
+.ev-slider { width: 100%; accent-color: var(--ev-blue); min-height: 30px; }
+
+.ev-points__quick { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.ev-points__quick button {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--ev-line);
+  background: #fff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--ev-ink);
+}
+.ev-points__quick button:hover { border-color: var(--ev-blue); color: var(--ev-blue); }
+
+.ev-note { margin: 8px 0 0; font-size: 0.79rem; color: var(--ev-muted); line-height: 1.5; }
+
+/* ── Money summary ───────────────────────────────────────────────────────── */
+
+.ev-summary { border-top: 1px solid var(--ev-line); padding-top: 14px; margin-top: 4px; display: grid; gap: 9px; }
+.ev-summary__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 0.9rem; }
+.ev-summary__row span:first-child { color: var(--ev-muted); }
+.ev-summary__row--discount span:last-child { color: var(--ev-green); font-weight: 600; }
+.ev-summary__row--fee span:last-child { color: var(--ev-green); font-weight: 600; }
+.ev-summary__total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; border-top: 1px solid var(--ev-line); padding-top: 12px; margin-top: 3px; }
+.ev-summary__total span { font-size: 0.9rem; font-weight: 700; }
+.ev-summary__total strong { font-size: 1.4rem; }
+
+.ev-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 16px;
+  padding: 0 18px;
+  border: 1px solid var(--ev-blue);
+  border-radius: 12px;
+  background: var(--ev-blue);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ev-cta:hover { filter: brightness(1.06); }
+.ev-cta[aria-disabled="true"], .ev-cta:disabled { opacity: 0.45; pointer-events: none; }
+.ev-cta--ghost { background: #fff; color: var(--ev-ink); border-color: var(--ev-line); }
+.ev-cta--ghost:hover { border-color: var(--ev-blue); color: var(--ev-blue); filter: none; }
+
+.ev-lines { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+.ev-lines li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 0.85rem; padding: 8px 11px; border: 1px solid var(--ev-line); border-radius: 10px; }
+.ev-lines li span:first-child { color: var(--ev-muted); }
+.ev-lines b { font-weight: 700; }
+.ev-lines em { font-style: normal; color: var(--ev-green); font-size: 0.8rem; }
+
+/* ── Tickets ─────────────────────────────────────────────────────────────── */
+
+.ev-tickets { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+
+.ev-ticket {
+  border: 1px solid var(--ev-line);
+  border-radius: 16px;
+  background: var(--ev-card);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-decoration: none;
+  color: inherit;
+}
+.ev-ticket:hover { border-color: var(--ev-blue); }
+.ev-ticket__head h3 { margin: 0 0 3px; font-size: 0.98rem; }
+.ev-ticket__head p { margin: 0; font-size: 0.82rem; color: var(--ev-muted); }
+.ev-ticket__qr { display: flex; justify-content: center; padding: 10px 0; }
+.ev-ticket__ref { font-family: var(--font-jetbrains-mono), ui-monospace, monospace; font-size: 0.8rem; letter-spacing: 0.04em; text-align: center; color: var(--ev-muted); }
+
+.ev-void {
+  display: block;
+  text-align: center;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #fdeceb;
+  color: var(--ev-red);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+/* ── States ──────────────────────────────────────────────────────────────── */
+
+.ev-state {
+  border: 1px dashed var(--ev-line);
+  border-radius: 16px;
+  background: var(--ev-card);
+  padding: 34px 22px;
+  text-align: center;
+}
+.ev-state svg { color: var(--ev-muted); margin-bottom: 10px; }
+.ev-state h2 { margin: 0 0 6px; font-size: 1.05rem; }
+.ev-state p { margin: 0 auto 14px; color: var(--ev-muted); max-width: 46ch; line-height: 1.55; font-size: 0.9rem; }
+.ev-state--error { border-style: solid; border-color: #f3c0bb; background: #fdf6f5; }
+.ev-state--error svg { color: var(--ev-red); }
+
+.ev-banner {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 0.87rem;
+  line-height: 1.5;
+  margin-bottom: 16px;
+}
+.ev-banner svg { flex: 0 0 auto; margin-top: 2px; }
+.ev-banner--sold { background: #fdeceb; color: #7a1c14; }
+.ev-banner--closed { background: #eef0f4; color: #43506b; }
+.ev-banner--ok { background: #e7f4ed; color: #0d4f31; }
+
+/* ── Skeletons ───────────────────────────────────────────────────────────── */
+
+.ev-skel { border: 1px solid var(--ev-line); border-radius: 16px; background: var(--ev-card); overflow: hidden; }
+.ev-skel__art { aspect-ratio: 16 / 9; background: var(--ev-line); }
+.ev-skel__body { padding: 14px 16px 18px; display: grid; gap: 9px; }
+.ev-skel__line { height: 11px; border-radius: 6px; background: var(--ev-line); }
+.ev-skel__line--sm { width: 55%; }
+.ev-skel__line--md { width: 78%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ev-skel__art, .ev-skel__line { animation: ev-pulse 1.4s ease-in-out infinite; }
+}
+@keyframes ev-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
+
+@media (max-width: 900px) {
+  .ev-detail { grid-template-columns: minmax(0, 1fr); }
+  .ev-booking { position: static; }
+}
+
+@media (max-width: 560px) {
+  .ev-header { gap: 10px; }
+  .ev-header__nav { width: 100%; }
+  .ev-header__nav a { flex: 1; justify-content: center; }
+  .ev-grid { grid-template-columns: minmax(0, 1fr); }
+  .ev-tickets { grid-template-columns: minmax(0, 1fr); }
+  .ev-hero { aspect-ratio: 16 / 10; }
+  .ev-qty button { flex: 1 0 auto; }
+}

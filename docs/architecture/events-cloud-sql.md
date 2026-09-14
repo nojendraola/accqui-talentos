@@ -1,0 +1,267 @@
+# Events ticketing — Cloud SQL design
+
+Status: **design contract, nothing applied.** No Cloud SQL instance is provisioned, no
+schema exists, no migration has been written or run. This document defines what will be
+built so it can be reviewed before it is. It authorizes no provisioning and no spend.
+
+**The next increment runs on LOCAL PostgreSQL, not Cloud SQL.** No chargeable
+infrastructure is provisioned until separately approved — see "Local first" below.
+
+Owner decision it implements (14 September 2026): GCP is the destination for TalentOS
+databases. Events ticketing data lives in **Cloud SQL PostgreSQL**. **No Events table is
+created in Supabase**, and no second mutable points balance is created anywhere.
+
+## Where each fact lives, and why
+
+| Fact | Owner | Never |
+| --- | --- | --- |
+| Events, allocation, reservations, orders, order lines, payments, tickets, admissions, outbox, audit | Cloud SQL `ticketing` schema | Not in Supabase |
+| Points balance, holds, redemptions, reversals | Rewards Cloud SQL ledger, via the Rewards API | Never copied into `ticketing` as a balance |
+| Account identity | Identity Platform, through the ID-01 bridge | Never a browser-supplied account id |
+| Artwork and generated assets | Cloud Storage | Not bytes in the database |
+| Signing keys, provider secrets | Secret Manager + service identities | Never in the database, never in a browser |
+
+`ticketing` records **immutable references** to Rewards operations — an operation id and
+the amount that operation moved. It never stores "points available". A balance in two
+places is two balances, and they will disagree.
+
+## Isolated schema and least privilege
+
+One database, one schema, and roles that can only do their own job:
+
+```
+ticketing_owner     owns the schema; runs migrations; used by nothing at runtime
+ticketing_api       SELECT/INSERT/UPDATE on operational tables; NO DDL, NO DELETE
+                    on orders, payments, tickets or audit
+ticketing_worker    the outbox and reconciliation worker: leases outbox rows,
+                    writes recovery state; cannot create orders or issue tickets
+ticketing_readonly  support and reconciliation reads; no writes at all
+```
+
+Rules that fall out of this:
+
+- The application role **cannot DELETE financial history.** Withdrawal, cancellation and
+  refund are state transitions and append-only history, never row removal.
+- **No browser ever holds a database credential.** The browser talks to TalentOS, which
+  talks to Cloud Run, which holds the credential through a service identity. Three hops,
+  and the secret lives only in the last one.
+- Migrations run as `ticketing_owner` from a one-shot job, never from the serving
+  container — the same shape `accqui-mobile` already uses for its Rewards migrator.
+
+## Core tables
+
+Sketch, not final DDL. Column-level review comes with the migration.
+
+```
+events                id, status, title, description, artwork_object, venue_*,
+                      starts_at, ends_at, timezone, entry_conditions,
+                      regular_pence, minimum_pence, allocation,
+                      sales_open_at, sales_close_at, max_per_account,
+                      pricing_version, terms_version, created_*, updated_*
+event_inventory       event_id PK, allocation, held, committed
+                      CHECK (held >= 0 AND committed >= 0
+                             AND held + committed <= allocation)
+reservations          id, event_id, account_id, quantity, state, expires_at,
+                      idempotency_key, request_hash
+orders                id, reference, event_id, account_id, state,
+                      event_version, pricing_version, terms_version, currency,
+                      regular_total_pence, discount_total_pence,
+                      cash_total_pence, applied_points,
+                      UNIQUE (account_id, idempotency_key)
+order_lines           order_id, ordinal, regular_pence, minimum_pence,
+                      discount_pence, cash_pence, applied_points,
+                      PRIMARY KEY (order_id, ordinal)
+points_operations     id, order_id, kind, state, rewards_operation_id, points,
+                      UNIQUE (order_id, kind, rewards_operation_id)
+payments              id, order_id, state, provider, provider_object_id,
+                      amount_pence, currency, UNIQUE (provider, provider_object_id)
+tickets               id, order_id, ordinal, reference, state, key_id,
+                      UNIQUE (order_id, ordinal)
+admissions            id, ticket_id, authority_id, epoch, device_record_id,
+                      device_recorded_at, server_received_at,
+                      UNIQUE (ticket_id)            -- one admission, ever
+webhook_inbox         provider, provider_event_id, received_at, payload_digest,
+                      UNIQUE (provider, provider_event_id)
+outbox                id, kind, payload, state, attempts, lease_owner,
+                      lease_expires_at, next_attempt_at, last_error_class
+recovery_operations   id, order_id, reason, stage, ticket_ids,
+                      cash_state, points_state, needs_review
+audit_events          id, actor_kind, actor_ref, action, resource_ref,
+                      outcome, reason, request_id, idempotency_key, safe_payload
+```
+
+`event_inventory` is a separate one-row-per-event table rather than counters on `events`
+so a reservation locks the counter row and not the whole event record, which an admin may
+be editing at the same moment.
+
+## States
+
+Exactly the states in [events-ticketing-v1.md](events-ticketing-v1.md), enforced by CHECK
+constraints and a transition guard, not by application convention:
+
+- **Event** `DRAFT → PUBLISHED → SALES_CLOSED`; any of those `→ CANCELLED`.
+- **Reservation** `HELD → PAYMENT_PENDING → COMMITTED`; `HELD|PAYMENT_PENDING →
+  RELEASE_PENDING → RELEASED`, or `→ RECOVERY_REQUIRED`.
+- **Order** `RESERVING → AWAITING_PAYMENT → PAYMENT_PROCESSING → FULFILLING → CONFIRMED`;
+  failure `→ RECOVERY_REQUIRED | CANCELLED`; refund `→ REFUND_PENDING → REFUNDED`.
+- **Points operation** `REQUESTED → HELD → REDEEMED`; `HELD → RELEASE_PENDING → RELEASED`;
+  `REDEEMED → REVERSAL_PENDING → REVERSED`; `UNKNOWN` reconciled by durable id.
+- **Payment** `NOT_CREATED → PENDING|ACTION_REQUIRED|PROCESSING → SUCCEEDED|CANCELLED`.
+- **Ticket** `ACTIVE → USED | INVALIDATED`, append-only history.
+
+**A timer never frees a payment-capable commitment.** `RELEASE_PENDING` means "we have
+asked the provider to cancel and are waiting to be told it cannot settle". Only proven
+provider finality moves it to `RELEASED`. This is the single rule most likely to be lost
+in implementation, so it is a constraint: `RELEASED` requires a recorded finality proof.
+
+## Transactional inventory and purchase limits
+
+One SQL transaction, locks taken in a fixed order (event inventory, then the account's
+limit row) so two concurrent buyers cannot deadlock:
+
+```sql
+UPDATE ticketing.event_inventory
+   SET held = held + $quantity
+ WHERE event_id = $event
+   AND held + committed + $quantity <= allocation
+RETURNING held, committed;        -- zero rows == sold out, no exception needed
+```
+
+- The conditional `UPDATE` is what prevents overselling. A `SELECT` then `UPDATE` has a
+  race between the two statements; this has none.
+- The `CHECK` on the table is the backstop for any future code path that forgets.
+- The **account limit aggregates every concurrent order**, not just the current basket —
+  otherwise six tabs buy six baskets of the per-account maximum.
+- **No external network call inside this transaction.** Not Stripe, not Rewards. A held
+  lock waiting on someone else's HTTP timeout takes the whole event offline.
+- Allocation may be raised freely. Lowering it is rejected below outstanding commitments
+  (held + committed + unresolved recovery) — never silently truncated.
+
+## Frozen per-ticket pricing
+
+`order_lines` is written once, from the server's own recomputation using
+`src/lib/events/pricing.ts`, and never updated. Each line keeps its ordinal, regular,
+minimum, discount and cash pence and its applied points.
+
+This exists for refunds. Refunding ticket 2 of 3 returns exactly line 2's `cash_pence` and
+`applied_points`. Nothing is recalculated at refund time, because the price, the floor and
+the balance may all have changed since — and a refund computed from today's inputs is not
+a refund of what was paid. `reconcileQuote()` runs before the insert; a set of lines that
+does not sum to the order total is never written.
+
+## Idempotent webhooks
+
+1. Insert into `webhook_inbox` on `UNIQUE (provider, provider_event_id)`. A duplicate
+   delivery conflicts and returns 200 immediately, having changed nothing.
+2. Verify the signature on the **raw body**, before parsing.
+3. Check environment, account and livemode. A test-mode event must never confirm a real
+   order, and vice versa.
+4. **Re-read the object from the provider.** Webhooks arrive late, out of order and
+   duplicated; the payload is a notification, not a source of truth.
+5. Apply the business transition under its own guard, so replay is a no-op rather than a
+   second commit.
+
+Inbox uniqueness and business-transition guards are deliberately separate: one provider
+event can legitimately drive two transitions, and one transition can be reached from two
+different events.
+
+## Outbox, recovery and audit
+
+Every external intent is written in the **same transaction** as the state change that
+caused it. Nothing is enqueued to a queue the database does not know about, so a crash
+between commit and enqueue cannot lose the intent.
+
+Workers lease rows (`lease_owner`, `lease_expires_at`) with bounded retries and a
+dead-letter state that is visible rather than silent. A reconciler independently looks for
+cash without fulfilment, redemption without cash, stuck releases and counter drift, and
+alerts with ids and ages — **never** raw tokens or card data, and it never invents points
+to make a discrepancy disappear.
+
+`audit_events` records every privileged action: who, what, which resource, outcome, reason,
+request id, idempotency key, and a bounded safe payload. Never a token, never a hash of a
+token, never a coordinate.
+
+## Local first — no chargeable infrastructure
+
+The next increment builds and tests this schema against **PostgreSQL in a local container**,
+not Cloud SQL. Nothing is provisioned and nothing is billed.
+
+This is not a compromise. The properties worth proving are properties of PostgreSQL:
+
+- the conditional `UPDATE` really does stop two concurrent buyers taking the last ticket;
+- the account limit really does aggregate concurrent orders;
+- the `CHECK` constraints really do reject an allocation below outstanding commitments;
+- migrations apply cleanly, and the role grants really do deny what they should.
+
+Every one of those is testable on a disposable local database, and none of them becomes
+more true on a managed instance. `accqui-mobile` already works this way — its integration
+tests skip unless `TEST_DATABASE_URL` is set, and its partner-invitation suite proves
+idempotency and concurrency against disposable PostgreSQL 16.
+
+**Compatibility rules so the local schema is the Cloud SQL schema**, not a sketch of it:
+
+- Pin the local major version to whatever Cloud SQL will run, and record it.
+- Use only core PostgreSQL plus extensions Cloud SQL offers (`pgcrypto`, `uuid-ossp`).
+  No `postgres_fdw`, no superuser-only features, no local-only extension.
+- Create the same four roles locally and run the tests **as `ticketing_api`**, not as the
+  superuser. A test that passes as superuser proves nothing about least privilege.
+- One numbered migration file, transactional, applied by a one-shot job — the same shape
+  and the same runner that Cloud SQL will use.
+- No `search_path` tricks and no reliance on the local database being called anything in
+  particular.
+
+What local PostgreSQL will NOT prove, and must not be claimed: IAM database authentication,
+private IP and VPC reachability, Cloud SQL Auth Proxy behaviour, backup and PITR, failover,
+or connection limits under real concurrency. Those need an instance and are gated behind
+your approval.
+
+## What must be decided before a migration is written
+
+1. Stripe test account, webhook endpoint and signing secret.
+2. Whether `events` needs an explicit `ends_at` as a required field (offline policy O1
+   depends on it; O1 is unapproved).
+3. Zero-cash orders — see below.
+4. Refund authority and used-ticket policy.
+5. *Later, separately:* Cloud SQL instance, region, tier and backup policy —
+   **chargeable, needs approval, not part of the next increment.**
+
+## Zero-cash orders and the minimum price
+
+This needs your decision, and it interacts with the price floor, so here is the whole
+picture rather than a recommendation on its own.
+
+**The floor already prevents this in most cases.** A ticket priced £12 with a £10 minimum
+can never go below £10 however many points are offered — that is the rule the pricing core
+enforces and the tests pin. So a zero-cash order is only reachable when an event has
+`minimum_pence = 0`: a genuinely free-to-Accqui ticket that points may take all the way
+down.
+
+**A positive minimum must always be respected. None of the options below changes that,
+and none of them touches the floor rule.** They only decide what happens in the one case
+the floor itself allows.
+
+Three options for `minimum_pence = 0` events:
+
+| | What happens | Cost |
+| --- | --- | --- |
+| **A. Allow it, skip the payment leg** | Order goes straight from points redemption to fulfilment. No Stripe call at all | The saga now has two shapes. Every recovery path needs a "was there cash?" branch, and that branch is where bugs hide |
+| **B. Forbid a 100 % discount** | Cap the discount so at least the provider minimum (about £0.30) is always collected | Simple and uniform — but it means telling a customer their points *cannot* pay for a free-priced ticket, which is hard to explain honestly |
+| **C. Forbid `minimum_pence = 0` at publish** | An event must have a positive floor. Zero-cash becomes unrepresentable | Simplest of all, and costs nothing unless you actually want points-only tickets |
+
+**Recommendation: C now, A later if you want points-only tickets.** C removes the case
+entirely with a validation rule, so no payment policy has to be invented under time
+pressure. If points-only tickets become a product decision, A is the honest implementation
+and deserves its own increment with its own recovery tests. **B is the one to avoid** —
+collecting 30p purely so the payment code path stays uniform is charging a customer for
+our convenience.
+
+Whichever you choose, it is recorded as a decision and enforced at event publish, not
+improvised inside the checkout.
+
+## Rollback
+
+Schema rollback is forward repair, never destructive. Orders, payments, tickets and audit
+are not dropped to undo a release. Feature gates stop new bookings and new scanner
+preparation; webhook, reconciliation, refund and delivery workers keep running for
+commitments that already exist. Turning off the workers is not a rollback, it is an outage
+with someone's money inside it.

@@ -1,0 +1,265 @@
+// Events customer preview — DEVELOPMENT-ONLY fixtures.
+//
+// WHAT THIS IS: hard-coded sample data so the approved Figma customer journey can
+// be clicked through before any backend exists. There is no Cloud SQL, no Rewards
+// call, no Stripe, no email and no ticket signing behind any of it.
+//
+// WHAT THIS IS NOT: a data source. Nothing here may ever be read by a production
+// code path, and nothing here is authority for a price, a balance, an allocation
+// or an admission. The real figures come from Cloud SQL (inventory, orders,
+// tickets) and the Rewards ledger (points), neither of which exists yet.
+//
+// TWO INDEPENDENT GUARDS, because one is a single edit away from being wrong:
+//
+//   1. `NODE_ENV === "production"` THROWS. Not "returns empty", not "logs a
+//      warning" — throws, so a production build that somehow reached this module
+//      fails loudly rather than serving invented events as if they were real.
+//   2. `EVENTS_PREVIEW_ENABLED` must be exactly the string "true". Absent, empty,
+//      "1", "TRUE" or anything else leaves the preview off, so the route 404s in
+//      any environment where it was not deliberately switched on.
+//
+// This mirrors the guard already used by the Rewards design preview in
+// src/app/app/layout.tsx (`NODE_ENV !== "production" && ACCQUI_REWARDS_DESIGN_PREVIEW
+// === "true"`), rather than inventing a second, differently-shaped escape hatch.
+
+export type EventStatus = "PUBLISHED" | "SOLD_OUT" | "SALES_CLOSED";
+
+export interface PreviewEvent {
+  id: string;
+  title: string;
+  /** Short line under the title in listings. */
+  strapline: string;
+  description: string;
+  /** Two CSS colours; artwork is drawn as a gradient so the preview pulls no
+   *  external image and needs no Cloud Storage bucket. */
+  artwork: readonly [string, string];
+  venueName: string;
+  venueAddress: string;
+  city: string;
+  /** ISO instant. Rendered in `timezone`, never in the viewer's local zone —
+   *  a door time is a fact about the venue, not about where you are reading. */
+  startsAt: string;
+  endsAt: string;
+  timezone: string;
+  entryConditions: readonly string[];
+  regularPence: number;
+  minimumPence: number;
+  /** Accqui's own purchased allocation — NOT the venue's capacity. */
+  allocation: number;
+  allocationSold: number;
+  maxPerAccount: number;
+  status: EventStatus;
+}
+
+/** The member's points balance in the preview. In the real system this is read
+ *  from the authoritative Rewards ledger on every quote and never cached here.
+ *  2,470 matches the figure the existing Rewards design preview already shows,
+ *  so the two previews do not contradict each other on the same screen. */
+export const PREVIEW_AVAILABLE_POINTS = 2470;
+
+export class PreviewDisabledError extends Error {
+  constructor(reason: string) {
+    super(`Events preview is not available: ${reason}`);
+    this.name = "PreviewDisabledError";
+  }
+}
+
+/** True only in a non-production runtime that explicitly opted in. Callers use
+ *  this to 404 the route; `previewEvents()` throws instead, so neither a missing
+ *  check nor a missing flag can result in sample data being served. */
+export function isPreviewEnabled(): boolean {
+  return (
+    process.env.NODE_ENV !== "production" && process.env.EVENTS_PREVIEW_ENABLED === "true"
+  );
+}
+
+function assertPreviewEnabled(): void {
+  if (process.env.NODE_ENV === "production") {
+    throw new PreviewDisabledError("sample data must never be served in production");
+  }
+  if (process.env.EVENTS_PREVIEW_ENABLED !== "true") {
+    throw new PreviewDisabledError("EVENTS_PREVIEW_ENABLED is not \"true\"");
+  }
+}
+
+const EVENTS: readonly PreviewEvent[] = [
+  {
+    id: "sample-northern-quarter-live",
+    title: "Northern Quarter Live",
+    strapline: "Six local acts across two rooms",
+    description:
+      "An all-evening showcase of Leicester bands and DJs across the main room and the basement. Doors at 7pm, first act on at 7.45pm. Bar open until close.",
+    artwork: ["#375dfb", "#7b3ff2"],
+    venueName: "The Cookie",
+    venueAddress: "68 High Street",
+    city: "Leicester",
+    startsAt: "2026-10-17T18:00:00Z",
+    endsAt: "2026-10-17T22:30:00Z",
+    timezone: "Europe/London",
+    entryConditions: [
+      "Over 18s only — photo ID required",
+      "One QR ticket admits one person",
+      "No re-entry after leaving the venue",
+    ],
+    regularPence: 1200,
+    minimumPence: 1000,
+    allocation: 120,
+    allocationSold: 41,
+    maxPerAccount: 6,
+    status: "PUBLISHED",
+  },
+  {
+    id: "sample-sunday-roast-sessions",
+    title: "Sunday Roast Sessions",
+    strapline: "Long lunch, live jazz, one sitting",
+    description:
+      "A single seating with a three-course roast and a live trio from 2pm. Ticket covers entry and the set menu; drinks are paid at the table.",
+    artwork: ["#16794a", "#4aa373"],
+    venueName: "Green Room Kitchen",
+    venueAddress: "12 Rutland Street",
+    city: "Leicester",
+    startsAt: "2026-10-25T12:30:00Z",
+    endsAt: "2026-10-25T16:00:00Z",
+    timezone: "Europe/London",
+    entryConditions: [
+      "Arrive within 20 minutes of the sitting time",
+      "Dietary requirements by email at least 48 hours ahead",
+      "One QR ticket admits one person",
+    ],
+    regularPence: 3200,
+    minimumPence: 2600,
+    allocation: 40,
+    allocationSold: 36,
+    maxPerAccount: 4,
+    status: "PUBLISHED",
+  },
+  {
+    id: "sample-late-night-film-club",
+    title: "Late Night Film Club",
+    strapline: "Double bill, 35mm, one night only",
+    description:
+      "Two features back to back from a single print, introduced by the programmer. Runs past midnight; last trains are not guaranteed.",
+    artwork: ["#10182b", "#375dfb"],
+    venueName: "Phoenix Basement",
+    venueAddress: "4 Midland Street",
+    city: "Leicester",
+    startsAt: "2026-11-07T21:00:00Z",
+    endsAt: "2026-11-08T01:30:00Z",
+    timezone: "Europe/London",
+    entryConditions: [
+      "Over 15s only",
+      "Latecomers seated between features only",
+      "One QR ticket admits one person",
+    ],
+    regularPence: 900,
+    minimumPence: 900,
+    allocation: 80,
+    allocationSold: 12,
+    maxPerAccount: 8,
+    status: "PUBLISHED",
+  },
+  {
+    id: "sample-harvest-street-feast",
+    title: "Harvest Street Feast",
+    strapline: "Twelve kitchens, one courtyard",
+    description:
+      "An outdoor food market takeover with twelve independent kitchens. Entry ticket only; food and drink are bought from each trader.",
+    artwork: ["#b4530a", "#e08b34"],
+    venueName: "St Martin's Courtyard",
+    venueAddress: "St Martin's Square",
+    city: "Leicester",
+    startsAt: "2026-10-11T11:00:00Z",
+    endsAt: "2026-10-11T18:00:00Z",
+    timezone: "Europe/London",
+    entryConditions: ["All ages welcome", "Outdoors — the event runs in light rain"],
+    regularPence: 600,
+    minimumPence: 500,
+    allocation: 200,
+    allocationSold: 200,
+    maxPerAccount: 6,
+    status: "SOLD_OUT",
+  },
+  {
+    id: "sample-autumn-poetry-night",
+    title: "Autumn Poetry Night",
+    strapline: "Open floor, eight readers",
+    description:
+      "An open-floor reading with eight booked readers and a short open slot. Sales for this event have closed; the door list is final.",
+    artwork: ["#5b2d8f", "#8f5bc4"],
+    venueName: "Attenborough Arts",
+    venueAddress: "Lancaster Road",
+    city: "Leicester",
+    startsAt: "2026-09-27T18:30:00Z",
+    endsAt: "2026-09-27T21:00:00Z",
+    timezone: "Europe/London",
+    entryConditions: ["All ages welcome", "One QR ticket admits one person"],
+    regularPence: 500,
+    minimumPence: 400,
+    allocation: 60,
+    allocationSold: 47,
+    maxPerAccount: 4,
+    status: "SALES_CLOSED",
+  },
+];
+
+export function previewEvents(): readonly PreviewEvent[] {
+  assertPreviewEnabled();
+  return EVENTS;
+}
+
+export function previewEvent(id: string): PreviewEvent | undefined {
+  return previewEvents().find((event) => event.id === id);
+}
+
+/** Tickets Accqui still holds. Allocation is Accqui's purchased block, not the
+ *  venue's capacity, so this can reach zero while the venue is half empty. */
+export function remaining(event: PreviewEvent): number {
+  return Math.max(0, event.allocation - event.allocationSold);
+}
+
+export function isOnSale(event: PreviewEvent): boolean {
+  return event.status === "PUBLISHED" && remaining(event) > 0;
+}
+
+/** The most tickets this account may buy right now: the per-account cap, or
+ *  what is left if that is smaller. In the real system this is enforced inside
+ *  the reserving SQL transaction against ALL of the member's concurrent orders,
+ *  never from a number the browser was handed. */
+export function purchasableLimit(event: PreviewEvent): number {
+  return Math.max(0, Math.min(event.maxPerAccount, remaining(event)));
+}
+
+const TIME = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/London",
+  timeZoneName: "short",
+});
+
+const DATE_ONLY = new Intl.DateTimeFormat("en-GB", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "Europe/London",
+});
+
+/** Always rendered in the venue's zone with the zone shown, so a customer in
+ *  another country cannot read a door time that is not the door time. */
+export function formatEventTime(iso: string): string {
+  return TIME.format(new Date(iso));
+}
+
+export function formatEventDate(iso: string): string {
+  return DATE_ONLY.format(new Date(iso));
+}
+
+export function formatPence(pence: number): string {
+  return `£${(pence / 100).toFixed(2)}`;
+}
+
+export function formatPoints(points: number): string {
+  return points.toLocaleString("en-GB");
+}
