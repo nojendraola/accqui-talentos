@@ -15,6 +15,19 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
 
 ## Current state
 
+- Events ticketing v1 is in **design review only**, owned by Codex on isolated
+  `dev/codex/events-ticketing-v1`, draft PR #31, based on `14e4933` / WEB-01. Read
+  [Events architecture](architecture/events-ticketing-v1.md) before implementation.
+  Figma: https://www.figma.com/design/Kyyi4Cv7gAQWO12UHozJEI . No application code,
+  migration, deployment or financial enablement is authorized by this increment.
+  Explicit design approval is required before application implementation.
+  Fresh fetch on 14 September found open identity/partner PRs #25–30; their shared
+  identity contracts must be coordinated before overlapping code changes.
+  [Design review and verification record](EVENTS_TICKETING_DESIGN_REVIEW.md)
+  contains prototype entry points, limitations and the remaining approval decisions.
+  Latest Figma feedback applied: official logo assets and Partners-scoped My tickets
+  navigation. No application code changed; explicit design approval is still pending.
+
 - Responsive renter, public partner, partner portal and Rewards admin interfaces are implemented.
 - Netlify preview, CI build, lint, type checks, 899 unit tests and 114 Playwright tests passed for PR #23.
 - Financial actions remain disabled until staging identity, API and reconciliation checks pass.

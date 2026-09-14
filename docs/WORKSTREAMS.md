@@ -7,6 +7,7 @@ Claim an owner and branch before changing code. One person owns a workstream at 
 | ID | Workstream | State | Base / branch | Depends on | Primary boundary |
 | --- | --- | --- | --- | --- | --- |
 | WEB-01 | Rewards renter, partner and admin interface | In review | `feat/rewards-web-v1`, PR #23 | — | `src/app/app`, `src/app/partners`, `src/app/admin/rewards`, Rewards CSS/components |
+| EVENTS-01 | Events ticketing v1 (owner: Codex) | Design review; application code gated | `dev/codex/events-ticketing-v1`, draft PR #31, base WEB-01 `14e4933` | Explicit Figma approval, offline operating policy, ID-01 and Rewards reservation contract | Isolated Cloud Run/Cloud SQL ticketing; TalentOS UI. Design and architecture only so far; next reviewer: Nojendra |
 | ID-01 | Supabase ↔ Rewards identity bridge | Ready | Branch from WEB-01 until merged | WEB-01 | Same-origin gateway and Rewards authentication; no UI redesign |
 | DB-01 | Partner tenant access migration | Ready for staging review | Migration 0040 on WEB-01 | Identity contract | `rewards_partner_access`; apply staging only, regenerate types afterward |
 | API-01 | Web Rewards read gateway | Blocked by ID-01 | New dedicated branch | ID-01 | `/api/rewards/*` reads; no financial mutation |
@@ -30,6 +31,13 @@ All launch gates ── RELEASE-01
 ```
 
 ## Coordination updates
+
+14 September: fetched latest refs and reviewed open PRs #23–30. ID-01 and partner
+work have newer unmerged branches; existing rows above describe the WEB-01 base,
+not their latest completion status. Events does not overwrite their implementation.
+The proposed GCP identity destination needs a successor to ACC-010, preserving
+Supabase session continuity during transition. O1/O2/O3 scanner freeze/revocation/
+handover proposals remain unapproved. See `docs/architecture/events-ticketing-v1.md`.
 
 When a workstream changes state, update its row with:
 
