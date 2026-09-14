@@ -1,18 +1,24 @@
 # Events ticketing v1 — design and implementation contract
 
-Status: proposed implementation contract, 14 September 2026. Application implementation is blocked on explicit Figma approval. This is not launch approval.
+Status: implementation contract, 14 September 2026. The Figma design was explicitly
+APPROVED on 14 September 2026, so the design gate is satisfied and bounded
+implementation increments may proceed when separately authorized. This is NOT launch
+approval: no deployment, hosted migration, live Stripe activation, production financial
+write or merge to main is authorized, and the O1/O2/O3 offline operating policies remain
+unapproved.
 
 ## Plan and ownership
 
 Codex owns `dev/codex/events-ticketing-v1`, isolated worktree created from `origin/feat/rewards-web-v1` at `14e4933`. PR #23 remains open; target that integration branch. Original dependency-remediation checkout at `ca7d6e2` is preserved. Fresh fetch discovered PRs #25–30; inspected the latest identity gateway at `origin/ola/partner-invitation-admin` (`430f34d`) and identity branch (`587109a`). Do not absorb these unmerged workstreams implicitly.
 
-1. Design customer, staff and scanner workflows in Figma; review responsive and failure states; obtain explicit approval.
-2. Event administration and discovery: gated TalentOS routes, Cloud Run service skeleton, isolated PostgreSQL schema, staff grants and audits.
-3. Inventory and orders: transactional reservations, immutable line prices, Rewards reservation contract and deterministic calculations.
-4. Stripe test checkout: server amounts, webhook inbox, fulfillment saga, outbox/reconciliation and staff recovery.
-5. Tickets, delivery and My tickets: one signed credential per ticket, order grouping, retryable email.
-6. Installable scanner: one offline authority, durable pack/admission storage, reconnect and controlled handover.
-7. Identity bridge and staging verification: durable mapping, session continuity, real dependency contract tests and browser/device matrix.
+1. ~~Design customer, staff and scanner workflows in Figma; review responsive and failure states; obtain explicit approval.~~ **DONE — approved 14 September 2026.**
+2. Pure deterministic money/points core: `src/lib/events/pricing.ts` plus unit tests. No I/O, no schema, no routes. **DONE** — see the design review's implementation progress section.
+3. Event administration and discovery: gated TalentOS routes, Cloud Run service skeleton, isolated PostgreSQL schema, staff grants and audits.
+4. Inventory and orders: transactional reservations, immutable line prices, Rewards reservation contract and deterministic calculations. BLOCKED: the order-scoped Rewards hold contract does not exist on any `accqui-mobile` branch (verified below).
+5. Stripe test checkout: server amounts, webhook inbox, fulfillment saga, outbox/reconciliation and staff recovery.
+6. Tickets, delivery and My tickets: one signed credential per ticket, order grouping, retryable email.
+7. Installable scanner: one offline authority, durable pack/admission storage, reconnect and controlled handover.
+8. Identity bridge and staging verification: durable mapping, session continuity, real dependency contract tests and browser/device matrix.
 
 No production deployment, hosted migration, live Stripe activation, production financial writes or merge to main is authorized. Design approval does not change this.
 
@@ -78,7 +84,31 @@ All mutations require Idempotency-Key, schema validation and version preconditio
 | POST `/staff/events/:id/scanner-handovers` | Old authority surrender/sync proof and new device → controlled transfer; unreachable old device cannot be silently superseded. |
 | POST `/identity/bridge` | Server-verified existing credential + one-time nonce → mapped ticketing identity/session; never accepts browser-provided account ID as proof. |
 
-Rewards service contract proposal: reserve `{orderId, memberId, points, expiryPolicy, idempotencyKey}`; inspect operation by order/key; redeem existing hold; release hold; reverse exact redemption lines. Each returns durable ID, state, amount and member/order binding. A hold must not independently expire while its payment remains completable. Confirm service support and ownership with `accqui-mobile` before implementation; no invented production endpoints or local substitute ledger. Explicit development adapter may simulate these outcomes in isolated fixtures only and must fail closed in hosted production.
+Rewards service contract proposal: reserve `{orderId, memberId, points, expiryPolicy, idempotencyKey}`; inspect operation by order/key; redeem existing hold; release hold; reverse exact redemption lines. Each returns durable ID, state, amount and member/order binding. A hold must not independently expire while its payment remains completable. No invented production endpoints or local substitute ledger. Explicit development adapter may simulate these outcomes in isolated fixtures only and must fail closed in hosted production.
+
+**Verified against `accqui-mobile` on 14 September 2026 — this contract DOES NOT EXIST
+yet on any branch.** Checked `main` (`881c00b`) and every open branch and pull request:
+`ola/supabase-rewards-identity` (`b9db817`, PR #1), `ola/supabase-partner-read-bridge`
+(`34e7f98`, PR #2), `ola/partner-invitation-activation` (`297b5e4`, PR #3) and
+`ola/partner-invitation-admin` (`91d381a`, PR #4). The full path list in
+`backend/contracts/openapi.yaml` at the branch tip contains no order-scoped points
+operation. What exists is `GET /v1/points/balance`, `GET /v1/points/activity`, and a
+points reservation bound to an OFFER: `POST /v1/redemptions` (`reserveLocalOffer`,
+"Reserve points for one local offer"), with states
+`reserved | revealed | redeemed | released | expired` and a `reservationExpiresAt`.
+
+So the needed primitive — reserve, redeem, release, reverse against a durable operation
+id — exists in the ledger, but its only API surface requires an `offerId` and issues a
+one-use merchant voucher code. Events has no offer and needs no voucher, so it cannot
+reuse that endpoint and MUST NOT be built on it. A new order-scoped variant is required
+in `accqui-mobile`, owned by that repository. Note for whoever builds it: the existing
+reservation carries a scheduler-driven expiry
+(`POST /v1/internal/redemptions/expire`, "Expire a bounded page of stale reservations
+and return their points"). That job acts on VOUCHER reservations and is not itself an
+Events conflict, but an order-scoped hold sharing that mechanism would need an explicit
+carve-out, because an Events hold must not expire while its payment can still complete.
+Until this contract exists and is agreed, Events increment 3 (inventory, orders and
+points integration) cannot start.
 
 ## Distributed failure handling
 
@@ -107,6 +137,20 @@ Install scoped PWA/service worker without intercepting unrelated auth/app traffi
 Reconnect uploads immutable record IDs and sequence, server enforces unique event/ticket and authority/epoch, returns conflict per record, and acknowledges before local queue deletion. Conflicts are reviewable, never silent success. Keep pending admission evidence through expiry until server acknowledgement; remove expired personal-free pack promptly, retain minimum unsynced journal encrypted/isolated as feasible and surface required sync. Pack removal/logout must not silently discard unsynced records. Device clock rollback, app update, restart, multi-tab race and storage eviction need explicit fail-closed tests. Browser storage durability is conditional, not an absolute guarantee; supported device policy follows measured physical-phone tests.
 
 ## Identity migration and session continuity
+
+**Verified on 14 September 2026:** the Rewards API's dual-provider identity support
+EXISTS but is unmerged. On `accqui-mobile` `main` (`881c00b`),
+`backend/src/runtime/composition.ts` wires only `createIdentityPlatformVerifier`, so
+that deployment accepts Identity Platform / Firebase ID tokens alone. On
+`ola/supabase-rewards-identity` (`b9db817`, PR #1, open draft),
+`backend/src/runtime/auth.ts` adds `createSupabaseIdentityVerifier` (ES256, issuer and
+audience pinned, anonymous identities refused, `user_metadata` never mapped to
+authority, and a live `/auth/v1/user` introspection for mutations so revocation and
+email confirmation stay current), `createMemberIdentityVerifier` to route by the
+untrusted issuer before strict verification, and `memberSubjectRef()` namespacing web
+subjects as `supabase:<uuid>` so existing Firebase subjects stay byte-for-byte
+compatible. Events must consume this bridge rather than design a second one, and must
+not change its files without ID-01's agreement.
 
 Inspected `src/app/auth/actions.ts`: server password sign-in/signup, Google OAuth via Supabase PKCE, retained magic-link action and password reset. `src/app/auth/callback/verify/route.ts` exchanges codes server-side. `src/lib/supabase/server.ts` uses per-render cookie SSR; `src/proxy.ts` calls getUser for refresh. Native `/v1` uses `src/lib/auth/actor.ts` to verify bearer tokens with getUser, deliberately without cookie fallback. Latest PR stack gateway validates claims/session subject before forwarding a bearer token to Rewards. No password hash format or export feasibility was verified from a hosted project; do not claim a bulk import will work.
 
