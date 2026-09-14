@@ -1,6 +1,14 @@
 # Events ticketing v1 — design review
 
-Status: awaiting explicit Figma approval; application implementation has not started.
+Status: **Figma design APPROVED by the Accqui product owner on 14 September 2026.** Approval
+covers the visual design recorded in `docs/design/events-ticketing-v1-figma.json`
+and nothing else: no deployment, migration, live payment, production financial
+write or merge is authorized by it, and the O1/O2/O3 offline operating policies
+below remain pending separate confirmation. Figma stays editable, so a later
+design edit is outside this approval.
+
+Application implementation has begun under separately authorized, bounded
+increments. The first is the pure pricing core (see "Implementation progress").
 
 ## Review revision — official logo and navigation scope
 
@@ -35,7 +43,7 @@ now reflects this revision. Application implementation remains gated.
 - [Staff desktop flow](https://www.figma.com/proto/Kyyi4Cv7gAQWO12UHozJEI?node-id=10-324&starting-point-node-id=10%3A324)
 - [Scanner phone flow](https://www.figma.com/proto/Kyyi4Cv7gAQWO12UHozJEI?node-id=12-573&starting-point-node-id=12%3A573)
 
-Created in Nojendra Ola's Figma team. Use the connected Figma account to view the private draft; no public access or extra collaborators were added.
+Created in the Accqui owner's private Figma team. Use the connected Figma account to view the private draft; no public access or extra collaborators were added.
 
 ## Review scope
 
@@ -47,7 +55,8 @@ This is a scripted Figma prototype, not running application code. Buttons naviga
 
 ## Decisions needed
 
-1. Explicit approval of the Figma designs, or requested changes. Approval does not authorize deployment or merging to main.
+1. ~~Explicit approval of the Figma designs.~~ **RESOLVED 14 September 2026 —
+   approved.** Approval did not authorize deployment or merging to main.
 2. O1: close sales and resolve outstanding payments before offline preparation; proposed maximum pack age 24 hours and expiry event end + 2 hours (requires event end input).
 3. O2: after preparation, refund/cancellation revocations wait for scanner refresh/acknowledgement, or admission is stopped operationally for urgent changes. An unreachable phone cannot learn revocations.
 4. O3: handover requires old-device synchronization, surrender and physical removal from the door. An unreachable old device blocks a replacement offline authority.
@@ -64,6 +73,37 @@ This is a scripted Figma prototype, not running application code. Buttons naviga
 - git diff --check passes. Only documentation/design metadata is changed.
 - Lint, application/test TypeScript, unit tests, production build, Playwright, real-phone tests and dependency audits are deferred until the approved implementation increments. They were not run for this documentation-only change and no inherited results are presented as current evidence.
 - No application code, migration, deployment, real payment, email send, production financial write or merge performed.
+
+## Implementation progress
+
+**Increment 1a — pure pricing core (this change).** `src/lib/events/pricing.ts`
+implements the deterministic money/points arithmetic from the architecture
+contract: the discount formula, the 2-points-per-penny floor rule, the
+by-ordinal remainder distribution, safe-integer validation without coercion, and
+`reconcileQuote()`, which re-derives every total from the lines and refuses a
+quote that does not add up.
+
+It performs NO I/O. It reads no environment, opens no connection and calls no
+Rewards or Stripe API. It is not authority for a balance: `availablePoints` is a
+figure the caller must have obtained from the authoritative Rewards ledger. The
+quote it returns is a proposal that must be re-validated server-side against
+inventory, member limits and the live balance before any money moves.
+
+Verified in an isolated worktree at Events commit `19f68ce`:
+`npm run lint`, `npx tsc --noEmit`, `npm run test:unit`, `npm run build`. The new
+suite is 103 tests. Test strength was checked by mutation rather than asserted:
+replacing `Math.floor` with `Math.round`, moving the remainder penny to the last
+tickets, removing the price-floor cap, and stubbing `reconcileQuote()` to return
+no problems each produced failures (7, 3, 10 and 10 tests respectively), and the
+module was restored byte-identical afterwards.
+
+NOT covered by unit tests, and not claimed: database concurrency, allocation and
+member-limit enforcement, authorization, Stripe or Rewards behaviour, and every
+offline scanner property. Those need a real PostgreSQL, staging providers and
+physical devices.
+
+Still not built: schema, state machines, routes, gateway, UI, identity bridge,
+Stripe, email, scanner.
 
 ## Next implementation and rollback
 

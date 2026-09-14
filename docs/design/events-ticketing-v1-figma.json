@@ -1,6 +1,12 @@
 {
   "fileKey": "Kyyi4Cv7gAQWO12UHozJEI",
-  "approval": "pending",
+  "approval": "approved",
+  "approvedOn": "2026-09-14",
+  "approvedBy": "Accqui product owner",
+  "approvalRecordedFrom": "Explicit approval given in the implementation session on 14 September 2026. Recorded by role, not by personal name; no name was inferred from a connected account.",
+  "approvedDesignIncludes": "Accqui official logo assets (public/logo-lockup-ink.png / public/logo-lockup-paper.png, 965:268) and route-scoped My tickets visibility confined to the Partners/Events/booking/tickets journey.",
+  "approvalScope": "Visual design only. Does not authorize deployment, migration, live payments, production financial writes, merge to main, or the O1/O2/O3 offline operating policies, which remain pending separate confirmation.",
+  "approvedInventory": "The revision recorded in this file: 65 frames, 227 navigation actions, 65 official logo placements, 3 components, 746 text nodes. Figma stays editable; a later edit is not covered by this approval.",
   "frameCount": 65,
   "componentCount": 3,
   "textCount": 746,

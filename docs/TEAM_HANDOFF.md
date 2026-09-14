@@ -15,18 +15,32 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
 
 ## Current state
 
-- Events ticketing v1 is in **design review only**, owned by Codex on isolated
-  `dev/codex/events-ticketing-v1`, draft PR #31, based on `14e4933` / WEB-01. Read
-  [Events architecture](architecture/events-ticketing-v1.md) before implementation.
-  Figma: https://www.figma.com/design/Kyyi4Cv7gAQWO12UHozJEI . No application code,
-  migration, deployment or financial enablement is authorized by this increment.
-  Explicit design approval is required before application implementation.
-  Fresh fetch on 14 September found open identity/partner PRs #25–30; their shared
-  identity contracts must be coordinated before overlapping code changes.
+- Events ticketing v1: the **Figma design was explicitly approved on 14 September
+  2026**. Design metadata records the approval in
+  `docs/design/events-ticketing-v1-figma.json`. Approval is visual only — it does not
+  authorize deployment, migration, live payments, production financial writes or a
+  merge, and the O1/O2/O3 offline operating policies remain unconfirmed.
+  Read [Events architecture](architecture/events-ticketing-v1.md) before implementation.
+  Figma: https://www.figma.com/design/Kyyi4Cv7gAQWO12UHozJEI .
+  First application increment done: `src/lib/events/pricing.ts`, the pure money/points
+  core, with 103 unit tests. No I/O, no schema, no routes, no UI, no integrations.
+  Verified on branch `claude/events-ticketing-v1-pricing` from Events `19f68ce` in an
+  isolated worktree: lint, `tsc --noEmit`, unit tests and production build all pass.
   [Design review and verification record](EVENTS_TICKETING_DESIGN_REVIEW.md)
-  contains prototype entry points, limitations and the remaining approval decisions.
-  Latest Figma feedback applied: official logo assets and Partners-scoped My tickets
-  navigation. No application code changed; explicit design approval is still pending.
+  carries prototype entry points, limitations and the remaining approval decisions.
+
+- **Two Events blockers were verified against `accqui-mobile` on 14 September 2026,
+  across every branch and pull request, not just `main`:**
+  (a) No order-scoped Rewards points hold/release/redeem/reverse contract exists
+  anywhere. The only reservation primitive is offer-and-voucher-scoped
+  (`POST /v1/redemptions`, `reserveLocalOffer`), which Events cannot reuse. A new
+  order-scoped API owned by `accqui-mobile` is required before Events inventory and
+  orders can start.
+  (b) Dual-provider identity DOES exist, but unmerged: `accqui-mobile`
+  `ola/supabase-rewards-identity` (`b9db817`, PR #1) adds a Supabase verifier,
+  issuer-routed provider selection and `supabase:<uuid>` subject namespacing.
+  `accqui-mobile` `main` (`881c00b`) still accepts Identity Platform tokens only.
+  Events must consume that bridge, not build a second one.
 
 - Responsive renter, public partner, partner portal and Rewards admin interfaces are implemented.
 - Netlify preview, CI build, lint, type checks, 899 unit tests and 114 Playwright tests passed for PR #23.

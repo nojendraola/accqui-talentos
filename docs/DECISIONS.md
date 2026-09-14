@@ -33,7 +33,17 @@ Accepted decisions are changed through a reviewed pull request that explains the
   Do not treat this proposal as approval to change existing login boundaries or migrate production.
 - Events O1/O2/O3: sales/finality freeze before pack preparation, post-pack revocation
   coordination, and handover requiring old-device surrender. Explicit operating-policy
-  approval remains pending, separately from the mandatory Figma design approval.
+  approval remains PENDING. The Figma design approval below did not cover these.
+- Events Figma design: **APPROVED 14 September 2026** by the Accqui product owner,
+  recorded in `docs/design/events-ticketing-v1-figma.json`. The approved design includes
+  Accqui's official logo assets and route-scoped `My tickets` visibility. Visual design
+  only — not deployment, migration, live payments, production financial writes, a merge,
+  or O1/O2/O3.
+- Events Rewards points contract: an order-scoped hold/release/redeem/reverse API does
+  NOT exist on any `accqui-mobile` branch (verified 14 September 2026 across `main` and
+  PRs #1–4). The existing reservation is offer-and-voucher-scoped and must not be reused
+  for Events. Who builds and owns the new order-scoped API is an OPEN decision, and
+  Events inventory/orders cannot start until it is settled.
 
 - Final Supabase-to-Rewards identity assertion mechanism and existing Firebase account migration sequence.
 - Launch gift-card supplier and commercial rates.
