@@ -254,6 +254,33 @@ hard-coded one. It stores nothing and computes nothing. It is deliberately not c
 `/v1/points/balance` — that name belongs to the Rewards API, and a look-alike here is how a
 second authority starts.
 
+### The third implementation: the real Rewards client
+
+`createHttpRewardsAdapter` calls the Rewards service over HTTP. It is the one that matters,
+and it holds no balance, caches nothing, and re-reads after every mutation rather than
+predicting the result — the ledger is the authority and the adapter is a client of it.
+
+`resolveRewardsAdapter` now chooses between three, and never implicitly:
+
+| Configuration | Resolves to |
+| --- | --- |
+| `EVENTS_REWARDS_API_BASE_URL` set | the real client, **in any environment** — a configured URL is an operator's explicit statement |
+| development, `EVENTS_DEV_REWARDS_ADAPTER="true"`, no URL | the in-memory stand-in |
+| anything else | refuse, and name the dependency |
+
+A configured URL wins even when the development flag is also set. A silent downgrade to
+in-memory points would let a member spend points no ledger recorded, which is the failure
+the whole seam exists to prevent.
+
+**Authorization is the caller's.** A member credential is passed in and forwarded; this
+module never mints one, and refuses to call at all when none is available. The member is
+resolved by Rewards from that credential — nothing is sent in a body, and a test asserts the
+member reference never appears in a request body.
+
+**A refusal and an outage are different.** A `409` is the ledger speaking and the customer
+should read it; a `503`, a `500` or an unreachable host is not. Treating an outage as a
+refusal would tell somebody they cannot afford a ticket when in fact nobody asked.
+
 ---
 
 ## 7. What is real and what is not
@@ -262,7 +289,8 @@ second authority starts.
 | --- | --- |
 | **Real, in PostgreSQL** | events, allocation inventory, orders, per-ticket frozen pricing, reservation state, purchase limits, idempotency records, audit history |
 | **Real, enforced by the database** | the floor, the points-to-pence rule, immutability of accepted pricing, order and event transitions, the release-needs-no-open-attempt rule, append-only audit |
-| **Adapter, not real** | the points balance, holds, redemptions and reversals — `development-adapter`, in memory, discarded on restart |
+| **Real, in the Rewards ledger** | points holds, redemptions, reversals and the encumbered balance — when `EVENTS_REWARDS_API_BASE_URL` points at a Rewards service. Verified end to end against a local one: 2,470 → 1,870 on reserve → 2,470 on release |
+| **Adapter, when no Rewards service is configured** | the same operations, in memory, discarded on restart |
 | **Not implemented at all** | payments (settlement is a staff-only development endpoint recording an outcome the service was *told*, not one it observed), ticket issuance, refunds, scanning, offline admission, email |
 | **Not authenticated** | member identity. A header is not authentication; the service marks every such identity `development-unverified` and the production authorizer refuses and names `nojendraola/accqui-mobile` PR #1 |
 
