@@ -107,10 +107,27 @@ Every mutation requires an idempotency key, returns a durable operation id and w
 ## Launch controls
 
 - `REWARDS_API_BASE_URL`: exact server-side Rewards API origin used by the website.
+- `REWARDS_VISIT_CHECKIN_ENABLED`: exact server-side `true` exposes member code entry; unset and all other values fail closed.
 - `SUPABASE_AUTH_PROJECT_URL`: exact Supabase project origin accepted by the Rewards API.
 - `SUPABASE_ALLOWED_WRITE_CAPABILITIES`: comma-separated API capability allow-list; empty is read-only.
 - `SUPABASE_AUTH_PUBLISHABLE_KEY`: required only when at least one Supabase write capability is enabled so the API can introspect live Auth state. It is never a service-role key.
 - Per-offer budgets, member limits, date windows and partner status are enforced by the Rewards service, not CSS or client state.
+
+### Visit-code check-in boundary
+
+The journeys page includes the web check-in experience but it is dark-deployed by
+default. The browser submits only a partner-issued one-use code and a fresh
+idempotency key to a server action. The server revalidates the Supabase identity,
+forwards the session token to `POST /v1/visits/check-ins`, and accepts only a strict
+`confirmed` acknowledgement whose total matches the server-provided visit and bonus
+amounts. The browser never chooses a member, campaign, location or points amount and
+never changes the displayed balance optimistically.
+
+Activation requires both `REWARDS_VISIT_CHECKIN_ENABLED=true` on the web runtime and
+`visits` in the Rewards API `SUPABASE_ALLOWED_WRITE_CAPABILITIES`. Either gate can
+stop new check-ins. Keep both off in production and keep the API capability off in
+staging until expiry, replay, two-member isolation, ledger reconciliation, abuse
+limits and rollback have passed with temporary fixtures.
 
 The development-only design preview is guarded by `NODE_ENV !== "production"`; it cannot bypass authentication in a production build.
 

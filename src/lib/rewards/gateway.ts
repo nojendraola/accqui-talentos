@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { supabaseServer } from "@/lib/supabase/server";
 import { favouriteInput, favouriteState } from "./favourites";
+import { type ConfirmedVisitCheckIn, visitCheckInInput } from "./visits";
 
 export type LivePointsBalance = {
   available: number;
@@ -90,6 +91,10 @@ export class RewardsGatewayError extends Error {
   }
 }
 
+export function isVisitCheckInEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  return env.REWARDS_VISIT_CHECKIN_ENABLED === "true";
+}
+
 function apiOrigin(): string {
   const raw = process.env.REWARDS_API_BASE_URL?.trim();
   if (!raw) throw new RewardsGatewayError("Rewards service is not configured");
@@ -167,6 +172,26 @@ export async function setMemberFavourite(input: unknown): Promise<{ partnerId: s
   return result;
 }
 
+export async function submitMemberVisitCheckIn(input: unknown): Promise<ConfirmedVisitCheckIn> {
+  if (!isVisitCheckInEnabled()) throw new RewardsGatewayError("Visit check-in is disabled", 503);
+  const value = visitCheckInInput.parse(input);
+  const token = await rewardsAccessToken();
+  const response = await fetch(`${apiOrigin()}/v1/visits/check-ins`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+      accept: "application/json",
+      "idempotency-key": value.idempotencyKey,
+    },
+    body: JSON.stringify({ code: value.code }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.ok) throw new RewardsGatewayError("Unable to confirm visit", response.status);
+  return parseConfirmedVisit(await response.json());
+}
+
 function text(value: unknown, name: string): string {
   if (typeof value !== "string" || !value) throw new RewardsGatewayError(`Invalid ${name}`);
   return value;
@@ -177,6 +202,40 @@ function integer(value: unknown, name: string, minimum = 0): number {
     throw new RewardsGatewayError(`Invalid ${name}`);
   }
   return Number(value);
+}
+
+function boolean(value: unknown, name: string): boolean {
+  if (typeof value !== "boolean") throw new RewardsGatewayError(`Invalid ${name}`);
+  return value;
+}
+
+function parseConfirmedVisit(value: unknown): ConfirmedVisitCheckIn {
+  const item = record(value, "visit check-in");
+  if (item.status !== "confirmed") throw new RewardsGatewayError("Visit was not confirmed");
+  const journeyValue = record(item.journey, "visit journey");
+  const perVisitPoints = integer(item.perVisitPoints, "visit points");
+  const bonusPoints = integer(item.bonusPoints, "visit bonus points");
+  const totalPoints = integer(item.totalPoints, "visit total points");
+  const visits = integer(journeyValue.visits, "journey visits");
+  const target = integer(journeyValue.target, "journey target", 1);
+  if (totalPoints !== perVisitPoints + bonusPoints || visits > target) {
+    throw new RewardsGatewayError("Visit acknowledgement mismatch");
+  }
+  return {
+    visitId: text(item.visitId, "visit id"),
+    verifiedAt: text(item.verifiedAt, "visit timestamp"),
+    perVisitPoints,
+    bonusPoints,
+    totalPoints,
+    journey: {
+      campaignId: text(journeyValue.campaignId, "journey id"),
+      partnerId: text(journeyValue.partnerId, "journey partner id"),
+      visits,
+      target,
+      completed: boolean(journeyValue.completed, "journey completion"),
+      bonusAwarded: boolean(journeyValue.bonusAwarded, "journey bonus state"),
+    },
+  };
 }
 
 function list(value: unknown, name: string): unknown[] {
