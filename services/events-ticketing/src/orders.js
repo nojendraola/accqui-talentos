@@ -183,33 +183,62 @@ export class OrdersRepository {
     // caller's retry key, and what lets `inspect(orderRef)` recover a lost
     // response without guessing an id.
     const orderId = randomUUID();
-    let takenHold = null;
 
+    // ── PHASE 1: replay, outside any transaction ────────────────────────────
+    // A retry must consume neither inventory nor points, so it is answered
+    // before anything external is touched.
+    const replayed = await this.#replay(this.pool, memberRef, idempotencyKey, print);
+    if (replayed) return { order: replayed, replayed: true };
+
+    // ── PHASE 2: price, and take the points hold — STILL OUTSIDE the ────────
+    //            transaction, and this is the important part.
+    //
+    // The points hold is a network call to the Rewards service. Taking it after
+    // the inventory UPDATE would hold that row's lock across the round trip, and
+    // that row is the one every concurrent buyer of this event queues on: one
+    // slow Rewards response would stall the whole event's checkout for as long
+    // as the timeout allows.
+    //
+    // The cost of this ordering is that a sold-out or limit-refused order may
+    // briefly hold points. That is bounded and compensable — the catch below
+    // releases them — whereas a stalled lock is neither.
+    const event = await this.#readOnSale(this.pool, eventId, pricingVersion, now);
+
+    const balance = await this.rewards.balance(memberRef);
+    const priced = priceOrder({
+      quantity,
+      regularPence: event.regular_pence,
+      minimumPence: event.minimum_pence,
+      requestedPoints,
+      spendablePoints: balance.spendable,
+    });
+    assessChargeability(priced, { paymentMinimumPence: paymentMinimumPence(this.env) });
+
+    const expiresAt = new Date(now.getTime() + RESERVATION_WINDOW_MS);
+
+    let holdRef = null;
+    if (priced.pointsApplied > 0) {
+      // Rewards re-checks affordability under its own member lock, so a balance
+      // that shrank since the read above is refused there rather than silently
+      // repriced here. A refusal is the honest outcome: the customer accepted a
+      // discount that is no longer available and must see the new figure.
+      const hold = await this.rewards.reserve({
+        memberRef, orderRef: orderId, points: priced.pointsApplied,
+        expiresAt: expiresAt.toISOString(),
+      });
+      holdRef = hold.holdId;
+    }
+
+    // ── PHASE 3: inventory and the order row, in one transaction ────────────
     try {
       return await this.#tx(async (client) => {
-        const replayed = await this.#replay(client, memberRef, idempotencyKey, print);
-        if (replayed) return { order: replayed, replayed: true };
+        // Re-checked inside the transaction: the event was read before the
+        // points hold, and a price change in that window must not be frozen
+        // onto the order as though the customer had accepted it.
+        const current = await this.#readOnSale(client, eventId, pricingVersion, now);
 
-        const { rows: eventRows } = await client.query(
-          "select id, regular_pence, minimum_pence, max_per_account, pricing_version,"
-          + " sales_open_at, sales_close_at from ticketing.published_events where id = $1", [eventId]);
-        const event = eventRows[0];
-        if (!event) throw new OrderError("This event is not on sale", "event_not_on_sale", 404);
-        if (event.sales_open_at && event.sales_open_at.getTime() > now.getTime()) {
-          throw new OrderError("Tickets are not on sale yet", "sales_not_open");
-        }
-        if (event.sales_close_at && event.sales_close_at.getTime() <= now.getTime()) {
-          throw new OrderError("Ticket sales have closed", "sales_closed");
-        }
-        // A stale quote is REFUSED, never silently repriced. The customer sees
-        // the new numbers and confirms again; nothing is charged behind them.
-        if (pricingVersion !== undefined && pricingVersion !== event.pricing_version) {
-          throw new OrderError(
-            "The price of this event changed while you were booking. Please review the new price.",
-            "pricing_changed");
-        }
-
-        // (3) The conditional update. One statement, no window.
+        // The conditional update. One statement, no window, and the
+        // serialisation point every concurrent buyer passes through.
         const held = await client.query(`
           update ticketing.event_inventory
              set held = held + $2, updated_at = now()
@@ -220,8 +249,8 @@ export class OrdersRepository {
           throw new OrderError("There are not enough tickets left", "sold_out");
         }
 
-        // (4) Correct because (3) holds the row lock every concurrent buyer of
-        // this event queues behind.
+        // Correct because the statement above holds the row lock every
+        // concurrent buyer of this event queues behind.
         const { rows: countRows } = await client.query(`
           select coalesce(sum(quantity), 0)::int as held_tickets
             from ticketing.orders
@@ -229,37 +258,11 @@ export class OrdersRepository {
              and status in ('RESERVED','PENDING_PAYMENT','PAID')
         `, [eventId, memberRef]);
         const already = countRows[0].held_tickets;
-        if (already + quantity > event.max_per_account) {
+        if (already + quantity > current.max_per_account) {
           throw new OrderError(
-            `This event is limited to ${event.max_per_account} tickets per account`
+            `This event is limited to ${current.max_per_account} tickets per account`
             + (already > 0 ? ` and you already have ${already}.` : "."),
             "purchase_limit_reached");
-        }
-
-        // (5) The SERVER prices the order, from the event's own columns. A
-        // client's figures are never used, only compared.
-        const balance = await this.rewards.balance(memberRef);
-        const priced = priceOrder({
-          quantity,
-          regularPence: event.regular_pence,
-          minimumPence: event.minimum_pence,
-          requestedPoints,
-          spendablePoints: balance.spendable,
-        });
-        // (6) Three separate refusals, never collapsed into one.
-        assessChargeability(priced, { paymentMinimumPence: paymentMinimumPence(this.env) });
-
-        const expiresAt = new Date(now.getTime() + RESERVATION_WINDOW_MS);
-
-        // (7) External. Idempotent on orderId, so a retry re-adopts this hold.
-        let holdRef = null;
-        if (priced.pointsApplied > 0) {
-          const hold = await this.rewards.reserve({
-            memberRef, orderRef: orderId, points: priced.pointsApplied,
-            expiresAt: expiresAt.toISOString(),
-          });
-          takenHold = hold.holdId;
-          holdRef = hold.holdId;
         }
 
         await client.query(`
@@ -267,7 +270,7 @@ export class OrdersRepository {
             (id, event_id, member_ref, quantity, event_pricing_version, regular_pence, minimum_pence,
              points_applied, discount_pence, payable_pence, points_hold_ref, reservation_expires_at)
           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
-        `, [orderId, eventId, memberRef, quantity, event.pricing_version, event.regular_pence,
+        `, [orderId, eventId, memberRef, quantity, current.pricing_version, event.regular_pence,
           event.minimum_pence, priced.pointsApplied, priced.discountPence, priced.payablePence,
           holdRef, expiresAt.toISOString()]);
 
@@ -287,9 +290,9 @@ export class OrdersRepository {
             values ($1,$2,$3,$4)
           `, [memberRef, idempotencyKey, print, orderId]);
         } catch (error) {
-          // Two identical requests raced past the replay check. The loser
-          // rolls back — releasing its own inventory with it — and the winner's
-          // order is what both callers get.
+          // Two identical requests raced past the replay check. The loser rolls
+          // back — releasing its own inventory with it — and compensates its
+          // points hold in the catch below.
           if (error.code === "23505") {
             throw new OrderError("This reservation is already being created", "reservation_in_progress");
           }
@@ -305,23 +308,48 @@ export class OrdersRepository {
         return { order: toOrderView(row, await this.#lines(client, orderId), now), replayed: false };
       });
     } catch (error) {
-      // The commit failed after a hold was taken. Compensate, and if the
-      // compensation also fails say so loudly rather than swallowing it: an
-      // orphaned hold is recoverable by inspecting the order reference, and a
-      // silent one is not.
-      if (takenHold) {
+      // The order did not commit, so any points taken above are orphaned.
+      // Compensate, and if the compensation itself fails say so loudly rather
+      // than swallowing it: an orphaned hold is recoverable by inspecting the
+      // order reference, and a silent one is not.
+      if (holdRef) {
         await this.rewards.release({
-          memberRef, holdId: takenHold, reason: "CUSTOMER_CANCELLED",
+          memberRef, holdId: holdRef, reason: "CUSTOMER_CANCELLED",
         }).catch((releaseError) => {
           console.error(JSON.stringify({
             severity: "ERROR", requestId,
             message: "points hold could not be compensated after a failed reservation",
-            orderRef: orderId, holdRef: takenHold, cause: releaseError.message,
+            orderRef: orderId, holdRef, cause: releaseError.message,
           }));
         });
       }
       throw error;
     }
+  }
+
+  /** The event, if it is on sale and still at the price the customer accepted.
+   *  Reads the published view, so a draft or cancelled event cannot be ordered
+   *  however the id was obtained. */
+  async #readOnSale(client, eventId, pricingVersion, now) {
+    const { rows } = await client.query(
+      "select id, regular_pence, minimum_pence, max_per_account, pricing_version,"
+      + " sales_open_at, sales_close_at from ticketing.published_events where id = $1", [eventId]);
+    const event = rows[0];
+    if (!event) throw new OrderError("This event is not on sale", "event_not_on_sale", 404);
+    if (event.sales_open_at && event.sales_open_at.getTime() > now.getTime()) {
+      throw new OrderError("Tickets are not on sale yet", "sales_not_open");
+    }
+    if (event.sales_close_at && event.sales_close_at.getTime() <= now.getTime()) {
+      throw new OrderError("Ticket sales have closed", "sales_closed");
+    }
+    // A stale quote is REFUSED, never silently repriced. The customer sees the
+    // new numbers and confirms again; nothing is charged behind them.
+    if (pricingVersion !== undefined && pricingVersion !== event.pricing_version) {
+      throw new OrderError(
+        "The price of this event changed while you were booking. Please review the new price.",
+        "pricing_changed");
+    }
+    return event;
   }
 
   async get(orderId, memberRef, now = new Date()) {

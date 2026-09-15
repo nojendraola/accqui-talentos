@@ -228,10 +228,185 @@ export function createDevelopmentRewardsAdapter(env = process.env) {
 }
 
 /**
- * Two independent conditions, both required, exactly as the staff authorizer
- * does. Neither `NODE_ENV` alone nor a flag alone can turn the stand-in on.
+ * The REAL client: talks to the Rewards service over HTTP.
+ *
+ * This is the implementation that matters. The Rewards service owns the points
+ * ledger, so every operation here is a request, never a local computation — the
+ * adapter holds no balance, caches nothing, and re-reads after every mutation
+ * rather than predicting the result.
+ *
+ * AUTHORIZATION IS THE CALLER'S, NOT OURS. A member credential is passed in and
+ * forwarded; this module never mints one, and the member is resolved by Rewards
+ * from that credential rather than from anything we send in a body. If no
+ * credential is available the call fails rather than proceeding as somebody.
+ *
+ * `available` is the ENCUMBERED balance the Rewards ledger computes: confirmed
+ * movements plus outstanding pending debits, across every feature. A voucher
+ * hold lowers it and so does an Events hold, which is the whole reason this
+ * adapter can replace the in-memory stand-in without the order code changing.
+ */
+export function createHttpRewardsAdapter(options = {}) {
+  const baseUrl = typeof options.baseUrl === "string" ? options.baseUrl.trim() : "";
+  if (!baseUrl) throw new Error("A Rewards API base URL is required");
+  let origin;
+  try {
+    origin = new URL(baseUrl).origin;
+  } catch {
+    throw new Error("EVENTS_REWARDS_API_BASE_URL must be an absolute URL");
+  }
+  const memberToken = options.memberToken;
+  const timeoutMs = Number(options.timeoutMs ?? 10_000);
+
+  async function call(method, path, { body, memberRef } = {}) {
+    // The member reference is a routing hint for the DEVELOPMENT identity only.
+    // Rewards resolves the member from the credential; if the two disagreed,
+    // the credential wins, which is why nothing here sends a member id.
+    const token = typeof memberToken === "function" ? await memberToken(memberRef) : memberToken;
+    if (!token) {
+      throw new RewardsUnavailableError(
+        "No member credential is available, so points cannot be reached. "
+        + "This service never mints one on a member's behalf.");
+    }
+    let response;
+    try {
+      response = await fetch(`${origin}${path}`, {
+        method,
+        headers: {
+          accept: "application/json",
+          authorization: `Bearer ${token}`,
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+          ...(options.idempotencyKey ? { "idempotency-key": options.idempotencyKey } : {}),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (cause) {
+      // Unreachable is NOT the same as refused. A refusal is the ledger
+      // speaking; this is the network, and the order path must not treat the
+      // two alike.
+      throw new RewardsUnavailableError(`The Rewards service could not be reached: ${cause.message}`);
+    }
+    const payload = await response.json().catch(() => null);
+    if (response.ok) return payload;
+    if (response.status >= 500 || response.status === 503) {
+      throw new RewardsUnavailableError(payload?.message ?? `Rewards returned ${response.status}`);
+    }
+    throw new RewardsRefusedError(
+      payload?.message ?? `Rewards refused the request (${response.status})`,
+      payload?.code ?? "rewards_refused");
+  }
+
+  const holdPath = (holdId) => `/v1/events/points/holds/${encodeURIComponent(holdId)}`;
+
+  /** Map the Rewards hold shape onto the seam the order code already speaks, so
+   *  swapping this in for the development adapter changes no caller. */
+  const view = (hold) => ({
+    holdId: hold.holdId,
+    orderRef: hold.orderRef,
+    points: hold.points,
+    status: (hold.status ?? "").toUpperCase(),
+    heldAt: hold.heldAt,
+    expiresAt: hold.expiresAt,
+    paymentAttemptRef: hold.paymentAttemptRef ?? null,
+    releasedReason: hold.releasedReason ? hold.releasedReason.toUpperCase() : null,
+    redemptionId: hold.redemptionId ?? null,
+    reversedPoints: hold.reversedPoints ?? 0,
+    reversiblePoints: hold.reversiblePoints ?? 0,
+    source: "rewards-service",
+  });
+
+  return {
+    kind: "rewards-service",
+
+    async balance(memberRef) {
+      const body = await call("GET", "/v1/me/points", { memberRef });
+      return {
+        confirmed: body.confirmed,
+        // The encumbered figure. Not recomputed here — recomputing it is how a
+        // second authority starts.
+        spendable: body.available,
+        pending: body.pending,
+        source: "rewards-service",
+      };
+    },
+
+    async reserve({ memberRef, orderRef, points }) {
+      return view(await call("POST", "/v1/events/points/holds", {
+        memberRef, body: { orderRef, points },
+      }));
+    },
+
+    async inspect({ memberRef, orderRef }) {
+      try {
+        return { known: true, ...view(await call(
+          "GET", `/v1/events/points/holds?orderRef=${encodeURIComponent(orderRef)}`, { memberRef })) };
+      } catch (error) {
+        // ONLY "no hold for this order" means unknown. An earlier version
+        // swallowed every refusal here, so a suspended member or a revoked
+        // capability read as "nothing is held" — which is the most dangerous
+        // possible answer to the question this method exists to settle.
+        if (error instanceof RewardsRefusedError && error.code === "hold_not_found") {
+          return { known: false, source: "rewards-service" };
+        }
+        throw error;
+      }
+    },
+
+    async attachPaymentAttempt({ memberRef, holdId, paymentAttemptRef }) {
+      return view(await call("POST", `${holdPath(holdId)}/payment-attempt`, {
+        memberRef, body: { paymentAttemptRef },
+      }));
+    },
+
+    async clearPaymentAttempt({ memberRef, holdId }) {
+      return view(await call("DELETE", `${holdPath(holdId)}/payment-attempt`, { memberRef }));
+    },
+
+    async redeem({ memberRef, holdId, settlementRef }) {
+      return view(await call("POST", `${holdPath(holdId)}/redeem`, {
+        memberRef, body: settlementRef ? { settlementRef } : {},
+      }));
+    },
+
+    async release({ memberRef, holdId, reason }) {
+      // The seam speaks upper case; Rewards speaks lower case. Converting here
+      // rather than changing either is what keeps the order code unaware of
+      // which adapter it holds.
+      return view(await call("POST", `${holdPath(holdId)}/release`, {
+        memberRef, body: { reason: String(reason ?? "").toLowerCase() },
+      }));
+    },
+
+    async reverse({ memberRef, holdId, refundRef, points }) {
+      return view(await call("POST", `${holdPath(holdId)}/reverse`, {
+        memberRef, body: { refundRef, points },
+      }));
+    },
+  };
+}
+
+/**
+ * Three implementations, one seam, and the choice is never implicit.
+ *
+ *   1. a configured Rewards service     -> the real client;
+ *   2. development, flag set, no URL    -> the in-memory stand-in;
+ *   3. anything else                    -> refuse and name the dependency.
+ *
+ * The real client wins wherever it is configured, including in production,
+ * because a configured URL is an operator's explicit statement. The stand-in
+ * still cannot be constructed in production at all.
  */
 export function resolveRewardsAdapter(env = process.env) {
+  const rewardsUrl = env.EVENTS_REWARDS_API_BASE_URL?.trim();
+  if (rewardsUrl) {
+    return createHttpRewardsAdapter({
+      baseUrl: rewardsUrl,
+      // A development-only credential, and it looks like one: a real deployment
+      // forwards the member's own token from the request it is serving.
+      memberToken: env.EVENTS_REWARDS_MEMBER_TOKEN,
+    });
+  }
   if (env.NODE_ENV !== "production" && env.EVENTS_DEV_REWARDS_ADAPTER === "true") {
     return createDevelopmentRewardsAdapter(env);
   }

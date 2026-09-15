@@ -433,6 +433,88 @@ describe("orders against real PostgreSQL", { skip: !DATABASE_URL && "TEST_DATABA
     });
   });
 
+  describe("the Rewards call is outside the inventory lock", () => {
+    // FOUND IN REVIEW. The points hold used to run AFTER the inventory UPDATE,
+    // inside the same transaction — so a network round trip to Rewards was made
+    // while holding the row lock every concurrent buyer of the event queues on.
+    // One slow response stalled the whole event's checkout.
+
+    /** A Rewards stand-in that records the order it was called in. */
+    function instrumented(behaviour = {}) {
+      const base = createDevelopmentRewardsAdapter({ ...DEV_ENV, EVENTS_DEV_REWARDS_SEED_POINTS: "2470" });
+      const calls = [];
+      return {
+        calls,
+        adapter: {
+          ...base,
+          kind: "instrumented",
+          async balance(ref) { calls.push("balance"); return base.balance(ref); },
+          async reserve(args) {
+            calls.push("reserve");
+            if (behaviour.reserveThrows) throw behaviour.reserveThrows;
+            return base.reserve(args);
+          },
+          async release(args) { calls.push("release"); return base.release(args); },
+        },
+      };
+    }
+
+    it("takes the points hold before touching inventory", async () => {
+      const event = await published({ allocation: 5 });
+      const { calls, adapter } = instrumented();
+      const scoped = new OrdersRepository(pool, adapter, { NODE_ENV: "test" });
+      const m = member();
+      await scoped.reserve({ memberRef: m, eventId: event.id, quantity: 1, requestedPoints: 400,
+        pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" });
+      assert.deepEqual(calls, ["balance", "reserve"]);
+    });
+
+    it("consumes no inventory when Rewards refuses", async () => {
+      const event = await published({ allocation: 5 });
+      const { adapter } = instrumented({
+        reserveThrows: new RewardsRefusedError("no points", "insufficient_points"),
+      });
+      const scoped = new OrdersRepository(pool, adapter, { NODE_ENV: "test" });
+      await assert.rejects(() => scoped.reserve({
+        memberRef: member(), eventId: event.id, quantity: 2, requestedPoints: 400,
+        pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" }),
+      (e) => e.code === "insufficient_points");
+      const { rows } = await pool.query("select held from ticketing.event_inventory where event_id = $1", [event.id]);
+      assert.equal(rows[0].held, 0, "a Rewards refusal must not consume a ticket");
+    });
+
+    it("releases the points it took when the tickets turn out to be gone", async () => {
+      // The cost of holding points first: a sold-out order briefly holds them.
+      // Bounded and compensated, which a stalled lock is not.
+      const event = await published({ allocation: 1, maxPerAccount: 1 });
+      const { calls, adapter } = instrumented();
+      const scoped = new OrdersRepository(pool, adapter, { NODE_ENV: "test" });
+      await scoped.reserve({ memberRef: member(), eventId: event.id, quantity: 1, requestedPoints: 0,
+        pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" });
+      const loser = member();
+      await assert.rejects(() => scoped.reserve({
+        memberRef: loser, eventId: event.id, quantity: 1, requestedPoints: 400,
+        pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" }),
+      (e) => e.code === "sold_out");
+      assert.ok(calls.includes("release"), "the orphaned points hold must be compensated");
+      assert.equal((await adapter.balance(loser)).spendable, 2470, "and the points came back");
+    });
+
+    it("answers a replay without calling Rewards at all", async () => {
+      const event = await published({ allocation: 5 });
+      const { calls, adapter } = instrumented();
+      const scoped = new OrdersRepository(pool, adapter, { NODE_ENV: "test" });
+      const m = member(); const k = key();
+      await scoped.reserve({ memberRef: m, eventId: event.id, quantity: 1, requestedPoints: 400,
+        pricingVersion: event.pricingVersion, idempotencyKey: k, requestId: "t" });
+      const before = calls.length;
+      const replay = await scoped.reserve({ memberRef: m, eventId: event.id, quantity: 1, requestedPoints: 400,
+        pricingVersion: event.pricingVersion, idempotencyKey: k, requestId: "t" });
+      assert.equal(replay.replayed, true);
+      assert.equal(calls.length, before, "a retry must consume neither inventory nor points");
+    });
+  });
+
   describe("concurrency", () => {
     it("never sells more than the allocation, however many buyers race", async () => {
       // Ten buyers, two tickets. The conditional UPDATE is the whole defence:

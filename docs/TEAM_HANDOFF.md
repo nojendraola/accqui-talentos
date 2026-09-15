@@ -46,6 +46,19 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   `accqui-mobile` `main` (`881c00b`) still accepts Identity Platform tokens only.
   Events must consume that bridge, not build a second one.
 
+- **The website Events service can now call the real Rewards service** (15 September
+  2026), on branch `claude/events-ticketing-v1-rewards-client`. Set
+  `EVENTS_REWARDS_API_BASE_URL` and the Rewards seam resolves to `rewards-service`
+  instead of the in-memory stand-in; points then move in the **shared Accqui ledger**,
+  where a website Events hold also reduces what a merchant voucher can spend, and what
+  the mobile app shows as available. The Rewards side is
+  `nojendraola/accqui-mobile` PR #7 (migration 015, `accqui.event_points_holds`).
+  Verified end to end locally: 2,470 available → 1,870 while held → 2,470 after release.
+  **Still simulated:** payments, ticket issuance, and — importantly — the identity KEYS.
+  The local demonstration signs tokens with a key the Rewards dev harness generates
+  itself. The verifier is the production one; the key source is not, and nothing there
+  shows a hosted identity token verifying anywhere.
+
 - **Events orders and durable inventory reservations are implemented and verified
   against local PostgreSQL 16.13** (15 September 2026), on branch
   `claude/events-ticketing-v1-db`. Migrations 002 and 003 add `pricing_version`, orders,

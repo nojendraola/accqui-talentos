@@ -254,6 +254,33 @@ hard-coded one. It stores nothing and computes nothing. It is deliberately not c
 `/v1/points/balance` — that name belongs to the Rewards API, and a look-alike here is how a
 second authority starts.
 
+### The third implementation: the real Rewards client
+
+`createHttpRewardsAdapter` calls the Rewards service over HTTP. It is the one that matters,
+and it holds no balance, caches nothing, and re-reads after every mutation rather than
+predicting the result — the ledger is the authority and the adapter is a client of it.
+
+`resolveRewardsAdapter` now chooses between three, and never implicitly:
+
+| Configuration | Resolves to |
+| --- | --- |
+| `EVENTS_REWARDS_API_BASE_URL` set | the real client, **in any environment** — a configured URL is an operator's explicit statement |
+| development, `EVENTS_DEV_REWARDS_ADAPTER="true"`, no URL | the in-memory stand-in |
+| anything else | refuse, and name the dependency |
+
+A configured URL wins even when the development flag is also set. A silent downgrade to
+in-memory points would let a member spend points no ledger recorded, which is the failure
+the whole seam exists to prevent.
+
+**Authorization is the caller's.** A member credential is passed in and forwarded; this
+module never mints one, and refuses to call at all when none is available. The member is
+resolved by Rewards from that credential — nothing is sent in a body, and a test asserts the
+member reference never appears in a request body.
+
+**A refusal and an outage are different.** A `409` is the ledger speaking and the customer
+should read it; a `503`, a `500` or an unreachable host is not. Treating an outage as a
+refusal would tell somebody they cannot afford a ticket when in fact nobody asked.
+
 ---
 
 ## 7. What is real and what is not
@@ -262,7 +289,8 @@ second authority starts.
 | --- | --- |
 | **Real, in PostgreSQL** | events, allocation inventory, orders, per-ticket frozen pricing, reservation state, purchase limits, idempotency records, audit history |
 | **Real, enforced by the database** | the floor, the points-to-pence rule, immutability of accepted pricing, order and event transitions, the release-needs-no-open-attempt rule, append-only audit |
-| **Adapter, not real** | the points balance, holds, redemptions and reversals — `development-adapter`, in memory, discarded on restart |
+| **Real, in the Rewards ledger** | points holds, redemptions, reversals and the encumbered balance — when `EVENTS_REWARDS_API_BASE_URL` points at a Rewards service. Verified end to end against a local one: 2,470 → 1,870 on reserve → 2,470 on release |
+| **Adapter, when no Rewards service is configured** | the same operations, in memory, discarded on restart |
 | **Not implemented at all** | payments (settlement is a staff-only development endpoint recording an outcome the service was *told*, not one it observed), ticket issuance, refunds, scanning, offline admission, email |
 | **Not authenticated** | member identity. A header is not authentication; the service marks every such identity `development-unverified` and the production authorizer refuses and names `nojendraola/accqui-mobile` PR #1 |
 
@@ -283,19 +311,29 @@ orders reference the value they were priced against.
 
 ---
 
-## 9. Open decisions
+## 9. Decisions, settled and open
+
+### Settled
+
+| Decision | Position |
+| --- | --- |
+| **Payment provider** | Accqui's **regular Stripe Payments** account, **not** Stripe Connect. Accqui is the merchant of record; there is no connected-account split to a venue or promoter. Test mode only until separately authorized |
+| **Minimum chargeable amount** | Now Stripe's published minimum for the currency rather than a placeholder for an unknown provider. Still a *different* rule from the event floor, and still a different refusal |
+| **Zero-cash orders** | **Unavailable.** An order that would cost nothing is refused with `zero_cash_unsupported` |
+| **Event cancellation** | The requirement is **established**: staff-controlled cancellation must eventually coordinate cash refunds, points reversals and ticket invalidation, preserving financial history. The workflow is not implemented; what is settled is that it is needed |
+| **Unknown payment outcomes** | Holds are **retained until safely reconciled.** An SLA may escalate to a person; it must never automatically release payable inventory or points. Escalation is a notification, not a release |
+| **Shared balance** | An active website Events hold reduces points available everywhere, including in the mobile app, because there is one ledger |
+
+### Open
 
 | # | Decision | Blocked on |
 | --- | --- | --- |
-| 1 | Zero-cash policy — options A/B/C in `events-cloud-sql.md`. Refused as unavailable until settled | you |
-| 2 | Payment provider, and therefore the real minimum chargeable amount. The 30p placeholder is not a provider fact | you |
-| 3 | Acceptance of the Rewards points contract (PR #5) | you + Rewards |
-| 4 | Cancelling an event with committed orders: refund and points-reversal behaviour | you |
-| 5 | How long an unknown-outcome hold may stay open, and who owns that queue | you |
-| 6 | Deployment of the identity bridge. PR #1 was **merged on 15 September 2026**, so it is on `main`; merged is not deployed | you |
-| 7 | Cloud SQL instance, region, tier and backups — **chargeable** | you |
-
----
+| 1 | The cancellation workflow itself — refund ordering, partial refunds, ticket invalidation | product owner |
+| 2 | The escalation SLA's duration and its owning queue (it escalates; it never releases) | product owner |
+| 3 | Whether reversibility of a points redemption expires | product owner |
+| 4 | Ticket issuance and delivery — nothing is issued today | product owner |
+| 5 | Deployment of the identity bridge, and hosted identity verification in staging | product owner |
+| 6 | Cloud SQL instance, region, tier, backups — **chargeable** | product owner |
 
 ## 10. Running it yourself
 

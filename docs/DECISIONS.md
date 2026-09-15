@@ -56,6 +56,23 @@ Accepted decisions are changed through a reviewed pull request that explains the
   Events orders and reservations DID proceed, against an explicit development Rewards
   adapter that refuses to run in production — superseding the earlier note that they could
   not start until the contract was settled.
+- Events payment provider: **DECIDED — Accqui's regular Stripe Payments account, NOT
+  Stripe Connect.** Accqui is the merchant of record for ticket sales; there is no
+  connected-account split to a venue or promoter. Test mode only until separately
+  authorized. This supersedes the earlier "payment provider undecided" entry, and with it
+  the framing of `EVENTS_PAYMENT_MINIMUM_PENCE` as a placeholder for an unknown provider —
+  the provider is known, so the figure is now Stripe's published minimum for the currency.
+- Events zero-cash orders: **remain UNAVAILABLE.** An order that would cost nothing is
+  refused with `zero_cash_unsupported`. Still a separate question from the provider
+  minimum, which is why the two refusals stay distinct.
+- Events cancellation: the REQUIREMENT is **established** — a staff-controlled event
+  cancellation must eventually coordinate cash refunds, points reversals and ticket
+  invalidation, preserving financial history. The detailed workflow is not implemented and
+  is not in the payments increment. What is no longer open is *whether* it is needed.
+- Events unknown payment outcomes: **holds are retained until safely reconciled.** An SLA
+  may trigger escalation to a person, and must NEVER automatically release payable
+  inventory or points. Escalation is a notification, not a release; this is now a settled
+  rule rather than an open question about how long to wait.
 - Events points affordability: an earlier finding that the Rewards ledger does not
   encumber held points was WRONG and is WITHDRAWN. `accqui.member_point_balances
   .available_points` has subtracted pending debits since accqui-mobile migration 006, and
