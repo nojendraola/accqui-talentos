@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { CAREER_VACANCIES } from "@/lib/careers/vacancies";
 
-// Generates /sitemap.xml for the three currently active product journeys.
+// Generates /sitemap.xml for the active public product journeys.
 // Admin, API, authentication and dormant product routes stay out of search.
 export default function sitemap(): MetadataRoute.Sitemap {
   const base =
@@ -11,6 +11,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const urls = [
     { url: "/",            priority: 1.0,  freq: "weekly"  as const },
     { url: "/review",      priority: 0.95, freq: "weekly"  as const },
+    { url: "/partners",    priority: 0.9,  freq: "weekly"  as const },
     { url: "/waitlist",    priority: 0.9,  freq: "weekly"  as const },
     { url: "/careers",     priority: 0.9,  freq: "weekly"  as const },
     { url: "/join/apply",  priority: 0.85, freq: "weekly"  as const },

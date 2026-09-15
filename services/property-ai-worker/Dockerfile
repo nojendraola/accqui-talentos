@@ -13,11 +13,12 @@ WORKDIR /build
 # App sources the bundle reaches into, plus the worker itself.
 COPY package.json package-lock.json ./
 COPY src ./src
-COPY services/property-ai-worker/package.json ./services/property-ai-worker/package.json
+COPY services/property-ai-worker/package*.json ./services/property-ai-worker/
 COPY services/property-ai-worker/build.mjs ./services/property-ai-worker/build.mjs
 COPY services/property-ai-worker/src ./services/property-ai-worker/src
 
 RUN npm ci --ignore-scripts --no-audit --no-fund \
+ && npm ci --prefix services/property-ai-worker --ignore-scripts --no-audit --no-fund \
  && node services/property-ai-worker/build.mjs
 
 # ── runtime ──
@@ -27,8 +28,8 @@ ENV NODE_ENV=production
 
 # Only the SDK. No Supabase client: this worker has no database authority and
 # installing one would be an invitation to give it some.
-COPY services/property-ai-worker/package.json ./package.json
-RUN npm install --omit=dev --ignore-scripts --no-audit --no-fund @google/genai@^2.16.0 \
+COPY services/property-ai-worker/package*.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
  && npm cache clean --force
 
 COPY --from=build /build/services/property-ai-worker/dist ./dist

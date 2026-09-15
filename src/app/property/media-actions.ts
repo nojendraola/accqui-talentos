@@ -64,20 +64,7 @@ import {
 import { isCaptureEnabled } from "@/lib/property/capture-session";
 import { evidenceStorageFor } from "@/lib/property/evidence-storage";
 
-// sharp 0.35's exports map has no "types" condition, so bundler resolution
-// cannot see its declarations. Same narrow local typing as src/lib/pdf/moveInPdf.ts.
-// @ts-expect-error -- sharp 0.35 ships no bundler-resolvable declarations
-import sharpUntyped from "sharp";
-
-interface SharpPipeline {
-  metadata(): Promise<{ format?: string; width?: number; height?: number }>;
-  rotate(): SharpPipeline;
-  resize(o: { width: number; height: number; fit: "inside"; withoutEnlargement: boolean }): SharpPipeline;
-  jpeg(o: { quality: number }): SharpPipeline;
-  webp(o: { quality: number }): SharpPipeline;
-  toBuffer(): Promise<Buffer>;
-}
-const sharp = sharpUntyped as (input: Uint8Array) => SharpPipeline;
+import sharp from "sharp";
 
 /**
  * The media row, straight from the generated schema.

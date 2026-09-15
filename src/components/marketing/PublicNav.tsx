@@ -25,6 +25,8 @@ export function PublicNav({
       <div className="play-publicnav__inner">
         <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui platform home" hideMark />
         <div className="play-publicnav__links">
+          <Link href="/app">Rewards</Link>
+          <Link href="/partners">For partners</Link>
           <Link href="/review">Renter reviews</Link>
           <Link href="/story">Research</Link>
           <Link href="/careers">Careers</Link>

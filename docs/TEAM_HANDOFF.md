@@ -1,0 +1,94 @@
+# Accqui team handoff
+
+Last updated: 13 September 2026
+
+This file is the durable starting point for developers and coding agents on any computer. GitHub synchronises code; these checked-in documents synchronise context. A chat transcript is useful history, but it is not the source of truth for architecture, ownership or release state.
+
+## Repositories
+
+| Product | Repository | Purpose |
+| --- | --- | --- |
+| Website and web portals | `nojendraola/accqui-talentos` | `accqui.com`, Supabase web identity, renter web experience, partner portal and admin |
+| Mobile and Rewards service | `nojendraola/accqui-mobile` | Expo iOS/Android app and governed Rewards API backed by Cloud SQL |
+
+The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft PR #23. Its Netlify deploy preview is `https://deploy-preview-23--accqui.netlify.app`. Production is unchanged.
+
+## Current state
+
+- Dependency remediation is in PR #24, owned by Codex on
+  `fix/rewards-web-dependency-vulnerabilities` (created before this team's
+  branch naming convention was added). Application, property worker and
+  dispatcher audits are clean; see [verification handoff](REWARDS_WEB_HANDOFF.md)
+  for the passing CI evidence (899 unit tests, six dispatcher tests and 121
+  Playwright tests, one existing skip). Maintainer review is next. Financial boundaries are unchanged.
+- Responsive renter, public partner, partner portal and Rewards admin interfaces are implemented.
+- Netlify preview, CI build, lint, type checks, 899 unit tests and 114 Playwright tests passed for PR #23.
+- Financial actions remain disabled until staging identity, API and reconciliation checks pass.
+- Partner-access migrations 0040–0042 are applied to Accqui Product Staging.
+- Partner invitation migrations `20260912235408` (acceptance) and
+  `20260913154605` (administrator provisioning/revocation plus profile-role
+  protection) are applied and registered on Accqui Product Staging. RLS, RPC
+  grants and an authenticated self-promotion rejection were verified live. Both
+  invitation feature flags remain off; no invitation or membership was created.
+- Cloud SQL migration 014 is applied to Rewards staging. API revision
+  `accqui-rewards-api-staging-00017-gzm` serves the immutable reviewed image at
+  100% traffic; health checks return 200 and both invitation endpoints fail closed
+  with their feature-disabled 503 responses.
+- Web deploy `6aa88bd934e74ca896295b51` serves the invitation-admin branch at
+  `https://rewards-supabase-staging--accqui.netlify.app`. Live HTML and client
+  bundle checks contain only the Product Staging Supabase project reference.
+  Protected-route redirects pass and production remains on its unchanged
+  `main` deployment. Both invitation switches remain false.
+- The Supabase renter identity bridge is deployed to staging; existing Firebase mobile identities remain separate unless explicitly linked.
+- Saved places passed live web persistence, cross-account isolation and hosted rollback. Only catalogue personalisation is enabled in staging; financial capabilities remain off. See `docs/architecture/rewards-web-v1.md` for exact revisions and cleanup evidence.
+- Migration credential follow-up resolved: the one-off fixture runner omitted the whitespace trimming already present in the real migrator. A hosted read-only check authenticated successfully and confirmed migration records 1–13. No password reset or secret change was needed.
+- Cloud SQL remains authoritative for points, offers, journeys, rent awards, redemptions and settlement.
+- Partner/admin read-only access update is staging-deployed on `ola/rewards-partner-access`, draft PR #26 stacked on #25. Hosted demo business/financial metrics are removed. Own-assignment browser and deployed RLS checks passed; admin-positive count rendering still needs a live authorised-session check. Operational permissions remain unconnected and financial writes remain off.
+
+## Start-of-task checklist
+
+Invitation continuation: web PRs #29–#30 and API PRs #3–#4 implement default-off
+acceptance plus super-admin-only readonly provisioning/revocation. The web admin
+diff passed a complete Codex Security review with zero reportable findings. The
+two Supabase migrations and Cloud SQL migration 014 are now applied to staging,
+and both the API and web are deployed with both invitation flags off. The
+two-user/two-business runtime matrix remains pending. Do not enable either
+invitation flag or issue an invitation yet.
+
+Latest partner continuation: `ola/partner-locations` / PR #27 is deployed to web
+staging (source `75b31f0`). Location reads, safe error states and active navigation
+are implemented. Enabled two-session browser acceptance and rollback passed;
+partner location reads are enabled on API `00016-w9p`. Financial operations remain
+off. Do not re-run older one-off fixture scripts without their cleanup and
+credential-handling notes. See Rewards architecture for exact evidence.
+
+1. Read `AGENTS.md`, `CLAUDE.md`, this file, `docs/DECISIONS.md` and `docs/WORKSTREAMS.md`.
+2. Read the architecture document for the area being changed.
+3. Run `git fetch --all --prune` and `git status --short --branch`.
+4. Confirm the assigned workstream and its owner; do not start an overlapping implementation.
+5. Create a dedicated branch from the workstream's stated base.
+6. Record any assumption that changes product economics, authorization or data ownership before coding.
+
+## Branch policy
+
+- Until PR #23 is merged, Rewards follow-up branches start from `origin/feat/rewards-web-v1` and target that branch.
+- After PR #23 is merged, new branches start from and target `origin/main`.
+- Use `ola/<feature>` or `dev/<developer>/<feature>` branch names.
+- Never let two people push to the same feature branch.
+- Use a pull request for every merge. Resolve cross-workstream conflicts in an integration branch, not directly on `main`.
+
+## Finish-of-task checklist
+
+1. Update the relevant architecture and decision documents.
+2. Run lint, application and test type checks, unit tests and relevant Playwright coverage.
+3. Review `git diff --check` and confirm no secrets or local generated files are staged.
+4. Commit with a focused message and push the feature branch.
+5. Open or update the pull request with scope, safety boundaries, migrations, verification and rollback notes.
+6. Update `docs/WORKSTREAMS.md` with the branch, PR and next dependency.
+
+## Security and release rules
+
+- Never share `.env` files, service-role credentials, signing keys or service-account keys through Git or chat.
+- Database migrations are applied to staging first and are never applied merely because the SQL file exists.
+- No agent or client decides points balances, reward eligibility or settlement.
+- Production deployments, financial-write enablement and irreversible migrations require explicit approval.
