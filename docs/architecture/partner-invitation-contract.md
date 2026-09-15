@@ -199,9 +199,27 @@ Node 22 is now pinned for future hosted builds; this manual deploy's functions r
 on Netlify's supported Node 24 fallback. Typecheck and all 31 focused invitation
 boundary tests pass.
 
-Remaining rollout: run the controlled two-user/two-business dual-store matrix,
-prove revocation and rollback again, and only then consider enabling provisioning.
-Acceptance stays disabled until exact dual-authority read-back passes.
+## Hosted dual-store acceptance — 15 September 2026
+
+The controlled Product Staging matrix passed against the real Supabase Auth/RPC,
+Cloud Run API and Cloud SQL boundaries. Revision `00018-2gs` enabled provisioning
+only; revision `00019-5rb` temporarily enabled provisioning and acceptance; final
+revision `00020-xtn` returned both switches to `false` and serves the same reviewed
+image digest. Netlify invitation features remained disabled throughout.
+
+Nine dedicated Auth identities exercised exact two-user/two-business activation,
+wrong user/token/role/business denial, duplicate submit, active replay, operator
+role removal, expired and revoked credentials, suspended-business denial and
+recovery, partial-write reconciliation, cross-business isolation, post-activation
+Supabase access loss, concurrent accept/revoke, direct browser RLS/RPC denial and
+feature rollback. Both disabled API gates again return their expected 503 codes.
+
+Cleanup removed all nine Auth users and all Supabase invitation/profile residue.
+The two labelled Cloud SQL test businesses are closed/hidden, with no active
+locations or non-revoked staff, and the temporary Cloud Run fixture job was
+deleted. The points ledger was `0` before and after. Twenty-one audit events remain
+as intended; a credential-term check found zero unsafe payloads. Production,
+financial operations, open banking and automated rent detection were untouched.
 
 ## Implemented write-boundary requirements
 
