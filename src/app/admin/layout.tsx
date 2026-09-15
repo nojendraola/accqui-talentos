@@ -27,24 +27,21 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await supabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const designPreview =
+    process.env.NODE_ENV !== "production" &&
+    process.env.ACCQUI_REWARDS_DESIGN_PREVIEW === "true";
 
-  if (!user) redirect("/");
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, full_name, email")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (!profile || (profile.role !== "admin" && profile.role !== "super_admin")) {
-    redirect("/");
-  }
-
-  const displayName = profile.full_name?.trim() || profile.email;
+  let profile: {
+    role: "admin" | "super_admin";
+    full_name: string | null;
+    email: string;
+  } | null = designPreview
+    ? {
+        role: "super_admin",
+        full_name: "Ola",
+        email: "design-preview@accqui.local",
+      }
+    : null;
 
   // Paused-template banner — a paused email template skips every send
   // silently, so the fact must be visible on every admin page, not only on
@@ -53,20 +50,53 @@ export default async function AdminLayout({
   // renders no banner rather than crashing the whole admin shell — the Email
   // health page still surfaces the resulting skipped sends.
   let pausedTemplateKeys: string[] = [];
-  try {
-    const { data: pausedRows, error: pausedError } = await supabase
-      .from("email_template_overrides")
-      .select("template_key")
-      .eq("disabled", true)
-      .order("template_key", { ascending: true });
-    if (pausedError) {
-      console.error("admin/layout paused-templates read error:", pausedError);
-    } else {
-      pausedTemplateKeys = (pausedRows ?? []).map((r) => r.template_key);
+  if (!designPreview) {
+    const supabase = await supabaseServer();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) redirect("/");
+
+    const { data: accountProfile } = await supabase
+      .from("profiles")
+      .select("role, full_name, email")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (
+      !accountProfile ||
+      (accountProfile.role !== "admin" &&
+        accountProfile.role !== "super_admin")
+    ) {
+      redirect("/");
     }
-  } catch (err) {
-    console.error("admin/layout paused-templates read threw:", err);
+
+    profile = {
+      role: accountProfile.role,
+      full_name: accountProfile.full_name,
+      email: accountProfile.email,
+    };
+
+    try {
+      const { data: pausedRows, error: pausedError } = await supabase
+        .from("email_template_overrides")
+        .select("template_key")
+        .eq("disabled", true)
+        .order("template_key", { ascending: true });
+      if (pausedError) {
+        console.error("admin/layout paused-templates read error:", pausedError);
+      } else {
+        pausedTemplateKeys = (pausedRows ?? []).map((r) => r.template_key);
+      }
+    } catch (err) {
+      console.error("admin/layout paused-templates read threw:", err);
+    }
   }
+
+  if (!profile) redirect("/");
+
+  const displayName = profile.full_name?.trim() || profile.email;
 
   return (
     <div
@@ -155,7 +185,7 @@ export default async function AdminLayout({
       {/* Content area — pt-14 clears the fixed h-14 mobile topbar above. */}
       <div className="flex-1 pt-14 md:pl-64 md:pt-0">
         <header className="flex items-center justify-end gap-3 px-5 pt-6 md:px-10">
-          <NotificationBell tone="admin" />
+          {!designPreview && <NotificationBell tone="admin" />}
         </header>
         <main id="main-content" className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:pb-12 md:pt-6">
           {/* Slim amber strip: paused templates skip sends silently, so the
