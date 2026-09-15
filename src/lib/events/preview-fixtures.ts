@@ -44,6 +44,13 @@ export interface PreviewEvent {
   entryConditions: readonly string[];
   regularPence: number;
   minimumPence: number;
+  /** Which version of the event's PRICE a quote was computed against.
+   *
+   *  Only present when the catalogue came from the booking service. A quote
+   *  carrying a stale one is refused at reservation rather than repriced behind
+   *  the customer; the fixtures have no versioning because nothing can change
+   *  underneath them. */
+  pricingVersion?: number;
   /** Accqui's own purchased allocation — NOT the venue's capacity. */
   allocation: number;
   allocationSold: number;

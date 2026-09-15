@@ -14,8 +14,10 @@
 // against that event, so the file can run repeatedly without a reset.
 //
 // WHAT THESE TESTS DO NOT COVER, and must never be described as covering:
-// orders, payments, Stripe, the Rewards ledger, ticket issuance and offline
-// admission. None of it exists yet.
+// payments, the Rewards ledger, ticket issuance and offline admission. None of
+// it exists. Orders and reservations are covered by test/orders.test.js, which
+// uses a DEVELOPMENT Rewards adapter — passing tests there are not evidence
+// that the Rewards points API exists either.
 
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
@@ -208,13 +210,26 @@ describe("Events against real PostgreSQL", { skip: !DATABASE_URL && "TEST_DATABA
         (err) => err.code === "no_allocation");
     });
 
-    it("freezes the price floor once the event leaves draft", async () => {
-      // The floor is what a frozen quote was computed against. Moving it later
-      // changes what an already-accepted price meant.
+    it("lets the price floor change after publication, and bumps pricingVersion", async () => {
+      // 001 refused this outright. That was a stronger restriction than the
+      // requirement — which is to freeze the per-ticket pricing a customer
+      // ACCEPTED — and it was not asked for. 002 removes it: the freeze lives
+      // on the order (ticketing.order_lines, immutable by trigger), and a price
+      // change invalidates open quotes through `pricing_version` instead of
+      // forbidding the change.
       const e = await repo.createEvent(STAFF, draft());
       await repo.transition(STAFF, e.id, "PUBLISHED");
-      await assert.rejects(repo.updateEvent(STAFF, e.id, { minimumPence: 200 }),
-        (err) => err.code === "floor_frozen");
+      const updated = await repo.updateEvent(STAFF, e.id, { minimumPence: 200 });
+      assert.equal(updated.minimumPence, 200);
+      assert.equal(updated.pricingVersion, 2, "open quotes are invalidated, not honoured silently");
+    });
+
+    it("does not invalidate open quotes for an edit that is not a price change", async () => {
+      const e = await repo.createEvent(STAFF, draft());
+      await repo.transition(STAFF, e.id, "PUBLISHED");
+      const updated = await repo.updateEvent(STAFF, e.id, { venueAddress: "70 High Street" });
+      assert.equal(updated.pricingVersion, 1);
+      assert.ok(updated.version > e.version, "but it is still an audited edit");
     });
 
     it("refuses a stale edit rather than overwriting another administrator", async () => {

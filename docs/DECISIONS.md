@@ -46,9 +46,36 @@ Accepted decisions are changed through a reviewed pull request that explains the
   interactions only — not simulated financial behaviour, deployment, migration or merging.
 - Events Rewards points contract: an order-scoped hold/release/redeem/reverse API does
   NOT exist on any `accqui-mobile` branch (verified 14 September 2026 across `main` and
-  PRs #1–4). The existing reservation is offer-and-voucher-scoped and must not be reused
-  for Events. Who builds and owns the new order-scoped API is an OPEN decision, and
-  Events inventory/orders cannot start until it is settled.
+  PRs #1–4; re-verified 15 September 2026). The existing reservation is
+  offer-and-voucher-scoped and must not be reused for Events — the five-minutely
+  `/internal/redemptions/expire` sweeper would release an Events hold on a timer, which is
+  the one behaviour the finality rule forbids.
+  A contract-only proposal is now drafted at `nojendraola/accqui-mobile` PR #5
+  (`docs/cto/EVENTS_POINTS_API_V1.md`). **It is a proposal, not an endpoint.** Acceptance,
+  and who builds and owns the API, remain OPEN.
+  Events orders and reservations DID proceed, against an explicit development Rewards
+  adapter that refuses to run in production — superseding the earlier note that they could
+  not start until the contract was settled.
+- Events event price freeze (PR #34, migration 001): the restriction that `minimum_pence`
+  could not change after publication was introduced by the implementer, **was not
+  approved**, and is REMOVED by migration 002. The freeze the product requires is on
+  ACCEPTED per-ticket pricing, which now lives on `ticketing.order_lines` (immutable by
+  trigger). A price change bumps `pricing_version`; a stale quote is refused
+  `409 pricing_changed` rather than repriced. `minimum_pence <= regular_pence` stays,
+  because it is arithmetic rather than policy.
+- Events reservation finality: inventory is NEVER released because a reservation window
+  expired. Release requires a stated reason with evidence, is refused at any age while a
+  payment attempt is open, and an unknown provider outcome leaves the hold in place and
+  escalated. Recorded in `architecture/events-orders-reservations.md` and enforced by
+  database CHECK as well as by code.
+- Events zero-cash policy: still UNDECIDED. Options A/B/C are in
+  `architecture/events-cloud-sql.md`, now stated separately from payment-provider minimum
+  amounts — a positive price floor is NOT automatically a chargeable amount. Zero-cash
+  orders are explicitly refused (`zero_cash_unsupported`) in development until settled, and
+  an unchargeably small positive amount is a DIFFERENT refusal (`below_payment_minimum`)
+  measured against a documented development placeholder, not a provider fact.
+- Events refunds on cancellation: an event with committed orders has NO refund or
+  points-reversal behaviour. Nothing was invented. OPEN.
 
 - Final Supabase-to-Rewards identity assertion mechanism and existing Firebase account migration sequence.
 - Launch gift-card supplier and commercial rates.

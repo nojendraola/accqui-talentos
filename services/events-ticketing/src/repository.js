@@ -57,7 +57,7 @@ const EVENT_FIELDS = [
   "venue_name", "venue_address", "venue_city",
   "starts_at", "ends_at", "timezone", "entry_conditions",
   "regular_pence", "minimum_pence", "sales_open_at", "sales_close_at",
-  "max_per_account", "version", "created_at", "updated_at",
+  "max_per_account", "version", "pricing_version", "created_at", "updated_at",
 ];
 
 const EVENT_COLUMNS = EVENT_FIELDS.join(", ");
@@ -88,6 +88,9 @@ function toEvent(row, inventory) {
     salesCloseAt: row.sales_close_at ? row.sales_close_at.toISOString() : null,
     maxPerAccount: row.max_per_account,
     version: row.version,
+    // What a quote is frozen against. Bumped only by a PRICE change, so a
+    // venue-address correction does not invalidate every open booking.
+    pricingVersion: row.pricing_version,
     ...(inventory ? {
       allocation: inventory.allocation,
       held: inventory.held,
@@ -188,12 +191,17 @@ export class EventsRepository {
       if (row.status === "CANCELLED") {
         throw new ConflictError("A cancelled event cannot be edited", "event_cancelled");
       }
-      // The floor is frozen once an event is on sale; the database trigger also
-      // refuses this, but the message here is the one an operator can act on.
-      if (row.status !== "DRAFT" && input.minimumPence !== undefined && input.minimumPence !== row.minimum_pence) {
-        throw new ConflictError(
-          "The minimum price cannot change after an event leaves draft", "floor_frozen");
-      }
+      // The floor is NOT frozen. 001 refused to change `minimum_pence` after an
+      // event left DRAFT; 002 removes that. The requirement is to freeze the
+      // per-ticket pricing a customer ACCEPTED, and that freeze lives on the
+      // order (`ticketing.order_lines`, immutable by trigger), not on the
+      // event. Freezing the event forbade ordinary commercial acts — a
+      // promotion, a correction — that no committed order can be harmed by.
+      //
+      // A price change bumps `pricing_version`, and a reservation quoting a
+      // stale one is refused with `pricing_changed` rather than repriced behind
+      // the customer. A price edit is still audited and still needs
+      // `expectedVersion`, so it cannot happen by accident.
 
       const map = {
         title: "title", description: "description", artworkObject: "artwork_object",

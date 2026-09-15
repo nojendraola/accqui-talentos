@@ -28,6 +28,7 @@ import {
   PREVIEW_AVAILABLE_POINTS,
 } from "@/lib/events/preview-fixtures";
 import { findCatalogueEvent, listCatalogueEvents } from "@/lib/events/catalogue";
+import { memberPointsBalance } from "@/lib/events/reservations";
 import { BookingPanel } from "./BookingPanel";
 
 type Props = { params: Promise<{ eventId: string }> };
@@ -57,6 +58,12 @@ export default async function EventDetailPage({ params }: Props) {
 
   const left = remaining(event);
   const onSale = isOnSale(event);
+  // What the member can actually spend, read through the booking service from
+  // the Rewards seam. On fixtures there is nothing to ask, so the sample figure
+  // stands and the journey banner already says the points are not real.
+  const balance = await memberPointsBalance();
+  const availablePoints = balance?.spendable ?? PREVIEW_AVAILABLE_POINTS;
+
   const limit = purchasableLimit(event);
   const otherEvents = (await listCatalogueEvents()).filter((item) => item.id !== event.id && isOnSale(item));
 
@@ -191,7 +198,7 @@ export default async function EventDetailPage({ params }: Props) {
             regularPence={event.regularPence}
             minimumPence={event.minimumPence}
             purchasableLimit={limit}
-            availablePoints={PREVIEW_AVAILABLE_POINTS}
+            availablePoints={availablePoints}
             onSale={onSale}
           />
         </Suspense>
