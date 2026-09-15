@@ -140,6 +140,29 @@
 .rewards-membership-code { margin-top: 25px; padding: 19px; border-radius: 12px; background: #f8f5ed; color: #131313; text-align: center; font-family: monospace; font-size: 22px; letter-spacing: .08em; }
 .rewards-inline-actions { display: flex; justify-content: center; gap: 10px; }
 .rewards-inline-actions button { padding: 11px 16px; border: 1px solid var(--rw-line); border-radius: 12px; background: #fff; color: var(--rw-muted); }
+.rewards-check-in { display: grid; gap: 20px; margin-bottom: 18px; padding: clamp(22px, 3vw, 30px); border: 1px solid #cad5ff; border-radius: 22px; background: linear-gradient(135deg, #fff 0%, #f1f4ff 100%); box-shadow: 0 18px 46px rgba(39,73,210,.08); }
+.rewards-check-in--disabled { grid-template-columns: 50px minmax(0, 1fr) auto; align-items: center; }
+.rewards-check-in__intro { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 16px; align-items: center; }
+.rewards-check-in__icon { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 15px; background: #dfe6ff; color: #2749d2; }
+.rewards-check-in h2 { margin: 5px 0 4px; font-size: 21px; letter-spacing: -.02em; }
+.rewards-check-in p { margin: 0; color: var(--rw-muted); font-size: 13px; line-height: 1.5; }
+.rewards-check-in__status { display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; border: 1px solid #c8d2f8; border-radius: 99px; background: rgba(255,255,255,.7); color: #29429d; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.rewards-check-in__form { display: grid; gap: 8px; }
+.rewards-check-in__form > label { color: #394056; font-size: 12px; font-weight: 700; }
+.rewards-check-in__form > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+.rewards-check-in__form input[type="text"] { min-width: 0; height: 50px; padding: 0 16px; border: 1px solid #c9d0df; border-radius: 13px; background: #fff; color: var(--rw-ink); font: inherit; font-size: 17px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; outline: 0; }
+.rewards-check-in__form input[type="text"]:focus { border-color: var(--rw-blue); box-shadow: 0 0 0 3px rgba(55,93,251,.14); }
+.rewards-check-in__form button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 18px; border: 0; border-radius: 13px; background: var(--rw-navy); color: #fff; font: inherit; font-size: 13px; font-weight: 750; cursor: pointer; }
+.rewards-check-in__form button:disabled { cursor: wait; opacity: .65; }
+.rewards-check-in__spinner { animation: rewards-spin .8s linear infinite; }
+.rewards-check-in__result { padding: 13px 15px; border-radius: 13px; }
+.rewards-check-in__result strong { display: block; font-size: 13px; }
+.rewards-check-in__result p { margin-top: 3px; font-size: 12px; }
+.rewards-check-in__result.is-success { border: 1px solid #a6d7bc; background: #edf9f2; color: #11653d; }
+.rewards-check-in__result.is-success p { color: #287452; }
+.rewards-check-in__result.is-error { border: 1px solid #f0b4ae; background: #fff1ef; color: #9b281f; }
+.rewards-check-in__result.is-error p { color: #a9463d; }
+@keyframes rewards-spin { to { transform: rotate(360deg); } }
 .rewards-journeys-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
 .rewards-journey-detail { padding: 22px; border: 1px solid var(--rw-line); border-radius: 19px; background: #fff; }
 .rewards-journey-detail__top { display: grid; grid-template-columns: 45px 1fr 22px; gap: 12px; align-items: center; }
@@ -313,6 +336,9 @@
   .rewards-launch-empty { grid-template-columns: 44px 1fr; }
   .rewards-launch-empty > svg { padding: 10px; }
   .rewards-launch-empty a { grid-column: 1 / -1; justify-content: center; }
+  .rewards-check-in--disabled { grid-template-columns: 44px 1fr; }
+  .rewards-check-in__status { grid-column: 1 / -1; justify-self: start; }
+  .rewards-check-in__form > div { grid-template-columns: 1fr; }
   .partner-public__nav div a:first-child { display: none; }
   .partner-public__hero { padding-top: 40px; }
   .partner-public__hero h1 { font-size: 53px; }

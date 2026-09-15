@@ -37,6 +37,7 @@ Production + Deploy previews). Copy the values from your local `.env.local`
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://kslhjgbvivxtgbeikpsr.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…` (safe to expose) |
 | `REWARDS_API_BASE_URL` | server-only exact Rewards API origin; use the staging Cloud Run URL for deploy previews |
+| `REWARDS_VISIT_CHECKIN_ENABLED` | server-only member check-in switch; exact `true` enables the form, otherwise off; the API independently requires `visits` in its Supabase write allow-list |
 | `SUPABASE_SERVICE_ROLE_KEY` | secret — server only |
 | `REWARDS_PARTNER_INVITATIONS_ENABLED` | server-only acceptance switch; exact `true` enables, otherwise off |
 | `REWARDS_PARTNER_PROVISIONING_ENABLED` | server-only admin creation switch; exact `true` enables, otherwise off; disabling it does not disable revocation |
@@ -56,6 +57,8 @@ Keep both partner invitation switches false until the API and Supabase migration
 service-role-only RPC grants, exact dual-store fixtures, revocation and rollback
 have passed in staging. Apply the administrator migration before deploying or
 enabling its endpoints because it closes authenticated profile-role escalation.
+Keep `REWARDS_VISIT_CHECKIN_ENABLED` false until one-use code expiry, replay,
+cross-member isolation, ledger reconciliation and rollback pass against staging.
 
 ## 3. Deploy
 

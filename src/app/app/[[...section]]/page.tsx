@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -20,7 +21,8 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { DiscoveryFilters } from "@/components/rewards/DiscoveryFilters";
-import { getMemberFavourites } from "@/lib/rewards/gateway";
+import { VisitCheckInForm } from "@/components/rewards/VisitCheckInForm";
+import { getMemberFavourites, isVisitCheckInEnabled } from "@/lib/rewards/gateway";
 import type { PointsActivity } from "@/lib/rewards/catalogue";
 import { getRewardsViewModel, type RewardsViewModel } from "@/lib/rewards/view-model";
 
@@ -82,7 +84,7 @@ function RewardsPage({ rewards }: { rewards: RewardsViewModel }) {
 }
 
 function JourneysPage({ rewards }: { rewards: RewardsViewModel }) {
-  return <><PageHead eyebrow="Return & unlock" title="Good habits, better local places." copy="Partner-funded journeys reward repeat visits without nudging you to overspend." />{rewards.journeys.length > 0 ? <div className="rewards-journeys-grid">{rewards.journeys.map((journey) => <article className="rewards-journey-detail" key={journey.id}><div className="rewards-journey-detail__top"><span>{journey.partnerName.slice(0, 1)}</span><div><small>{journey.completed ? "Completed" : "Active journey"}</small><h2>{journey.partnerName}</h2></div><Heart size={20} /></div><p>{journey.description}</p><div className="rewards-journey-track"><i style={{ width: `${Math.min(100, (journey.visits / journey.target) * 100)}%` }} /></div><div><span>{journey.visits} of {journey.target} visits</span><strong>{journey.completionBonus.toLocaleString()} bonus pts</strong></div></article>)}</div> : <section className="rewards-launch-empty"><Repeat2 size={24} /><div><strong>{rewards.mode === "unavailable" ? "Journeys are temporarily unavailable" : "No journeys to join yet"}</strong><p>{rewards.mode === "unavailable" ? "We could not load the live journey catalogue. Try again shortly." : "Participating places will publish clear visit goals and completion bonuses here."}</p></div><Link href="/app/discover">Discover places <ArrowRight size={16} /></Link></section>}</>;
+  return <><PageHead eyebrow="Return & unlock" title="Good habits, better local places." copy="Partner-funded journeys reward repeat visits without nudging you to overspend." /><VisitCheckInForm enabled={isVisitCheckInEnabled()} initialIdempotencyKey={randomUUID()} />{rewards.journeys.length > 0 ? <div className="rewards-journeys-grid">{rewards.journeys.map((journey) => <article className="rewards-journey-detail" key={journey.id}><div className="rewards-journey-detail__top"><span>{journey.partnerName.slice(0, 1)}</span><div><small>{journey.completed ? "Completed" : "Active journey"}</small><h2>{journey.partnerName}</h2></div><Heart size={20} /></div><p>{journey.description}</p><div className="rewards-journey-track"><i style={{ width: `${Math.min(100, (journey.visits / journey.target) * 100)}%` }} /></div><div><span>{journey.visits} of {journey.target} visits</span><strong>{journey.completionBonus.toLocaleString()} bonus pts</strong></div></article>)}</div> : <section className="rewards-launch-empty"><Repeat2 size={24} /><div><strong>{rewards.mode === "unavailable" ? "Journeys are temporarily unavailable" : "No journeys to join yet"}</strong><p>{rewards.mode === "unavailable" ? "We could not load the live journey catalogue. Try again shortly." : "Participating places will publish clear visit goals and completion bonuses here."}</p></div><Link href="/app/discover">Discover places <ArrowRight size={16} /></Link></section>}</>;
 }
 
 function RentPage() {
