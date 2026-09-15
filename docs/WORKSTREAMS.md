@@ -1,6 +1,6 @@
 # Accqui workstreams
 
-Last updated: 12 September 2026
+Last updated: 15 September 2026
 
 Claim an owner and branch before changing code. One person owns a workstream at a time. Work may run concurrently only when file and contract boundaries are clear.
 
@@ -8,17 +8,33 @@ Claim an owner and branch before changing code. One person owns a workstream at 
 | --- | --- | --- | --- | --- | --- |
 | WEB-01 | Rewards renter, partner and admin interface | In review | `feat/rewards-web-v1`, PR #23 | — | `src/app/app`, `src/app/partners`, `src/app/admin/rewards`, Rewards CSS/components |
 | SEC-01 | Dependency remediation (owner: Codex) | In review; CI passed | `fix/rewards-web-dependency-vulnerabilities`, PR #24; base WEB-01 | Maintainer review | Dependency manifests/locks, worker installs, regression tests; no financial behavior changes |
-| ID-01 | Supabase ↔ Rewards identity bridge | Ready | Branch from WEB-01 until merged | WEB-01 | Same-origin gateway and Rewards authentication; no UI redesign |
-| DB-01 | Partner tenant access migration | Ready for staging review | Migration 0040 on WEB-01 | Identity contract | `rewards_partner_access`; apply staging only, regenerate types afterward |
-| API-01 | Web Rewards read gateway | Blocked by ID-01 | New dedicated branch | ID-01 | `/api/rewards/*` reads; no financial mutation |
-| API-02 | Governed Rewards writes | Blocked | New dedicated branch | API-01, DB-01, reconciliation | Idempotent rent submissions, validations and redemptions behind kill switch |
-| PARTNER-01 | Partner onboarding and tenant management | Planned | New dedicated branch | DB-01, API-01 | Invitations, roles, branches and status; no direct client writes |
+| ID-01 | Supabase ↔ Rewards identity bridge | Staging deployed; signed-in read smoke passed | `ola/supabase-rewards-identity` in web and API repos | WEB-01 | ES256 issuer/audience verification; provider-namespaced member mapping |
+| DB-01 | Partner tenant access migration | Applied to Accqui Product Staging | Migrations 0040–0042 on ID-01 branch | Identity contract | Read-only RLS verified; anonymous and authenticated writes denied |
+| API-01 | Web Rewards read gateway | Signed-in staging read smoke passed | `ola/supabase-rewards-identity` | ID-01 | Live balance, ledger, catalogue, offers and journeys; no fixture fallback |
+| API-02 | Governed Rewards writes | Catalogue-only enabled in staging after live persistence/isolation/rollback; financial writes off | API branch `ola/supabase-rewards-identity` | API-01, DB-01, reconciliation | Independent personalisation, visits, rent, redemptions and open-banking gates |
+| PARTNER-01 | Partner onboarding and tenant management | Hosted dual-store matrix passed; staging returned fail-closed with all invitation flags off | Web `ola/partner-invitation-admin` PR #30; API `ola/partner-invitation-admin` PR #4 | DB-01, API-01 | Exact readonly subject/partner binding; hash-only invitations; dual-store activation/revocation; financial access remains disabled |
 | RENT-01 | Direct rent evidence verification | Planned | New dedicated branch | API-02 | Landlord/agency/friend/student accommodation flows and international prepayment |
 | WALLET-01 | Apple and Google Wallet membership pass | Planned | Mobile/service repository branch | Identity bridge, ledger read API | Pass issuance and server-pushed balance updates |
 | GIFTCARD-01 | Authorised supplier integration | Commercial dependency | Separate service branch | Supplier contract | Catalogue, purchase, fulfilment, reconciliation and refund handling |
 | RELEASE-01 | Production launch and monitoring | Blocked | Integration/release branch | All launch gates | Feature flags, rollback, alerts, support and store/web release evidence |
 
 ## Integration order
+
+Invitation follow-up: Ola/Codex owns web `ola/partner-invitation-admin` (PR #30,
+stacked on #29) and API `ola/partner-invitation-admin` (PR #4, stacked on #3).
+Acceptance and super-admin readonly provisioning/revocation are implemented. The
+two Supabase migrations are applied and registered on product staging with live
+grant, RLS and role-guard verification. Cloud SQL migration 014 and the API
+and web deployments are complete. The hosted dual-store runtime matrix passed on
+15 September 2026, cleanup completed, and API revision `00020-xtn` restored both
+invitation flags to off. Next: review and merge the stacked pull requests before
+any separately approved controlled enablement.
+
+Partner locations follow-up: Ola/Codex owns `ola/partner-locations`, PR #27 stacked
+on #26. The read-only screen is staging-deployed. API PR #2 passed live
+dual-membership HTTP and browser isolation/revocation/rollback. Partner reads are
+enabled on API `00016-w9p` after cleanup. Next: governed onboarding/invitations;
+no real business memberships have been automatically granted. Financial operations remain off.
 
 ```text
 WEB-01

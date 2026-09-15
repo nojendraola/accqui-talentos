@@ -30,9 +30,11 @@ function active(pathname: string, href: string, exact?: boolean) {
 export function RewardsShell({
   children,
   displayName,
+  availablePoints,
 }: {
   children: React.ReactNode;
   displayName: string;
+  availablePoints: number | null;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -65,9 +67,9 @@ export function RewardsShell({
         </nav>
         <div className="rewards-sidebar__nearby">
           <MapPinned size={22} />
-          <strong>Leicester launch area</strong>
-          <span>6 places within 2 miles</span>
-          <Link href="/app/discover">Explore nearby</Link>
+          <strong>Discover Accqui partners</strong>
+          <span>Browse available places and offers</span>
+          <Link href="/app/discover">Explore partners</Link>
         </div>
         <div className="rewards-sidebar__account">
           <div className="rewards-avatar">{displayName.slice(0, 1).toUpperCase()}</div>
@@ -80,7 +82,7 @@ export function RewardsShell({
         <header className="rewards-topbar">
           <button className="rewards-menu" onClick={() => setOpen(true)} aria-label="Open navigation"><Menu size={22} /></button>
           <Link href="/app" className="rewards-mobile-brand">Accqui</Link>
-          <Link className="rewards-points-pill" href="/app/activity"><span>Available</span><strong>2,470 pts</strong></Link>
+          <Link className="rewards-points-pill" href="/app/activity"><span>Available</span><strong>{availablePoints === null ? "—" : availablePoints.toLocaleString()} pts</strong></Link>
         </header>
         <main id="rewards-main" className="rewards-main">{children}</main>
         <nav className="rewards-bottom-nav" aria-label="Mobile rewards navigation">
@@ -94,4 +96,3 @@ export function RewardsShell({
     </div>
   );
 }
-

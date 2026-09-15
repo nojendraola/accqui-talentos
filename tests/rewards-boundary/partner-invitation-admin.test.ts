@@ -1,0 +1,78 @@
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  prebindRewardsPartnerInvitation,
+  revokeRewardsPartnerInvitation,
+} from "@/lib/rewards/partner-invitation-admin-api";
+
+const migration = readFileSync(new URL("../../supabase/migrations/20260913154605_rewards_partner_invitation_admin.sql", import.meta.url), "utf8");
+const action = readFileSync(new URL("../../src/app/admin/rewards/partners/actions.ts", import.meta.url), "utf8");
+const invitationId = "00000000-0000-4000-8000-000000000001";
+const partnerId = "00000000-0000-4000-8000-000000000002";
+const userId = "00000000-0000-4000-8000-000000000003";
+const exact = { invitationId, partnerId, userId, role: "readonly" as const };
+
+beforeEach(() => vi.stubEnv("REWARDS_API_BASE_URL", "https://rewards.example.test"));
+afterEach(() => vi.unstubAllEnvs());
+
+describe("partner invitation admin migration", () => {
+  it("blocks every end-user profile role change before trusting super-admin authority", () => {
+    expect(migration).toMatch(/new\.role is distinct from old\.role and auth\.uid\(\) is not null/i);
+    const guard = migration.slice(migration.indexOf("create or replace function public.prevent_profile_role_escalation"), migration.indexOf("create or replace function public.provision_rewards_partner_invitation"));
+    expect(guard).not.toContain("is_admin()");
+    expect(guard).toMatch(/drop trigger if exists prevent_profile_role_escalation on public\.profiles/i);
+    expect(guard).toMatch(/create trigger prevent_profile_role_escalation[\s\S]*before update of role on public\.profiles/i);
+    expect(guard).toMatch(/revoke execute[\s\S]*from public, anon, authenticated/i);
+  });
+
+  it("provisions only confirmed readonly users and rotates hash-only pending credentials", () => {
+    expect(migration).toMatch(/p_role <> 'readonly'/i);
+    expect(migration).toMatch(/auth\.users[\s\S]*email_confirmed_at is not null/i);
+    expect(migration).toMatch(/status not in \('pending', 'failed'\)/i);
+    expect(migration).toMatch(/set token_hash = p_token_hash[\s\S]*v_state := 'reissued'/i);
+    expect(migration).not.toMatch(/jsonb_build_object\([^)]*token_hash/i);
+  });
+
+  it("revokes assignment and invitation atomically and permits pre-acceptance revocation", () => {
+    expect(migration).toMatch(/update public\.rewards_partner_access[\s\S]*set status = 'revoked'/i);
+    expect(migration).toMatch(/update public\.rewards_partner_invitations[\s\S]*set status = 'revoked'/i);
+    expect(migration).toMatch(/\(status = 'revoked'\)/i);
+    for (const fn of ["provision_rewards_partner_invitation", "revoke_rewards_partner_invitation"]) {
+      expect(migration).toContain(`grant execute on function public.${fn}`);
+      expect(migration).toContain(`revoke execute on function public.${fn}`);
+    }
+  });
+
+  it("orders revocation Rewards-first and keeps provisioning independently gated", () => {
+    expect(action.indexOf("await revokeRewardsPartnerInvitation")).toBeLessThan(action.indexOf('db.rpc("revoke_rewards_partner_invitation"'));
+    expect(action).toContain('REWARDS_PARTNER_PROVISIONING_ENABLED !== "true"');
+    const revoke = action.slice(action.indexOf("export async function revokePartnerInvitation"));
+    expect(revoke).not.toContain("REWARDS_PARTNER_PROVISIONING_ENABLED");
+  });
+});
+
+describe("partner invitation admin API gateway", () => {
+  it("sends exact prebind authority with bearer and idempotency", async () => {
+    const request = vi.fn<typeof fetch>(async () => Response.json({
+      ...exact, staffId: "00000000-0000-4000-8000-000000000004", status: "prebound",
+    }));
+    await expect(prebindRewardsPartnerInvitation({
+      ...exact, email: "person@example.test", displayName: "Person",
+    }, "session-token", "idempotency-key-0001", request)).resolves.toEqual({ state: "prebound" });
+    const [url, options] = request.mock.calls[0];
+    expect(String(url)).toBe("https://rewards.example.test/v1/web/admin/partner-invitations/prebind");
+    expect(options?.headers).toMatchObject({ authorization: "Bearer session-token", "idempotency-key": "idempotency-key-0001" });
+  });
+
+  it("rejects a mismatched acknowledgement and maps disabled provisioning", async () => {
+    const mismatch = vi.fn(async () => Response.json({ ...exact, partnerId: userId, staffId: "00000000-0000-4000-8000-000000000004", status: "prebound" }));
+    await expect(prebindRewardsPartnerInvitation({ ...exact, email: "person@example.test", displayName: "Person" }, "session", "idempotency-key-0001", mismatch)).resolves.toEqual({ state: "unavailable" });
+    const disabled = vi.fn(async () => Response.json({ code: "partner_provisioning_unavailable" }, { status: 503 }));
+    await expect(prebindRewardsPartnerInvitation({ ...exact, email: "person@example.test", displayName: "Person" }, "session", "idempotency-key-0001", disabled)).resolves.toEqual({ state: "disabled" });
+  });
+
+  it("supports exact revocation without depending on the create gate", async () => {
+    const request = vi.fn(async () => Response.json({ ...exact, staffId: "00000000-0000-4000-8000-000000000004", status: "revoked" }));
+    await expect(revokeRewardsPartnerInvitation({ ...exact, reason: "No longer required" }, "session", "idempotency-key-0001", request)).resolves.toEqual({ state: "revoked" });
+  });
+});
