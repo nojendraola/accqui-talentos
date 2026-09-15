@@ -23,7 +23,8 @@ import {
 import { DiscoveryFilters } from "@/components/rewards/DiscoveryFilters";
 import { EventsEntryCard } from "@/components/events/EventsEntryCard";
 import { PartnersJourneyNav } from "@/components/events/PartnersJourneyNav";
-import { isPreviewEnabled, previewEvents, isOnSale } from "@/lib/events/preview-fixtures";
+import { isPreviewEnabled, isOnSale } from "@/lib/events/preview-fixtures";
+import { listCatalogueEvents } from "@/lib/events/catalogue";
 // The Partners area renders the shared journey navigation and Events entry
 // card, so it needs their stylesheet as well as the Events subtree does.
 import "@/app/designs/events.css";
@@ -78,9 +79,9 @@ function HomePage() {
 // When the Events preview is on, this is where the journey starts: the shared
 // journey navigation (including My tickets) and an entry point into Events.
 // When it is off, this renders exactly as it did before.
-function DiscoverPage() {
+async function DiscoverPage() {
   const eventsPreview = isPreviewEnabled();
-  const onSaleCount = eventsPreview ? previewEvents().filter(isOnSale).length : 0;
+  const onSaleCount = eventsPreview ? (await listCatalogueEvents()).filter(isOnSale).length : 0;
   return (
     <>
       {eventsPreview ? <PartnersJourneyNav active="partners" /> : null}

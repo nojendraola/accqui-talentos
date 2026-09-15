@@ -25,10 +25,10 @@ import {
   formatPence,
   formatPoints,
   isOnSale,
-  previewEvent,
   purchasableLimit,
   PREVIEW_AVAILABLE_POINTS,
 } from "@/lib/events/preview-fixtures";
+import { findCatalogueEvent } from "@/lib/events/catalogue";
 
 export const metadata: Metadata = { title: "Checkout" };
 
@@ -46,7 +46,7 @@ function clampInt(raw: string | undefined, fallback: number, min: number, max: n
 export default async function CheckoutPage({ params, searchParams }: Props) {
   const { eventId } = await params;
   const query = await searchParams;
-  const event = previewEvent(eventId);
+  const event = await findCatalogueEvent(eventId);
   if (!event) notFound();
 
   const limit = purchasableLimit(event);

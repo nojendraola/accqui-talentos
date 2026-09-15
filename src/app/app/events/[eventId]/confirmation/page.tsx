@@ -21,10 +21,10 @@ import {
   formatEventTime,
   formatPence,
   formatPoints,
-  previewEvent,
   purchasableLimit,
   PREVIEW_AVAILABLE_POINTS,
 } from "@/lib/events/preview-fixtures";
+import { findCatalogueEvent } from "@/lib/events/catalogue";
 
 export const metadata: Metadata = { title: "Order confirmed (sample)" };
 
@@ -42,7 +42,7 @@ function clampInt(raw: string | undefined, fallback: number, min: number, max: n
 export default async function ConfirmationPage({ params, searchParams }: Props) {
   const { eventId } = await params;
   const query = await searchParams;
-  const event = previewEvent(eventId);
+  const event = await findCatalogueEvent(eventId);
   if (!event) notFound();
 
   const quantity = clampInt(query.quantity, 1, 1, Math.max(purchasableLimit(event), 1));

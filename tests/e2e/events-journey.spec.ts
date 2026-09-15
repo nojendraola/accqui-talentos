@@ -256,6 +256,62 @@ test.describe("Demo ticket credentials", () => {
   });
 });
 
+test.describe("The approved design, held to in the real application", () => {
+  // The clickable artifact approved on 15 September 2026 is a DESIGN REFERENCE.
+  // These assertions are what keep the running application matching it, because
+  // an artifact cannot fail a build and this can.
+
+  test("uses the official Accqui logo asset, not a typed approximation", async ({ page }) => {
+    // The design feedback was explicit: the official lockup, never text styled to
+    // look like it. Asserting the asset path is what stops a later refactor
+    // quietly replacing the image with a styled <span>.
+    for (const path of ["/app/discover", "/app/events", "/app/events/tickets"]) {
+      await page.goto(path);
+      await dismissCookieBanner(page);
+      const lockup = page.locator('header.ev-header img[src*="logo-lockup"]');
+      await expect(lockup, `${path} must render the official lockup`).toBeVisible();
+      const src = await lockup.getAttribute("src");
+      expect(src).toMatch(/logo-lockup-(ink|paper)\.png/);
+      // The asset must load, not 404 into a broken image.
+      const natural = await lockup.evaluate((img: HTMLImageElement) => img.naturalWidth);
+      expect(natural, "the logo asset must actually load").toBeGreaterThan(0);
+    }
+  });
+
+  test("keeps the logo's natural proportions rather than distorting it", async ({ page }) => {
+    await page.goto("/app/events");
+    const box = await page.locator('header.ev-header img[src*="logo-lockup"]').boundingBox();
+    expect(box).not.toBeNull();
+    // 965:268 is the asset's natural ratio. A squashed logo is a brand defect
+    // that no other test would notice.
+    const ratio = box!.width / box!.height;
+    expect(Math.abs(ratio - 965 / 268)).toBeLessThan(0.25);
+  });
+
+  test("the journey navigation offers the three approved destinations, in order", async ({ page }) => {
+    await page.goto("/app/discover");
+    await dismissCookieBanner(page);
+    const links = page.locator("header.ev-header nav a");
+    await expect(links).toHaveCount(3);
+    await expect(links.nth(0)).toContainText("Partners");
+    await expect(links.nth(1)).toContainText("Events");
+    await expect(links.nth(2)).toContainText("My tickets");
+  });
+
+  test("every journey navigation target meets the 44px touch size", async ({ page }) => {
+    // The approved prototype specified 44px targets. Asserted rather than
+    // trusted, because a padding change elsewhere can quietly shrink them.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/app/events");
+    await dismissCookieBanner(page);
+    const links = page.locator("header.ev-header nav a");
+    for (let i = 0; i < await links.count(); i += 1) {
+      const box = await links.nth(i).boundingBox();
+      expect(box!.height, `navigation target ${i} is too small to tap`).toBeGreaterThanOrEqual(44);
+    }
+  });
+});
+
 test.describe("Responsive layout", () => {
   for (const [name, width] of [["phone", 390], ["tablet", 768], ["desktop", 1440]] as const) {
     test(`no horizontal overflow at ${name} (${width}px)`, async ({ page }) => {

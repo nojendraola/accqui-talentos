@@ -41,6 +41,9 @@ Accepted decisions are changed through a reviewed pull request that explains the
   Accqui's official logo assets and route-scoped `My tickets` visibility. Visual design
   only — not deployment, migration, live payments, production financial writes, a merge,
   or O1/O2/O3.
+- Events clickable customer walkthrough: **APPROVED 15 September 2026** by the Accqui
+  product owner (<https://claude.ai/artifact/X3tGjXLG7NnC5zfQVxHF5s>). Customer visuals and
+  interactions only — not simulated financial behaviour, deployment, migration or merging.
 - Events Rewards points contract: an order-scoped hold/release/redeem/reverse API does
   NOT exist on any `accqui-mobile` branch (verified 14 September 2026 across `main` and
   PRs #1–4). The existing reservation is offer-and-voucher-scoped and must not be reused

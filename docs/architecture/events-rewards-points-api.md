@@ -1,9 +1,14 @@
 # Order-scoped Rewards points API — proposed contract
 
-Status: **proposal for a contract that does not exist yet.** No code in `accqui-mobile` has
-been changed and none is authorized by this document. This is the interface Events needs,
-written down so the Rewards owner can accept, amend or reject it before anyone builds
-against it.
+Status: **FINALISED as a proposal, 15 September 2026.** The five operations, their
+idempotency, concurrency and late-payment rules are settled on the Events side and will not
+drift further without a documented reason. No code in `accqui-mobile` has been changed and
+none is authorized by this document. It now needs the Rewards owner to accept, amend or
+reject it — that decision is the gate on Events increment 4.
+
+**No second mutable points balance is created by any of this.** Events stores a durable
+operation id and the amount that operation moved, and nothing else. The Rewards Cloud SQL
+ledger stays the only place a balance exists.
 
 **Owner: `accqui-mobile`.** The Rewards service and its Cloud SQL ledger are the sole
 authority for points. Events never writes a ledger entry, never caches a balance, and
@@ -184,6 +189,24 @@ Two boundaries that must hold whoever writes it:
 - **Voucher and order holds stay separate** — separate module, separate table or an
   explicit `kind` discriminator, and no shared expiry job. The voucher timer must not be
   able to reach an order hold.
+
+## The next coordinated increment, concretely
+
+One reviewable pull request in `accqui-mobile`, contract only, no implementation:
+
+1. Add the five paths to `backend/contracts/openapi.yaml` with the request and response
+   schemas above, the existing `IdempotencyKey` parameter and the existing error responses.
+2. Add the TypeScript types beside them.
+3. Add a contract test in the shape of `backend/src/__tests__/partner-invitation-admin-contract.test.ts`
+   that asserts the paths exist and are gated off by default.
+
+That PR settles the shape without anyone writing SQL, and it is cheap to argue about. The
+migration, repository and routes follow as separate increments, each behind a default-off
+gate in the style of `SUPABASE_PARTNER_PROVISIONING_ENABLED`.
+
+**Events cannot start its inventory-and-orders increment until step 1 is agreed**, because
+an order that reserves inventory without a matching points hold is an order that can take
+a customer's seat and then fail to price it.
 
 ## Open decisions for the Rewards owner
 

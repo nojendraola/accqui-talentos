@@ -63,6 +63,24 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   dependency, no payment, no points movement, no email, no admissible ticket. 33 Events
   Playwright tests plus 14 guard unit tests.
 
+- **Events PostgreSQL foundation is live against a local database** on
+  `claude/events-ticketing-v1-db` (PR #34). `services/events-ticketing/` holds the schema
+  (`db/001_events_foundation.sql`), a one-shot migrator, validation, the staff
+  authorization seam, the repository and an HTTP surface. Staff can create, amend,
+  allocate and transition events; customers discover published ones through
+  `GET /v1/events`, which reads a view that cannot return a draft. 47 service tests, 36 of
+  them against real PostgreSQL 16. **No Cloud SQL instance exists and nothing chargeable
+  was provisioned.** The web app's `package.json` is untouched: the service is its own
+  package with a single dependency (`pg`), following the existing `services/*` pattern.
+
+- **Staff authorization is deliberately unimplemented for production.**
+  `createProductionAuthorizer()` refuses every request and says why. It depends on
+  `accqui-mobile` `ola/supabase-rewards-identity` (`b9db817`, open draft PR #1) —
+  `createMemberIdentityVerifier()`, `memberSubjectRef()`, `parseOpsPrincipal()` and
+  `activatePrincipal()`. The development authorizer cannot be constructed when
+  `NODE_ENV=production`, requires `EVENTS_DEV_STAFF_AUTH` to be exactly `"true"` and a
+  token of at least 24 characters, and grants access to a local database only.
+
 - **My tickets scope**, asserted in `tests/e2e/events-journey.spec.ts`: present on
   `/app/discover`, `/app/partner/<slug>` and `/app/events/**`; absent from `/`, `/app`,
   `/app/rewards`, `/app/journeys`, `/app/rent` and the public `/partners` merchant page.

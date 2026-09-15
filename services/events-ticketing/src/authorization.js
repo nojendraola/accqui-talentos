@@ -1,0 +1,134 @@
+// Staff authorization for Events administration.
+//
+// ── THE DEPENDENCY, NAMED EXACTLY ───────────────────────────────────────────
+// Production staff authorization is NOT IMPLEMENTED here, and cannot be yet. It
+// depends on work that is written but unmerged:
+//
+//   repo:   nojendraola/accqui-mobile
+//   branch: ola/supabase-rewards-identity   commit b9db817   (open draft PR #1)
+//   files:  backend/src/runtime/auth.ts     — createMemberIdentityVerifier(),
+//                                             createSupabaseIdentityVerifier(),
+//                                             memberSubjectRef()
+//           backend/src/operations/claims.ts — parseOpsPrincipal(), the
+//                                             `accqui_role` claim policy
+//           backend/src/operations/repository.ts — activatePrincipal(), which
+//                                             re-checks the claim against the
+//                                             authoritative membership tables
+//                                             on EVERY request
+//
+// That stack already does the hard part correctly: issuer-routed verifier
+// selection, strict per-provider signature/issuer/audience checks, `accqui_role`
+// treated as an untrusted claim that a policy accepts or rejects, and a live
+// membership re-check so a revoked operator loses access immediately rather
+// than when a token happens to expire.
+//
+// Events must CONSUME that, not build a second staff authority. Until it is
+// merged and reachable, `createProductionAuthorizer()` fails closed on every
+// request. It does not "allow for now"; it refuses.
+//
+// ── WHY PARTNER ACCESS IS NOT STAFF ACCESS ──────────────────────────────────
+// A merchant with partner access can administer their own offers. That is not
+// permission to create an Accqui event, set an allocation Accqui paid for, or
+// change a price floor. Events administration is an `accqui`-scope operation,
+// never a `partner`-scope one, and this module never reads a partner claim.
+
+export class AuthorizationError extends Error {
+  constructor(message = "You do not have access to this area.") {
+    super(message);
+    this.name = "AuthorizationError";
+    this.httpStatus = 403;
+    this.code = "operations_forbidden";
+  }
+}
+
+export class AuthenticationError extends Error {
+  constructor(message = "Please sign in again.") {
+    super(message);
+    this.name = "AuthenticationError";
+    this.httpStatus = 401;
+    this.code = "authentication_required";
+  }
+}
+
+function bearer(header) {
+  if (typeof header !== "string" || !header.startsWith("Bearer ")) throw new AuthenticationError();
+  const token = header.slice("Bearer ".length).trim();
+  if (!token) throw new AuthenticationError();
+  return token;
+}
+
+/**
+ * The production authorizer. Deliberately unimplemented and deliberately loud.
+ *
+ * Returning a principal here would be inventing an authority that does not
+ * exist. Throwing keeps the honest state of the world: staff administration
+ * cannot be enabled in a hosted environment until the identity bridge above is
+ * merged, deployed, and wired in.
+ */
+export function createProductionAuthorizer() {
+  return {
+    kind: "production",
+    async authorize() {
+      throw new AuthorizationError(
+        "Staff administration is not available: the Accqui identity bridge " +
+          "(accqui-mobile PR #1, ola/supabase-rewards-identity) is not merged or deployed.",
+      );
+    },
+  };
+}
+
+/**
+ * The development authorizer.
+ *
+ * THREE conditions, all required, none of them a default:
+ *   1. NODE_ENV must not be "production";
+ *   2. EVENTS_DEV_STAFF_AUTH must be the exact string "true";
+ *   3. EVENTS_DEV_STAFF_TOKEN must be set, at least 24 characters, and is
+ *      compared in full.
+ *
+ * It grants access to a LOCAL DATABASE ONLY, because it is the only authorizer
+ * a developer can construct and it cannot be constructed in production at all.
+ * It issues nothing, signs nothing and reaches no identity provider, so there is
+ * no credential here that could be replayed anywhere else.
+ */
+export function createDevelopmentAuthorizer(env = process.env) {
+  if (env.NODE_ENV === "production") {
+    throw new Error("The development staff authorizer must never be constructed in production");
+  }
+  if (env.EVENTS_DEV_STAFF_AUTH !== "true") {
+    throw new Error('EVENTS_DEV_STAFF_AUTH must be exactly "true" to use the development authorizer');
+  }
+  const expected = env.EVENTS_DEV_STAFF_TOKEN;
+  if (typeof expected !== "string" || expected.length < 24) {
+    throw new Error("EVENTS_DEV_STAFF_TOKEN must be set and at least 24 characters");
+  }
+  const actor = env.EVENTS_DEV_STAFF_ACTOR || "dev:local-operator";
+
+  return {
+    kind: "development",
+    async authorize(headers) {
+      const token = bearer(headers.authorization);
+      if (token.length !== expected.length) throw new AuthorizationError();
+      // Length-equal comparison without early exit. Not a meaningful defence for
+      // a local-only token, but the shape is what the production path needs and
+      // copying a sloppy comparison forward is how it ends up shipped.
+      let diff = 0;
+      for (let i = 0; i < token.length; i += 1) diff |= token.charCodeAt(i) ^ expected.charCodeAt(i);
+      if (diff !== 0) throw new AuthorizationError();
+      return { kind: "STAFF", ref: actor, scope: "accqui", source: "development" };
+    },
+  };
+}
+
+/**
+ * Pick an authorizer from the environment.
+ *
+ * In production this is always the production authorizer, whatever the other
+ * variables say — the development one cannot even be constructed there.
+ */
+export function resolveAuthorizer(env = process.env) {
+  if (env.NODE_ENV !== "production" && env.EVENTS_DEV_STAFF_AUTH === "true") {
+    return createDevelopmentAuthorizer(env);
+  }
+  return createProductionAuthorizer();
+}
