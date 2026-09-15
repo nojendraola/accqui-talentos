@@ -171,13 +171,37 @@ revision `accqui-rewards-api-staging-00017-gzm` now serves reviewed image digest
 at 100% traffic. Health checks return 200 and both disabled invitation endpoints
 return their expected 503 responses.
 
-Remaining rollout order is mandatory: configure Netlify's staging-only
-Supabase/API/site values and secrets; deploy web with provisioning and acceptance
-false; verify exact staging origins and issuer binding; run the real
-two-user/two-business matrix; enable provisioning for a controlled operator test;
-enable acceptance only after successful dual-store read-back; rehearse disabling
-creation while confirming revocation still works. Merge the stacked pull requests
-in dependency order after their gates pass. No invitation has been issued.
+Remaining rollout order is mandatory: run the real two-user/two-business matrix;
+enable provisioning for a controlled operator test; enable acceptance only after
+successful dual-store read-back; rehearse disabling creation while confirming
+revocation still works. Merge the stacked pull requests in dependency order after
+their gates pass. No invitation has been issued.
+
+## Default-off web staging deployment — 15 September 2026
+
+Netlify deploy `6aa88bd934e74ca896295b51` serves this branch at
+`https://rewards-supabase-staging--accqui.netlify.app`. The exact Product
+Staging Supabase URL and publishable key, staging Rewards API origin, site origin
+and server-only service key/invitation pepper were supplied independently to the
+build and function runtime. Both invitation switches were fixed to `false`.
+
+The first build attempt failed before upload because local Netlify CLI did not
+inject branch-context values into the Next.js subprocess. The staging wrapper
+then supplied the values explicitly. Live checks against both the immutable
+permalink and alias found the staging project reference in HTML and downloaded
+client bundles and no production project reference. Signed-out app and partner
+portal routes redirect to the same-origin sign-in page. The final deploy is ready;
+production remains on its separate `main` deployment.
+
+The root layout's Supabase preconnect hint was changed from a hardcoded production
+origin to `NEXT_PUBLIC_SUPABASE_URL` after verification exposed the mismatch.
+Node 22 is now pinned for future hosted builds; this manual deploy's functions run
+on Netlify's supported Node 24 fallback. Typecheck and all 31 focused invitation
+boundary tests pass.
+
+Remaining rollout: run the controlled two-user/two-business dual-store matrix,
+prove revocation and rollback again, and only then consider enabling provisioning.
+Acceptance stays disabled until exact dual-authority read-back passes.
 
 ## Implemented write-boundary requirements
 

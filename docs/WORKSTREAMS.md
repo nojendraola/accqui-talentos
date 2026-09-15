@@ -11,7 +11,7 @@ Claim an owner and branch before changing code. One person owns a workstream at 
 | DB-01 | Partner tenant access migration | Applied to Accqui Product Staging | Migrations 0040–0042 on ID-01 branch | Identity contract | Read-only RLS verified; anonymous and authenticated writes denied |
 | API-01 | Web Rewards read gateway | Signed-in staging read smoke passed | `ola/supabase-rewards-identity` | ID-01 | Live balance, ledger, catalogue, offers and journeys; no fixture fallback |
 | API-02 | Governed Rewards writes | Catalogue-only enabled in staging after live persistence/isolation/rollback; financial writes off | API branch `ola/supabase-rewards-identity` | API-01, DB-01, reconciliation | Independent personalisation, visits, rent, redemptions and open-banking gates |
-| PARTNER-01 | Partner onboarding and tenant management | Supabase and Cloud SQL invitation schemas applied; API staging-deployed and fail-closed; web deploy and runtime matrix pending; all invitation flags off | Web `ola/partner-invitation-admin` PR #30; API `ola/partner-invitation-admin` PR #4 | DB-01, API-01 | Exact readonly subject/partner binding; hash-only invitations; dual-store activation/revocation; financial access remains disabled |
+| PARTNER-01 | Partner onboarding and tenant management | Supabase and Cloud SQL invitation schemas applied; API and web staging-deployed and fail-closed; runtime matrix pending; all invitation flags off | Web `ola/partner-invitation-admin` PR #30; API `ola/partner-invitation-admin` PR #4 | DB-01, API-01 | Exact readonly subject/partner binding; hash-only invitations; dual-store activation/revocation; financial access remains disabled |
 | RENT-01 | Direct rent evidence verification | Planned | New dedicated branch | API-02 | Landlord/agency/friend/student accommodation flows and international prepayment |
 | WALLET-01 | Apple and Google Wallet membership pass | Planned | Mobile/service repository branch | Identity bridge, ledger read API | Pass issuance and server-pushed balance updates |
 | GIFTCARD-01 | Authorised supplier integration | Commercial dependency | Separate service branch | Supplier contract | Catalogue, purchase, fulfilment, reconciliation and refund handling |
@@ -24,9 +24,8 @@ stacked on #29) and API `ola/partner-invitation-admin` (PR #4, stacked on #3).
 Acceptance and super-admin readonly provisioning/revocation are implemented. The
 two Supabase migrations are applied and registered on product staging with live
 grant, RLS and role-guard verification. Cloud SQL migration 014 and the API
-deployment are complete with both invitation flags off. Next: configure and
-deploy the web branch with the correct Netlify staging-only environment, then run
-the documented dual-store runtime matrix before controlled enablement.
+and web deployments are complete with both invitation flags off. Next: run the
+documented dual-store runtime matrix before controlled enablement.
 
 Partner locations follow-up: Ola/Codex owns `ola/partner-locations`, PR #27 stacked
 on #26. The read-only screen is staging-deployed. API PR #2 passed live
