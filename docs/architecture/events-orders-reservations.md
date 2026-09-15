@@ -232,11 +232,22 @@ process, and loses them on restart. That is not a gap to be fixed by persisting 
 persisting them is the thing the architecture forbids, and a balance in the ticketing
 database would be a second authority whose first act is to disagree with the first.
 
-It implements the *semantics* of the proposed contract, including the **encumbered
-balance**: a hold is subtracted from what can be spent. The live Rewards ledger does **not**
-do this today — measured, `available_points` counts confirmed movements only, so a pending
-debit leaves it unchanged (see PR #5). The adapter models the corrected behaviour rather
-than the current one, and the contract records that gap as a decision for the Rewards owner.
+It implements the *semantics* of the real ledger, including the **encumbered balance**: a
+hold is subtracted from what can be spent.
+
+> **Correction.** An earlier revision of this section claimed the live Rewards ledger does
+> **not** do this, and cited a measurement. **That claim was wrong and is withdrawn.**
+> `006_local_offer_redemptions.sql` in `accqui-mobile` already replaces the 001 definition
+> of `member_point_balances` so that `available_points` subtracts pending debits, and an
+> existing test pins it. The measurement was taken against a local database built from a
+> *subset* of the migration chain, which reproduced a schema superseded five migrations
+> earlier. The adapter's behaviour was right; the reason given for it was not.
+
+Because the real view aggregates over **all** ledger entries regardless of event type, an
+Events hold encumbers voucher spending and an outstanding voucher hold encumbers Events —
+with no second balance and no change to the voucher code path. The adapter therefore models
+the real rule, not a proposed one, and swapping it for the live service is
+behaviour-preserving.
 
 `GET /v1/me/points` is a **pass-through** so a screen can show a true number instead of a
 hard-coded one. It stores nothing and computes nothing. It is deliberately not called
@@ -278,10 +289,10 @@ orders reference the value they were priced against.
 | --- | --- | --- |
 | 1 | Zero-cash policy — options A/B/C in `events-cloud-sql.md`. Refused as unavailable until settled | you |
 | 2 | Payment provider, and therefore the real minimum chargeable amount. The 30p placeholder is not a provider fact | you |
-| 3 | Acceptance of the Rewards points contract (PR #5), including whether `spendable_points` also fixes voucher affordability | you + Rewards |
+| 3 | Acceptance of the Rewards points contract (PR #5) | you + Rewards |
 | 4 | Cancelling an event with committed orders: refund and points-reversal behaviour | you |
 | 5 | How long an unknown-outcome hold may stay open, and who owns that queue | you |
-| 6 | Merge and deployment of `nojendraola/accqui-mobile` PR #1, without which no real member can be identified | you |
+| 6 | Deployment of the identity bridge. PR #1 was **merged on 15 September 2026**, so it is on `main`; merged is not deployed | you |
 | 7 | Cloud SQL instance, region, tier and backups — **chargeable** | you |
 
 ---

@@ -65,12 +65,16 @@ export function createProductionRewardsAdapter() {
 /**
  * The development stand-in.
  *
- * It implements the SEMANTICS of the proposed contract, not a simulation of the
- * real service's performance or failure modes, so that the order code exercises
- * the same state machine it will meet in production:
- *   * a hold encumbers immediately and is invisible to later affordability
- *     checks only because it is SUBTRACTED, not because it is confirmed —
- *     this is the encumbered-balance rule from the contract;
+ * It implements the SEMANTICS of the real Rewards ledger, not a simulation of
+ * the real service's performance or failure modes, so that the order code
+ * exercises the same state machine it will meet in production:
+ *   * a hold is SUBTRACTED from what can be spent while it is outstanding, and
+ *     becomes a real debit only on redemption. This mirrors
+ *     `accqui.member_point_balances.available_points`, which since migration 006
+ *     of accqui-mobile already counts confirmed movements plus outstanding
+ *     pending debits. (An earlier comment here claimed the live ledger did not
+ *     do this. That claim was measured against a database rebuilt from only part
+ *     of the migration chain, and is withdrawn.);
  *   * redeem, release and reverse are idempotent;
  *   * release is refused while a payment attempt is open;
  *   * expiry never releases anything, because nothing here reads the clock.

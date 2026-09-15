@@ -56,6 +56,20 @@ Accepted decisions are changed through a reviewed pull request that explains the
   Events orders and reservations DID proceed, against an explicit development Rewards
   adapter that refuses to run in production — superseding the earlier note that they could
   not start until the contract was settled.
+- Events points affordability: an earlier finding that the Rewards ledger does not
+  encumber held points was WRONG and is WITHDRAWN. `accqui.member_point_balances
+  .available_points` has subtracted pending debits since accqui-mobile migration 006, and
+  an existing integration test pins it. The error came from measuring a local database
+  rebuilt from only part of the migration chain, which reproduced a superseded schema. No
+  `spendable_points` column is needed and none will be added.
+- Events shared-balance behaviour: **APPROVED 15 September 2026** by the Accqui product
+  owner. An active website Events hold reduces points available to spend everywhere,
+  including in the mobile app, because there is one ledger. `confirmed`, `pending` and
+  `available` stay separately reported so a held point is distinguishable from a spent one.
+  No second mutable balance.
+- Events is WEBSITE-ONLY. Mobile client screens, navigation and client code are not
+  modified. The shared Rewards backend in accqui-mobile gains order-scoped points
+  operations; the mobile app consumes the same balance it always did.
 - Events event price freeze (PR #34, migration 001): the restriction that `minimum_pence`
   could not change after publication was introduced by the implementer, **was not
   approved**, and is REMOVED by migration 002. The freeze the product requires is on
