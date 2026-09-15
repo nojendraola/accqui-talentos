@@ -1,6 +1,6 @@
 # Accqui team handoff
 
-Last updated: 12 September 2026
+Last updated: 13 September 2026
 
 This file is the durable starting point for developers and coding agents on any computer. GitHub synchronises code; these checked-in documents synchronise context. A chat transcript is useful history, but it is not the source of truth for architecture, ownership or release state.
 
@@ -19,6 +19,20 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
 - Netlify preview, CI build, lint, type checks, 899 unit tests and 114 Playwright tests passed for PR #23.
 - Financial actions remain disabled until staging identity, API and reconciliation checks pass.
 - Partner-access migrations 0040–0042 are applied to Accqui Product Staging.
+- Partner invitation migrations `20260912235408` (acceptance) and
+  `20260913154605` (administrator provisioning/revocation plus profile-role
+  protection) are applied and registered on Accqui Product Staging. RLS, RPC
+  grants and an authenticated self-promotion rejection were verified live. Both
+  invitation feature flags remain off; no invitation or membership was created.
+- Cloud SQL migration 014 is applied to Rewards staging. API revision
+  `accqui-rewards-api-staging-00017-gzm` serves the immutable reviewed image at
+  100% traffic; health checks return 200 and both invitation endpoints fail closed
+  with their feature-disabled 503 responses.
+- Web deploy `6aa88bd934e74ca896295b51` serves the invitation-admin branch at
+  `https://rewards-supabase-staging--accqui.netlify.app`. Live HTML and client
+  bundle checks contain only the Product Staging Supabase project reference.
+  Protected-route redirects pass and production remains on its unchanged
+  `main` deployment. Both invitation switches remain false.
 - The Supabase renter identity bridge is deployed to staging; existing Firebase mobile identities remain separate unless explicitly linked.
 - Saved places passed live web persistence, cross-account isolation and hosted rollback. Only catalogue personalisation is enabled in staging; financial capabilities remain off. See `docs/architecture/rewards-web-v1.md` for exact revisions and cleanup evidence.
 - Migration credential follow-up resolved: the one-off fixture runner omitted the whitespace trimming already present in the real migrator. A hosted read-only check authenticated successfully and confirmed migration records 1–13. No password reset or secret change was needed.
@@ -27,14 +41,13 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
 
 ## Start-of-task checklist
 
-Onboarding continuation: `ola/partner-onboarding-status` adds own-assignment next
-steps and the proposed contract in `docs/architecture/partner-invitation-contract.md`.
-It does not send or accept invitations. 915 pure tests, 44 mocked Rewards boundary
-tests, application typecheck and targeted lint passed. PR #28 is staging-deployed
-as `6aa5e05eb05d0260d4962bf5` (runtime `d324f8d`); two-account browser acceptance
-passed on mobile and desktop, fixtures cleaned up. See the contract's deployment
-lessons before building: Netlify can override shell public Auth values. Invitation
-acceptance is still unimplemented; API flags and production remain unchanged.
+Invitation continuation: web PRs #29–#30 and API PRs #3–#4 implement default-off
+acceptance plus super-admin-only readonly provisioning/revocation. The web admin
+diff passed a complete Codex Security review with zero reportable findings. The
+two Supabase migrations and Cloud SQL migration 014 are now applied to staging,
+and both the API and web are deployed with both invitation flags off. The
+two-user/two-business runtime matrix remains pending. Do not enable either
+invitation flag or issue an invitation yet.
 
 Latest partner continuation: `ola/partner-locations` / PR #27 is deployed to web
 staging (source `75b31f0`). Location reads, safe error states and active navigation

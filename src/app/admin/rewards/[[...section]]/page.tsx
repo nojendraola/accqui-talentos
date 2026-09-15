@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AdminPartnerAccessStatus } from "@/components/rewards/PartnerAccessStatus";
+import { PartnerInvitationAdmin } from "@/components/rewards/PartnerInvitationAdmin";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, BadgePoundSterling, BookOpenCheck, Building2, CircleCheck, CircleDollarSign, Clock3, Gift, ReceiptText, ShieldAlert } from "lucide-react";
 import { rewardsAdminSections } from "@/lib/rewards/catalogue";
@@ -43,6 +44,7 @@ export default async function RewardsAdminPage({ params }: Props) {
   const raw = segments?.[0] ?? "overview";
   if ((segments?.length ?? 0) > 1 || (raw !== "overview" && !Object.hasOwn(rewardsAdminSections, raw))) notFound();
   if (!(process.env.NODE_ENV !== "production" && process.env.ACCQUI_REWARDS_DESIGN_PREVIEW === "true")) {
+    if (raw === "partners") return <PartnerInvitationAdmin />;
     return <AdminPartnerAccessStatus title={raw === "overview" ? "Rewards command centre" : rewardsAdminSections[raw as keyof typeof rewardsAdminSections].title} />;
   }
   if (raw === "overview") return <Overview />;

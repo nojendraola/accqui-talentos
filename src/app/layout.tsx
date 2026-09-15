@@ -116,6 +116,10 @@ export const viewport: Viewport = {
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const supabaseOrigin =
+    process.env.NEXT_PUBLIC_SUPABASE_URL ??
+    "https://kslhjgbvivxtgbeikpsr.supabase.co";
+
   return (
     <html
       lang="en-GB"
@@ -128,8 +132,8 @@ export default function RootLayout({
             request by establishing the TCP + TLS handshake before JS runs.
             Only the client-facing Supabase host is relevant here (Resend +
             Cal.com are server-only and won't benefit). */}
-        <link rel="preconnect" href="https://kslhjgbvivxtgbeikpsr.supabase.co" crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href="https://kslhjgbvivxtgbeikpsr.supabase.co" />
+        <link rel="preconnect" href={supabaseOrigin} crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href={supabaseOrigin} />
       </head>
       <body className="min-h-full flex flex-col">
         {/* No-JS fallback: Framer Motion sets initial={{opacity:0}} inline on
