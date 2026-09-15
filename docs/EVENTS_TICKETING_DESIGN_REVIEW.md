@@ -74,6 +74,23 @@ This is a scripted Figma prototype, not running application code. Buttons naviga
 - Lint, application/test TypeScript, unit tests, production build, Playwright, real-phone tests and dependency audits are deferred until the approved implementation increments. They were not run for this documentation-only change and no inherited results are presented as current evidence.
 - No application code, migration, deployment, real payment, email send, production financial write or merge performed.
 
+## Clickable artifact approval — 15 September 2026
+
+The Accqui product owner reviewed a clickable walkthrough of the customer journey and
+**approved the customer visuals and interactions**, describing them as simple and
+intuitive.
+
+- Artifact: <https://claude.ai/artifact/X3tGjXLG7NnC5zfQVxHF5s> ("Accqui Events Walkthrough")
+- Scope approved: the Partners area entry point, Events listing, event detail, quantity
+  and points selection, the checkout summary with no booking fee, the sample confirmation
+  and My tickets — at desktop and phone widths.
+- Recorded by role, not by a name inferred from a connected account.
+
+**Explicitly NOT approved by it:** simulated financial behaviour, production deployment,
+data or user migration, and merging. The artifact is a **design reference**. The
+repository remains the source of application code, and `tests/e2e/events-journey.spec.ts`
+is what holds the running application to the approved behaviour.
+
 ## Implementation progress
 
 **Increment 1a — pure pricing core (this change).** `src/lib/events/pricing.ts`

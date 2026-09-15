@@ -2,6 +2,9 @@
 
 # dependencies
 /node_modules
+# Service packages under services/* install their own dependencies; the root
+# rule is anchored, so it does not reach them.
+services/*/node_modules
 /.pnp
 .pnp.*
 .yarn/*

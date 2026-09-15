@@ -14,10 +14,10 @@ import {
   formatEventTime,
   formatPence,
   isOnSale,
-  previewEvents,
   remaining,
   type PreviewEvent,
 } from "@/lib/events/preview-fixtures";
+import { catalogueSource, listCatalogueEvents } from "@/lib/events/catalogue";
 
 export const metadata: Metadata = { title: "Events near you" };
 
@@ -105,7 +105,7 @@ function EventsSkeleton() {
 /** Async so the Suspense boundary above is real. Today it resolves instantly
  *  from fixtures; the shape is what a Cloud Run catalogue fetch will need. */
 async function EventsList() {
-  const events = previewEvents();
+  const events = await listCatalogueEvents();
   return (
     <div className="ev-grid">
       {events.map((event) => (
@@ -115,8 +115,8 @@ async function EventsList() {
   );
 }
 
-export default function EventsListingPage() {
-  const events = previewEvents();
+export default async function EventsListingPage() {
+  const events = await listCatalogueEvents();
 
   if (events.length === 0) {
     return (
@@ -157,7 +157,10 @@ export default function EventsListingPage() {
 
       <p className="ev-note" style={{ marginTop: 18 }}>
         <Ticket size={13} style={{ verticalAlign: -2, marginRight: 5 }} aria-hidden />
-        Availability is indicative and is confirmed when you check out.
+        Availability is indicative and is confirmed when you check out.{" "}
+        {catalogueSource() === "service"
+          ? "These events are read live from the Events service database."
+          : "These events are hard-coded samples; no database is connected."}
       </p>
     </>
   );

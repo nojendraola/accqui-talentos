@@ -7,7 +7,7 @@ Claim an owner and branch before changing code. One person owns a workstream at 
 | ID | Workstream | State | Base / branch | Depends on | Primary boundary |
 | --- | --- | --- | --- | --- | --- |
 | WEB-01 | Rewards renter, partner and admin interface | In review | `feat/rewards-web-v1`, PR #23 | — | `src/app/app`, `src/app/partners`, `src/app/admin/rewards`, Rewards CSS/components |
-| EVENTS-01 | Events ticketing v1 | Design APPROVED 14 Sep 2026; pricing core PR #32; customer preview PR #33 | `claude/events-ticketing-v1-pricing` from Events `19f68ce`; draft PR #31 on `dev/codex/events-ticketing-v1`, base WEB-01 `14e4933` | Offline operating policy O1/O2/O3; ID-01 bridge; an order-scoped Rewards hold API that does not yet exist | Isolated Cloud Run/Cloud SQL ticketing; TalentOS UI. Done: pure pricing core `src/lib/events/pricing.ts`. Not built: schema, state machines, routes, UI, identity, Stripe, scanner |
+| EVENTS-01 | Events ticketing v1 | Design + clickable walkthrough APPROVED; pricing PR #32, preview PR #33, PostgreSQL foundation PR #34 | `claude/events-ticketing-v1-pricing` from Events `19f68ce`; draft PR #31 on `dev/codex/events-ticketing-v1`, base WEB-01 `14e4933` | Offline operating policy O1/O2/O3; ID-01 bridge; an order-scoped Rewards hold API that does not yet exist | Isolated Cloud Run/Cloud SQL ticketing; TalentOS UI. Done: pure pricing core `src/lib/events/pricing.ts`. Not built: schema, state machines, routes, UI, identity, Stripe, scanner |
 | ID-01 | Supabase ↔ Rewards identity bridge | Ready | Branch from WEB-01 until merged | WEB-01 | Same-origin gateway and Rewards authentication; no UI redesign |
 | DB-01 | Partner tenant access migration | Ready for staging review | Migration 0040 on WEB-01 | Identity contract | `rewards_partner_access`; apply staging only, regenerate types afterward |
 | API-01 | Web Rewards read gateway | Blocked by ID-01 | New dedicated branch | ID-01 | `/api/rewards/*` reads; no financial mutation |
@@ -65,6 +65,14 @@ points API stays owned by `accqui-mobile`; a coordinated implementation proposal
 `architecture/events-rewards-points-api.md` and no file in that repository has been changed.
 Zero-cash orders are an OPEN decision with three options costed in
 `architecture/events-cloud-sql.md`; a positive minimum price is respected in all of them.
+
+15 September (PostgreSQL foundation): events, Accqui allocation inventory and audit
+history now exist as a real schema in `services/events-ticketing/`, applied to a local
+PostgreSQL 16 cluster. Nothing is provisioned in GCP. The blocking dependency for staff
+administration is named in code and in TEAM_HANDOFF: `accqui-mobile` PR #1's identity
+bridge. The order-scoped Rewards points contract is finalised on the Events side and now
+needs the Rewards owner's decision — that is the gate on Events inventory and orders.
+Zero-cash policy and O1/O2/O3 remain unresolved.
 
 When a workstream changes state, update its row with:
 

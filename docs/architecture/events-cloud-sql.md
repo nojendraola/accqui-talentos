@@ -1,11 +1,31 @@
 # Events ticketing — Cloud SQL design
 
-Status: **design contract, nothing applied.** No Cloud SQL instance is provisioned, no
-schema exists, no migration has been written or run. This document defines what will be
-built so it can be reviewed before it is. It authorizes no provisioning and no spend.
+Status: **migration 001 written and applied to LOCAL PostgreSQL 16 only.** No Cloud SQL
+instance is provisioned, nothing is applied to any hosted database, and no chargeable
+infrastructure exists. Later migrations (reservations, orders, payments, tickets,
+admissions, outbox, recovery) remain design only.
 
-**The next increment runs on LOCAL PostgreSQL, not Cloud SQL.** No chargeable
-infrastructure is provisioned until separately approved — see "Local first" below.
+Implemented in `services/events-ticketing/`:
+
+| Piece | File |
+| --- | --- |
+| Schema, roles, constraints, triggers, view | `db/001_events_foundation.sql` |
+| One-shot migrator | `src/migrate.js` |
+| Input validation, transition table | `src/validation.js` |
+| Staff authorization seam | `src/authorization.js` |
+| Repository: events, allocation, audit | `src/repository.js` |
+| HTTP surface | `src/api.js` |
+| 47 tests, 36 against real PostgreSQL | `test/events.test.js` |
+
+Run it locally:
+
+```bash
+DATABASE_URL=postgresql://ticketing_owner@127.0.0.1:5432/ticketing npm run migrate
+TEST_DATABASE_URL=postgresql://ticketing_owner@127.0.0.1:5432/ticketing npm test
+```
+
+The database tests SKIP without `TEST_DATABASE_URL` and are reported as skipped, never as
+passes.
 
 Owner decision it implements (14 September 2026): GCP is the destination for TalentOS
 databases. Events ticketing data lives in **Cloud SQL PostgreSQL**. **No Events table is
@@ -214,6 +234,30 @@ What local PostgreSQL will NOT prove, and must not be claimed: IAM database auth
 private IP and VPC reachability, Cloud SQL Auth Proxy behaviour, backup and PITR, failover,
 or connection limits under real concurrency. Those need an instance and are gated behind
 your approval.
+
+## What 001 actually enforces, proved against a real database
+
+- `minimum_pence <= regular_pence`, both non-negative and bounded — a floor above the
+  price would make the discount cap negative.
+- `ends_at > starts_at`; `sales_close_at > sales_open_at` where both are set.
+- `max_per_account` between 1 and 50; allocation 0–1,000,000.
+- `held + committed <= allocation`, as a CHECK, so overselling is unrepresentable.
+- Allocation may rise freely; **lowering it below outstanding commitments is refused** by a
+  trigger with the real reason, not a bare constraint violation.
+- `DRAFT → PUBLISHED → SALES_CLOSED`, any → `CANCELLED`, `CANCELLED` terminal — enforced by
+  trigger, so a console session during an incident is refused too.
+- `minimum_pence` is **frozen once an event leaves DRAFT**: it is what a frozen quote was
+  computed against.
+- `ticketing.audit_events` is append-only in privilege *and* by trigger: no UPDATE or
+  DELETE grant exists, and both are refused even for a role that acquires one.
+- Customer discovery reads the `published_events` **view**, which cannot forget its own
+  `WHERE status = 'PUBLISHED'`.
+- Least privilege verified by `has_table_privilege`: `ticketing_api` cannot DELETE an
+  event or touch audit history; `ticketing_readonly` cannot INSERT; `ticketing_worker`
+  cannot UPDATE events.
+
+Concurrency is proved, not asserted: ten clients race for two tickets through the
+conditional `UPDATE`, and exactly two win.
 
 ## What must be decided before a migration is written
 

@@ -23,18 +23,17 @@ import {
   formatEventTime,
   formatPence,
   isOnSale,
-  previewEvent,
-  previewEvents,
   purchasableLimit,
   remaining,
   PREVIEW_AVAILABLE_POINTS,
 } from "@/lib/events/preview-fixtures";
+import { findCatalogueEvent, listCatalogueEvents } from "@/lib/events/catalogue";
 import { BookingPanel } from "./BookingPanel";
 
 type Props = { params: Promise<{ eventId: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const event = previewEvent((await params).eventId);
+  const event = await findCatalogueEvent((await params).eventId);
   return { title: event ? event.title : "Event" };
 }
 
@@ -53,13 +52,13 @@ export const dynamic = "force-dynamic";
 
 export default async function EventDetailPage({ params }: Props) {
   const { eventId } = await params;
-  const event = previewEvent(eventId);
+  const event = await findCatalogueEvent(eventId);
   if (!event) notFound();
 
   const left = remaining(event);
   const onSale = isOnSale(event);
   const limit = purchasableLimit(event);
-  const otherEvents = previewEvents().filter((item) => item.id !== event.id && isOnSale(item));
+  const otherEvents = (await listCatalogueEvents()).filter((item) => item.id !== event.id && isOnSale(item));
 
   return (
     <>
