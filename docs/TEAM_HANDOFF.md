@@ -46,6 +46,22 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   `accqui-mobile` `main` (`881c00b`) still accepts Identity Platform tokens only.
   Events must consume that bridge, not build a second one.
 
+- **Stripe test checkout and durable payment orchestration are implemented**
+  (15 September 2026), on branch `claude/events-ticketing-v1-stripe`. Migration 004 adds
+  payment intents, an append-only webhook event log and a durable outbox.
+  Read [Events payments](architecture/events-payments.md) before touching payment code.
+  **NOTHING HAS BEEN TESTED AGAINST STRIPE.** No key exists; not one API call has been
+  made. Signature verification is the real documented scheme and genuinely tested; the
+  request shapes are written to the documented API and unexercised; everything else is
+  tested against a development provider that agrees with itself.
+  Card only, explicitly — NOT `automatic_payment_methods`. Stripe's delayed-notification
+  methods (Bacs, SEPA, Pay by Bank, bank transfers) take days to settle, and a hold is
+  never released by a timer, so one of those would hold a scarce seat and a member's
+  points for a fortnight. Enabling one must be a code change, not a Dashboard toggle.
+  **Paid is not fulfilled.** Ticket issuance does not exist; a settled order is PAID with
+  `fulfilment_status = 'PENDING'` and the customer is told so. No screen shows a ticket,
+  and the confirmation reads the order from the database rather than from a redirect.
+
 - **The website Events service can now call the real Rewards service** (15 September
   2026), on branch `claude/events-ticketing-v1-rewards-client`. Set
   `EVENTS_REWARDS_API_BASE_URL` and the Rewards seam resolves to `rewards-service`

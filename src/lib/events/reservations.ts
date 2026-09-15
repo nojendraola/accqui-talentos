@@ -29,6 +29,9 @@ export interface Reservation {
   readonly id: string;
   readonly eventId: string;
   readonly status: string;
+  /** PENDING until ticket issuance exists. A paid order is NOT a fulfilled one,
+   *  and no screen may infer issuance from payment. */
+  readonly fulfilmentStatus?: string;
   readonly quantity: number;
   readonly regularPence: number;
   readonly minimumPence: number;
@@ -147,6 +150,66 @@ export async function memberPointsBalance(): Promise<
     // A balance that cannot be read must not break the page. The caller shows
     // the sample figure and the banner already says points are adapter-held.
     return undefined;
+  }
+}
+
+export interface PaymentSession {
+  readonly provider: string;
+  readonly paymentIntentId: string;
+  readonly clientSecret: string | null;
+  readonly amountPence: number;
+  readonly currency: string;
+  readonly reused: boolean;
+}
+
+/**
+ * Begin paying for a reservation.
+ *
+ * The amount is NOT sent: the booking service reads it from the order's frozen
+ * pricing. Nothing a browser can edit reaches the payment provider.
+ */
+export async function beginPayment(orderId: string): Promise<PaymentSession> {
+  const base = eventsApiBaseUrl();
+  if (!base) {
+    throw new ReservationRefused("service_unavailable",
+      "Payments need the Events booking service. This preview is running on sample data.");
+  }
+  const response = await fetch(`${base}/v1/orders/${encodeURIComponent(orderId)}/payment`, {
+    method: "POST",
+    headers: { accept: "application/json", "x-accqui-member-ref": developmentMemberRef() },
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  });
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = body as { code?: string; message?: string } | null;
+    throw new ReservationRefused(error?.code ?? "payment_failed",
+      error?.message ?? `The booking service returned ${response.status}.`);
+  }
+  return body as PaymentSession;
+}
+
+/** Development only. The booking service refuses this whenever a real payment
+ *  provider is configured, so it cannot be used to fabricate a settlement. */
+export async function simulatePayment(orderId: string, outcome: string): Promise<void> {
+  const base = eventsApiBaseUrl();
+  if (!base) throw new ReservationRefused("service_unavailable", "The booking service is not configured.");
+  const response = await fetch(
+    `${base}/v1/orders/${encodeURIComponent(orderId)}/payment/simulate`, {
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json",
+        "x-accqui-member-ref": developmentMemberRef(),
+      },
+      body: JSON.stringify({ outcome }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
+    throw new ReservationRefused(body?.code ?? "simulation_failed",
+      body?.message ?? `The booking service returned ${response.status}.`);
   }
 }
 

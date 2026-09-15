@@ -1,0 +1,543 @@
+// Payment orchestration: intents, webhooks and a durable outbox.
+//
+// ── THE RULES THIS FILE EXISTS TO HOLD ──────────────────────────────────────
+//
+// 1. THE AMOUNT COMES FROM THE ORDER, NEVER FROM A REQUEST. It is copied from
+//    the order's frozen `payable_pence`, and the webhook compares what the
+//    provider says it collected against that copy. A mismatch is escalated, not
+//    settled.
+//
+// 2. A WEBHOOK IS NOT A FULFILMENT. It records a decision and enqueues the work.
+//    Settling calls the Rewards service; doing that inline would mean a Rewards
+//    outage fails the webhook, the provider retries, and meanwhile money has
+//    been taken with nothing recording that it settled.
+//
+// 3. NOTHING RELEASES INVENTORY. A failed payment returns the order to RESERVED
+//    so the customer can try again. A payment whose outcome is unknown leaves
+//    everything exactly where it is and escalates to a person.
+//
+// 4. PAID IS NOT FULFILLED. Ticket issuance does not exist, so a settled order
+//    is PAID with `fulfilment_status = 'PENDING'` and is described that way.
+
+import { createHmac, randomUUID } from "node:crypto";
+import { PaymentError, verifyStripeSignature } from "./stripe.js";
+
+const MAX_OUTBOX_ATTEMPTS = 12;
+
+/** Exponential backoff, capped. A Rewards outage should be retried patiently,
+ *  not hammered. */
+function backoffSeconds(attempts) {
+  return Math.min(2 ** Math.min(attempts, 10), 900);
+}
+
+export class PaymentsRepository {
+  constructor(pool, { provider, webhookSecret, orders, rewards, env = process.env } = {}) {
+    this.pool = pool;
+    this.provider = provider;
+    this.webhookSecret = webhookSecret;
+    this.orders = orders;
+    this.rewards = rewards;
+    this.env = env;
+  }
+
+  async #tx(fn) {
+    const client = await this.pool.connect();
+    try {
+      await client.query("begin");
+      const result = await fn(client);
+      await client.query("commit");
+      return result;
+    } catch (error) {
+      await client.query("rollback").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  /**
+   * Begin a payment for an order.
+   *
+   * The order must be payable and must still hold its inventory. The amount is
+   * read from the order row inside the transaction, so a caller cannot propose
+   * one and a concurrent edit cannot change one (order pricing is frozen by
+   * trigger anyway, which is the belt to this brace).
+   */
+  async createIntent({ orderId, memberRef, requestId }) {
+    if (!this.provider) {
+      throw new PaymentError(
+        "Payments are not configured on this instance. No provider key is present, "
+        + "and this service does not pretend to take money it cannot take.",
+        "payments_unavailable", 503);
+    }
+
+    // Phase 1: decide, and claim the attempt slot, in one transaction.
+    const claim = await this.#tx(async (client) => {
+      const { rows } = await client.query(
+        `select id, status, payable_pence, currency, points_hold_ref, member_ref
+           from ticketing.orders where id = $1 and member_ref = $2 for update`,
+        [orderId, memberRef]);
+      const order = rows[0];
+      if (!order) throw new PaymentError("Order not found", "order_not_found", 404);
+      if (order.status === "PAID" || order.status === "REFUNDED") {
+        throw new PaymentError("This order is already paid", "already_paid", 409);
+      }
+      if (order.status === "RELEASED") {
+        throw new PaymentError("This order was cancelled and its tickets returned", "order_released", 409);
+      }
+
+      // Reuse a live intent rather than creating a second one the customer
+      // could also pay. The partial unique index enforces this independently.
+      const live = await client.query(
+        `select provider_intent_id, amount_pence from ticketing.payment_intents
+          where order_id = $1 and status in ('REQUIRES_PAYMENT','PROCESSING')`, [orderId]);
+      if (live.rowCount > 0) {
+        return { reuse: live.rows[0].provider_intent_id, order };
+      }
+
+      const { rows: attemptRows } = await client.query(
+        "select count(*)::int as attempts from ticketing.payment_intents where order_id = $1", [orderId]);
+      return { reuse: null, order, attempt: attemptRows[0].attempts + 1 };
+    });
+
+    if (claim.reuse) {
+      // A second tab, or a retry. Fetch the existing intent's client secret from
+      // the provider rather than storing it: a client secret is a bearer token
+      // for that payment and has no business sitting in our database.
+      const existing = await this.provider.getPaymentIntent(claim.reuse);
+      return {
+        provider: this.provider.kind,
+        paymentIntentId: existing.id,
+        clientSecret: existing.clientSecret ?? null,
+        amountPence: claim.order.payable_pence,
+        currency: claim.order.currency,
+        reused: true,
+      };
+    }
+
+    // Phase 2: the provider call, OUTSIDE the transaction. It is a network round
+    // trip and the order row is locked inside one.
+    const intent = await this.provider.createPaymentIntent({
+      amountPence: claim.order.payable_pence,
+      currency: claim.order.currency,
+      orderRef: orderId,
+      attempt: claim.attempt,
+      metadata: { accqui_product: "events" },
+    });
+
+    if (intent.amountPence !== claim.order.payable_pence) {
+      throw new PaymentError(
+        "The provider created a payment for a different amount than the order",
+        "amount_mismatch", 502);
+    }
+
+    // Phase 3: record it, and move the order and the points hold to
+    // "a payment is open", which is what makes release refuse from here on.
+    await this.#tx(async (client) => {
+      await client.query(`
+        insert into ticketing.payment_intents
+          (order_id, provider, provider_intent_id, amount_pence, currency)
+        values ($1, $2, $3, $4, $5)
+        on conflict (provider_intent_id) do nothing
+      `, [orderId, this.provider.kind === "stripe" ? "STRIPE" : "DEVELOPMENT",
+        intent.id, claim.order.payable_pence, claim.order.currency]);
+      await this.#audit(client, {
+        action: "payment.intent_created", resourceRef: orderId, requestId,
+        payload: { amountPence: claim.order.payable_pence, provider: this.provider.kind },
+      });
+    });
+
+    // Marks the order PENDING_PAYMENT and tells Rewards an attempt is open, so
+    // neither the seat nor the points can be released while it is.
+    await this.orders.attachPaymentAttempt(orderId, memberRef, intent.id, { requestId });
+
+    return {
+      provider: this.provider.kind,
+      paymentIntentId: intent.id,
+      clientSecret: intent.clientSecret ?? null,
+      amountPence: claim.order.payable_pence,
+      currency: claim.order.currency,
+      reused: false,
+    };
+  }
+
+  /**
+   * Handle an inbound webhook.
+   *
+   * Returns a result rather than throwing for business outcomes, because the
+   * provider must be told 200 for anything we have durably recorded — including
+   * events we deliberately ignored. Throwing would earn a retry we do not want.
+   *
+   * Signature failures DO throw: an unverified delivery is not ours to acknowledge.
+   */
+  async handleWebhook({ rawBody, signatureHeader, now = new Date() }) {
+    if (!this.webhookSecret) {
+      throw new PaymentError(
+        "No webhook signing secret is configured, so deliveries cannot be verified",
+        "webhook_not_configured", 503);
+    }
+    // Verified against the RAW bytes. Re-serialised JSON would not match.
+    const event = verifyStripeSignature(rawBody, signatureHeader, this.webhookSecret, { now });
+
+    const eventId = event?.id;
+    const eventType = event?.type;
+    if (typeof eventId !== "string" || typeof eventType !== "string") {
+      throw new PaymentError("Webhook payload is not an event", "invalid_request", 400);
+    }
+    const object = event?.data?.object ?? {};
+    const intentId = typeof object.id === "string" ? object.id : null;
+    const providerCreatedAt = new Date((Number(event.created) || Math.floor(now.getTime() / 1000)) * 1000);
+
+    return this.#tx(async (client) => {
+      // DUPLICATE DELIVERY. Providers retry, and they retry the same event id.
+      // Winning this insert is the right to process; losing it means somebody
+      // already did.
+      const claimed = await client.query(`
+        insert into ticketing.payment_events
+          (provider_event_id, event_type, provider_intent_id, provider_created_at, outcome)
+        values ($1, $2, $3, $4, 'APPLIED')
+        on conflict (provider_event_id) do nothing
+        returning id
+      `, [eventId, eventType, intentId, providerCreatedAt.toISOString()]);
+      if (claimed.rowCount === 0) {
+        return { status: "duplicate", eventId, eventType };
+      }
+
+      const record = async (outcome, detail) => {
+        // payment_events is append-only, so the outcome is recorded as a second
+        // row rather than by editing the first. The history of what we decided
+        // about a payment is not something to overwrite.
+        if (outcome === "APPLIED") return;
+        await client.query(`
+          insert into ticketing.payment_events
+            (provider_event_id, event_type, provider_intent_id, provider_created_at, outcome, detail)
+          values ($1, $2, $3, $4, $5, $6)
+        `, [`${eventId}:${outcome}`, eventType, intentId, providerCreatedAt.toISOString(),
+          outcome, detail ?? null]);
+      };
+
+      if (!intentId) {
+        await record("IGNORED", "event carries no payment intent id");
+        return { status: "ignored", eventId, eventType };
+      }
+
+      const { rows } = await client.query(
+        `select p.*, o.member_ref, o.payable_pence, o.status as order_status, o.points_hold_ref
+           from ticketing.payment_intents p
+           join ticketing.orders o on o.id = p.order_id
+          where p.provider_intent_id = $1 for update of p`, [intentId]);
+      const intent = rows[0];
+      if (!intent) {
+        // A payment we have no record of. Possibly another integration on the
+        // same account. Recorded and escalated rather than guessed at.
+        await record("ESCALATED", "no payment intent row for this provider id");
+        return { status: "escalated", eventId, eventType };
+      }
+
+      // OUT OF ORDER. Delivery order says nothing about event order, so compare
+      // the provider's own timestamps. A late `processing` must not overwrite a
+      // `succeeded`.
+      if (intent.last_event_at && providerCreatedAt <= intent.last_event_at) {
+        await record("STALE", `event predates the last applied event for ${intentId}`);
+        return { status: "stale", eventId, eventType };
+      }
+      // And terminal really is terminal, regardless of timestamps.
+      if (intent.status === "SUCCEEDED" && eventType !== "payment_intent.succeeded") {
+        await record("STALE", "the payment already succeeded");
+        return { status: "stale", eventId, eventType };
+      }
+
+      switch (eventType) {
+        case "payment_intent.succeeded": {
+          const received = Number(object.amount_received ?? object.amount);
+          // THE AMOUNT CHECK. What the provider says it collected must equal the
+          // order's frozen price. Anything else is escalated rather than settled.
+          if (!Number.isSafeInteger(received) || received !== intent.payable_pence) {
+            await record("ESCALATED",
+              `collected ${received} but the order is ${intent.payable_pence}`);
+            return { status: "escalated", eventId, eventType };
+          }
+          if (intent.status === "SUCCEEDED") {
+            await record("STALE", "already recorded as succeeded");
+            return { status: "stale", eventId, eventType };
+          }
+          await client.query(`
+            update ticketing.payment_intents
+               set status = 'SUCCEEDED', amount_received_pence = $2,
+                   last_event_at = $3, updated_at = now()
+             where id = $1
+          `, [intent.id, received, providerCreatedAt.toISOString()]);
+
+          // The work, not done here. Enqueued so a Rewards outage delays
+          // settlement instead of losing it.
+          await client.query(`
+            insert into ticketing.payment_outbox (kind, order_id, dedupe_key, payload)
+            values ('SETTLE_ORDER', $1, $2, $3)
+            on conflict (dedupe_key) do nothing
+          `, [intent.order_id, `settle:${intentId}`,
+            JSON.stringify({ memberRef: intent.member_ref, paymentIntentId: intentId })]);
+          return { status: "applied", eventId, eventType, action: "settle_enqueued" };
+        }
+
+        case "payment_intent.processing": {
+          await client.query(`
+            update ticketing.payment_intents
+               set status = 'PROCESSING', last_event_at = $2, updated_at = now()
+             where id = $1
+          `, [intent.id, providerCreatedAt.toISOString()]);
+          // Nothing is released. The outcome is unknown and unknown means wait.
+          return { status: "applied", eventId, eventType, action: "none" };
+        }
+
+        case "payment_intent.payment_failed":
+        case "payment_intent.canceled": {
+          const failed = eventType === "payment_intent.payment_failed";
+          await client.query(`
+            update ticketing.payment_intents
+               set status = $2, failure_code = $3, last_event_at = $4, updated_at = now()
+             where id = $1
+          `, [intent.id, failed ? "FAILED" : "CANCELLED",
+            object.last_payment_error?.code ?? null, providerCreatedAt.toISOString()]);
+
+          // The attempt is definitively over, so the order goes back to RESERVED
+          // and can be paid again. THE SEAT AND THE POINTS ARE NOT RELEASED: a
+          // declined card is a reason to retry, not to lose the tickets.
+          await client.query(`
+            insert into ticketing.payment_outbox (kind, order_id, dedupe_key, payload)
+            values ('RELEASE_POINTS_HOLD', $1, $2, $3)
+            on conflict (dedupe_key) do nothing
+          `, [intent.order_id, `clear-attempt:${intentId}`,
+            JSON.stringify({ memberRef: intent.member_ref, paymentIntentId: intentId })]);
+          return { status: "applied", eventId, eventType, action: "attempt_cleared" };
+        }
+
+        case "charge.refunded":
+        case "charge.dispute.created": {
+          // Refunds and disputes belong to the cancellation workflow, which is
+          // an established requirement and is not built. Recorded and escalated
+          // so a person sees it — silently ignoring money moving back would be
+          // the worst available option.
+          await record("ESCALATED", `${eventType} needs the cancellation workflow, which is not implemented`);
+          return { status: "escalated", eventId, eventType };
+        }
+
+        default:
+          await record("IGNORED", "event type is not part of this integration");
+          return { status: "ignored", eventId, eventType };
+      }
+    });
+  }
+
+  /**
+   * Work off the outbox.
+   *
+   * At-least-once. Every action it performs is idempotent, which is what makes
+   * that safe: settling twice commits the same inventory move once and redeems
+   * the same points hold once.
+   */
+  async drainOutbox({ limit = 20, now, orderId } = {}) {
+    const claimed = await this.#tx(async (client) => {
+      // ONE CLOCK FOR THE QUEUE, and it is the database's. `next_attempt_at` is
+      // written with the database's now(), so comparing it against the caller's
+      // clock means a row scheduled for "now" can be invisible for however far
+      // the two have drifted. Passing `now` explicitly is for tests that want a
+      // specific instant; everything else uses the clock that wrote the row.
+      //
+      // `skip locked` so two drainers never fight over the same item, and an
+      // optional order filter so an operator can work one stuck order without
+      // draining the whole queue.
+      const { rows } = await client.query(`
+        select id, kind, order_id, payload, attempts
+          from ticketing.payment_outbox
+         where status = 'PENDING'
+           and next_attempt_at <= coalesce($1::timestamptz, now())
+           and ($3::uuid is null or order_id = $3)
+         order by next_attempt_at asc
+         for update skip locked
+         limit $2
+      `, [now ? now.toISOString() : null, Math.min(Math.max(limit, 1), 100), orderId ?? null]);
+      return rows;
+    });
+
+    const results = [];
+    for (const item of claimed) {
+      try {
+        await this.#perform(item);
+        await this.pool.query(
+          "update ticketing.payment_outbox set status = 'DONE', completed_at = now() where id = $1",
+          [item.id]);
+        results.push({ id: item.id, kind: item.kind, outcome: "done" });
+      } catch (error) {
+        const attempts = item.attempts + 1;
+        // ABANDONED is not "give up and release". It means a person must look:
+        // money moved and the order did not finish, and that is exactly when
+        // doing something automatic would be wrong.
+        const abandon = attempts >= MAX_OUTBOX_ATTEMPTS;
+        await this.pool.query(`
+          update ticketing.payment_outbox
+             set attempts = $2, last_error = $3, status = $4,
+                 next_attempt_at = now() + make_interval(secs => $5)
+           where id = $1
+        `, [item.id, attempts, String(error.message).slice(0, 1000),
+          abandon ? "ABANDONED" : "PENDING", backoffSeconds(attempts)]);
+        results.push({ id: item.id, kind: item.kind, outcome: abandon ? "abandoned" : "retry",
+          error: error.message });
+      }
+    }
+    return results;
+  }
+
+  async #perform(item) {
+    const payload = item.payload ?? {};
+    if (item.kind === "SETTLE_ORDER") {
+      // Idempotent: markPaid returns the paid order unchanged on a replay, and
+      // the Rewards redeem inside it is idempotent too.
+      await this.orders.markPaid(item.order_id, payload.memberRef,
+        payload.paymentIntentId, { requestId: `outbox:${item.id}` });
+      return;
+    }
+    if (item.kind === "RELEASE_POINTS_HOLD") {
+      // Misleadingly named for history's sake: this CLEARS the payment attempt.
+      // It does not release points, and it must not — the customer may pay again.
+      await this.orders.clearPaymentAttempt(item.order_id, payload.memberRef,
+        { requestId: `outbox:${item.id}` }).catch((error) => {
+        if (error.code === "no_payment_attempt") return;  // already cleared
+        throw error;
+      });
+      return;
+    }
+    throw new Error(`Unknown outbox kind ${item.kind}`);
+  }
+
+  /**
+   * Reconcile an order against the provider.
+   *
+   * The recovery path when a webhook never arrived at all. Stripe is
+   * authoritative about its own payments, so this asks rather than assumes —
+   * and it never releases anything.
+   */
+  async reconcile({ orderId, memberRef, requestId, now = new Date() }) {
+    if (!this.provider) {
+      throw new PaymentError("Payments are not configured on this instance", "payments_unavailable", 503);
+    }
+    const { rows } = await this.pool.query(
+      `select p.provider_intent_id, p.status, p.amount_pence, o.payable_pence, o.member_ref
+         from ticketing.payment_intents p
+         join ticketing.orders o on o.id = p.order_id
+        where p.order_id = $1 and o.member_ref = $2
+        order by p.created_at desc limit 1`, [orderId, memberRef]);
+    const intent = rows[0];
+    if (!intent) return { status: "no_payment" };
+
+    const remote = await this.provider.getPaymentIntent(intent.provider_intent_id);
+    if (remote.status === "succeeded" && intent.status !== "SUCCEEDED") {
+      if (remote.amountReceivedPence !== intent.payable_pence) {
+        return { status: "escalated", reason: "amount_mismatch" };
+      }
+      await this.#tx(async (client) => {
+        await client.query(
+          `update ticketing.payment_intents set status = 'SUCCEEDED',
+             amount_received_pence = $2, last_event_at = $3, updated_at = now() where provider_intent_id = $1`,
+          [intent.provider_intent_id, remote.amountReceivedPence, now.toISOString()]);
+        await client.query(`
+          insert into ticketing.payment_outbox (kind, order_id, dedupe_key, payload)
+          values ('SETTLE_ORDER', $1, $2, $3) on conflict (dedupe_key) do nothing
+        `, [orderId, `settle:${intent.provider_intent_id}`,
+          JSON.stringify({ memberRef, paymentIntentId: intent.provider_intent_id })]);
+        await this.#audit(client, {
+          action: "payment.reconciled", resourceRef: orderId, requestId,
+          payload: { providerStatus: remote.status },
+        });
+      });
+      return { status: "settled_from_provider" };
+    }
+    return { status: "in_sync", providerStatus: remote.status, recordedStatus: intent.status };
+  }
+
+  /**
+   * DEVELOPMENT ONLY. Drive the simulated provider to an outcome and deliver the
+   * webhook it would have sent — SIGNED, and through `handleWebhook`, so nothing
+   * about the receiving path is bypassed.
+   *
+   * Refuses unless the provider is the simulator. With a real key configured
+   * there is a real payment to complete, and a route that could fabricate a
+   * settlement would be a way to mark orders paid for free.
+   */
+  async simulateForDevelopment({ orderId, memberRef, outcome, requestId, now = new Date() }) {
+    if (!this.provider || this.provider.kind !== "development") {
+      throw new PaymentError("Payment simulation is only available with the development provider",
+        "simulation_unavailable", 403);
+    }
+    const { rows } = await this.pool.query(
+      `select p.provider_intent_id, o.payable_pence
+         from ticketing.payment_intents p
+         join ticketing.orders o on o.id = p.order_id
+        where p.order_id = $1 and o.member_ref = $2
+          and p.status in ('REQUIRES_PAYMENT','PROCESSING')
+        order by p.created_at desc limit 1`, [orderId, memberRef]);
+    const intent = rows[0];
+    if (!intent) throw new PaymentError("No open payment for this order", "no_open_payment", 409);
+
+    const simulated = this.provider.simulate(intent.provider_intent_id, outcome);
+    const type = {
+      succeeded: "payment_intent.succeeded",
+      failed: "payment_intent.payment_failed",
+      processing: "payment_intent.processing",
+      canceled: "payment_intent.canceled",
+    }[outcome];
+    if (!type) throw new PaymentError(`Unknown simulated outcome ${outcome}`, "invalid_request", 400);
+
+    const event = {
+      id: `evt_dev_${randomUUID().replace(/-/g, "").slice(0, 20)}`,
+      type,
+      created: Math.floor(now.getTime() / 1000),
+      data: {
+        object: {
+          id: intent.provider_intent_id,
+          amount_received: outcome === "succeeded" ? intent.payable_pence : 0,
+          ...(simulated.failureCode ? { last_payment_error: { code: simulated.failureCode } } : {}),
+        },
+      },
+    };
+    const raw = Buffer.from(JSON.stringify(event), "utf8");
+    const timestamp = Math.floor(now.getTime() / 1000);
+    const signature = createHmac("sha256", this.webhookSecret)
+      .update(Buffer.concat([Buffer.from(`${timestamp}.`, "utf8"), raw])).digest("hex");
+
+    const result = await this.handleWebhook({
+      rawBody: raw, signatureHeader: `t=${timestamp},v1=${signature}`, now });
+    // Drained inline so the demonstration is a single click; production drains
+    // on a schedule, and the work is the same either way.
+    const processed = await this.drainOutbox({ orderId });
+    return { simulated: outcome, webhook: result, processed, requestId };
+  }
+
+  /** Payments needing a person: escalations and abandoned work. A READ. */
+  async attentionQueue({ limit = 50 } = {}) {
+    const escalations = await this.pool.query(`
+      select provider_event_id, event_type, provider_intent_id, detail, received_at
+        from ticketing.payment_events where outcome = 'ESCALATED'
+       order by received_at desc limit $1`, [limit]);
+    const abandoned = await this.pool.query(`
+      select id, kind, order_id, attempts, last_error, created_at
+        from ticketing.payment_outbox where status = 'ABANDONED'
+       order by created_at desc limit $1`, [limit]);
+    return {
+      escalations: escalations.rows,
+      abandoned: abandoned.rows,
+      note: "Nothing here is resolved automatically. Money moved, or may have moved, "
+        + "and the order did not finish — which is exactly when an automatic action "
+        + "would be the wrong one.",
+    };
+  }
+
+  async #audit(client, { action, resourceRef, requestId, payload }) {
+    await client.query(`
+      insert into ticketing.audit_events
+        (actor_kind, actor_ref, action, resource_kind, resource_ref, outcome, request_id, safe_payload)
+      values ('SYSTEM', 'payments', $1, 'order', $2, 'AUTHORISED', $3, $4)
+    `, [action, resourceRef ?? null, requestId ?? null, JSON.stringify(payload ?? {})]);
+  }
+}
+
+export { PaymentError };

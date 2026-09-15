@@ -56,6 +56,18 @@ Accepted decisions are changed through a reviewed pull request that explains the
   Events orders and reservations DID proceed, against an explicit development Rewards
   adapter that refuses to run in production — superseding the earlier note that they could
   not start until the contract was settled.
+- Events payment methods: **card only, and the list is a code constant.** Stripe's
+  delayed-notification methods (Bacs, SEPA, Pay by Bank, bank transfers, Konbini, OXXO,
+  Boleto) take days to a definitive outcome. Inventory is scarce and a hold is never
+  released by a timer, so one of those would hold a seat and a member's points for up to a
+  fortnight. `automatic_payment_methods` is deliberately NOT used: it would let a Stripe
+  Dashboard toggle attach a multi-day settlement to a reservation with no code change.
+  BNPL (Klarna, Clearpay) is excluded until the cancellation workflow exists, because its
+  refunds and disputes run through the provider's own flow.
+- Events payment capture: **automatic, not manual.** Manual capture adds a
+  `requires_capture` state and an authorisation that expires on Stripe's clock; the
+  reservation model already has one definitive-outcome rule and does not need a second
+  timer inside it.
 - Events payment provider: **DECIDED — Accqui's regular Stripe Payments account, NOT
   Stripe Connect.** Accqui is the merchant of record for ticket sales; there is no
   connected-account split to a venue or promoter. Test mode only until separately
