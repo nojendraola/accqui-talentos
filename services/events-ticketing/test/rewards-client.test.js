@@ -131,6 +131,20 @@ describe("the HTTP Rewards client", () => {
     assert.deepEqual(result, { known: false, source: "rewards-service" });
   });
 
+  it("does NOT report every refusal as an unknown order", async () => {
+    // FOUND IN REVIEW. Swallowing all refusals here meant a suspended member or
+    // a revoked capability read as "nothing is held" — the most dangerous
+    // possible answer to the question inspect exists to settle, because the
+    // caller's next move is to reserve again.
+    for (const code of ["member_inactive", "already_redeemed", "hold_released"]) {
+      const { fetchStub } = transport([{ status: 409, body: { code, message: "no" } }]);
+      await withFetch(fetchStub, async () => {
+        await assert.rejects(() => adapter([]).inspect({ memberRef: "m", orderRef: "o" }),
+          (e) => e instanceof RewardsRefusedError && e.code === code);
+      });
+    }
+  });
+
   it("translates release reasons to the casing Rewards expects", async () => {
     const { calls, fetchStub } = transport([{ body: { holdId: "h1", status: "released", releasedReason: "payment_failed" } }]);
     const view = await withFetch(fetchStub, () => adapter([]).release({

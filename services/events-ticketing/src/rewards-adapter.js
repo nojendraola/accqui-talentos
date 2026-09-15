@@ -342,7 +342,13 @@ export function createHttpRewardsAdapter(options = {}) {
         return { known: true, ...view(await call(
           "GET", `/v1/events/points/holds?orderRef=${encodeURIComponent(orderRef)}`, { memberRef })) };
       } catch (error) {
-        if (error instanceof RewardsRefusedError) return { known: false, source: "rewards-service" };
+        // ONLY "no hold for this order" means unknown. An earlier version
+        // swallowed every refusal here, so a suspended member or a revoked
+        // capability read as "nothing is held" — which is the most dangerous
+        // possible answer to the question this method exists to settle.
+        if (error instanceof RewardsRefusedError && error.code === "hold_not_found") {
+          return { known: false, source: "rewards-service" };
+        }
         throw error;
       }
     },

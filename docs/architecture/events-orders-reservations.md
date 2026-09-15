@@ -311,19 +311,29 @@ orders reference the value they were priced against.
 
 ---
 
-## 9. Open decisions
+## 9. Decisions, settled and open
+
+### Settled
+
+| Decision | Position |
+| --- | --- |
+| **Payment provider** | Accqui's **regular Stripe Payments** account, **not** Stripe Connect. Accqui is the merchant of record; there is no connected-account split to a venue or promoter. Test mode only until separately authorized |
+| **Minimum chargeable amount** | Now Stripe's published minimum for the currency rather than a placeholder for an unknown provider. Still a *different* rule from the event floor, and still a different refusal |
+| **Zero-cash orders** | **Unavailable.** An order that would cost nothing is refused with `zero_cash_unsupported` |
+| **Event cancellation** | The requirement is **established**: staff-controlled cancellation must eventually coordinate cash refunds, points reversals and ticket invalidation, preserving financial history. The workflow is not implemented; what is settled is that it is needed |
+| **Unknown payment outcomes** | Holds are **retained until safely reconciled.** An SLA may escalate to a person; it must never automatically release payable inventory or points. Escalation is a notification, not a release |
+| **Shared balance** | An active website Events hold reduces points available everywhere, including in the mobile app, because there is one ledger |
+
+### Open
 
 | # | Decision | Blocked on |
 | --- | --- | --- |
-| 1 | Zero-cash policy — options A/B/C in `events-cloud-sql.md`. Refused as unavailable until settled | you |
-| 2 | Payment provider, and therefore the real minimum chargeable amount. The 30p placeholder is not a provider fact | you |
-| 3 | Acceptance of the Rewards points contract (PR #5) | you + Rewards |
-| 4 | Cancelling an event with committed orders: refund and points-reversal behaviour | you |
-| 5 | How long an unknown-outcome hold may stay open, and who owns that queue | you |
-| 6 | Deployment of the identity bridge. PR #1 was **merged on 15 September 2026**, so it is on `main`; merged is not deployed | you |
-| 7 | Cloud SQL instance, region, tier and backups — **chargeable** | you |
-
----
+| 1 | The cancellation workflow itself — refund ordering, partial refunds, ticket invalidation | product owner |
+| 2 | The escalation SLA's duration and its owning queue (it escalates; it never releases) | product owner |
+| 3 | Whether reversibility of a points redemption expires | product owner |
+| 4 | Ticket issuance and delivery — nothing is issued today | product owner |
+| 5 | Deployment of the identity bridge, and hosted identity verification in staging | product owner |
+| 6 | Cloud SQL instance, region, tier, backups — **chargeable** | product owner |
 
 ## 10. Running it yourself
 
