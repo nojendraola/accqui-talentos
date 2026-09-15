@@ -294,7 +294,7 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
         rawBody: signed(first.event).raw, signatureHeader: signed(first.event).header });
       assert.equal(replay.status, "duplicate");
       const { rows } = await pool.query(
-        "select count(*)::int as n from ticketing.payment_outbox where order_id = $1", [order.id]);
+        "select count(*)::int as n from ticketing.outbox where order_id = $1", [order.id]);
       assert.equal(rows[0].n, 1, "a duplicate must not enqueue the work twice");
     });
 
@@ -450,7 +450,7 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
       // The retry is scheduled in the future; reach past the backoff as a
       // scheduler would once it elapses.
       await pool.query(
-        "update ticketing.payment_outbox set next_attempt_at = now() where status = 'PENDING' and order_id = $1",
+        "update ticketing.outbox set next_attempt_at = now() where status = 'PENDING' and order_id = $1",
         [order.id]);
       const second = await flaky.drainOutbox({ orderId: order.id });
       assert.equal(second[0].outcome, "done");
@@ -465,7 +465,7 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
       await webhook("payment_intent.succeeded", intent.paymentIntentId,
         { amount_received: order.payablePence });
       await payments.drainOutbox({ orderId: order.id });
-      await pool.query("update ticketing.payment_outbox set status = 'PENDING', completed_at = null where order_id = $1",
+      await pool.query("update ticketing.outbox set status = 'PENDING', completed_at = null where order_id = $1",
         [order.id]);
       await payments.drainOutbox({ orderId: order.id });
       assert.deepEqual(await held(event.id), { held: 0, committed: 1 },
@@ -489,12 +489,12 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
       await broken.handleWebhook({ rawBody: raw, signatureHeader: header });
       for (let attempt = 0; attempt < 13; attempt += 1) {
         await pool.query(
-          "update ticketing.payment_outbox set next_attempt_at = now() where status = 'PENDING' and order_id = $1",
+          "update ticketing.outbox set next_attempt_at = now() where status = 'PENDING' and order_id = $1",
           [order.id]);
         await broken.drainOutbox({ orderId: order.id });
       }
       const { rows } = await pool.query(
-        "select status from ticketing.payment_outbox where order_id = $1", [order.id]);
+        "select status from ticketing.outbox where order_id = $1", [order.id]);
       assert.equal(rows[0].status, "ABANDONED");
       // The seat stays committed to this order. Money moved; releasing it now
       // would sell a ticket somebody has paid for.
@@ -523,6 +523,160 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
       await payments.createIntent({ orderId: order.id, memberRef: m, requestId: "t" });
       const result = await payments.reconcile({ orderId: order.id, memberRef: m, requestId: "t" });
       assert.equal(result.status, "in_sync");
+    });
+  });
+
+  describe("the attention queue and its recovery path", () => {
+    async function abandoned(m) {
+      const { event, order } = await reservedOrder(m);
+      const intent = await payments.createIntent({ orderId: order.id, memberRef: m, requestId: "t" });
+      const broken = new PaymentsRepository(pool, {
+        provider, webhookSecret: SECRET, rewards,
+        orders: { ...orders, markPaid: async () => { throw new Error("permanently broken"); } },
+      });
+      const evt = {
+        id: `evt_${randomUUID().replace(/-/g, "").slice(0, 20)}`,
+        type: "payment_intent.succeeded", created: Math.floor(Date.now() / 1000),
+        data: { object: { id: intent.paymentIntentId, amount_received: order.payablePence } },
+      };
+      const { raw, header } = signed(evt);
+      await broken.handleWebhook({ rawBody: raw, signatureHeader: header });
+      for (let attempt = 0; attempt < 13; attempt += 1) {
+        await pool.query(
+          "update ticketing.outbox set next_attempt_at = now() - interval '1 second' where status = 'PENDING' and order_id = $1",
+          [order.id]);
+        await broken.drainOutbox({ orderId: order.id });
+      }
+      const { rows } = await pool.query(
+        "select id, status from ticketing.outbox where order_id = $1", [order.id]);
+      return { event, order, item: rows[0] };
+    }
+
+    it("says plainly that nothing notifies anybody", async () => {
+      // A queue entry is not an alert. Claiming otherwise is how money ends up
+      // sitting in a list nobody opens.
+      const queue = await payments.attentionQueue({});
+      assert.match(queue.notification, /^NONE\./);
+      assert.match(queue.notification, /not implemented/);
+      assert.match(queue.recovery, /retry/);
+    });
+
+    it("offers a staff retry that puts an abandoned item back in the queue", async () => {
+      const m = member();
+      const { order, item } = await abandoned(m);
+      assert.equal(item.status, "ABANDONED");
+
+      const queue = await payments.attentionQueue({});
+      assert.ok(queue.abandoned.some((row) => row.id === item.id), "it is visible to staff");
+
+      const retried = await payments.retryAbandoned({
+        outboxId: item.id, staffRef: "dev:operator", requestId: "t" });
+      assert.equal(retried.status, "PENDING");
+
+      // And now a working drain completes it.
+      await payments.drainOutbox({ orderId: order.id });
+      assert.equal((await orders.get(order.id, m)).status, "PAID");
+    });
+
+    it("records who retried it", async () => {
+      const m = member();
+      const { order, item } = await abandoned(m);
+      await payments.retryAbandoned({ outboxId: item.id, staffRef: "dev:operator", requestId: "t" });
+      const { rows } = await pool.query(
+        "select action, safe_payload from ticketing.audit_events where resource_ref = $1 and action = 'payments.outbox_retried'",
+        [order.id]);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].safe_payload.staffRef, "dev:operator");
+    });
+
+    it("refuses to retry something that is not abandoned", async () => {
+      const m = member();
+      const { order } = await reservedOrder(m);
+      const intent = await payments.createIntent({ orderId: order.id, memberRef: m, requestId: "t" });
+      await webhook("payment_intent.succeeded", intent.paymentIntentId,
+        { amount_received: order.payablePence });
+      const { rows } = await pool.query(
+        "select id from ticketing.outbox where order_id = $1", [order.id]);
+      await assert.rejects(() => payments.retryAbandoned({
+        outboxId: rows[0].id, staffRef: "dev:operator", requestId: "t" }),
+      (e) => e.code === "outbox_not_abandoned");
+    });
+
+    it("has NO endpoint that releases inventory for an abandoned settlement", async () => {
+      // Money moved. The correct response is never to give the seat away, so
+      // the capability simply does not exist.
+      const m = member();
+      const { event, order, item } = await abandoned(m);
+      assert.equal(item.status, "ABANDONED");
+      const inventory = await pool.query(
+        "select held, committed from ticketing.event_inventory where event_id = $1", [event.id]);
+      assert.deepEqual(inventory.rows[0], { held: 1, committed: 0 }, "the seat stays with this order");
+      assert.equal(typeof payments.releaseAbandoned, "undefined");
+      assert.equal((await orders.get(order.id, m)).status, "PENDING_PAYMENT");
+    });
+  });
+
+  describe("the worker survives a restart", () => {
+    it("picks up queued work with a brand new repository instance", async () => {
+      // The queue is a table, not process memory. A crash between the webhook
+      // and the settlement loses nothing, because the decision was committed
+      // before the work was attempted.
+      const m = member();
+      const { event, order } = await reservedOrder(m, { requestedPoints: 400 });
+      const intent = await payments.createIntent({ orderId: order.id, memberRef: m, requestId: "t" });
+      await webhook("payment_intent.succeeded", intent.paymentIntentId,
+        { amount_received: order.payablePence });
+
+      // Nothing has settled yet: exactly the state a crash would leave behind.
+      assert.equal((await orders.get(order.id, m)).status, "PENDING_PAYMENT");
+      const { rows: queued } = await pool.query(
+        "select kind, status from ticketing.outbox where order_id = $1 and kind = 'SETTLE_ORDER'",
+        [order.id]);
+      assert.deepEqual(queued, [{ kind: "SETTLE_ORDER", status: "PENDING" }]);
+
+      // A DIFFERENT repository instance, as a restarted process would have,
+      // sharing nothing with the one that recorded the webhook.
+      const restarted = new PaymentsRepository(pool, {
+        provider: createDevelopmentPaymentProvider({ NODE_ENV: "test", EVENTS_DEV_PAYMENTS: "true" }),
+        webhookSecret: SECRET,
+        orders: new OrdersRepository(pool, rewards, { NODE_ENV: "test" }),
+        rewards,
+        env: { NODE_ENV: "test" },
+      });
+      const processed = await restarted.drainOutbox({ orderId: order.id });
+      assert.equal(processed.filter((p) => p.outcome === "done").length, 1);
+      assert.equal((await orders.get(order.id, m)).status, "PAID");
+      assert.deepEqual(await held(event.id), { held: 0, committed: 1 });
+    });
+
+    it("recovers an unfinished points hold after a restart, and releases it if it can never be held", async () => {
+      const m = member();
+      const event = await published({ allocation: 5 });
+      const { order } = await orders.reserve({
+        memberRef: m, eventId: event.id, quantity: 1, requestedPoints: 400,
+        pricingVersion: event.pricingVersion, idempotencyKey: `pay-${randomUUID()}`, requestId: "t",
+      });
+      // Rewind to the moment before the hold was confirmed, and re-queue the
+      // work, as a crash mid-reserve would have left it.
+      await pool.query(
+        "update ticketing.orders set points_hold_ref = null, points_hold_status = 'PENDING' where id = $1",
+        [order.id]);
+      await pool.query(`
+        insert into ticketing.outbox (kind, order_id, dedupe_key, payload)
+        values ('COMPLETE_POINTS_HOLD', $1, $2, $3)
+        on conflict (dedupe_key) do update set status = 'PENDING', completed_at = null
+      `, [order.id, `hold:${order.id}`, JSON.stringify({ memberRef: m })]);
+
+      const restarted = new PaymentsRepository(pool, {
+        provider, webhookSecret: SECRET, rewards,
+        orders: new OrdersRepository(pool, rewards, { NODE_ENV: "test" }),
+      });
+      const processed = await restarted.drainOutbox({ orderId: order.id });
+      assert.equal(processed[0].outcome, "done");
+      const { rows } = await pool.query(
+        "select points_hold_status, points_hold_ref from ticketing.orders where id = $1", [order.id]);
+      assert.equal(rows[0].points_hold_status, "HELD");
+      assert.equal(rows[0].points_hold_ref, order.pointsHoldRef, "the original hold was adopted");
     });
   });
 

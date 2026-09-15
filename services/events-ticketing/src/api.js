@@ -340,6 +340,20 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
           }
           return send(res, 200, { processed: await payments.drainOutbox({}) }, requestId);
         }
+        // Put an abandoned item back in the queue. The recovery action that
+        // makes the attention queue more than a list of regrets.
+        if (req.method === "POST" && seg[3] === "outbox" && seg[5] === "retry" && seg.length === 6) {
+          const actor = await staff(req, { action: "payments.outbox.retry", resourceRef: seg[4], requestId });
+          if (!payments) {
+            return send(res, 503, { code: "payments_unavailable",
+              message: "Payments are not available on this instance", requestId }, requestId);
+          }
+          if (!UUID.test(seg[4])) {
+            return send(res, 404, { code: "outbox_item_not_found", message: "No such outbox item", requestId }, requestId);
+          }
+          return send(res, 200, await payments.retryAbandoned({
+            outboxId: seg[4], staffRef: actor.ref, requestId }), requestId);
+        }
         // Payments needing a person. A READ.
         if (req.method === "GET" && seg[3] === "attention" && seg.length === 4) {
           await staff(req, { action: "payments.attention.read", requestId });

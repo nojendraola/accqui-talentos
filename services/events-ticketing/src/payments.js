@@ -14,7 +14,9 @@
 //
 // 3. NOTHING RELEASES INVENTORY. A failed payment returns the order to RESERVED
 //    so the customer can try again. A payment whose outcome is unknown leaves
-//    everything exactly where it is and escalates to a person.
+//    everything exactly where it is and is recorded for review. "Recorded for
+//    review" is the literal truth: it lands in a queue nobody is told about.
+//    See `attentionQueue`.
 //
 // 4. PAID IS NOT FULFILLED. Ticket issuance does not exist, so a settled order
 //    is PAID with `fulfilment_status = 'PENDING'` and is described that way.
@@ -271,7 +273,7 @@ export class PaymentsRepository {
           // The work, not done here. Enqueued so a Rewards outage delays
           // settlement instead of losing it.
           await client.query(`
-            insert into ticketing.payment_outbox (kind, order_id, dedupe_key, payload)
+            insert into ticketing.outbox (kind, order_id, dedupe_key, payload)
             values ('SETTLE_ORDER', $1, $2, $3)
             on conflict (dedupe_key) do nothing
           `, [intent.order_id, `settle:${intentId}`,
@@ -303,7 +305,7 @@ export class PaymentsRepository {
           // and can be paid again. THE SEAT AND THE POINTS ARE NOT RELEASED: a
           // declined card is a reason to retry, not to lose the tickets.
           await client.query(`
-            insert into ticketing.payment_outbox (kind, order_id, dedupe_key, payload)
+            insert into ticketing.outbox (kind, order_id, dedupe_key, payload)
             values ('RELEASE_POINTS_HOLD', $1, $2, $3)
             on conflict (dedupe_key) do nothing
           `, [intent.order_id, `clear-attempt:${intentId}`,
@@ -348,7 +350,7 @@ export class PaymentsRepository {
       // draining the whole queue.
       const { rows } = await client.query(`
         select id, kind, order_id, payload, attempts
-          from ticketing.payment_outbox
+          from ticketing.outbox
          where status = 'PENDING'
            and next_attempt_at <= coalesce($1::timestamptz, now())
            and ($3::uuid is null or order_id = $3)
@@ -364,17 +366,31 @@ export class PaymentsRepository {
       try {
         await this.#perform(item);
         await this.pool.query(
-          "update ticketing.payment_outbox set status = 'DONE', completed_at = now() where id = $1",
+          "update ticketing.outbox set status = 'DONE', completed_at = now() where id = $1",
           [item.id]);
         results.push({ id: item.id, kind: item.kind, outcome: "done" });
       } catch (error) {
         const attempts = item.attempts + 1;
-        // ABANDONED is not "give up and release". It means a person must look:
-        // money moved and the order did not finish, and that is exactly when
-        // doing something automatic would be wrong.
         const abandon = attempts >= MAX_OUTBOX_ATTEMPTS;
+        // What abandonment MEANS depends on what was being abandoned, and the
+        // difference is the whole point:
+        //
+        //   SETTLE_ORDER — money moved and the order did not finish. Nothing is
+        //     released; a person must look. Doing something automatic here is
+        //     exactly wrong.
+        //
+        //   COMPLETE_POINTS_HOLD — the order never became payable, so no payment
+        //     attempt can exist against it (the database refuses one). Releasing
+        //     the seat strands nothing and leaves the customer able to start
+        //     again, so the system resolves it itself.
+        if (abandon && item.kind === "COMPLETE_POINTS_HOLD") {
+          await this.orders.releaseUnheldOrder({
+            orderId: item.order_id, memberRef: (item.payload ?? {}).memberRef,
+            requestId: `outbox:${item.id}`, reason: "hold_unreachable",
+          }).catch(() => {});
+        }
         await this.pool.query(`
-          update ticketing.payment_outbox
+          update ticketing.outbox
              set attempts = $2, last_error = $3, status = $4,
                  next_attempt_at = now() + make_interval(secs => $5)
            where id = $1
@@ -394,6 +410,16 @@ export class PaymentsRepository {
       // the Rewards redeem inside it is idempotent too.
       await this.orders.markPaid(item.order_id, payload.memberRef,
         payload.paymentIntentId, { requestId: `outbox:${item.id}` });
+      return;
+    }
+    if (item.kind === "COMPLETE_POINTS_HOLD") {
+      // Idempotent: an order already HELD returns immediately, and the Rewards
+      // hold is keyed on the order id so a second attempt adopts the first
+      // one's hold rather than taking another.
+      await this.orders.completePointsHold({
+        orderId: item.order_id, memberRef: payload.memberRef,
+        requestId: `outbox:${item.id}`,
+      });
       return;
     }
     if (item.kind === "RELEASE_POINTS_HOLD") {
@@ -440,7 +466,7 @@ export class PaymentsRepository {
              amount_received_pence = $2, last_event_at = $3, updated_at = now() where provider_intent_id = $1`,
           [intent.provider_intent_id, remote.amountReceivedPence, now.toISOString()]);
         await client.query(`
-          insert into ticketing.payment_outbox (kind, order_id, dedupe_key, payload)
+          insert into ticketing.outbox (kind, order_id, dedupe_key, payload)
           values ('SETTLE_ORDER', $1, $2, $3) on conflict (dedupe_key) do nothing
         `, [orderId, `settle:${intent.provider_intent_id}`,
           JSON.stringify({ memberRef, paymentIntentId: intent.provider_intent_id })]);
@@ -512,7 +538,23 @@ export class PaymentsRepository {
     return { simulated: outcome, webhook: result, processed, requestId };
   }
 
-  /** Payments needing a person: escalations and abandoned work. A READ. */
+  /**
+   * Payments needing a person.
+   *
+   * THIS IS A QUEUE, NOT A NOTIFICATION. Nothing here tells anybody anything:
+   * no email is sent, no alert is raised, no pager fires. An item sits in this
+   * list until a human opens the list. Describing it as "escalated to a person"
+   * — which an earlier version of this code and its documentation did — claims
+   * an alerting path that does not exist, and the gap between those two is
+   * where money sits unnoticed.
+   *
+   * Building that notification is a separate piece of work. Until it exists,
+   * somebody has to check this on a schedule, and the fact that this is a
+   * manual routine is stated in the response itself so a reader of the API
+   * cannot form the wrong impression either.
+   *
+   * A READ. It resolves nothing; `retryAbandoned` is the action.
+   */
   async attentionQueue({ limit = 50 } = {}) {
     const escalations = await this.pool.query(`
       select provider_event_id, event_type, provider_intent_id, detail, received_at
@@ -520,7 +562,7 @@ export class PaymentsRepository {
        order by received_at desc limit $1`, [limit]);
     const abandoned = await this.pool.query(`
       select id, kind, order_id, attempts, last_error, created_at
-        from ticketing.payment_outbox where status = 'ABANDONED'
+        from ticketing.outbox where status = 'ABANDONED'
        order by created_at desc limit $1`, [limit]);
     return {
       escalations: escalations.rows,
@@ -528,7 +570,48 @@ export class PaymentsRepository {
       note: "Nothing here is resolved automatically. Money moved, or may have moved, "
         + "and the order did not finish — which is exactly when an automatic action "
         + "would be the wrong one.",
+      // Said plainly, because the difference between a queue and an alert is the
+      // difference between a problem somebody knows about and one nobody does.
+      notification: "NONE. No email, alert or page is sent for these. Somebody has to "
+        + "open this list. Automatic notification is not implemented.",
+      recovery: "POST /v1/staff/payments/outbox/{id}/retry re-queues an abandoned item. "
+        + "POST /v1/orders/{id}/payment/reconcile asks the provider what actually "
+        + "happened. Neither releases inventory.",
     };
+  }
+
+  /**
+   * Put an abandoned item back in the queue.
+   *
+   * The staff-visible recovery path, and the reason the attention queue is more
+   * than a list of regrets. It resets the attempt count so the backoff starts
+   * again — a person retrying has usually just fixed the thing that was broken.
+   *
+   * It does NOT release inventory, and there is deliberately no endpoint that
+   * does: an abandoned SETTLE_ORDER means money moved, and the correct response
+   * to that is never to give the seat away.
+   */
+  async retryAbandoned({ outboxId, staffRef, requestId }) {
+    return this.#tx(async (client) => {
+      const { rows } = await client.query(
+        "select id, kind, order_id, status, attempts from ticketing.outbox where id = $1 for update",
+        [outboxId]);
+      const item = rows[0];
+      if (!item) throw new PaymentError("No such outbox item", "outbox_item_not_found", 404);
+      if (item.status !== "ABANDONED") {
+        throw new PaymentError(`That item is ${item.status}, not abandoned`, "outbox_not_abandoned", 409);
+      }
+      await client.query(`
+        update ticketing.outbox
+           set status = 'PENDING', attempts = 0, next_attempt_at = now(), last_error = null
+         where id = $1
+      `, [outboxId]);
+      await this.#audit(client, {
+        action: "payments.outbox_retried", resourceRef: item.order_id, requestId,
+        payload: { outboxId, kind: item.kind, previousAttempts: item.attempts, staffRef },
+      });
+      return { id: outboxId, kind: item.kind, orderId: item.order_id, status: "PENDING" };
+    });
   }
 
   async #audit(client, { action, resourceRef, requestId, payload }) {

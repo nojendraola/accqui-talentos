@@ -73,7 +73,7 @@ inside a transaction. The browser sends no amount and there is no parameter to
 send one in.
 
 The webhook then **compares what Stripe says it collected against that copy**. A
-mismatch is escalated to a person, never settled — a test pins that an order
+mismatch is **recorded for review**, never settled — a test pins that an order
 "paid" £1 short stays unsettled with its seat still held.
 
 ## 4. Webhooks: verified, then ordered, then acted on
@@ -103,9 +103,9 @@ decided about is noise. Only a failure to verify, or to record, may fail.
 | `payment_intent.succeeded` | amount checked, then **enqueued** for settlement |
 | `payment_intent.processing` | recorded. Nothing released — unknown means wait |
 | `payment_intent.payment_failed` / `canceled` | attempt cleared, order back to `RESERVED`. **Seat and points kept** |
-| `charge.refunded` / `charge.dispute.created` | **escalated** — these need the cancellation workflow, which is not built |
+| `charge.refunded` / `charge.dispute.created` | **recorded for review** — these need the cancellation workflow, which is not built |
 | anything else | recorded and ignored |
-| an intent we have no record of | **escalated**, never guessed at |
+| an intent we have no record of | **recorded for review**, never guessed at |
 
 ## 5. The outbox, and why settlement is not inline
 
@@ -119,10 +119,33 @@ is safe **because every action is idempotent**: settling twice commits the same
 inventory move once and redeems the same points hold once. A test drains the same
 item twice and asserts one ticket committed.
 
-After twelve failures an item becomes `ABANDONED`. **That is not "give up and
-release".** It means a person must look: money moved and the order did not
-finish, which is precisely when an automatic action would be wrong. The seat
-stays held. `GET /v1/staff/payments/attention` is that queue.
+After twelve failures an item becomes `ABANDONED`. What that *means* depends on
+what was abandoned, and the difference matters:
+
+| Abandoned work | What happens |
+| --- | --- |
+| `SETTLE_ORDER` | **Nothing is released.** Money moved and the order did not finish; the seat stays held and a person must resolve it |
+| `COMPLETE_POINTS_HOLD` | **The order is released.** It never became payable, so no payment attempt can exist against it and returning the seat strands nothing |
+
+### The attention queue is a queue, not a notification
+
+`GET /v1/staff/payments/attention` lists escalations and abandoned work.
+
+**Nothing notifies anybody.** No email is sent, no alert is raised, no pager
+fires. An item sits in that list until a human opens the list. An earlier
+revision of this document and of the code described these as "escalated to a
+person", which claimed an alerting path that does not exist — and the gap
+between a queue and an alert is where money sits unnoticed.
+
+Until notification is built, somebody has to check the queue on a schedule. The
+API response says so itself, in a `notification: "NONE…"` field, so a reader of
+the API cannot form the wrong impression either.
+
+The recovery action is `POST /v1/staff/payments/outbox/{id}/retry`, which puts an
+abandoned item back in the queue and resets its attempt count — a person
+retrying has usually just fixed the thing that was broken. There is deliberately
+**no endpoint that releases inventory for an abandoned settlement**: money moved,
+and the correct response to that is never to give the seat away.
 
 `POST /v1/orders/:id/payment/reconcile` is the recovery path when a webhook never
 arrived at all: it asks Stripe, which is authoritative about its own payments,
@@ -170,6 +193,37 @@ Guards that already exist: a key beginning `sk_live_` is **refused** unless
 test mode only; and with no `STRIPE_WEBHOOK_SECRET` the webhook route refuses
 every delivery rather than trusting it.
 
+### What is missing here, exactly
+
+Two independent things block Stripe test mode in this sandbox. Supplying
+credentials alone would not be enough.
+
+**1. No credentials.** Measured: no `STRIPE_*` variable is set, and there is no
+`.env`, `.env.local` or any other env file in the repository.
+
+**2. No egress to Stripe.** Measured with `curl`:
+
+```
+api.stripe.com -> HTTP 000   curl: (56) CONNECT tunnel failed, response 403
+js.stripe.com  -> HTTP 000   curl: (56) CONNECT tunnel failed, response 403
+```
+
+The environment's proxy refuses `CONNECT` to both hosts, so the REST API is
+unreachable and the browser cannot load Stripe.js. The Stripe CLI is also not
+installed, so `stripe listen` cannot forward webhooks.
+
+To unblock, on a machine that can reach Stripe:
+
+1. install the Stripe CLI (`stripe login` uses a browser handshake — no key is
+   typed or pasted anywhere);
+2. export `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in the shell that runs
+   the booking service, and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` in the shell
+   that runs the website — or put them in `.env.local`, which is gitignored;
+3. run `stripe listen --forward-to http://127.0.0.1:8100/v1/payments/webhook`
+   and use the `whsec_` it prints.
+
+Nothing above requires a key to be pasted into a chat, an issue or a commit.
+
 ## 8. What was tested against Stripe, and what was not
 
 **Nothing was tested against Stripe.** No key exists in this environment, so not
@@ -182,12 +236,61 @@ one API call has been made — in test mode or otherwise.
 | Request shape, API version pinning, idempotency keys | **Written to the documented API. Unexercised.** A field name or response shape could still be wrong |
 | Intent lifecycle, duplicate/stale/out-of-order handling, amount check, outbox retry and abandonment, reconciliation, "paid is not fulfilled" | **Really tested**, against real PostgreSQL — but with the **development provider**, a simulator that agrees with itself. These prove this service's orchestration, not Stripe |
 | Payment Element rendering | **Unexercised.** No publishable key, and `js.stripe.com` is unreachable from this sandbox |
+| The request this code sends to Stripe | **Asserted against a stub transport**, not against Stripe — `services/events-ticketing/test/stripe-requests.test.js`, 15 tests. Form encoding rather than JSON, `payment_method_types[0]=card` with no `automatic_payment_methods`, `metadata[…]` bracket syntax, the idempotency key `events-order:{orderRef}:{attempt}`, the pinned `stripe-version`, the key never appearing in a URL or body, path-encoded ids, and refusal separated from outage. This shows what we *construct*; it cannot show that Stripe accepts it |
+| The payment surface in a real browser | **Really tested**, against the whole stack — `tests/e2e/events-payment.spec.ts`, 9 passing. See below |
 
-To convert this into real evidence: configure a test-mode key as in §7, run
-`stripe listen`, complete a payment with card `4242 4242 4242 4242`, and confirm
-the order reaches `PAID` with `fulfilment_status = 'PENDING'`. Until somebody has
-done that, **this is an implementation against a documented API, not a proven
-integration**, and should not be described as one.
+### The browser evidence, and its limit
+
+`tests/e2e/events-payment.spec.ts` runs the website, the booking service and
+PostgreSQL together and drives the payment step with Chromium. It establishes,
+in a browser:
+
+* the pay page renders the amount the **service** computed from frozen pricing
+  (2 × £12.00 → £24.00), not a figure the URL can edit;
+* the payment surface contains **no** non-hidden input, textarea, contenteditable
+  or file input — not "the card field is Stripe's", but no field of ours at all;
+* with no Stripe key the panel says so in those words, makes no request to
+  `stripe.com` and emits no `js.stripe.com` script tag;
+* a settled order reads **"Payment received. Your tickets are not issued yet"**
+  and shows no credential, barcode or QR;
+* that state is reached with the **browser closed** — the order is settled by the
+  webhook alone and the confirmation is opened afterwards, in a new page;
+* revisiting `/pay` for a paid order refuses rather than offering to pay twice.
+
+**The limit, measured rather than assumed:** `next dev` does not hydrate in this
+sandbox. No React root attaches to `document`, no DOM node carries React props, a
+`<Link>` click causes a full document load, and the client-rendered cookie banner
+never appears — on every route, with no console error and no failed chunk. The
+only anomaly visible is the dev client's HMR WebSocket to
+`ws://127.0.0.1/_next/webpack-hmr` being refused by the sandbox network with
+`ERR_INVALID_HTTP_RESPONSE`; excluding `_next` from the `src/proxy.ts` matcher
+does not change it, so the block is below the application.
+
+Consequently **every assertion above is about server-rendered output or a
+server-to-server call**. The reservation still works because a Next server action
+submits as a plain form POST with no JavaScript; the on-page *Simulate* button
+does not, and its test is `test.skip`ped with that reason written into it rather
+than quietly weakened. The webhook path that button drives is covered twice over
+— by `services/events-ticketing/test/payments.test.js` and by the out-of-band
+settlement in the same spec.
+
+None of this is Stripe evidence. The provider throughout is the development
+simulator.
+
+### Turning this into real evidence
+
+Configure a test-mode key as in §7, run `stripe listen`, complete a payment with
+card `4242 4242 4242 4242`, and confirm the order reaches `PAID` with
+`fulfilment_status = 'PENDING'`. Until somebody has done that, **this is an
+implementation against a documented API, not a proven integration**, and should
+not be described as one.
+
+The scenarios still owed real Stripe evidence, none of which can be produced
+here: successful payment, decline and retry, the 3-D Secure
+authentication-required flow, duplicate and delayed webhook delivery, browser
+closure mid-payment against a real intent, a Rewards failure after a real
+payment, cancellation/late-success races, amount and currency mismatch, and
+recovery if the same order is charged twice.
 
 ## 9. Rollback
 

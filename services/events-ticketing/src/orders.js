@@ -23,6 +23,7 @@
 
 import { createHash, randomUUID } from "node:crypto";
 import { PricingRefusedError, assessChargeability, paymentMinimumPence, priceOrder } from "./order-pricing.js";
+import { RewardsRefusedError } from "./rewards-adapter.js";
 
 export class OrderError extends Error {
   constructor(message, code, httpStatus = 409) {
@@ -36,7 +37,7 @@ export class OrderError extends Error {
 const ORDER_FIELDS = [
   "id", "event_id", "member_ref", "status", "quantity", "event_pricing_version",
   "regular_pence", "minimum_pence", "points_applied", "discount_pence",
-  "payable_pence", "currency", "points_hold_ref", "payment_attempt_ref",
+  "payable_pence", "currency", "points_hold_ref", "points_hold_status", "payment_attempt_ref",
   "reservation_expires_at", "released_reason", "released_at", "paid_at",
   "refunded_at", "version", "created_at", "updated_at",
 ];
@@ -70,6 +71,10 @@ function toOrderView(row, lines, now = new Date()) {
     payablePence: row.payable_pence,
     currency: row.currency,
     pointsHoldRef: row.points_hold_ref,
+    // NOT_REQUIRED | PENDING | HELD | FAILED. An order with PENDING points is
+    // durable and holds its tickets, but cannot be paid until the discount is
+    // confirmed.
+    pointsHoldStatus: row.points_hold_status,
     paymentAttemptRef: row.payment_attempt_ref,
     reservationExpiresAt: row.reservation_expires_at.toISOString(),
     // DERIVED on every read, never stored. A stored flag needs a writer, a
@@ -177,33 +182,16 @@ export class OrdersRepository {
       throw new OrderError("An Idempotency-Key of 16 to 128 characters is required", "invalid_request", 400);
     }
     const print = fingerprint({ eventId, quantity, requestedPoints, pricingVersion });
-
-    // The order id is chosen BEFORE the points hold so the hold can be keyed on
-    // it. That is what makes the hold idempotent on the order rather than on a
-    // caller's retry key, and what lets `inspect(orderRef)` recover a lost
-    // response without guessing an id.
     const orderId = randomUUID();
 
-    // ── PHASE 1: replay, outside any transaction ────────────────────────────
-    // A retry must consume neither inventory nor points, so it is answered
-    // before anything external is touched.
+    // ── STEP 1: replay. A retry consumes neither inventory nor points. ──────
     const replayed = await this.#replay(this.pool, memberRef, idempotencyKey, print);
     if (replayed) return { order: replayed, replayed: true };
 
-    // ── PHASE 2: price, and take the points hold — STILL OUTSIDE the ────────
-    //            transaction, and this is the important part.
-    //
-    // The points hold is a network call to the Rewards service. Taking it after
-    // the inventory UPDATE would hold that row's lock across the round trip, and
-    // that row is the one every concurrent buyer of this event queues on: one
-    // slow Rewards response would stall the whole event's checkout for as long
-    // as the timeout allows.
-    //
-    // The cost of this ordering is that a sold-out or limit-refused order may
-    // briefly hold points. That is bounded and compensable — the catch below
-    // releases them — whereas a stalled lock is neither.
+    // ── STEP 2: reads only. Nothing here can be left behind. ────────────────
+    // The balance read is a network call, but it is a READ: if it or anything
+    // after it fails, no state exists anywhere to reconcile.
     const event = await this.#readOnSale(this.pool, eventId, pricingVersion, now);
-
     const balance = await this.rewards.balance(memberRef);
     const priced = priceOrder({
       quantity,
@@ -213,118 +201,230 @@ export class OrdersRepository {
       spendablePoints: balance.spendable,
     });
     assessChargeability(priced, { paymentMinimumPence: paymentMinimumPence(this.env) });
-
     const expiresAt = new Date(now.getTime() + RESERVATION_WINDOW_MS);
+    const needsPoints = priced.pointsApplied > 0;
 
-    let holdRef = null;
-    if (priced.pointsApplied > 0) {
-      // Rewards re-checks affordability under its own member lock, so a balance
-      // that shrank since the read above is refused there rather than silently
-      // repriced here. A refusal is the honest outcome: the customer accepted a
-      // discount that is no longer available and must see the new figure.
-      const hold = await this.rewards.reserve({
-        memberRef, orderRef: orderId, points: priced.pointsApplied,
-        expiresAt: expiresAt.toISOString(),
-      });
-      holdRef = hold.holdId;
-    }
+    // ── STEP 3: DURABLY RESERVE INVENTORY, AND COMMIT. ──────────────────────
+    //
+    // One transaction, no network call inside it, and it is finished before
+    // anything external is touched. After this commits, every subsequent
+    // failure is recoverable FROM OUR OWN DATABASE — which is the property the
+    // previous ordering did not have.
+    //
+    // The order is durable but NOT payable while its points are PENDING: the
+    // `orders_payable_needs_points_held` CHECK refuses it. That is what makes
+    // the window between this step and the next safe.
+    const created = await this.#tx(async (client) => {
+      const current = await this.#readOnSale(client, eventId, pricingVersion, now);
 
-    // ── PHASE 3: inventory and the order row, in one transaction ────────────
-    try {
-      return await this.#tx(async (client) => {
-        // Re-checked inside the transaction: the event was read before the
-        // points hold, and a price change in that window must not be frozen
-        // onto the order as though the customer had accepted it.
-        const current = await this.#readOnSale(client, eventId, pricingVersion, now);
-
-        // The conditional update. One statement, no window, and the
-        // serialisation point every concurrent buyer passes through.
-        const held = await client.query(`
-          update ticketing.event_inventory
-             set held = held + $2, updated_at = now()
-           where event_id = $1 and held + committed + $2 <= allocation
-          returning allocation, held, committed
-        `, [eventId, quantity]);
-        if (held.rowCount === 0) {
-          throw new OrderError("There are not enough tickets left", "sold_out");
-        }
-
-        // Correct because the statement above holds the row lock every
-        // concurrent buyer of this event queues behind.
-        const { rows: countRows } = await client.query(`
-          select coalesce(sum(quantity), 0)::int as held_tickets
-            from ticketing.orders
-           where event_id = $1 and member_ref = $2
-             and status in ('RESERVED','PENDING_PAYMENT','PAID')
-        `, [eventId, memberRef]);
-        const already = countRows[0].held_tickets;
-        if (already + quantity > current.max_per_account) {
-          throw new OrderError(
-            `This event is limited to ${current.max_per_account} tickets per account`
-            + (already > 0 ? ` and you already have ${already}.` : "."),
-            "purchase_limit_reached");
-        }
-
-        await client.query(`
-          insert into ticketing.orders
-            (id, event_id, member_ref, quantity, event_pricing_version, regular_pence, minimum_pence,
-             points_applied, discount_pence, payable_pence, points_hold_ref, reservation_expires_at)
-          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
-        `, [orderId, eventId, memberRef, quantity, current.pricing_version, event.regular_pence,
-          event.minimum_pence, priced.pointsApplied, priced.discountPence, priced.payablePence,
-          holdRef, expiresAt.toISOString()]);
-
-        for (const line of priced.lines) {
-          await client.query(`
-            insert into ticketing.order_lines
-              (order_id, ordinal, regular_pence, minimum_pence, discount_pence, points_applied, payable_pence)
-            values ($1,$2,$3,$4,$5,$6,$7)
-          `, [orderId, line.ordinal, line.regularPence, line.minimumPence,
-            line.discountPence, line.pointsApplied, line.payablePence]);
-        }
-
-        try {
-          await client.query(`
-            insert into ticketing.order_reservation_requests
-              (member_ref, idempotency_key, request_fingerprint, order_id)
-            values ($1,$2,$3,$4)
-          `, [memberRef, idempotencyKey, print, orderId]);
-        } catch (error) {
-          // Two identical requests raced past the replay check. The loser rolls
-          // back — releasing its own inventory with it — and compensates its
-          // points hold in the catch below.
-          if (error.code === "23505") {
-            throw new OrderError("This reservation is already being created", "reservation_in_progress");
-          }
-          throw error;
-        }
-
-        await this.#audit(client, {
-          action: "order.reserved", resourceRef: orderId, outcome: "AUTHORISED", requestId,
-          payload: { quantity, pointsApplied: priced.pointsApplied, payablePence: priced.payablePence },
-        });
-
-        const row = await this.#load(client, orderId, memberRef);
-        return { order: toOrderView(row, await this.#lines(client, orderId), now), replayed: false };
-      });
-    } catch (error) {
-      // The order did not commit, so any points taken above are orphaned.
-      // Compensate, and if the compensation itself fails say so loudly rather
-      // than swallowing it: an orphaned hold is recoverable by inspecting the
-      // order reference, and a silent one is not.
-      if (holdRef) {
-        await this.rewards.release({
-          memberRef, holdId: holdRef, reason: "CUSTOMER_CANCELLED",
-        }).catch((releaseError) => {
-          console.error(JSON.stringify({
-            severity: "ERROR", requestId,
-            message: "points hold could not be compensated after a failed reservation",
-            orderRef: orderId, holdRef, cause: releaseError.message,
-          }));
-        });
+      const held = await client.query(`
+        update ticketing.event_inventory
+           set held = held + $2, updated_at = now()
+         where event_id = $1 and held + committed + $2 <= allocation
+        returning allocation, held, committed
+      `, [eventId, quantity]);
+      if (held.rowCount === 0) {
+        throw new OrderError("There are not enough tickets left", "sold_out");
       }
-      throw error;
+
+      const { rows: countRows } = await client.query(`
+        select coalesce(sum(quantity), 0)::int as held_tickets
+          from ticketing.orders
+         where event_id = $1 and member_ref = $2
+           and status in ('RESERVED','PENDING_PAYMENT','PAID')
+      `, [eventId, memberRef]);
+      const already = countRows[0].held_tickets;
+      if (already + quantity > current.max_per_account) {
+        throw new OrderError(
+          `This event is limited to ${current.max_per_account} tickets per account`
+          + (already > 0 ? ` and you already have ${already}.` : "."),
+          "purchase_limit_reached");
+      }
+
+      await client.query(`
+        insert into ticketing.orders
+          (id, event_id, member_ref, quantity, event_pricing_version, regular_pence, minimum_pence,
+           points_applied, discount_pence, payable_pence, points_hold_status, reservation_expires_at)
+        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+      `, [orderId, eventId, memberRef, quantity, current.pricing_version, event.regular_pence,
+        event.minimum_pence, priced.pointsApplied, priced.discountPence, priced.payablePence,
+        needsPoints ? "PENDING" : "NOT_REQUIRED", expiresAt.toISOString()]);
+
+      for (const line of priced.lines) {
+        await client.query(`
+          insert into ticketing.order_lines
+            (order_id, ordinal, regular_pence, minimum_pence, discount_pence, points_applied, payable_pence)
+          values ($1,$2,$3,$4,$5,$6,$7)
+        `, [orderId, line.ordinal, line.regularPence, line.minimumPence,
+          line.discountPence, line.pointsApplied, line.payablePence]);
+      }
+
+      if (needsPoints) {
+        // Enqueued IN THE SAME TRANSACTION as the order. If this process dies
+        // one instruction later, the work to finish the hold is already durable
+        // and a worker will pick it up.
+        await client.query(`
+          insert into ticketing.outbox (kind, order_id, dedupe_key, payload)
+          values ('COMPLETE_POINTS_HOLD', $1, $2, $3)
+          on conflict (dedupe_key) do nothing
+        `, [orderId, `hold:${orderId}`, JSON.stringify({
+          memberRef, points: priced.pointsApplied, expiresAt: expiresAt.toISOString(),
+        })]);
+      }
+
+      try {
+        await client.query(`
+          insert into ticketing.order_reservation_requests
+            (member_ref, idempotency_key, request_fingerprint, order_id)
+          values ($1,$2,$3,$4)
+        `, [memberRef, idempotencyKey, print, orderId]);
+      } catch (error) {
+        if (error.code === "23505") {
+          throw new OrderError("This reservation is already being created", "reservation_in_progress");
+        }
+        throw error;
+      }
+
+      await this.#audit(client, {
+        action: "order.reserved", resourceRef: orderId, outcome: "AUTHORISED", requestId,
+        payload: { quantity, pointsApplied: priced.pointsApplied, payablePence: priced.payablePence },
+      });
+
+      const row = await this.#load(client, orderId, memberRef);
+      return toOrderView(row, await this.#lines(client, orderId), now);
+    });
+
+    if (!needsPoints) return { order: created, replayed: false };
+
+    // ── STEP 4: hold the points, OUTSIDE any transaction. ───────────────────
+    // Every outcome from here is recoverable, because the order is already
+    // durable and the work item is already queued.
+    const completed = await this.completePointsHold({ orderId, memberRef, requestId, now });
+    return { order: completed, replayed: false };
+  }
+
+  /**
+   * Confirm the Rewards hold for an order whose inventory is already reserved.
+   *
+   * Called inline by `reserve`, and again by the outbox worker if that inline
+   * attempt died. Idempotent in every direction:
+   *
+   *   * the Rewards hold is keyed on the order id, so a second call adopts the
+   *     first one's hold rather than taking a second;
+   *   * an order already HELD returns immediately;
+   *   * a crash between taking the hold and recording it is repaired by asking
+   *     Rewards what it holds for this order — which is what `inspect` is for.
+   */
+  async completePointsHold({ orderId, memberRef, requestId, now = new Date() }) {
+    const row = await this.#load(this.pool, orderId, memberRef);
+    if (row.points_hold_status === "HELD") {
+      return toOrderView(row, await this.#lines(this.pool, orderId), now);
     }
+    if (row.status === "RELEASED") {
+      throw new OrderError("This order was released before its points were held",
+        "order_released", 409);
+    }
+
+    let holdId;
+    try {
+      // First ask what already exists. A previous attempt may have taken the
+      // hold and died before recording it; taking another would be wrong and
+      // asking is cheap.
+      const existing = await this.rewards.inspect({ memberRef, orderRef: orderId });
+      holdId = existing?.known ? existing.holdId : undefined;
+    } catch {
+      // An inspect failure is not informative either way; fall through to
+      // reserve, which is itself idempotent on the order.
+      holdId = undefined;
+    }
+
+    if (!holdId) {
+      try {
+        const hold = await this.rewards.reserve({
+          memberRef, orderRef: orderId, points: row.points_applied,
+          expiresAt: row.reservation_expires_at.toISOString(),
+        });
+        holdId = hold.holdId;
+      } catch (error) {
+        if (error instanceof RewardsRefusedError) {
+          // The points can NEVER be held for this order — the member cannot
+          // afford them, or the hold is terminal. Releasing is safe here and
+          // only here: the order never became payable, so the
+          // `orders_payable_needs_points_held` CHECK guarantees no payment
+          // attempt can exist against it, and returning the seat strands
+          // nothing.
+          await this.#releaseUnpayable(orderId, memberRef, requestId, error.code);
+          throw new OrderError(
+            `Your points could not be held, so the order was cancelled and the tickets released. ${error.message}`,
+            "points_hold_failed", 409);
+        }
+        // Rewards is unreachable. The order stays PENDING and unpayable, and
+        // the queued work item will try again. Nothing is released on a
+        // temporary failure.
+        throw new OrderError(
+          "We could not confirm your points discount just now. Your tickets are held "
+          + "and we are still trying — this order cannot be paid until the discount is confirmed.",
+          "points_hold_pending", 503);
+      }
+    }
+
+    await this.#tx(async (client) => {
+      await client.query(`
+        update ticketing.orders
+           set points_hold_ref = $2, points_hold_status = 'HELD'
+         where id = $1 and member_ref = $3 and points_hold_status = 'PENDING'
+      `, [orderId, holdId, memberRef]);
+      await client.query(
+        "update ticketing.outbox set status = 'DONE', completed_at = now() where dedupe_key = $1 and status = 'PENDING'",
+        [`hold:${orderId}`]);
+      await this.#audit(client, {
+        action: "order.points_held", resourceRef: orderId, outcome: "AUTHORISED", requestId,
+        payload: { pointsApplied: row.points_applied },
+      });
+    });
+
+    const after = await this.#load(this.pool, orderId, memberRef);
+    return toOrderView(after, await this.#lines(this.pool, orderId), now);
+  }
+
+  /**
+   * Release an order that never became payable.
+   *
+   * Safe ONLY in this situation, and the database is what makes it safe: an
+   * order with PENDING points can never have reached PENDING_PAYMENT, so no
+   * payment attempt can exist against it. This is not a timer, and it is not a
+   * general release — it is the resolution of a reservation that cannot be
+   * completed.
+   */
+  async releaseUnheldOrder({ orderId, memberRef, requestId, reason }) {
+    return this.#releaseUnpayable(orderId, memberRef, requestId, reason);
+  }
+
+  async #releaseUnpayable(orderId, memberRef, requestId, reason) {
+    await this.#tx(async (client) => {
+      const row = await this.#load(client, orderId, memberRef, { lock: true });
+      if (row.status !== "RESERVED" || row.points_hold_status !== "PENDING") return;
+      await client.query(`
+        update ticketing.event_inventory
+           set held = held - $2, updated_at = now()
+         where event_id = $1 and held >= $2
+      `, [row.event_id, row.quantity]);
+      // The frozen pricing is NOT rewritten. `points_applied` stays as the
+      // record of what the customer accepted; only the hold status moves.
+      await client.query(`
+        update ticketing.orders
+           set status = 'RELEASED', released_reason = 'POINTS_HOLD_FAILED', released_at = now(),
+               points_hold_status = 'FAILED'
+         where id = $1
+      `, [orderId]);
+      await client.query(
+        "update ticketing.outbox set status = 'DONE', completed_at = now() where dedupe_key = $1",
+        [`hold:${orderId}`]);
+      await this.#audit(client, {
+        action: "order.released", resourceRef: orderId, outcome: "AUTHORISED",
+        reason: `POINTS_HOLD_FAILED:${reason}`, requestId,
+      });
+    });
   }
 
   /** The event, if it is on sale and still at the price the customer accepted.

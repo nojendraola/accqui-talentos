@@ -48,7 +48,12 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
 
 - **Stripe test checkout and durable payment orchestration are implemented**
   (15 September 2026), on branch `claude/events-ticketing-v1-stripe`. Migration 004 adds
-  payment intents, an append-only webhook event log and a durable outbox.
+  payment intents, an append-only webhook event log and a durable outbox. Migration 005
+  adds `orders.points_hold_status` and the constraint that makes an order unpayable until
+  its points are actually held — read
+  [the reservation sequence](architecture/events-orders-reservations.md#3a-the-reservation-sequence)
+  before changing `orders.reserve`: inventory is reserved and **committed** first, and the
+  Rewards call happens afterwards, outside any transaction.
   Read [Events payments](architecture/events-payments.md) before touching payment code.
   **NOTHING HAS BEEN TESTED AGAINST STRIPE.** No key exists; not one API call has been
   made. Signature verification is the real documented scheme and genuinely tested; the
@@ -61,6 +66,16 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   **Paid is not fulfilled.** Ticket issuance does not exist; a settled order is PAID with
   `fulfilment_status = 'PENDING'` and the customer is told so. No screen shows a ticket,
   and the confirmation reads the order from the database rather than from a redirect.
+  The payment surface **is** verified in a real browser against the whole local stack
+  (`tests/e2e/events-payment.spec.ts`, 9 passing): the amount comes from the service, the
+  page contains no field capable of taking a card, a settled order reads "Payment
+  received. Your tickets are not issued yet" and shows no credential, and it gets there
+  with the browser closed. Two limits, both measured rather than assumed: the provider is
+  the development simulator throughout, and `next dev` does not hydrate in this sandbox,
+  so nothing client-side is covered — the one test that needs an event handler is skipped
+  with that reason written into it. Stripe itself is additionally blocked by egress:
+  `CONNECT` to `api.stripe.com` and `js.stripe.com` is refused 403, and the Stripe CLI is
+  not installed.
 
 - **The website Events service can now call the real Rewards service** (15 September
   2026), on branch `claude/events-ticketing-v1-rewards-client`. Set

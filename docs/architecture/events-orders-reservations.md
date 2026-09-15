@@ -162,6 +162,58 @@ points-reversal behaviour, because refunds do not exist yet. Nothing is invented
 
 ---
 
+## 3a. The reservation sequence
+
+The agreed workflow is: **durably reserve inventory, commit that local
+transaction, then reserve points through Rewards outside the database lock.**
+No inventory transaction is ever held open across a network call. This is what
+the code does, in this order:
+
+| Step | What happens | Transaction? | Network? |
+| --- | --- | --- | --- |
+| 1 | **Replay.** An idempotency key already recorded returns its original order and stops | read only | no |
+| 2 | **Reads.** The event, the member's Rewards balance, the frozen price, whether the order is chargeable. Nothing is written, so a failure here orphans nothing | read only | yes (Rewards read) |
+| 3 | **Reserve and commit.** One transaction: the conditional inventory `update`, the order row with `points_hold_status = 'PENDING'` (or `'NOT_REQUIRED'`), its lines, the idempotency record, and a `COMPLETE_POINTS_HOLD` outbox item — then **commit** | yes | **no** |
+| 4 | **Hold the points.** `completePointsHold()` calls Rewards **outside any transaction** and moves the order to `HELD` | no | yes |
+
+### What each crash leaves behind
+
+A crash between 3 and 4 leaves an order at `RESERVED` / `PENDING` holding
+inventory and no points. That is recoverable in both directions and, crucially,
+**no payment attempt can exist yet**, because of one constraint:
+
+```sql
+alter table ticketing.orders
+  add constraint orders_payable_needs_points_held check (
+    status not in ('PENDING_PAYMENT','PAID','REFUNDED')
+    or points_hold_status in ('NOT_REQUIRED','HELD'));
+```
+
+An order cannot become payable until its points are actually held. So the
+recovery path can release it knowing nobody could have been charged.
+
+The `COMPLETE_POINTS_HOLD` outbox item, committed in the same transaction as the
+reservation, is what makes step 4 survive a restart. On retry,
+`completePointsHold()` asks Rewards `inspect` **first**, so a hold that was
+created just before the crash is adopted rather than duplicated. If the item is
+eventually abandoned, `releaseUnheldOrder()` releases the inventory, records
+`POINTS_HOLD_FAILED`, sets `points_hold_status = 'FAILED'` and **preserves**
+`points_applied` so the record still says what was attempted. It releases only
+while the order is still `RESERVED` / `PENDING` — never an order that reached
+payment.
+
+`SETTLE_ORDER` abandonment is the opposite and deliberately so: it **never**
+releases, because money has moved. It goes to the attention queue instead.
+
+### Why not points first
+
+Holding points before writing the order traded a liveness problem for a
+durability one: a crash in between left a hold in Rewards keyed to an order that
+existed nowhere, so nothing could find it to release it. Reserving inventory
+first makes every intermediate state discoverable from this database.
+
+---
+
 ## 4. Concurrency
 
 Overselling is prevented by **one statement**, not a read followed by a write:
@@ -340,7 +392,7 @@ orders reference the value they were priced against.
 Nothing here provisions anything. It needs a local PostgreSQL 16 and nothing else.
 
 ```bash
-# 1. A disposable database and the three migrations.
+# 1. A disposable database and the five migrations.
 createdb ticketing_demo
 cd services/events-ticketing && npm ci
 DATABASE_URL="postgresql://localhost/ticketing_demo" node src/migrate.js
@@ -352,6 +404,7 @@ DATABASE_URL="postgresql://localhost/ticketing_demo" NODE_ENV=development PORT=8
 EVENTS_DEV_STAFF_AUTH=true EVENTS_DEV_STAFF_TOKEN=dev-local-staff-token-0123456789 \
 EVENTS_DEV_MEMBER_AUTH=true \
 EVENTS_DEV_REWARDS_ADAPTER=true EVENTS_DEV_REWARDS_SEED_POINTS=2470 \
+EVENTS_DEV_PAYMENTS=true \
 npm start
 
 # 3. The service's own tests, against that database.
@@ -367,8 +420,10 @@ npm run dev
 
 Then: create and publish an event through `POST /v1/staff/events` and
 `POST /v1/staff/events/{id}/transitions`, open `/app/events`, and book. The confirm button
-reads **"Reserve tickets (no payment)"** when the service is supplying the catalogue and
-**"Confirm (sample — no payment)"** when it is not, so the two cases are never confused.
+reads **"Reserve tickets and continue to payment"** when the service is supplying the
+catalogue and **"Confirm (sample — no payment)"** when it is not, so the two cases are
+never confused. The payment step that follows uses the **development** provider unless a
+Stripe key is configured, and says so on the page.
 
 To see the finality rule, age a reservation by hand — there is no code path that can,
 which is the point:

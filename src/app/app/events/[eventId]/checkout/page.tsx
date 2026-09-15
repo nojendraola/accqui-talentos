@@ -159,9 +159,10 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
                 server, and card details are entered directly into Stripe&rsquo;s own
                 fields — Accqui never sees or stores a card number.{" "}
                 {canReserve
-                  ? "Confirming below reserves the tickets and holds the points, and then "
-                    + "stops: there is no payment step after it, so the order stays unpaid "
-                    + "until a member of staff settles it by hand."
+                  ? "Reserving below holds the tickets and the points, then takes you to "
+                    + "the payment step. Paying there does NOT issue a ticket: ticket "
+                    + "issuance is not built yet, so a paid order stays at "
+                    + "paid / awaiting issuance."
                   : "Confirming below only takes you to a sample confirmation screen."}
               </div>
             </div>
@@ -225,7 +226,7 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
                   order already created instead of holding the tickets twice. */}
               <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
               <button className="ev-cta" type="submit" style={{ width: "100%", border: 0 }}>
-                Reserve tickets (no payment)
+                Reserve tickets and continue to payment
               </button>
             </form>
           ) : (
@@ -236,8 +237,8 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
           <p className="ev-note" style={{ marginTop: 10, textAlign: "center" }}>
             {canReserve
               ? "This holds real inventory in PostgreSQL and places a points hold with the "
-                + "development Rewards adapter. It charges nothing, issues no ticket, and "
-                + "spends nothing in the real Rewards ledger."
+                + "development Rewards adapter. It charges nothing here, issues no ticket, "
+                + "and spends nothing in the real Rewards ledger."
               : "This button charges nothing and spends no points."}
           </p>
         </aside>
