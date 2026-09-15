@@ -44,6 +44,7 @@ interface ServiceEvent {
   maxPerAccount: number;
   allocation: number;
   remaining: number;
+  pricingVersion: number;
 }
 
 export function eventsApiBaseUrl(): string | null {
@@ -87,6 +88,7 @@ function isServiceEvent(value: unknown): value is ServiceEvent {
     Number.isSafeInteger(e.maxPerAccount) &&
     Number.isSafeInteger(e.allocation) &&
     Number.isSafeInteger(e.remaining) &&
+    Number.isSafeInteger(e.pricingVersion) &&
     typeof venue?.name === "string"
   );
 }
@@ -119,6 +121,7 @@ function toPreviewEvent(e: ServiceEvent): PreviewEvent {
     allocation: e.allocation,
     allocationSold: Math.max(0, e.allocation - e.remaining),
     maxPerAccount: e.maxPerAccount,
+    pricingVersion: e.pricingVersion,
     // The service only publishes through a view that filters on PUBLISHED, so
     // an event that arrives here is on sale by construction.
     status: "PUBLISHED" as EventStatus,

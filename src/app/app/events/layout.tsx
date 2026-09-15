@@ -27,6 +27,7 @@ import { notFound } from "next/navigation";
 import { FlaskConical } from "lucide-react";
 import { PartnersJourneyNav } from "@/components/events/PartnersJourneyNav";
 import { isPreviewEnabled } from "@/lib/events/preview-fixtures";
+import { catalogueSource } from "@/lib/events/catalogue";
 import "@/app/designs/events.css";
 
 export const metadata: Metadata = {
@@ -44,15 +45,32 @@ export default function EventsJourneyLayout({ children }: { children: React.Reac
     <div className="ev-journey">
       <PartnersJourneyNav active="events" />
 
+      {/* The banner has to match what is actually on the page. Once the booking
+          service is supplying the catalogue, "these events are invented" is no
+          longer true, and a banner that says so next to a real reservation
+          teaches a reviewer to ignore banners. */}
       <div className="ev-demo-banner" role="note">
         <FlaskConical size={17} aria-hidden />
-        <div>
-          <strong>Development preview — sample data only</strong>
-          These events, prices, orders and tickets are invented for design review.
-          No payment is taken, no Accqui Points are spent or debited, no email is
-          sent, and the QR codes shown are <b>not valid for entry</b>. Nothing here
-          is connected to a real booking, payment or rewards system.
-        </div>
+        {catalogueSource() === "service" ? (
+          <div>
+            <strong>Development preview — real database, no payments</strong>
+            These events, prices and reservations come from the Events booking
+            service and its PostgreSQL database: a reservation here really holds
+            Accqui allocation and really freezes its per-ticket prices. What is
+            still <b>not</b> real: no payment is taken, no ticket is issued, the
+            QR codes shown are <b>not valid for entry</b>, and Accqui Points are
+            held by a <b>development adapter</b> — never spent or debited in the
+            Accqui Rewards ledger.
+          </div>
+        ) : (
+          <div>
+            <strong>Development preview — sample data only</strong>
+            These events, prices, orders and tickets are invented for design review.
+            No payment is taken, no Accqui Points are spent or debited, no email is
+            sent, and the QR codes shown are <b>not valid for entry</b>. Nothing here
+            is connected to a real booking, payment or rewards system.
+          </div>
+        )}
       </div>
 
       {children}

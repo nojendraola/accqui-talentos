@@ -25,12 +25,14 @@ import {
   PREVIEW_AVAILABLE_POINTS,
 } from "@/lib/events/preview-fixtures";
 import { findCatalogueEvent } from "@/lib/events/catalogue";
+import { memberPointsBalance } from "@/lib/events/reservations";
+import { findReservation } from "@/lib/events/reservations";
 
 export const metadata: Metadata = { title: "Order confirmed (sample)" };
 
 type Props = {
   params: Promise<{ eventId: string }>;
-  searchParams: Promise<{ quantity?: string; points?: string }>;
+  searchParams: Promise<{ quantity?: string; points?: string; order?: string }>;
 };
 
 function clampInt(raw: string | undefined, fallback: number, min: number, max: number): number {
@@ -45,14 +47,26 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
   const event = await findCatalogueEvent(eventId);
   if (!event) notFound();
 
-  const quantity = clampInt(query.quantity, 1, 1, Math.max(purchasableLimit(event), 1));
-  const points = clampInt(query.points, 0, 0, PREVIEW_AVAILABLE_POINTS);
+  // A REAL reservation, when one was made. Its figures come from the row in
+  // PostgreSQL, not from the URL — so a hand-edited quantity cannot change what
+  // this page reports, and what is shown is what was actually written.
+  const reservation = query.order ? await findReservation(query.order) : undefined;
+
+  const quantity = reservation
+    ? reservation.quantity
+    : clampInt(query.quantity, 1, 1, Math.max(purchasableLimit(event), 1));
+  const points = reservation
+    ? reservation.pointsApplied
+    : clampInt(query.points, 0, 0, PREVIEW_AVAILABLE_POINTS);
+  const balance = await memberPointsBalance();
+  const availablePoints = balance?.spendable ?? PREVIEW_AVAILABLE_POINTS;
+
   const outcome = quoteTickets({
     quantity,
     regularPence: event.regularPence,
     minimumPence: event.minimumPence,
     requestedPoints: points,
-    availablePoints: PREVIEW_AVAILABLE_POINTS,
+    availablePoints,
   });
   if (!outcome.ok) notFound();
   const quote = outcome.quote;
@@ -61,14 +75,30 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
     <>
       <div className="ev-banner ev-banner--ok" role="status">
         <CheckCircle2 size={18} aria-hidden />
-        <div>
-          <b>Sample order confirmed.</b> This is a demonstration. No payment was taken,
-          no Accqui Points were spent, and no email was sent.
-        </div>
+        {reservation ? (
+          <div>
+            <b>Tickets reserved.</b> This is a real row in PostgreSQL, holding{" "}
+            {reservation.quantity} {reservation.quantity === 1 ? "ticket" : "tickets"}{" "}
+            of Accqui&rsquo;s allocation, with its per-ticket prices frozen. It is{" "}
+            <b>not paid</b>: no payment was taken, no ticket was issued, and the points
+            are held by the <b>development Rewards adapter</b>, not spent in the Accqui
+            Rewards ledger.
+          </div>
+        ) : (
+          <div>
+            <b>Sample order confirmed.</b> This is a demonstration. No payment was taken,
+            no Accqui Points were spent, and no email was sent.
+          </div>
+        )}
       </div>
 
       <div className="ev-head">
-        <span>Sample order ACQ-DEMO-0001</span>
+        <span>
+          {reservation
+            ? `Reservation ${reservation.id.slice(0, 8)} · ${reservation.status} · holds until `
+              + new Date(reservation.reservationExpiresAt).toISOString().slice(11, 16) + " UTC"
+            : "Sample order ACQ-DEMO-0001"}
+        </span>
         <h1>You&rsquo;re going to {event.title}</h1>
         <p>
           {quantity} {quantity === 1 ? "ticket" : "tickets"} ·{" "}
@@ -79,7 +109,7 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
       <div className="ev-detail">
         <div className="ev-detail__main">
           <section className="ev-panel">
-            <h2>What you paid</h2>
+            <h2>{reservation ? "What you will pay" : "What you paid"}</h2>
             <div className="ev-summary" style={{ borderTop: 0, paddingTop: 0 }}>
               <div className="ev-summary__row">
                 <span>
@@ -98,7 +128,7 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
                 <span>None</span>
               </div>
               <div className="ev-summary__total">
-                <span>Paid</span>
+                <span>{reservation ? "To pay" : "Paid"}</span>
                 <strong>{formatPence(quote.cashTotalPence)}</strong>
               </div>
             </div>

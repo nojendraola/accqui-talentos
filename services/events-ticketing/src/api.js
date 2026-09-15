@@ -5,8 +5,13 @@
 // server-to-server; it re-checks authorization itself rather than trusting a
 // caller's word about who is asking.
 //
-// IN THIS INCREMENT: events, allocation and audit. There is no order, no
-// payment, no ticket and no points call here, because none of those exist yet.
+// IN THIS INCREMENT: events, allocation, audit, ORDERS and durable inventory
+// RESERVATIONS. There is still no payment and no ticket issuance: settlement is
+// a staff-only development endpoint that records an outcome the service was
+// told about, not one it observed, and no ticket is ever issued.
+//
+// Points are reached only through the Rewards seam, which in production refuses
+// and names its dependency. No points balance is stored or computed here.
 //
 // Node's own http module, no framework — the service has exactly one runtime
 // dependency (`pg`), which keeps its supply chain small enough to read.
@@ -14,6 +19,7 @@
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { EventsRepository } from "./repository.js";
+import { OrdersRepository } from "./orders.js";
 import { AuthenticationError, AuthorizationError } from "./authorization.js";
 import { ValidationError } from "./validation.js";
 
@@ -76,14 +82,35 @@ function sendError(res, error, requestId) {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export function createApp({ pool, authorizer }) {
+export function createApp({ pool, authorizer, memberAuthorizer, rewards, env = process.env }) {
   const repo = new EventsRepository(pool);
+  const orders = memberAuthorizer && rewards
+    ? new OrdersRepository(pool, rewards, env)
+    : null;
 
   /** Authorize, and record the refusal when it fails. A denial nobody can see
    *  afterwards is a denial nobody can investigate. */
   async function staff(req, { action, resourceRef, requestId }) {
     try {
       return await authorizer.authorize(req.headers);
+    } catch (error) {
+      await repo.recordDenied({
+        actorRef: error instanceof AuthenticationError ? "unauthenticated" : "unauthorised",
+        action, resourceRef, reason: error.message.slice(0, 200), requestId,
+      }).catch(() => {});
+      throw error;
+    }
+  }
+
+  /** Resolve the acting member, recording the refusal like the staff path does. */
+  async function member(req, { action, resourceRef, requestId }) {
+    if (!orders) {
+      throw Object.assign(new Error(
+        "Ordering is not available: this service was started without a member authorizer "
+        + "or a Rewards adapter."), { httpStatus: 503, code: "orders_unavailable" });
+    }
+    try {
+      return await memberAuthorizer.authorize(req.headers);
     } catch (error) {
       await repo.recordDenied({
         actorRef: error instanceof AuthenticationError ? "unauthenticated" : "unauthorised",
@@ -122,7 +149,117 @@ export function createApp({ pool, authorizer }) {
         return send(res, 200, await repo.getPublished(seg[2]), requestId);
       }
 
+      // ── The member's points, PASSED THROUGH ──────────────────────────────
+      // This service stores no balance and computes none. The route exists so a
+      // screen can show a true number instead of a hard-coded one, and it holds
+      // nothing: it forwards the Rewards seam's answer and labels which
+      // implementation produced it. It is NOT `/v1/points/balance` — that name
+      // belongs to the Rewards API, and a look-alike here is how a second
+      // authority starts.
+      if (req.method === "GET" && path === "/v1/me/points") {
+        const actor = await member(req, { action: "points.read", requestId });
+        const balance = await rewards.balance(actor.ref);
+        return send(res, 200, { ...balance, authority: "rewards-service" }, requestId);
+      }
+
+      // ── Member orders ────────────────────────────────────────────────────
+      // Every route re-resolves the member. An order is only ever readable or
+      // mutable by the member reference that created it — the repository
+      // filters on `member_ref` in the WHERE clause rather than checking
+      // ownership after loading, so a mismatched id is a 404 and not a leak.
+      if (seg[0] === "v1" && seg[1] === "orders") {
+        if (req.method === "POST" && seg.length === 2) {
+          const actor = await member(req, { action: "order.reserve", requestId });
+          const body = await readJson(req);
+          const idempotencyKey = req.headers["idempotency-key"];
+          const { order, replayed } = await orders.reserve({
+            memberRef: actor.ref,
+            eventId: body.eventId,
+            quantity: body.quantity,
+            requestedPoints: body.requestedPoints ?? 0,
+            pricingVersion: body.pricingVersion,
+            idempotencyKey,
+            requestId,
+          });
+          // A replay is 200, a new reservation 201: a caller that retried after
+          // a lost response can tell which happened without guessing.
+          return send(res, replayed ? 200 : 201, order, requestId);
+        }
+        if (req.method === "GET" && seg.length === 2) {
+          const actor = await member(req, { action: "order.list", requestId });
+          return send(res, 200, { items: await orders.listForMember(actor.ref) }, requestId);
+        }
+        if (seg.length >= 3) {
+          const orderId = seg[2];
+          if (!UUID.test(orderId)) {
+            await member(req, { action: "order.read", requestId });
+            return send(res, 404, { code: "order_not_found", message: "Order not found", requestId }, requestId);
+          }
+          if (req.method === "GET" && seg.length === 3) {
+            const actor = await member(req, { action: "order.read", resourceRef: orderId, requestId });
+            return send(res, 200, await orders.get(orderId, actor.ref), requestId);
+          }
+          if (req.method === "POST" && seg[3] === "payment-attempt" && seg.length === 4) {
+            const actor = await member(req, { action: "order.payment_attempt", resourceRef: orderId, requestId });
+            const body = await readJson(req);
+            return send(res, 200, await orders.attachPaymentAttempt(
+              orderId, actor.ref, body.paymentAttemptRef, { requestId }), requestId);
+          }
+          if (req.method === "POST" && seg[3] === "payment-attempt" && seg[4] === "clear" && seg.length === 5) {
+            const actor = await member(req, { action: "order.payment_attempt_clear", resourceRef: orderId, requestId });
+            return send(res, 200, await orders.clearPaymentAttempt(orderId, actor.ref, { requestId }), requestId);
+          }
+          if (req.method === "POST" && seg[3] === "release" && seg.length === 4) {
+            const actor = await member(req, { action: "order.release", resourceRef: orderId, requestId });
+            // A customer may only state their OWN reason. The operational
+            // reasons — a failed payment, an abandoned attempt — are assertions
+            // about the provider and belong to staff, who can check.
+            return send(res, 200, await orders.release(
+              orderId, actor.ref, "CUSTOMER_CANCELLED", { requestId }), requestId);
+          }
+        }
+      }
+
       // ── Staff administration ─────────────────────────────────────────────
+      if (seg[0] === "v1" && seg[1] === "staff" && seg[2] === "orders") {
+        if (!orders) {
+          return send(res, 503, { code: "orders_unavailable",
+            message: "Ordering is not available on this instance", requestId }, requestId);
+        }
+        // The overdue queue. A READ, for a person. There is deliberately no
+        // endpoint that takes this list and releases it: an order past its
+        // window may still be paid, so releasing it needs someone to establish
+        // that it cannot be, and to say which reason applies.
+        if (req.method === "GET" && seg[3] === "overdue" && seg.length === 4) {
+          await staff(req, { action: "order.overdue.read", requestId });
+          return send(res, 200, {
+            items: await orders.listOverdue({}),
+            note: "Advisory only. Nothing here is released automatically; an order past "
+              + "its window may still be paid.",
+          }, requestId);
+        }
+        if (seg.length >= 5 && UUID.test(seg[3])) {
+          const orderId = seg[3];
+          const body = await readJson(req);
+          if (!body.memberRef) {
+            return send(res, 422, { code: "invalid_request",
+              message: "memberRef is required", requestId }, requestId);
+          }
+          // Development settlement. The service is TOLD an outcome; it does not
+          // observe one. No payment is taken and no ticket is issued.
+          if (req.method === "POST" && seg[4] === "settle") {
+            await staff(req, { action: "order.settle", resourceRef: orderId, requestId });
+            return send(res, 200, await orders.markPaid(
+              orderId, body.memberRef, body.settlementRef ?? "development-settlement", { requestId }), requestId);
+          }
+          if (req.method === "POST" && seg[4] === "release") {
+            await staff(req, { action: "order.release", resourceRef: orderId, requestId });
+            return send(res, 200, await orders.release(
+              orderId, body.memberRef, body.reason, { requestId }), requestId);
+          }
+        }
+      }
+
       if (seg[0] === "v1" && seg[1] === "staff" && seg[2] === "events") {
         if (req.method === "GET" && seg.length === 3) {
           await staff(req, { action: "event.list", requestId });

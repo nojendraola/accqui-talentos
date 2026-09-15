@@ -132,3 +132,59 @@ export function resolveAuthorizer(env = process.env) {
   }
   return createProductionAuthorizer();
 }
+
+// ── Member authorization ────────────────────────────────────────────────────
+//
+// The service cannot authenticate a member either, and for the same reason it
+// cannot authenticate staff: the bridge that would let it verify a TalentOS
+// (Supabase) identity against the Rewards member record exists only on an
+// unmerged draft branch (nojendraola/accqui-mobile PR #1,
+// `ola/supabase-rewards-identity` @ b9db817).
+//
+// So the production member authorizer refuses and names the dependency, and the
+// development one takes an opaque member reference from a header behind two
+// independent flags. A header a caller chooses is NOT authentication, and the
+// development authorizer says so in its `source` field so that every order it
+// creates is marked as having been made on an unverified identity.
+
+const MEMBER_REF = /^[A-Za-z0-9:_-]{8,200}$/;
+
+export function createProductionMemberAuthorizer() {
+  return {
+    kind: "production",
+    async authorize() {
+      throw new AuthorizationError(
+        "Member identity cannot be verified: the Accqui identity bridge "
+        + "(nojendraola/accqui-mobile PR #1, ola/supabase-rewards-identity) is not merged or deployed.");
+    },
+  };
+}
+
+export function createDevelopmentMemberAuthorizer(env = process.env) {
+  if (env.NODE_ENV === "production") {
+    throw new Error("The development member authorizer must never be constructed in production");
+  }
+  if (env.EVENTS_DEV_MEMBER_AUTH !== "true") {
+    throw new Error('EVENTS_DEV_MEMBER_AUTH must be exactly "true" to use the development member authorizer');
+  }
+  return {
+    kind: "development",
+    async authorize(headers) {
+      const ref = headers["x-accqui-member-ref"];
+      if (typeof ref !== "string" || !MEMBER_REF.test(ref)) {
+        throw new AuthenticationError(
+          "A development member reference is required in x-accqui-member-ref");
+      }
+      // `source: "development-unverified"` travels with the actor so no caller
+      // can mistake this for a verified identity.
+      return { kind: "MEMBER", ref, source: "development-unverified" };
+    },
+  };
+}
+
+export function resolveMemberAuthorizer(env = process.env) {
+  if (env.NODE_ENV !== "production" && env.EVENTS_DEV_MEMBER_AUTH === "true") {
+    return createDevelopmentMemberAuthorizer(env);
+  }
+  return createProductionMemberAuthorizer();
+}

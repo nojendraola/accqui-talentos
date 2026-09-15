@@ -271,36 +271,61 @@ conditional `UPDATE`, and exactly two win.
 
 ## Zero-cash orders and the minimum price
 
-This needs your decision, and it interacts with the price floor, so here is the whole
-picture rather than a recommendation on its own.
+You asked for these explained **separately from payment-provider minimum amounts**, and
+that separation is the whole point of this section. There are **three different rules**
+here, with three different owners, and the earlier version of this document blurred two of
+them together.
 
-**The floor already prevents this in most cases.** A ticket priced £12 with a £10 minimum
-can never go below £10 however many points are offered — that is the rule the pricing core
-enforces and the tests pin. So a zero-cash order is only reachable when an event has
-`minimum_pence = 0`: a genuinely free-to-Accqui ticket that points may take all the way
+### They are three rules, not one
+
+| | Rule | Whose rule | Where it is enforced today |
+| --- | --- | --- | --- |
+| **1. The event floor** | A ticket never sells below `minimum_pence` | **Accqui's** commercial rule | `orders_floor_respected` CHECK, `line_floor_respected` CHECK, and `assessChargeability` → `below_event_floor` |
+| **2. Zero cash** | Whether a ticket may be bought with points alone | **Accqui's, and UNDECIDED** | refused as `zero_cash_unsupported` until you settle it |
+| **3. The payment minimum** | The smallest sum a card provider will actually take | **the provider's**, and no provider is chosen | refused as `below_payment_minimum`, against a documented development placeholder |
+
+**A positive price floor is NOT automatically sufficient for payment processing.** An event
+priced at 5p with a 5p floor satisfies rule 1 completely and is still unchargeable: no card
+acquirer will settle 5p, and the interchange alone exceeds it. Rules 1 and 3 can disagree,
+and the code keeps them as two separate refusals with two separate messages so that
+"we cannot charge this" is never delivered to a customer as "this is below our minimum
+price", which would be false and would send staff to change the wrong setting.
+
+`EVENTS_PAYMENT_MINIMUM_PENCE` defaults to **30p** and is documented in the source as a
+**development placeholder, not a claim about any provider**. It exists to keep the two
+refusals visibly distinct while the payments decision is open; it is not evidence that 30p
+is anybody's real minimum.
+
+### The zero-cash case itself
+
+The floor already prevents zero cash in most cases: a £12 ticket with a £10 floor cannot go
+below £10 however many points are offered. Zero cash is only reachable when an event has
+`minimum_pence = 0` — a genuinely free-to-Accqui ticket that points may take all the way
 down.
 
-**A positive minimum must always be respected. None of the options below changes that,
-and none of them touches the floor rule.** They only decide what happens in the one case
-the floor itself allows.
-
-Three options for `minimum_pence = 0` events:
+**A positive minimum must always be respected. None of the options below changes that, and
+none of them touches the floor rule.** They decide only what happens in the one case the
+floor itself allows.
 
 | | What happens | Cost |
 | --- | --- | --- |
-| **A. Allow it, skip the payment leg** | Order goes straight from points redemption to fulfilment. No Stripe call at all | The saga now has two shapes. Every recovery path needs a "was there cash?" branch, and that branch is where bugs hide |
-| **B. Forbid a 100 % discount** | Cap the discount so at least the provider minimum (about £0.30) is always collected | Simple and uniform — but it means telling a customer their points *cannot* pay for a free-priced ticket, which is hard to explain honestly |
-| **C. Forbid `minimum_pence = 0` at publish** | An event must have a positive floor. Zero-cash becomes unrepresentable | Simplest of all, and costs nothing unless you actually want points-only tickets |
+| **A. Allow it, skip the payment leg** | The order goes from points redemption straight to fulfilment. No provider call at all | The saga now has two shapes. Every recovery path needs a "was there cash?" branch, and that branch is where bugs hide |
+| **B. Forbid a 100 % discount** | Cap the discount so a chargeable amount is always collected | Simple and uniform — but it means telling a customer their points *cannot* pay for a free-priced ticket, which is hard to explain honestly. It also imports rule 3 into rule 1, which is exactly the confusion this section exists to prevent |
+| **C. Forbid `minimum_pence = 0` at publish** | An event must have a positive floor. Zero cash becomes unrepresentable | Simplest — but note it does **not** solve rule 3: a positive floor below the provider minimum is still unchargeable, so `below_payment_minimum` stays necessary either way |
 
-**Recommendation: C now, A later if you want points-only tickets.** C removes the case
-entirely with a validation rule, so no payment policy has to be invented under time
-pressure. If points-only tickets become a product decision, A is the honest implementation
-and deserves its own increment with its own recovery tests. **B is the one to avoid** —
-collecting 30p purely so the payment code path stays uniform is charging a customer for
-our convenience.
+**Recommendation: C now, A later if you want points-only tickets.** C removes the case with
+a validation rule, so no payment policy has to be invented under time pressure. If
+points-only tickets become a product decision, A is the honest implementation and deserves
+its own increment with its own recovery tests. **B is the one to avoid** — collecting 30p
+purely so the payment code path stays uniform is charging a customer for our convenience.
 
-Whichever you choose, it is recorded as a decision and enforced at event publish, not
-improvised inside the checkout.
+### What is implemented while this is undecided
+
+Nothing is guessed. **Zero cash is explicitly unavailable in development**: an order that
+would cost nothing is refused with `zero_cash_unsupported` and a message that says the
+policy is unsettled. It is not silently allowed, not silently rounded up to a penny, and
+not quietly turned into option B. Whichever option you choose, it becomes a rule enforced
+at event publish, not improvised inside checkout.
 
 ## Rollback
 

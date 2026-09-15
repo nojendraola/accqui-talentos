@@ -33,14 +33,36 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   across every branch and pull request, not just `main`:**
   (a) No order-scoped Rewards points hold/release/redeem/reverse contract exists
   anywhere. The only reservation primitive is offer-and-voucher-scoped
-  (`POST /v1/redemptions`, `reserveLocalOffer`), which Events cannot reuse. A new
-  order-scoped API owned by `accqui-mobile` is required before Events inventory and
-  orders can start.
+  (`POST /v1/redemptions`, `reserveLocalOffer`), which Events cannot reuse: its stale
+  reservations are released by a five-minutely sweeper, and an Events hold must never be
+  released by a timer. A contract-only PROPOSAL now exists at `accqui-mobile` PR #5
+  (`docs/cto/EVENTS_POINTS_API_V1.md`) — **a proposal, not an endpoint**; no route, table
+  or migration implements it. Events orders and reservations proceeded against an
+  explicit development adapter that refuses to run in production, so this is no longer a
+  blocker for building, but it IS still a blocker for anything real.
   (b) Dual-provider identity DOES exist, but unmerged: `accqui-mobile`
   `ola/supabase-rewards-identity` (`b9db817`, PR #1) adds a Supabase verifier,
   issuer-routed provider selection and `supabase:<uuid>` subject namespacing.
   `accqui-mobile` `main` (`881c00b`) still accepts Identity Platform tokens only.
   Events must consume that bridge, not build a second one.
+
+- **Events orders and durable inventory reservations are implemented and verified
+  against local PostgreSQL 16.13** (15 September 2026), on branch
+  `claude/events-ticketing-v1-db`. Migrations 002 and 003 add `pricing_version`, orders,
+  immutable per-ticket `order_lines` and reservation idempotency records.
+  Read [Events orders and reservations](architecture/events-orders-reservations.md).
+  What is REAL: events, allocation inventory, orders, frozen per-ticket pricing,
+  purchase limits, idempotent reservations, concurrency, audit — all in PostgreSQL.
+  What is an ADAPTER: the points balance, holds, redemptions and reversals, in memory,
+  discarded on restart. What does NOT EXIST: payments, ticket issuance, refunds,
+  scanning, offline admission, email, and verified member identity.
+  **Inventory is never released because a timer fired** — see the architecture document
+  before touching reservation code; a sweeper is the obvious change and the wrong one.
+
+- **The migration-001 event price freeze was removed by migration 002.** Freezing
+  `minimum_pence` after publication was the implementer's choice, not an approved
+  requirement, and it was inconsistent (`regular_pence` was never frozen). Accepted
+  per-ticket pricing is frozen on the ORDER instead.
 
 - **GCP is the agreed destination for TalentOS databases and authentication** (owner
   decision, 14 September 2026). Events ticketing data goes to Cloud SQL PostgreSQL; the

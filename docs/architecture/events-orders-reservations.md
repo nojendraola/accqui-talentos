@@ -1,0 +1,345 @@
+# Events orders and durable inventory reservations
+
+Migrations **002** and **003**, the orders service surface, the development Rewards
+adapter, and the finality boundary that is the reason this increment exists.
+
+Applied and verified against local PostgreSQL 16.13. **Nothing is provisioned in GCP.**
+No payment provider is connected, no ticket is issued, and no points move in the Accqui
+Rewards ledger.
+
+---
+
+## 1. The rule this increment exists to enforce
+
+> **Inventory is never returned to sale because a timer fired.**
+
+A reservation carries `reservation_expires_at`. That column is written, reported, and used
+to order a staff queue — and is **never** used to release anything. There is no sweeper, no
+scheduled job, no `expireOrders()`, and no `order_release_reason` meaning "it got old".
+
+The reasoning is an asymmetry, not a preference:
+
+- **Releasing too early** re-sells a seat whose payment then lands. Now two people hold one
+  ticket, one of them has been charged for it, and the fix is a refund and an apology.
+- **Holding too long** costs a customer the temporary use of some points and a seat that
+  nobody has bought. The fix is a person reading a queue.
+
+One of those is recoverable and the other is a financial incident, so the system errs
+towards holding. The same asymmetry drives the Rewards points contract
+(`nojendraola/accqui-mobile` PR #5), where a hold is likewise never released by the clock.
+
+### How a reservation actually ends
+
+A release requires the Events service to **state a reason**:
+
+| Reason | Asserts |
+| --- | --- |
+| `PAYMENT_FAILED` | the provider returned a definitive failure |
+| `PAYMENT_ABANDONED` | the attempt was definitively cancelled with the provider |
+| `CUSTOMER_CANCELLED` | cancelled before any payment attempt |
+| `ORDER_EXPIRED_UNPAID` | **no attempt was ever started** and the window closed |
+| `EVENT_CANCELLED` | the event itself was cancelled |
+
+`ORDER_EXPIRED_UNPAID` is the one that looks like a timer and is not: it additionally
+asserts that nothing was ever attempted, and `orders_expiry_reason_is_honest` plus the
+repository refuse it for an order that reached `PENDING_PAYMENT`. So "it expired" cannot be
+used to paper over an unknown provider outcome.
+
+While an order carries a `payment_attempt_ref`, release is refused at **any** age. That is
+stated twice, independently:
+
+- in the repository, as `payment_in_flight`;
+- in the database, as `CHECK (status <> 'RELEASED' OR payment_attempt_ref IS NULL)`.
+
+### When the outcome is genuinely unknown
+
+A lost webhook or a provider outage leaves an order that may or may not have been paid.
+**The hold stays held and is escalated.** `GET /v1/staff/orders/overdue` is the escalation:
+a **read**, for a person, that releases nothing and has no counterpart endpoint that acts
+on it in bulk. Each row is a decision — confirm with the provider that no payment can land,
+then release with the reason that actually applies.
+
+### Proved, not asserted
+
+`test/orders.test.js`, against real PostgreSQL:
+
+- an order whose window is forced two hours into the past is still `RESERVED`, is reported
+  `overdue: true`, and its tickets are **still held**;
+- that same expired order **still settles**, and the seats move from `held` to `committed`
+  — the case that would have been a double-sale had a timer run;
+- release is refused at any age while an attempt is open, including by direct `UPDATE`;
+- every release reason that means "it got old" is refused, and no such reason exists;
+- the overdue queue changes nothing that it lists.
+
+---
+
+## 2. The event price freeze that was removed
+
+Migration 001 refused to change `minimum_pence` once an event left `DRAFT`. **That was not
+approved and it was the wrong mechanism.**
+
+The requirement is to freeze the per-ticket pricing a customer **accepted**. An acceptance
+lives on an order, and when 001 was written there was no order table, so the guarantee was
+put on the nearest available column — the parent event. That forbids ordinary commercial
+acts (a promotion, a correction, dropping a floor on a slow-selling event) which no
+committed order can be harmed by. It was also inconsistent: `regular_pence` was never
+frozen, so the headline price could move freely while the floor could not.
+
+**002 replaces it:**
+
+| | |
+| --- | --- |
+| Floor and price | editable in any non-terminal state |
+| `events_floor_le_price` | **stays** — arithmetic, not policy: a floor above the price makes the discount ceiling `q × (R − M)` negative |
+| `pricing_version` | new column, bumped **only** when `regular_pence` or `minimum_pence` changes |
+| `version` | still bumps on every audited edit, so a venue-address typo does not invalidate open quotes |
+| A stale quote | refused `409 pricing_changed`, with the new numbers — **never silently repriced** |
+| A committed order | untouched: it carries its own copy |
+
+### Where the freeze actually lives now
+
+`ticketing.order_lines` — one row per ticket, written once and **immutable by trigger**,
+with no `UPDATE` or `DELETE` privilege granted to any runtime role. `ticketing.orders`
+freezes its own priced columns through an explicit list in `guard_order_transition()`.
+
+> A migration that adds another priced column **must** extend that list, or the column is
+> mutable after the customer accepted it. This is the same failure the property domain hit
+> with `property_media_guard()` in migration 0032.
+
+Per-ticket rather than per-order because the discount does not divide evenly: 5p across 3
+tickets is 2/2/1, and which ticket carries the extra penny has to be decided once and
+recorded, or a single-ticket refund is a guess.
+
+### The pricing rule is structural
+
+Three CHECKs re-state it so no code path can write an order that breaks it:
+
+```sql
+discount_pence * 2 = points_applied                            -- 200 points = £1
+payable_pence     = regular_pence * quantity - discount_pence  -- the total is the lines
+payable_pence    >= minimum_pence * quantity                   -- THE FLOOR
+```
+
+`src/order-pricing.js` duplicates the rule that `src/lib/events/pricing.ts` implements for
+the browser, because the service cannot import TypeScript from the app. **Neither copy is
+trusted**: a drift between them cannot produce an invalid order, only a different valid
+distribution, and the tests pin the worked examples both must agree on.
+
+---
+
+## 3. The complete order state machine
+
+```
+RESERVED ──► PENDING_PAYMENT ──► PAID ──► REFUNDED
+   │              │    │                (terminal)
+   │              │    └──► RESERVED      (attempt cleared with a definitive outcome)
+   │              ▼
+   └──────────► RELEASED (terminal)
+   └──► PAID  (settlement without a recorded attempt)
+```
+
+Enforced by `guard_order_transition()`, so an illegal move is refused even from a console
+session during an incident. `RELEASED` and `REFUNDED` are terminal; there is no path back
+from `RELEASED`, because the points were returned and a new order is the honest answer.
+
+### The event state machine, for completeness
+
+You asked to see this in full and to confirm cancellation is direct. It is:
+
+| From | `PUBLISHED` | `SALES_CLOSED` | `CANCELLED` |
+| --- | --- | --- | --- |
+| `DRAFT` | ✅ | ❌ | ✅ **direct** |
+| `PUBLISHED` | — | ✅ | ✅ **direct** |
+| `SALES_CLOSED` | ❌ (no reopen) | — | ✅ **direct** |
+| `CANCELLED` | ❌ | ❌ | ❌ (terminal) |
+
+**Cancellation needs no intermediate state from anywhere.** A live event can be cancelled
+without first closing sales — an incident is not paperwork. The only things cancellation
+cannot do are happen twice or be undone.
+
+**Open decision:** cancelling an event that has committed orders has **no** refund or
+points-reversal behaviour, because refunds do not exist yet. Nothing is invented here.
+
+---
+
+## 4. Concurrency
+
+Overselling is prevented by **one statement**, not a read followed by a write:
+
+```sql
+update ticketing.event_inventory
+   set held = held + $q
+ where event_id = $e and held + committed + $q <= allocation
+```
+
+Zero rows means sold out. There is no window between the check and the write because they
+are the same statement, and `inventory_within_allocation` is the backstop if a future path
+forgets.
+
+That statement is also the **serialisation point**: every concurrent buyer of one event
+queues on that row. The per-account purchase-limit count runs immediately after it, inside
+the same transaction, which is why it is correct rather than racy — two requests from one
+account cannot both read the old count, because the second waits for the first.
+
+Measured: ten concurrent buyers racing for a two-ticket allocation produce exactly two
+orders and eight `sold_out` refusals, with `held = 2`. Six concurrent requests from one
+account against a limit of two produce exactly two, and the four refused attempts release
+what they had taken.
+
+---
+
+## 5. Idempotency, in two layers
+
+**Layer 1 — request replay.** `ticketing.order_reservation_requests` is keyed on
+`(member_ref, idempotency_key)` and stores a SHA-256 fingerprint of the request. The same
+key with the same request returns the same order (`HTTP 200`, versus `201` for a new one).
+The same key with a *different* request is refused `idempotency_key_reused` rather than
+quietly answering a question nobody asked.
+
+**Layer 2 — the business fact.** The points hold is keyed on the **order id**, not on the
+caller's retry key. This matters because layer 1 cannot stop the failure that actually
+happens: a client times out, generates a *fresh* key, and retries. Layer 1 sees a new key
+and a new request; the points hold still refuses to double-encumber, because it is
+idempotent on the order.
+
+A checkout page mints one key per render and carries it in the form, so a double-click or a
+re-POST returns the order already created, while loading checkout again is a new decision
+and gets a new key. You can buy twice; you cannot buy twice by accident.
+
+**Partial success.** The points hold is taken inside the reserving transaction but is an
+external call, so a commit failure afterwards would orphan it. The repository compensates
+by releasing the hold, and if the compensation itself fails it logs the order and hold
+references at `ERROR` for reconciliation rather than swallowing it. Recovery is by
+inspecting the order reference, which is exactly what the proposed Rewards contract's
+`inspect(orderRef)` is for.
+
+---
+
+## 6. The development Rewards adapter
+
+`src/rewards-adapter.js`, two implementations behind one seam:
+
+- **production** — refuses every call and names the dependency: the five operations are a
+  **proposal** (`nojendraola/accqui-mobile` PR #5), and no route, table or migration
+  implements them. It does **not** fall back to the development adapter, because a silent
+  fallback would let a real member spend points no ledger recorded.
+- **development** — requires `NODE_ENV !== "production"` **and**
+  `EVENTS_DEV_REWARDS_ADAPTER === "true"`, exactly the string. It cannot be constructed in
+  production at all.
+
+**No second mutable points balance.** The stand-in keeps its balances **in memory**, in one
+process, and loses them on restart. That is not a gap to be fixed by persisting them —
+persisting them is the thing the architecture forbids, and a balance in the ticketing
+database would be a second authority whose first act is to disagree with the first.
+
+It implements the *semantics* of the real ledger, including the **encumbered balance**: a
+hold is subtracted from what can be spent.
+
+> **Correction.** An earlier revision of this section claimed the live Rewards ledger does
+> **not** do this, and cited a measurement. **That claim was wrong and is withdrawn.**
+> `006_local_offer_redemptions.sql` in `accqui-mobile` already replaces the 001 definition
+> of `member_point_balances` so that `available_points` subtracts pending debits, and an
+> existing test pins it. The measurement was taken against a local database built from a
+> *subset* of the migration chain, which reproduced a schema superseded five migrations
+> earlier. The adapter's behaviour was right; the reason given for it was not.
+
+Because the real view aggregates over **all** ledger entries regardless of event type, an
+Events hold encumbers voucher spending and an outstanding voucher hold encumbers Events —
+with no second balance and no change to the voucher code path. The adapter therefore models
+the real rule, not a proposed one, and swapping it for the live service is
+behaviour-preserving.
+
+`GET /v1/me/points` is a **pass-through** so a screen can show a true number instead of a
+hard-coded one. It stores nothing and computes nothing. It is deliberately not called
+`/v1/points/balance` — that name belongs to the Rewards API, and a look-alike here is how a
+second authority starts.
+
+---
+
+## 7. What is real and what is not
+
+| | |
+| --- | --- |
+| **Real, in PostgreSQL** | events, allocation inventory, orders, per-ticket frozen pricing, reservation state, purchase limits, idempotency records, audit history |
+| **Real, enforced by the database** | the floor, the points-to-pence rule, immutability of accepted pricing, order and event transitions, the release-needs-no-open-attempt rule, append-only audit |
+| **Adapter, not real** | the points balance, holds, redemptions and reversals — `development-adapter`, in memory, discarded on restart |
+| **Not implemented at all** | payments (settlement is a staff-only development endpoint recording an outcome the service was *told*, not one it observed), ticket issuance, refunds, scanning, offline admission, email |
+| **Not authenticated** | member identity. A header is not authentication; the service marks every such identity `development-unverified` and the production authorizer refuses and names `nojendraola/accqui-mobile` PR #1 |
+
+---
+
+## 8. Rollback
+
+`002` and `003` are additive. Rolling back means **not deploying them**; it does not mean
+dropping `ticketing.orders`, which would destroy commitments.
+
+To stop new reservations without touching data: start the service with the **production**
+Rewards adapter or without a member authorizer. Both refuse ordering with `503` and leave
+every existing order, its frozen pricing and its held inventory intact.
+
+Reverting 002 specifically (restoring the floor freeze) would need a forward migration
+replacing `guard_event_transition()`; `pricing_version` should be left in place, because
+orders reference the value they were priced against.
+
+---
+
+## 9. Open decisions
+
+| # | Decision | Blocked on |
+| --- | --- | --- |
+| 1 | Zero-cash policy — options A/B/C in `events-cloud-sql.md`. Refused as unavailable until settled | you |
+| 2 | Payment provider, and therefore the real minimum chargeable amount. The 30p placeholder is not a provider fact | you |
+| 3 | Acceptance of the Rewards points contract (PR #5) | you + Rewards |
+| 4 | Cancelling an event with committed orders: refund and points-reversal behaviour | you |
+| 5 | How long an unknown-outcome hold may stay open, and who owns that queue | you |
+| 6 | Deployment of the identity bridge. PR #1 was **merged on 15 September 2026**, so it is on `main`; merged is not deployed | you |
+| 7 | Cloud SQL instance, region, tier and backups — **chargeable** | you |
+
+---
+
+## 10. Running it yourself
+
+Nothing here provisions anything. It needs a local PostgreSQL 16 and nothing else.
+
+```bash
+# 1. A disposable database and the three migrations.
+createdb ticketing_demo
+cd services/events-ticketing && npm ci
+DATABASE_URL="postgresql://localhost/ticketing_demo" node src/migrate.js
+
+# 2. The booking service, with every development seam explicitly switched on.
+#    Each flag needs the exact string "true", and none of them can be
+#    constructed when NODE_ENV=production.
+DATABASE_URL="postgresql://localhost/ticketing_demo" NODE_ENV=development PORT=8100 \
+EVENTS_DEV_STAFF_AUTH=true EVENTS_DEV_STAFF_TOKEN=dev-local-staff-token-0123456789 \
+EVENTS_DEV_MEMBER_AUTH=true \
+EVENTS_DEV_REWARDS_ADAPTER=true EVENTS_DEV_REWARDS_SEED_POINTS=2470 \
+npm start
+
+# 3. The service's own tests, against that database.
+TEST_DATABASE_URL="postgresql://localhost/ticketing_demo" npm test
+
+# 4. The TalentOS app, reading the catalogue from the service.
+#    Without EVENTS_API_BASE_URL the screens fall back to fixtures and say so.
+ACCQUI_REWARDS_DESIGN_PREVIEW=true EVENTS_PREVIEW_ENABLED=true \
+EVENTS_API_BASE_URL=http://127.0.0.1:8100 \
+EVENTS_DEV_MEMBER_REF=dev:preview-customer \
+npm run dev
+```
+
+Then: create and publish an event through `POST /v1/staff/events` and
+`POST /v1/staff/events/{id}/transitions`, open `/app/events`, and book. The confirm button
+reads **"Reserve tickets (no payment)"** when the service is supplying the catalogue and
+**"Confirm (sample — no payment)"** when it is not, so the two cases are never confused.
+
+To see the finality rule, age a reservation by hand — there is no code path that can,
+which is the point:
+
+```sql
+update ticketing.orders
+   set reservation_expires_at = now() - interval '2 hours'
+ where id = '<order id>';
+```
+
+The order stays `RESERVED`, reports `overdue: true`, keeps its tickets held, appears in
+`GET /v1/staff/orders/overdue`, and still settles.

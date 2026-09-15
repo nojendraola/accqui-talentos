@@ -29,12 +29,17 @@ import {
   PREVIEW_AVAILABLE_POINTS,
 } from "@/lib/events/preview-fixtures";
 import { findCatalogueEvent } from "@/lib/events/catalogue";
+import { memberPointsBalance } from "@/lib/events/reservations";
+import { newIdempotencyKey, reservationsEnabled } from "@/lib/events/reservations";
+import { reserveAction } from "./actions";
 
 export const metadata: Metadata = { title: "Checkout" };
 
 type Props = {
   params: Promise<{ eventId: string }>;
-  searchParams: Promise<{ quantity?: string; points?: string }>;
+  searchParams: Promise<{
+    quantity?: string; points?: string; refused?: string; reason?: string;
+  }>;
 };
 
 function clampInt(raw: string | undefined, fallback: number, min: number, max: number): number {
@@ -53,12 +58,15 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
   const quantity = clampInt(query.quantity, 1, 1, Math.max(limit, 1));
   const requestedPoints = clampInt(query.points, 0, 0, PREVIEW_AVAILABLE_POINTS);
 
+  const balance = await memberPointsBalance();
+  const availablePoints = balance?.spendable ?? PREVIEW_AVAILABLE_POINTS;
+
   const outcome = quoteTickets({
     quantity,
     regularPence: event.regularPence,
     minimumPence: event.minimumPence,
     requestedPoints,
-    availablePoints: PREVIEW_AVAILABLE_POINTS,
+    availablePoints,
   });
 
   if (!isOnSale(event) || !outcome.ok) {
@@ -81,6 +89,16 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
   const confirmHref =
     `/app/events/${event.id}/confirmation` +
     `?quantity=${quote.quantity}&points=${quote.appliedPoints}`;
+
+  // Two different buttons for two genuinely different things. With the booking
+  // service configured, confirming writes a real row to PostgreSQL and holds
+  // real inventory; on fixtures it navigates to a drawing. Labelling them the
+  // same would be the one lie this whole preview is built to avoid.
+  const canReserve = reservationsEnabled();
+  const idempotencyKey = newIdempotencyKey();
+  const refusal = query.refused
+    ? { code: query.refused, message: query.reason ?? "This reservation could not be made." }
+    : null;
 
   return (
     <>
@@ -139,8 +157,12 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
                 <b>No payment form is shown, because none is connected.</b> In the built
                 system this is a Stripe payment component, the amount is created on the
                 server, and card details are entered directly into Stripe&rsquo;s own
-                fields — Accqui never sees or stores a card number. Confirming below
-                only takes you to a sample confirmation screen.
+                fields — Accqui never sees or stores a card number.{" "}
+                {canReserve
+                  ? "Confirming below reserves the tickets and holds the points, and then "
+                    + "stops: there is no payment step after it, so the order stays unpaid "
+                    + "until a member of staff settles it by hand."
+                  : "Confirming below only takes you to a sample confirmation screen."}
               </div>
             </div>
           </section>
@@ -184,11 +206,39 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
             ) : null}
           </p>
 
-          <Link className="ev-cta" href={confirmHref}>
-            Confirm (sample — no payment)
-          </Link>
+          {refusal ? (
+            <div className="ev-banner ev-banner--closed" style={{ marginBottom: 12 }}>
+              <Info size={17} aria-hidden />
+              <div>
+                <b>This reservation was refused.</b> {refusal.message}
+              </div>
+            </div>
+          ) : null}
+
+          {canReserve ? (
+            <form action={reserveAction}>
+              <input type="hidden" name="eventId" value={event.id} />
+              <input type="hidden" name="quantity" value={quote.quantity} />
+              <input type="hidden" name="points" value={quote.appliedPoints} />
+              <input type="hidden" name="pricingVersion" value={event.pricingVersion ?? ""} />
+              {/* One key per rendered checkout, so a double-click returns the
+                  order already created instead of holding the tickets twice. */}
+              <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
+              <button className="ev-cta" type="submit" style={{ width: "100%", border: 0 }}>
+                Reserve tickets (no payment)
+              </button>
+            </form>
+          ) : (
+            <Link className="ev-cta" href={confirmHref}>
+              Confirm (sample — no payment)
+            </Link>
+          )}
           <p className="ev-note" style={{ marginTop: 10, textAlign: "center" }}>
-            This button charges nothing and spends no points.
+            {canReserve
+              ? "This holds real inventory in PostgreSQL and places a points hold with the "
+                + "development Rewards adapter. It charges nothing, issues no ticket, and "
+                + "spends nothing in the real Rewards ledger."
+              : "This button charges nothing and spends no points."}
           </p>
         </aside>
       </div>
