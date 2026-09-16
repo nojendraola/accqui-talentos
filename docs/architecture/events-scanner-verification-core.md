@@ -50,5 +50,7 @@ so it runs in a browser, an installed PWA or Node 20+.
 | Camera QR decoding | Physical-device testing (Chromium `BarcodeDetector` was used only in desktop e2e) |
 | Production keys | Secret Manager or KMS, and a production trust domain in the key registry (migration) |
 
+The recommended O1/O2/O3 policies, awaiting approval, are in `events-scanner-operating-policies.md`.
+
 A valid signature is **not** admission. Nothing here should be presented to staff as "valid
 ticket" until those decisions exist.
