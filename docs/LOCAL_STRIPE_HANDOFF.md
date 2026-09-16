@@ -43,7 +43,7 @@ merge anything.
 
 | Repository | Branch | Commit | What it carries |
 | --- | --- | --- | --- |
-| `nojendraola/accqui-talentos` | `claude/events-ticketing-v1-stripe` | `79ae108a6e33` | Events service, payments, worker, website, this document ([PR #39](https://github.com/nojendraola/accqui-talentos/pull/39)) |
+| `nojendraola/accqui-talentos` | `claude/events-ticketing-v1-stripe` | `70b6800` at the time of writing | Events service, payments, worker, website, this document ([PR #39](https://github.com/nojendraola/accqui-talentos/pull/39)) |
 | `nojendraola/accqui-mobile` | `claude/events-points-operations` | `421e7f505f98` | Rewards points operations, migration 015 ([PR #7](https://github.com/nojendraola/accqui-mobile/pull/7)) |
 
 Two further branches are context, not things you need to run:
@@ -52,6 +52,11 @@ and `claude/events-points-contract` (`509f73aead37`) is the contract document.
 
 The talentos branch is stacked on the rewards-client branch, so checking out
 `claude/events-ticketing-v1-stripe` gives you everything.
+
+**Take the branch, not the commit.** A document that cites its own commit is
+always one commit behind; the commits above are what existed when this was
+written, so you can tell whether you are looking at something newer. After
+checking out, `git log -1` tells you what you actually have.
 
 ---
 
