@@ -28,16 +28,61 @@ find_bin() {
   echo ""
 }
 
-# Each process is matched by the exact script path it runs, so this cannot stop
-# an unrelated `node` or somebody else's `next dev`.
-for pattern in "events-ticketing/src/index.js" \
-               "events-ticketing/src/worker.js" \
-               "events-points-dev-server.ts" \
-               "next/dist/bin/next dev"; do
-  if pgrep -f "$pattern" >/dev/null 2>&1; then
-    pkill -f "$pattern" && echo "Stopped: $pattern"
+# ── Finding the processes ───────────────────────────────────────────────────
+# An earlier version matched on paths like "events-ticketing/src/index.js" and
+# quietly stopped nothing, because the documented way to start these is
+# `cd services/events-ticketing && npm start` — which leaves a command line of
+# exactly `node src/index.js`, with no project name in it anywhere.
+#
+# So the ones with a port are found BY PORT, and killed only if the process
+# holding it looks like ours; the worker, which has no port, is matched on its
+# script path. Every kill prints what it stopped, so nothing happens that you
+# cannot check.
+EVENTS_PORT="${ACCQUI_EVENTS_PORT:-8100}"
+REWARDS_PORT="${ACCQUI_REWARDS_PORT:-8200}"
+WEB_PORT="${ACCQUI_WEB_PORT:-3000}"
+
+# Recognisably one of ours: a NODE process running one of our entry points.
+#
+# Both halves matter. Without the first, a shell that merely mentions the path
+# matches — the terminal you typed the command into, whose command line still
+# contains it. Killing that is not what anybody asked for, so the check looks at
+# the program being run, not just at the text of the line.
+ours() {
+  program="${1%% *}"                 # argv[0]
+  case "$(basename "$program")" in
+    node|node22|npm|npx|next|next-server) ;;
+    *) return 1 ;;
+  esac
+  case "$1" in
+    *src/index.js*|*src/worker.js*|*events-points-dev-server*|*next*dev*|*next-server*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+stop_pid() {
+  cmd="$(ps -o command= -p "$1" 2>/dev/null)"
+  [ -z "$cmd" ] && return 0
+  if ours "$cmd"; then
+    kill "$1" 2>/dev/null && echo "Stopped: $(echo "$cmd" | cut -c1-60)  (pid $1)"
+  else
+    echo "Left alone on that port, not ours: $(echo "$cmd" | cut -c1-48)  (pid $1)"
   fi
-done
+}
+
+if command -v lsof >/dev/null 2>&1; then
+  for port in "$EVENTS_PORT" "$REWARDS_PORT" "$WEB_PORT"; do
+    for pid in $(lsof -ti "tcp:$port" 2>/dev/null); do stop_pid "$pid"; done
+  done
+else
+  echo "note: lsof not found, falling back to matching command lines only"
+  for pattern in "src/index.js" "events-points-dev-server" "next/dist/bin/next dev"; do
+    for pid in $(pgrep -f "$pattern" 2>/dev/null); do stop_pid "$pid"; done
+  done
+fi
+
+# The worker has no port to find it by.
+for pid in $(pgrep -f "src/worker.js" 2>/dev/null); do stop_pid "$pid"; done
 
 PG_CTL="$(find_bin pg_ctl)"
 if [ -n "$PG_CTL" ] && [ -d "$DATA_DIR" ] && "$PG_CTL" -D "$DATA_DIR" status >/dev/null 2>&1; then
