@@ -153,18 +153,24 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
             <h2>Payment</h2>
             <div className="ev-banner ev-banner--closed" style={{ marginBottom: 0 }}>
               <Lock size={17} aria-hidden />
-              <div>
-                <b>No payment form is shown, because none is connected.</b> In the built
-                system this is a Stripe payment component, the amount is created on the
-                server, and card details are entered directly into Stripe&rsquo;s own
-                fields — Accqui never sees or stores a card number.{" "}
-                {canReserve
-                  ? "Reserving below holds the tickets and the points, then takes you to "
-                    + "the payment step. Paying there does NOT issue a ticket: ticket "
-                    + "issuance is not built yet, so a paid order stays at "
-                    + "paid / awaiting issuance."
-                  : "Confirming below only takes you to a sample confirmation screen."}
-              </div>
+              {canReserve ? (
+                <div>
+                  <b>You pay on the next step.</b> The amount is created on the server from
+                  this order, and card details go directly into Stripe&rsquo;s own fields —
+                  Accqui never sees or stores a card number. Reserving below holds the
+                  tickets and the points first. Tickets are issued by the server only after
+                  it has confirmed the payment and the points redemption, never because a
+                  page was reached.
+                </div>
+              ) : (
+                <div>
+                  <b>No payment form is shown, because none is connected.</b> In the built
+                  system this is a Stripe payment component, the amount is created on the
+                  server, and card details are entered directly into Stripe&rsquo;s own
+                  fields — Accqui never sees or stores a card number. Confirming below only
+                  takes you to a sample confirmation screen.
+                </div>
+              )}
             </div>
           </section>
         </div>
@@ -197,7 +203,7 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
           <p className="ev-note" style={{ marginTop: 12 }}>
             <ShieldCheck size={13} style={{ verticalAlign: -2, marginRight: 5 }} aria-hidden />
             Points balance after this order:{" "}
-            <b>{formatPoints(PREVIEW_AVAILABLE_POINTS - quote.appliedPoints)}</b>
+            <b>{formatPoints(availablePoints - quote.appliedPoints)}</b>
             {quote.unusedRequestedPoints > 0 ? (
               <>
                 {" "}
