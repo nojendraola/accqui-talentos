@@ -194,7 +194,13 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
       if (req.method === "GET" && path === "/v1/me/points") {
         const actor = await member(req, { action: "points.read", requestId });
         const balance = await rewards.balance(actor.ref);
-        return send(res, 200, { ...balance, authority: "rewards-service" }, requestId);
+        // `held` is DERIVED from the two figures Rewards reports, not a third
+        // balance: points encumbered by holds (checkouts in progress) that are
+        // still confirmed but not available to spend again. Shown so held
+        // points read as held, not as lost.
+        const held = Number.isSafeInteger(balance.confirmed) && Number.isSafeInteger(balance.spendable)
+          ? Math.max(0, balance.confirmed - balance.spendable) : null;
+        return send(res, 200, { ...balance, held, authority: "rewards-service" }, requestId);
       }
 
       // ── Ticket verification keys: PUBLIC ─────────────────────────────────

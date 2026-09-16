@@ -171,6 +171,12 @@ describe("reading and cancelling an intent", () => {
     assert.equal(intent.currency, "GBP");
   });
 
+  it("returns the client secret when reading an intent back, so an open payment can be resumed", async () => {
+    const { fetchStub } = transport([{ body: { ...INTENT, client_secret: "pi_1_secret_resume" } }]);
+    const intent = await withFetch(fetchStub, () => client().getPaymentIntent("pi_1"));
+    assert.equal(intent.clientSecret, "pi_1_secret_resume");
+  });
+
   it("surfaces the provider's failure code for a declined payment", async () => {
     const { fetchStub } = transport([{ body: {
       ...INTENT, status: "requires_payment_method",

@@ -303,22 +303,48 @@
 .ev-field > label,
 .ev-field__label { display: block; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ev-muted); margin-bottom: 8px; }
 
-.ev-qty { display: flex; flex-wrap: wrap; gap: 8px; }
-.ev-qty button {
-  min-width: 46px;
+/* Quantity: a labelled number input with − / + buttons. No row of buttons, so it
+   scales to any remaining allocation. 44px targets, as the approved design set. */
+.ev-stepper { display: flex; align-items: stretch; gap: 8px; max-width: 220px; }
+.ev-stepper__button {
+  flex: 0 0 44px;
   min-height: 44px;
-  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 11px;
   border: 1px solid var(--ev-line);
   background: #fff;
   color: var(--ev-ink);
-  font-size: 0.95rem;
-  font-weight: 700;
   cursor: pointer;
 }
-.ev-qty button:hover:not(:disabled) { border-color: var(--ev-blue); color: var(--ev-blue); }
-.ev-qty button[aria-pressed="true"] { background: var(--ev-blue); border-color: var(--ev-blue); color: #fff; }
-.ev-qty button:disabled { opacity: 0.4; cursor: not-allowed; }
+.ev-stepper__button:hover:not(:disabled) { border-color: var(--ev-blue); color: var(--ev-blue); }
+.ev-stepper__button:disabled { opacity: 0.4; cursor: not-allowed; }
+.ev-stepper__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 11px;
+  border: 1px solid var(--ev-line);
+  background: #fff;
+  color: var(--ev-ink);
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.ev-stepper__input[aria-invalid="true"] { border-color: var(--ev-red); }
+.ev-stepper__button:focus-visible,
+.ev-stepper__input:focus-visible { outline: 3px solid var(--ev-blue); outline-offset: 2px; }
+
+.ev-points__facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 10px; }
+.ev-points__facts > div { border: 1px solid var(--ev-line); border-radius: 11px; padding: 8px 10px; background: #fff; }
+.ev-points__facts dt { font-size: 0.72rem; color: var(--ev-muted); margin: 0; }
+.ev-points__facts dd { margin: 2px 0 0; font-size: 0.92rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.ev-inprogress__list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.ev-inprogress__list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; }
+.ev-inprogress__list a { font-weight: 700; color: var(--ev-blue); min-height: 24px; }
 
 .ev-points__row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .ev-points__value { font-size: 0.95rem; font-weight: 700; }
@@ -342,6 +368,7 @@
 .ev-points__quick button:hover { border-color: var(--ev-blue); color: var(--ev-blue); }
 
 .ev-note { margin: 8px 0 0; font-size: 0.79rem; color: var(--ev-muted); line-height: 1.5; }
+.ev-note--error { color: var(--ev-red); }
 
 /* ── Money summary ───────────────────────────────────────────────────────── */
 
@@ -475,5 +502,5 @@
   .ev-grid { grid-template-columns: minmax(0, 1fr); }
   .ev-tickets { grid-template-columns: minmax(0, 1fr); }
   .ev-hero { aspect-ratio: 16 / 10; }
-  .ev-qty button { flex: 1 0 auto; }
+  .ev-stepper { max-width: none; }
 }

@@ -112,13 +112,20 @@ export function validateEventInput(body, { partial = false } = {}) {
     "title", "description", "artworkObject", "venueName", "venueAddress", "venueCity",
     "startsAt", "endsAt", "timezone", "entryConditions",
     "regularPence", "minimumPence", "salesOpenAt", "salesCloseAt",
-    "maxPerAccount", "allocation",
+    "allocation",
   ]);
   for (const key of Object.keys(body)) {
     // An unknown field is refused rather than ignored: silently dropping
     // "minimumPrice" when the column is "minimumPence" publishes an event at a
     // floor nobody chose.
-    if (!allowed.has(key)) out.push({ field: key, message: `unknown field ${key}` });
+    if (key === "maxPerAccount") {
+      // Named explicitly, because an old client sending it must learn that it
+      // no longer does anything rather than believe a limit was configured.
+      out.push({ field: key, message: "maxPerAccount was removed: there is no per-account purchase limit. "
+        + "Customers may buy up to the remaining allocation." });
+    } else if (!allowed.has(key)) {
+      out.push({ field: key, message: `unknown field ${key}` });
+    }
   }
 
   const req = (key) => !partial || key in body;
@@ -141,7 +148,6 @@ export function validateEventInput(body, { partial = false } = {}) {
 
   if (req("regularPence")) v.regularPence = integer(body.regularPence, "regularPence", { min: 0, max: MAX_PENCE }, out);
   if (req("minimumPence")) v.minimumPence = integer(body.minimumPence, "minimumPence", { min: 0, max: MAX_PENCE }, out);
-  if (req("maxPerAccount")) v.maxPerAccount = integer(body.maxPerAccount, "maxPerAccount", { min: 1, max: 50 }, out);
   if (req("allocation"))   v.allocation = integer(body.allocation, "allocation", { min: 0, max: 1_000_000 }, out);
 
   if ("salesOpenAt" in body)  v.salesOpenAt = body.salesOpenAt === null ? null : instant(body.salesOpenAt, "salesOpenAt", {}, out);

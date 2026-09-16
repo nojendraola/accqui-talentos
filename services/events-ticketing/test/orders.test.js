@@ -45,7 +45,7 @@ function draft(overrides = {}) {
     venueName: "The Cookie", venueAddress: "68 High Street", venueCity: "Leicester",
     startsAt: "2026-12-01T19:00:00.000Z", endsAt: "2026-12-01T23:00:00.000Z",
     timezone: "Europe/London", entryConditions: ["Over 18s only"],
-    regularPence: 1200, minimumPence: 1000, maxPerAccount: 6, allocation: 100,
+    regularPence: 1200, minimumPence: 1000, allocation: 100,
     ...overrides,
   };
 }
@@ -346,32 +346,48 @@ describe("orders against real PostgreSQL", { skip: !DATABASE_URL && "TEST_DATABA
         /order_lines is immutable/);
     });
 
-    it("enforces the per-account purchase limit across separate orders", async () => {
-      const event = await published({ maxPerAccount: 4, allocation: 100 });
+    it("has no per-account limit: one account may buy the whole remaining allocation", async () => {
+      // Product decision, 16 September 2026: no per-person cap. The only bound
+      // is Accqui's remaining allocation.
+      const event = await published({ allocation: 60 });
       const m = member();
-      await orders.reserve({ memberRef: m, eventId: event.id, quantity: 3, requestedPoints: 0,
+      const big = await orders.reserve({ memberRef: m, eventId: event.id, quantity: 55, requestedPoints: 0,
         pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" });
-      await assert.rejects(orders.reserve({ memberRef: m, eventId: event.id, quantity: 2, requestedPoints: 0,
+      assert.equal(big.order.quantity, 55, "more than the old per-order cap of 50");
+      assert.equal(big.order.lines.length, 55);
+      const rest = await orders.reserve({ memberRef: m, eventId: event.id, quantity: 5, requestedPoints: 0,
+        pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" });
+      assert.equal(rest.order.quantity, 5, "the same account again, up to the allocation");
+      await assert.rejects(orders.reserve({ memberRef: m, eventId: event.id, quantity: 1, requestedPoints: 0,
         pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" }),
-      (e) => e.code === "purchase_limit_reached" && /already have 3/.test(e.message));
-      // One more is still fine, so the limit is a limit and not an off-by-one.
-      const ok = await orders.reserve({ memberRef: m, eventId: event.id, quantity: 1, requestedPoints: 0,
-        pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" });
-      assert.equal(ok.order.quantity, 1);
-      // A refused attempt must not have leaked inventory.
-      const { rows } = await pool.query("select held from ticketing.event_inventory where event_id = $1", [event.id]);
-      assert.equal(rows[0].held, 4);
+      (e) => e.code === "sold_out");
+      const { rows } = await pool.query("select allocation, held from ticketing.event_inventory where event_id = $1", [event.id]);
+      assert.deepEqual(rows[0], { allocation: 60, held: 60 });
     });
 
-    it("does not count a released order against the limit", async () => {
-      const event = await published({ maxPerAccount: 2, allocation: 50 });
+    it("refuses one more ticket than remains, and leaks nothing when it does", async () => {
+      const event = await published({ allocation: 10 });
       const m = member();
-      const first = await orders.reserve({ memberRef: m, eventId: event.id, quantity: 2, requestedPoints: 0,
+      await orders.reserve({ memberRef: m, eventId: event.id, quantity: 7, requestedPoints: 0,
         pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" });
-      await orders.release(first.order.id, m, "CUSTOMER_CANCELLED", { requestId: "t" });
-      const second = await orders.reserve({ memberRef: m, eventId: event.id, quantity: 2, requestedPoints: 0,
-        pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" });
-      assert.equal(second.order.quantity, 2);
+      await assert.rejects(orders.reserve({ memberRef: member(), eventId: event.id, quantity: 4, requestedPoints: 0,
+        pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" }),
+      (e) => e.code === "sold_out");
+      const { rows } = await pool.query("select held from ticketing.event_inventory where event_id = $1", [event.id]);
+      assert.equal(rows[0].held, 7, "the refused attempt held nothing");
+    });
+
+    it("has no per-account limit column, constraint or view field left to enforce", async () => {
+      const { rows } = await pool.query(`
+        select count(*)::int as n from information_schema.columns
+         where table_schema = 'ticketing' and column_name = 'max_per_account'`);
+      assert.equal(rows[0].n, 0);
+      const constraints = await pool.query(`
+        select pg_get_constraintdef(oid) as def from pg_constraint
+         where connamespace = 'ticketing'::regnamespace and pg_get_constraintdef(oid) ~ '<= 50\\)'`);
+      assert.deepEqual(constraints.rows, [], "no cap of 50 remains on quantity, ordinals or issuance counts");
+      await assert.rejects(repo.createEvent(STAFF, { ...draft(), maxPerAccount: 6 }),
+        (e) => e.fields.some((f) => f.field === "maxPerAccount" && /removed/.test(f.message)));
     });
 
     it("returns the SAME order for a replayed idempotency key", async () => {
@@ -554,7 +570,7 @@ describe("orders against real PostgreSQL", { skip: !DATABASE_URL && "TEST_DATABA
     it("never calls Rewards at all when the tickets are already gone", async () => {
       // Inventory first means a sold-out order never touches the points system,
       // so there is nothing to compensate.
-      const event = await published({ allocation: 1, maxPerAccount: 1 });
+      const event = await published({ allocation: 1 });
       const { calls, adapter } = instrumented();
       const scoped = new OrdersRepository(pool, adapter, { NODE_ENV: "test" });
       await scoped.reserve({ memberRef: member(), eventId: event.id, quantity: 1, requestedPoints: 0,
@@ -613,7 +629,7 @@ describe("orders against real PostgreSQL", { skip: !DATABASE_URL && "TEST_DATABA
       // Ten buyers, two tickets. The conditional UPDATE is the whole defence:
       // there is no window between checking and holding, because they are one
       // statement.
-      const event = await published({ allocation: 2, maxPerAccount: 1 });
+      const event = await published({ allocation: 2 });
       const attempts = Array.from({ length: 10 }, () => orders.reserve({
         memberRef: member(), eventId: event.id, quantity: 1, requestedPoints: 0,
         pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t",
@@ -629,16 +645,19 @@ describe("orders against real PostgreSQL", { skip: !DATABASE_URL && "TEST_DATABA
       assert.ok(rows[0].held + rows[0].committed <= rows[0].allocation);
     });
 
-    it("holds the per-account limit against concurrent requests from one account", async () => {
-      const event = await published({ allocation: 50, maxPerAccount: 2 });
+    it("never oversells when one account races itself for more than remains", async () => {
+      // No per-account limit exists, so the allocation is the only thing that
+      // can refuse these. Six concurrent 3-ticket orders against 10 tickets.
+      const event = await published({ allocation: 10 });
       const m = member();
       const results = await Promise.allSettled(Array.from({ length: 6 }, () => orders.reserve({
-        memberRef: m, eventId: event.id, quantity: 1, requestedPoints: 0,
+        memberRef: m, eventId: event.id, quantity: 3, requestedPoints: 0,
         pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t",
       })));
-      assert.equal(results.filter((r) => r.status === "fulfilled").length, 2);
-      const { rows } = await pool.query("select held from ticketing.event_inventory where event_id = $1", [event.id]);
-      assert.equal(rows[0].held, 2, "the refused attempts released what they had taken");
+      assert.equal(results.filter((r) => r.status === "fulfilled").length, 3);
+      assert.ok(results.filter((r) => r.status === "rejected").every((r) => r.reason.code === "sold_out"));
+      const { rows } = await pool.query("select allocation, held from ticketing.event_inventory where event_id = $1", [event.id]);
+      assert.deepEqual(rows[0], { allocation: 10, held: 9 }, "never above the allocation, nothing leaked");
     });
 
     it("cannot be pushed past the allocation by a direct UPDATE either", async () => {
@@ -948,7 +967,7 @@ describe("orders against real PostgreSQL", { skip: !DATABASE_URL && "TEST_DATABA
     });
 
     it("returns a refusal a customer can act on, with no SQL or stack in it", async () => {
-      const event = await published({ allocation: 1, maxPerAccount: 1 });
+      const event = await published({ allocation: 1 });
       const a = app();
       await call(a, "POST", "/v1/orders", { body: { eventId: event.id, quantity: 1,
         pricingVersion: event.pricingVersion }, memberRef: member(), idempotencyKey: key() });

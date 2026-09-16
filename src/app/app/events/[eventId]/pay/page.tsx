@@ -103,7 +103,7 @@ export default async function PayPage({ params, searchParams }: Props) {
           <div className="ev-summary" style={{ borderTop: 0, paddingTop: 0 }}>
             {reservation.pointsApplied > 0 ? (
               <div className="ev-summary__row ev-summary__row--discount">
-                <span>Accqui Points ({reservation.pointsApplied})</span>
+                <span>Accqui Points ({reservation.pointsApplied.toLocaleString("en-GB")})</span>
                 <span>− {formatPence(reservation.discountPence)}</span>
               </div>
             ) : null}
@@ -119,6 +119,10 @@ export default async function PayPage({ params, searchParams }: Props) {
           <p className="ev-note" style={{ marginTop: 12 }}>
             This amount was calculated by the server from the prices frozen on your order.
             It cannot be changed from this page.
+            {reservation.pointsApplied > 0
+              ? ` The ${reservation.pointsApplied.toLocaleString("en-GB")} points are already held for this order, `
+                + "so your available balance elsewhere is lower until it is paid or released. They are not lost."
+              : null}
           </p>
         </aside>
       </div>

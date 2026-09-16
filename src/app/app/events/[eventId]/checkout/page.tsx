@@ -19,18 +19,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Info, Lock, ShieldCheck } from "lucide-react";
-import { quoteTickets } from "@/lib/events/pricing";
+import { groupTicketLines, maxApplicablePoints, quoteTickets } from "@/lib/events/pricing";
 import {
   formatEventTime,
   formatPence,
   formatPoints,
   isOnSale,
-  purchasableLimit,
-  PREVIEW_AVAILABLE_POINTS,
+  purchasableQuantity,
 } from "@/lib/events/preview-fixtures";
 import { findCatalogueEvent } from "@/lib/events/catalogue";
-import { memberPointsBalance } from "@/lib/events/reservations";
+import { inProgressOrders, memberPointsBalance } from "@/lib/events/reservations";
 import { newIdempotencyKey, reservationsEnabled } from "@/lib/events/reservations";
+import { CheckoutsInProgress } from "@/components/events/CheckoutsInProgress";
 import { reserveAction } from "./actions";
 
 export const metadata: Metadata = { title: "Checkout" };
@@ -54,12 +54,17 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
   const event = await findCatalogueEvent(eventId);
   if (!event) notFound();
 
-  const limit = purchasableLimit(event);
-  const quantity = clampInt(query.quantity, 1, 1, Math.max(limit, 1));
-  const requestedPoints = clampInt(query.points, 0, 0, PREVIEW_AVAILABLE_POINTS);
+  // No per-account limit: the remaining allocation is the only bound, and the
+  // booking service re-checks it transactionally when the order is reserved.
+  const quantity = clampInt(query.quantity, 1, 1, Math.max(purchasableQuantity(event), 1));
 
+  // Authoritative balance, the labelled sample, or "unavailable" (0 usable) —
+  // never the sample figure standing in for a failed read.
   const balance = await memberPointsBalance();
-  const availablePoints = balance?.spendable ?? PREVIEW_AVAILABLE_POINTS;
+  const availablePoints = balance.mode === "unavailable" ? 0 : balance.available;
+  const requestedPoints = clampInt(query.points, 0, 0, availablePoints);
+  const maxPoints = maxApplicablePoints(quantity, event.regularPence, event.minimumPence, availablePoints);
+  const pending = (await inProgressOrders(event.id)) ?? [];
 
   const outcome = quoteTickets({
     quantity,
@@ -114,6 +119,7 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
 
       <div className="ev-detail">
         <div className="ev-detail__main">
+          <CheckoutsInProgress eventId={event.id} orders={pending} />
           <section className="ev-panel">
             <h2>{event.title}</h2>
             <p>
@@ -126,18 +132,21 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
           <section className="ev-panel">
             <h2>Your tickets</h2>
             <ul className="ev-lines" style={{ marginTop: 0 }}>
-              {quote.lines.map((line) => (
-                <li key={line.ordinal}>
+              {groupTicketLines(quote.lines).map((group) => (
+                <li key={group.firstOrdinal}>
                   <span>
-                    Ticket {line.ordinal} of {quote.quantity}
+                    {group.count === 1
+                      ? `Ticket ${group.firstOrdinal} of ${quote.quantity.toLocaleString("en-GB")}`
+                      : `Tickets ${group.firstOrdinal}–${group.lastOrdinal} of ${quote.quantity.toLocaleString("en-GB")}`}
                   </span>
                   <span>
-                    <b>{formatPence(line.cashPence)}</b>{" "}
-                    {line.appliedPoints > 0 ? (
+                    <b>{formatPence(group.cashPence)}</b>{" "}
+                    {group.appliedPoints > 0 ? (
                       <em>
-                        {formatPence(line.discountPence)} off · {formatPoints(line.appliedPoints)} pts
+                        {formatPence(group.discountPence)} off · {formatPoints(group.appliedPoints)} pts
                       </em>
                     ) : null}
+                    {group.count > 1 ? " each" : null}
                   </span>
                 </li>
               ))}
@@ -180,7 +189,7 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
           <div className="ev-summary" style={{ borderTop: 0, paddingTop: 0 }}>
             <div className="ev-summary__row">
               <span>
-                {quote.quantity} × {formatPence(event.regularPence)}
+                {quote.quantity.toLocaleString("en-GB")} × {formatPence(event.regularPence)}
               </span>
               <span>{formatPence(quote.regularTotalPence)}</span>
             </div>
@@ -200,18 +209,38 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
             </div>
           </div>
 
-          <p className="ev-note" style={{ marginTop: 12 }}>
-            <ShieldCheck size={13} style={{ verticalAlign: -2, marginRight: 5 }} aria-hidden />
-            Points balance after this order:{" "}
-            <b>{formatPoints(availablePoints - quote.appliedPoints)}</b>
-            {quote.unusedRequestedPoints > 0 ? (
-              <>
-                {" "}
-                — {formatPoints(quote.unusedRequestedPoints)} of the points you chose
-                could not be used and stay in your balance.
-              </>
-            ) : null}
-          </p>
+          <dl className="ev-points__facts" style={{ marginTop: 12 }}>
+            <div>
+              <dt>{balance.mode === "sample" ? "Sample balance" : "Available to spend"}</dt>
+              <dd>{balance.mode === "unavailable" ? "Unavailable" : `${formatPoints(balance.available)} points`}</dd>
+            </div>
+            <div>
+              <dt>Most this order can use</dt>
+              <dd>{formatPoints(maxPoints)} points</dd>
+            </div>
+          </dl>
+          {balance.mode === "unavailable" ? (
+            <p className="ev-note ev-note--error" role="status">
+              Your points balance could not be read just now, so this order applies no
+              points. You can still reserve without them.
+            </p>
+          ) : (
+            <p className="ev-note">
+              <ShieldCheck size={13} style={{ verticalAlign: -2, marginRight: 5 }} aria-hidden />
+              {balance.mode === "sample" ? "Sample balance after this order: " : "Available after this order: "}
+              <b>{formatPoints(availablePoints - quote.appliedPoints)}</b>
+              {balance.mode === "live" && balance.held > 0
+                ? ` (${formatPoints(balance.held)} more are held for checkouts in progress and are not lost)`
+                : null}
+              {quote.unusedRequestedPoints > 0 ? (
+                <>
+                  {" "}
+                  — {formatPoints(quote.unusedRequestedPoints)} of the points you chose
+                  could not be used and stay in your balance.
+                </>
+              ) : null}
+            </p>
+          )}
 
           {refusal ? (
             <div className="ev-banner ev-banner--closed" style={{ marginBottom: 12 }}>
@@ -242,7 +271,7 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
           )}
           <p className="ev-note" style={{ marginTop: 10, textAlign: "center" }}>
             {canReserve
-              ? balance?.source === "rewards-service"
+              ? balance.mode === "live" && balance.source === "rewards-service"
                 ? "This holds real inventory in PostgreSQL and places a points hold in the "
                   + "local Rewards service (development identity and database). It charges "
                   + "nothing here and issues no ticket."

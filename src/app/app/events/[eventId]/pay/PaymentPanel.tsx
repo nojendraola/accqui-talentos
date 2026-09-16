@@ -130,7 +130,11 @@ export function PaymentPanel({ provider, clientSecret, publishableKey, amountLab
           <Info size={17} aria-hidden />
           <div>
             <b>The payment form could not be loaded.</b>{" "}
-            {message ?? "Stripe.js was blocked or is unreachable."} Your tickets are still
+            {message ?? (provider === "stripe" && !clientSecret
+              ? "This payment could not be resumed from here."
+              : !publishableKey
+                ? "No Stripe publishable key is configured."
+                : "Stripe.js was blocked or is unreachable.")} Your tickets are still
             reserved and nothing has been charged.
           </div>
         </div>

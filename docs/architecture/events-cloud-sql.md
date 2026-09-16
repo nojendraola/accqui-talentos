@@ -76,7 +76,7 @@ Sketch, not final DDL. Column-level review comes with the migration.
 events                id, status, title, description, artwork_object, venue_*,
                       starts_at, ends_at, timezone, entry_conditions,
                       regular_pence, minimum_pence, allocation,
-                      sales_open_at, sales_close_at, max_per_account,
+                      sales_open_at, sales_close_at,   -- max_per_account removed (009)
                       pricing_version, terms_version, created_*, updated_*
 event_inventory       event_id PK, allocation, held, committed
                       CHECK (held >= 0 AND committed >= 0
@@ -134,10 +134,12 @@ asked the provider to cancel and are waiting to be told it cannot settle". Only 
 provider finality moves it to `RELEASED`. This is the single rule most likely to be lost
 in implementation, so it is a constraint: `RELEASED` requires a recorded finality proof.
 
-## Transactional inventory and purchase limits
+## Transactional inventory
 
-One SQL transaction, locks taken in a fixed order (event inventory, then the account's
-limit row) so two concurrent buyers cannot deadlock:
+> **Updated 16 September 2026:** there is NO per-account purchase limit (DECISIONS.md,
+> migration 009). The conditional UPDATE below is the only bound on quantity.
+
+One SQL transaction, with the event's inventory row as the single lock:
 
 ```sql
 UPDATE ticketing.event_inventory
@@ -150,8 +152,6 @@ RETURNING held, committed;        -- zero rows == sold out, no exception needed
 - The conditional `UPDATE` is what prevents overselling. A `SELECT` then `UPDATE` has a
   race between the two statements; this has none.
 - The `CHECK` on the table is the backstop for any future code path that forgets.
-- The **account limit aggregates every concurrent order**, not just the current basket —
-  otherwise six tabs buy six baskets of the per-account maximum.
 - **No external network call inside this transaction.** Not Stripe, not Rewards. A held
   lock waiting on someone else's HTTP timeout takes the whole event offline.
 - Allocation may be raised freely. Lowering it is rejected below outstanding commitments
@@ -240,7 +240,8 @@ your approval.
 - `minimum_pence <= regular_pence`, both non-negative and bounded — a floor above the
   price would make the discount cap negative.
 - `ends_at > starts_at`; `sales_close_at > sales_open_at` where both are set.
-- `max_per_account` between 1 and 50; allocation 0–1,000,000.
+- allocation 0–1,000,000. (`max_per_account` 1–50 existed here and was REMOVED by migration
+  009; order quantity, line ordinals and issuance counts are bounded by the same 1,000,000.)
 - `held + committed <= allocation`, as a CHECK, so overselling is unrepresentable.
 - Allocation may rise freely; **lowering it below outstanding commitments is refused** by a
   trigger with the real reason, not a bare constraint violation.

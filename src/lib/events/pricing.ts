@@ -329,3 +329,63 @@ export function reconcileQuote(quote: TicketQuote): string[] {
 
   return problems;
 }
+
+/**
+ * The most points that can apply to a basket of `quantity` tickets, given the
+ * member's AVAILABLE balance. Shown separately from the balance, so a customer
+ * can tell "you have 2,470" from "this order can use 400".
+ *
+ * Bounded by both, never rounded up:
+ *   * the price floors — each ticket may come down to minimumPence and no
+ *     further, so quantity × (regular − minimum) pence × POINTS_PER_PENNY;
+ *   * the balance, rounded DOWN to a whole penny's worth (an odd point cannot
+ *     buy anything and is never taken).
+ *
+ * Invalid input yields 0 rather than a guess; quoteTickets is still the rule
+ * that prices the order and refuses bad input loudly.
+ */
+export function maxApplicablePoints(
+  quantity: number,
+  regularPence: number,
+  minimumPence: number,
+  availablePoints: number,
+): number {
+  for (const value of [quantity, regularPence, minimumPence, availablePoints]) {
+    if (!Number.isSafeInteger(value) || value < 0) return 0;
+  }
+  if (quantity < 1 || minimumPence > regularPence) return 0;
+  const byFloors = quantity * (regularPence - minimumPence) * POINTS_PER_PENNY;
+  if (!Number.isSafeInteger(byFloors)) return 0;
+  const byBalance = availablePoints - (availablePoints % POINTS_PER_PENNY);
+  return Math.min(byFloors, byBalance);
+}
+
+/** Consecutive ticket lines with identical amounts, collapsed. The discount
+ *  distribution gives at most two distinct amounts (base, and base + 1p), so a
+ *  basket of any size summarises to one or two rows instead of one per ticket. */
+export interface TicketLineGroup {
+  firstOrdinal: number;
+  lastOrdinal: number;
+  count: number;
+  cashPence: number;
+  discountPence: number;
+  appliedPoints: number;
+}
+
+export function groupTicketLines(
+  lines: readonly { ordinal: number; cashPence: number; discountPence: number; appliedPoints: number }[],
+): TicketLineGroup[] {
+  const groups: TicketLineGroup[] = [];
+  for (const line of lines) {
+    const last = groups[groups.length - 1];
+    if (last && last.cashPence === line.cashPence && last.appliedPoints === line.appliedPoints
+        && last.lastOrdinal + 1 === line.ordinal) {
+      last.lastOrdinal = line.ordinal;
+      last.count += 1;
+    } else {
+      groups.push({ firstOrdinal: line.ordinal, lastOrdinal: line.ordinal, count: 1,
+        cashPence: line.cashPence, discountPence: line.discountPence, appliedPoints: line.appliedPoints });
+    }
+  }
+  return groups;
+}

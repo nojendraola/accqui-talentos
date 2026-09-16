@@ -171,7 +171,7 @@ describe("ticket issuance", { skip: !DATABASE_URL && "TEST_DATABASE_URL is not s
       venueName: "The Cookie", venueAddress: "68 High Street", venueCity: "Leicester",
       startsAt: "2026-12-01T19:00:00.000Z", endsAt: "2026-12-01T23:00:00.000Z",
       timezone: "Europe/London", entryConditions: [],
-      regularPence: 1200, minimumPence: 1000, maxPerAccount: 10, allocation: 50,
+      regularPence: 1200, minimumPence: 1000, allocation: 50,
       ...overrides,
     }, { requestId: "t" });
     await repo.transition(STAFF, event.id, "PUBLISHED", { requestId: "t" });

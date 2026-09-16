@@ -23,13 +23,13 @@ import {
   formatEventTime,
   formatPence,
   isOnSale,
-  purchasableLimit,
+  purchasableQuantity,
   remaining,
-  PREVIEW_AVAILABLE_POINTS,
 } from "@/lib/events/preview-fixtures";
 import { findCatalogueEvent, listCatalogueEvents } from "@/lib/events/catalogue";
-import { memberPointsBalance } from "@/lib/events/reservations";
-import { BookingPanel } from "./BookingPanel";
+import { inProgressOrders, memberPointsBalance } from "@/lib/events/reservations";
+import { CheckoutsInProgress } from "@/components/events/CheckoutsInProgress";
+import { BookingPanel, type PanelPoints } from "./BookingPanel";
 
 type Props = { params: Promise<{ eventId: string }> };
 
@@ -59,12 +59,13 @@ export default async function EventDetailPage({ params }: Props) {
   const left = remaining(event);
   const onSale = isOnSale(event);
   // What the member can actually spend, read through the booking service from
-  // the Rewards seam. On fixtures there is nothing to ask, so the sample figure
-  // stands and the journey banner already says the points are not real.
+  // the Rewards seam — or, with no service, the LABELLED sample. A failed read
+  // is "unavailable", never the sample figure.
   const balance = await memberPointsBalance();
-  const availablePoints = balance?.spendable ?? PREVIEW_AVAILABLE_POINTS;
-
-  const limit = purchasableLimit(event);
+  const points: PanelPoints = balance.mode === "live"
+    ? { mode: "live", available: balance.available, held: balance.held }
+    : balance;
+  const pending = (await inProgressOrders(event.id)) ?? [];
   const otherEvents = (await listCatalogueEvents()).filter((item) => item.id !== event.id && isOnSale(item));
 
   return (
@@ -75,6 +76,7 @@ export default async function EventDetailPage({ params }: Props) {
 
       <div className="ev-detail" style={{ marginTop: 12 }}>
         <div className="ev-detail__main">
+          <CheckoutsInProgress eventId={event.id} orders={pending} />
           <div
             className="ev-hero"
             style={{ background: `linear-gradient(135deg, ${event.artwork[0]}, ${event.artwork[1]})` }}
@@ -197,8 +199,8 @@ export default async function EventDetailPage({ params }: Props) {
             eventId={event.id}
             regularPence={event.regularPence}
             minimumPence={event.minimumPence}
-            purchasableLimit={limit}
-            availablePoints={availablePoints}
+            remainingTickets={purchasableQuantity(event)}
+            points={points}
             onSale={onSale}
           />
         </Suspense>

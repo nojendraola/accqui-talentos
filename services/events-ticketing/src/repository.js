@@ -57,7 +57,7 @@ const EVENT_FIELDS = [
   "venue_name", "venue_address", "venue_city",
   "starts_at", "ends_at", "timezone", "entry_conditions",
   "regular_pence", "minimum_pence", "sales_open_at", "sales_close_at",
-  "max_per_account", "version", "pricing_version", "created_at", "updated_at",
+  "version", "pricing_version", "created_at", "updated_at",
 ];
 
 const EVENT_COLUMNS = EVENT_FIELDS.join(", ");
@@ -86,7 +86,6 @@ function toEvent(row, inventory) {
     minimumPence: row.minimum_pence,
     salesOpenAt: row.sales_open_at ? row.sales_open_at.toISOString() : null,
     salesCloseAt: row.sales_close_at ? row.sales_close_at.toISOString() : null,
-    maxPerAccount: row.max_per_account,
     version: row.version,
     // What a quote is frozen against. Bumped only by a PRICE change, so a
     // venue-address correction does not invalidate every open booking.
@@ -141,15 +140,15 @@ export class EventsRepository {
         `insert into ticketing.events
            (title, description, artwork_object, venue_name, venue_address, venue_city,
             starts_at, ends_at, timezone, entry_conditions,
-            regular_pence, minimum_pence, sales_open_at, sales_close_at, max_per_account,
+            regular_pence, minimum_pence, sales_open_at, sales_close_at,
             created_by, updated_by)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$15)
          returning ${EVENT_COLUMNS}`,
         [input.title, input.description ?? "", input.artworkObject ?? null,
          input.venueName, input.venueAddress, input.venueCity,
          input.startsAt, input.endsAt, input.timezone, input.entryConditions ?? [],
          input.regularPence, input.minimumPence,
-         input.salesOpenAt ?? null, input.salesCloseAt ?? null, input.maxPerAccount,
+         input.salesOpenAt ?? null, input.salesCloseAt ?? null,
          actor.ref],
       );
       const event = rows[0];
@@ -209,7 +208,7 @@ export class EventsRepository {
         startsAt: "starts_at", endsAt: "ends_at", timezone: "timezone",
         entryConditions: "entry_conditions", regularPence: "regular_pence",
         minimumPence: "minimum_pence", salesOpenAt: "sales_open_at",
-        salesCloseAt: "sales_close_at", maxPerAccount: "max_per_account",
+        salesCloseAt: "sales_close_at",
       };
       const sets = [];
       const values = [];

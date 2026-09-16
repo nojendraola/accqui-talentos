@@ -41,7 +41,6 @@ interface ServiceEvent {
   entryConditions: string[];
   regularPence: number;
   minimumPence: number;
-  maxPerAccount: number;
   allocation: number;
   remaining: number;
   pricingVersion: number;
@@ -85,7 +84,6 @@ function isServiceEvent(value: unknown): value is ServiceEvent {
     typeof e.endsAt === "string" &&
     Number.isSafeInteger(e.regularPence) &&
     Number.isSafeInteger(e.minimumPence) &&
-    Number.isSafeInteger(e.maxPerAccount) &&
     Number.isSafeInteger(e.allocation) &&
     Number.isSafeInteger(e.remaining) &&
     Number.isSafeInteger(e.pricingVersion) &&
@@ -120,7 +118,6 @@ function toPreviewEvent(e: ServiceEvent): PreviewEvent {
     minimumPence: e.minimumPence,
     allocation: e.allocation,
     allocationSold: Math.max(0, e.allocation - e.remaining),
-    maxPerAccount: e.maxPerAccount,
     pricingVersion: e.pricingVersion,
     // The service only publishes through a view that filters on PUBLISHED, so
     // an event that arrives here is on sale by construction.

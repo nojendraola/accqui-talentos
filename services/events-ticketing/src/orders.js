@@ -17,9 +17,11 @@
 // CHECK is the backstop if a future path forgets.
 //
 // That statement also takes the row lock every concurrent buyer of this event
-// must pass through, which is why the purchase-limit count below it is correct
-// rather than racy: two requests from the same account cannot both read the old
-// count, because the second one is waiting on the first.
+// must pass through, so concurrent reservations serialise on it.
+//
+// THERE IS NO PER-ACCOUNT PURCHASE LIMIT (product decision, 16 September 2026;
+// migration 009 removed the column). A customer may buy up to the remaining
+// allocation, and the conditional UPDATE above is the whole of that rule.
 
 import { createHash, randomUUID } from "node:crypto";
 import { PricingRefusedError, assessChargeability, paymentMinimumPence, priceOrder } from "./order-pricing.js";
@@ -172,13 +174,13 @@ export class OrdersRepository {
    * Ordering matters and is deliberate:
    *   1. replay check      — a retry must not consume inventory at all;
    *   2. event read        — published, on sale, and the quoted price still current;
-   *   3. INVENTORY UPDATE  — the conditional update; also the serialisation point;
-   *   4. purchase limit    — correct only because (3) already holds the lock;
-   *   5. price, server-side, from the event's own numbers;
-   *   6. chargeability     — floor, zero-cash and payment-minimum, separately;
-   *   7. points hold       — external, and the one step that can leave a trace
+   *   3. INVENTORY UPDATE  — the conditional update; also the serialisation point,
+   *                          and the only bound on quantity (no per-account cap);
+   *   4. price, server-side, from the event's own numbers;
+   *   5. chargeability     — floor, zero-cash and payment-minimum, separately;
+   *   6. points hold       — external, and the one step that can leave a trace
    *                          behind if the commit then fails;
-   *   8. insert and commit.
+   *   7. insert and commit.
    */
   async reserve({ memberRef, eventId, quantity, requestedPoints = 0, pricingVersion,
     idempotencyKey, requestId, now = new Date() }) {
@@ -229,20 +231,6 @@ export class OrdersRepository {
       `, [eventId, quantity]);
       if (held.rowCount === 0) {
         throw new OrderError("There are not enough tickets left", "sold_out");
-      }
-
-      const { rows: countRows } = await client.query(`
-        select coalesce(sum(quantity), 0)::int as held_tickets
-          from ticketing.orders
-         where event_id = $1 and member_ref = $2
-           and status in ('RESERVED','PENDING_PAYMENT','PAID')
-      `, [eventId, memberRef]);
-      const already = countRows[0].held_tickets;
-      if (already + quantity > current.max_per_account) {
-        throw new OrderError(
-          `This event is limited to ${current.max_per_account} tickets per account`
-          + (already > 0 ? ` and you already have ${already}.` : "."),
-          "purchase_limit_reached");
       }
 
       await client.query(`
@@ -572,7 +560,7 @@ export class OrdersRepository {
    *  however the id was obtained. */
   async #readOnSale(client, eventId, pricingVersion, now) {
     const { rows } = await client.query(
-      "select id, regular_pence, minimum_pence, max_per_account, pricing_version,"
+      "select id, regular_pence, minimum_pence, pricing_version,"
       + " sales_open_at, sales_close_at from ticketing.published_events where id = $1", [eventId]);
     const event = rows[0];
     if (!event) throw new OrderError("This event is not on sale", "event_not_on_sale", 404);

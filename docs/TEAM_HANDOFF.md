@@ -124,7 +124,8 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   immutable per-ticket `order_lines` and reservation idempotency records.
   Read [Events orders and reservations](architecture/events-orders-reservations.md).
   What is REAL: events, allocation inventory, orders, frozen per-ticket pricing,
-  purchase limits, idempotent reservations, concurrency, audit — all in PostgreSQL.
+  idempotent reservations, concurrency, audit — all in PostgreSQL. (Purchase limits were
+  listed here; they were removed on 16 September 2026 — no per-account cap.)
   What is an ADAPTER: the points balance, holds, redemptions and reversals, in memory,
   discarded on restart. What does NOT EXIST: payments, ticket issuance, refunds,
   scanning, offline admission, email, and verified member identity.
