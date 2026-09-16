@@ -77,9 +77,9 @@ checking out, `git log -1` tells you what you actually have.
 | --- | --- | --- | --- |
 | Node.js | 22.x | `node --version` | `brew install node@22`, or nvm |
 | npm | 10.x | `npm --version` | comes with Node |
-| PostgreSQL client + server | 16 or 17 | `psql --version` | `brew install postgresql@16` |
+| PostgreSQL client + server | 16 or 17 (**15+ required**) | `/opt/homebrew/opt/postgresql@16/bin/postgres --version` | `brew install postgresql@16` |
 | git | any recent | `git --version` | Xcode command line tools |
-| Stripe CLI | any recent | `stripe --version` | `brew install stripe/stripe-cli/stripe` |
+| Stripe CLI | any recent | `stripe --version` | `brew install stripe/stripe-cli/stripe`, or Stripe's signed release archive (§12) |
 
 **You do not need to start PostgreSQL as a service.** The setup script runs its
 own cluster on port 55433, in its own directory, and leaves any PostgreSQL you
@@ -509,3 +509,43 @@ These stay **untrue** and must not be claimed:
 The tested-versus-simulated table in
 [Events payments §8](architecture/events-payments.md) is the place to record
 what you ran. Keep the two columns apart.
+
+---
+
+## 12. Run on a Mac, 16 September 2026: what was measured
+
+This runbook was run on a real Mac (Apple Silicon, macOS 26.6.2), not in the
+cloud sandbox. These findings changed the scripts or this document.
+
+| Finding | What happened | What changed |
+| --- | --- | --- |
+| PostgreSQL 14 on PATH | `01-postgres-up.sh` used it; Events 001–006 applied; Rewards failed at `012_member_personal_data_erasure.sql` (`NULLS NOT DISTINCT` needs 15+) | The script now prefers versioned 17/16 installs over PATH and refuses a major version below 15 |
+| Homebrew PostgreSQL 16 failed to start | `FATAL: postmaster became multithreaded during startup` | The script sets `LC_ALL=en_US.UTF-8` for itself on macOS when no locale is set |
+| Node | Machine default was Node 24; Rewards declares `>=22 <23` | `nvm install 22` alongside it; run every process under 22 |
+| `brew install stripe/stripe-cli/stripe` | Refused: "Your Xcode is too outdated" | Installed Stripe's own release archive `stripe_<version>_mac-os_arm64.tar.gz` from github.com/stripe/stripe-cli, verified against the published `stripe-mac-checksums.txt` |
+| `99-stop.sh` | Stopped any `next dev`/`node src/index.js` holding the ports, whichever project started it | It now stops only processes whose working directory is inside this checkout or `ACCQUI_MOBILE_DIR`, and names what it left alone |
+| Banner and checkout copy | They still said points were held by the "development adapter" after switching to the real Rewards service | Copy now follows the `source` the booking service reports |
+| Confirmation page amounts | A paid order that applied 800 points showed "470 points, £21.65" once redemption lowered the balance to 470 (it charged £20.00). The page re-quoted the order against the member's *current* balance and the event's *current* price | A real order is now drawn from its frozen `pointsApplied`, `regularPence` and `minimumPence` |
+| Rewards member token | Printed by the harness; it expires after 12 hours | Restarting Rewards issues a new token; copy it into `events.env` again and restart Events and the worker |
+
+### Verified on that Mac, with SIMULATED payments
+
+Real: PostgreSQL 16 (both complete chains: Events 6, Rewards 15 plus grants),
+the Rewards service (`rewards: "rewards-service"` in the Events and worker
+startup lines), the booking service, the worker and the website.
+Simulated: the payment provider (`payments: "development"`).
+
+* `/hydration-probe` reported MOUNTED and counted clicks.
+* The events list and detail page were read from `events_ticketing_dev`.
+* 3 tickets with the Maximum points control produced
+  `checkout?quantity=3&points=1200`, and checkout showed £30.00 and 1,200 points.
+* Reserving placed a real hold: `accqui.event_points_holds` = `held 1200`, and
+  the balance showed 2,470 confirmed with 1,270 available.
+* "Simulate succeeded" took the order to `PAID`, fulfilment `PENDING`. The
+  payment intent was `DEVELOPMENT` / `SUCCEEDED`, `SETTLE_ORDER` was `DONE`,
+  inventory was 0 held / 3 committed, the Rewards hold was `redeemed 1200`, and
+  the balance was 1,270 confirmed.
+* No ticket existed and no real payment was taken.
+
+**None of this is Stripe evidence.** The Stripe scenarios in §8 remain unrun
+until test keys are configured.

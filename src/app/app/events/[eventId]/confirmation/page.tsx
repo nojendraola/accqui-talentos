@@ -59,12 +59,19 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
     ? reservation.pointsApplied
     : clampInt(query.points, 0, 0, PREVIEW_AVAILABLE_POINTS);
   const balance = await memberPointsBalance();
-  const availablePoints = balance?.spendable ?? PREVIEW_AVAILABLE_POINTS;
+  // A REAL order is re-drawn from its FROZEN figures, never from today's state.
+  // Measured on a Mac, 16 Sep 2026: after settlement redeemed 800 points the
+  // member had 470 left, and quoting against that balance showed "470 points,
+  // £21.65" for an order that applied 800 points and charged £20.00. The same
+  // applies to the event's price, which staff may change after purchase.
+  const availablePoints = reservation
+    ? reservation.pointsApplied
+    : balance?.spendable ?? PREVIEW_AVAILABLE_POINTS;
 
   const outcome = quoteTickets({
     quantity,
-    regularPence: event.regularPence,
-    minimumPence: event.minimumPence,
+    regularPence: reservation ? reservation.regularPence : event.regularPence,
+    minimumPence: reservation ? reservation.minimumPence : event.minimumPence,
     requestedPoints: points,
     availablePoints,
   });
@@ -94,9 +101,11 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
             <b>Tickets reserved.</b> This is a real row in PostgreSQL, holding{" "}
             {reservation.quantity} {reservation.quantity === 1 ? "ticket" : "tickets"}{" "}
             of Accqui&rsquo;s allocation, with its per-ticket prices frozen. It is{" "}
-            <b>not paid</b>: no payment was taken, no ticket was issued, and the points
-            are held by the <b>development Rewards adapter</b>, not spent in the Accqui
-            Rewards ledger.
+            <b>not paid</b>: no payment was taken and no ticket was issued. The points
+            are only held, not spent —{" "}
+            {balance?.source === "rewards-service"
+              ? "by the local Rewards service, in its development database."
+              : "by the development Rewards adapter, not in the Accqui Rewards ledger."}
           </div>
         ) : (
           <div>
@@ -130,7 +139,7 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
             <div className="ev-summary" style={{ borderTop: 0, paddingTop: 0 }}>
               <div className="ev-summary__row">
                 <span>
-                  {quantity} × {formatPence(event.regularPence)}
+                  {quantity} × {formatPence(reservation ? reservation.regularPence : event.regularPence)}
                 </span>
                 <span>{formatPence(quote.regularTotalPence)}</span>
               </div>

@@ -17,15 +17,28 @@ LOG_FILE="$ACCQUI_LOCAL_DIR/postgres.log"
 
 # Find the tools. Homebrew keeps versioned PostgreSQL off the default PATH, so
 # looking there explicitly saves a confusing "command not found".
+#
+# The versioned 16/17 installs are checked BEFORE whatever is first on PATH.
+# Measured on a Mac with Homebrew postgresql@14 linked: PATH-first picked 14,
+# the Events chain applied, and the Rewards chain then failed at migration 012
+# (`NULLS NOT DISTINCT` is PostgreSQL 15+). A cluster is created once, so the
+# wrong major version is expensive to discover late.
 find_bin() {
-  if command -v "$1" >/dev/null 2>&1; then command -v "$1"; return; fi
-  for prefix in /opt/homebrew/opt/postgresql@16/bin /usr/local/opt/postgresql@16/bin \
-                /opt/homebrew/opt/postgresql@17/bin /usr/local/opt/postgresql@17/bin \
+  for prefix in /opt/homebrew/opt/postgresql@17/bin /usr/local/opt/postgresql@17/bin \
+                /opt/homebrew/opt/postgresql@16/bin /usr/local/opt/postgresql@16/bin \
                 /Applications/Postgres.app/Contents/Versions/latest/bin; do
     [ -x "$prefix/$1" ] && { echo "$prefix/$1"; return; }
   done
+  if command -v "$1" >/dev/null 2>&1; then command -v "$1"; return; fi
   echo ""
 }
+
+# Homebrew's PostgreSQL 16 on macOS refuses to start with "postmaster became
+# multithreaded during startup" when no locale is set (observed 16 Sep 2026).
+# Setting one for this process only fixes it and changes nothing else.
+if [ "$(uname -s)" = "Darwin" ] && [ -z "${LC_ALL:-}" ]; then
+  export LC_ALL=en_US.UTF-8
+fi
 
 INITDB="$(find_bin initdb)"; PG_CTL="$(find_bin pg_ctl)"; CREATEDB="$(find_bin createdb)"
 if [ -z "$INITDB" ] || [ -z "$PG_CTL" ] || [ -z "$CREATEDB" ]; then
@@ -43,6 +56,18 @@ MISSING
 fi
 
 echo "Using: $("$INITDB" --version)"
+PG_MAJOR="$("$INITDB" --version | sed -E 's/[^0-9]*([0-9]+).*/\1/')"
+if [ "${PG_MAJOR:-0}" -lt 15 ]; then
+  cat >&2 <<OLDPG
+PostgreSQL $PG_MAJOR is too old for the Rewards migrations (they need 15 or newer;
+16 or 17 is what this setup is tested with). Install one alongside it:
+
+    brew install postgresql@16
+
+Your existing PostgreSQL is left alone; this script finds the versioned install.
+OLDPG
+  exit 1
+fi
 mkdir -p "$ACCQUI_LOCAL_DIR"
 
 if [ ! -f "$DATA_DIR/PG_VERSION" ]; then

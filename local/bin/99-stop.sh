@@ -20,8 +20,8 @@ DATA_DIR="$ACCQUI_LOCAL_DIR/pgdata"
 
 find_bin() {
   if command -v "$1" >/dev/null 2>&1; then command -v "$1"; return; fi
-  for prefix in /opt/homebrew/opt/postgresql@16/bin /usr/local/opt/postgresql@16/bin \
-                /opt/homebrew/opt/postgresql@17/bin /usr/local/opt/postgresql@17/bin \
+  for prefix in /opt/homebrew/opt/postgresql@17/bin /usr/local/opt/postgresql@17/bin \
+                /opt/homebrew/opt/postgresql@16/bin /usr/local/opt/postgresql@16/bin \
                 /Applications/Postgres.app/Contents/Versions/latest/bin; do
     [ -x "$prefix/$1" ] && { echo "$prefix/$1"; return; }
   done
@@ -60,9 +60,31 @@ ours() {
   esac
 }
 
+# ...and started from THIS checkout (or the accqui-mobile checkout). A command
+# line like `next dev` or `node src/index.js` is shared by every project on the
+# machine, so a Next dev server from an unrelated repository holding port 3000
+# would otherwise be stopped. The process's working directory is the evidence.
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+MOBILE_DIR="$( [ -n "${ACCQUI_MOBILE_DIR:-}" ] && cd "$ACCQUI_MOBILE_DIR" 2>/dev/null && pwd -P || true)"
+started_here() {
+  command -v lsof >/dev/null 2>&1 || return 1
+  cwd="$(lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -n 1)"
+  case "$cwd" in
+    "$HERE"|"$HERE"/*) return 0 ;;
+  esac
+  if [ -n "$MOBILE_DIR" ]; then
+    case "$cwd" in "$MOBILE_DIR"|"$MOBILE_DIR"/*) return 0 ;; esac
+  fi
+  return 1
+}
+
 stop_pid() {
   cmd="$(ps -o command= -p "$1" 2>/dev/null)"
   [ -z "$cmd" ] && return 0
+  if ours "$cmd" && ! started_here "$1"; then
+    echo "Left alone, started from another directory: $(echo "$cmd" | cut -c1-40)  (pid $1)"
+    return 0
+  fi
   if ours "$cmd"; then
     kill "$1" 2>/dev/null && echo "Stopped: $(echo "$cmd" | cut -c1-60)  (pid $1)"
   else

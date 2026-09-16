@@ -236,9 +236,13 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
           )}
           <p className="ev-note" style={{ marginTop: 10, textAlign: "center" }}>
             {canReserve
-              ? "This holds real inventory in PostgreSQL and places a points hold with the "
-                + "development Rewards adapter. It charges nothing here, issues no ticket, "
-                + "and spends nothing in the real Rewards ledger."
+              ? balance?.source === "rewards-service"
+                ? "This holds real inventory in PostgreSQL and places a points hold in the "
+                  + "local Rewards service (development identity and database). It charges "
+                  + "nothing here and issues no ticket."
+                : "This holds real inventory in PostgreSQL and places a points hold with the "
+                  + "development Rewards adapter. It charges nothing here, issues no ticket, "
+                  + "and spends nothing in the real Rewards ledger."
               : "This button charges nothing and spends no points."}
           </p>
         </aside>
