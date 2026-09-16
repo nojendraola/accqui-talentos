@@ -209,11 +209,27 @@ export class PaymentsRepository {
     // payment's charge.succeeded was filed as "a payment we have no record of"
     // and escalated, and a real refund or dispute would have been escalated
     // for the wrong reason.
-    const isChargeLike = eventType?.startsWith?.("charge.") === true;
+    //
+    // Verified against Stripe's documented event types AND real test-mode
+    // payloads (API version 2026-08-26.dahlia, 16 Sep 2026):
+    //   payment_intent.*                          data.object = payment_intent (pi_)
+    //   charge.succeeded|updated|refunded|...     data.object = charge (ch_), payment_intent string
+    //   charge.refund.updated, refund.*           data.object = refund (re_), payment_intent string
+    //   charge.dispute.*                          data.object = dispute (du_), payment_intent string,
+    //                                             documented NULLABLE
+    const type = typeof eventType === "string" ? eventType : "";
+    const family = type.startsWith("payment_intent.") ? "intent"
+      : type === "charge.refunded" || type.startsWith("charge.refund.") || type.startsWith("refund.") ? "refund"
+        : type.startsWith("charge.dispute.") ? "dispute"
+          : type.startsWith("charge.") ? "charge"
+            : "other";
     const referenced = typeof object.payment_intent === "string"
       ? object.payment_intent
       : typeof object.payment_intent?.id === "string" ? object.payment_intent.id : null;
-    const intentId = isChargeLike ? referenced : (typeof object.id === "string" ? object.id : null);
+    const intentId = family === "intent"
+      ? (typeof object.id === "string" ? object.id : null)
+      : family === "other" ? null : referenced;
+    const isChargeLike = family === "charge" || family === "refund" || family === "dispute";
     const providerCreatedAt = new Date((Number(event.created) || Math.floor(now.getTime() / 1000)) * 1000);
 
     return this.#tx(async (client) => {
@@ -245,7 +261,15 @@ export class PaymentsRepository {
       };
 
       if (!intentId) {
-        await record("IGNORED", "event carries no payment intent id");
+        // Money moving back, or a chargeback, that cannot be matched to a
+        // payment of ours is exactly what a person must see. Anything else
+        // with no payment intent is outside this integration.
+        if (family === "refund" || family === "dispute") {
+          await record("ESCALATED", `${eventType} carries no payment_intent, so it cannot be matched to an order`);
+          return { status: "escalated", eventId, eventType };
+        }
+        await record("IGNORED", family === "other"
+          ? "event type is not part of this integration" : "event carries no payment intent id");
         return { status: "ignored", eventId, eventType };
       }
 
@@ -267,8 +291,16 @@ export class PaymentsRepository {
       // `last_event_at`, and they must never be discarded as "stale": a refund
       // or dispute arrives AFTER the payment succeeded by definition.
       if (isChargeLike) {
-        if (eventType === "charge.refunded" || eventType.startsWith("charge.dispute.")) {
-          await record("ESCALATED", `${eventType} needs the cancellation workflow, which is not implemented`);
+        // ESCALATION IS NOT HANDLING. These land in the staff attention queue
+        // because the refund / dispute workflow does NOT exist: no ticket is
+        // invalidated, no points are reversed, no order changes state.
+        if (family === "refund") {
+          await record("ESCALATED", `${eventType}: a refund moved money; refund handling (ticket invalidation, `
+            + "points reversal, order state) is not implemented");
+          return { status: "escalated", eventId, eventType };
+        }
+        if (family === "dispute") {
+          await record("ESCALATED", `${eventType}: a dispute on this payment; dispute handling is not implemented`);
           return { status: "escalated", eventId, eventType };
         }
         // charge.succeeded, charge.updated, charge.captured …: informational.
@@ -277,16 +309,35 @@ export class PaymentsRepository {
         return { status: "ignored", eventId, eventType };
       }
 
+      // A SUCCESS FOR AN INTENT WE CANCELLED. Stripe treats `canceled` as
+      // terminal, so this should be impossible; if it happens, money may have
+      // moved for an order whose seat may already be back on sale. Escalated
+      // for a person — never settled, never ignored.
+      if (intent.status === "CANCELLED" && eventType === "payment_intent.succeeded") {
+        await record("ESCALATED", "success reported for an intent recorded as cancelled");
+        return { status: "escalated", eventId, eventType };
+      }
+
       // OUT OF ORDER. Delivery order says nothing about event order, so compare
       // the provider's own timestamps. A late `processing` must not overwrite a
       // `succeeded`.
-      if (intent.last_event_at && providerCreatedAt <= intent.last_event_at) {
+      //
+      // STRICTLY OLDER only. Stripe's `created` has one-second resolution, so a
+      // decline and a successful retry routinely share a timestamp; treating
+      // "equal" as stale (as this did until 16 Sep 2026) could discard the
+      // success. Duplicates are caught by event id, and the terminal checks
+      // below protect a finished intent whatever the timestamps say.
+      if (intent.last_event_at && providerCreatedAt < intent.last_event_at) {
         await record("STALE", `event predates the last applied event for ${intentId}`);
         return { status: "stale", eventId, eventType };
       }
       // And terminal really is terminal, regardless of timestamps.
       if (intent.status === "SUCCEEDED" && eventType !== "payment_intent.succeeded") {
         await record("STALE", "the payment already succeeded");
+        return { status: "stale", eventId, eventType };
+      }
+      if (intent.status === "CANCELLED") {
+        await record("STALE", "the payment attempt was already cancelled");
         return { status: "stale", eventId, eventType };
       }
 
@@ -332,19 +383,35 @@ export class PaymentsRepository {
           return { status: "applied", eventId, eventType, action: "none" };
         }
 
-        case "payment_intent.payment_failed":
-        case "payment_intent.canceled": {
-          const failed = eventType === "payment_intent.payment_failed";
+        case "payment_intent.payment_failed": {
+          // A DECLINE IS NOT THE END OF THE ATTEMPT. Stripe returns the intent to
+          // `requires_payment_method` and the SAME intent can still be paid —
+          // verified against Stripe test mode on 16 Sep 2026. So the attempt stays
+          // open, the seat and points stay held, a retry reuses this intent, and
+          // release stays refused until the attempt is cancelled with Stripe.
+          //
+          // Until 16 Sep 2026 this marked the intent FAILED and cleared the
+          // attempt, which let an order be released while its intent could still
+          // take money.
           await client.query(`
             update ticketing.payment_intents
-               set status = $2, failure_code = $3, last_event_at = $4, updated_at = now()
+               set status = 'REQUIRES_PAYMENT', failure_code = $2, last_event_at = $3, updated_at = now()
              where id = $1
-          `, [intent.id, failed ? "FAILED" : "CANCELLED",
-            object.last_payment_error?.code ?? null, providerCreatedAt.toISOString()]);
+          `, [intent.id, object.last_payment_error?.code ?? null, providerCreatedAt.toISOString()]);
+          return { status: "applied", eventId, eventType, action: "retry_allowed" };
+        }
 
-          // The attempt is definitively over, so the order goes back to RESERVED
-          // and can be paid again. THE SEAT AND THE POINTS ARE NOT RELEASED: a
-          // declined card is a reason to retry, not to lose the tickets.
+        case "payment_intent.canceled": {
+          await client.query(`
+            update ticketing.payment_intents
+               set status = 'CANCELLED', last_event_at = $2, updated_at = now()
+             where id = $1
+          `, [intent.id, providerCreatedAt.toISOString()]);
+
+          // The attempt is definitively over: Stripe will never let a cancelled
+          // intent succeed. The order goes back to RESERVED. THE SEAT AND THE
+          // POINTS ARE NOT RELEASED here; releasing them is a separate, stated
+          // decision (release), which re-checks the provider first.
           await client.query(`
             insert into ticketing.outbox (kind, order_id, dedupe_key, payload)
             values ('RELEASE_POINTS_HOLD', $1, $2, $3)
@@ -646,6 +713,155 @@ export class PaymentsRepository {
       if (batch.length === 0 || batch.some((item) => item.outcome !== "done")) break;
     }
     return { simulated: outcome, webhook: result, processed, requestId };
+  }
+
+  /**
+   * STAFF: cancel an order's open payment attempt through the provider, and
+   * establish from the provider — not from our own rows — whether it can still
+   * succeed.
+   *
+   * For each intent not already recorded SUCCEEDED or CANCELLED:
+   *   1. ask the provider to cancel it (Stripe: POST /v1/payment_intents/:id/cancel);
+   *      a refusal is not trusted either way, it is followed by step 2;
+   *   2. RETRIEVE it and act only on what the provider now reports:
+   *        canceled  -> recorded CANCELLED (same effect and dedupe key as the
+   *                     payment_intent.canceled webhook, so a late webhook is a
+   *                     no-op), attempt cleared, seat and points KEPT;
+   *        succeeded -> the race was lost: recorded and settled exactly like a
+   *                     success webhook (amount-checked). Nothing is released;
+   *        anything else (processing, requires_action, unreachable) -> UNCERTAIN.
+   *                     Nothing changes locally. Holds are retained.
+   *
+   * It never releases inventory or points. `release` does, after
+   * `assertCannotSucceed`.
+   */
+  async cancelOpenAttempt({ orderId, memberRef, staffRef, requestId }) {
+    if (!this.provider) {
+      throw new PaymentError("Payments are not configured on this instance", "payments_unavailable", 503);
+    }
+    const { rows } = await this.pool.query(`
+      select p.id, p.provider_intent_id, p.status, o.payable_pence, o.member_ref
+        from ticketing.payment_intents p join ticketing.orders o on o.id = p.order_id
+       where p.order_id = $1 and o.member_ref = $2
+       order by p.created_at`, [orderId, memberRef]);
+    if (rows.length === 0) {
+      const exists = await this.pool.query(
+        "select 1 from ticketing.orders where id = $1 and member_ref = $2", [orderId, memberRef]);
+      if (exists.rowCount === 0) throw new PaymentError("Order not found", "order_not_found", 404);
+    }
+
+    const outcomes = [];
+    for (const row of rows) {
+      if (row.status === "SUCCEEDED" || row.status === "CANCELLED") {
+        outcomes.push({ paymentIntentId: row.provider_intent_id, outcome: row.status === "SUCCEEDED" ? "already_succeeded" : "already_cancelled" });
+        continue;
+      }
+      let cancelError = null;
+      try {
+        await this.provider.cancelPaymentIntent(row.provider_intent_id);
+      } catch (error) {
+        cancelError = error?.code ?? "cancel_refused";
+      }
+      let remote;
+      try {
+        remote = await this.provider.getPaymentIntent(row.provider_intent_id);
+      } catch (error) {
+        outcomes.push({ paymentIntentId: row.provider_intent_id, outcome: "uncertain",
+          reason: `provider could not be read (${error?.code ?? "error"})`, cancelError });
+        continue;
+      }
+
+      if (remote.status === "canceled") {
+        await this.#tx(async (client) => {
+          await client.query(`
+            update ticketing.payment_intents
+               set status = 'CANCELLED', last_event_at = greatest(coalesce(last_event_at, now()), now()), updated_at = now()
+             where id = $1 and status not in ('SUCCEEDED','CANCELLED')
+          `, [row.id]);
+          await client.query(`
+            insert into ticketing.outbox (kind, order_id, dedupe_key, payload)
+            values ('RELEASE_POINTS_HOLD', $1, $2, $3) on conflict (dedupe_key) do nothing
+          `, [orderId, `clear-attempt:${row.provider_intent_id}`,
+            JSON.stringify({ memberRef, paymentIntentId: row.provider_intent_id })]);
+          await this.#audit(client, { action: "payment.attempt_cancelled", resourceRef: orderId, requestId,
+            payload: { providerStatus: remote.status, staffRef: staffRef ?? null, cancelError } });
+        });
+        outcomes.push({ paymentIntentId: row.provider_intent_id, outcome: "cancelled" });
+      } else if (remote.status === "succeeded") {
+        const received = remote.amountReceivedPence;
+        await this.#tx(async (client) => {
+          if (received !== row.payable_pence) {
+            await this.#audit(client, { action: "payment.cancel_lost_race_amount_mismatch", resourceRef: orderId,
+              requestId, payload: { received, payable: row.payable_pence } });
+            return;
+          }
+          await client.query(`
+            update ticketing.payment_intents set status = 'SUCCEEDED', amount_received_pence = $2,
+                   last_event_at = greatest(coalesce(last_event_at, now()), now()), updated_at = now()
+             where id = $1 and status <> 'SUCCEEDED'
+          `, [row.id, received]);
+          await client.query(`
+            insert into ticketing.outbox (kind, order_id, dedupe_key, payload)
+            values ('SETTLE_ORDER', $1, $2, $3) on conflict (dedupe_key) do nothing
+          `, [orderId, `settle:${row.provider_intent_id}`,
+            JSON.stringify({ memberRef, paymentIntentId: row.provider_intent_id })]);
+          await this.#audit(client, { action: "payment.cancel_lost_race", resourceRef: orderId, requestId,
+            payload: { staffRef: staffRef ?? null } });
+        });
+        outcomes.push({ paymentIntentId: row.provider_intent_id,
+          outcome: received === row.payable_pence ? "succeeded_instead" : "succeeded_amount_mismatch" });
+      } else {
+        outcomes.push({ paymentIntentId: row.provider_intent_id, outcome: "uncertain",
+          providerStatus: remote.status, cancelError });
+      }
+    }
+
+    // Clear the open attempt now rather than waiting for the worker, once
+    // EVERY intent is provider-confirmed cancelled. Idempotent with the outbox
+    // item enqueued above.
+    const allCancelled = outcomes.length > 0 && outcomes.every((o) => o.outcome === "cancelled" || o.outcome === "already_cancelled");
+    if (allCancelled) {
+      await this.orders.clearPaymentAttempt(orderId, memberRef, { requestId }).catch((error) => {
+        if (error.code !== "no_payment_attempt") throw error;
+      });
+    }
+    return {
+      orderId,
+      outcomes,
+      cannotSucceed: rows.length === 0 || allCancelled,
+      note: "Nothing was released. Release separately; it re-checks the provider.",
+    };
+  }
+
+  /**
+   * Refuse unless no payment for this order can still succeed, AS THE PROVIDER
+   * REPORTS IT NOW. Local rows are not enough: a decline leaves an intent
+   * payable, and a webhook may be late.
+   */
+  async assertCannotSucceed(orderId) {
+    const { rows } = await this.pool.query(
+      "select provider_intent_id, status from ticketing.payment_intents where order_id = $1", [orderId]);
+    for (const row of rows) {
+      if (row.status === "SUCCEEDED") {
+        throw new PaymentError("This order has a successful payment. Refund it; do not release it.", "already_paid", 409);
+      }
+      if (!this.provider) {
+        throw new PaymentError("The payment provider is not configured, so it cannot be confirmed that no payment can "
+          + "still succeed. Nothing was released.", "payment_outcome_uncertain", 409);
+      }
+      let remote;
+      try {
+        remote = await this.provider.getPaymentIntent(row.provider_intent_id);
+      } catch (error) {
+        throw new PaymentError(`The provider could not be asked about ${row.provider_intent_id} `
+          + `(${error?.code ?? "error"}). Nothing was released.`, "payment_outcome_uncertain", 409);
+      }
+      if (remote.status !== "canceled") {
+        throw new PaymentError(`Payment ${row.provider_intent_id} is '${remote.status}' with the provider and could `
+          + "still succeed. Cancel the payment attempt first. Nothing was released.", "payment_outcome_uncertain", 409);
+      }
+    }
+    return { intentsChecked: rows.length };
   }
 
   /**

@@ -336,23 +336,46 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
       assert.ok(queue.escalations.some((row) => row.provider_intent_id === intentId));
     });
 
-    it("keeps the seat and the points when a payment FAILS, and allows a retry", async () => {
+    it("keeps the attempt OPEN after a decline: seat and points held, retry on the SAME intent", async () => {
+      // Stripe returns a declined intent to requires_payment_method and lets the
+      // same intent be paid (verified in Stripe test mode, 16 Sep 2026). So a
+      // decline must not clear the attempt or allow a release.
       const m = member();
       const { event, order, intentId } = await payable(m, { requestedPoints: 400 });
       const before = (await rewards.balance(m)).spendable;
+      provider.simulate(intentId, "failed");
       const { result } = await webhook("payment_intent.payment_failed", intentId,
         { last_payment_error: { code: "card_declined" } });
-      assert.equal(result.action, "attempt_cleared");
+      assert.equal(result.action, "retry_allowed");
       await payments.drainOutbox({ orderId: order.id });
 
       const after = await orders.get(order.id, m);
-      assert.equal(after.status, "RESERVED", "back to reserved, so the customer can try again");
+      assert.equal(after.status, "PENDING_PAYMENT", "the attempt is still open");
+      assert.equal(after.paymentAttemptRef, intentId);
       assert.deepEqual(await held(event.id), { held: 1, committed: 0 }, "THE SEAT IS STILL HELD");
       assert.equal((await rewards.balance(m)).spendable, before, "and the points are still held");
+      const { rows } = await pool.query(
+        "select status, failure_code from ticketing.payment_intents where provider_intent_id = $1", [intentId]);
+      assert.deepEqual(rows[0], { status: "REQUIRES_PAYMENT", failure_code: "card_declined" });
 
-      // And a second attempt is now possible.
       const retry = await payments.createIntent({ orderId: order.id, memberRef: m, requestId: "t" });
-      assert.notEqual(retry.paymentIntentId, intentId);
+      assert.equal(retry.paymentIntentId, intentId, "the retry reuses the same, still-payable intent");
+      assert.equal(retry.reused, true);
+
+      await assert.rejects(() => payments.assertCannotSucceed(order.id), (e) => e.code === "payment_outcome_uncertain",
+        "a declined-but-payable intent blocks release");
+    });
+
+    it("settles a success that shares its one-second timestamp with the decline before it", async () => {
+      const m = member();
+      const { event, order, intentId } = await payable(m);
+      const at = Math.floor(Date.now() / 1000);
+      await webhook("payment_intent.payment_failed", intentId, { last_payment_error: { code: "card_declined" } }, at);
+      const { result } = await webhook("payment_intent.succeeded", intentId, { amount_received: order.payablePence }, at);
+      assert.equal(result.action, "settle_enqueued", "equal timestamps are not stale");
+      await payments.drainOutbox({ orderId: order.id });
+      assert.equal((await orders.get(order.id, m)).status, "PAID");
+      assert.deepEqual(await held(event.id), { held: 0, committed: 1 });
     });
 
     it("holds everything when the outcome is PROCESSING", async () => {
@@ -394,23 +417,56 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
       return payments.handleWebhook({ rawBody: raw, signatureHeader: header });
     };
 
-    it("escalates a refund or dispute AFTER a successful payment, for the right reason", async () => {
+    it("escalates refunds and disputes AFTER a successful payment, in Stripe's real payload shapes", async () => {
+      // Shapes captured from Stripe test mode (api_version 2026-08-26.dahlia):
+      // charge.refunded -> charge (ch_); charge.refund.updated and refund.* ->
+      // refund (re_, with charge); charge.dispute.* -> dispute (du_, with charge).
+      // All reference the intent in `payment_intent`.
       const m = member();
       const { order, intentId } = await payable(m);
       await webhook("payment_intent.succeeded", intentId, { amount_received: order.payablePence });
       await payments.drainOutbox({ orderId: order.id });
-      for (const [type, object] of [
-        ["charge.refunded", {}],
-        ["charge.dispute.created", { id: `dp_${randomUUID().slice(0, 12)}`, object: "dispute" }],
-        ["charge.dispute.closed", { id: `dp_${randomUUID().slice(0, 12)}`, object: "dispute", payment_intent: { id: intentId } }],
+      const ch = `ch_${randomUUID().slice(0, 12)}`;
+      const refundObject = { id: `re_${randomUUID().slice(0, 12)}`, object: "refund", charge: ch, status: "succeeded" };
+      const disputeObject = { id: `du_${randomUUID().slice(0, 12)}`, object: "dispute", charge: ch, status: "needs_response" };
+      for (const [type, object, reason] of [
+        ["charge.refunded", { refunded: true, amount_refunded: order.payablePence }, /refund handling .* is not implemented/],
+        ["charge.refund.updated", refundObject, /refund handling .* is not implemented/],
+        ["refund.created", refundObject, /refund handling .* is not implemented/],
+        ["refund.updated", refundObject, /refund handling .* is not implemented/],
+        ["charge.dispute.created", disputeObject, /dispute handling is not implemented/],
+        ["charge.dispute.funds_withdrawn", disputeObject, /dispute handling is not implemented/],
+        ["charge.dispute.closed", { ...disputeObject, status: "lost", payment_intent: { id: intentId } }, /dispute handling is not implemented/],
       ]) {
         const result = await chargeEvent(type, intentId, object);
         assert.equal(result.status, "escalated", type);
         const { rows } = await pool.query(
           "select provider_intent_id, detail from ticketing.payment_events where provider_event_id = $1",
           [`${result.eventId}:ESCALATED`]);
-        assert.equal(rows[0].provider_intent_id, intentId, "recorded against the intent, not the charge");
-        assert.match(rows[0].detail, /cancellation workflow/, "the real reason, not 'no record of this payment'");
+        assert.equal(rows[0].provider_intent_id, intentId, `${type}: recorded against the intent`);
+        assert.match(rows[0].detail, reason, `${type}: the real reason, not 'no record of this payment'`);
+      }
+      // Escalation is not handling: nothing about the order changed.
+      assert.equal((await orders.get(order.id, m)).status, "PAID");
+    });
+
+    it("escalates a dispute whose payment_intent is null (documented as nullable)", async () => {
+      const result = await chargeEvent("charge.dispute.created", null,
+        { id: `du_${randomUUID().slice(0, 12)}`, object: "dispute", charge: `ch_${randomUUID().slice(0, 12)}`, payment_intent: null });
+      assert.equal(result.status, "escalated");
+    });
+
+    it("ignores event types outside the integration instead of escalating them", async () => {
+      // stripe listen forwards every event on the account.
+      for (const [type, object] of [
+        ["payment_method.attached", { id: `pm_${randomUUID().slice(0, 12)}`, object: "payment_method" }],
+        ["balance.available", { object: "balance" }],
+      ]) {
+        const body = { id: `evt_${randomUUID().replace(/-/g, "").slice(0, 20)}`, type,
+          created: Math.floor(Date.now() / 1000), data: { object } };
+        const { raw, header } = signed(body);
+        const result = await payments.handleWebhook({ rawBody: raw, signatureHeader: header });
+        assert.equal(result.status, "ignored", type);
       }
     });
 
@@ -1036,6 +1092,112 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
         "select points_hold_status, points_hold_ref from ticketing.orders where id = $1", [order.id]);
       assert.equal(rows[0].points_hold_status, "HELD");
       assert.equal(rows[0].points_hold_ref, order.pointsHoldRef, "the original hold was adopted");
+    });
+  });
+
+  describe("cancelling a payment attempt through the provider", () => {
+    async function payable(m, overrides = {}) {
+      const { event, order } = await reservedOrder(m, overrides);
+      const intent = await payments.createIntent({ orderId: order.id, memberRef: m, requestId: "t" });
+      return { event, order, intentId: intent.paymentIntentId };
+    }
+    /** Wrap the simulator so a test can say what the provider reports next. */
+    function scripted(overrides) {
+      return new PaymentsRepository(pool, {
+        provider: { ...provider, kind: "development", ...overrides }, webhookSecret: SECRET, orders, rewards,
+        env: { NODE_ENV: "test" } });
+    }
+
+    it("cancels at the provider, confirms it, clears the attempt, and keeps seat and points until release", async () => {
+      const m = member();
+      const { event, order, intentId } = await payable(m, { requestedPoints: 400 });
+      const heldPoints = (await rewards.balance(m)).spendable;
+
+      const result = await payments.cancelOpenAttempt({ orderId: order.id, memberRef: m, staffRef: "dev:staff", requestId: "t" });
+      assert.deepEqual(result.outcomes, [{ paymentIntentId: intentId, outcome: "cancelled" }]);
+      assert.equal(result.cannotSucceed, true);
+      assert.equal((await provider.getPaymentIntent(intentId)).status, "canceled", "cancelled AT THE PROVIDER");
+
+      const after = await orders.get(order.id, m);
+      assert.equal(after.status, "RESERVED");
+      assert.equal(after.paymentAttemptRef, null);
+      assert.deepEqual(await held(event.id), { held: 1, committed: 0 }, "cancelling released nothing");
+      assert.equal((await rewards.balance(m)).spendable, heldPoints, "points still held");
+
+      // A late webhook for the same cancellation is recorded and changes nothing.
+      const late = await webhook("payment_intent.canceled", intentId, {}, Math.floor(Date.now() / 1000) - 5);
+      assert.equal(late.result.status, "stale");
+
+      await payments.assertCannotSucceed(order.id);
+      const released = await orders.release(order.id, m, "PAYMENT_ABANDONED", { requestId: "t" });
+      assert.equal(released.status, "RELEASED");
+      assert.deepEqual(await held(event.id), { held: 0, committed: 0 });
+      assert.equal((await rewards.balance(m)).spendable, heldPoints + 400, "the 400 points came back exactly once");
+      const again = await orders.release(order.id, m, "PAYMENT_ABANDONED", { requestId: "t" });
+      assert.equal(again.status, "RELEASED");
+      assert.equal((await rewards.balance(m)).spendable, heldPoints + 400, "a repeated release returns nothing twice");
+    });
+
+    it("loses the race to a success: settles it, releases nothing, and release is refused", async () => {
+      const m = member();
+      const { event, order, intentId } = await payable(m);
+      const racing = scripted({
+        cancelPaymentIntent: async () => { throw new PaymentError("cannot cancel a succeeded intent", "payment_intent_unexpected_state", 502); },
+        getPaymentIntent: async (id) => ({ id, status: "succeeded", amountReceivedPence: order.payablePence }),
+      });
+      const result = await racing.cancelOpenAttempt({ orderId: order.id, memberRef: m, requestId: "t" });
+      assert.equal(result.outcomes[0].outcome, "succeeded_instead");
+      assert.equal(result.cannotSucceed, false);
+      await payments.drainOutbox({ orderId: order.id });
+      assert.equal((await orders.get(order.id, m)).status, "PAID");
+      assert.deepEqual(await held(event.id), { held: 0, committed: 1 });
+      await assert.rejects(() => payments.assertCannotSucceed(order.id), (e) => e.code === "already_paid");
+    });
+
+    it("retains every hold when the provider outcome is uncertain", async () => {
+      const m = member();
+      const { event, order, intentId } = await payable(m, { requestedPoints: 400 });
+      const spendable = (await rewards.balance(m)).spendable;
+      for (const status of ["processing", "requires_action"]) {
+        const unsure = scripted({
+          cancelPaymentIntent: async () => { throw new PaymentError("cannot cancel", "payment_intent_unexpected_state", 502); },
+          getPaymentIntent: async (id) => ({ id, status }),
+        });
+        const result = await unsure.cancelOpenAttempt({ orderId: order.id, memberRef: m, requestId: "t" });
+        assert.equal(result.outcomes[0].outcome, "uncertain", status);
+        assert.equal(result.cannotSucceed, false);
+        await assert.rejects(() => unsure.assertCannotSucceed(order.id), (e) => e.code === "payment_outcome_uncertain");
+      }
+      const unreachable = scripted({
+        cancelPaymentIntent: async () => { throw new PaymentError("down", "provider_unavailable", 503); },
+        getPaymentIntent: async () => { throw new PaymentError("down", "provider_unavailable", 503); },
+      });
+      assert.equal((await unreachable.cancelOpenAttempt({ orderId: order.id, memberRef: m, requestId: "t" })).outcomes[0].outcome, "uncertain");
+      await assert.rejects(() => unreachable.assertCannotSucceed(order.id), (e) => e.code === "payment_outcome_uncertain");
+
+      const after = await orders.get(order.id, m);
+      assert.equal(after.status, "PENDING_PAYMENT");
+      assert.equal(after.paymentAttemptRef, intentId);
+      assert.deepEqual(await held(event.id), { held: 1, committed: 0 });
+      assert.equal((await rewards.balance(m)).spendable, spendable);
+      const { rows } = await pool.query("select status from ticketing.payment_intents where provider_intent_id = $1", [intentId]);
+      assert.equal(rows[0].status, "REQUIRES_PAYMENT", "nothing recorded as cancelled on a guess");
+    });
+
+    it("escalates a success reported for an intent already recorded as cancelled", async () => {
+      const m = member();
+      const { order, intentId } = await payable(m);
+      await payments.cancelOpenAttempt({ orderId: order.id, memberRef: m, requestId: "t" });
+      const { result } = await webhook("payment_intent.succeeded", intentId,
+        { amount_received: order.payablePence }, Math.floor(Date.now() / 1000) + 60);
+      assert.equal(result.status, "escalated");
+      assert.notEqual((await orders.get(order.id, m)).status, "PAID");
+    });
+
+    it("refuses release while a payment attempt is still payable with the provider", async () => {
+      const m = member();
+      const { order } = await payable(m);
+      await assert.rejects(() => payments.assertCannotSucceed(order.id), (e) => e.code === "payment_outcome_uncertain");
     });
   });
 
