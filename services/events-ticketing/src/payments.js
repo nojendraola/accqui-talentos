@@ -26,6 +26,17 @@ import { PaymentError, verifyStripeSignature } from "./stripe.js";
 
 const MAX_OUTBOX_ATTEMPTS = 12;
 
+/** How long a claimed item is hidden from other drainers.
+ *
+ *  Long enough that an ordinary item finishes well inside it, short enough that
+ *  a worker killed mid-item does not hold the queue up for long. A test that
+ *  passes an explicit `now` opts out entirely — it is driving the clock itself,
+ *  and a lease would only fight it. */
+function leaseSeconds(env = process.env) {
+  const configured = Number(env?.EVENTS_OUTBOX_LEASE_SECONDS);
+  return Number.isFinite(configured) && configured > 0 ? Math.min(configured, 600) : 60;
+}
+
 /** Exponential backoff, capped. A Rewards outage should be retried patiently,
  *  not hammered. */
 function backoffSeconds(attempts) {
@@ -358,6 +369,31 @@ export class PaymentsRepository {
          for update skip locked
          limit $2
       `, [now ? now.toISOString() : null, Math.min(Math.max(limit, 1), 100), orderId ?? null]);
+
+      // ── THE LEASE, and why `skip locked` alone is not enough ──────────────
+      // The row lock lives only as long as THIS transaction, which commits in a
+      // moment — before any of the work runs. So `skip locked` stops two
+      // drainers selecting the same row in the same instant, and stops nothing
+      // at all a millisecond later: a second worker would happily claim an item
+      // the first is still performing.
+      //
+      // That was harmless while the only drainer was a staff HTTP call. It is
+      // not harmless now that a worker process exists and several may run. The
+      // actions are all idempotent, so a double run does not corrupt anything —
+      // but it does mean two processes calling Rewards about one order at once,
+      // which is precisely the kind of concurrency that makes "what is actually
+      // held for this order" hard to answer.
+      //
+      // So pushing `next_attempt_at` forward claims the item for a while. A
+      // worker that dies mid-item does not strand it: the lease expires and the
+      // next drain picks it up, which is the behaviour we want and the reason
+      // this is a lease rather than a flag.
+      if (rows.length > 0 && !now) {
+        await client.query(
+          "update ticketing.outbox set next_attempt_at = now() + make_interval(secs => $2)"
+          + " where id = any($1::uuid[])",
+          [rows.map((row) => row.id), leaseSeconds(this.env)]);
+      }
       return rows;
     });
 

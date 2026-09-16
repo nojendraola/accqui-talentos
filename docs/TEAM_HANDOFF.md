@@ -46,6 +46,13 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   `accqui-mobile` `main` (`881c00b`) still accepts Identity Platform tokens only.
   Events must consume that bridge, not build a second one.
 
+- **To run the whole stack locally and take a Stripe test payment**, follow
+  [Running Events checkout locally](LOCAL_STRIPE_HANDOFF.md). It covers the
+  worktrees, a disposable PostgreSQL, both migration chains, the four processes
+  and their separate environments, entering Stripe test credentials without
+  pasting them anywhere shared, and the scenarios worth running. The scripts it
+  drives are in `local/`.
+
 - **Stripe test checkout and durable payment orchestration are implemented**
   (15 September 2026), on branch `claude/events-ticketing-v1-stripe`. Migration 004 adds
   payment intents, an append-only webhook event log and a durable outbox. Migration 005

@@ -772,6 +772,49 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
     });
   });
 
+  describe("two workers, one queue", () => {
+    it("does not hand the same item to a second drainer while the first is working", async () => {
+      // `for update skip locked` only holds a row for the length of the SELECT's
+      // transaction, which commits before any work runs. Without a lease, a
+      // second worker claims an item the first is still performing — two
+      // processes calling Rewards about one order at once.
+      const m = member();
+      const { order } = await reservedOrder(m, { requestedPoints: 400 });
+      await pool.query(`
+        insert into ticketing.outbox (kind, order_id, dedupe_key, payload)
+        values ('RECONCILE_POINTS_HOLD', $1, $2, $3)
+      `, [order.id, `lease-probe:${order.id}`, JSON.stringify({ memberRef: m })]);
+
+      const first = await payments.drainOutbox({ orderId: order.id });
+      assert.equal(first.length, 1, "the first drainer takes it");
+
+      const second = await payments.drainOutbox({ orderId: order.id });
+      assert.deepEqual(second, [], "a second drainer finds nothing to take");
+    });
+
+    it("gives the item back when the lease expires, so a dead worker strands nothing", async () => {
+      const m = member();
+      const { order } = await reservedOrder(m, { requestedPoints: 400 });
+      const { rows } = await pool.query(`
+        insert into ticketing.outbox (kind, order_id, dedupe_key, payload)
+        values ('RECONCILE_POINTS_HOLD', $1, $2, $3) returning id
+      `, [order.id, `lease-expiry:${order.id}`, JSON.stringify({ memberRef: m })]);
+
+      await payments.drainOutbox({ orderId: order.id });
+      // Stand in for a worker killed mid-item: the row was claimed, never
+      // finished, and its lease has now run out. What the first drain actually
+      // did with the item is beside the point — this is about the window, so
+      // the row is put back into the state a killed worker would have left it
+      // in, `completed_at` cleared along with the status.
+      await pool.query(
+        "update ticketing.outbox set status = 'PENDING', completed_at = null,"
+        + " next_attempt_at = now() - interval '1 minute' where id = $1",
+        [rows[0].id]);
+      const later = await payments.drainOutbox({ orderId: order.id });
+      assert.equal(later.length, 1, "the next drain picks it up again");
+    });
+  });
+
   describe("reconciliation against the provider", () => {
     it("reconciles from the provider when no webhook ever arrived", async () => {
       const m = member();

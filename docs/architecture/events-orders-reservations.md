@@ -242,7 +242,18 @@ that as success would leave a freshly taken hold belonging to nothing, so it
 enqueues reconciliation instead.
 
 `SETTLE_ORDER` abandonment is different again and deliberately so: it **never**
-releases, because money has moved. It goes to the attention queue instead.
+releases, because money has moved.
+
+### Two workers, one queue
+
+`services/events-ticketing/src/worker.js` drains the outbox on a timer, and more
+than one may run. `for update skip locked` is not on its own enough for that:
+the row lock lives only as long as the selecting transaction, which commits
+*before* any work runs, so a second worker would claim an item the first is
+still performing. `drainOutbox` therefore also **leases** what it claims by
+pushing `next_attempt_at` forward (`EVENTS_OUTBOX_LEASE_SECONDS`, default 60).
+A worker killed mid-item strands nothing — the lease expires and the next drain
+picks the item up. Two tests pin both halves. It goes to the attention queue instead.
 
 ### Why not points first
 

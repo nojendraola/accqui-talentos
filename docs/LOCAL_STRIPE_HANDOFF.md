@@ -1,0 +1,472 @@
+# Running Events checkout locally, with Stripe test mode
+
+This is the whole setup for taking a real booking on your own Mac and paying for
+it with a Stripe **test** card. It assumes no prior knowledge of this stack.
+
+**Nothing here touches production.** No deployment, no hosted infrastructure, no
+live keys, no real money. Test mode only — Stripe rejects a test key against
+live data and a `sk_live_` key is refused by the booking service outright.
+
+**You will never paste a secret into a chat, an issue or a commit.** Keys go
+into files that are already gitignored, or into your shell. §7 is precise about
+which file, and there is a check at the end of it.
+
+---
+
+## 0. What you are about to run
+
+Four processes, each doing one job:
+
+| Process | Port | What it is |
+| --- | --- | --- |
+| **PostgreSQL** | 55433 | A disposable database cluster, created by these scripts, deleted by these scripts |
+| **Rewards** | 8200 | The points ledger, from `accqui-mobile`. The authority for what a member can spend |
+| **Events** | 8100 | The booking service: events, inventory, orders, payments, the outbox |
+| **Worker** | — | Drains the outbox. No port; it just works the queue |
+| **Website** | 3000 | TalentOS. The screens a customer sees |
+
+Plus **`stripe listen`**, a Stripe-provided command that forwards test webhooks
+from Stripe to your machine. Without it Stripe cannot reach you, because your
+laptop has no public address.
+
+The shape of a booking: the website asks Events to reserve seats; Events commits
+that reservation and then holds points through Rewards; Stripe takes the money
+and tells Events **server to server**; Events settles the order. The browser
+returning to a success page is never what makes an order paid.
+
+---
+
+## 1. Exact branches and commits
+
+Everything below is on branches. Nothing is merged, and nothing here asks you to
+merge anything.
+
+| Repository | Branch | Commit | What it carries |
+| --- | --- | --- | --- |
+| `nojendraola/accqui-talentos` | `claude/events-ticketing-v1-stripe` | `79ae108a6e33` | Events service, payments, worker, website, this document ([PR #39](https://github.com/nojendraola/accqui-talentos/pull/39)) |
+| `nojendraola/accqui-mobile` | `claude/events-points-operations` | `421e7f505f98` | Rewards points operations, migration 015 ([PR #7](https://github.com/nojendraola/accqui-mobile/pull/7)) |
+
+Two further branches are context, not things you need to run:
+`claude/events-ticketing-v1-rewards-client` (`23733aa9e57e`) is PR #39's base,
+and `claude/events-points-contract` (`509f73aead37`) is the contract document.
+
+The talentos branch is stacked on the rewards-client branch, so checking out
+`claude/events-ticketing-v1-stripe` gives you everything.
+
+---
+
+## 2. Tools you need
+
+| Tool | Version | Check with | If missing |
+| --- | --- | --- | --- |
+| Node.js | 22.x | `node --version` | `brew install node@22`, or nvm |
+| npm | 10.x | `npm --version` | comes with Node |
+| PostgreSQL client + server | 16 or 17 | `psql --version` | `brew install postgresql@16` |
+| git | any recent | `git --version` | Xcode command line tools |
+| Stripe CLI | any recent | `stripe --version` | `brew install stripe/stripe-cli/stripe` |
+
+**You do not need to start PostgreSQL as a service.** The setup script runs its
+own cluster on port 55433, in its own directory, and leaves any PostgreSQL you
+already have completely alone.
+
+Node 22 matters: the Rewards backend declares `>=22 <23`, and the Events service
+runs TypeScript through Node's own type stripping, which needs 22.
+
+---
+
+## 3. Getting the code without disturbing what you have
+
+`git worktree` checks a branch out into a **separate directory** while leaving
+your current checkout exactly as it is — same clone, same history, different
+folder. Your existing work, uncommitted changes included, is untouched.
+
+```bash
+# In your existing accqui-talentos clone:
+git fetch origin claude/events-ticketing-v1-stripe
+git worktree add ../accqui-events-stripe claude/events-ticketing-v1-stripe
+
+# In your existing accqui-mobile clone:
+git fetch origin claude/events-points-operations
+git worktree add ../accqui-mobile-points claude/events-points-operations
+```
+
+If you do not have these clones yet, clone them first — `git clone` then the
+same two commands.
+
+Check nothing moved:
+
+```bash
+git worktree list     # lists every checkout, including the one you were on
+git status            # your original working directory, unchanged
+```
+
+To remove a worktree later: `git worktree remove ../accqui-events-stripe`. That
+deletes only that directory.
+
+From here on, **`cd ../accqui-events-stripe`** — every path below is relative to
+it. Then:
+
+```bash
+npm install                                   # the website
+cd services/events-ticketing && npm install && cd ../..
+cd ../accqui-mobile-points/backend && npm install && cd -
+```
+
+---
+
+## 4. Which file does each process read?
+
+This trips people up, so it is worth being blunt about. **The four processes do
+not share configuration.**
+
+| Process | Reads an env file? | Which |
+| --- | --- | --- |
+| Website (`next dev`) | **Yes, automatically** | `.env.local` at the repository root (also `.env`, `.env.development`) |
+| Events booking service | **No** | `process.env` only. No dotenv. It has never read `.env.local` and does not |
+| Recovery worker | **No** | `process.env` only |
+| Rewards dev harness | **No** | `process.env` only |
+
+So a variable in `.env.local` reaches the website and **nothing else**. The
+other three get their configuration from the shell you start them in. That is
+why each has its own template and each start command begins by sourcing one.
+
+Templates, placeholders only, safe to read and safe to commit:
+
+```
+local/env/events.env.example           -> copy to local/env/events.env
+local/env/worker.env.example           -> copy to local/env/worker.env
+local/env/rewards.env.example          -> copy to local/env/rewards.env
+local/env/website.env.local.example    -> copy to .env.local  (repository root)
+```
+
+`local/env/*.env` and `.env.local` are both gitignored. The `.example` files are
+not, and contain no real values.
+
+---
+
+## 5. Setup, step by step
+
+Each step is one command. Run them in order.
+
+### 1. Start the disposable database
+
+```bash
+local/bin/01-postgres-up.sh
+```
+
+Creates a cluster in `~/.accqui-local`, starts it on port 55433, creates
+`events_ticketing_dev` and `accqui_rewards_dev`, and prints the two
+`DATABASE_URL` values you need next.
+
+### 2. Fill in the environment files
+
+```bash
+cp local/env/events.env.example  local/env/events.env
+cp local/env/worker.env.example  local/env/worker.env
+cp local/env/rewards.env.example local/env/rewards.env
+cp local/env/website.env.local.example .env.local
+```
+
+Open each and replace the `REPLACE_WITH_...` placeholders. For this first pass:
+
+* both `DATABASE_URL`s — paste what step 1 printed;
+* `EVENTS_DEV_STAFF_TOKEN` — invent any string of 24+ characters. It is a local
+  development password, not a credential from anywhere real;
+* leave the Stripe lines commented out for now. §7 turns them on.
+
+### 3. Apply both migration chains
+
+```bash
+export ACCQUI_MOBILE_DIR=~/path/to/accqui-mobile-points
+local/bin/02-migrate.sh
+```
+
+Runs each repository's own complete runner, from the first migration file:
+6 for Events, 15 plus the grant contract for Rewards. Safe to re-run — it
+reports what it skipped.
+
+### 4. Start Rewards *(terminal 1)*
+
+```bash
+cd ~/path/to/accqui-mobile-points
+set -a; . ~/path/to/accqui-events-stripe/local/env/rewards.env; set +a
+node backend/dev/events-points-dev-server.ts
+```
+
+Node 22.18+ strips the TypeScript types by itself. On an older Node 22, add
+`--experimental-strip-types`.
+
+It prints one JSON line containing **`localMemberToken`**. Copy that value into
+`EVENTS_REWARDS_MEMBER_TOKEN` in `local/env/events.env`, and switch that file
+from the in-memory stand-in (option a) to the real service (option b).
+
+That token is generated by this process, signed with a keypair it made at boot,
+and expires in 12 hours. It is not a credential from any real system — but it
+still belongs only in your gitignored env file, never in a commit or a message.
+
+*Skipping this?* Leave option (a) on and points move in the Events service's
+memory instead. Everything else works; you just are not exercising the real
+ledger.
+
+### 5. Start Events *(terminal 2)*
+
+```bash
+cd ~/path/to/accqui-events-stripe
+set -a; . local/env/events.env; set +a
+cd services/events-ticketing && npm start
+```
+
+The first line it prints names every seam it resolved — `rewards`,
+`payments`, `webhookVerification`. Read it. It is how you tell a simulated
+setup from a real one.
+
+### 6. Start the worker *(terminal 3)*
+
+```bash
+cd ~/path/to/accqui-events-stripe
+set -a; . local/env/events.env; . local/env/worker.env; set +a
+cd services/events-ticketing && npm run worker
+```
+
+Source **both** files, in that order: the worker performs the same operations as
+the service and must resolve the same seams, or the two will disagree about what
+is held for an order.
+
+### 7. Start the website *(terminal 4)*
+
+```bash
+cd ~/path/to/accqui-events-stripe
+npm run dev
+```
+
+It reads `.env.local` by itself. No sourcing.
+
+### 8. Create an event
+
+```bash
+cd ~/path/to/accqui-events-stripe
+set -a; . local/env/events.env; set +a
+local/bin/03-seed.sh
+```
+
+Prints a URL. Open it.
+
+### 9. Check the browser is actually running the app
+
+Open <http://localhost:3000/hydration-probe> and press the button.
+
+**MOUNTED, and a number that goes up** — good, continue.
+**Anything else** — stop and read §9. Nothing on any page will respond until
+that is fixed, and the pages will still *look* fine.
+
+### 10. Check everything at once, whenever you want
+
+```bash
+local/bin/09-status.sh
+```
+
+---
+
+## 6. Use `localhost`, not `127.0.0.1`
+
+Next 16 blocks cross-origin access to dev resources. Reaching the dev server at
+`127.0.0.1:3000` when it thinks it is `localhost:3000` counts as cross-origin,
+and the failure is invisible: pages render and nothing is interactive.
+
+`next.config.ts` now lists both spellings in `allowedDevOrigins`, so either
+works in this repository. Other tooling may not be configured the same way, so
+`localhost` is the habit worth having. §9 has the full story.
+
+---
+
+## 7. Stripe test credentials, entered safely
+
+### What you need
+
+Three values, all from the Stripe Dashboard in **test mode** (there is a
+Test/Live switch at the top — check it every time):
+
+| Value | Where | Secret? | Which process |
+| --- | --- | --- | --- |
+| `sk_test_…` | Developers → API keys → *Secret key* | **Yes** | Events service |
+| `pk_test_…` | same page, *Publishable key* | No, designed to be public | Website |
+| `whsec_…` | printed by `stripe listen` | **Yes** | Events service |
+
+### Getting them onto your machine without pasting them anywhere shared
+
+```bash
+stripe login
+```
+
+This opens a browser and you approve there. **No key is typed or pasted.**
+
+Then, in `local/env/events.env`:
+
+* comment out `EVENTS_DEV_PAYMENTS=true` and
+  `EVENTS_DEV_PAYMENTS_WEBHOOK_SECRET`;
+* uncomment `STRIPE_SECRET_KEY` and paste your `sk_test_…` value;
+* leave `STRIPE_WEBHOOK_SECRET` until the next step.
+
+In `.env.local`:
+
+* uncomment `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` and paste your `pk_test_…`.
+
+**The secret key must never go in `.env.local`.** Anything named `NEXT_PUBLIC_`
+is compiled into the page and shipped to every visitor. That is correct for a
+publishable key and catastrophic for a secret one.
+
+### Forwarding webhooks
+
+*(terminal 5)*
+
+```bash
+stripe listen --forward-to http://127.0.0.1:8100/v1/payments/webhook
+```
+
+It prints `Your webhook signing secret is whsec_…`. Put that in
+`STRIPE_WEBHOOK_SECRET` in `local/env/events.env` and **restart the Events
+service and the worker** — neither re-reads its environment while running.
+
+Leave `stripe listen` running the whole time. When it stops, webhooks stop, and
+orders stay at PENDING_PAYMENT.
+
+### Before you commit anything
+
+```bash
+git status --short          # local/env/*.env and .env.local must NOT appear
+git diff --cached | grep -E 'sk_test|sk_live|whsec_'   # must print nothing
+```
+
+If a key ever does reach a commit or a chat: roll it in the Stripe Dashboard
+immediately. Rolling is free and takes seconds.
+
+**Never use a live key.** The service refuses `sk_live_` unless explicitly
+overridden. Do not override it.
+
+---
+
+## 8. The Stripe test scenarios to run
+
+These are the ones that matter, and none of them has been run against Stripe
+yet — no key exists in the environment this branch was built in, and `CONNECT`
+to `api.stripe.com` is refused there. Everything below is for you, on your Mac.
+
+Watch three things during each: the browser, the `stripe listen` window, and the
+Events service log.
+
+| # | Scenario | Card / how | What should happen |
+| --- | --- | --- | --- |
+| 1 | Successful payment | `4242 4242 4242 4242`, any future expiry, any CVC | Order reaches PAID, `fulfilment_status` PENDING, screen says "Payment received. Your tickets are not issued yet." |
+| 2 | Decline, then retry | `4000 0000 0000 0002`, then `4242…` | The decline **keeps the seat and the points**. The retry succeeds on the same order |
+| 3 | Authentication required (3-D Secure) | `4000 0025 0000 3155` | A challenge appears; completing it settles the order; abandoning it leaves the seat held and nothing charged |
+| 4 | Browser closed before the success page | Pay, then close the tab immediately | The order still reaches PAID — the webhook settled it. Reopen the confirmation URL and it says so |
+| 5 | Duplicate webhook | `stripe events resend <evt_id>` | Second delivery is a no-op. One ticket committed, not two |
+| 6 | Delayed / out-of-order delivery | Stop `stripe listen`, pay, restart it | Events arrive late and still settle correctly; a late `processing` never overwrites a `succeeded` |
+| 7 | Rewards outage after a successful payment | Stop the Rewards process, pay, restart it | The webhook is accepted, settlement is **queued**, and the worker completes it when Rewards returns. Nothing is released |
+| 8 | Cancellation / late success race | Start a payment, cancel it in the Dashboard, then pay | The order is never left both cancelled and paid; committed truth wins |
+| 9 | Amount or currency mismatch | `stripe trigger payment_intent.succeeded` (an intent we have no record of) | Recorded for review, never guessed at. No order is settled |
+
+Full list of Stripe's test cards: <https://docs.stripe.com/testing>
+
+**Record which of these you actually ran.** "Tested against Stripe" and "tested
+against the simulator" are different claims, and §8 of
+[Events payments](architecture/events-payments.md) keeps them apart on purpose.
+
+### Watching what happened
+
+```bash
+local/bin/09-status.sh
+```
+
+Or directly:
+
+```bash
+psql -h 127.0.0.1 -p 55433 -d events_ticketing_dev \
+  -c "select id, status, fulfilment_status, points_hold_status from ticketing.orders order by created_at desc limit 5"
+```
+
+Note the `-h` and `-p`: this cluster has unix sockets turned off, so `psql` with
+no host will not find it.
+
+### Tickets are not issued, and that is correct
+
+A paid order stays at **paid / awaiting issuance**. No code path sets `ISSUED`
+and a test asserts none does. If you see a ticket, something is wrong.
+
+---
+
+## 9. When nothing on the page responds
+
+The symptom is unmistakable once you have seen it: every page renders, and
+nothing works. Buttons do nothing, the quantity control will not change,
+client-only things like the cookie banner never appear.
+
+**Check the probe first**: <http://localhost:3000/hydration-probe>.
+
+If it says `not-mounted`, look in the **dev server's own output** for a line
+beginning `Blocked cross-origin request to Next.js dev resource`. That is the
+cause. Next 16 blocks cross-origin access to dev resources, and reaching the
+server at a different host spelling than it uses for itself is cross-origin.
+
+Fixes, in order of preference: browse to `localhost`; or add your host to
+`allowedDevOrigins` in `next.config.ts` and restart.
+
+**A failing HMR WebSocket in the browser console is a consequence, not the
+cause.** This was chased down the wrong path once already. The evidence that
+settled it: a stock two-file Next app failed the same way, its production build
+did not, both Turbopack and webpack failed, stubbing `window.WebSocket` to
+succeed changed nothing, and a raw WebSocket from Node to the same dev server
+got `HTTP/1.1 101 Switching Protocols`. The server was fine throughout.
+
+### Other things that go wrong
+
+| Symptom | Cause |
+| --- | --- |
+| Events pages 404 | `EVENTS_PREVIEW_ENABLED=true` missing from `.env.local` |
+| Events pages show sample data and say so | `EVENTS_API_BASE_URL` missing from `.env.local` |
+| `Another next dev server is already running` | Next 16 allows one per directory. Stop the first |
+| Service exits with `DATABASE_URL is required` | You did not `set -a; . local/env/events.env; set +a` in *that* terminal |
+| `EVENTS_DEV_STAFF_TOKEN must be at least 24 characters` | Placeholder not replaced |
+| Payment page says payment could not be started | No payment provider configured — neither `EVENTS_DEV_PAYMENTS=true` nor `STRIPE_SECRET_KEY` |
+| Orders stick at PENDING_PAYMENT | `stripe listen` is not running, or `STRIPE_WEBHOOK_SECRET` does not match what it printed |
+| Orders stick at RESERVED with `points_hold_status=PENDING` | Rewards is unreachable. The worker keeps trying; this is the system working |
+| `role "..." does not exist` | You are running as a different user than the one who created the cluster |
+| `npx tsc --noEmit` errors in `.next/dev/types/validator.ts` | The dev server is running and rewriting that generated file mid-typecheck. Stop it, `rm -rf .next`, run again |
+
+---
+
+## 10. Stopping and cleaning up
+
+```bash
+local/bin/99-stop.sh              # stop the processes, keep the data
+local/bin/99-stop.sh --destroy    # also delete the cluster and everything in it
+```
+
+`--destroy` is irreversible and meant to be: it is invented test data, and a
+local database you are afraid to delete has stopped being a test database.
+
+Neither touches your own PostgreSQL, your worktrees, or `stripe listen` (Ctrl-C
+that in its own window).
+
+---
+
+## 11. What is honest to claim afterwards
+
+Once you have run §8 against Stripe test mode, these become true and can be
+said:
+
+* the request shapes this code constructs are accepted by Stripe;
+* the Payment Element renders and takes a card;
+* declines, 3-D Secure and duplicate deliveries behave as designed.
+
+These stay **untrue** and must not be claimed:
+
+* anything about live payments — none has been taken and none is authorised;
+* anything about hosted identity — the local Rewards harness signs tokens with a
+  key it generates itself. The *verifier* is production code; the *key* is not;
+* anything about ticket issuance — it does not exist;
+* anything about deployment — nothing here is deployed.
+
+The tested-versus-simulated table in
+[Events payments §8](architecture/events-payments.md) is the place to record
+what you ran. Keep the two columns apart.

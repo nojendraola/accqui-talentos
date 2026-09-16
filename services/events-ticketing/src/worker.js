@@ -15,9 +15,17 @@
 // different failure modes.
 //
 // ── WHAT MAKES RUNNING SEVERAL SAFE ─────────────────────────────────────────
-// `drainOutbox` claims items with `for update skip locked`, so two workers
-// never take the same item, and every action it performs is idempotent. Running
-// none is the dangerous configuration, not running two.
+// Two things, and the first one alone is not enough. `for update skip locked`
+// stops two drainers selecting the same row in the same instant — but that lock
+// dies with the selecting transaction, which commits before any work runs, so
+// a millisecond later a second worker would take an item the first is still
+// performing. `drainOutbox` therefore also LEASES what it claims by pushing
+// `next_attempt_at` forward (EVENTS_OUTBOX_LEASE_SECONDS, default 60). A worker
+// killed mid-item strands nothing: the lease expires and the next drain picks
+// the item up.
+//
+// Every action is idempotent on top of that. Running none is the dangerous
+// configuration, not running two.
 //
 // ── WHAT IT WILL NOT DO ─────────────────────────────────────────────────────
 // It never releases inventory on its own judgement. Abandoning a settlement
@@ -35,6 +43,7 @@
 //   DATABASE_URL                     required
 //   EVENTS_WORKER_INTERVAL_MS        default 5000, minimum 500
 //   EVENTS_WORKER_BATCH              default 20, 1..100
+//   EVENTS_OUTBOX_LEASE_SECONDS      default 60, capped at 600
 //   plus whatever the Rewards and payment seams need — the same variables the
 //   API process uses, because it performs the same operations.
 
