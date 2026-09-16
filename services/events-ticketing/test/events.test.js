@@ -47,10 +47,10 @@ function draft(overrides = {}) {
 /* ── Authorization: pure, so it runs with or without a database ──────────── */
 
 describe("staff authorization", () => {
-  it("refuses every request on the production path, because the bridge is not merged", async () => {
-    // Not "allow for now". The identity bridge (accqui-mobile PR #1) is written
-    // but unmerged, so there is no authority to consult — and inventing one is
-    // how an unauthenticated caller ends up administering events.
+  it("refuses every request on the production path, because no Events staff authority exists", async () => {
+    // Not "allow for now". The identity bridge is merged but not consumed here,
+    // and there is no Events staff role to consult — inventing one is how an
+    // unauthenticated caller ends up administering events.
     await assert.rejects(
       createProductionAuthorizer().authorize({ authorization: "Bearer anything" }),
       (e) => e instanceof AuthorizationError && /identity bridge/.test(e.message),
