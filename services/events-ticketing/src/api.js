@@ -341,6 +341,8 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
             // A customer may only state their OWN reason. The operational
             // reasons — a failed payment, an abandoned attempt — are assertions
             // about the provider and belong to staff, who can check.
+            await orders.get(orderId, actor.ref);  // 404 for someone else's order, before asking the provider
+            if (payments) await payments.assertCannotSucceed(orderId);
             return send(res, 200, await orders.release(
               orderId, actor.ref, "CUSTOMER_CANCELLED", { requestId }), requestId);
           }
@@ -413,8 +415,21 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
             return send(res, 200, await orders.markPaid(
               orderId, body.memberRef, body.settlementRef ?? "development-settlement", { requestId }), requestId);
           }
+          // Cancel the open payment attempt THROUGH THE PROVIDER and report, per
+          // intent, whether it can still succeed. Releases nothing.
+          if (req.method === "POST" && seg[4] === "payment" && seg[5] === "cancel" && seg.length === 6) {
+            const actor = await staff(req, { action: "order.payment.cancel", resourceRef: orderId, requestId });
+            if (!payments) {
+              return send(res, 503, { code: "payments_unavailable", message: "Payments are not available", requestId }, requestId);
+            }
+            return send(res, 200, await payments.cancelOpenAttempt({
+              orderId, memberRef: body.memberRef, staffRef: actor.ref, requestId }), requestId);
+          }
           if (req.method === "POST" && seg[4] === "release") {
             await staff(req, { action: "order.release", resourceRef: orderId, requestId });
+            // Only once the provider confirms no payment for this order can still
+            // succeed. An uncertain outcome keeps every hold.
+            if (payments) await payments.assertCannotSucceed(orderId);
             return send(res, 200, await orders.release(
               orderId, body.memberRef, body.reason, { requestId }), requestId);
           }

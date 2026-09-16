@@ -200,12 +200,14 @@ describe("restricted database roles", { skip: SKIP }, () => {
         { held: 0, committed: 0 });
     });
 
-    it("clears a failed payment attempt as the worker, keeping the seat and the points", async () => {
+    it("clears a cancelled payment attempt as the worker, keeping the seat and the points", async () => {
+      // A DECLINE no longer clears the attempt (the intent stays payable); a
+      // provider-confirmed CANCELLATION does, via the same outbox item.
       const m = member();
       const { order } = await reserve(m);
       const intent = await api.payments.createIntent({ orderId: order.id, memberRef: m, requestId: "t" });
-      await api.payments.handleWebhook(signed("payment_intent.payment_failed", intent.paymentIntentId,
-        { last_payment_error: { code: "card_declined" } }));
+      await provider.cancelPaymentIntent(intent.paymentIntentId);
+      await api.payments.handleWebhook(signed("payment_intent.canceled", intent.paymentIntentId, {}));
       const done = await worker.payments.drainOutbox({ orderId: order.id, now: later() });
       assert.ok(done.some((p) => p.kind === "RELEASE_POINTS_HOLD" && p.outcome === "done"), JSON.stringify(done));
       assert.deepEqual(await row("select status, points_hold_status from ticketing.orders where id = $1", [order.id]),
