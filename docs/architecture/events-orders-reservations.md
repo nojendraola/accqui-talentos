@@ -195,14 +195,53 @@ recovery path can release it knowing nobody could have been charged.
 The `COMPLETE_POINTS_HOLD` outbox item, committed in the same transaction as the
 reservation, is what makes step 4 survive a restart. On retry,
 `completePointsHold()` asks Rewards `inspect` **first**, so a hold that was
-created just before the crash is adopted rather than duplicated. If the item is
-eventually abandoned, `releaseUnheldOrder()` releases the inventory, records
-`POINTS_HOLD_FAILED`, sets `points_hold_status = 'FAILED'` and **preserves**
-`points_applied` so the record still says what was attempted. It releases only
-while the order is still `RESERVED` / `PENDING` — never an order that reached
-payment.
+created just before the crash is adopted rather than duplicated.
 
-`SETTLE_ORDER` abandonment is the opposite and deliberately so: it **never**
+### A lost response is not a failed call (migration 006)
+
+The first version of this recovery released the seat once the completion item
+was abandoned, reasoning that an order which never became payable cannot strand
+anything. The first half is true and the database enforces it. The second half
+was **wrong**, and the case it missed is the ordinary one:
+
+> `rewards.reserve` **succeeds** and its response is lost — a timeout, a reset, a
+> process killed between the write and the read. Our side sees a transport error
+> and cannot tell that apart from a call that never landed. Twelve such attempts
+> later the order was released and the member's points stayed held in the Rewards
+> ledger, against an order nothing was looking at any more.
+
+So abandoning `COMPLETE_POINTS_HOLD` now **releases nothing**. It enqueues
+`RECONCILE_POINTS_HOLD`, and `resolveUnheldOrder()` is the only path that may
+release such an order:
+
+1. `rewards.inspect` for this order. If it throws, **throw** — the item retries
+   and the seat stays held. "We could not ask" must never become "there is
+   nothing to release".
+2. Not known → Rewards holds nothing. Release the seat.
+3. `HELD` → `rewards.release()` first; a `hold_released` refusal counts as
+   success. Only then release the seat.
+4. `RELEASED` → release the seat.
+5. `REDEEMED`, or any status this code does not recognise → **throw**. An order
+   that never became payable cannot have had its points spent; releasing the
+   seat would tidy the contradiction away.
+
+Abandoning `RECONCILE_POINTS_HOLD` releases nothing at all. The seat stays held
+and the item appears in the attention queue, where `POST
+/v1/staff/payments/outbox/:id/retry` can re-queue it. Holding a seat too long is
+a service problem; stranding somebody's points is a ledger problem, and the
+ledger wins.
+
+When the release does happen it records `POINTS_HOLD_FAILED`, sets
+`points_hold_status = 'FAILED'` and **preserves** `points_applied` so the record
+still says what the customer accepted. It acts only while the order is still
+`RESERVED` / `PENDING` — never an order that reached payment.
+
+`completePointsHold()` also checks the row count of its own `HELD` update. If the
+order moved out of `PENDING` mid-flight, that update affects no rows; treating
+that as success would leave a freshly taken hold belonging to nothing, so it
+enqueues reconciliation instead.
+
+`SETTLE_ORDER` abandonment is different again and deliberately so: it **never**
 releases, because money has moved. It goes to the attention queue instead.
 
 ### Why not points first
@@ -392,7 +431,7 @@ orders reference the value they were priced against.
 Nothing here provisions anything. It needs a local PostgreSQL 16 and nothing else.
 
 ```bash
-# 1. A disposable database and the five migrations.
+# 1. A disposable database and the six migrations.
 createdb ticketing_demo
 cd services/events-ticketing && npm ci
 DATABASE_URL="postgresql://localhost/ticketing_demo" node src/migrate.js

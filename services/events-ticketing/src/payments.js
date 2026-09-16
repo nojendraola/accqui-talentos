@@ -379,15 +379,27 @@ export class PaymentsRepository {
         //     released; a person must look. Doing something automatic here is
         //     exactly wrong.
         //
-        //   COMPLETE_POINTS_HOLD — the order never became payable, so no payment
-        //     attempt can exist against it (the database refuses one). Releasing
-        //     the seat strands nothing and leaves the customer able to start
-        //     again, so the system resolves it itself.
+        //   COMPLETE_POINTS_HOLD — twelve failures mean we do not know what
+        //     Rewards did, NOT that it did nothing. A `reserve` that succeeded
+        //     and lost its response looks identical from here. So this hands
+        //     over to RECONCILE_POINTS_HOLD, which asks Rewards what it is
+        //     actually holding. It does NOT release the seat: releasing on an
+        //     unknown outcome is how a member's points get stranded against an
+        //     order nothing is looking at any more.
+        //
+        //   RECONCILE_POINTS_HOLD — we could not even establish the external
+        //     state. Nothing is released, at all. The seat stays held and a
+        //     person sees it in the attention queue. Holding a seat too long is
+        //     a service problem; stranding somebody's points is a ledger
+        //     problem, and the ledger wins.
         if (abandon && item.kind === "COMPLETE_POINTS_HOLD") {
-          await this.orders.releaseUnheldOrder({
-            orderId: item.order_id, memberRef: (item.payload ?? {}).memberRef,
-            requestId: `outbox:${item.id}`, reason: "hold_unreachable",
-          }).catch(() => {});
+          await this.pool.query(`
+            insert into ticketing.outbox (kind, order_id, dedupe_key, payload)
+            values ('RECONCILE_POINTS_HOLD', $1, $2, $3)
+            on conflict (dedupe_key) do nothing
+          `, [item.order_id, `reconcile:${item.order_id}`, JSON.stringify({
+            memberRef: (item.payload ?? {}).memberRef, reason: "hold_unreachable",
+          })]).catch(() => {});
         }
         await this.pool.query(`
           update ticketing.outbox
@@ -419,6 +431,17 @@ export class PaymentsRepository {
       await this.orders.completePointsHold({
         orderId: item.order_id, memberRef: payload.memberRef,
         requestId: `outbox:${item.id}`,
+      });
+      return;
+    }
+    if (item.kind === "RECONCILE_POINTS_HOLD") {
+      // Asks Rewards what it holds for an order that never became payable,
+      // releases that hold if there is one, and only then returns the seat.
+      // THROWS when the answer cannot be established — which is what keeps the
+      // item queued instead of resolving an unknown by acting on it.
+      await this.orders.resolveUnheldOrder({
+        orderId: item.order_id, memberRef: payload.memberRef,
+        requestId: `outbox:${item.id}`, reason: payload.reason ?? "reconciliation",
       });
       return;
     }

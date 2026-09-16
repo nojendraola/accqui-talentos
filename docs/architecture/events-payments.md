@@ -257,22 +257,43 @@ in a browser:
   webhook alone and the confirmation is opened afterwards, in a new page;
 * revisiting `/pay` for a paid order refuses rather than offering to pay twice.
 
-**The limit, measured rather than assumed:** `next dev` does not hydrate in this
-sandbox. No React root attaches to `document`, no DOM node carries React props, a
-`<Link>` click causes a full document load, and the client-rendered cookie banner
-never appears — on every route, with no console error and no failed chunk. The
-only anomaly visible is the dev client's HMR WebSocket to
-`ws://127.0.0.1/_next/webpack-hmr` being refused by the sandbox network with
-`ERR_INVALID_HTTP_RESPONSE`; excluding `_next` from the `src/proxy.ts` matcher
-does not change it, so the block is below the application.
+**The hydration failure, and what it actually was.** An earlier run of this
+suite reported that `next dev` "never hydrates in this sandbox" and skipped the
+one test needing an event handler. That conclusion was wrong, and the way it was
+reached is worth recording because the same trap is easy to fall into again.
 
-Consequently **every assertion above is about server-rendered output or a
-server-to-server call**. The reservation still works because a Next server action
-submits as a plain form POST with no JavaScript; the on-page *Simulate* button
-does not, and its test is `test.skip`ped with that reason written into it rather
-than quietly weakened. The webhook path that button drives is covered twice over
-— by `services/events-ticketing/test/payments.test.js` and by the out-of-band
-settlement in the same spec.
+The symptom: every page rendered, and nothing was interactive. No React root
+attached to `document`, client-only components never appeared, buttons did
+nothing. The one visible anomaly was the dev client's HMR WebSocket failing with
+`ERR_INVALID_HTTP_RESPONSE`, so that looked like the cause.
+
+It was not. Bisecting downwards:
+
+| Test | Result |
+| --- | --- |
+| A two-file app — one layout, one client component, no CSS, no config, no middleware, none of this repository | still did not hydrate |
+| The **production build** of that same app, same browser | **hydrated** |
+| Turbopack dev vs webpack dev | both failed |
+| `window.WebSocket` stubbed to open successfully | **still did not hydrate** — so the WebSocket was never the cause |
+| A raw WebSocket upgrade from Node to the same dev server | `HTTP/1.1 101 Switching Protocols` — the server was fine all along |
+
+The actual cause was in the dev server's own output, one line that had been
+scrolling past: `Blocked cross-origin request to Next.js dev resource
+/_next/webpack-hmr from "127.0.0.1"`. **Next 16 blocks cross-origin access to
+dev resources**, and "cross-origin" includes reaching the dev server at
+`127.0.0.1:PORT` when it considers itself `localhost:PORT`. Node's handshake
+succeeded because it sent no `Origin` header; the browser's was blocked. Proof:
+the same page at `http://localhost:3555/` hydrated and at
+`http://127.0.0.1:3555/` did not.
+
+The fix is `allowedDevOrigins: ["127.0.0.1", "localhost", "[::1]"]` in
+`next.config.ts`, so either spelling works. `/hydration-probe` is a dev-only
+route that answers the question in two seconds, and it exists so nobody spends
+another afternoon on this.
+
+With that fixed, the browser evidence includes the on-page *Simulate* button and
+the whole `events-journey` suite (37 passing), which exercises the quantity
+control, the points slider, the price floor and client-side navigation.
 
 None of this is Stripe evidence. The provider throughout is the development
 simulator.

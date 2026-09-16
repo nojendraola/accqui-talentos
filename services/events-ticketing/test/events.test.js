@@ -370,10 +370,22 @@ describe("Events against real PostgreSQL", { skip: !DATABASE_URL && "TEST_DATABA
       const cancelled = await repo.createEvent(STAFF, draft({ title: `Hidden cancelled ${Date.now()}` }));
       await repo.transition(STAFF, cancelled.id, "CANCELLED");
 
-      const ids = (await repo.listPublished({ limit: 200 })).map((e) => e.id);
-      assert.ok(ids.includes(published.id), "a published event must be discoverable");
-      assert.ok(!ids.includes(drafted.id), "a draft must never reach a customer");
-      assert.ok(!ids.includes(cancelled.id), "a cancelled event must never reach a customer");
+      // Asserted per-id, NOT by scanning a page of the catalogue. A bounded
+      // listing cannot prove absence — once a shared test database holds more
+      // than one page of events, "not in the first 200" means nothing at all,
+      // and the test starts failing for a reason that has nothing to do with
+      // what it is checking.
+      assert.ok(await repo.getPublished(published.id), "a published event must be discoverable");
+      await assert.rejects(repo.getPublished(drafted.id), NotFoundError,
+        "a draft must never reach a customer");
+      await assert.rejects(repo.getPublished(cancelled.id), NotFoundError,
+        "a cancelled event must never reach a customer");
+
+      // And the listing itself only ever offers published events, whichever
+      // page of it you look at.
+      const page = await repo.listPublished({ limit: 50 });
+      const statuses = await Promise.all(page.map(async (e) => (await repo.getForStaff(e.id)).status));
+      assert.deepEqual([...new Set(statuses)], ["PUBLISHED"]);
     });
 
     it("refuses a direct read of an unpublished event by id", async () => {
@@ -384,9 +396,10 @@ describe("Events against real PostgreSQL", { skip: !DATABASE_URL && "TEST_DATABA
     it("removes an event from discovery the moment sales close", async () => {
       const e = await repo.createEvent(STAFF, draft());
       await repo.transition(STAFF, e.id, "PUBLISHED");
-      assert.ok((await repo.listPublished({ limit: 200 })).some((x) => x.id === e.id));
+      // Per-id again, for the same reason as above.
+      assert.ok(await repo.getPublished(e.id));
       await repo.transition(STAFF, e.id, "SALES_CLOSED");
-      assert.ok(!(await repo.listPublished({ limit: 200 })).some((x) => x.id === e.id));
+      await assert.rejects(repo.getPublished(e.id), NotFoundError);
     });
 
     it("exposes remaining allocation but never the internal held/committed split to a customer route", async () => {

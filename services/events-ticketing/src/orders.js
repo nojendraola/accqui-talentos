@@ -347,16 +347,26 @@ export class OrdersRepository {
         holdId = hold.holdId;
       } catch (error) {
         if (error instanceof RewardsRefusedError) {
-          // The points can NEVER be held for this order — the member cannot
-          // afford them, or the hold is terminal. Releasing is safe here and
-          // only here: the order never became payable, so the
-          // `orders_payable_needs_points_held` CHECK guarantees no payment
-          // attempt can exist against it, and returning the seat strands
-          // nothing.
-          await this.#releaseUnpayable(orderId, memberRef, requestId, error.code);
+          // A refusal means this call did not create a hold. It does NOT mean
+          // no hold exists — an earlier attempt may have created one and lost
+          // its response, and `hold_released` / `already_redeemed` are refusals
+          // that only a pre-existing hold can produce. So the resolution goes
+          // through reconciliation, which asks Rewards what is actually held
+          // before anything is returned to the pool.
+          const resolution = await this.#resolveOrReconcile(
+            orderId, memberRef, requestId, error.code);
+          if (resolution.released) {
+            throw new OrderError(
+              `Your points could not be held, so the order was cancelled and the tickets released. ${error.message}`,
+              "points_hold_failed", 409);
+          }
+          // Rewards could not tell us what it holds. The seat stays held, the
+          // reconciliation item is durable, and nobody is told the order was
+          // cancelled when we do not know that it was.
           throw new OrderError(
-            `Your points could not be held, so the order was cancelled and the tickets released. ${error.message}`,
-            "points_hold_failed", 409);
+            "We could not confirm your points discount just now. Your tickets are held "
+            + "and we are still trying — this order cannot be paid until the discount is confirmed.",
+            "points_hold_pending", 503);
         }
         // Rewards is unreachable. The order stays PENDING and unpayable, and
         // the queued work item will try again. Nothing is released on a
@@ -368,12 +378,17 @@ export class OrdersRepository {
       }
     }
 
-    await this.#tx(async (client) => {
-      await client.query(`
+    // We are now holding somebody's points. Recording that must either succeed
+    // or be treated as a failure — the one thing it must not do is quietly
+    // affect no rows, which is what happens if the order moved out of PENDING
+    // while this call was in flight.
+    const recorded = await this.#tx(async (client) => {
+      const { rowCount } = await client.query(`
         update ticketing.orders
            set points_hold_ref = $2, points_hold_status = 'HELD'
          where id = $1 and member_ref = $3 and points_hold_status = 'PENDING'
       `, [orderId, holdId, memberRef]);
+      if (rowCount === 0) return false;
       await client.query(
         "update ticketing.outbox set status = 'DONE', completed_at = now() where dedupe_key = $1 and status = 'PENDING'",
         [`hold:${orderId}`]);
@@ -381,24 +396,141 @@ export class OrdersRepository {
         action: "order.points_held", resourceRef: orderId, outcome: "AUTHORISED", requestId,
         payload: { pointsApplied: row.points_applied },
       });
+      return true;
     });
+
+    if (!recorded) {
+      // The order is no longer PENDING. Either another attempt recorded the
+      // same hold — harmless, the hold id is the same one — or the order was
+      // resolved underneath us and this hold now belongs to nothing. Telling
+      // the two apart needs a read, and putting the points back if it is the
+      // second needs Rewards, so both go through reconciliation rather than
+      // being guessed at here.
+      const after = await this.#load(this.pool, orderId, memberRef);
+      if (after.points_hold_status !== "HELD") {
+        await this.#enqueueReconciliation(orderId, memberRef, "hold_recorded_too_late");
+        throw new OrderError(
+          "We could not confirm your points discount just now. Your tickets are held "
+          + "and we are still trying — this order cannot be paid until the discount is confirmed.",
+          "points_hold_pending", 503);
+      }
+      return toOrderView(after, await this.#lines(this.pool, orderId), now);
+    }
 
     const after = await this.#load(this.pool, orderId, memberRef);
     return toOrderView(after, await this.#lines(this.pool, orderId), now);
   }
 
   /**
-   * Release an order that never became payable.
+   * Establish what Rewards actually holds for an order that never became
+   * payable, put those points back if it holds any, and only then return the
+   * seat.
    *
-   * Safe ONLY in this situation, and the database is what makes it safe: an
-   * order with PENDING points can never have reached PENDING_PAYMENT, so no
-   * payment attempt can exist against it. This is not a timer, and it is not a
-   * general release — it is the resolution of a reservation that cannot be
-   * completed.
+   * THIS IS THE ONLY PATH THAT MAY RELEASE SUCH AN ORDER. The rule it exists to
+   * enforce is short: an unknown external outcome is never resolved by acting.
+   * If Rewards cannot be reached, or answers something this code was not
+   * written to handle, it THROWS — the caller retries, the seat stays held, and
+   * an item that exhausts its attempts ends up in the attention queue where a
+   * person can see it. Nothing here ever releases on a guess.
    */
-  async releaseUnheldOrder({ orderId, memberRef, requestId, reason }) {
-    return this.#releaseUnpayable(orderId, memberRef, requestId, reason);
+  async resolveUnheldOrder({ orderId, memberRef, requestId, reason }) {
+    const row = await this.#load(this.pool, orderId, memberRef);
+    if (row.status !== "RESERVED" || row.points_hold_status !== "PENDING") {
+      // Already resolved, already held, or already paid. Nothing owed.
+      return { released: false, action: "not_applicable", status: row.status };
+    }
+
+    // May throw RewardsUnavailableError, and that is the point: "we could not
+    // ask" must not become "there is nothing to release".
+    const existing = await this.rewards.inspect({ memberRef, orderRef: orderId });
+
+    if (!existing?.known) {
+      // KNOWN: Rewards holds nothing for this order. Releasing strands nothing.
+      await this.#releaseUnpayable(orderId, memberRef, requestId, reason ?? "no_hold_exists");
+      return { released: true, action: "released_no_hold" };
+    }
+
+    // Both adapters report upper case; normalising here rather than trusting a
+    // seam's casing is what stops a mis-read status from looking like "nothing
+    // is held", which is the most dangerous possible answer to this question.
+    const holdStatus = String(existing.status ?? "").toUpperCase();
+
+    if (holdStatus === "REDEEMED") {
+      // The points were SPENT. An order that never became payable cannot have
+      // had its points redeemed, so this is a contradiction between two
+      // systems, and releasing the seat would destroy the evidence of it.
+      throw new OrderError(
+        "Rewards reports these points as already spent for an order that was never payable. "
+        + "This needs a person: releasing it would hide the contradiction.",
+        "points_hold_redeemed_unexpectedly", 409);
+    }
+
+    if (holdStatus === "HELD") {
+      try {
+        await this.rewards.release({
+          memberRef, holdId: existing.holdId, reason: "ORDER_ABANDONED",
+        });
+      } catch (error) {
+        // `hold_released` means somebody already put them back — the outcome we
+        // wanted. Anything else is unresolved and must keep its seat.
+        if (!(error instanceof RewardsRefusedError && error.code === "hold_released")) throw error;
+      }
+    }
+    else if (holdStatus !== "RELEASED") {
+      // A status this code was not written to handle. Guessing at it is exactly
+      // what this method exists not to do.
+      throw new OrderError(
+        `Rewards reported an unrecognised hold status (${holdStatus || "empty"}) for this order.`,
+        "points_hold_status_unrecognised", 409);
+    }
+
+    // Either it was already released, or we have just been told it is. Only now
+    // does the seat go back.
+    await this.#releaseUnpayable(orderId, memberRef, requestId, reason ?? "hold_released");
+    return { released: true, action: "released_after_hold_release" };
   }
+
+  /** Try to resolve now; if the external outcome cannot be established, leave a
+   *  durable item that will keep trying. Never returns "released" on a guess. */
+  async #resolveOrReconcile(orderId, memberRef, requestId, reason) {
+    try {
+      return await this.resolveUnheldOrder({ orderId, memberRef, requestId, reason });
+    } catch {
+      await this.#enqueueReconciliation(orderId, memberRef, reason);
+      return { released: false, action: "reconciliation_queued" };
+    }
+  }
+
+  /**
+   * Hand the order over to reconciliation, durably.
+   *
+   * The COMPLETE item is closed in the SAME transaction, because retrying
+   * `reserve` after a terminal refusal would refuse identically forever — the
+   * open question is no longer "can we hold the points" but "what is Rewards
+   * holding", and that is a different item with its own fresh attempts.
+   */
+  async #enqueueReconciliation(orderId, memberRef, reason) {
+    await this.#tx(async (client) => {
+      await client.query(
+        "update ticketing.outbox set status = 'DONE', completed_at = now()"
+        + " where dedupe_key = $1 and status = 'PENDING'", [`hold:${orderId}`]);
+      await client.query(`
+        insert into ticketing.outbox (kind, order_id, dedupe_key, payload)
+        values ('RECONCILE_POINTS_HOLD', $1, $2, $3)
+        on conflict (dedupe_key) do nothing
+      `, [orderId, `reconcile:${orderId}`, JSON.stringify({ memberRef, reason })]);
+    });
+  }
+
+  /**
+   * DELIBERATELY REMOVED: `releaseUnheldOrder()`.
+   *
+   * It released an order whose points were still PENDING without asking Rewards
+   * what it held, which is exactly how a hold whose response was lost became
+   * stranded points. The only caller was outbox abandonment, and it now calls
+   * `resolveUnheldOrder()` instead. Do not reinstate a method that returns a
+   * seat without a confirmed answer about the points.
+   */
 
   async #releaseUnpayable(orderId, memberRef, requestId, reason) {
     await this.#tx(async (client) => {
@@ -417,9 +549,13 @@ export class OrdersRepository {
                points_hold_status = 'FAILED'
          where id = $1
       `, [orderId]);
+      // BOTH items, because the order is now resolved: the completion item that
+      // could not finish, and the reconciliation item that just did. Leaving
+      // either PENDING would have a worker keep working a settled order.
       await client.query(
-        "update ticketing.outbox set status = 'DONE', completed_at = now() where dedupe_key = $1",
-        [`hold:${orderId}`]);
+        "update ticketing.outbox set status = 'DONE', completed_at = now()"
+        + " where dedupe_key = any($1::text[]) and status <> 'DONE'",
+        [[`hold:${orderId}`, `reconcile:${orderId}`]]);
       await this.#audit(client, {
         action: "order.released", resourceRef: orderId, outcome: "AUTHORISED",
         reason: `POINTS_HOLD_FAILED:${reason}`, requestId,

@@ -16,11 +16,6 @@
 //     settling the order with the browser closed.
 //
 // ── WHAT IT CANNOT PROVE ────────────────────────────────────────────────────
-// NOTHING CLIENT-SIDE. Measured in this sandbox, `next dev` never hydrates —
-// see the skipped test below for the evidence. Every assertion here is about
-// SERVER-RENDERED output or a server-to-server call, and the one test that
-// needs an event handler is skipped rather than quietly weakened.
-//
 // THE PROVIDER HERE IS THE DEVELOPMENT SIMULATOR, NOT STRIPE. No Stripe key
 // exists in this environment and api.stripe.com is unreachable from it, so
 // nothing below is evidence that Stripe accepts our requests, that Stripe.js
@@ -48,6 +43,12 @@
 //
 // Without EVENTS_API_BASE_URL the whole file skips: these assertions are about
 // a real order, and asserting them against fixtures would be theatre.
+//
+// USE `localhost`, NOT `127.0.0.1`, unless `allowedDevOrigins` in
+// `next.config.ts` lists the host you use. Next 16 blocks cross-origin access
+// to dev resources, and the symptom is not an error: the pages render and
+// simply never become interactive. The `/hydration-probe` route answers that
+// question in two seconds.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -95,10 +96,16 @@ async function publishedEventId(): Promise<string> {
 async function reserveInBrowser(page: Page, eventId: string, quantity = 2): Promise<string> {
   await page.goto(`/app/events/${eventId}/checkout?quantity=${quantity}&points=0`);
   await page.getByRole("button", { name: /Reserve tickets and continue to payment/ }).click();
-  await page.waitForURL(/\/pay\?order=|\/checkout/);
-  // A refusal re-renders checkout with its reason. Surfacing it beats a bare
-  // navigation timeout, which says nothing about why.
-  if (!page.url().includes("/pay?order=")) {
+  // Wait for the DESTINATION only. An alternation that also matched
+  // `/checkout` would be satisfied by the URL we are already on, and once the
+  // page is interactive the redirect is a client-side navigation that has not
+  // happened yet at that instant — so the wait would return immediately and
+  // every assertion afterwards would read the wrong page.
+  try {
+    await page.waitForURL(/\/pay\?order=/, { timeout: 20_000 });
+  } catch {
+    // A refusal re-renders checkout with its reason. Surfacing it beats a bare
+    // navigation timeout, which says nothing about why.
     const refusal = page.locator(".ev-banner--closed").filter({ hasText: /This reservation was refused/ });
     if (await refusal.count()) throw new Error(`the reservation was refused: ${await refusal.first().innerText()}`);
     throw new Error(`the reservation did not reach the payment step: ${page.url()}`);
@@ -151,12 +158,11 @@ test.describe("The payment step", () => {
   });
 
   test("does not reference Stripe at all when no Stripe key is configured", async ({ page }) => {
-    // Asserted on the SERVER-RENDERED markup, deliberately. The "no request to
-    // js.stripe.com" half is recorded too, but on its own it would be a vacuous
-    // pass in this environment: nothing hydrates here, so no effect could have
-    // made the request. The markup assertion is the one doing work — a panel
-    // that had guessed "stripe" would have rendered the Element mount point and
-    // the card wording instead.
+    // Both halves do work here. The panel's Stripe.js effect really does run
+    // (the browser is running the application — the Simulate test above proves
+    // it), so "no request to stripe.com" means the effect declined to make one.
+    // The markup assertion is the stronger of the two: a panel that had guessed
+    // "stripe" would have rendered the Element mount point and the card wording.
     const requests: string[] = [];
     page.on("request", (r) => { if (r.url().includes("stripe.com")) requests.push(r.url()); });
     const eventId = await publishedEventId();
@@ -184,27 +190,15 @@ test.describe("The payment step", () => {
     await expect(confirmation.locator("img[alt*='ticket' i], canvas, svg[aria-label*='QR' i]")).toHaveCount(0);
   });
 
-  test.skip("the on-page Simulate button settles the order", async ({ page }) => {
-    // SKIPPED, and not because the code is wrong.
-    //
-    // MEASURED IN THIS ENVIRONMENT: `next dev` never hydrates. No React root is
-    // attached to `document`, no DOM node carries React props, a `<Link>` click
-    // causes a full document load, and the cookie banner (client-rendered) never
-    // appears — on every route, with no console error and no failed chunk. The
-    // dev client's HMR WebSocket to ws://127.0.0.1/_next/webpack-hmr is refused
-    // by the sandbox network with ERR_INVALID_HTTP_RESPONSE, which is the only
-    // anomaly visible; excluding `_next` from the proxy matcher does not change
-    // it, so the block is below the application.
-    //
-    // Everything server-rendered therefore verifies here, and nothing that needs
-    // an event handler does — which is why the reservation above works (a server
-    // action submitted as a plain form POST, no JavaScript required) and the
-    // Simulate button does not.
-    //
-    // The webhook path this button drives IS covered, twice over: by the node
-    // test suite in services/events-ticketing/test/payments.test.js, and by the
-    // out-of-band settlement in the test above, which calls the same route.
-    await page.goto("/");
+  test("the on-page Simulate button settles the order", async ({ page }) => {
+    // This needs a real event handler, so it is also the suite's proof that the
+    // browser is running the application rather than only displaying it.
+    const eventId = await publishedEventId();
+    await reserveInBrowser(page, eventId, 1);
+
+    await page.getByRole("button", { name: "Simulate succeeded" }).click();
+    await page.waitForURL(/\/confirmation\?order=/);
+    await expect(page.getByText(/Payment received\. Your tickets are not issued yet\./)).toBeVisible();
   });
 
   test("paying does not depend on the browser coming back", async ({ page, context }) => {

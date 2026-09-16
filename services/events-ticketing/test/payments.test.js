@@ -24,7 +24,7 @@ import {
   resolvePaymentProvider, resolveWebhookSecret, PaymentError,
   ENABLED_PAYMENT_METHOD_TYPES, STRIPE_MINIMUM_PENCE_GBP,
 } from "../src/stripe.js";
-import { createDevelopmentRewardsAdapter } from "../src/rewards-adapter.js";
+import { createDevelopmentRewardsAdapter, RewardsUnavailableError } from "../src/rewards-adapter.js";
 
 const DATABASE_URL = process.env.TEST_DATABASE_URL;
 const STAFF = { kind: "STAFF", ref: "dev:tester", scope: "accqui", source: "development" };
@@ -504,6 +504,275 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
       assert.match(queue.note, /would be the wrong one/);
     });
 
+  });
+
+  /* ── The lost-response race ────────────────────────────────────────────────
+   *
+   * The case these exist for: `rewards.reserve` SUCCEEDS and its response is
+   * lost. Our side sees a transport error and cannot tell that apart from a
+   * call that never landed. The old behaviour released the seat after twelve
+   * such attempts, leaving the member's points held against an order nothing
+   * was looking at any more.
+   *
+   * The rule now: an unknown external outcome is never resolved by acting.
+   * ────────────────────────────────────────────────────────────────────────*/
+  describe("recovering a points hold whose response was lost", () => {
+    /** An adapter that really takes the hold and then loses the answer. */
+    function lossy(base, { loseReserve = true, inspectThrows = null } = {}) {
+      return {
+        ...base,
+        async inspect(args) {
+          if (inspectThrows) throw inspectThrows();
+          return base.inspect(args);
+        },
+        async reserve(args) {
+          const hold = await base.reserve(args);   // the points ARE held
+          if (loseReserve) {
+            throw new RewardsUnavailableError("the response was lost in the network");
+          }
+          return hold;
+        },
+      };
+    }
+
+    const outbox = async (orderId) => (await pool.query(
+      "select kind, status, attempts from ticketing.outbox where order_id = $1 order by created_at",
+      [orderId])).rows;
+
+    /** Drain until every PENDING item for this order is abandoned or done. */
+    // 26 rounds: twelve to abandon the completion, twelve more for the
+    // reconciliation it hands over to, and a couple spare.
+    async function drainUntilSettled(service, orderId, rounds = 26) {
+      for (let attempt = 0; attempt < rounds; attempt += 1) {
+        await pool.query(
+          "update ticketing.outbox set next_attempt_at = now() where status = 'PENDING' and order_id = $1",
+          [orderId]);
+        const processed = await service.drainOutbox({ orderId });
+        if (processed.length === 0) return;
+      }
+    }
+
+    it("does NOT release the seat when it cannot establish what Rewards holds", async () => {
+      const event = await published({ allocation: 5 });
+      const blind = createDevelopmentRewardsAdapter({ ...DEV_ENV, EVENTS_DEV_REWARDS_SEED_POINTS: "2470" });
+      const adapter = lossy(blind, {
+        // Rewards is unreachable for BOTH questions — the hold and the
+        // inspection. This is the state in which nothing may be assumed.
+        inspectThrows: () => new RewardsUnavailableError("still unreachable"),
+      });
+      const scoped = new OrdersRepository(pool, adapter, { NODE_ENV: "test" });
+      const service = new PaymentsRepository(pool, {
+        provider, webhookSecret: SECRET, orders: scoped, rewards: adapter, env: { NODE_ENV: "test" } });
+      const m = member();
+
+      await assert.rejects(() => scoped.reserve({
+        memberRef: m, eventId: event.id, quantity: 1, requestedPoints: 400,
+        pricingVersion: event.pricingVersion, idempotencyKey: `race-${randomUUID()}`, requestId: "t" }),
+      (e) => e.code === "points_hold_pending");
+
+      const { rows } = await pool.query(
+        "select id from ticketing.orders where member_ref = $1", [m]);
+      const orderId = rows[0].id;
+      await drainUntilSettled(service, orderId);
+
+      const order = (await pool.query(
+        "select status, points_hold_status from ticketing.orders where id = $1", [orderId])).rows[0];
+      assert.equal(order.status, "RESERVED",
+        "the seat is NOT returned while a hold may exist against it");
+      assert.equal(order.points_hold_status, "PENDING");
+      assert.deepEqual(await held(event.id), { held: 1, committed: 0 });
+
+      const items = await outbox(orderId);
+      assert.deepEqual(items.map((row) => row.kind),
+        ["COMPLETE_POINTS_HOLD", "RECONCILE_POINTS_HOLD"],
+        "abandoning the completion hands over to reconciliation, it does not release");
+      assert.equal(items[1].status, "ABANDONED",
+        "and when reconciliation cannot answer either, it stops rather than guessing");
+
+      // A person can see it, which is the only correct end state here.
+      const queue = await service.attentionQueue({});
+      assert.ok(queue.abandoned.some((row) => row.order_id === orderId
+        && row.kind === "RECONCILE_POINTS_HOLD"));
+    });
+
+    it("releases the hold in Rewards first, and only then the seat", async () => {
+      // Same start — the response was lost — but Rewards comes back. Now the
+      // outcome IS knowable, so reconciliation asks, puts the points back, and
+      // only then returns the seat.
+      const event = await published({ allocation: 5 });
+      const blind = createDevelopmentRewardsAdapter({ ...DEV_ENV, EVENTS_DEV_REWARDS_SEED_POINTS: "2470" });
+      let losing = true;
+      const adapter = { ...blind, async reserve(args) {
+        const hold = await blind.reserve(args);
+        if (losing) throw new RewardsUnavailableError("the response was lost in the network");
+        return hold;
+      } };
+      const scoped = new OrdersRepository(pool, adapter, { NODE_ENV: "test" });
+      const service = new PaymentsRepository(pool, {
+        provider, webhookSecret: SECRET, orders: scoped, rewards: adapter, env: { NODE_ENV: "test" } });
+      const m = member();
+
+      await assert.rejects(() => scoped.reserve({
+        memberRef: m, eventId: event.id, quantity: 1, requestedPoints: 400,
+        pricingVersion: event.pricingVersion, idempotencyKey: `race-${randomUUID()}`, requestId: "t" }),
+      (e) => e.code === "points_hold_pending");
+      const orderId = (await pool.query(
+        "select id from ticketing.orders where member_ref = $1", [m])).rows[0].id;
+
+      // The hold really is live in Rewards, and the member's balance shows it.
+      const duringOutage = await blind.inspect({ memberRef: m, orderRef: orderId });
+      assert.equal(duringOutage.known, true);
+      assert.equal(duringOutage.status, "HELD");
+      assert.equal((await blind.balance(m)).spendable, 2470 - 400,
+        "the points are encumbered — this is exactly what must not be left behind");
+
+      // The retry adopts the existing hold rather than taking a second, so the
+      // order completes normally. That is the happy recovery.
+      losing = false;
+      await drainUntilSettled(service, orderId);
+      const recovered = (await pool.query(
+        "select status, points_hold_status, points_hold_ref from ticketing.orders where id = $1",
+        [orderId])).rows[0];
+      assert.equal(recovered.points_hold_status, "HELD");
+      assert.equal(recovered.points_hold_ref, duringOutage.holdId,
+        "the SAME hold, adopted — not a second one taken");
+      assert.equal(recovered.status, "RESERVED");
+      assert.equal((await blind.balance(m)).spendable, 2470 - 400,
+        "and still exactly one hold's worth of points encumbered");
+    });
+
+    it("puts the points back when the order can never be completed", async () => {
+      // The hold exists, but the completion is terminally refused. The seat may
+      // only go back AFTER Rewards confirms the points have.
+      const event = await published({ allocation: 5 });
+      const blind = createDevelopmentRewardsAdapter({ ...DEV_ENV, EVENTS_DEV_REWARDS_SEED_POINTS: "2470" });
+      const released = [];
+      // Rewards is unreachable for BOTH questions while the completion item is
+      // retrying — otherwise the very first retry would `inspect`, find the
+      // hold and adopt it, which is the happy path covered above. This is the
+      // unhappy one: twelve attempts learn nothing, and only afterwards does
+      // Rewards come back.
+      let blind_to_inspect = true;
+      const adapter = {
+        ...blind,
+        async inspect(args) {
+          if (blind_to_inspect) throw new RewardsUnavailableError("still unreachable");
+          return blind.inspect(args);
+        },
+        async reserve(args) {
+          await blind.reserve(args);   // really held
+          throw new RewardsUnavailableError("the response was lost in the network");
+        },
+        async release(args) { released.push(args.holdId); return blind.release(args); },
+      };
+      const scoped = new OrdersRepository(pool, adapter, { NODE_ENV: "test" });
+      const service = new PaymentsRepository(pool, {
+        provider, webhookSecret: SECRET, orders: scoped, rewards: adapter, env: { NODE_ENV: "test" } });
+      const m = member();
+      await assert.rejects(() => scoped.reserve({
+        memberRef: m, eventId: event.id, quantity: 1, requestedPoints: 400,
+        pricingVersion: event.pricingVersion, idempotencyKey: `race-${randomUUID()}`, requestId: "t" }),
+      (e) => e.code === "points_hold_pending");
+      const orderId = (await pool.query(
+        "select id from ticketing.orders where member_ref = $1", [m])).rows[0].id;
+      const holdId = (await blind.inspect({ memberRef: m, orderRef: orderId })).holdId;
+      assert.equal((await blind.balance(m)).spendable, 2470 - 400,
+        "the points really are held — this is the state that used to be stranded");
+
+      // Twelve failures abandon the completion and enqueue reconciliation.
+      // Rewards comes back before reconciliation runs, so it can resolve.
+      await drainUntilSettled(service, orderId, 13);
+      assert.equal((await pool.query(
+        "select status from ticketing.orders where id = $1", [orderId])).rows[0].status,
+      "RESERVED", "abandoning the completion released nothing by itself");
+      blind_to_inspect = false;
+      await drainUntilSettled(service, orderId);
+
+      assert.deepEqual(released, [holdId], "the hold was released, by id");
+      const order = (await pool.query(
+        "select status, released_reason, points_hold_status from ticketing.orders where id = $1",
+        [orderId])).rows[0];
+      assert.equal(order.status, "RELEASED");
+      assert.equal(order.released_reason, "POINTS_HOLD_FAILED");
+      assert.equal(order.points_hold_status, "FAILED");
+      assert.deepEqual(await held(event.id), { held: 0, committed: 0 }, "the seat went back too");
+      assert.equal((await blind.balance(m)).spendable, 2470,
+        "and NOTHING is stranded — the member has every point back");
+    });
+
+    it("refuses to release an order whose points Rewards says were spent", async () => {
+      // A contradiction between two systems: an order that never became payable
+      // cannot have had its points redeemed. Releasing the seat would tidy the
+      // evidence away, so it does not happen.
+      const event = await published({ allocation: 5 });
+      const blind = createDevelopmentRewardsAdapter({ ...DEV_ENV, EVENTS_DEV_REWARDS_SEED_POINTS: "2470" });
+      const adapter = {
+        ...blind,
+        async reserve(args) {
+          await blind.reserve(args);
+          throw new RewardsUnavailableError("the response was lost in the network");
+        },
+        async inspect(args) {
+          const found = await blind.inspect(args);
+          return found.known ? { ...found, status: "redeemed" } : found;
+        },
+        async release() { throw new Error("must never be called for a redeemed hold"); },
+      };
+      const scoped = new OrdersRepository(pool, adapter, { NODE_ENV: "test" });
+      const m = member();
+      await assert.rejects(() => scoped.reserve({
+        memberRef: m, eventId: event.id, quantity: 1, requestedPoints: 400,
+        pricingVersion: event.pricingVersion, idempotencyKey: `race-${randomUUID()}`, requestId: "t" }),
+      (e) => e.code === "points_hold_pending");
+      const orderId = (await pool.query(
+        "select id from ticketing.orders where member_ref = $1", [m])).rows[0].id;
+
+      await assert.rejects(() => scoped.resolveUnheldOrder({
+        orderId, memberRef: m, requestId: "t", reason: "test" }),
+      (e) => e.code === "points_hold_redeemed_unexpectedly");
+      assert.equal((await pool.query(
+        "select status from ticketing.orders where id = $1", [orderId])).rows[0].status,
+      "RESERVED", "nothing was released");
+    });
+
+    it("never releases an order that reached payment, whatever the queue says", async () => {
+      // Defence in depth: even if a reconciliation item somehow outlived its
+      // order's progress, the release refuses once the order is no longer a
+      // PENDING-points reservation.
+      const m = member();
+      const { order } = await reservedOrder(m, { requestedPoints: 400 });
+      await payments.createIntent({ orderId: order.id, memberRef: m, requestId: "t" });
+      const result = await orders.resolveUnheldOrder({
+        orderId: order.id, memberRef: m, requestId: "t", reason: "test" });
+      assert.deepEqual(result, { released: false, action: "not_applicable", status: "PENDING_PAYMENT" });
+    });
+
+    it("reconciliation is idempotent and a replay commits nothing twice", async () => {
+      const event = await published({ allocation: 5 });
+      const blind = createDevelopmentRewardsAdapter({ ...DEV_ENV, EVENTS_DEV_REWARDS_SEED_POINTS: "2470" });
+      const adapter = { ...blind, async reserve(args) {
+        await blind.reserve(args);
+        throw new RewardsUnavailableError("lost");
+      } };
+      const scoped = new OrdersRepository(pool, adapter, { NODE_ENV: "test" });
+      const m = member();
+      await assert.rejects(() => scoped.reserve({
+        memberRef: m, eventId: event.id, quantity: 1, requestedPoints: 400,
+        pricingVersion: event.pricingVersion, idempotencyKey: `race-${randomUUID()}`, requestId: "t" }),
+      (e) => e.code === "points_hold_pending");
+      const orderId = (await pool.query(
+        "select id from ticketing.orders where member_ref = $1", [m])).rows[0].id;
+
+      const first = await scoped.resolveUnheldOrder({ orderId, memberRef: m, requestId: "t" });
+      const second = await scoped.resolveUnheldOrder({ orderId, memberRef: m, requestId: "t" });
+      assert.equal(first.released, true);
+      assert.equal(second.released, false, "the second run finds nothing left to do");
+      assert.equal((await blind.balance(m)).spendable, 2470);
+      assert.deepEqual(await held(event.id), { held: 0, committed: 0 });
+    });
+  });
+
+  describe("reconciliation against the provider", () => {
     it("reconciles from the provider when no webhook ever arrived", async () => {
       const m = member();
       const { event, order } = await reservedOrder(m);
