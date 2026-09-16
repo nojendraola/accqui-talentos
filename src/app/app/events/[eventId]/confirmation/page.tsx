@@ -59,12 +59,19 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
     ? reservation.pointsApplied
     : clampInt(query.points, 0, 0, PREVIEW_AVAILABLE_POINTS);
   const balance = await memberPointsBalance();
-  const availablePoints = balance?.spendable ?? PREVIEW_AVAILABLE_POINTS;
+  // A REAL order is re-drawn from its FROZEN figures, never from today's state.
+  // Measured on a Mac, 16 Sep 2026: after settlement redeemed 800 points the
+  // member had 470 left, and quoting against that balance showed "470 points,
+  // £21.65" for an order that applied 800 points and charged £20.00. The same
+  // applies to the event's price, which staff may change after purchase.
+  const availablePoints = reservation
+    ? reservation.pointsApplied
+    : balance?.spendable ?? PREVIEW_AVAILABLE_POINTS;
 
   const outcome = quoteTickets({
     quantity,
-    regularPence: event.regularPence,
-    minimumPence: event.minimumPence,
+    regularPence: reservation ? reservation.regularPence : event.regularPence,
+    minimumPence: reservation ? reservation.minimumPence : event.minimumPence,
     requestedPoints: points,
     availablePoints,
   });
@@ -132,7 +139,7 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
             <div className="ev-summary" style={{ borderTop: 0, paddingTop: 0 }}>
               <div className="ev-summary__row">
                 <span>
-                  {quantity} × {formatPence(event.regularPence)}
+                  {quantity} × {formatPence(reservation ? reservation.regularPence : event.regularPence)}
                 </span>
                 <span>{formatPence(quote.regularTotalPence)}</span>
               </div>

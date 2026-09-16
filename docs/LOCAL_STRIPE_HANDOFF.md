@@ -525,6 +525,7 @@ cloud sandbox. These findings changed the scripts or this document.
 | `brew install stripe/stripe-cli/stripe` | Refused: "Your Xcode is too outdated" | Installed Stripe's own release archive `stripe_<version>_mac-os_arm64.tar.gz` from github.com/stripe/stripe-cli, verified against the published `stripe-mac-checksums.txt` |
 | `99-stop.sh` | Stopped any `next dev`/`node src/index.js` holding the ports, whichever project started it | It now stops only processes whose working directory is inside this checkout or `ACCQUI_MOBILE_DIR`, and names what it left alone |
 | Banner and checkout copy | They still said points were held by the "development adapter" after switching to the real Rewards service | Copy now follows the `source` the booking service reports |
+| Confirmation page amounts | A paid order that applied 800 points showed "470 points, £21.65" once redemption lowered the balance to 470 (it charged £20.00). The page re-quoted the order against the member's *current* balance and the event's *current* price | A real order is now drawn from its frozen `pointsApplied`, `regularPence` and `minimumPence` |
 | Rewards member token | Printed by the harness; it expires after 12 hours | Restarting Rewards issues a new token; copy it into `events.env` again and restart Events and the worker |
 
 ### Verified on that Mac, with SIMULATED payments
