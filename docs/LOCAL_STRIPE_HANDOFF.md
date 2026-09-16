@@ -15,6 +15,17 @@ which file, and there is a check at the end of it.
 
 ## 0. What you are about to run
 
+> **These steps run on YOUR machine.** A Claude Code session in the cloud cannot
+> do them for you: it is not your Mac, it has no Stripe CLI, its egress policy
+> refuses `CONNECT` to `api.stripe.com` and `js.stripe.com` with **403**, and
+> there is nowhere for you to type a key into it that would not be a chat
+> message. The runbook below was rehearsed end to end in that environment —
+> database, both migration chains, all four processes, hydration, and a
+> **simulated** checkout that really moved points in the Rewards ledger — so the
+> mechanics are known to work. Everything involving Stripe itself is yours.
+
+
+
 Four processes, each doing one job:
 
 | Process | Port | What it is |
@@ -256,7 +267,16 @@ local/bin/03-seed.sh
 
 Prints a URL. Open it.
 
-### 9. Check the browser is actually running the app
+### 9. Check the keys before starting anything that uses them
+
+```bash
+local/bin/05-check-keys.sh
+```
+
+Skip this on a first pass with the simulator — it will simply tell you nothing
+Stripe-shaped is configured yet, which is correct. Run it after §7.
+
+### 10. Check the browser is actually running the app
 
 Open <http://localhost:3000/hydration-probe> and press the button.
 
@@ -264,7 +284,7 @@ Open <http://localhost:3000/hydration-probe> and press the button.
 **Anything else** — stop and read §9. Nothing on any page will respond until
 that is fixed, and the pages will still *look* fine.
 
-### 10. Check everything at once, whenever you want
+### 11. Check everything at once, whenever you want
 
 ```bash
 local/bin/09-status.sh
@@ -335,18 +355,32 @@ service and the worker** — neither re-reads its environment while running.
 Leave `stripe listen` running the whole time. When it stops, webhooks stop, and
 orders stay at PENDING_PAYMENT.
 
-### Before you commit anything
+### Check them without looking at them
 
 ```bash
-git status --short          # local/env/*.env and .env.local must NOT appear
-git diff --cached | grep -E 'sk_test|sk_live|whsec_'   # must print nothing
+local/bin/05-check-keys.sh
 ```
+
+**It never prints a key, or any fragment of one.** A script that helpfully
+echoed the last four characters would put those four characters in your
+terminal history, your scrollback, and any screenshot of either. It reports a
+verdict and nothing else, and it checks five things:
+
+| Check | Why |
+| --- | --- |
+| each value is present in the file that process actually reads | the four processes do not share configuration (§4) |
+| each is **test** mode, by prefix | `sk_test_`, `pk_test_`, `whsec_` |
+| **no live key anywhere** | hard failure, non-zero exit |
+| no secret key in `.env.local` | anything there is compiled into the page and served to every visitor |
+| nothing key-shaped is staged for commit | the last chance to catch it |
+
+Exit code 0 means safe to start the services; anything else, read the output.
 
 If a key ever does reach a commit or a chat: roll it in the Stripe Dashboard
 immediately. Rolling is free and takes seconds.
 
 **Never use a live key.** The service refuses `sk_live_` unless explicitly
-overridden. Do not override it.
+overridden, and so does this script. Do not override either.
 
 ---
 
