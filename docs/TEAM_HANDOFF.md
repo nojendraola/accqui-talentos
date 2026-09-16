@@ -15,6 +15,9 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
 
 ## Current state
 
+- **Continuation handoff (16 September 2026, ~21:40 BST):** [CONTINUATION_HANDOFF.md](CONTINUATION_HANDOFF.md)
+  records exact next steps, worktrees, PRs, running services, Stripe status and open issues.
+
 - **16 September 2026 (evening): bounded Stripe test-mode verification and cancellation.**
   Draft PRs #43–#47 are stacked on #42. Decline, browser closure, redelivery, delayed delivery
   and worker restart, Rewards outage, and both cancel-vs-success races were run against Stripe

@@ -104,6 +104,15 @@ Accepted decisions are changed through a reviewed pull request that explains the
   schema, the published view, staff validation (`maxPerAccount` is refused with an explanation)
   and the customer UI; the per-order cap of 50 that would otherwise have stood in for it was
   widened to the existing allocation bound. See `architecture/events-quantity-and-points.md`.
+- Events refunds: **automated refunds are DEFERRED (16 September 2026).** Until the recovery
+  workflow in `architecture/events-refunds-proposal.md` is approved and built, any refund,
+  cancellation of a paid order or dispute is handled MANUALLY by staff, and that handling must
+  coordinate all three effects: cash (Stripe), points (Rewards reversal) and ticket invalidation.
+  Stripe refund and dispute events are escalated to the attention queue only. Escalation is not
+  handling.
+- Events offline scanning: **one active offline scanner authority per event; no silent offline
+  failover** (direction confirmed 16 September 2026). A replacement device never takes over
+  automatically. The detailed O1/O2/O3 operating policies remain PENDING approval.
 - Events is WEBSITE-ONLY. Mobile client screens, navigation and client code are not
   modified. The shared Rewards backend in accqui-mobile gains order-scoped points
   operations; the mobile app consumes the same balance it always did.
