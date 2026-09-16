@@ -10,16 +10,17 @@ orders, the Events CI fix, pushes and draft PRs, and independent scanner work. E
 except:
 
 1. **3-D Secure completed in a browser (scenario 2b)**: waiting for the user.
-   - Order `7c79ccf8-aced-4112-821a-72564e779bb7`: reserved, no payment attempt yet.
+   - Order `7c79ccf8-aced-4112-821a-72564e779bb7`: reservation passed its 21:33 expiry, which only
+     marks it overdue (nothing auto-releases). Opening the pay page at ~21:45 attached a Stripe test
+     payment attempt (`PENDING_PAYMENT`, no charge). It is still payable.
    - Pay URL: `http://localhost:3000/app/events/19b90a86-60a8-4de7-832d-2bbb07eb621a/pay?order=7c79ccf8-aced-4112-821a-72564e779bb7`
    - Test card 4000 0025 0000 3155, expiry 12/34, CVC 123, postcode SW1A 1AA; press Pay £12.00; click **Complete**.
    - Then verify independently of the browser: Stripe intent and charges, webhook rows, outbox, order `PAID`/`ISSUED`, 1 ticket, 1 capture. Record it in `LOCAL_STRIPE_HANDOFF.md` §15 row 2b.
-2. **CI**:
-   - #47's only completed Events-job run is for `7763559` (before the quantity fix). No run was
-     triggered for `0adf1ba`; its push returned "fatal error in commit_refs" although the branch did
-     update. Re-run or push a trivial update, and confirm the Events job passes.
-   - #48 and #49 (which contain `0adf1ba`) were **pending** at handoff.
-   - #43–#46 fail the general job only because they predate the CI fix (#47). That is expected; see §5.
+2. **CI: done (verified ~21:55 BST).** GitHub had moved `claude/events-ci` to `0adf1ba` but never
+   processed that push, so #47 still showed `7763559` and no run started. An empty commit `208ef5f`
+   re-triggered it (no force-push, no content change). Both jobs passed on #47 `208ef5f`
+   (run 35147382576), #48 `a8546d9` (run 35146909218) and #49 `6896bed` (run 35146614322).
+   #43–#46 fail only because they predate the CI fix (#47). That is expected; see §5.
 3. **Refunds:** do not implement until the user answers the 13 policy questions in
    `docs/architecture/events-refunds-proposal.md` §7.
 4. **Scanner:** next work needs O1/O2/O3 approval (§8).
