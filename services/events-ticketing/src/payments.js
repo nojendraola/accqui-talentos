@@ -209,11 +209,27 @@ export class PaymentsRepository {
     // payment's charge.succeeded was filed as "a payment we have no record of"
     // and escalated, and a real refund or dispute would have been escalated
     // for the wrong reason.
-    const isChargeLike = eventType?.startsWith?.("charge.") === true;
+    //
+    // Verified against Stripe's documented event types AND real test-mode
+    // payloads (API version 2026-08-26.dahlia, 16 Sep 2026):
+    //   payment_intent.*                          data.object = payment_intent (pi_)
+    //   charge.succeeded|updated|refunded|...     data.object = charge (ch_), payment_intent string
+    //   charge.refund.updated, refund.*           data.object = refund (re_), payment_intent string
+    //   charge.dispute.*                          data.object = dispute (du_), payment_intent string,
+    //                                             documented NULLABLE
+    const type = typeof eventType === "string" ? eventType : "";
+    const family = type.startsWith("payment_intent.") ? "intent"
+      : type === "charge.refunded" || type.startsWith("charge.refund.") || type.startsWith("refund.") ? "refund"
+        : type.startsWith("charge.dispute.") ? "dispute"
+          : type.startsWith("charge.") ? "charge"
+            : "other";
     const referenced = typeof object.payment_intent === "string"
       ? object.payment_intent
       : typeof object.payment_intent?.id === "string" ? object.payment_intent.id : null;
-    const intentId = isChargeLike ? referenced : (typeof object.id === "string" ? object.id : null);
+    const intentId = family === "intent"
+      ? (typeof object.id === "string" ? object.id : null)
+      : family === "other" ? null : referenced;
+    const isChargeLike = family === "charge" || family === "refund" || family === "dispute";
     const providerCreatedAt = new Date((Number(event.created) || Math.floor(now.getTime() / 1000)) * 1000);
 
     return this.#tx(async (client) => {
@@ -245,7 +261,15 @@ export class PaymentsRepository {
       };
 
       if (!intentId) {
-        await record("IGNORED", "event carries no payment intent id");
+        // Money moving back, or a chargeback, that cannot be matched to a
+        // payment of ours is exactly what a person must see. Anything else
+        // with no payment intent is outside this integration.
+        if (family === "refund" || family === "dispute") {
+          await record("ESCALATED", `${eventType} carries no payment_intent, so it cannot be matched to an order`);
+          return { status: "escalated", eventId, eventType };
+        }
+        await record("IGNORED", family === "other"
+          ? "event type is not part of this integration" : "event carries no payment intent id");
         return { status: "ignored", eventId, eventType };
       }
 
@@ -267,8 +291,16 @@ export class PaymentsRepository {
       // `last_event_at`, and they must never be discarded as "stale": a refund
       // or dispute arrives AFTER the payment succeeded by definition.
       if (isChargeLike) {
-        if (eventType === "charge.refunded" || eventType.startsWith("charge.dispute.")) {
-          await record("ESCALATED", `${eventType} needs the cancellation workflow, which is not implemented`);
+        // ESCALATION IS NOT HANDLING. These land in the staff attention queue
+        // because the refund / dispute workflow does NOT exist: no ticket is
+        // invalidated, no points are reversed, no order changes state.
+        if (family === "refund") {
+          await record("ESCALATED", `${eventType}: a refund moved money; refund handling (ticket invalidation, `
+            + "points reversal, order state) is not implemented");
+          return { status: "escalated", eventId, eventType };
+        }
+        if (family === "dispute") {
+          await record("ESCALATED", `${eventType}: a dispute on this payment; dispute handling is not implemented`);
           return { status: "escalated", eventId, eventType };
         }
         // charge.succeeded, charge.updated, charge.captured …: informational.

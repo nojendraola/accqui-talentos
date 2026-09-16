@@ -417,23 +417,56 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
       return payments.handleWebhook({ rawBody: raw, signatureHeader: header });
     };
 
-    it("escalates a refund or dispute AFTER a successful payment, for the right reason", async () => {
+    it("escalates refunds and disputes AFTER a successful payment, in Stripe's real payload shapes", async () => {
+      // Shapes captured from Stripe test mode (api_version 2026-08-26.dahlia):
+      // charge.refunded -> charge (ch_); charge.refund.updated and refund.* ->
+      // refund (re_, with charge); charge.dispute.* -> dispute (du_, with charge).
+      // All reference the intent in `payment_intent`.
       const m = member();
       const { order, intentId } = await payable(m);
       await webhook("payment_intent.succeeded", intentId, { amount_received: order.payablePence });
       await payments.drainOutbox({ orderId: order.id });
-      for (const [type, object] of [
-        ["charge.refunded", {}],
-        ["charge.dispute.created", { id: `dp_${randomUUID().slice(0, 12)}`, object: "dispute" }],
-        ["charge.dispute.closed", { id: `dp_${randomUUID().slice(0, 12)}`, object: "dispute", payment_intent: { id: intentId } }],
+      const ch = `ch_${randomUUID().slice(0, 12)}`;
+      const refundObject = { id: `re_${randomUUID().slice(0, 12)}`, object: "refund", charge: ch, status: "succeeded" };
+      const disputeObject = { id: `du_${randomUUID().slice(0, 12)}`, object: "dispute", charge: ch, status: "needs_response" };
+      for (const [type, object, reason] of [
+        ["charge.refunded", { refunded: true, amount_refunded: order.payablePence }, /refund handling .* is not implemented/],
+        ["charge.refund.updated", refundObject, /refund handling .* is not implemented/],
+        ["refund.created", refundObject, /refund handling .* is not implemented/],
+        ["refund.updated", refundObject, /refund handling .* is not implemented/],
+        ["charge.dispute.created", disputeObject, /dispute handling is not implemented/],
+        ["charge.dispute.funds_withdrawn", disputeObject, /dispute handling is not implemented/],
+        ["charge.dispute.closed", { ...disputeObject, status: "lost", payment_intent: { id: intentId } }, /dispute handling is not implemented/],
       ]) {
         const result = await chargeEvent(type, intentId, object);
         assert.equal(result.status, "escalated", type);
         const { rows } = await pool.query(
           "select provider_intent_id, detail from ticketing.payment_events where provider_event_id = $1",
           [`${result.eventId}:ESCALATED`]);
-        assert.equal(rows[0].provider_intent_id, intentId, "recorded against the intent, not the charge");
-        assert.match(rows[0].detail, /cancellation workflow/, "the real reason, not 'no record of this payment'");
+        assert.equal(rows[0].provider_intent_id, intentId, `${type}: recorded against the intent`);
+        assert.match(rows[0].detail, reason, `${type}: the real reason, not 'no record of this payment'`);
+      }
+      // Escalation is not handling: nothing about the order changed.
+      assert.equal((await orders.get(order.id, m)).status, "PAID");
+    });
+
+    it("escalates a dispute whose payment_intent is null (documented as nullable)", async () => {
+      const result = await chargeEvent("charge.dispute.created", null,
+        { id: `du_${randomUUID().slice(0, 12)}`, object: "dispute", charge: `ch_${randomUUID().slice(0, 12)}`, payment_intent: null });
+      assert.equal(result.status, "escalated");
+    });
+
+    it("ignores event types outside the integration instead of escalating them", async () => {
+      // stripe listen forwards every event on the account.
+      for (const [type, object] of [
+        ["payment_method.attached", { id: `pm_${randomUUID().slice(0, 12)}`, object: "payment_method" }],
+        ["balance.available", { object: "balance" }],
+      ]) {
+        const body = { id: `evt_${randomUUID().replace(/-/g, "").slice(0, 20)}`, type,
+          created: Math.floor(Date.now() / 1000), data: { object } };
+        const { raw, header } = signed(body);
+        const result = await payments.handleWebhook({ rawBody: raw, signatureHeader: header });
+        assert.equal(result.status, "ignored", type);
       }
     });
 
