@@ -23,6 +23,11 @@ const isCI = !!process.env.CI;
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  // The Events specs need their own server configuration (preview flags, and
+  // for the connected specs a booking service with PostgreSQL). CI runs them in
+  // a dedicated job; the general job sets PLAYWRIGHT_EXCLUDE_EVENTS so they are
+  // not run a second time against a server that cannot serve them.
+  testIgnore: process.env.PLAYWRIGHT_EXCLUDE_EVENTS === "true" ? ["**/events-*.spec.ts"] : [],
   // Each test fully self-contained — parallelism is safe and keeps the
   // suite fast as we add more specs.
   fullyParallel: true,

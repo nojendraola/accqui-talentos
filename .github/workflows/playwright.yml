@@ -60,6 +60,9 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: "https://example.com"
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "ci-placeholder-publishable-key"
       SUPABASE_SERVICE_ROLE_KEY: "ci-placeholder-service-role-key"
+      # Events specs run in the `events` job below, with the server configuration
+      # they need. Without this they 404 here (no preview flag) and fail.
+      PLAYWRIGHT_EXCLUDE_EVENTS: "true"
 
     steps:
       - name: Checkout
@@ -137,4 +140,141 @@ jobs:
         with:
           name: playwright-test-results
           path: test-results/
+          retention-days: 14
+
+  # ── Events ticketing ────────────────────────────────────────────────────────
+  # Development-only surface, tested with the configuration it actually needs:
+  #   1. the booking service's own tests against real PostgreSQL 16, including
+  #      the restricted-role suite (login roles in ticketing_api/ticketing_worker);
+  #   2. the customer journey in SAMPLE mode (preview flags, no service);
+  #   3. payment and ticket specs in CONNECTED mode: booking service + recovery
+  #      worker running as the restricted roles, the DEVELOPMENT payment
+  #      simulator and DEVELOPMENT ticket issuance.
+  # No Stripe key and no secret of any kind is used. events-pay-button.spec.ts
+  # needs a Stripe TEST key and is run locally only (docs/LOCAL_STRIPE_HANDOFF.md).
+  events:
+    name: Events service, journey (sample) and payments/tickets (connected)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+
+    env:
+      CI: "true"
+      NEXT_PUBLIC_SITE_URL: "http://localhost:3000"
+      NEXT_PUBLIC_SUPABASE_URL: "https://example.com"
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "ci-placeholder-publishable-key"
+      SUPABASE_SERVICE_ROLE_KEY: "ci-placeholder-service-role-key"
+      PGHOST: "127.0.0.1"
+      PGUSER: "postgres"
+      OWNER_DEV: "postgresql://postgres@127.0.0.1:5432/events_ci_dev"
+      OWNER_TEST: "postgresql://postgres@127.0.0.1:5432/events_ci_test"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        # The Events service declares node >=22.
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm ci --prefix services/events-ticketing
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright browsers (Chromium only)
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Create databases, apply the full migration chain, create login roles
+        run: |
+          createdb events_ci_dev
+          createdb events_ci_test
+          DATABASE_URL="$OWNER_DEV" node services/events-ticketing/src/migrate.js
+          DATABASE_URL="$OWNER_TEST" node services/events-ticketing/src/migrate.js
+          psql -d events_ci_dev -v ON_ERROR_STOP=1 -c "create role ticketing_api_local login nosuperuser nobypassrls in role ticketing_api" \
+               -c "create role ticketing_worker_local login nosuperuser nobypassrls in role ticketing_worker"
+
+      - name: Events service tests (real PostgreSQL, restricted roles)
+        working-directory: services/events-ticketing
+        env:
+          TEST_DATABASE_URL: "postgresql://postgres@127.0.0.1:5432/events_ci_test"
+          TEST_API_DATABASE_URL: "postgresql://ticketing_api_local@127.0.0.1:5432/events_ci_test"
+          TEST_WORKER_DATABASE_URL: "postgresql://ticketing_worker_local@127.0.0.1:5432/events_ci_test"
+        run: npm test
+
+      - name: Customer journey, sample mode
+        env:
+          EVENTS_PREVIEW_ENABLED: "true"
+          ACCQUI_REWARDS_DESIGN_PREVIEW: "true"
+        run: npx playwright test events-journey
+
+      - name: Start booking service and worker (restricted roles, development seams)
+        env:
+          ACCQUI_LOCAL_DIR: ${{ runner.temp }}/accqui
+        run: |
+          local/bin/04-ticket-key.sh > /dev/null
+          cat > "$RUNNER_TEMP/events.env" <<ENV
+          PORT=8100
+          NODE_ENV=development
+          EVENTS_DEV_STAFF_AUTH=true
+          EVENTS_DEV_STAFF_TOKEN=ci-local-staff-token-not-a-secret-0001
+          EVENTS_DEV_MEMBER_AUTH=true
+          EVENTS_DEV_REWARDS_ADAPTER=true
+          EVENTS_DEV_REWARDS_SEED_POINTS=2470
+          EVENTS_DEV_PAYMENTS=true
+          EVENTS_DEV_PAYMENTS_WEBHOOK_SECRET=whsec_development_only
+          EVENTS_DEV_TICKET_ISSUANCE=true
+          EVENTS_DEV_TICKET_SIGNING_KEY_FILE=$ACCQUI_LOCAL_DIR/keys/ticket-signing-development.pem
+          EVENTS_DEV_MAIL_CAPTURE_DIR=$ACCQUI_LOCAL_DIR/mail
+          ENV
+          set -a; . "$RUNNER_TEMP/events.env"; set +a
+          ( cd services/events-ticketing && DATABASE_URL="postgresql://ticketing_api_local@127.0.0.1:5432/events_ci_dev" \
+              nohup node src/index.js > "$RUNNER_TEMP/events.log" 2>&1 & )
+          ( cd services/events-ticketing && DATABASE_URL="postgresql://ticketing_worker_local@127.0.0.1:5432/events_ci_dev" \
+              EVENTS_WORKER_INTERVAL_MS=1000 nohup node src/worker.js > "$RUNNER_TEMP/worker.log" 2>&1 & )
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8100/health/ready && break; sleep 1; done
+          head -1 "$RUNNER_TEMP/events.log"
+          local/bin/03-seed.sh
+
+      - name: Payments and tickets, connected mode (development simulator)
+        env:
+          EVENTS_PREVIEW_ENABLED: "true"
+          ACCQUI_REWARDS_DESIGN_PREVIEW: "true"
+          EVENTS_API_BASE_URL: "http://127.0.0.1:8100"
+          EVENTS_E2E_TICKETS: "true"
+        run: npx playwright test events-payment events-tickets
+
+      - name: Service logs
+        if: always()
+        run: |
+          echo "── events ──"; cat "$RUNNER_TEMP/events.log" 2>/dev/null || true
+          echo "── worker ──"; cat "$RUNNER_TEMP/worker.log" 2>/dev/null || true
+
+      - name: Upload Playwright artefacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: events-playwright
+          path: |
+            playwright-report/
+            test-results/
           retention-days: 14
