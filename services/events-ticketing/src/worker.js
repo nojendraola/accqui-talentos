@@ -52,6 +52,9 @@ import { OrdersRepository } from "./orders.js";
 import { PaymentsRepository } from "./payments.js";
 import { resolveRewardsAdapter } from "./rewards-adapter.js";
 import { resolvePaymentProvider, resolveWebhookSecret } from "./stripe.js";
+import { resolveTicketSigner } from "./ticket-credentials.js";
+import { resolveTicketMailer } from "./ticket-mail.js";
+import { TicketsRepository } from "./tickets.js";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -66,8 +69,12 @@ const pool = new pg.Pool({ connectionString, max: Number(process.env.PG_POOL_MAX
 const rewards = resolveRewardsAdapter(process.env);
 const provider = resolvePaymentProvider(process.env);
 const orders = new OrdersRepository(pool, rewards, process.env);
+const ticketSigner = resolveTicketSigner(process.env);
+const ticketMailer = resolveTicketMailer(process.env);
+const tickets = new TicketsRepository(pool, {
+  signer: ticketSigner, rewards, mailer: ticketMailer, env: process.env });
 const payments = new PaymentsRepository(pool, {
-  provider, webhookSecret: resolveWebhookSecret(process.env), orders, rewards, env: process.env });
+  provider, webhookSecret: resolveWebhookSecret(process.env), orders, rewards, tickets, env: process.env });
 
 const log = (fields) => console.log(JSON.stringify({ severity: "INFO", ...fields }));
 
@@ -76,6 +83,8 @@ const log = (fields) => console.log(JSON.stringify({ severity: "INFO", ...fields
 log({
   message: "events-ticketing worker starting", intervalMs, batch,
   rewards: rewards.kind, payments: provider ? provider.kind : "none",
+  tickets: ticketSigner ? `${ticketSigner.kind} (${ticketSigner.trustDomain}, ${ticketSigner.keyId})` : "none",
+  ticketMail: ticketMailer ? ticketMailer.kind : "none",
 });
 
 let running = true;

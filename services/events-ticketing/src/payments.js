@@ -18,8 +18,10 @@
 //    review" is the literal truth: it lands in a queue nobody is told about.
 //    See `attentionQueue`.
 //
-// 4. PAID IS NOT FULFILLED. Ticket issuance does not exist, so a settled order
-//    is PAID with `fulfilment_status = 'PENDING'` and is described that way.
+// 4. PAID IS NOT FULFILLED. Settlement enqueues ISSUE_TICKETS; tickets exist
+//    only once that item has independently re-checked the payment and the
+//    points redemption and committed them (see tickets.js). Until then the
+//    order is PAID with `fulfilment_status = 'PENDING'` and is described so.
 
 import { createHmac, randomUUID } from "node:crypto";
 import { PaymentError, verifyStripeSignature } from "./stripe.js";
@@ -44,8 +46,9 @@ function backoffSeconds(attempts) {
 }
 
 export class PaymentsRepository {
-  constructor(pool, { provider, webhookSecret, orders, rewards, env = process.env } = {}) {
+  constructor(pool, { provider, webhookSecret, orders, rewards, tickets = null, env = process.env } = {}) {
     this.pool = pool;
+    this.tickets = tickets;
     this.provider = provider;
     this.webhookSecret = webhookSecret;
     this.orders = orders;
@@ -428,6 +431,11 @@ export class PaymentsRepository {
         //     person sees it in the attention queue. Holding a seat too long is
         //     a service problem; stranding somebody's points is a ledger
         //     problem, and the ledger wins.
+        // DELIVER_TICKETS — the delivery is recorded as FAILED. The tickets are
+        //   not touched: a failed email is never lost entitlement.
+        if (abandon && item.kind === "DELIVER_TICKETS" && this.tickets) {
+          await this.tickets.markDeliveryAbandoned(item.order_id).catch(() => {});
+        }
         if (abandon && item.kind === "COMPLETE_POINTS_HOLD") {
           await this.pool.query(`
             insert into ticketing.outbox (kind, order_id, dedupe_key, payload)
@@ -458,6 +466,25 @@ export class PaymentsRepository {
       // the Rewards redeem inside it is idempotent too.
       await this.orders.markPaid(item.order_id, payload.memberRef,
         payload.paymentIntentId, { requestId: `outbox:${item.id}` });
+      // Issuance is its own durable item, enqueued only from a settlement that
+      // came from an observed payment. If this insert fails the settle item is
+      // retried, and markPaid is idempotent, so the intent cannot be lost
+      // between the two.
+      await this.pool.query(`
+        insert into ticketing.outbox (kind, order_id, dedupe_key, payload)
+        values ('ISSUE_TICKETS', $1, $2, '{}'::jsonb)
+        on conflict (dedupe_key) do nothing
+      `, [item.order_id, `issue:${item.order_id}`]);
+      return;
+    }
+    if (item.kind === "ISSUE_TICKETS") {
+      if (!this.tickets) throw new Error("Ticket issuance is not available on this instance");
+      await this.tickets.issueForOrder({ orderId: item.order_id, requestId: `outbox:${item.id}` });
+      return;
+    }
+    if (item.kind === "DELIVER_TICKETS") {
+      if (!this.tickets) throw new Error("Ticket delivery is not available on this instance");
+      await this.tickets.deliver({ orderId: item.order_id });
       return;
     }
     if (item.kind === "COMPLETE_POINTS_HOLD") {
@@ -592,8 +619,15 @@ export class PaymentsRepository {
     const result = await this.handleWebhook({
       rawBody: raw, signatureHeader: `t=${timestamp},v1=${signature}`, now });
     // Drained inline so the demonstration is a single click; production drains
-    // on a schedule, and the work is the same either way.
-    const processed = await this.drainOutbox({ orderId });
+    // on a schedule, and the work is the same either way. Settlement enqueues
+    // issuance, which enqueues delivery, so a few passes follow the chain; each
+    // pass is the ordinary drain and anything still failing stays queued.
+    const processed = [];
+    for (let pass = 0; pass < 3; pass += 1) {
+      const batch = await this.drainOutbox({ orderId });
+      processed.push(...batch);
+      if (batch.length === 0 || batch.some((item) => item.outcome !== "done")) break;
+    }
     return { simulated: outcome, webhook: result, processed, requestId };
   }
 

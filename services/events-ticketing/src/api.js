@@ -5,10 +5,11 @@
 // server-to-server; it re-checks authorization itself rather than trusting a
 // caller's word about who is asking.
 //
-// IN THIS INCREMENT: events, allocation, audit, ORDERS and durable inventory
-// RESERVATIONS. There is still no payment and no ticket issuance: settlement is
-// a staff-only development endpoint that records an outcome the service was
-// told about, not one it observed, and no ticket is ever issued.
+// Events, allocation, audit, orders and durable inventory reservations,
+// payments, and DEVELOPMENT ticket issuance. The staff development settlement
+// records an outcome the service was TOLD about, not one it observed, and so it
+// can never issue a ticket: issuance requires an observed, amount-matched
+// payment (tickets.js, and migration 007 in the database).
 //
 // Points are reached only through the Rewards seam, which in production refuses
 // and names its dependency. No points balance is stored or computed here.
@@ -22,6 +23,7 @@ import { EventsRepository } from "./repository.js";
 import { OrdersRepository } from "./orders.js";
 import { PaymentsRepository } from "./payments.js";
 import { PaymentError } from "./stripe.js";
+import { TicketError, TicketsRepository } from "./tickets.js";
 import { AuthenticationError, AuthorizationError } from "./authorization.js";
 import { ValidationError } from "./validation.js";
 
@@ -107,15 +109,18 @@ function sendError(res, error, requestId) {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function createApp({ pool, authorizer, memberAuthorizer, rewards, paymentProvider,
-  webhookSecret, env = process.env }) {
+  webhookSecret, ticketSigner = null, ticketMailer = null, env = process.env }) {
   const repo = new EventsRepository(pool);
   const orders = memberAuthorizer && rewards
     ? new OrdersRepository(pool, rewards, env)
     : null;
   // Payments exist only where orders do. A payments surface without an order to
   // attach money to is not a useful thing to expose.
+  const tickets = orders
+    ? new TicketsRepository(pool, { signer: ticketSigner, rewards, mailer: ticketMailer, env })
+    : null;
   const payments = orders
-    ? new PaymentsRepository(pool, { provider: paymentProvider, webhookSecret, orders, rewards, env })
+    ? new PaymentsRepository(pool, { provider: paymentProvider, webhookSecret, orders, rewards, tickets, env })
     : null;
 
   /** Authorize, and record the refusal when it fails. A denial nobody can see
@@ -192,6 +197,27 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
         return send(res, 200, { ...balance, authority: "rewards-service" }, requestId);
       }
 
+      // ── Ticket verification keys: PUBLIC ─────────────────────────────────
+      // Public halves only, for one trust domain, labelled. This is what a
+      // future offline scanner builds its key set from. A production scanner
+      // must be configured for the PRODUCTION domain and will refuse these.
+      if (req.method === "GET" && path === "/v1/ticket-verification-keys") {
+        if (!tickets) return send(res, 200, { trustDomain: "DEVELOPMENT", keys: [] }, requestId);
+        return send(res, 200, {
+          trustDomain: "DEVELOPMENT",
+          keys: await tickets.verificationKeys("DEVELOPMENT"),
+          warning: "DEVELOPMENT keys. Tickets signed with them are test tickets and are not valid for "
+            + "entry. Production verifiers must not trust this domain.",
+        }, requestId);
+      }
+
+      // ── My tickets ───────────────────────────────────────────────────────
+      // Owner-only, filtered on member_ref in SQL.
+      if (req.method === "GET" && path === "/v1/me/tickets") {
+        const actor = await member(req, { action: "tickets.list", requestId });
+        return send(res, 200, { items: await tickets.listForMember(actor.ref) }, requestId);
+      }
+
       // ── Payment provider webhooks ────────────────────────────────────────
       // NOT authenticated by a credential, and it must not be: the provider has
       // none. It is authenticated by a SIGNATURE over the raw body, with a
@@ -250,6 +276,10 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
           if (req.method === "GET" && seg.length === 3) {
             const actor = await member(req, { action: "order.read", resourceRef: orderId, requestId });
             return send(res, 200, await orders.get(orderId, actor.ref), requestId);
+          }
+          if (req.method === "GET" && seg[3] === "tickets" && seg.length === 4) {
+            const actor = await member(req, { action: "order.tickets.read", resourceRef: orderId, requestId });
+            return send(res, 200, await tickets.getForOrder(orderId, actor.ref), requestId);
           }
           if (req.method === "POST" && seg[3] === "payment-attempt" && seg.length === 4) {
             const actor = await member(req, { action: "order.payment_attempt", resourceRef: orderId, requestId });
@@ -385,6 +415,21 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
         }
       }
 
+      // Staff: check a credential's signature and event. NOT admission.
+      if (req.method === "POST" && path === "/v1/staff/tickets/verify") {
+        await staff(req, { action: "tickets.verify", requestId });
+        if (!tickets) {
+          return send(res, 503, { code: "tickets_unavailable", message: "Tickets are not available", requestId }, requestId);
+        }
+        const body = await readJson(req);
+        if (typeof body.credential !== "string" || typeof body.eventId !== "string" || !UUID.test(body.eventId)) {
+          return send(res, 422, { code: "invalid_request",
+            message: "credential (text) and eventId (uuid) are required", requestId }, requestId);
+        }
+        return send(res, 200, await tickets.verifyForStaff({
+          credential: body.credential, eventId: body.eventId.toLowerCase() }), requestId);
+      }
+
       if (seg[0] === "v1" && seg[1] === "staff" && seg[2] === "events") {
         if (req.method === "GET" && seg.length === 3) {
           await staff(req, { action: "event.list", requestId });
@@ -438,7 +483,7 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
       if (error instanceof AuthenticationError || error instanceof AuthorizationError) {
         return sendError(res, error, requestId);
       }
-      if (error instanceof PaymentError) return sendError(res, error, requestId);
+      if (error instanceof PaymentError || error instanceof TicketError) return sendError(res, error, requestId);
       // A database CHECK or trigger that the code layer did not catch first is
       // still a refusal, not a crash: surface it as a conflict with its own
       // message rather than a 500 that says nothing.

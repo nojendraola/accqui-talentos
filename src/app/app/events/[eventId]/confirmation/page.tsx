@@ -1,16 +1,14 @@
-// Sample confirmation.
+// Order confirmation.
 //
 // ── THE MOST IMPORTANT THING ON THIS PAGE IS WHAT IT DOES NOT DO ────────────
-// Reaching this URL issues nothing. In the built system, arriving at a success
-// URL in a browser must NEVER be what creates a ticket: the browser can be
-// pointed at any address. Tickets are issued once, server-side, only after the
-// payment provider has been independently verified and the points redemption has
-// committed — and the customer sees "payment received, confirming tickets" until
-// that has happened.
+// Reaching this URL issues nothing: the browser can be pointed at any address.
+// Tickets are issued once, server-side, by the booking service's outbox, only
+// after the payment was observed from the provider and any points redemption is
+// confirmed by Rewards. This page READS `fulfilmentStatus` from the order in the
+// database and says "preparing" until it is ISSUED.
 //
-// This page is a drawing of the end state. No order exists, no payment was taken,
-// no points were debited, no email was sent, and the credentials shown are not
-// admissible.
+// Without an order id (the sample journey on fixtures) it is a drawing of the
+// end state: no order exists, no payment was taken and no email was sent.
 
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -27,8 +25,9 @@ import {
 import { findCatalogueEvent } from "@/lib/events/catalogue";
 import { memberPointsBalance } from "@/lib/events/reservations";
 import { findReservation } from "@/lib/events/reservations";
+import { orderTickets } from "@/lib/events/tickets";
 
-export const metadata: Metadata = { title: "Order confirmed (sample)" };
+export const metadata: Metadata = { title: "Order confirmation" };
 
 type Props = {
   params: Promise<{ eventId: string }>;
@@ -58,6 +57,8 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
   const points = reservation
     ? reservation.pointsApplied
     : clampInt(query.points, 0, 0, PREVIEW_AVAILABLE_POINTS);
+  const issued = reservation?.fulfilmentStatus === "ISSUED" ? await orderTickets(reservation.id) : undefined;
+  const issuedCount = issued?.tickets.length ?? 0;
   const balance = await memberPointsBalance();
   // A REAL order is re-drawn from its FROZEN figures, never from today's state.
   // Measured on a Mac, 16 Sep 2026: after settlement redeemed 800 points the
@@ -82,13 +83,21 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
     <>
       <div className="ev-banner ev-banner--ok" role="status">
         <CheckCircle2 size={18} aria-hidden />
-        {reservation && (reservation.status === "PAID" || reservation.status === "REFUNDED") ? (
+        {reservation && reservation.status === "PAID" && reservation.fulfilmentStatus === "ISSUED" ? (
+          <div>
+            <b>Payment received. Your test tickets are issued.</b> The server issued them
+            after confirming the payment{reservation.pointsApplied > 0 ? " and the points redemption" : ""}.
+            This page reads that from the database; arriving here did not create them. They
+            are signed with a development key and are <b>not valid for entry</b>.
+          </div>
+        ) : reservation && (reservation.status === "PAID" || reservation.status === "REFUNDED") ? (
           <div>
             <b>Payment received. Your tickets are not issued yet.</b> This state is read
             from the order in the database, never from the fact that your browser landed
             on this page — arriving at a success URL must never be what creates a ticket.
-            Ticket issuance is <b>not implemented</b>, so this order will stay in{" "}
-            <b>preparing</b> until it is.
+            Tickets are issued by the server once it has confirmed the payment and any
+            points redemption; if issuance is not enabled on this instance, the order
+            stays in <b>preparing</b>.
           </div>
         ) : reservation && reservation.status === "PENDING_PAYMENT" ? (
           <div>
@@ -160,17 +169,29 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
             </div>
           </section>
 
-          {reservation && reservation.status === "PAID" ? (
+          {reservation && reservation.status === "PAID" && reservation.fulfilmentStatus === "ISSUED" ? (
+            <section className="ev-panel">
+              <h2>Your tickets</h2>
+              <p>
+                {issuedCount} {issuedCount === 1 ? "test ticket was" : "test tickets were"} issued
+                by the server after it confirmed your payment
+                {reservation.pointsApplied > 0 ? " and your points redemption" : ""}. They are
+                signed with a development key and are not valid for entry.
+              </p>
+              <Link className="ev-cta" href="/app/events/tickets">
+                <Ticket size={17} aria-hidden /> Open My tickets
+              </Link>
+            </section>
+          ) : reservation && reservation.status === "PAID" ? (
             <section className="ev-panel">
               <h2>Your tickets</h2>
               <div className="ev-banner ev-banner--closed" style={{ marginBottom: 0 }}>
                 <Ticket size={17} aria-hidden />
                 <div>
-                  <b>Preparing your tickets.</b> Nothing is shown here because nothing has
-                  been issued: ticket issuance is not built yet, and this screen will not
-                  invent a ticket from the fact that a payment succeeded. When issuance
-                  exists, tickets will appear here and in My tickets once the server has
-                  created them — not before.
+                  <b>Preparing your tickets.</b> Nothing is shown yet because nothing has
+                  been issued. Tickets are created once, on the server, after it has
+                  confirmed the payment and any points redemption — never because this
+                  page was opened. Refresh in a moment, or check My tickets.
                 </div>
               </div>
             </section>
@@ -192,9 +213,10 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
             <div className="ev-banner ev-banner--closed" style={{ marginBottom: 0 }}>
               <Mail size={17} aria-hidden />
               <div>
-                <b>No email was sent.</b> In the built system a confirmation with your
-                tickets is emailed, and if that delivery fails the order still stands —
-                the same tickets are re-sent, never new ones, and never a second charge.
+                <b>No email was sent.</b> This development build does not send email: a
+                confirmation is <b>captured to a local file</b> for preview once tickets are
+                issued, and no email provider is integrated. If delivery fails the tickets
+                still stand in My tickets — the same tickets are re-sent, never new ones.
               </div>
             </div>
           </section>

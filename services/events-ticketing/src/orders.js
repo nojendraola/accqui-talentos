@@ -38,7 +38,7 @@ const ORDER_FIELDS = [
   "id", "event_id", "member_ref", "status", "quantity", "event_pricing_version",
   "regular_pence", "minimum_pence", "points_applied", "discount_pence",
   "payable_pence", "currency", "points_hold_ref", "points_hold_status", "payment_attempt_ref",
-  "reservation_expires_at", "released_reason", "released_at", "paid_at",
+  "reservation_expires_at", "released_reason", "released_at", "paid_at", "fulfilment_status",
   "refunded_at", "version", "created_at", "updated_at",
 ];
 const ORDER_COLUMNS = ORDER_FIELDS.join(", ");
@@ -85,6 +85,9 @@ function toOrderView(row, lines, now = new Date()) {
     releasedReason: row.released_reason,
     releasedAt: row.released_at ? row.released_at.toISOString() : null,
     paidAt: row.paid_at ? row.paid_at.toISOString() : null,
+    // PENDING until tickets are committed; ISSUED only together with them (a
+    // database trigger refuses it otherwise). Screens read this, never a URL.
+    fulfilmentStatus: row.fulfilment_status,
     refundedAt: row.refunded_at ? row.refunded_at.toISOString() : null,
     version: row.version,
     createdAt: row.created_at.toISOString(),

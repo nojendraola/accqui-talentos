@@ -64,8 +64,8 @@ export default async function EventsJourneyLayout({ children }: { children: Reac
             These events, prices and reservations come from the Events booking
             service and its PostgreSQL database: a reservation here really holds
             Accqui allocation and really freezes its per-ticket prices. What is
-            still <b>not</b> real: no real money is taken, no ticket is issued, and the
-            QR codes shown are <b>not valid for entry</b>.{" "}
+            still <b>not</b> real: no real money is taken, and any ticket shown is a
+            <b> test ticket</b> signed with a development key — <b>not valid for entry</b>.{" "}
             {realRewards ? (
               <>
                 Accqui Points are held and redeemed by the <b>local Rewards service</b> in

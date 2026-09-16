@@ -993,7 +993,7 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
   });
 
   describe("paid is not fulfilled", () => {
-    it("leaves a paid order awaiting fulfilment, because issuance does not exist", async () => {
+    it("leaves a paid order awaiting fulfilment when no ticket issuer is configured", async () => {
       const m = member();
       const { order } = await reservedOrder(m);
       const intent = await payments.createIntent({ orderId: order.id, memberRef: m, requestId: "t" });
@@ -1004,16 +1004,30 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
         "select status, fulfilment_status from ticketing.orders where id = $1", [order.id]);
       assert.equal(rows[0].status, "PAID");
       assert.equal(rows[0].fulfilment_status, "PENDING",
-        "no code path may mark an order fulfilled while ticket issuance is unimplemented");
+        "payment alone must never mark an order fulfilled");
     });
 
-    it("has no code path that sets ISSUED", async () => {
-      // A guard against the obvious future mistake: inferring issuance from
-      // payment, which is what "never show tickets from a browser redirect"
-      // exists to prevent.
+    it("queues issuance as durable work rather than inferring it from payment", async () => {
+      // Replaces "has no code path that sets ISSUED". Issuance now exists
+      // (tickets.test.js), so the guard is the rule that remains: settlement
+      // ENQUEUES issuance, and with no issuer the item stays queued with the
+      // order still pending, instead of anything being marked issued.
+      const m = member();
+      const { order } = await reservedOrder(m);
+      const intent = await payments.createIntent({ orderId: order.id, memberRef: m, requestId: "t" });
+      await webhook("payment_intent.succeeded", intent.paymentIntentId,
+        { amount_received: order.payablePence });
+      await payments.drainOutbox({ orderId: order.id });
+      await payments.drainOutbox({ orderId: order.id, now: new Date(Date.now() + 60_000) });
       const { rows } = await pool.query(
-        "select count(*)::int as n from ticketing.orders where fulfilment_status = 'ISSUED'");
-      assert.equal(rows[0].n, 0);
+        "select kind, status, attempts from ticketing.outbox where order_id = $1 and kind = 'ISSUE_TICKETS'",
+        [order.id]);
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].status, "PENDING");
+      assert.ok(rows[0].attempts >= 1, "it was attempted and refused, not silently skipped");
+      const issued = await pool.query(
+        "select fulfilment_status from ticketing.orders where id = $1", [order.id]);
+      assert.equal(issued.rows[0].fulfilment_status, "PENDING");
     });
   });
 });
