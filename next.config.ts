@@ -8,6 +8,24 @@ const nextConfig: NextConfig = {
     root: process.cwd(),
   },
 
+  // Next 16 BLOCKS cross-origin access to dev resources, and "cross-origin"
+  // here means the host in the address bar differs from the one the dev server
+  // considers its own. Opening the dev server at http://127.0.0.1:PORT rather
+  // than http://localhost:PORT is enough to trigger it — and the symptom is not
+  // an error page. The document renders server-side and then simply NEVER
+  // HYDRATES: no React root attaches, no button works, client-only components
+  // never appear, and the console shows nothing but a failed HMR WebSocket,
+  // which is a consequence rather than the cause.
+  //
+  // Measured: the same page at `localhost` hydrates and at `127.0.0.1` does
+  // not, under both Turbopack and webpack, on a two-file app with none of this
+  // repository's code in it.
+  //
+  // Listing the loopback hosts makes either spelling work, which matters
+  // because tooling defaults disagree — Playwright's baseURL, curl scripts and
+  // people's bookmarks are not all going to say the same thing.
+  allowedDevOrigins: ["127.0.0.1", "localhost", "[::1]"],
+
   // Keep paused product areas recoverable in code while exposing only the
   // three approved journeys in the live application. These are temporary
   // redirects so a future reactivation does not fight a cached 308.

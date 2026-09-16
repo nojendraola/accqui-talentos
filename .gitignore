@@ -40,6 +40,13 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# Filled-in local process environments. The `.example` templates ARE committed
+# and contain placeholders only; the copies you edit contain real keys and must
+# never be. The pattern is explicit because these files do not begin with
+# ".env" and so are not caught by the rule above.
+local/env/*.env
+!local/env/*.env.example
+
 # vercel
 .vercel
 

@@ -162,6 +162,108 @@ points-reversal behaviour, because refunds do not exist yet. Nothing is invented
 
 ---
 
+## 3a. The reservation sequence
+
+The agreed workflow is: **durably reserve inventory, commit that local
+transaction, then reserve points through Rewards outside the database lock.**
+No inventory transaction is ever held open across a network call. This is what
+the code does, in this order:
+
+| Step | What happens | Transaction? | Network? |
+| --- | --- | --- | --- |
+| 1 | **Replay.** An idempotency key already recorded returns its original order and stops | read only | no |
+| 2 | **Reads.** The event, the member's Rewards balance, the frozen price, whether the order is chargeable. Nothing is written, so a failure here orphans nothing | read only | yes (Rewards read) |
+| 3 | **Reserve and commit.** One transaction: the conditional inventory `update`, the order row with `points_hold_status = 'PENDING'` (or `'NOT_REQUIRED'`), its lines, the idempotency record, and a `COMPLETE_POINTS_HOLD` outbox item — then **commit** | yes | **no** |
+| 4 | **Hold the points.** `completePointsHold()` calls Rewards **outside any transaction** and moves the order to `HELD` | no | yes |
+
+### What each crash leaves behind
+
+A crash between 3 and 4 leaves an order at `RESERVED` / `PENDING` holding
+inventory and no points. That is recoverable in both directions and, crucially,
+**no payment attempt can exist yet**, because of one constraint:
+
+```sql
+alter table ticketing.orders
+  add constraint orders_payable_needs_points_held check (
+    status not in ('PENDING_PAYMENT','PAID','REFUNDED')
+    or points_hold_status in ('NOT_REQUIRED','HELD'));
+```
+
+An order cannot become payable until its points are actually held. So the
+recovery path can release it knowing nobody could have been charged.
+
+The `COMPLETE_POINTS_HOLD` outbox item, committed in the same transaction as the
+reservation, is what makes step 4 survive a restart. On retry,
+`completePointsHold()` asks Rewards `inspect` **first**, so a hold that was
+created just before the crash is adopted rather than duplicated.
+
+### A lost response is not a failed call (migration 006)
+
+The first version of this recovery released the seat once the completion item
+was abandoned, reasoning that an order which never became payable cannot strand
+anything. The first half is true and the database enforces it. The second half
+was **wrong**, and the case it missed is the ordinary one:
+
+> `rewards.reserve` **succeeds** and its response is lost — a timeout, a reset, a
+> process killed between the write and the read. Our side sees a transport error
+> and cannot tell that apart from a call that never landed. Twelve such attempts
+> later the order was released and the member's points stayed held in the Rewards
+> ledger, against an order nothing was looking at any more.
+
+So abandoning `COMPLETE_POINTS_HOLD` now **releases nothing**. It enqueues
+`RECONCILE_POINTS_HOLD`, and `resolveUnheldOrder()` is the only path that may
+release such an order:
+
+1. `rewards.inspect` for this order. If it throws, **throw** — the item retries
+   and the seat stays held. "We could not ask" must never become "there is
+   nothing to release".
+2. Not known → Rewards holds nothing. Release the seat.
+3. `HELD` → `rewards.release()` first; a `hold_released` refusal counts as
+   success. Only then release the seat.
+4. `RELEASED` → release the seat.
+5. `REDEEMED`, or any status this code does not recognise → **throw**. An order
+   that never became payable cannot have had its points spent; releasing the
+   seat would tidy the contradiction away.
+
+Abandoning `RECONCILE_POINTS_HOLD` releases nothing at all. The seat stays held
+and the item appears in the attention queue, where `POST
+/v1/staff/payments/outbox/:id/retry` can re-queue it. Holding a seat too long is
+a service problem; stranding somebody's points is a ledger problem, and the
+ledger wins.
+
+When the release does happen it records `POINTS_HOLD_FAILED`, sets
+`points_hold_status = 'FAILED'` and **preserves** `points_applied` so the record
+still says what the customer accepted. It acts only while the order is still
+`RESERVED` / `PENDING` — never an order that reached payment.
+
+`completePointsHold()` also checks the row count of its own `HELD` update. If the
+order moved out of `PENDING` mid-flight, that update affects no rows; treating
+that as success would leave a freshly taken hold belonging to nothing, so it
+enqueues reconciliation instead.
+
+`SETTLE_ORDER` abandonment is different again and deliberately so: it **never**
+releases, because money has moved.
+
+### Two workers, one queue
+
+`services/events-ticketing/src/worker.js` drains the outbox on a timer, and more
+than one may run. `for update skip locked` is not on its own enough for that:
+the row lock lives only as long as the selecting transaction, which commits
+*before* any work runs, so a second worker would claim an item the first is
+still performing. `drainOutbox` therefore also **leases** what it claims by
+pushing `next_attempt_at` forward (`EVENTS_OUTBOX_LEASE_SECONDS`, default 60).
+A worker killed mid-item strands nothing — the lease expires and the next drain
+picks the item up. Two tests pin both halves. It goes to the attention queue instead.
+
+### Why not points first
+
+Holding points before writing the order traded a liveness problem for a
+durability one: a crash in between left a hold in Rewards keyed to an order that
+existed nowhere, so nothing could find it to release it. Reserving inventory
+first makes every intermediate state discoverable from this database.
+
+---
+
 ## 4. Concurrency
 
 Overselling is prevented by **one statement**, not a read followed by a write:
@@ -340,7 +442,7 @@ orders reference the value they were priced against.
 Nothing here provisions anything. It needs a local PostgreSQL 16 and nothing else.
 
 ```bash
-# 1. A disposable database and the three migrations.
+# 1. A disposable database and the six migrations.
 createdb ticketing_demo
 cd services/events-ticketing && npm ci
 DATABASE_URL="postgresql://localhost/ticketing_demo" node src/migrate.js
@@ -352,6 +454,7 @@ DATABASE_URL="postgresql://localhost/ticketing_demo" NODE_ENV=development PORT=8
 EVENTS_DEV_STAFF_AUTH=true EVENTS_DEV_STAFF_TOKEN=dev-local-staff-token-0123456789 \
 EVENTS_DEV_MEMBER_AUTH=true \
 EVENTS_DEV_REWARDS_ADAPTER=true EVENTS_DEV_REWARDS_SEED_POINTS=2470 \
+EVENTS_DEV_PAYMENTS=true \
 npm start
 
 # 3. The service's own tests, against that database.
@@ -367,8 +470,10 @@ npm run dev
 
 Then: create and publish an event through `POST /v1/staff/events` and
 `POST /v1/staff/events/{id}/transitions`, open `/app/events`, and book. The confirm button
-reads **"Reserve tickets (no payment)"** when the service is supplying the catalogue and
-**"Confirm (sample — no payment)"** when it is not, so the two cases are never confused.
+reads **"Reserve tickets and continue to payment"** when the service is supplying the
+catalogue and **"Confirm (sample — no payment)"** when it is not, so the two cases are
+never confused. The payment step that follows uses the **development** provider unless a
+Stripe key is configured, and says so on the page.
 
 To see the finality rule, age a reservation by hand — there is no code path that can,
 which is the point:

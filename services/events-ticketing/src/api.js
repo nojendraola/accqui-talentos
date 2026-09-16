@@ -20,6 +20,8 @@ import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { EventsRepository } from "./repository.js";
 import { OrdersRepository } from "./orders.js";
+import { PaymentsRepository } from "./payments.js";
+import { PaymentError } from "./stripe.js";
 import { AuthenticationError, AuthorizationError } from "./authorization.js";
 import { ValidationError } from "./validation.js";
 
@@ -45,6 +47,28 @@ async function readJson(req) {
     error.httpStatus = 400; error.code = "invalid_request";
     throw error;
   }
+}
+
+/** The RAW bytes, for signature verification.
+ *
+ *  Signatures are computed over exactly what was sent. Parsing to JSON and
+ *  re-serialising changes the bytes — different key order, different number
+ *  formatting — and every signature then fails. This is the single most common
+ *  way a webhook integration is broken, so the raw body never becomes an object
+ *  before it has been verified. */
+async function readRaw(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) {
+      const error = new Error("Request body is too large");
+      error.httpStatus = 413; error.code = "payload_too_large";
+      throw error;
+    }
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }
 
 function send(res, status, body, requestId) {
@@ -82,10 +106,16 @@ function sendError(res, error, requestId) {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export function createApp({ pool, authorizer, memberAuthorizer, rewards, env = process.env }) {
+export function createApp({ pool, authorizer, memberAuthorizer, rewards, paymentProvider,
+  webhookSecret, env = process.env }) {
   const repo = new EventsRepository(pool);
   const orders = memberAuthorizer && rewards
     ? new OrdersRepository(pool, rewards, env)
+    : null;
+  // Payments exist only where orders do. A payments surface without an order to
+  // attach money to is not a useful thing to expose.
+  const payments = orders
+    ? new PaymentsRepository(pool, { provider: paymentProvider, webhookSecret, orders, rewards, env })
     : null;
 
   /** Authorize, and record the refusal when it fails. A denial nobody can see
@@ -162,6 +192,28 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, env = p
         return send(res, 200, { ...balance, authority: "rewards-service" }, requestId);
       }
 
+      // ── Payment provider webhooks ────────────────────────────────────────
+      // NOT authenticated by a credential, and it must not be: the provider has
+      // none. It is authenticated by a SIGNATURE over the raw body, with a
+      // replay window. An unverified delivery is refused and never acknowledged.
+      //
+      // Everything durably recorded answers 200 — including events deliberately
+      // ignored — because a non-2xx earns a retry, and retrying something we
+      // decided about is noise. Only a failure to verify, or a failure to
+      // record, is allowed to fail.
+      if (req.method === "POST" && path === "/v1/payments/webhook") {
+        if (!payments) {
+          return send(res, 503, { code: "payments_unavailable",
+            message: "Payments are not available on this instance", requestId }, requestId);
+        }
+        const rawBody = await readRaw(req);
+        const result = await payments.handleWebhook({
+          rawBody,
+          signatureHeader: req.headers["stripe-signature"],
+        });
+        return send(res, 200, { received: true, ...result }, requestId);
+      }
+
       // ── Member orders ────────────────────────────────────────────────────
       // Every route re-resolves the member. An order is only ever readable or
       // mutable by the member reference that created it — the repository
@@ -209,6 +261,45 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, env = p
             const actor = await member(req, { action: "order.payment_attempt_clear", resourceRef: orderId, requestId });
             return send(res, 200, await orders.clearPaymentAttempt(orderId, actor.ref, { requestId }), requestId);
           }
+          // Begin paying. The amount is NEVER read from this request: it comes
+          // from the order's frozen pricing inside the service.
+          if (req.method === "POST" && seg[3] === "payment" && seg.length === 4) {
+            const actor = await member(req, { action: "order.payment", resourceRef: orderId, requestId });
+            if (!payments) {
+              return send(res, 503, { code: "payments_unavailable",
+                message: "Payments are not available on this instance", requestId }, requestId);
+            }
+            return send(res, 200, await payments.createIntent({
+              orderId, memberRef: actor.ref, requestId }), requestId);
+          }
+          // DEVELOPMENT ONLY. Drives the simulated provider to an outcome and
+          // emits the SIGNED webhook a real provider would send, so signature
+          // verification, duplicate detection, ordering, the amount check and
+          // the outbox all run exactly as in production. Refused outright
+          // whenever a real provider is configured — otherwise this would be a
+          // route for fabricating a settlement.
+          if (req.method === "POST" && seg[3] === "payment" && seg[4] === "simulate" && seg.length === 5) {
+            const actor = await member(req, { action: "order.payment_simulate", resourceRef: orderId, requestId });
+            if (!payments || !paymentProvider || paymentProvider.kind !== "development") {
+              return send(res, 403, { code: "simulation_unavailable",
+                message: "Payment simulation is only available with the development provider",
+                requestId }, requestId);
+            }
+            const body = await readJson(req);
+            return send(res, 200, await payments.simulateForDevelopment({
+              orderId, memberRef: actor.ref, outcome: body.outcome, requestId }), requestId);
+          }
+          // Ask the provider what actually happened. The recovery path when a
+          // webhook never arrived; it never releases anything.
+          if (req.method === "POST" && seg[3] === "payment" && seg[4] === "reconcile" && seg.length === 5) {
+            const actor = await member(req, { action: "order.payment_reconcile", resourceRef: orderId, requestId });
+            if (!payments) {
+              return send(res, 503, { code: "payments_unavailable",
+                message: "Payments are not available on this instance", requestId }, requestId);
+            }
+            return send(res, 200, await payments.reconcile({
+              orderId, memberRef: actor.ref, requestId }), requestId);
+          }
           if (req.method === "POST" && seg[3] === "release" && seg.length === 4) {
             const actor = await member(req, { action: "order.release", resourceRef: orderId, requestId });
             // A customer may only state their OWN reason. The operational
@@ -237,6 +328,40 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, env = p
             note: "Advisory only. Nothing here is released automatically; an order past "
               + "its window may still be paid.",
           }, requestId);
+        }
+        // Work off the durable outbox. A staff-triggered drain stands in for the
+        // scheduler this service does not have yet; the work itself is the same
+        // either way, and every action it performs is idempotent.
+        if (req.method === "POST" && seg[3] === "outbox" && seg[4] === "drain" && seg.length === 5) {
+          await staff(req, { action: "payments.outbox.drain", requestId });
+          if (!payments) {
+            return send(res, 503, { code: "payments_unavailable",
+              message: "Payments are not available on this instance", requestId }, requestId);
+          }
+          return send(res, 200, { processed: await payments.drainOutbox({}) }, requestId);
+        }
+        // Put an abandoned item back in the queue. The recovery action that
+        // makes the attention queue more than a list of regrets.
+        if (req.method === "POST" && seg[3] === "outbox" && seg[5] === "retry" && seg.length === 6) {
+          const actor = await staff(req, { action: "payments.outbox.retry", resourceRef: seg[4], requestId });
+          if (!payments) {
+            return send(res, 503, { code: "payments_unavailable",
+              message: "Payments are not available on this instance", requestId }, requestId);
+          }
+          if (!UUID.test(seg[4])) {
+            return send(res, 404, { code: "outbox_item_not_found", message: "No such outbox item", requestId }, requestId);
+          }
+          return send(res, 200, await payments.retryAbandoned({
+            outboxId: seg[4], staffRef: actor.ref, requestId }), requestId);
+        }
+        // Payments needing a person. A READ.
+        if (req.method === "GET" && seg[3] === "attention" && seg.length === 4) {
+          await staff(req, { action: "payments.attention.read", requestId });
+          if (!payments) {
+            return send(res, 503, { code: "payments_unavailable",
+              message: "Payments are not available on this instance", requestId }, requestId);
+          }
+          return send(res, 200, await payments.attentionQueue({}), requestId);
         }
         if (seg.length >= 5 && UUID.test(seg[3])) {
           const orderId = seg[3];
@@ -313,6 +438,7 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, env = p
       if (error instanceof AuthenticationError || error instanceof AuthorizationError) {
         return sendError(res, error, requestId);
       }
+      if (error instanceof PaymentError) return sendError(res, error, requestId);
       // A database CHECK or trigger that the code layer did not catch first is
       // still a refusal, not a crash: surface it as a conflict with its own
       // message rather than a 500 that says nothing.

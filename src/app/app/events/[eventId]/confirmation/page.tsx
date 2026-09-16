@@ -75,7 +75,21 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
     <>
       <div className="ev-banner ev-banner--ok" role="status">
         <CheckCircle2 size={18} aria-hidden />
-        {reservation ? (
+        {reservation && (reservation.status === "PAID" || reservation.status === "REFUNDED") ? (
+          <div>
+            <b>Payment received. Your tickets are not issued yet.</b> This state is read
+            from the order in the database, never from the fact that your browser landed
+            on this page — arriving at a success URL must never be what creates a ticket.
+            Ticket issuance is <b>not implemented</b>, so this order will stay in{" "}
+            <b>preparing</b> until it is.
+          </div>
+        ) : reservation && reservation.status === "PENDING_PAYMENT" ? (
+          <div>
+            <b>Your payment is still being confirmed.</b> Your tickets are held and nothing
+            has been lost. We confirm orders from the payment provider directly, server to
+            server, so this page may say this for a moment after you pay.
+          </div>
+        ) : reservation ? (
           <div>
             <b>Tickets reserved.</b> This is a real row in PostgreSQL, holding{" "}
             {reservation.quantity} {reservation.quantity === 1 ? "ticket" : "tickets"}{" "}
@@ -95,8 +109,11 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
       <div className="ev-head">
         <span>
           {reservation
-            ? `Reservation ${reservation.id.slice(0, 8)} · ${reservation.status} · holds until `
-              + new Date(reservation.reservationExpiresAt).toISOString().slice(11, 16) + " UTC"
+            ? `Order ${reservation.id.slice(0, 8)} · ${reservation.status}`
+              + (reservation.status === "PAID"
+                ? ` · tickets ${(reservation.fulfilmentStatus ?? "PENDING").toLowerCase()}`
+                : " · holds until "
+                  + new Date(reservation.reservationExpiresAt).toISOString().slice(11, 16) + " UTC")
             : "Sample order ACQ-DEMO-0001"}
         </span>
         <h1>You&rsquo;re going to {event.title}</h1>
@@ -134,6 +151,21 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
             </div>
           </section>
 
+          {reservation && reservation.status === "PAID" ? (
+            <section className="ev-panel">
+              <h2>Your tickets</h2>
+              <div className="ev-banner ev-banner--closed" style={{ marginBottom: 0 }}>
+                <Ticket size={17} aria-hidden />
+                <div>
+                  <b>Preparing your tickets.</b> Nothing is shown here because nothing has
+                  been issued: ticket issuance is not built yet, and this screen will not
+                  invent a ticket from the fact that a payment succeeded. When issuance
+                  exists, tickets will appear here and in My tickets once the server has
+                  created them — not before.
+                </div>
+              </div>
+            </section>
+          ) : (
           <section className="ev-panel">
             <h2>Your tickets</h2>
             <p>
@@ -144,6 +176,7 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
               <Ticket size={17} aria-hidden /> Open My tickets
             </Link>
           </section>
+          )}
 
           <section className="ev-panel">
             <h2>Email</h2>

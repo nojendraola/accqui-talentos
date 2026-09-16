@@ -47,5 +47,9 @@ export async function reserveAction(formData: FormData): Promise<void> {
   }
   // Outside the try: `redirect` works by throwing, so catching around it would
   // swallow the navigation.
-  redirect(`/app/events/${encodeURIComponent(eventId)}/confirmation?order=${encodeURIComponent(orderId)}`);
+  //
+  // Reserving is not buying. The next step is payment, and the confirmation
+  // screen is reached only from there — never as the immediate result of
+  // holding tickets.
+  redirect(`/app/events/${encodeURIComponent(eventId)}/pay?order=${encodeURIComponent(orderId)}`);
 }

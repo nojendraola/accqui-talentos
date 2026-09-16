@@ -433,24 +433,43 @@ describe("orders against real PostgreSQL", { skip: !DATABASE_URL && "TEST_DATABA
     });
   });
 
-  describe("the Rewards call is outside the inventory lock", () => {
-    // FOUND IN REVIEW. The points hold used to run AFTER the inventory UPDATE,
-    // inside the same transaction — so a network round trip to Rewards was made
-    // while holding the row lock every concurrent buyer of the event queues on.
-    // One slow response stalled the whole event's checkout.
+  describe("the agreed reservation sequence", () => {
+    // Inventory is durably reserved and COMMITTED first; points are held
+    // afterwards, outside any transaction.
+    //
+    // An earlier version did the opposite. The stated reason — never make a
+    // network call while holding the inventory row lock — was sound, but the
+    // ordering chosen to achieve it traded a liveness problem for a DURABILITY
+    // one: the points hold was taken against an order id that had not been
+    // written anywhere, so a crash before the commit left a hold in the Rewards
+    // ledger keyed to an order no database of ours had ever heard of.
 
-    /** A Rewards stand-in that records the order it was called in. */
+    /** A Rewards stand-in that records call order and can look at the database
+     *  at the moment it is called. */
     function instrumented(behaviour = {}) {
       const base = createDevelopmentRewardsAdapter({ ...DEV_ENV, EVENTS_DEV_REWARDS_SEED_POINTS: "2470" });
       const calls = [];
+      const observed = [];
       return {
-        calls,
+        calls, observed,
         adapter: {
           ...base,
           kind: "instrumented",
           async balance(ref) { calls.push("balance"); return base.balance(ref); },
+          async inspect(args) { calls.push("inspect"); return base.inspect(args); },
           async reserve(args) {
             calls.push("reserve");
+            // What does the database look like RIGHT NOW, mid-call?
+            const inventory = await pool.query(
+              "select held from ticketing.event_inventory where event_id = (select event_id from ticketing.orders where id = $1)",
+              [args.orderRef]);
+            const order = await pool.query(
+              "select status, points_hold_status from ticketing.orders where id = $1", [args.orderRef]);
+            observed.push({
+              inventoryHeld: inventory.rows[0]?.held ?? null,
+              orderStatus: order.rows[0]?.status ?? null,
+              pointsHoldStatus: order.rows[0]?.points_hold_status ?? null,
+            });
             if (behaviour.reserveThrows) throw behaviour.reserveThrows;
             return base.reserve(args);
           },
@@ -459,45 +478,119 @@ describe("orders against real PostgreSQL", { skip: !DATABASE_URL && "TEST_DATABA
       };
     }
 
-    it("takes the points hold before touching inventory", async () => {
+    it("has already COMMITTED the inventory reservation before it calls Rewards", async () => {
+      // The assertion that matters. The order and its held seat are visible to
+      // a separate connection at the instant the Rewards call is made, which is
+      // only possible if that transaction committed first.
       const event = await published({ allocation: 5 });
-      const { calls, adapter } = instrumented();
+      const { calls, observed, adapter } = instrumented();
       const scoped = new OrdersRepository(pool, adapter, { NODE_ENV: "test" });
-      const m = member();
-      await scoped.reserve({ memberRef: m, eventId: event.id, quantity: 1, requestedPoints: 400,
+      await scoped.reserve({ memberRef: member(), eventId: event.id, quantity: 2, requestedPoints: 400,
         pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" });
-      assert.deepEqual(calls, ["balance", "reserve"]);
+
+      assert.equal(calls[0], "balance", "the balance READ comes first; it orphans nothing");
+      assert.ok(calls.includes("reserve"));
+      const atHoldTime = observed[0];
+      assert.equal(atHoldTime.inventoryHeld, 2, "the seat was already durably held");
+      assert.equal(atHoldTime.orderStatus, "RESERVED", "and the order row already existed");
+      assert.equal(atHoldTime.pointsHoldStatus, "PENDING",
+        "recorded as awaiting its hold, so a crash here is recoverable from our own database");
     });
 
-    it("consumes no inventory when Rewards refuses", async () => {
+    it("leaves a durable, UNPAYABLE order if the points hold cannot be confirmed", async () => {
       const event = await published({ allocation: 5 });
       const { adapter } = instrumented({
-        reserveThrows: new RewardsRefusedError("no points", "insufficient_points"),
+        reserveThrows: new RewardsUnavailableError("Rewards is unreachable"),
       });
       const scoped = new OrdersRepository(pool, adapter, { NODE_ENV: "test" });
+      const m = member();
       await assert.rejects(() => scoped.reserve({
-        memberRef: member(), eventId: event.id, quantity: 2, requestedPoints: 400,
+        memberRef: m, eventId: event.id, quantity: 1, requestedPoints: 400,
         pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" }),
-      (e) => e.code === "insufficient_points");
-      const { rows } = await pool.query("select held from ticketing.event_inventory where event_id = $1", [event.id]);
-      assert.equal(rows[0].held, 0, "a Rewards refusal must not consume a ticket");
+      (e) => e.code === "points_hold_pending");
+
+      const { rows } = await pool.query(
+        "select id, status, points_hold_status from ticketing.orders where member_ref = $1", [m]);
+      assert.equal(rows[0].status, "RESERVED", "the order is durable");
+      assert.equal(rows[0].points_hold_status, "PENDING");
+      const { rows: queued } = await pool.query(
+        "select kind, status from ticketing.outbox where order_id = $1", [rows[0].id]);
+      assert.deepEqual(queued, [{ kind: "COMPLETE_POINTS_HOLD", status: "PENDING" }],
+        "and the work to finish it is already queued");
+
+      // And it cannot be paid in that state — the database refuses.
+      await assert.rejects(() => pool.query(
+        "update ticketing.orders set status = 'PENDING_PAYMENT' where id = $1", [rows[0].id]),
+      /orders_payable_needs_points_held/);
     });
 
-    it("releases the points it took when the tickets turn out to be gone", async () => {
-      // The cost of holding points first: a sold-out order briefly holds them.
-      // Bounded and compensated, which a stalled lock is not.
+    it("releases the seat when the points can NEVER be held, because no payment can exist", async () => {
+      // The one case where automatic release is safe, and the database is what
+      // makes it safe: an order that never became payable cannot have a payment
+      // attempt against it, so returning the seat strands nothing.
+      const event = await published({ allocation: 5 });
+      const { adapter } = instrumented({
+        reserveThrows: new RewardsRefusedError("not enough points", "insufficient_points"),
+      });
+      const scoped = new OrdersRepository(pool, adapter, { NODE_ENV: "test" });
+      const m = member();
+      await assert.rejects(() => scoped.reserve({
+        memberRef: m, eventId: event.id, quantity: 2, requestedPoints: 400,
+        pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" }),
+      (e) => e.code === "points_hold_failed");
+
+      const { rows } = await pool.query(
+        "select status, released_reason, points_hold_status, points_applied from ticketing.orders where member_ref = $1", [m]);
+      assert.equal(rows[0].status, "RELEASED");
+      assert.equal(rows[0].released_reason, "POINTS_HOLD_FAILED");
+      assert.equal(rows[0].points_hold_status, "FAILED");
+      assert.ok(rows[0].points_applied > 0,
+        "the frozen pricing survives: it records what the customer accepted");
+      const inventory = await pool.query(
+        "select held from ticketing.event_inventory where event_id = $1", [event.id]);
+      assert.equal(inventory.rows[0].held, 0, "the seat went back");
+    });
+
+    it("never calls Rewards at all when the tickets are already gone", async () => {
+      // Inventory first means a sold-out order never touches the points system,
+      // so there is nothing to compensate.
       const event = await published({ allocation: 1, maxPerAccount: 1 });
       const { calls, adapter } = instrumented();
       const scoped = new OrdersRepository(pool, adapter, { NODE_ENV: "test" });
       await scoped.reserve({ memberRef: member(), eventId: event.id, quantity: 1, requestedPoints: 0,
         pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" });
-      const loser = member();
+      const before = calls.filter((c) => c === "reserve").length;
       await assert.rejects(() => scoped.reserve({
-        memberRef: loser, eventId: event.id, quantity: 1, requestedPoints: 400,
+        memberRef: member(), eventId: event.id, quantity: 1, requestedPoints: 400,
         pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" }),
       (e) => e.code === "sold_out");
-      assert.ok(calls.includes("release"), "the orphaned points hold must be compensated");
-      assert.equal((await adapter.balance(loser)).spendable, 2470, "and the points came back");
+      assert.equal(calls.filter((c) => c === "reserve").length, before,
+        "a sold-out order takes no points, so there is nothing to give back");
+    });
+
+    it("recovers a hold that was taken but never recorded", async () => {
+      // The crash case: Rewards took the hold and the process died before the
+      // order row was updated. Completing asks Rewards what it already holds
+      // for this order rather than taking a second hold.
+      const event = await published({ allocation: 5 });
+      const { calls, adapter } = instrumented();
+      const scoped = new OrdersRepository(pool, adapter, { NODE_ENV: "test" });
+      const m = member();
+      const { order } = await scoped.reserve({ memberRef: m, eventId: event.id, quantity: 1,
+        requestedPoints: 400, pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" });
+
+      // Rewind the order to the moment before the hold was recorded, leaving the
+      // hold itself in place in Rewards.
+      await pool.query(
+        "update ticketing.orders set points_hold_ref = null, points_hold_status = 'PENDING' where id = $1",
+        [order.id]);
+      const reserveCalls = calls.filter((c) => c === "reserve").length;
+
+      const repaired = await scoped.completePointsHold({ orderId: order.id, memberRef: m, requestId: "t" });
+      assert.equal(repaired.pointsHoldStatus, "HELD");
+      assert.equal(repaired.pointsHoldRef, order.pointsHoldRef, "the SAME hold was adopted");
+      assert.equal(calls.filter((c) => c === "reserve").length, reserveCalls,
+        "no second hold was taken");
     });
 
     it("answers a replay without calling Rewards at all", async () => {
@@ -511,7 +604,7 @@ describe("orders against real PostgreSQL", { skip: !DATABASE_URL && "TEST_DATABA
       const replay = await scoped.reserve({ memberRef: m, eventId: event.id, quantity: 1, requestedPoints: 400,
         pricingVersion: event.pricingVersion, idempotencyKey: k, requestId: "t" });
       assert.equal(replay.replayed, true);
-      assert.equal(calls.length, before, "a retry must consume neither inventory nor points");
+      assert.equal(calls.length, before, "a retry consumes neither inventory nor points");
     });
   });
 
