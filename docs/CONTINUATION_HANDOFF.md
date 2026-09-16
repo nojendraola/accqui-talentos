@@ -9,19 +9,15 @@ The user authorised a bounded Stripe TEST-mode verification, cancellation of spe
 orders, the Events CI fix, pushes and draft PRs, and independent scanner work. Everything is done
 except:
 
-1. **3-D Secure completed in a browser (scenario 2b)**: waiting for the user.
-   - Order `7c79ccf8-aced-4112-821a-72564e779bb7`: reservation passed its 21:33 expiry, which only
-     marks it overdue (nothing auto-releases). Opening the pay page at ~21:45 attached a Stripe test
-     payment attempt (`PENDING_PAYMENT`, no charge). It is still payable.
-   - Pay URL: `http://localhost:3000/app/events/19b90a86-60a8-4de7-832d-2bbb07eb621a/pay?order=7c79ccf8-aced-4112-821a-72564e779bb7`
-   - Test card 4000 0025 0000 3155, expiry 12/34, CVC 123, postcode SW1A 1AA; press Pay £12.00; click **Complete**.
-   - Then verify independently of the browser: Stripe intent and charges, webhook rows, outbox, order `PAID`/`ISSUED`, 1 ticket, 1 capture. Record it in `LOCAL_STRIPE_HANDOFF.md` §15 row 2b.
+1. **3-D Secure completed in a browser (scenario 2b): done and verified (~22:00 BST).** Order `7c79ccf8`
+   paid through a real Stripe challenge; settlement, one ticket and one email capture verified against
+   Stripe and both databases. Details in `LOCAL_STRIPE_HANDOFF.md` §15 row 2b.
 2. **CI: done (verified ~21:55 BST).** GitHub had moved `claude/events-ci` to `0adf1ba` but never
    processed that push, so #47 still showed `7763559` and no run started. An empty commit `208ef5f`
    re-triggered it (no force-push, no content change). Both jobs passed on #47 `208ef5f`
    (run 35147382576), #48 `a8546d9` (run 35146909218) and #49 `6896bed` (run 35146614322).
    #43–#46 fail only because they predate the CI fix (#47). That is expected; see §5.
-3. **Refunds:** do not implement until the user answers the 13 policy questions in
+3. **Refunds:** deferred; the user said the policy questions are not a blocker for other work. Do not implement until they are answered. Questions:
    `docs/architecture/events-refunds-proposal.md` §7.
 4. **Scanner:** next work needs O1/O2/O3 approval (§8).
 
@@ -139,7 +135,7 @@ Unresolved or noted issues, not fixed:
 
 **Simulated only:** development payment provider tests, a mid-item crash inside issuance, concurrent issuers, provider `processing`/`requires_action`/unreachable during cancel, a success after cancel, and fake Stripe.js button tests.
 
-**Not tested against Stripe:** 3-D Secure completed (pending), refunds, disputes, and live mode (never).
+**Not tested against Stripe:** refunds, disputes, and live mode (never).
 
 **The £30 order must be preserved:** `f14707d1-f2ce-48ba-a1da-0043eb4f0bad`, `PAID`/`REDEEMED`/`ISSUED`, 3 tickets, intent `pi_3UGLSDJPm3x4tg5Z1psrH5my`.
 
