@@ -765,7 +765,11 @@ describe("orders against real PostgreSQL", { skip: !DATABASE_URL && "TEST_DATABA
       const m = member();
       const { order } = await orders.reserve({ memberRef: m, eventId: event.id, quantity: 1,
         requestedPoints: 0, pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" });
-      await expire(order.id);
+      // Oldest-first queue, capped per page: expire this order further back
+      // than any other test's, so it is on the first page however many overdue
+      // orders earlier runs left in a shared test database.
+      await pool.query(
+        "update ticketing.orders set reservation_expires_at = timestamptz '2020-06-01' where id = $1", [order.id]);
       const queue = await orders.listOverdue({});
       const mine = queue.find((o) => o.id === order.id);
       assert.ok(mine, "the order appears in the queue");
@@ -775,6 +779,8 @@ describe("orders against real PostgreSQL", { skip: !DATABASE_URL && "TEST_DATABA
       assert.equal((await orders.get(order.id, m)).status, "RESERVED");
       const { rows } = await pool.query("select held from ticketing.event_inventory where event_id = $1", [event.id]);
       assert.equal(rows[0].held, 1);
+      // Leave nothing overdue behind for the next run.
+      await orders.release(order.id, m, "CUSTOMER_CANCELLED", { requestId: "t" });
     });
   });
 
