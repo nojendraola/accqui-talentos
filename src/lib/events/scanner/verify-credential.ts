@@ -9,11 +9,10 @@
 //
 // ── WHAT THIS IS NOT ────────────────────────────────────────────────────────
 // NOT ADMISSION. A valid signature says nothing about whether the ticket was
-// refunded, already used, or belongs to a pack this device may serve. Those
-// decisions depend on the unapproved offline policies — O1 (sales freeze and
-// pack preparation), O2 (revocation after preparation) and O3 (handover) — and
-// on durable admission storage. None of that is here, and nothing here stores,
-// records or remembers a scan.
+// still wanted, already used, or on the pack this device may serve. The pack
+// (./pack.ts) and the admission decision (./admission.ts) handle those, and
+// durable admission storage is not built. Nothing here stores, records or
+// remembers a scan.
 //
 // ── ORDER OF CHECKS (identical to the service, src/ticket-credentials.js) ──
 //   strict parse → trust domain → key known IN THAT DOMAIN → signature → event
