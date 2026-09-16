@@ -74,6 +74,13 @@ bridge. The order-scoped Rewards points contract is finalised on the Events side
 needs the Rewards owner's decision — that is the gate on Events inventory and orders.
 Zero-cash policy and O1/O2/O3 remain unresolved.
 
+16 September (Mac run and tickets): the local handoff was run on a real Mac. Setup fixes are on
+`claude/events-local-mac-setup`. DEVELOPMENT ticket issuance and My tickets are on
+`claude/events-ticketing-v1-tickets`, stacked on it. Stripe is reachable from that Mac,
+but test keys are not configured yet, so there is still no Stripe evidence. Surfaced and
+NOT fixed: `markPaid` calls Rewards inside its transaction, and `ticketing_worker` lacks
+the write grants the worker process uses. Mobile client screens are unchanged.
+
 When a workstream changes state, update its row with:
 
 - owner;

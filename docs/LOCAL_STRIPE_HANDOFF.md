@@ -427,10 +427,11 @@ psql -h 127.0.0.1 -p 55433 -d events_ticketing_dev \
 Note the `-h` and `-p`: this cluster has unix sockets turned off, so `psql` with
 no host will not find it.
 
-### Tickets are not issued, and that is correct
+### Tickets: development issuance, off unless you switch it on
 
-A paid order stays at **paid / awaiting issuance**. No code path sets `ISSUED`
-and a test asserts none does. If you see a ticket, something is wrong.
+Without the ticket switches, a paid order stays at **paid / awaiting issuance**,
+and its `ISSUE_TICKETS` item waits in the queue. That is correct for an instance
+with no issuer. To issue **test** tickets, see §13.
 
 ---
 
@@ -503,7 +504,9 @@ These stay **untrue** and must not be claimed:
 * anything about live payments — none has been taken and none is authorised;
 * anything about hosted identity — the local Rewards harness signs tokens with a
   key it generates itself. The *verifier* is production code; the *key* is not;
-* anything about ticket issuance — it does not exist;
+* anything about production tickets. Tickets issued here are TEST tickets under a
+  development key that production verifiers are built to refuse. Scanning,
+  admission and refunds do not exist;
 * anything about deployment — nothing here is deployed.
 
 The tested-versus-simulated table in
@@ -549,3 +552,42 @@ Simulated: the payment provider (`payments: "development"`).
 
 **None of this is Stripe evidence.** The Stripe scenarios in §8 remain unrun
 until test keys are configured.
+
+---
+
+## 13. Development test tickets and My tickets
+
+Design and limits: [Events tickets](architecture/events-tickets.md).
+
+```bash
+local/bin/04-ticket-key.sh      # creates ~/.accqui-local/keys/ticket-signing-development.pem (mode 600)
+```
+
+Add the three lines it prints to `local/env/events.env`, then restart **both** the
+Events service and the worker. Their first log line should now include
+`"tickets":"development (DEVELOPMENT, dev-…)"` and `"ticketMail":"development-capture"`.
+
+Book and pay as before. The worker, or the Simulate button's inline drain, issues
+the tickets once the payment is observed and Rewards reports the points redeemed.
+The confirmation page then reads "Your test tickets are issued", and **My tickets**
+(`/app/events/tickets`) shows one QR code per ticket, each labelled not valid for
+entry.
+
+* **Preview the email:** open `~/.accqui-local/mail/<orderId>.html` in a browser.
+  Nothing is sent. The message has no QR codes in it, on purpose.
+* **Delivery failure:** set `EVENTS_DEV_MAIL_CAPTURE_FAIL=true` for the worker. The
+  delivery row records the error and retries. The tickets are unaffected.
+* **Check a credential:** `POST /v1/staff/tickets/verify` with
+  `{"credential": "...", "eventId": "..."}` and the staff token. It checks the
+  signature and the event only. It is **not** admission.
+* **Public keys:** `GET /v1/ticket-verification-keys`, labelled DEVELOPMENT.
+* `99-stop.sh --destroy` deletes the key and the captured mail along with the
+  database.
+
+Verified on the Mac (16 September 2026), with **simulated** payments and the
+**real** local Rewards service: 2 tickets issued for an order that applied 800
+points (Rewards `redeemed 800` before issuance). The browser's `BarcodeDetector`
+decoded both codes to the stored credentials. Staff verification returned `ok` for
+the right event, `wrong_event` for another event and `bad_signature` when tampered.
+Another member got `404` and no member got `401`. The email was captured once, with
+no credential in it.

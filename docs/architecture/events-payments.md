@@ -156,8 +156,11 @@ and settles from the answer. It never releases anything.
 A settled order is `PAID` with `fulfilment_status = 'PENDING'`, and the customer
 is told so in those words: *"Payment received. Your tickets are not issued yet."*
 
-Ticket issuance does not exist. No code path sets `ISSUED`, and a test asserts
-none does. The confirmation screen reads the order **from the database**, never
+**Updated 16 September 2026:** settlement now enqueues `ISSUE_TICKETS`. Where the
+development issuer is enabled, that item issues TEST tickets after re-checking the
+observed payment and the points redemption, and only then sets `ISSUED`. See
+[Events tickets](events-tickets.md). Without an issuer the item waits and the order
+stays `PENDING`. The confirmation screen reads the order **from the database**, never
 from the fact that a browser landed on a success URL — arriving at a URL must
 never be what creates a ticket, and the screen says that too.
 

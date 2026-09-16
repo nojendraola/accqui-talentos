@@ -6,6 +6,8 @@ import { createHttpServer } from "./api.js";
 import { resolveAuthorizer, resolveMemberAuthorizer } from "./authorization.js";
 import { resolveRewardsAdapter } from "./rewards-adapter.js";
 import { resolvePaymentProvider, resolveWebhookSecret } from "./stripe.js";
+import { resolveTicketSigner } from "./ticket-credentials.js";
+import { resolveTicketMailer } from "./ticket-mail.js";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) { console.error("DATABASE_URL is required"); process.exit(1); }
@@ -16,10 +18,13 @@ const memberAuthorizer = resolveMemberAuthorizer(process.env);
 const rewards = resolveRewardsAdapter(process.env);
 const paymentProvider = resolvePaymentProvider(process.env);
 const webhookSecret = resolveWebhookSecret(process.env);
+const ticketSigner = resolveTicketSigner(process.env);
+const ticketMailer = resolveTicketMailer(process.env);
 const port = Number(process.env.PORT ?? 8080);
 
 const server = createHttpServer({
-  pool, authorizer, memberAuthorizer, rewards, paymentProvider, webhookSecret, env: process.env });
+  pool, authorizer, memberAuthorizer, rewards, paymentProvider, webhookSecret,
+  ticketSigner, ticketMailer, env: process.env });
 server.listen(port, "0.0.0.0", () => {
   // Every seam names which implementation it resolved to, so a log line is
   // enough to tell a development instance from a production one.
@@ -30,6 +35,10 @@ server.listen(port, "0.0.0.0", () => {
     // refuses to take payments rather than pretending to.
     payments: paymentProvider ? paymentProvider.kind : "none",
     webhookVerification: webhookSecret ? "configured" : "NOT CONFIGURED",
+    // "development" means TEST tickets under a development key; "none" means a
+    // paid order stays awaiting issuance. Mail is capture-only or none.
+    tickets: ticketSigner ? `${ticketSigner.kind} (${ticketSigner.trustDomain}, ${ticketSigner.keyId})` : "none",
+    ticketMail: ticketMailer ? ticketMailer.kind : "none",
   }));
 });
 

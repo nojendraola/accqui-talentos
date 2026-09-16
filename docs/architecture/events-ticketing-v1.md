@@ -16,7 +16,7 @@ Codex owns `dev/codex/events-ticketing-v1`, isolated worktree created from `orig
 3. Event administration and discovery: gated TalentOS routes, Cloud Run service skeleton, isolated PostgreSQL schema, staff grants and audits.
 4. Inventory and orders: transactional reservations, immutable line prices, Rewards reservation contract and deterministic calculations. BLOCKED: the order-scoped Rewards hold contract does not exist on any `accqui-mobile` branch (verified below).
 5. Stripe test checkout: server amounts, webhook inbox, fulfillment saga, outbox/reconciliation and staff recovery.
-6. Tickets, delivery and My tickets: one signed credential per ticket, order grouping, retryable email.
+6. Tickets, delivery and My tickets: one signed credential per ticket, order grouping, retryable email. **DEVELOPMENT increment built 16 September 2026** on `claude/events-ticketing-v1-tickets`: test tickets under a development trust domain, email captured to files and never sent. See [Events tickets](events-tickets.md), which records where this contract and the implemented states differ. Production keys and a real email provider remain.
 7. Installable scanner: one offline authority, durable pack/admission storage, reconnect and controlled handover.
 8. Identity bridge and staging verification: durable mapping, session continuity, real dependency contract tests and browser/device matrix.
 

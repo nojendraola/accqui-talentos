@@ -7,6 +7,7 @@ It is the step-by-step version and assumes no prior knowledge of this stack.
 bin/01-postgres-up.sh    a disposable PostgreSQL cluster on its own port
 bin/02-migrate.sh        both migration chains, each by its own repository's runner
 bin/03-seed.sh           one published event, created through the staff API
+bin/04-ticket-key.sh     the DEVELOPMENT ticket signing key (outside the repo, mode 600)
 bin/05-check-keys.sh     are the Stripe keys test-mode, and in the right files?
                          (never prints a key, or any part of one)
 bin/09-status.sh         what is running, what is in the database, what is queued
