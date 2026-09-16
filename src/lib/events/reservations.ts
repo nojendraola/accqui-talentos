@@ -15,6 +15,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { eventsApiBaseUrl } from "./catalogue";
+import { PREVIEW_AVAILABLE_POINTS } from "./preview-fixtures";
 
 export interface ReservationLine {
   readonly ordinal: number;
@@ -38,6 +39,10 @@ export interface Reservation {
   readonly pointsApplied: number;
   readonly discountPence: number;
   readonly payablePence: number;
+  /** NOT_REQUIRED | PENDING | HELD | FAILED | REDEEMED */
+  readonly pointsHoldStatus?: string;
+  readonly paymentAttemptRef?: string | null;
+  readonly createdAt?: string;
   readonly reservationExpiresAt: string;
   readonly overdue: boolean;
   readonly lines: readonly ReservationLine[];
@@ -57,7 +62,7 @@ export class ReservationRefused extends Error {
 
 /** The development member this preview books as.
  *
- *  A single fixed value, so the purchase limit and the points balance behave
+ *  A single fixed value, so order history and the points balance behave
  *  across a session the way they would for one real person. It is not a login
  *  and nothing here pretends it is. */
 export function developmentMemberRef(): string {
@@ -121,34 +126,82 @@ export async function reserveTickets(input: {
 }
 
 /**
- * The member's points, as the booking service reports them.
+ * The member's points, as the ONE authority reports them — or an explicit
+ * statement that they are not available.
  *
- * A READ-THROUGH, never a stored figure: the service asks the Rewards seam and
- * this returns its answer. On fixtures there is nothing to ask and this returns
- * undefined, so the caller falls back to the sample number and says so.
+ *   sample       no booking service is configured. The invented balance, which
+ *                every screen labels as sample. The ONLY mode fixtures appear in.
+ *   live         read through the booking service from the Rewards seam
+ *                (`source` says which implementation answered).
+ *   unavailable  the service is configured but the read failed. Screens say so
+ *                and apply no points. They NEVER substitute the sample figure:
+ *                a made-up balance next to a real booking is how a customer is
+ *                shown points they do not have.
+ *
+ * `held` is confirmed − available: points encumbered by checkouts in progress
+ * (or any other pending debit). They are still the member's; they are shown so
+ * they read as held rather than lost.
  */
-export async function memberPointsBalance(): Promise<
-  { confirmed: number; spendable: number; source: string } | undefined
-> {
+export type PointsBalance =
+  | { readonly mode: "sample"; readonly available: number }
+  | {
+    readonly mode: "live";
+    readonly confirmed: number;
+    readonly available: number;
+    readonly held: number;
+    readonly source: string;
+  }
+  | { readonly mode: "unavailable" };
+
+export async function memberPointsBalance(): Promise<PointsBalance> {
   const base = eventsApiBaseUrl();
-  if (!base) return undefined;
+  if (!base) return { mode: "sample", available: PREVIEW_AVAILABLE_POINTS };
   try {
     const response = await fetch(`${base}/v1/me/points`, {
       headers: { accept: "application/json", "x-accqui-member-ref": developmentMemberRef() },
       cache: "no-store",
       signal: AbortSignal.timeout(5_000),
     });
-    if (!response.ok) return undefined;
-    const body = (await response.json()) as { confirmed?: unknown; spendable?: unknown; source?: unknown };
-    if (!Number.isSafeInteger(body.confirmed) || !Number.isSafeInteger(body.spendable)) return undefined;
+    if (!response.ok) return { mode: "unavailable" };
+    const body = (await response.json()) as {
+      confirmed?: unknown; spendable?: unknown; held?: unknown; source?: unknown;
+    };
+    if (!Number.isSafeInteger(body.confirmed) || !Number.isSafeInteger(body.spendable)) {
+      return { mode: "unavailable" };
+    }
+    const confirmed = body.confirmed as number;
+    const available = body.spendable as number;
     return {
-      confirmed: body.confirmed as number,
-      spendable: body.spendable as number,
+      mode: "live",
+      confirmed,
+      available,
+      held: Number.isSafeInteger(body.held) ? (body.held as number) : Math.max(0, confirmed - available),
       source: typeof body.source === "string" ? body.source : "unknown",
     };
   } catch {
-    // A balance that cannot be read must not break the page. The caller shows
-    // the sample figure and the banner already says points are adapter-held.
+    return { mode: "unavailable" };
+  }
+}
+
+/** Orders still in checkout: reserved or with a payment attempt open. Their
+ *  prices are FROZEN and any points are already held for them, so resuming one
+ *  continues that order — it is never re-quoted against today's balance.
+ *  Undefined in sample mode or when the list cannot be read. */
+export async function inProgressOrders(eventId?: string): Promise<readonly Reservation[] | undefined> {
+  const base = eventsApiBaseUrl();
+  if (!base) return undefined;
+  try {
+    const response = await fetch(`${base}/v1/orders`, {
+      headers: { accept: "application/json", "x-accqui-member-ref": developmentMemberRef() },
+      cache: "no-store",
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!response.ok) return undefined;
+    const body = (await response.json()) as { items?: Reservation[] };
+    return (body.items ?? []).filter((order) =>
+      (order.status === "RESERVED" || order.status === "PENDING_PAYMENT")
+      && (eventId === undefined || order.eventId === eventId));
+  } catch {
     return undefined;
   }
 }

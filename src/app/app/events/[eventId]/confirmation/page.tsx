@@ -14,13 +14,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CheckCircle2, Mail, Ticket } from "lucide-react";
-import { quoteTickets } from "@/lib/events/pricing";
+import { groupTicketLines, quoteTickets } from "@/lib/events/pricing";
 import {
   formatEventTime,
   formatPence,
   formatPoints,
-  purchasableLimit,
-  PREVIEW_AVAILABLE_POINTS,
+  purchasableQuantity,
 } from "@/lib/events/preview-fixtures";
 import { findCatalogueEvent } from "@/lib/events/catalogue";
 import { memberPointsBalance } from "@/lib/events/reservations";
@@ -51,33 +50,53 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
   // this page reports, and what is shown is what was actually written.
   const reservation = query.order ? await findReservation(query.order) : undefined;
 
-  const quantity = reservation
-    ? reservation.quantity
-    : clampInt(query.quantity, 1, 1, Math.max(purchasableLimit(event), 1));
-  const points = reservation
-    ? reservation.pointsApplied
-    : clampInt(query.points, 0, 0, PREVIEW_AVAILABLE_POINTS);
   const issued = reservation?.fulfilmentStatus === "ISSUED" ? await orderTickets(reservation.id) : undefined;
   const issuedCount = issued?.tickets.length ?? 0;
   const balance = await memberPointsBalance();
-  // A REAL order is re-drawn from its FROZEN figures, never from today's state.
-  // Measured on a Mac, 16 Sep 2026: after settlement redeemed 800 points the
-  // member had 470 left, and quoting against that balance showed "470 points,
-  // £21.65" for an order that applied 800 points and charged £20.00. The same
-  // applies to the event's price, which staff may change after purchase.
-  const availablePoints = reservation
-    ? reservation.pointsApplied
-    : balance?.spendable ?? PREVIEW_AVAILABLE_POINTS;
 
-  const outcome = quoteTickets({
-    quantity,
-    regularPence: reservation ? reservation.regularPence : event.regularPence,
-    minimumPence: reservation ? reservation.minimumPence : event.minimumPence,
-    requestedPoints: points,
-    availablePoints,
-  });
-  if (!outcome.ok) notFound();
-  const quote = outcome.quote;
+  // A REAL order is drawn ONLY from its stored, frozen figures — lines and
+  // totals exactly as the booking service wrote them. Nothing is re-quoted:
+  // measured on a Mac (16 Sep 2026), re-quoting a paid 800-point order against
+  // the 470 points left after its own redemption showed "470 points, £21.65" for
+  // an order that charged £20.00. The event's current price is ignored too.
+  //
+  // Without an order (sample mode only) the page draws the sample basket from
+  // the URL, against the labelled sample balance.
+  let quote: {
+    quantity: number;
+    regularTotalPence: number;
+    discountTotalPence: number;
+    appliedPoints: number;
+    cashTotalPence: number;
+    lines: readonly { ordinal: number; cashPence: number; discountPence: number; appliedPoints: number }[];
+  };
+  if (reservation) {
+    quote = {
+      quantity: reservation.quantity,
+      regularTotalPence: reservation.regularPence * reservation.quantity,
+      discountTotalPence: reservation.discountPence,
+      appliedPoints: reservation.pointsApplied,
+      cashTotalPence: reservation.payablePence,
+      lines: reservation.lines.map((line) => ({
+        ordinal: line.ordinal,
+        cashPence: line.payablePence,
+        discountPence: line.discountPence,
+        appliedPoints: line.pointsApplied,
+      })),
+    };
+  } else {
+    const sampleAvailable = balance.mode === "sample" ? balance.available : 0;
+    const outcome = quoteTickets({
+      quantity: clampInt(query.quantity, 1, 1, Math.max(purchasableQuantity(event), 1)),
+      regularPence: event.regularPence,
+      minimumPence: event.minimumPence,
+      requestedPoints: clampInt(query.points, 0, 0, sampleAvailable),
+      availablePoints: sampleAvailable,
+    });
+    if (!outcome.ok) notFound();
+    quote = outcome.quote;
+  }
+  const quantity = quote.quantity;
 
   return (
     <>
@@ -112,7 +131,7 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
             of Accqui&rsquo;s allocation, with its per-ticket prices frozen. It is{" "}
             <b>not paid</b>: no payment was taken and no ticket was issued. The points
             are only held, not spent —{" "}
-            {balance?.source === "rewards-service"
+            {balance.mode === "live" && balance.source === "rewards-service"
               ? "by the local Rewards service, in its development database."
               : "by the development Rewards adapter, not in the Accqui Rewards ledger."}
           </div>
@@ -225,12 +244,15 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
         <aside className="ev-booking">
           <h2 style={{ margin: "0 0 10px", fontSize: "1rem" }}>Order</h2>
           <ul className="ev-lines" style={{ marginTop: 0 }}>
-            {quote.lines.map((line) => (
-              <li key={line.ordinal}>
-                <span>Ticket {line.ordinal}</span>
+            {groupTicketLines(quote.lines).map((group) => (
+              <li key={group.firstOrdinal}>
                 <span>
-                  <b>{formatPence(line.cashPence)}</b>{" "}
-                  {line.appliedPoints > 0 ? <em>+ {formatPoints(line.appliedPoints)} pts</em> : null}
+                  {group.count === 1 ? `Ticket ${group.firstOrdinal}` : `Tickets ${group.firstOrdinal}–${group.lastOrdinal}`}
+                </span>
+                <span>
+                  <b>{formatPence(group.cashPence)}</b>{" "}
+                  {group.appliedPoints > 0 ? <em>+ {formatPoints(group.appliedPoints)} pts</em> : null}
+                  {group.count > 1 ? " each" : null}
                 </span>
               </li>
             ))}

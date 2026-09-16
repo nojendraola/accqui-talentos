@@ -169,7 +169,7 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
       venueName: "The Cookie", venueAddress: "68 High Street", venueCity: "Leicester",
       startsAt: "2026-12-01T19:00:00.000Z", endsAt: "2026-12-01T23:00:00.000Z",
       timezone: "Europe/London", entryConditions: [],
-      regularPence: 1500, minimumPence: 1200, maxPerAccount: 6, allocation: 50,
+      regularPence: 1500, minimumPence: 1200, allocation: 50,
       ...overrides,
     }, { requestId: "t" });
     await repo.transition(STAFF, event.id, "PUBLISHED", { requestId: "t" });
@@ -229,6 +229,7 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
       const second = await payments.createIntent({ orderId: order.id, memberRef: m, requestId: "t" });
       assert.equal(second.paymentIntentId, first.paymentIntentId);
       assert.equal(second.reused, true);
+      assert.ok(second.clientSecret, "a resumed payment carries the client secret the Payment Element needs");
       const { rows } = await pool.query(
         "select count(*)::int as n from ticketing.payment_intents where order_id = $1", [order.id]);
       assert.equal(rows[0].n, 1);

@@ -45,7 +45,8 @@ export default async function EventsJourneyLayout({ children }: { children: Reac
   // Which points implementation the booking service actually resolved. The
   // service labels its answer, so the banner states what is connected rather
   // than what used to be connected. Unreadable is treated as the adapter.
-  const pointsSource = catalogueSource() === "service" ? (await memberPointsBalance())?.source : undefined;
+  const balance = catalogueSource() === "service" ? await memberPointsBalance() : undefined;
+  const pointsSource = balance?.mode === "live" ? balance.source : undefined;
   const realRewards = pointsSource === "rewards-service";
 
   return (

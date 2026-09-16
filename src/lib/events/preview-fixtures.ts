@@ -54,14 +54,14 @@ export interface PreviewEvent {
   /** Accqui's own purchased allocation — NOT the venue's capacity. */
   allocation: number;
   allocationSold: number;
-  maxPerAccount: number;
   status: EventStatus;
 }
 
-/** The member's points balance in the preview. In the real system this is read
- *  from the authoritative Rewards ledger on every quote and never cached here.
- *  2,470 matches the figure the existing Rewards design preview already shows,
- *  so the two previews do not contradict each other on the same screen. */
+/** SAMPLE MODE ONLY. The invented balance shown when no booking service is
+ *  configured, and labelled "sample" wherever it appears. With the service
+ *  connected, screens show the authoritative Rewards figure or say it could not
+ *  be read — they NEVER fall back to this number (reservations.ts
+ *  `memberPointsBalance`). 2,470 matches the Rewards design preview. */
 export const PREVIEW_AVAILABLE_POINTS = 2470;
 
 export class PreviewDisabledError extends Error {
@@ -112,7 +112,6 @@ const EVENTS: readonly PreviewEvent[] = [
     minimumPence: 1000,
     allocation: 120,
     allocationSold: 41,
-    maxPerAccount: 6,
     status: "PUBLISHED",
   },
   {
@@ -137,7 +136,6 @@ const EVENTS: readonly PreviewEvent[] = [
     minimumPence: 2600,
     allocation: 40,
     allocationSold: 36,
-    maxPerAccount: 4,
     status: "PUBLISHED",
   },
   {
@@ -162,7 +160,6 @@ const EVENTS: readonly PreviewEvent[] = [
     minimumPence: 900,
     allocation: 80,
     allocationSold: 12,
-    maxPerAccount: 8,
     status: "PUBLISHED",
   },
   {
@@ -183,7 +180,6 @@ const EVENTS: readonly PreviewEvent[] = [
     minimumPence: 500,
     allocation: 200,
     allocationSold: 200,
-    maxPerAccount: 6,
     status: "SOLD_OUT",
   },
   {
@@ -204,7 +200,6 @@ const EVENTS: readonly PreviewEvent[] = [
     minimumPence: 400,
     allocation: 60,
     allocationSold: 47,
-    maxPerAccount: 4,
     status: "SALES_CLOSED",
   },
 ];
@@ -228,12 +223,14 @@ export function isOnSale(event: PreviewEvent): boolean {
   return event.status === "PUBLISHED" && remaining(event) > 0;
 }
 
-/** The most tickets this account may buy right now: the per-account cap, or
- *  what is left if that is smaller. In the real system this is enforced inside
- *  the reserving SQL transaction against ALL of the member's concurrent orders,
- *  never from a number the browser was handed. */
-export function purchasableLimit(event: PreviewEvent): number {
-  return Math.max(0, Math.min(event.maxPerAccount, remaining(event)));
+/** The most tickets a customer may choose right now: what Accqui has left.
+ *
+ *  There is NO per-account limit (product decision, 16 September 2026). This
+ *  number is advisory — it can be stale by the time checkout is submitted — and
+ *  the only authority is the booking service's conditional inventory update,
+ *  which refuses anything beyond the remaining allocation as `sold_out`. */
+export function purchasableQuantity(event: PreviewEvent): number {
+  return remaining(event);
 }
 
 const TIME = new Intl.DateTimeFormat("en-GB", {

@@ -39,7 +39,7 @@ function draft(overrides = {}) {
     venueName: "The Cookie", venueAddress: "68 High Street", venueCity: "Leicester",
     startsAt: "2026-12-01T19:00:00.000Z", endsAt: "2026-12-01T23:00:00.000Z",
     timezone: "Europe/London", entryConditions: ["Over 18s only"],
-    regularPence: 1200, minimumPence: 1000, maxPerAccount: 6, allocation: 100,
+    regularPence: 1200, minimumPence: 1000, allocation: 100,
     ...overrides,
   };
 }
@@ -150,7 +150,7 @@ describe("Events against real PostgreSQL", { skip: !DATABASE_URL && "TEST_DATABA
 
     it("reports every problem at once, not one per attempt", async () => {
       await assert.rejects(
-        repo.createEvent(STAFF, draft({ title: "", regularPence: -5, maxPerAccount: 0 })),
+        repo.createEvent(STAFF, draft({ title: "", regularPence: -5, allocation: -1 })),
         (e) => e.fields.length >= 3);
     });
 

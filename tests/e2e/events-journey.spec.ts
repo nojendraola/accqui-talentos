@@ -75,7 +75,9 @@ test.describe("Entry from the customer Partners area", () => {
     await expect(page).toHaveURL(new RegExp(`/app/events/${EVENT}`));
     await expect(page.getByRole("heading", { name: "Northern Quarter Live" })).toBeVisible();
 
-    await page.getByRole("button", { name: "3", exact: true }).click();
+    await page.getByRole("button", { name: "One more ticket" }).click();
+    await page.getByRole("button", { name: "One more ticket" }).click();
+    await expect(page.getByLabel("How many tickets?")).toHaveValue("3");
     await page.getByRole("button", { name: "Maximum" }).click();
 
     await page.getByRole("link", { name: /Continue to checkout/ }).click();
@@ -85,6 +87,56 @@ test.describe("Entry from the customer Partners area", () => {
     await page.getByRole("link", { name: /Confirm \(sample — no payment\)/ }).click();
     await expect(page).toHaveURL(/\/confirmation/);
     await expect(page.getByText(/Sample order confirmed/)).toBeVisible();
+  });
+});
+
+test.describe("Quantity control and no per-person limit", () => {
+  test("is one labelled number input with fewer/more buttons, not a row of buttons", async ({ page }) => {
+    await page.goto(`/app/events/${EVENT}?quantity=1&points=0`);
+    const input = page.getByLabel("How many tickets?");
+    await expect(input).toHaveAttribute("type", "number");
+    await expect(input).toHaveAttribute("min", "1");
+    await expect(page.getByRole("button", { name: "2", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "One fewer ticket" })).toBeDisabled();
+    await page.getByRole("button", { name: "One more ticket" }).click();
+    await expect(input).toHaveValue("2");
+    await expect(page).toHaveURL(/quantity=2(&|$)/);
+  });
+
+  test("offers the whole remaining allocation and states there is no per-person limit", async ({ page }) => {
+    // Sample event: allocation 120, 41 sold -> 79 remaining; previously capped at 6.
+    await page.goto(`/app/events/${EVENT}?quantity=79&points=0`);
+    const input = page.getByLabel("How many tickets?");
+    await expect(input).toHaveValue("79");
+    await expect(input).toHaveAttribute("max", "79");
+    await expect(page.getByText(/79 tickets left in Accqui.s allocation\. No per-person limit\./)).toBeVisible();
+    await expect(page.getByText(/per account/i)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "One more ticket" })).toBeDisabled();
+  });
+
+  test("explains an out-of-range entry and keeps the last valid quantity", async ({ page }) => {
+    await page.goto(`/app/events/${EVENT}?quantity=2&points=0`);
+    const panel = page.getByRole("complementary", { name: "Choose your tickets" });
+    const input = page.getByLabel("How many tickets?");
+    await input.fill("500");
+    await expect(input).toHaveAttribute("aria-invalid", "true");
+    await expect(panel.getByRole("alert")).toContainText("Enter a whole number from 1 to 79.");
+    await expect(input).toHaveAttribute("aria-describedby", /ev-qty-error/);
+    await expect(page).toHaveURL(/quantity=2(&|$)/);
+    await input.blur();
+    await expect(input).toHaveValue("2");
+    await expect(panel.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("shows the sample balance labelled, separately from what the order can use", async ({ page }) => {
+    await page.goto(`/app/events/${EVENT}?quantity=1&points=0`);
+    const panel = page.getByRole("complementary", { name: "Choose your tickets" });
+    await expect(panel.getByText("Sample balance")).toBeVisible();
+    await expect(panel.locator(".ev-points__facts")).toContainText("2,470 points");
+    await expect(panel.locator(".ev-points__facts")).toContainText("Most this order can use400 points");
+    const pill = page.locator(".rewards-points-pill");
+    await expect(pill).toContainText("Sample");
+    await expect(pill).toContainText("2,470");
   });
 });
 
@@ -103,14 +155,23 @@ test.describe("Quantity and points totals", () => {
     await expect(panel.locator(".ev-summary__total")).toContainText("£30.00");
   });
 
-  test("each ticket carries its own frozen amount", async ({ page }) => {
+  test("each ticket carries its own frozen amount, grouped when identical", async ({ page }) => {
+    // Identical tickets are summarised as one row ("each") so a large basket
+    // does not render one row per ticket; the per-ticket amount is unchanged.
     await page.goto(`/app/events/${EVENT}?quantity=3&points=1200`);
     const panel = page.getByRole("complementary", { name: "Choose your tickets" });
-    for (const ordinal of [1, 2, 3]) {
-      const line = panel.getByRole("listitem").filter({ hasText: `Ticket ${ordinal}` });
-      await expect(line).toContainText("£10.00");
-      await expect(line).toContainText("400 pts");
-    }
+    const group = panel.getByRole("listitem").filter({ hasText: "Tickets 1–3" });
+    await expect(group).toContainText("£10.00");
+    await expect(group).toContainText("400 pts each");
+  });
+
+  test("an uneven discount shows which tickets carry the extra penny", async ({ page }) => {
+    // 402 points = 201p over 3 tickets: 67p each, remainder 0 -> one group;
+    // 404 points = 202p: 68p, 67p, 67p -> ticket 1 differs.
+    await page.goto(`/app/events/${EVENT}?quantity=3&points=404`);
+    const panel = page.getByRole("complementary", { name: "Choose your tickets" });
+    await expect(panel.getByRole("listitem").filter({ hasText: "Ticket 1" })).toContainText("136 pts");
+    await expect(panel.getByRole("listitem").filter({ hasText: "Tickets 2–3" })).toContainText("134 pts each");
   });
 
   test("an odd point cannot be spent", async ({ page }) => {
@@ -150,7 +211,8 @@ test.describe("Quantity and points totals", () => {
   test("changing quantity re-clamps the points to what the new basket can use", async ({ page }) => {
     await page.goto(`/app/events/${EVENT}?quantity=3&points=1200`);
     const panel = page.getByRole("complementary", { name: "Choose your tickets" });
-    await page.getByRole("button", { name: "1", exact: true }).click();
+    await page.getByLabel("How many tickets?").fill("1");
+    await expect(page).toHaveURL(/quantity=1(&|$)/);
     // One ticket can absorb at most 400 points, so the 1,200 must come down.
     await expect(panel.locator(".ev-points__value")).toContainText("400 points");
     await expect(panel.locator(".ev-summary__total")).toContainText("£10.00");

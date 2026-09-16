@@ -104,7 +104,8 @@ It performs NO I/O. It reads no environment, opens no connection and calls no
 Rewards or Stripe API. It is not authority for a balance: `availablePoints` is a
 figure the caller must have obtained from the authoritative Rewards ledger. The
 quote it returns is a proposal that must be re-validated server-side against
-inventory, member limits and the live balance before any money moves.
+inventory and the live balance before any money moves. (There is no per-account limit
+since 16 September 2026.)
 
 Verified in an isolated worktree at Events commit `19f68ce`:
 `npm run lint`, `npx tsc --noEmit`, `npm run test:unit`, `npm run build`. The new

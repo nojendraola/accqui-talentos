@@ -279,14 +279,15 @@ are the same statement, and `inventory_within_allocation` is the backstop if a f
 forgets.
 
 That statement is also the **serialisation point**: every concurrent buyer of one event
-queues on that row. The per-account purchase-limit count runs immediately after it, inside
-the same transaction, which is why it is correct rather than racy — two requests from one
-account cannot both read the old count, because the second waits for the first.
+queues on that row.
+
+**There is no per-account purchase limit** (decided 16 September 2026, migration 009). The
+count that used to run here is gone; the conditional UPDATE is the only bound on quantity.
 
 Measured: ten concurrent buyers racing for a two-ticket allocation produce exactly two
-orders and eight `sold_out` refusals, with `held = 2`. Six concurrent requests from one
-account against a limit of two produce exactly two, and the four refused attempts release
-what they had taken.
+orders and eight `sold_out` refusals, with `held = 2`. Six concurrent 3-ticket requests from
+ONE account against an allocation of ten produce exactly three orders (`held = 9`), and the
+refused attempts leak nothing.
 
 ---
 
@@ -389,7 +390,7 @@ refusal would tell somebody they cannot afford a ticket when in fact nobody aske
 
 | | |
 | --- | --- |
-| **Real, in PostgreSQL** | events, allocation inventory, orders, per-ticket frozen pricing, reservation state, purchase limits, idempotency records, audit history |
+| **Real, in PostgreSQL** | events, allocation inventory, orders, per-ticket frozen pricing, reservation state, idempotency records, audit history (no purchase limit — removed by 009) |
 | **Real, enforced by the database** | the floor, the points-to-pence rule, immutability of accepted pricing, order and event transitions, the release-needs-no-open-attempt rule, append-only audit |
 | **Real, in the Rewards ledger** | points holds, redemptions, reversals and the encumbered balance — when `EVENTS_REWARDS_API_BASE_URL` points at a Rewards service. Verified end to end against a local one: 2,470 → 1,870 on reserve → 2,470 on release |
 | **Adapter, when no Rewards service is configured** | the same operations, in memory, discarded on restart |

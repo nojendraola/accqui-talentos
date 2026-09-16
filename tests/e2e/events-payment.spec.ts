@@ -35,10 +35,10 @@
 //        EVENTS_PREVIEW_ENABLED=true ACCQUI_REWARDS_DESIGN_PREVIEW=true \
 //        EVENTS_API_BASE_URL=http://127.0.0.1:8099 npm run dev
 //   4. create and publish one event through POST /v1/staff/events and
-//      POST /v1/staff/events/{id}/transitions. Give it `maxPerAccount` of at
-//      least 10: this file books 7 tickets as one member, and a
-//      `purchase_limit_reached` refusal partway through would look like a
-//      payment bug.
+//      POST /v1/staff/events/{id}/transitions. Give it an allocation of at
+//      least 10: this file books 7 tickets as one member, and a `sold_out`
+//      refusal partway through would look like a payment bug. (There is no
+//      per-account limit; migration 009 removed it.)
 //   5. EVENTS_API_BASE_URL=http://127.0.0.1:8099 npx playwright test events-payment
 //
 // Without EVENTS_API_BASE_URL the whole file skips: these assertions are about
@@ -70,10 +70,10 @@ const PAID_BANNER = TICKETS_ON
 
 // SERIAL, deliberately. Every test here books as the SAME development member —
 // the website chooses that reference server-side and a browser cannot name its
-// own. Running in parallel would therefore have several tests competing for one
-// account's purchase limit, and a `purchase_limit_reached` refusal would read
-// as a payment bug. The seeded event also needs a per-account limit above the
-// number of tickets this file books (7).
+// own. Running in parallel would have several tests competing for one member's
+// points balance and the event's remaining allocation, and a `sold_out` or
+// points refusal would read as a payment bug. The seeded event needs an
+// allocation above the number of tickets this file books (7).
 test.describe.configure({ mode: "serial" });
 
 /** Talk to the service directly — this stands in for "the browser is closed". */

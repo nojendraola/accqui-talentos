@@ -84,7 +84,7 @@ describe("restricted database roles", { skip: SKIP }, () => {
       venueName: "The Cookie", venueAddress: "68 High Street", venueCity: "Leicester",
       startsAt: "2026-12-01T19:00:00.000Z", endsAt: "2026-12-01T23:00:00.000Z",
       timezone: "Europe/London", entryConditions: [],
-      regularPence: 1200, minimumPence: 1000, maxPerAccount: 10, allocation: 20,
+      regularPence: 1200, minimumPence: 1000, allocation: 20,
     }, { requestId: "t" });
     await api.events.transition(STAFF, event.id, "PUBLISHED", { requestId: "t" });
     return api.events.getForStaff(event.id);

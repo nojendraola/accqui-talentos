@@ -96,6 +96,14 @@ Accepted decisions are changed through a reviewed pull request that explains the
   including in the mobile app, because there is one ledger. `confirmed`, `pending` and
   `available` stay separately reported so a held point is distinguishable from a spent one.
   No second mutable balance.
+- Events purchase quantity: **NO per-person / per-account ticket cap — DECIDED 16 September
+  2026 by the Accqui product owner, superseding the purchase-limit requirement in the original
+  brief.** A customer may buy up to Accqui's remaining allocation for the event. Transactional
+  inventory enforcement and overselling protection are unchanged (the conditional inventory
+  UPDATE and `held + committed <= allocation`). Removed by forward migration 009 from the
+  schema, the published view, staff validation (`maxPerAccount` is refused with an explanation)
+  and the customer UI; the per-order cap of 50 that would otherwise have stood in for it was
+  widened to the existing allocation bound. See `architecture/events-quantity-and-points.md`.
 - Events is WEBSITE-ONLY. Mobile client screens, navigation and client code are not
   modified. The shared Rewards backend in accqui-mobile gains order-scoped points
   operations; the mobile app consumes the same balance it always did.

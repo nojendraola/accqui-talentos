@@ -217,6 +217,12 @@ export function createStripeClient(options = {}) {
       const intent = await request("GET", `/v1/payment_intents/${encodeURIComponent(id)}`);
       return {
         id: intent.id,
+        // Needed to RESUME an open payment: createIntent reuses a live intent
+        // (a reload, a second tab, "Resume payment") and the Payment Element
+        // cannot mount without it. Measured 16 Sep 2026: without this, every
+        // resumed Stripe checkout showed "Stripe.js was blocked or is
+        // unreachable". It is passed only to the order's owner and never stored.
+        clientSecret: intent.client_secret ?? null,
         status: intent.status,
         amountPence: intent.amount,
         amountReceivedPence: intent.amount_received,
@@ -277,7 +283,9 @@ export function createDevelopmentPaymentProvider(env = process.env) {
     async getPaymentIntent(id) {
       const intent = intents.get(id);
       if (!intent) throw new PaymentError("Unknown payment intent", "intent_not_found", 404);
-      return { ...intent };
+      // Same shape as Stripe's retrieve, including the client secret, so the
+      // simulator cannot hide a resume bug the real provider would expose.
+      return { ...intent, clientSecret: `${id}_secret_dev` };
     },
 
     async cancelPaymentIntent(id) {

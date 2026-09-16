@@ -60,7 +60,7 @@ Distribute D evenly by ticket ordinal: base = floor(D/q); the first D mod q tick
 | Scanner | UNPREPARED → PREPARING → READY → CLOSED; synchronization state and connectivity are separate. READY requires verified durable storage. |
 | Recovery | REQUESTED → INVALIDATION_PENDING → CASH_PENDING → POINTS_PENDING → COMPLETED; retryable error and needs-review are separate metadata. |
 
-Allocation update locks event inventory and rejects quantity below all outstanding commitments (held, payment-pending, confirmed and unresolved recovery as appropriate). Reserve inside a single SQL transaction with allocation and member/event limit rows locked in a fixed order. Conditional counter update and database checks enforce `held + committed <= allocation`. Member limits aggregate concurrent orders, not just a single cart. Unique `(member, idempotency_key)` plus request hash; changed payload returns conflict. No external network call inside the SQL lock transaction.
+Allocation update locks event inventory and rejects quantity below all outstanding commitments (held, payment-pending, confirmed and unresolved recovery as appropriate). Reserve inside a single SQL transaction with the allocation row locked. Conditional counter update and database checks enforce `held + committed <= allocation`. **Superseded 16 September 2026: there is no per-account limit** — a customer may buy up to the remaining allocation (DECISIONS.md; migration 009; `events-quantity-and-points.md`). Unique `(member, idempotency_key)` plus request hash; changed payload returns conflict. No external network call inside the SQL lock transaction.
 
 ## Proposed API contracts (not implemented endpoints)
 

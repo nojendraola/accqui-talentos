@@ -34,10 +34,8 @@ fi
 # worked example uses: three tickets with the maximum points come to £30.00 and
 # 1,200 points, which is what the product brief describes.
 #
-# maxPerAccount is 50 rather than 6 ON PURPOSE. The Playwright payment suite
-# books several times as one development member, and a per-account refusal
-# partway through a test run looks exactly like a payment bug. A real event
-# would use a small number.
+# There is no per-account purchase limit (product decision, 16 September 2026;
+# migration 009 removed maxPerAccount). The service refuses the field.
 CREATED=$(curl -fsS -X POST "$BASE/v1/staff/events" \
   -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{
@@ -46,7 +44,7 @@ CREATED=$(curl -fsS -X POST "$BASE/v1/staff/events" \
     "venueName": "Band on the Wall", "venueAddress": "25 Swan Street", "venueCity": "Manchester",
     "startsAt": "2027-03-05T19:30:00.000Z", "endsAt": "2027-03-05T23:00:00.000Z",
     "timezone": "Europe/London", "entryConditions": ["Over 18s only"],
-    "regularPence": 1200, "minimumPence": 1000, "maxPerAccount": 50, "allocation": 50
+    "regularPence": 1200, "minimumPence": 1000, "allocation": 50
   }')
 
 EVENT_ID=$(printf '%s' "$CREATED" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>console.log(JSON.parse(d).id))')

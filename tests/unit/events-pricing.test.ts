@@ -27,6 +27,8 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  groupTicketLines,
+  maxApplicablePoints,
   POINTS_PER_PENNY,
   POINTS_PER_POUND,
   quoteTickets,
@@ -448,5 +450,49 @@ describe("invariants across a broad sweep of inputs", () => {
         }
       }
     }
+  });
+});
+
+describe("maximum applicable points for a basket", () => {
+  it("is bounded by the price floors, separately from the balance", () => {
+    // 3 × (£12 − £10) = 600p of headroom = 1,200 points, whatever the balance.
+    expect(maxApplicablePoints(3, 1200, 1000, 2470)).toBe(1200);
+    expect(maxApplicablePoints(1, 1200, 1000, 2470)).toBe(400);
+  });
+
+  it("is bounded by the available balance, rounded down to a usable even number", () => {
+    expect(maxApplicablePoints(3, 1200, 1000, 70)).toBe(70);
+    expect(maxApplicablePoints(3, 1200, 1000, 71)).toBe(70);
+    expect(maxApplicablePoints(3, 1200, 1000, 1)).toBe(0);
+  });
+
+  it("agrees with the quote: requesting the maximum applies exactly the maximum", () => {
+    for (const [q, r, m, a] of [[3, 1200, 1000, 2470], [2, 1200, 1000, 471], [55, 1500, 1000, 100000], [1, 1000, 1000, 500]]) {
+      const max = maxApplicablePoints(q, r, m, a);
+      const outcome = quoteTickets({ quantity: q, regularPence: r, minimumPence: m, requestedPoints: max, availablePoints: a });
+      expect(outcome.ok).toBe(true);
+      if (outcome.ok) expect(outcome.quote.appliedPoints).toBe(max);
+    }
+  });
+
+  it("is zero for input it cannot price, rather than a guess", () => {
+    expect(maxApplicablePoints(0, 1200, 1000, 2470)).toBe(0);
+    expect(maxApplicablePoints(2, 1000, 1200, 2470)).toBe(0);
+    expect(maxApplicablePoints(2, 1200, 1000, Number.NaN)).toBe(0);
+    expect(maxApplicablePoints(2, 1200, 1000, -2)).toBe(0);
+  });
+});
+
+describe("grouping ticket lines for display", () => {
+  it("collapses a large basket to at most two rows and keeps every ticket counted", () => {
+    const outcome = quoteTickets({ quantity: 55, regularPence: 1200, minimumPence: 1000, requestedPoints: 1001 * 2, availablePoints: 100000 });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    const groups = groupTicketLines(outcome.quote.lines);
+    expect(groups.length).toBeLessThanOrEqual(2);
+    expect(groups.reduce((n, g) => n + g.count, 0)).toBe(55);
+    expect(groups.reduce((n, g) => n + g.count * g.appliedPoints, 0)).toBe(outcome.quote.appliedPoints);
+    expect(groups[0].firstOrdinal).toBe(1);
+    expect(groups[groups.length - 1].lastOrdinal).toBe(55);
   });
 });
