@@ -29,6 +29,8 @@ if command -v psql >/dev/null 2>&1; then
   say "published events" "$(q "select count(*) from ticketing.events where status='PUBLISHED'" || echo '?')"
   say "orders" "$(q "select coalesce(string_agg(status || ' x' || n, ', '), 'none') from (select status, count(*) n from ticketing.orders group by 1 order by 1) s" || echo '?')"
   say "seats held / committed" "$(q "select coalesce(sum(held),0) || ' / ' || coalesce(sum(committed),0) from ticketing.event_inventory" || echo '?')"
+  say "test tickets issued" "$(q "select count(*) || ' tickets, ' || (select count(*) from ticketing.ticket_issuances) || ' orders' from ticketing.tickets" || echo 'none (migration 007 not applied?)')"
+  say "ticket email deliveries" "$(q "select coalesce(string_agg(status || ' x' || n, ', '), 'none') from (select status, count(*) n from ticketing.ticket_deliveries group by 1) s" || echo '?')"
 else
   echo "  psql not on PATH"
 fi

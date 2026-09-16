@@ -59,6 +59,15 @@ const MEMBER_REF = process.env.EVENTS_DEV_MEMBER_REF?.trim() || "dev:preview-cus
 
 test.skip(!SERVICE, "set EVENTS_API_BASE_URL to the running booking service");
 
+/** Whether the service under test has DEVELOPMENT ticket issuance switched on.
+ *  Stated by the operator, not guessed: with it on, the simulated settlement
+ *  also issues, and "not issued yet" is no longer the state to expect. The
+ *  issued journey itself is covered by events-tickets.spec.ts. */
+const TICKETS_ON = process.env.EVENTS_E2E_TICKETS === "true";
+const PAID_BANNER = TICKETS_ON
+  ? /Payment received\. Your (test tickets are issued|tickets are not issued yet)\./
+  : /Payment received\. Your tickets are not issued yet\./;
+
 // SERIAL, deliberately. Every test here books as the SAME development member —
 // the website chooses that reference server-side and a browser cannot name its
 // own. Running in parallel would therefore have several tests competing for one
@@ -173,6 +182,7 @@ test.describe("The payment step", () => {
   });
 
   test("a paid order is labelled paid and awaiting issuance, and shows no ticket", async ({ page, context }) => {
+    test.skip(TICKETS_ON, "with issuance on, the order is issued moments after settling; see events-tickets.spec.ts");
     // The order is settled OUT OF BAND — the webhook, not the browser. That is
     // both the honest model (a browser arriving at a URL must never be what
     // creates a ticket) and the only one available here: see the skipped test
@@ -198,7 +208,7 @@ test.describe("The payment step", () => {
 
     await page.getByRole("button", { name: "Simulate succeeded" }).click();
     await page.waitForURL(/\/confirmation\?order=/);
-    await expect(page.getByText(/Payment received\. Your tickets are not issued yet\./)).toBeVisible();
+    await expect(page.getByText(PAID_BANNER)).toBeVisible();
   });
 
   test("paying does not depend on the browser coming back", async ({ page, context }) => {
@@ -212,7 +222,7 @@ test.describe("The payment step", () => {
 
     const reopened = await context.newPage();
     await reopened.goto(`/app/events/${eventId}/confirmation?order=${orderId}`);
-    await expect(reopened.getByText(/Payment received\. Your tickets are not issued yet\./)).toBeVisible();
+    await expect(reopened.getByText(PAID_BANNER)).toBeVisible();
   });
 
   test("a paid order is not offered a second payment", async ({ page, context }) => {

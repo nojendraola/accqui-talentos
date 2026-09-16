@@ -15,6 +15,27 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
 
 ## Current state
 
+- **16 September 2026: the local stack runs on a real Mac, and development ticket
+  issuance exists**, on `claude/events-ticketing-v1-tickets`, stacked on
+  `claude/events-local-mac-setup`, which is stacked on `claude/events-ticketing-v1-stripe`.
+  *Setup branch:* PostgreSQL 15+ is now required and enforced (the Rewards chain fails
+  on 14), a macOS locale fix for PostgreSQL 16, a stop script that no longer stops
+  unrelated projects' servers, copy that follows the resolved Rewards seam, and a
+  confirmation page that shows a paid order's frozen amounts instead of re-quoting it
+  against the post-redemption balance. See [the Mac findings](LOCAL_STRIPE_HANDOFF.md#12-run-on-a-mac-16-september-2026-what-was-measured).
+  *Tickets branch:* migration 007 plus `tickets.js`. One signed **test** ticket per
+  frozen order line, issued by a durable outbox item only after an observed,
+  amount-matched payment and a Rewards-confirmed points redemption, all re-checked by
+  PostgreSQL. Standard QR codes (ES256, **DEVELOPMENT** trust domain, refused by a
+  production verifier), My tickets owner-only in SQL, and email **captured to local files,
+  never sent**. Read [Events tickets](architecture/events-tickets.md), including its
+  table of conflicts with the older contract. **Still not built:** production signing
+  keys, scanner/admission, refunds and invalidation, a real email provider, verified
+  member identity.
+  **Stripe:** this Mac reaches Stripe and the CLI is installed, but no test keys are
+  configured, so **no Stripe call has been made**. All payment evidence to date is
+  simulated.
+
 - Events ticketing v1: the **Figma design was explicitly approved on 14 September
   2026**. Design metadata records the approval in
   `docs/design/events-ticketing-v1-figma.json`. Approval is visual only — it does not
