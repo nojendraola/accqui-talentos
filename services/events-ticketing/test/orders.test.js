@@ -147,9 +147,9 @@ describe("the Rewards seam", () => {
 });
 
 describe("member authorization", () => {
-  it("refuses on the production path and names the unmerged bridge", async () => {
+  it("refuses on the production path and names the missing identity bridge wiring", async () => {
     await assert.rejects(createProductionMemberAuthorizer().authorize({}),
-      (e) => e instanceof AuthorizationError && /PR #1/.test(e.message));
+      (e) => e instanceof AuthorizationError && /not wired to the Accqui identity bridge/.test(e.message));
   });
   it("cannot be constructed in production", () => {
     assert.throws(() => createDevelopmentMemberAuthorizer({
