@@ -131,7 +131,7 @@ export class TicketsRepository {
     // ── 1. Read, without locks, what must be true ───────────────────────────
     const { rows } = await this.pool.query(`
       select o.id, o.event_id, o.member_ref, o.status, o.quantity, o.payable_pence,
-             o.points_applied, o.points_hold_ref
+             o.points_applied, o.points_hold_ref, o.points_hold_status
         from ticketing.orders o where o.id = $1`, [orderId]);
     const order = rows[0];
     if (!order) throw new TicketError("Order not found", "order_not_found", 404);
@@ -160,6 +160,12 @@ export class TicketsRepository {
     // ── 2. Points: ask the ledger, do not infer ─────────────────────────────
     let redemptionRef = null;
     if (order.points_applied > 0) {
+      // The row must RECORD the redemption (settlement step 3) before Rewards is
+      // even asked; the database guard requires the same.
+      if (order.points_hold_status !== "REDEEMED") {
+        throw new TicketError(
+          `This order's points redemption is not recorded yet (${order.points_hold_status})`, "points_unconfirmed");
+      }
       if (!this.rewards || !order.points_hold_ref) {
         throw new TicketError("This order's points redemption cannot be confirmed", "points_unconfirmed");
       }
