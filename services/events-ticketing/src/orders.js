@@ -71,9 +71,10 @@ function toOrderView(row, lines, now = new Date()) {
     payablePence: row.payable_pence,
     currency: row.currency,
     pointsHoldRef: row.points_hold_ref,
-    // NOT_REQUIRED | PENDING | HELD | FAILED. An order with PENDING points is
-    // durable and holds its tickets, but cannot be paid until the discount is
-    // confirmed.
+    // NOT_REQUIRED | PENDING | HELD | FAILED | REDEEMED. An order with PENDING
+    // points is durable and holds its tickets, but cannot be paid until the
+    // discount is confirmed. PAID with HELD means the redemption is still owed
+    // (settlement retries it); REDEEMED means Rewards confirmed it.
     pointsHoldStatus: row.points_hold_status,
     paymentAttemptRef: row.payment_attempt_ref,
     reservationExpiresAt: row.reservation_expires_at.toISOString(),
@@ -661,13 +662,30 @@ export class OrdersRepository {
     });
   }
 
-  /** Payment settled. Inventory moves from held to committed and the points
-   *  hold becomes a real debit. Idempotent: a replayed settlement returns the
-   *  same paid order rather than an error. */
+  /**
+   * Payment settled. Idempotent, and resumable after a crash at any point.
+   *
+   * THREE STEPS, AND ONLY THE MIDDLE ONE LEAVES THE DATABASE (migration 008):
+   *
+   *   1. (transaction) inventory held -> committed, order PAID. The payment was
+   *      already verified before this is reached, so the seat is the customer's.
+   *   2. (no transaction, no lock) Rewards `redeem`, idempotent on the hold.
+   *   3. (transaction) points_hold_status HELD -> REDEEMED, only if still HELD.
+   *
+   * Earlier this called Rewards INSIDE step 1's transaction, holding the order
+   * row lock and the event's inventory row lock for as long as Rewards took. A
+   * slow Rewards call then blocked every concurrent buyer of the event.
+   *
+   * A failure in step 2 throws AFTER step 1 committed. The order is PAID with its
+   * points still HELD, which is a representable, visible state ("redemption
+   * owed"). The caller's outbox item is retried, step 1 is a no-op on replay, and
+   * ticket issuance refuses until step 3 has happened.
+   */
   async markPaid(orderId, memberRef, settlementRef, { requestId } = {}) {
-    return this.#tx(async (client) => {
+    // ── 1. Commit the seat ────────────────────────────────────────────────────
+    const paid = await this.#tx(async (client) => {
       const row = await this.#load(client, orderId, memberRef, { lock: true });
-      if (row.status === "PAID") return toOrderView(row, await this.#lines(client, orderId));
+      if (row.status === "PAID") return row;
       if (row.status !== "RESERVED" && row.status !== "PENDING_PAYMENT") {
         throw new OrderError(`An order that is ${row.status} cannot be settled`, "order_not_payable");
       }
@@ -683,15 +701,37 @@ export class OrdersRepository {
       await client.query(
         "update ticketing.orders set status = 'PAID', paid_at = now(), payment_attempt_ref = null where id = $1",
         [orderId]);
-      if (row.points_hold_ref) {
-        await this.rewards.redeem({ memberRef, holdId: row.points_hold_ref, settlementRef });
-      }
       await this.#audit(client, {
         action: "order.paid", resourceRef: orderId, outcome: "AUTHORISED", requestId,
         payload: { payablePence: row.payable_pence, pointsApplied: row.points_applied } });
-      const after = await this.#load(client, orderId, memberRef);
-      return toOrderView(after, await this.#lines(client, orderId));
+      return this.#load(client, orderId, memberRef);
     });
+
+    // ── 2. Redeem the points, outside any transaction ────────────────────────
+    if (paid.points_hold_ref && paid.points_hold_status === "HELD") {
+      await this.rewards.redeem({ memberRef, holdId: paid.points_hold_ref, settlementRef });
+
+      // ── 3. Record that it happened ──────────────────────────────────────────
+      await this.#tx(async (client) => {
+        const recorded = await client.query(`
+          update ticketing.orders set points_hold_status = 'REDEEMED'
+           where id = $1 and member_ref = $2 and points_hold_status = 'HELD'
+          returning id
+        `, [orderId, memberRef]);
+        if (recorded.rowCount > 0) {
+          await this.#audit(client, {
+            action: "order.points_redeemed", resourceRef: orderId, outcome: "AUTHORISED", requestId,
+            payload: { pointsApplied: paid.points_applied } });
+        }
+      });
+    }
+
+    const client = await this.pool.connect();
+    try {
+      return toOrderView(await this.#load(client, orderId, memberRef), await this.#lines(client, orderId));
+    } finally {
+      client.release();
+    }
   }
 
   /**
