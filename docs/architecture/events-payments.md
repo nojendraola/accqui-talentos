@@ -229,16 +229,30 @@ Nothing above requires a key to be pasted into a chat, an issue or a commit.
 
 ## 8. What was tested against Stripe, and what was not
 
-**Nothing was tested against Stripe.** No key exists in this environment, so not
-one API call has been made — in test mode or otherwise.
+> **Updated 16 September 2026, one real Stripe TEST-mode payment.** On a Mac, against
+> the "Accqui sandbox" test account (GB, GBP), a person entered Stripe test card 4242 in
+> the real Payment Element and pressed Pay. Order `f14707d1`: 3 tickets, £30.00,
+> 1,200 points. Evidence, checked independently of the browser, is in
+> [LOCAL_STRIPE_HANDOFF §14](../LOCAL_STRIPE_HANDOFF.md#14-the-first-real-stripe-test-payment-16-september-2026).
+> Rows below that the payment exercised are marked **Stripe test mode**. Everything
+> else is unchanged and still simulated or stubbed.
+>
+> Two defects surfaced ONLY because of the real payment, and both are fixed: the Stripe
+> payment step had no Pay button; and `charge.*` events were keyed on the charge id,
+> escalating a false "unknown payment" for every payment and mis-describing
+> refunds and disputes.
+
+Original note (15 September): **Nothing was tested against Stripe.** No key existed in that
+environment, so not one API call had been made — in test mode or otherwise.
 
 | Area | Status |
 | --- | --- |
 | Webhook signature verification | **Real.** HMAC-SHA256 over `${t}.${body}` is Stripe's documented scheme and this implements it. Wrong secret, tampered body, re-serialised body, stale timestamp, rotation with multiple signatures and malformed headers all genuinely fail here as they would in production |
 | Minimum amount, method behaviour | **Verified from Stripe's documentation**, not by calling the API |
-| Request shape, API version pinning, idempotency keys | **Written to the documented API. Unexercised.** A field name or response shape could still be wrong |
+| Request shape, API version pinning, idempotency keys | **Stripe test mode, one payment:** intent create (card only, automatic capture, metadata) and retrieve were accepted; retrieve is now also used to resume. Decline, 3-D Secure and refunds are still unexercised |
 | Intent lifecycle, duplicate/stale/out-of-order handling, amount check, outbox retry and abandonment, reconciliation, "paid is not fulfilled" | **Really tested**, against real PostgreSQL — but with the **development provider**, a simulator that agrees with itself. These prove this service's orchestration, not Stripe |
-| Payment Element rendering | **Unexercised.** No publishable key, and `js.stripe.com` is unreachable from this sandbox |
+| Payment Element rendering and submission | **Stripe test mode:** rendered from `js.stripe.com`, took test card 4242, `confirmPayment` succeeded (one charge, £30.00). The Pay button's busy state, decline message, retry and redirect are covered by `tests/e2e/events-pay-button.spec.ts` with a **fake Stripe.js** (4 tests), which is not Stripe evidence |
+| Webhook delivery via `stripe listen`, settlement, redemption, issuance | **Stripe test mode, one payment:** `payment_intent.succeeded` delivered once (200), applied once; settle, issue and deliver each ran once as the restricted worker role; the 1,200-point hold was redeemed once |
 | The request this code sends to Stripe | **Asserted against a stub transport**, not against Stripe — `services/events-ticketing/test/stripe-requests.test.js`, 15 tests. Form encoding rather than JSON, `payment_method_types[0]=card` with no `automatic_payment_methods`, `metadata[…]` bracket syntax, the idempotency key `events-order:{orderRef}:{attempt}`, the pinned `stripe-version`, the key never appearing in a URL or body, path-encoded ids, and refusal separated from outage. This shows what we *construct*; it cannot show that Stripe accepts it |
 | The payment surface in a real browser | **Really tested**, against the whole stack — `tests/e2e/events-payment.spec.ts`, 9 passing. See below |
 

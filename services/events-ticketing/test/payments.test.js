@@ -380,13 +380,59 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
         "had a timer released the seat, this money would have bought a ticket somebody else owned");
     });
 
-    it("escalates a refund or dispute rather than acting on it", async () => {
+    // Stripe's real shapes: a charge (ch_…) or dispute (dp_…) object that
+    // REFERENCES the intent. The previous version of this test put the intent's
+    // id in `id`, which Stripe never does, and so could not see the bug the
+    // first real test payment exposed.
+    const chargeEvent = (type, intentId, object = {}) => {
+      const body = {
+        id: `evt_${randomUUID().replace(/-/g, "").slice(0, 20)}`, type,
+        created: Math.floor(Date.now() / 1000),
+        data: { object: { id: `ch_${randomUUID().slice(0, 12)}`, object: "charge", payment_intent: intentId, ...object } },
+      };
+      const { raw, header } = signed(body);
+      return payments.handleWebhook({ rawBody: raw, signatureHeader: header });
+    };
+
+    it("escalates a refund or dispute AFTER a successful payment, for the right reason", async () => {
       const m = member();
-      const { intentId } = await payable(m);
-      for (const type of ["charge.refunded", "charge.dispute.created"]) {
-        const { result } = await webhook(type, intentId);
-        assert.equal(result.status, "escalated");
+      const { order, intentId } = await payable(m);
+      await webhook("payment_intent.succeeded", intentId, { amount_received: order.payablePence });
+      await payments.drainOutbox({ orderId: order.id });
+      for (const [type, object] of [
+        ["charge.refunded", {}],
+        ["charge.dispute.created", { id: `dp_${randomUUID().slice(0, 12)}`, object: "dispute" }],
+        ["charge.dispute.closed", { id: `dp_${randomUUID().slice(0, 12)}`, object: "dispute", payment_intent: { id: intentId } }],
+      ]) {
+        const result = await chargeEvent(type, intentId, object);
+        assert.equal(result.status, "escalated", type);
+        const { rows } = await pool.query(
+          "select provider_intent_id, detail from ticketing.payment_events where provider_event_id = $1",
+          [`${result.eventId}:ESCALATED`]);
+        assert.equal(rows[0].provider_intent_id, intentId, "recorded against the intent, not the charge");
+        assert.match(rows[0].detail, /cancellation workflow/, "the real reason, not 'no record of this payment'");
       }
+    });
+
+    it("does not escalate the informational charge events every real payment sends", async () => {
+      const m = member();
+      const { order, intentId } = await payable(m);
+      await webhook("payment_intent.succeeded", intentId, { amount_received: order.payablePence });
+      for (const type of ["charge.succeeded", "charge.updated"]) {
+        const result = await chargeEvent(type, intentId, { status: "succeeded", amount: order.payablePence });
+        assert.equal(result.status, "ignored", type);
+      }
+      const escalated = await pool.query(
+        "select count(*)::int as n from ticketing.payment_events where provider_intent_id = $1 and outcome = 'ESCALATED'",
+        [intentId]);
+      assert.equal(escalated.rows[0].n, 0);
+      const intent = await pool.query("select status from ticketing.payment_intents where provider_intent_id = $1", [intentId]);
+      assert.equal(intent.rows[0].status, "SUCCEEDED", "a charge event does not move the intent's lifecycle");
+    });
+
+    it("still escalates a charge event for an intent it has no record of", async () => {
+      const result = await chargeEvent("charge.succeeded", "pi_never_seen_here");
+      assert.equal(result.status, "escalated");
     });
 
     it("escalates a payment it has no record of", async () => {

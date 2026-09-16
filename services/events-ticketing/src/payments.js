@@ -201,7 +201,19 @@ export class PaymentsRepository {
       throw new PaymentError("Webhook payload is not an event", "invalid_request", 400);
     }
     const object = event?.data?.object ?? {};
-    const intentId = typeof object.id === "string" ? object.id : null;
+    // WHICH PAYMENT THIS IS ABOUT. For payment_intent.* events the object IS the
+    // intent. For charge.* and charge.dispute.* events the object is a charge
+    // (ch_…) or a dispute (dp_…) that REFERENCES the intent in `payment_intent`
+    // (a string, or an object if expanded). Reading `object.id` for those was a
+    // bug found in the first real Stripe test payment (16 Sep 2026): every
+    // payment's charge.succeeded was filed as "a payment we have no record of"
+    // and escalated, and a real refund or dispute would have been escalated
+    // for the wrong reason.
+    const isChargeLike = eventType?.startsWith?.("charge.") === true;
+    const referenced = typeof object.payment_intent === "string"
+      ? object.payment_intent
+      : typeof object.payment_intent?.id === "string" ? object.payment_intent.id : null;
+    const intentId = isChargeLike ? referenced : (typeof object.id === "string" ? object.id : null);
     const providerCreatedAt = new Date((Number(event.created) || Math.floor(now.getTime() / 1000)) * 1000);
 
     return this.#tx(async (client) => {
@@ -248,6 +260,21 @@ export class PaymentsRepository {
         // same account. Recorded and escalated rather than guessed at.
         await record("ESCALATED", "no payment intent row for this provider id");
         return { status: "escalated", eventId, eventType };
+      }
+
+      // CHARGE AND DISPUTE EVENTS are decided before the ordering checks below.
+      // They say nothing about the intent's own lifecycle, so they must not move
+      // `last_event_at`, and they must never be discarded as "stale": a refund
+      // or dispute arrives AFTER the payment succeeded by definition.
+      if (isChargeLike) {
+        if (eventType === "charge.refunded" || eventType.startsWith("charge.dispute.")) {
+          await record("ESCALATED", `${eventType} needs the cancellation workflow, which is not implemented`);
+          return { status: "escalated", eventId, eventType };
+        }
+        // charge.succeeded, charge.updated, charge.captured …: informational.
+        // Settlement follows payment_intent.succeeded and only that.
+        await record("IGNORED", "informational charge event; settlement follows payment_intent.succeeded");
+        return { status: "ignored", eventId, eventType };
       }
 
       // OUT OF ORDER. Delivery order says nothing about event order, so compare
@@ -325,16 +352,6 @@ export class PaymentsRepository {
           `, [intent.order_id, `clear-attempt:${intentId}`,
             JSON.stringify({ memberRef: intent.member_ref, paymentIntentId: intentId })]);
           return { status: "applied", eventId, eventType, action: "attempt_cleared" };
-        }
-
-        case "charge.refunded":
-        case "charge.dispute.created": {
-          // Refunds and disputes belong to the cancellation workflow, which is
-          // an established requirement and is not built. Recorded and escalated
-          // so a person sees it — silently ignoring money moving back would be
-          // the worst available option.
-          await record("ESCALATED", `${eventType} needs the cancellation workflow, which is not implemented`);
-          return { status: "escalated", eventId, eventType };
         }
 
         default:

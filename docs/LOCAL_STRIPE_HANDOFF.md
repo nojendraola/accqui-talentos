@@ -591,3 +591,47 @@ decoded both codes to the stored credentials. Staff verification returned `ok` f
 the right event, `wrong_event` for another event and `bad_signature` when tampered.
 Another member got `404` and no member got `401`. The email was captured once, with
 no credential in it.
+
+---
+
+## 14. The first real Stripe test payment (16 September 2026)
+
+**Configuration, verified without printing any secret:**
+- `05-check-keys.sh`: every check passes (test keys only, nothing secret in `.env.local` or git).
+- The secret key, publishable key and Stripe CLI login are the same test account,
+  "Accqui sandbox" (`acct_…tg5Z`, GB, GBP). The publishable key was proven to belong to it
+  by reading back a test £1.00 intent, which was then cancelled.
+- The running `stripe listen` signing secret equals `STRIPE_WEBHOOK_SECRET`, compared by
+  hash. Helper: `run/stripe-same-account.mjs`, kept outside the repository.
+- The booking service ran as `ticketing_api_local` and the worker as `ticketing_worker_local`
+  (`local/bin/06-runtime-roles.sh`), never as the owner.
+
+**The payment:** order `f14707d1`, 3 × £12.00 minus 1,200 points (£6.00) = £30.00, paid by
+a person with test card 4242 in the real Payment Element.
+
+| Check | Source | Result |
+| --- | --- | --- |
+| One successful test payment of £30 | Stripe API | 1 PaymentIntent for the order: `succeeded`, 3000 GBP, `livemode: false`, `card` only, automatic capture. 1 charge: succeeded, 3000 captured, 0 refunded, test Visa •4242. The only charge on the account that day |
+| Webhook received and processed | Stripe API, `stripe listen` log, `ticketing.payment_events` | One `payment_intent.succeeded` event (`evt_…U6fxJ0w`) in Stripe, forwarded once, answered 200, recorded once as APPLIED |
+| Settled, hold redeemed exactly once | `ticketing.outbox`, `ticketing.orders`, Rewards `event_points_holds` and ledger | `SETTLE_ORDER` done on the first attempt; order `PAID`, `points_hold_status = REDEEMED`; Rewards hold `redeemed`, one `event_ticket_redeem` entry of −1,200 (pending → confirmed) |
+| Three signed tickets, correct owner | `ticketing.ticket_issuances` and `tickets`, verified with `verifyCredential` | 1 issuance of 3; ordinals 1–3; `member_ref = dev:preview-customer` (the order's owner); signatures valid for the event; refused by a PRODUCTION verifier and for a wrong event |
+| Email captured | `ticketing.ticket_deliveries`, `~/.accqui-local/mail` | 1 delivery, `CAPTURED` on attempt 1; message marked "NOT sent", lists the 3 references, contains no credential |
+| No duplicates | All of the above | 1 intent, 1 charge, 1 succeeded event, 1 settle, 1 redemption entry, 1 issuance, 3 tickets, 1 delivery; no outbox retries; no service errors |
+
+**Balances afterwards** (Rewards): confirmed 2,200, held 400, available **1,800**. The 400
+is still held by an earlier, unpaid checkout (`53b9a917`, 2 tickets, £22.00) created before
+the 2,930-point development top-up. That is why confirmed is 2,200 rather than 1,800.
+Nothing was released.
+
+**Defects the real payment exposed, now fixed:**
+1. The Stripe payment step rendered the Payment Element with no Pay button. It is now
+   added, with busy, decline and retry handling (`events-pay-button.spec.ts`).
+2. `charge.succeeded` (sent for every payment) was keyed on the charge id and escalated as
+   "no payment intent row", a false alarm in the attention queue. Refunds and disputes
+   would also have been escalated for that wrong reason, or, once keyed correctly, discarded
+   as stale. Charge and dispute events now resolve `payment_intent` and are decided
+   before the ordering checks. The one false escalation from this payment remains in the
+   append-only log (`evt_…GWywE91:ESCALATED`), recording what happened.
+
+**Still not tested against Stripe:** declines, 3-D Secure, duplicate or delayed webhook
+redelivery, refunds, disputes, cancellation races (scenarios 2–9 in §8).
