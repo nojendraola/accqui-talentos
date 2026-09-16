@@ -7,6 +7,12 @@
 // component holds a client secret and a mount point, and there is no input in
 // this file that could accept a card number.
 //
+// Paying calls Stripe.js `confirmPayment` with the mounted Elements. The browser
+// never sends an amount (the intent already has one) and never decides the
+// outcome: Stripe redirects to the confirmation page, which reads the order
+// from the database, and the order settles only when Stripe's webhook reaches
+// the booking service.
+//
 // With the DEVELOPMENT provider there is no Element to mount, so the panel says
 // so in those words and offers simulated outcomes instead. It is labelled as a
 // simulation everywhere it appears, because a screen that looks like a payment
@@ -37,6 +43,15 @@ export function PaymentPanel({ provider, clientSecret, publishableKey, amountLab
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "busy">(
     () => (realStripe ? "loading" : "unavailable"));
   const [message, setMessage] = useState<string | null>(null);
+  // Card errors (a decline, an incomplete field) are the customer's to fix and
+  // are shown beside the form; they are not "the form could not be loaded".
+  const [payError, setPayError] = useState<string | null>(null);
+  type StripeLike = {
+    elements: (options: unknown) => { create: (type: string) => { mount: (element: HTMLElement) => void } };
+    confirmPayment: (options: unknown) => Promise<{ error?: { message?: string } }>;
+  };
+  const stripeRef = useRef<StripeLike | null>(null);
+  const elementsRef = useRef<unknown>(null);
 
   useEffect(() => {
     if (!realStripe) return;
@@ -51,12 +66,11 @@ export function PaymentPanel({ provider, clientSecret, publishableKey, amountLab
     const ready = () => {
       if (cancelled || !window.Stripe || !mount.current) return;
       try {
-        const stripe = window.Stripe(publishableKey as string) as {
-          elements: (options: unknown) => {
-            create: (type: string) => { mount: (element: HTMLElement) => void };
-          };
-        };
-        stripe.elements({ clientSecret }).create("payment").mount(mount.current);
+        const stripe = window.Stripe(publishableKey as string) as StripeLike;
+        const elements = stripe.elements({ clientSecret });
+        elements.create("payment").mount(mount.current);
+        stripeRef.current = stripe;
+        elementsRef.current = elements;
         setState("ready");
       } catch (error) {
         setState("unavailable");
@@ -119,6 +133,38 @@ export function PaymentPanel({ provider, clientSecret, publishableKey, amountLab
         never sees or stores a card number.
       </p>
       <div ref={mount} style={{ minHeight: 120, marginTop: 12 }} />
+      {state === "ready" || (state === "busy" && realStripe) ? (
+        <>
+          {payError ? (
+            <p className="ev-note ev-note--error" role="alert" style={{ marginTop: 10 }}>
+              {payError} Nothing has been charged, and your tickets are still reserved.
+            </p>
+          ) : null}
+          <button
+            type="button"
+            className="ev-cta"
+            style={{ width: "100%", border: 0, marginTop: 14 }}
+            disabled={state === "busy"}
+            aria-busy={state === "busy"}
+            onClick={async () => {
+              const stripe = stripeRef.current;
+              if (!stripe || !elementsRef.current) return;
+              setState("busy");
+              setPayError(null);
+              const { error } = await stripe.confirmPayment({
+                elements: elementsRef.current,
+                confirmParams: { return_url: new URL(returnPath, window.location.origin).toString() },
+              });
+              // Only reached when Stripe could not redirect: a decline, a
+              // validation error, or an authentication the customer abandoned.
+              setPayError(error?.message ?? "The payment was not completed.");
+              setState("ready");
+            }}
+          >
+            {state === "busy" ? "Processing…" : `Pay ${amountLabel}`}
+          </button>
+        </>
+      ) : null}
       {state === "loading" ? (
         <p className="ev-note">
           <Loader2 size={13} style={{ verticalAlign: -2, marginRight: 5 }} aria-hidden />

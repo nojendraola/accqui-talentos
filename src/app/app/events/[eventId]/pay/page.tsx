@@ -87,7 +87,7 @@ export default async function PayPage({ params, searchParams }: Props) {
               clientSecret={session.clientSecret}
               publishableKey={process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? null}
               amountLabel={amountLabel}
-              returnPath={`/app/events/${event.id}/confirmation`}
+              returnPath={`/app/events/${event.id}/confirmation?order=${encodeURIComponent(orderId)}`}
               simulate={session.provider === "development"
                 ? async (outcome: string) => {
                   "use server";
