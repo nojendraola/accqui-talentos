@@ -1,117 +1,122 @@
-# Events offline scanner: operating policies O1, O2, O3 (PROPOSED, NOT APPROVED)
+# Events offline scanner: operating rules and pending values
 
-Status: **recommendation only, 16 September 2026.** Nothing here is implemented, and nothing that
-depends on it (packs, admission records, revocation, handover) may be built until each policy is
-approved. It refines the earlier drafts in `events-ticketing-v1.md` ("Offline admission") and
-`EVENTS_TICKETING_DESIGN_REVIEW.md`, and it follows two recorded decisions (`DECISIONS.md`):
-- one active offline scanner per event, with no silent failover;
-- automated refunds are deferred, so manual handling coordinates cash, points and ticket invalidation.
+Status, 16 September 2026:
+- **Operating rules:** confirmed by the product owner (§2).
+- **Timing values:** still pending approval (§3).
+- **Implementation:** none of the dependent behaviour exists. The foundation that does not depend
+  on the pending values is described in `events-scanner-verification-core.md`.
 
-## Why these decisions exist
+This replaces the earlier O1/O2/O3 drafts in `events-ticketing-v1.md` ("Offline admission") and
+`EVENTS_TICKETING_DESIGN_REVIEW.md` wherever they differ.
 
-The door phone may have no signal. The verification core (#49) can prove offline that a QR code
-is a genuine Accqui ticket for this event. It **cannot** prove the ticket is still valid
-(not refunded) or not already used. Those facts come from a **pack**: a snapshot of the event's
-tickets, downloaded while online. A snapshot goes stale, so three questions follow:
-- **O1:** when is the snapshot taken?
-- **O2:** what happens to changes after it?
-- **O3:** how does the snapshot move to another phone?
+## 1. Why these rules exist
 
-## O1: sales freeze and pack preparation
+A door phone may have no signal:
+- **The QR code** proves offline that Accqui issued a ticket for this event. It cannot prove the
+  ticket is still wanted or not already used.
+- **The pack** supplies those facts: the event's ticket list, signed by Accqui and downloaded
+  while online. A pack is a snapshot, so it goes stale.
+- **A disconnected phone** cannot be reached or switched off by the server.
 
-**Recommendation.**
-1. **Sales close** at a per-event cutoff. The default is **2 hours before `starts_at`**. Staff may
-   set an earlier cutoff, but not one later than 60 minutes before the start.
-   - The cutoff blocks new reservations and new payment attempts.
-   - The event page shows the cutoff time.
-2. **In-flight payments:** checkouts already paying get **30 minutes** to finish. After that, open
-   payment attempts are cancelled through the existing provider flow (#46).
-3. **Preparation is refused** while any order for the event is unresolved:
-   - `RESERVED` or `PENDING_PAYMENT` with an open attempt;
-   - settled but tickets not yet issued;
-   - Stripe `processing`.
+## 2. Confirmed operating rules
 
-   A staff member resolves each one. The only escape is an **explicit, recorded exclusion** of that
-   order, which is then handled manually (the customer cannot enter with it).
-4. **Pack contents:** event, version, authority epoch, ticket ids and status, and public verification
-   keys, in a signed manifest with a count and hash. There is **no customer name or email**.
-5. **Validity:** from preparation until **event `ends_at` + 2 hours**, and never more than
-   **24 hours** old. An expired pack admits nobody. (`ends_at` already exists on events.)
+### 2.1 One active offline scanning device per event
+- Only one device holds the event's offline scanning authority at a time. Two offline devices
+  cannot see each other's scans, so one ticket could be admitted twice.
+- There is **no separate one-entrance restriction**. The limit is one active device, not one door.
+- A copied browser profile or restored storage cannot be ruled out cryptographically, so custody
+  of the device is also an operational duty.
 
-**For staff at an event.**
-- Nobody can buy tickets online after the cutoff, and there are no door sales in v1.
-- Before leaving for the venue, someone prepares the pack on the door phone while online. The phone
-  must show "Ready" with the ticket count and preparation time.
-- If preparation is blocked, the screen names the stuck orders. A staff member resolves or excludes
-  each one; they are not bypassed silently.
-- Someone who bought after the pack was made cannot happen, because sales were already closed.
+**For staff:** one named person holds the event's scanning phone.
 
-## O2: changes after the pack exists
+### 2.2 Handover, and what happens without one
+A replacement device is prepared **only after** the old device has, in order:
+1. synchronised every admission to the server;
+2. had any conflicts resolved;
+3. been disabled locally, so it can no longer admit;
+4. surrendered its authority to the server.
 
-**Recommendation.**
-1. **Queued, not instant.** After preparation, a refund, cancellation or fraud block marks the ticket
-   **"revocation pending"** on the server. It takes effect at the door only when the active phone next
-   connects, uploads its scans, and installs **and acknowledges** a fresh pack. The phone tries to
-   sync automatically whenever it has signal, every few minutes.
-2. **Honest status.** Staff screens say "pending on door phone" until acknowledgement. They never say
-   "rejected at the door" before that.
-3. **Money waits** (refunds are manual today). Cash and points are returned only after one of these:
-   - the door phone acknowledged the revocation; or
-   - after the event, the synced scan log shows the ticket was never admitted.
+If any step cannot happen (old phone lost, broken, unreachable or unsynchronised):
+- **pause digital admission** for the event and **escalate**;
+- **no takeover** based only on a supervisor's remote approval, because the server cannot
+  immediately disable a disconnected phone and it may still be admitting;
+- no silent or time-based failover.
 
-   If the ticket was admitted before acknowledgement, the case goes to review. There is no automatic
-   refund.
-4. **Urgent cases** (safety, confirmed fraud) that cannot wait for a sync use a **door stop**:
-   - the supervisor gives door staff the ticket reference;
-   - the instruction, the person giving it and the time are recorded against the order.
+Consequence: digital admission for that event stays paused until the old device is recovered
+and completes the handover. What happens at the venue meanwhile is decided by the escalation,
+outside the app.
 
-**For staff at an event.**
-- A refund requested on the day does not instantly stop the ticket. Staff tell the customer the
-  refund completes after the event check.
-- If the door phone has signal, the change reaches it within minutes. The staff screen shows
-  "acknowledged" when it has.
-- In an emergency, the supervisor tells the door person which reference to refuse. That is a human
-  instruction, and it is recorded.
+**For staff:** swap phones only where the old phone has signal, and let the handover finish before
+using the new phone. If the phone is lost or dies unsynchronised, stop scanning and escalate.
 
-## O3: one active phone, and handing over
+### 2.3 Server-recorded vs scanner-acknowledged ticket changes
+A ticket change has two separate states, and screens must show which one applies:
+- **Recorded on the server:** the change exists in Accqui's database.
+- **Acknowledged by the scanner:** the active device has installed a pack version containing
+  the change and reported that version back.
 
-**Recommendation.**
-1. **One entrance, one active phone per event in v1.** Two offline phones cannot know about each
-   other's scans, so the same ticket could enter twice. Multiple entrances need online scanning or
-   split ticket sets, which is later work.
-2. **Planned handover** (battery, shift change) requires the old phone to be **online**:
-   - it uploads every scan;
-   - it surrenders its authority, which deletes its pack so it can no longer admit;
-   - it is physically removed from the door.
+Until acknowledgement, the offline device still works from its older pack. Nothing may claim that
+an offline phone learns of a change immediately.
 
-   Only then is the new phone enabled. Its fresh pack shows those tickets as used.
-3. **Lost, broken or unreachable phone.** Nothing takes over automatically, and admission pauses.
-   A named **supervisor** may perform an **emergency takeover**, recording:
-   - who performed it and why;
-   - the old phone's last sync time.
+**For staff:** "recorded" does not mean the door knows. Only "acknowledged by the scanner" does.
 
-   Then:
-   - the old phone's authority is revoked on the server (its later uploads are kept as evidence
-     and conflicts are flagged, but it can never admit again);
-   - the new phone gets a new epoch and shows a warning: *"Scans on the previous phone after HH:MM
-     are unknown. A ticket shown as unused may already have entered."* Staff then rely on
-     wristbands or stamps for anyone who claims to have entered already.
-4. **Custody is a person, not software.** A browser cannot prove there is only one physical phone
-   (storage can be copied). One named staff member holds the door phone.
+### 2.4 Checkout deadline and pack preparation
+- **A checkout deadline triggers payment reconciliation** with Stripe. It never automatically
+  releases inventory or points while the payment may still complete.
+  - Release still requires the provider to confirm the payment cannot succeed (as today, #46).
+- **A pack is prepared only when every order for the event is resolved:** paid and issued, or
+  safely released.
+  - Unresolved payments **cannot be bypassed** by excluding orders from the pack.
+  - A payment that stays unresolved blocks pack preparation and is escalated.
+- **Today's code** marks an expired reservation as overdue for staff and reconciles only on
+  request (`POST /v1/orders/:id/payment/reconcile`). It never releases on a timer. Starting
+  reconciliation automatically at the deadline is not built.
 
-**For staff at an event.**
-- Bring one charged phone and a power bank for the single entrance.
-- To swap phones, do it where there is signal: sync, surrender, then enable the replacement.
-- If the phone is lost or dies unsynced, doors pause until the supervisor does the recorded
-  takeover. Expect to check wristbands for re-entry claims during the gap.
+### 2.5 Refunds and cancellations
+No refund or cancellation feature exists or will be built. Requests are handled manually.
 
-## Values to approve
+**Open question for the scanner:** how a manually handled refund becomes a *server-recorded* ticket
+change. Without a way to record it, the next pack still lists that ticket as admissible. The answer
+must not become a refund or cancellation feature.
 
-| Parameter | Recommended |
-| --- | --- |
-| Sales cutoff | 2 h before start (earliest any time; latest 60 min before start) |
-| In-flight payment grace | 30 min after cutoff, then cancel through Stripe |
-| Pack validity | until `ends_at` + 2 h, maximum age 24 h |
-| Background sync attempt | every 5 min while the phone has signal |
-| Emergency takeover | named supervisor, recorded; depends on the staff identity work (ID-01) |
-| Entrances in v1 | one |
+## 3. Values still pending approval (with recommendations)
+
+| Decision | Recommendation | Why |
+| --- | --- | --- |
+| **Sales cutoff** before the event starts | **2 hours** by default; an earlier time allowed per event | Leaves time for deadline reconciliation to finish, the pack to be prepared, and the device to be acknowledged before doors |
+| **Checkout window** for a payment already in progress at the cutoff | **30 minutes**, after which reconciliation starts (never release while the payment may complete) | Card payments, including 3-D Secure, normally resolve within minutes |
+| **Pack freshness:** the latest a pack may be prepared before use | **No more than 24 hours** before the event starts | Limits how stale the ticket list can be |
+| **Pack expiry** | **Event end + 2 hours**; an expired pack admits nobody | Covers late finishes without leaving a usable list on a phone for days |
+
+Approving these values would allow the server-side cutoff, reconciliation trigger and pack
+preparation to be designed. The handover and acknowledgement flows also need the staff
+authorization in §4.
+
+## 4. Identity: what exists and what the scanner still needs
+
+Checked against code on `main`, 16 September 2026.
+
+**Exists, and shared across products (merged: accqui-mobile #1 and #6, accqui-talentos #36):**
+- **The identity bridge.**
+  - It verifies a Supabase web session: ES256 via JWKS, issuer `<project>/auth/v1`, audience
+    `authenticated`, anonymous users refused.
+  - It maps the session to a Rewards member through
+    `accqui.members.external_auth_subject = supabase:<uuid>`.
+  - The website's Rewards gateway uses it.
+  - It is off unless configured (`SUPABASE_AUTH_PROJECT_URL`); its docs record staging only.
+- **Roles reachable through it:**
+  - member;
+  - Supabase super-admin (live `profiles.role` check);
+  - partner staff (owner, manager, staff or readonly, for merchant partners).
+- **Not reachable through it:** the Accqui operator roles (`accqui_role`), which today come only
+  from Firebase claims.
+
+**Absent: scanner-specific staff authorization:**
+- **Wiring:** the Events service is not connected to the bridge. Its production member and staff
+  authorizers refuse every request.
+- **Roles:** there is no Events staff role and no per-event scanner-operator grant.
+  (Partner-staff access is not event staff access.)
+- **Devices:** there is no scanner device enrollment, no authority epoch per device, and no
+  surrender or handover record.
+- **Scoping:** staff endpoints use one all-or-nothing development staff check, with no per-event or
+  per-action scoping.
