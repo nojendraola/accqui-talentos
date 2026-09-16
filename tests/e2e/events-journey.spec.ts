@@ -114,6 +114,29 @@ test.describe("Quantity control and no per-person limit", () => {
     await expect(page.getByRole("button", { name: "One more ticket" })).toBeDisabled();
   });
 
+  test("counts every press of + and − even when the page is slow to catch up", async ({ page }) => {
+    // Regression, found by CI on 16 Sep 2026: two quick presses of + gave 2, not
+    // 3, because each press read the quantity from the URL, which updates
+    // asynchronously. Navigation data requests are slowed here so the race is
+    // deterministic rather than dependent on how fast the machine is.
+    await page.goto(`/app/events/${EVENT}?quantity=1&points=0`);
+    await page.route(/[?&]_rsc=/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      await route.continue();
+    });
+    const more = page.getByRole("button", { name: "One more ticket" });
+    const input = page.getByLabel("How many tickets?");
+    await more.click();
+    await more.click();
+    await more.click();
+    await expect(input).toHaveValue("4");
+    await expect(page).toHaveURL(/quantity=4(&|$)/, { timeout: 15_000 });
+    await page.getByRole("button", { name: "One fewer ticket" }).click();
+    await page.getByRole("button", { name: "One fewer ticket" }).click();
+    await expect(input).toHaveValue("2");
+    await expect(page).toHaveURL(/quantity=2(&|$)/, { timeout: 15_000 });
+  });
+
   test("explains an out-of-range entry and keeps the last valid quantity", async ({ page }) => {
     await page.goto(`/app/events/${EVENT}?quantity=2&points=0`);
     const panel = page.getByRole("complementary", { name: "Choose your tickets" });

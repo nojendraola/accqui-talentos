@@ -71,7 +71,14 @@ export function BookingPanel(props: BookingPanelProps) {
   const maxQuantity = Math.max(remainingTickets, 1);
   const availablePoints = points.mode === "unavailable" ? 0 : points.available;
 
-  const quantity = Math.min(Math.max(readInt(params.get("quantity"), 1), 1), maxQuantity);
+  const urlQuantity = Math.min(Math.max(readInt(params.get("quantity"), 1), 1), maxQuantity);
+  // The quantity the customer last chose, held until the URL catches up.
+  // router.replace updates the URL asynchronously; without this, quick presses
+  // of + each read the OLD quantity from the URL and increments were lost
+  // (found by CI, 16 Sep 2026). Cleared as soon as the URL agrees.
+  const [pendingQuantity, setPendingQuantity] = useState<number | null>(null);
+  if (pendingQuantity !== null && pendingQuantity === urlQuantity) setPendingQuantity(null);
+  const quantity = pendingQuantity ?? urlQuantity;
   const ceiling = points.mode === "unavailable"
     ? 0
     : maxApplicablePoints(quantity, regularPence, minimumPence, availablePoints);
@@ -109,7 +116,10 @@ export function BookingPanel(props: BookingPanelProps) {
   const commitQuantity = (value: number) => {
     const clamped = Math.min(Math.max(value, 1), maxQuantity);
     setDraft(null);
-    if (clamped !== quantity) setParams({ quantity: clamped });
+    if (clamped !== quantity) {
+      setPendingQuantity(clamped);
+      setParams({ quantity: clamped });
+    }
   };
 
   const outcome = quoteTickets({
@@ -191,6 +201,7 @@ export function BookingPanel(props: BookingPanelProps) {
               setDraft(raw);
               const value = parseQuantity(raw);
               if (value !== null && value >= 1 && value <= maxQuantity && value !== quantity) {
+                setPendingQuantity(value);
                 setParams({ quantity: value });
               }
             }}
