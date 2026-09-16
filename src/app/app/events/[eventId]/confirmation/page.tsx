@@ -94,9 +94,11 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
             <b>Tickets reserved.</b> This is a real row in PostgreSQL, holding{" "}
             {reservation.quantity} {reservation.quantity === 1 ? "ticket" : "tickets"}{" "}
             of Accqui&rsquo;s allocation, with its per-ticket prices frozen. It is{" "}
-            <b>not paid</b>: no payment was taken, no ticket was issued, and the points
-            are held by the <b>development Rewards adapter</b>, not spent in the Accqui
-            Rewards ledger.
+            <b>not paid</b>: no payment was taken and no ticket was issued. The points
+            are only held, not spent —{" "}
+            {balance?.source === "rewards-service"
+              ? "by the local Rewards service, in its development database."
+              : "by the development Rewards adapter, not in the Accqui Rewards ledger."}
           </div>
         ) : (
           <div>

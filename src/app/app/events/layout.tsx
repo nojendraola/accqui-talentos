@@ -28,6 +28,7 @@ import { FlaskConical } from "lucide-react";
 import { PartnersJourneyNav } from "@/components/events/PartnersJourneyNav";
 import { isPreviewEnabled } from "@/lib/events/preview-fixtures";
 import { catalogueSource } from "@/lib/events/catalogue";
+import { memberPointsBalance } from "@/lib/events/reservations";
 import "@/app/designs/events.css";
 
 export const metadata: Metadata = {
@@ -36,10 +37,16 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function EventsJourneyLayout({ children }: { children: React.ReactNode }) {
+export default async function EventsJourneyLayout({ children }: { children: React.ReactNode }) {
   // Fail closed. In production, or in any environment that did not explicitly
   // set EVENTS_PREVIEW_ENABLED="true", this whole subtree does not exist.
   if (!isPreviewEnabled()) notFound();
+
+  // Which points implementation the booking service actually resolved. The
+  // service labels its answer, so the banner states what is connected rather
+  // than what used to be connected. Unreadable is treated as the adapter.
+  const pointsSource = catalogueSource() === "service" ? (await memberPointsBalance())?.source : undefined;
+  const realRewards = pointsSource === "rewards-service";
 
   return (
     <div className="ev-journey">
@@ -57,10 +64,20 @@ export default function EventsJourneyLayout({ children }: { children: React.Reac
             These events, prices and reservations come from the Events booking
             service and its PostgreSQL database: a reservation here really holds
             Accqui allocation and really freezes its per-ticket prices. What is
-            still <b>not</b> real: no payment is taken, no ticket is issued, the
-            QR codes shown are <b>not valid for entry</b>, and Accqui Points are
-            held by a <b>development adapter</b> — never spent or debited in the
-            Accqui Rewards ledger.
+            still <b>not</b> real: no real money is taken, no ticket is issued, and the
+            QR codes shown are <b>not valid for entry</b>.{" "}
+            {realRewards ? (
+              <>
+                Accqui Points are held and redeemed by the <b>local Rewards service</b> in
+                its own development database, for a development identity — not a hosted
+                ledger or a real account.
+              </>
+            ) : (
+              <>
+                Accqui Points are held by a <b>development adapter</b> — never spent or
+                debited in the Accqui Rewards ledger.
+              </>
+            )}
           </div>
         ) : (
           <div>
