@@ -635,3 +635,55 @@ Nothing was released.
 
 **Still not tested against Stripe:** declines, 3-D Secure, duplicate or delayed webhook
 redelivery, refunds, disputes, cancellation races (scenarios 2–9 in §8).
+
+---
+
+## 15. Bounded Stripe test-mode verification (16 September 2026)
+
+Every scenario used a **dedicated test order** on the event "Stripe Verification — scenarios"
+(or, for scenario 1, "… decline and retry"). The booking service ran as `ticketing_api_local` and
+the worker as `ticketing_worker_local`. Payments were confirmed server-side with Stripe's
+documented test PaymentMethods (`pm_card_visa`, `pm_card_chargeDeclined`,
+`pm_card_authenticationRequired`), so no card number was typed. Raw evidence is kept outside the
+repository in `run/scenario-evidence.json`.
+
+**Legend.** REAL means a real Stripe test-mode API call, event or redelivery. FAULT means a
+synthetic fault injected locally around real Stripe activity.
+
+| # | Scenario | Kind | Result |
+| --- | --- | --- | --- |
+| 1 | Decline, then successful retry on the same order | REAL (decline via `pm_card_chargeDeclined`; events replayed late with `stripe events resend`; retry with `pm_card_visa`) | Late `payment_failed` applied: attempt **kept open**, intent `REQUIRES_PAYMENT`, nothing cleared. Resume **reused the same intent**. Success settled once and issued 1 ticket. Stripe: 1 failed + 1 succeeded charge. Local: 1 intent row |
+| 2a | Authentication required, abandoned | REAL (`pm_card_authenticationRequired`, never completed) | Stripe `requires_action` (`redirect_to_url`); release attempted **refused** (409 `payment_outcome_uncertain`); cancel through Stripe → `canceled`; release then succeeded; 0 charges |
+| 2b | Authentication required, completed in a browser | REAL, **needs a person** | **Pending.** Order `7c79ccf8` reserved; awaiting the browser 3-D Secure step with test card 4000 0025 0000 3155 |
+| 3 | Browser closed before confirmation | REAL (server-side confirm; no browser before settlement) | Settled from the webhook alone: `PAID`, 400 points `REDEEMED`, 2 tickets `ISSUED`. The confirmation page, opened afterwards, reads "Your test tickets are issued" |
+| 4 | Duplicate / redelivered webhooks | REAL redelivery (`stripe events resend`; success event delivered 3× and charge event 2×, all 200 per listener log) | No change: payment events 5→5, outbox 4→4, tickets 2→2, redemption entries 1→1, issuances 1, deliveries 1, Stripe charges 1, balance unchanged |
+| 5 | Delayed webhook processing and worker restart | REAL payment + REAL late redelivery; FAULT: listener stopped, worker stopped, worker `SIGKILL` | While delivery was down: Stripe `succeeded`, local `PENDING_PAYMENT`, points `HELD`, **release refused** (409). After late delivery with no worker: intent `SUCCEEDED`, `SETTLE_ORDER` queued, nothing settled. The worker was started and `SIGKILL`ed after 0.4 s: the kill landed **between** items (settled, issuance queued), not inside one; mid-item crashes stay covered by the synthetic test. Restart: issued once; 1 redemption, 1 issuance, 1 charge |
+| 6 | Rewards outage after successful payment, then recovery | REAL payment (800 points); FAULT: settlement worker pointed at an unreachable Rewards address | During the outage: order `PAID` (seats committed), points still `HELD`, `SETTLE_ORDER` retrying with backoff (4 attempts), issuance not queued, nothing released. After restoring: `REDEEMED` with **1** redemption entry, 1 issuance, 1 delivery, 1 charge (£20.00) |
+| 7a | Cancellation wins the race | REAL | Staff cancel → Stripe `canceled`; a later confirm on that intent was **rejected by Stripe** (`payment_intent_unexpected_state`); 0 charges; release succeeded |
+| 7b | Payment success wins the race | REAL (success, then staff cancel before the webhook was processed) | Cancel reported `succeeded_instead`; release **refused** (`already_paid`); exactly 1 `SETTLE_ORDER`, 1 redemption (200 points), 1 issuance, 1 charge (£11.00); audit records `payment.cancel_lost_race` |
+
+**Synthetic only, not Stripe:**
+- A success webhook for an intent recorded `CANCELLED` is escalated (unit test).
+- Provider `processing`, `requires_action` or unreachable during cancel retains every hold (unit tests with a scripted provider).
+- Crashes inside an issuance transaction.
+- Concurrent issuers.
+
+**Webhook mapping, checked against Stripe's documentation and real payloads.** Payloads came
+from two standalone test PaymentIntents linked to no order: one refunded, one confirmed with
+`pm_card_createDispute`. At api_version `2026-08-26.dahlia`:
+- `charge.*` objects are charges (`ch_`).
+- `charge.refund.updated` and `refund.*` objects are refunds (`re_`, with `charge`).
+- `charge.dispute.*` objects are disputes (`du_`, with `charge`).
+- All carry `payment_intent` as a string; a dispute's is documented nullable.
+
+**Refunds and disputes are NOT handled.** They are escalated to the staff attention queue with
+that stated plainly. See `architecture/events-refunds-proposal.md`.
+
+**CLI note.** At 18:43 the running `stripe listen` exited with "expired OAuth token" after "Session
+expired, reconnecting". The stored CLI authorisation was **not** expired: `stripe listen
+--print-secret` and `stripe get /v1/account` still worked for Accqui sandbox, and the signing
+secret matched `STRIPE_WEBHOOK_SECRET` by hash. The listener now runs under a supervisor loop that
+restarts it. Missed events are replayed with `stripe events resend`.
+
+**Development member balance after the scenarios:** confirmed 400, held 0, available 400.
+That is 2,200 minus the points spent by scenarios 3 (400), 5 (400), 6 (800) and 7b (200).
