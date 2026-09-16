@@ -17,9 +17,17 @@ except:
    re-triggered it (no force-push, no content change). Both jobs passed on #47 `208ef5f`
    (run 35147382576), #48 `a8546d9` (run 35146909218) and #49 `6896bed` (run 35146614322).
    #43–#46 fail only because they predate the CI fix (#47). That is expected; see §5.
-3. **Refunds:** deferred; the user said the policy questions are not a blocker for other work. Do not implement until they are answered. Questions:
-   `docs/architecture/events-refunds-proposal.md` §7.
-4. **Scanner:** next work needs O1/O2/O3 approval (§8).
+3. **Refunds and cancellations: no feature; handled manually (scope correction, ~22:15 BST).**
+   - Customer pages and the ticket email say only: "For refund or cancellation requests, please
+     email ola@accqui.com." The address was given by the user.
+   - `events-refunds-proposal.md` is DEFERRED; do not request its policies.
+   - Checkout safety is unaffected.
+4. **Scanner:** operating rules confirmed. Pending approval: sales cutoff, checkout window, pack
+   freshness and expiry. Foundation built in #49: pack format and admission decision (§8).
+   - Next independent work: none that avoids the pending values, staff/device authorization or
+     physical devices, except IndexedDB journal logic (still needs the device matrix before any claim).
+   - Open question: how a manual refund becomes a server-recorded ticket change without a refund
+     feature.
 
 ## 2. Repositories, worktrees, branches, PRs
 
@@ -49,8 +57,8 @@ Draft PR stack in `nojendraola/accqui-talentos`; nothing merged or deployed:
 - #45 `claude/events-stripe-evidence`: first real payment evidence, `charge.*` → `payment_intent`, Pay-button e2e (fake Stripe.js)
 - #46 `claude/events-payment-cancellation`: decline keeps attempt open, strict-older staleness, staff cancel through Stripe, release guard, webhook family mapping
 - #47 `claude/events-ci`: Events CI job, plus `0adf1ba` quantity double-press race fix
-- #48 `claude/events-stripe-scenarios` → base #47: §15 evidence, refunds proposal, this handoff
-- #49 `claude/events-scanner-verification` → base #47: scanner verification core
+- #48 `claude/events-stripe-scenarios` → base #47: §15 evidence, deferred refunds proposal, manual refund contact line, identity-comment correction, this handoff
+- #49 `claude/events-scanner-verification` → base #47: scanner foundation (credential verification, `ACQP1` pack format, admission decision) and the operating rules
 
 Mobile: PR `nojendraola/accqui-mobile#7`, unchanged.
 
@@ -141,27 +149,40 @@ Unresolved or noted issues, not fixed:
 
 Development member balance at handoff: confirmed 400, held 0, available 400. That is fully explained: seed 2,470 + top-up 2,930 − redemptions 1,200/800/1,200/400/400/800/200.
 
-## 7. Refunds
+## 7. Refunds and cancellations
 
-Not implemented. Refund and dispute events are only escalated to the attention queue. Proposal and
-13 open decisions: `docs/architecture/events-refunds-proposal.md`.
+No feature, and none is to be built. Requests are handled manually by email (ola@accqui.com).
+Stripe refund and dispute events are only escalated to the attention queue.
+`docs/architecture/events-refunds-proposal.md` is DEFERRED; its questions are not requested.
 
 ## 8. Scanner
 
-**Done:** the offline credential verification core (#49): Web Crypto, trust domain first, key id
-derived from the key, vectors shared with the signer, and real tickets verified; production
-rejects development keys. `docs/architecture/events-scanner-verification-core.md`.
+**Done (#49), libraries only:**
+- **Credential verification core:** Web Crypto, trust domain first, key id derived from the key,
+  vectors shared with the signer, real tickets verified; production rejects development keys.
+- **`ACQP1` pack format:** signed, domain-separated, and bound to the scanner device, pack version
+  and authority epoch. Node and browser verifiers share 17 vectors.
+- **Offline admission decision (`decideAdmission`):** pure. An ADMIT is a proposed record only.
 
-**Awaiting approval:**
-- **O1** sales/finality freeze and pack preparation.
-- **O2** revocation after preparation.
-- **O3** handover requiring old-device surrender.
+Details: `docs/architecture/events-scanner-verification-core.md`.
 
-The recorded direction is one active offline authority per event with no silent failover (see
-DECISIONS). The details are not approved.
+**Confirmed rules** (`docs/architecture/events-scanner-operating-policies.md`, DECISIONS):
+- one active offline scanning device per event, with no one-entrance restriction;
+- no remote-approval takeover: pause digital admission and escalate;
+- handover = sync, resolve conflicts, disable locally, surrender, then prepare the replacement;
+- server-recorded vs scanner-acknowledged changes kept distinct;
+- a checkout deadline triggers reconciliation (never release), and unresolved payments cannot be
+  excluded from a pack.
 
-**Not started:** admission records, packs, IndexedDB/PWA durability, camera on physical devices,
-production keys.
+**Pending approval:** sales cutoff (recommended 2 h), checkout window (30 min), pack freshness
+(no more than 24 h before start), pack expiry (event end + 2 h).
+
+**Identity (verified on main):** the shared Supabase↔Rewards bridge is merged (accqui-mobile
+#1/#6, accqui-talentos #36; off unless configured). Absent: the Events service's use of it, Events
+staff roles, per-event scanner operators, device enrollment and authority epochs.
+
+**Not built:** pack preparation endpoint, deadline reconciliation trigger, handover/sync/
+acknowledgement, IndexedDB/PWA durability, camera on physical devices, production keys.
 
 ## 9. Decisions to preserve (see docs/DECISIONS.md)
 
@@ -169,7 +190,7 @@ production keys.
 - GCP is the target; the Rewards Cloud SQL ledger owns points.
 - No per-person ticket cap; inventory availability applies.
 - Available points come from Rewards; price floors and 200 points = £1 unchanged.
-- Automated refunds deferred; manual handling must coordinate cash, points and ticket invalidation.
-- One active offline scanner per event; no silent offline failover.
+- No refund or cancellation feature; requests handled manually via ola@accqui.com, with no eligibility or timeline promised. Checkout safety is preserved.
+- One active offline scanning device per event (no one-entrance restriction); no remote-approval takeover; handover only after sync, conflict resolution, local disable and surrender.
 - No merges, deployments, paid provisioning, production migrations or live payments without explicit authorisation.
 - Preserve the successful £30 test order and its tickets.
