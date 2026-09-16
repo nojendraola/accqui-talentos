@@ -31,6 +31,7 @@ import { findCatalogueEvent } from "@/lib/events/catalogue";
 import { inProgressOrders, memberPointsBalance } from "@/lib/events/reservations";
 import { newIdempotencyKey, reservationsEnabled } from "@/lib/events/reservations";
 import { CheckoutsInProgress } from "@/components/events/CheckoutsInProgress";
+import { RefundContact } from "@/components/events/RefundContact";
 import { reserveAction } from "./actions";
 
 export const metadata: Metadata = { title: "Checkout" };
@@ -152,10 +153,9 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
               ))}
             </ul>
             <p className="ev-note">
-              Each ticket keeps its own cash and points amount. If a ticket is ever
-              refunded, that is the exact amount returned — the discount is not
-              re-divided after the fact.
+              Each ticket keeps its own cash and points amount.
             </p>
+            <RefundContact />
           </section>
 
           <section className="ev-panel">

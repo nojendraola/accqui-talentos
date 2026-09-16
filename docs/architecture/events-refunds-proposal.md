@@ -1,9 +1,22 @@
-# Proposal: staff refunds, cancellation and durable recovery (NOT IMPLEMENTED)
+# Proposal: staff refunds, cancellation and durable recovery (DEFERRED, NOT PLANNED)
 
-Status: **proposal only, 16 September 2026.** Nothing in this document exists in code. Today a
-refund, dispute or event cancellation is at most **escalated to the staff attention queue**:
-no ticket is invalidated, no points are reversed, no order changes state, and no money is
-returned by Accqui. The policy choices in §7 must be decided before implementation starts.
+Status: **DEFERRED, 16 September 2026 (scope correction by the product owner).** Do not build
+any customer or staff refund or cancellation feature, interface, workflow or automation from
+this document. Refund and cancellation requests are handled **manually**; customers are told
+only: "For refund or cancellation requests, please email ola@accqui.com." No eligibility,
+amount or timeline is promised.
+
+This file is kept as a record of analysis only. **Its questions in §7 are not awaiting a
+decision and are not blockers.**
+
+Separate from this, and NOT deferred: checkout safety that already exists stays as it is.
+That covers failed-payment handling, duplicate prevention, payment reconciliation, and safe
+release of unpaid reservations (release only after the provider confirms the payment cannot
+succeed, #46).
+
+Nothing in this document exists in code. Today a refund, dispute or event cancellation is at
+most **escalated to the staff attention queue**: no ticket is invalidated, no points are
+reversed, no order changes state, and no money is returned by Accqui.
 
 ## 1. What exists today, and what does not
 
@@ -137,7 +150,7 @@ refund fails is decision 7.3.
 - Automatic payouts other than a Stripe refund to the original payment method.
 - Production enablement.
 
-## 7. Policy decisions needed BEFORE implementation
+## 7. Questions recorded for any future revival (NOT requested; not blockers)
 
 1. **Who may refund**, and is there a second approver or an amount threshold?
 2. **Eligibility and deadlines.** Until when before the event is a refund allowed? Customer-requested

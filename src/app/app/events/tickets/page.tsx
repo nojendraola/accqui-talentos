@@ -21,6 +21,7 @@ import Link from "next/link";
 import { CalendarDays, MapPin, Ticket as TicketIcon } from "lucide-react";
 import { DemoQr } from "@/components/events/DemoQr";
 import { TicketQr } from "@/components/events/TicketQr";
+import { RefundContact } from "@/components/events/RefundContact";
 import { myIssuedTickets, type IssuedOrder } from "@/lib/events/tickets";
 import {
   formatEventTime,
@@ -146,6 +147,7 @@ export default async function MyTicketsPage() {
         Entry conditions are set by the venue and shown on each event page. Tickets
         cannot be transferred in this version.
       </p>
+      <RefundContact />
     </>
   );
 }
@@ -240,6 +242,7 @@ function IssuedTickets({ orders }: { orders: readonly IssuedOrder[] }) {
         cannot be transferred in this version. The confirmation email, when captured,
         links here and does not contain the codes.
       </p>
+      <RefundContact />
     </>
   );
 }

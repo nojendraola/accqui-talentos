@@ -40,7 +40,7 @@ An explicit list makes that a pull request.
 | --- | --- |
 | `card` (incl. Apple Pay, Google Pay, Link, which settle as cards) | **Enabled.** Definitive outcome in seconds |
 | Bacs, SEPA, Pay by Bank, bank transfer, Konbini, OXXO, Boleto | **Excluded.** Days to a definitive outcome; incompatible with a never-timer-released hold |
-| Klarna, Clearpay and other BNPL | **Excluded for now.** Authorisation is prompt, but refunds and disputes run through the provider's own flow, which the unbuilt cancellation workflow would have to understand first |
+| Klarna, Clearpay and other BNPL | **Excluded for now.** Authorisation is prompt, but refunds and disputes run through the provider's own flow, which manual refund handling would have to cover |
 
 **Automatic capture**, not manual. Manual capture would add a fourth state
 (`requires_capture`) and an authorisation that expires on Stripe's clock. The
@@ -103,7 +103,7 @@ decided about is noise. Only a failure to verify, or to record, may fail.
 | `payment_intent.succeeded` | amount checked, then **enqueued** for settlement |
 | `payment_intent.processing` | recorded. Nothing released — unknown means wait |
 | `payment_intent.payment_failed` / `canceled` | attempt cleared, order back to `RESERVED`. **Seat and points kept** |
-| `charge.refunded` / `charge.dispute.created` | **recorded for review** — these need the cancellation workflow, which is not built |
+| `charge.refunded` / `charge.dispute.created` | **recorded for review** — refunds and disputes are handled manually; no workflow is to be built |
 | anything else | recorded and ignored |
 | an intent we have no record of | **recorded for review**, never guessed at |
 

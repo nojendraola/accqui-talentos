@@ -677,7 +677,8 @@ from two standalone test PaymentIntents linked to no order: one refunded, one co
 - All carry `payment_intent` as a string; a dispute's is documented nullable.
 
 **Refunds and disputes are NOT handled.** They are escalated to the staff attention queue with
-that stated plainly. See `architecture/events-refunds-proposal.md`.
+that stated plainly. Refunds are handled manually and no feature is to be built; the proposal in
+`architecture/events-refunds-proposal.md` is deferred.
 
 **CLI note.** At 18:43 the running `stripe listen` exited with "expired OAuth token" after "Session
 expired, reconnecting". The stored CLI authorisation was **not** expired: `stripe listen

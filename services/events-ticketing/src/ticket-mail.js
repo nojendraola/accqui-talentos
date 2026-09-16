@@ -64,6 +64,12 @@ export function resolveTicketMailer(env = process.env) {
 const escape = (value) => String(value).replace(/[&<>"']/g, (c) => (
   { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+// Refunds and cancellations are handled manually; the message only says where to
+// write, never eligibility or timelines. Same address as the website
+// (src/components/events/RefundContact.tsx).
+export const REFUND_CONTACT_EMAIL = "ola@accqui.com";
+const REFUND_CONTACT_LINE = `For refund or cancellation requests, please email ${REFUND_CONTACT_EMAIL}.`;
+
 /** Render the message from STORED tickets. It deliberately carries no QR
  *  credential: a forwarded email must not be a set of tickets. */
 export function renderTicketEmail({ order, event, tickets, myTicketsUrl }) {
@@ -80,6 +86,8 @@ export function renderTicketEmail({ order, event, tickets, myTicketsUrl }) {
     "",
     `Show the codes from My tickets: ${myTicketsUrl}`,
     `Order ${order.id}`,
+    "",
+    REFUND_CONTACT_LINE,
   ].join("\n");
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escape(subject)}</title></head>
 <body style="font-family:system-ui,sans-serif;max-width:560px;margin:24px auto;color:#10162f">
@@ -89,6 +97,7 @@ export function renderTicketEmail({ order, event, tickets, myTicketsUrl }) {
 <ul>${tickets.map((t) => `<li>Ticket ${t.ordinal} of ${tickets.length} — reference <code>${escape(t.reference)}</code></li>`).join("")}</ul>
 <p>Your QR codes are in <a href="${escape(myTicketsUrl)}">My tickets</a>. They are not included in this email, so forwarding it does not share your tickets.</p>
 <p style="color:#667">Order ${escape(order.id)}</p>
+<p>For refund or cancellation requests, please email <a href="mailto:${REFUND_CONTACT_EMAIL}">${REFUND_CONTACT_EMAIL}</a>.</p>
 </body></html>`;
   return { subject, text, html };
 }
