@@ -59,6 +59,11 @@ try {
          'accqui_runtime.complete_waitlist_welcome(uuid)',
          'EXECUTE'
        ) AS complete_execute,
+       has_function_privilege(
+         current_user,
+         'accqui_runtime.join_waitlist(text,text,text,text,text,text,text,text,text,boolean)',
+         'EXECUTE'
+       ) AS legacy_join_execute,
        has_table_privilege(current_user, 'public.waitlist', 'SELECT') AS table_select,
        has_table_privilege(current_user, 'public.waitlist', 'INSERT') AS table_insert,
        has_table_privilege(current_user, 'public.waitlist', 'UPDATE') AS table_update,
@@ -74,6 +79,7 @@ try {
     schema_usage: true,
     join_execute: true,
     complete_execute: true,
+    legacy_join_execute: false,
     table_select: false,
     table_insert: false,
     table_update: false,
@@ -100,34 +106,48 @@ try {
           ]
         : [targetEmail, null, null, null, null, false],
     );
-    return rows[0];
+    return {
+      outcome: rows[0]?.outcome,
+      welcomes: rows.filter((row) => row.welcome_transition_id),
+    };
   };
 
   const created = await join(false);
   assert.equal(created.outcome, "created");
-  assert.ok(created.welcome_transition_id);
+  assert.equal(created.welcomes.length, 1);
+  const createdTransitionId = created.welcomes[0].welcome_transition_id;
+  assert.ok(createdTransitionId);
 
   const pendingReplay = await join(false);
   assert.equal(pendingReplay.outcome, "already_exists");
   assert.equal(
-    pendingReplay.welcome_transition_id,
-    created.welcome_transition_id,
+    pendingReplay.welcomes[0].welcome_transition_id,
+    createdTransitionId,
   );
-
-  const { rows: completedRows } = await client.query(
-    `SELECT accqui_runtime.complete_waitlist_welcome($1::uuid) AS completed`,
-    [created.welcome_transition_id],
-  );
-  assert.equal(completedRows[0]?.completed, true);
 
   const giveaway = await join(true);
   assert.equal(giveaway.outcome, "giveaway_completed");
-  assert.ok(giveaway.welcome_transition_id);
-  assert.notEqual(
-    giveaway.welcome_transition_id,
-    created.welcome_transition_id,
+  assert.equal(giveaway.welcomes.length, 2);
+  const giveawayTransition = giveaway.welcomes.find(
+    (transition) => transition.welcome_giveaway === true,
   );
-  assert.equal((await join(true)).outcome, "already_exists");
+  assert.ok(giveawayTransition?.welcome_transition_id);
+  assert.notEqual(
+    giveawayTransition.welcome_transition_id,
+    createdTransitionId,
+  );
+
+  for (const transition of giveaway.welcomes) {
+    const { rows: completedRows } = await client.query(
+      `SELECT accqui_runtime.complete_waitlist_welcome($1::uuid) AS completed`,
+      [transition.welcome_transition_id],
+    );
+    assert.equal(completedRows[0]?.completed, true);
+  }
+
+  const completedReplay = await join(true);
+  assert.equal(completedReplay.outcome, "already_exists");
+  assert.equal(completedReplay.welcomes.length, 0);
 
   await client.query("ROLLBACK");
   client.release();

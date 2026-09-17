@@ -45,7 +45,10 @@ async function join({
       giveaway !== null,
     ],
   );
-  return rows[0];
+  return {
+    outcome: rows[0]?.outcome,
+    welcomes: rows.filter((row) => row.welcome_transition_id),
+  };
 }
 
 async function completeWelcome(transitionId) {
@@ -98,6 +101,11 @@ async function run() {
          'accqui_runtime.complete_waitlist_welcome(uuid)',
          'EXECUTE'
        ) AS complete_execute,
+       has_function_privilege(
+         $1,
+         'accqui_runtime.join_waitlist(text,text,text,text,text,text,text,text,text,boolean)',
+         'EXECUTE'
+       ) AS legacy_join_execute,
        has_table_privilege($1, 'public.waitlist', 'SELECT') AS table_select,
        has_table_privilege($1, 'public.waitlist', 'INSERT') AS table_insert,
        has_table_privilege($1, 'public.waitlist', 'UPDATE') AS table_update,
@@ -113,6 +121,7 @@ async function run() {
     schema_usage: true,
     join_execute: true,
     complete_execute: true,
+    legacy_join_execute: false,
     table_select: false,
     table_insert: false,
     table_update: false,
@@ -146,21 +155,24 @@ async function run() {
   const plainEmail = email("plain");
   const plainCreated = await join({ targetEmail: plainEmail });
   assert.equal(plainCreated.outcome, "created");
-  assert.ok(plainCreated.welcome_transition_id);
+  assert.equal(plainCreated.welcomes.length, 1);
+  const plainTransitionId = plainCreated.welcomes[0].welcome_transition_id;
+  assert.ok(plainTransitionId);
   const plainBefore = await row(plainEmail);
   assert.equal(
     (await join({ targetEmail: plainEmail.toUpperCase() })).outcome,
     "already_exists",
   );
   assert.equal(
-    (await join({ targetEmail: plainEmail })).welcome_transition_id,
-    plainCreated.welcome_transition_id,
+    (await join({ targetEmail: plainEmail })).welcomes[0]
+      .welcome_transition_id,
+    plainTransitionId,
   );
-  assert.equal(await completeWelcome(plainCreated.welcome_transition_id), true);
-  assert.equal(await completeWelcome(plainCreated.welcome_transition_id), true);
+  assert.equal(await completeWelcome(plainTransitionId), true);
+  assert.equal(await completeWelcome(plainTransitionId), true);
   assert.equal(
-    (await join({ targetEmail: plainEmail })).welcome_transition_id,
-    null,
+    (await join({ targetEmail: plainEmail })).welcomes.length,
+    0,
   );
   assert.deepEqual(await row(plainEmail), plainBefore);
 
@@ -182,18 +194,32 @@ async function run() {
   const completionEmail = email("completion");
   const completionCreated = await join({ targetEmail: completionEmail });
   assert.equal(completionCreated.outcome, "created");
-  assert.equal(
-    await completeWelcome(completionCreated.welcome_transition_id),
-    true,
+  const completionTransitionId =
+    completionCreated.welcomes[0].welcome_transition_id;
+  const completionGiveaway = await join({
+    targetEmail: completionEmail,
+    giveaway: giveaway(3),
+  });
+  assert.equal(completionGiveaway.outcome, "giveaway_completed");
+  assert.equal(completionGiveaway.welcomes.length, 2);
+  assert.ok(
+    completionGiveaway.welcomes.some(
+      (transition) =>
+        transition.welcome_transition_id === completionTransitionId,
+    ),
   );
+  const giveawayTransition = completionGiveaway.welcomes.find(
+    (transition) => transition.welcome_giveaway === true,
+  );
+  assert.ok(giveawayTransition?.welcome_transition_id);
+  assert.notEqual(
+    giveawayTransition.welcome_transition_id,
+    completionTransitionId,
+  );
+  assert.equal(await completeWelcome(completionTransitionId), true);
   assert.equal(
-    (
-      await join({
-        targetEmail: completionEmail,
-        giveaway: giveaway(3),
-      })
-    ).outcome,
-    "giveaway_completed",
+    await completeWelcome(giveawayTransition.welcome_transition_id),
+    true,
   );
   assert.equal(
     (
@@ -203,6 +229,15 @@ async function run() {
       })
     ).outcome,
     "already_exists",
+  );
+  assert.equal(
+    (
+      await join({
+        targetEmail: completionEmail,
+        giveaway: giveaway(4),
+      })
+    ).welcomes.length,
+    0,
   );
 
   const verifiedEmail = email("verified");

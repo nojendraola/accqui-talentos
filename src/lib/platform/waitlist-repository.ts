@@ -33,7 +33,7 @@ export type WaitlistWelcomeTransition = {
 
 export type WaitlistJoinResult = {
   outcome: WaitlistJoinOutcome;
-  welcome: WaitlistWelcomeTransition | null;
+  welcomes: WaitlistWelcomeTransition[];
 };
 
 /**
@@ -98,15 +98,15 @@ export class SupabaseWaitlistRepository implements WaitlistRepository {
   ): WaitlistJoinResult {
     return {
       outcome,
-      welcome:
+      welcomes:
         outcome === "already_exists"
-          ? null
-          : {
+          ? []
+          : [{
               id: null,
               fullName: giveaway?.fullName ?? null,
               giveaway: giveaway !== null,
               instagramHandle: giveaway?.instagramHandle ?? null,
-            },
+            }],
     };
   }
 
@@ -213,24 +213,33 @@ export class CloudSqlWaitlistRepository implements WaitlistRepository {
       ) {
         throw new WaitlistRepositoryError("CLOUD_SQL_INVALID_OUTCOME");
       }
-      const row = rows[0];
-      const transitionId = row?.welcome_transition_id ?? null;
-      if (
-        transitionId !== null &&
-        typeof row?.welcome_giveaway !== "boolean"
-      ) {
-        throw new WaitlistRepositoryError("CLOUD_SQL_INVALID_WELCOME_TRANSITION");
+      const transitionIds = new Set<string>();
+      const welcomes: WaitlistWelcomeTransition[] = [];
+      for (const row of rows) {
+        if (row.outcome !== outcome) {
+          throw new WaitlistRepositoryError("CLOUD_SQL_INCONSISTENT_OUTCOME");
+        }
+        const transitionId = row.welcome_transition_id;
+        if (transitionId === null) continue;
+        if (
+          typeof row.welcome_giveaway !== "boolean" ||
+          transitionIds.has(transitionId)
+        ) {
+          throw new WaitlistRepositoryError(
+            "CLOUD_SQL_INVALID_WELCOME_TRANSITION",
+          );
+        }
+        transitionIds.add(transitionId);
+        welcomes.push({
+          id: transitionId,
+          fullName: row.welcome_full_name,
+          giveaway: row.welcome_giveaway,
+          instagramHandle: row.welcome_instagram_handle,
+        });
       }
       return {
         outcome,
-        welcome: transitionId
-          ? {
-              id: transitionId,
-              fullName: row?.welcome_full_name ?? null,
-              giveaway: row?.welcome_giveaway === true,
-              instagramHandle: row?.welcome_instagram_handle ?? null,
-            }
-          : null,
+        welcomes,
       };
     } catch (error) {
       if (error instanceof WaitlistRepositoryError) throw error;

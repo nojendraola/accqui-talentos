@@ -107,12 +107,12 @@ describe("SupabaseWaitlistRepository", () => {
 
     await expect(repository.join(command)).resolves.toEqual({
       outcome: "created",
-      welcome: {
+      welcomes: [{
         id: null,
         fullName: "Ola Renter",
         giveaway: true,
         instagramHandle: "ola.rents",
-      },
+      }],
     });
     expect(fake.inserts).toEqual([
       {
@@ -139,7 +139,7 @@ describe("SupabaseWaitlistRepository", () => {
 
     await expect(
       repository.join({ ...command, giveaway: null }),
-    ).resolves.toEqual({ outcome: "already_exists", welcome: null });
+    ).resolves.toEqual({ outcome: "already_exists", welcomes: [] });
     expect(fake.lookupCount()).toBe(0);
     expect(fake.updates).toEqual([]);
   });
@@ -162,12 +162,12 @@ describe("SupabaseWaitlistRepository", () => {
 
     await expect(repository.join(command)).resolves.toEqual({
       outcome: "giveaway_completed",
-      welcome: {
+      welcomes: [{
         id: null,
         fullName: "Ola Renter",
         giveaway: true,
         instagramHandle: "ola.rents",
-      },
+      }],
     });
     expect(fake.updates).toEqual([
       {
@@ -197,7 +197,7 @@ describe("SupabaseWaitlistRepository", () => {
 
     await expect(repository.join(command)).resolves.toEqual({
       outcome: "already_exists",
-      welcome: null,
+      welcomes: [],
     });
     expect(fake.updates).toEqual([]);
   });
@@ -243,15 +243,15 @@ describe("CloudSqlWaitlistRepository", () => {
 
       await expect(repository.join(command)).resolves.toEqual({
         outcome,
-        welcome:
+        welcomes:
           outcome === "already_exists"
-            ? null
-            : {
+            ? []
+            : [{
                 id: transitionId,
                 fullName: "Ola Renter",
                 giveaway: true,
                 instagramHandle: "ola.rents",
-              },
+              }],
       });
       expect(calls).toHaveLength(1);
       expect(calls[0]?.text).toBe(CLOUD_SQL_WAITLIST_JOIN);
@@ -296,6 +296,51 @@ describe("CloudSqlWaitlistRepository", () => {
 
     await repository.join({ ...command, giveaway: null });
     expect(calls[0]?.slice(5)).toEqual([null, null, null, null, false]);
+  });
+
+  it("returns every pending transition in database order", async () => {
+    const db: PlatformSqlExecutor = {
+      async query<Row>() {
+        return {
+          rows: [
+            {
+              outcome: "giveaway_completed",
+              welcome_transition_id: "11111111-1111-4111-8111-111111111111",
+              welcome_full_name: null,
+              welcome_giveaway: false,
+              welcome_instagram_handle: null,
+            } as Row,
+            {
+              outcome: "giveaway_completed",
+              welcome_transition_id: "22222222-2222-4222-8222-222222222222",
+              welcome_full_name: "Ola Renter",
+              welcome_giveaway: true,
+              welcome_instagram_handle: "ola.rents",
+            } as Row,
+          ],
+        };
+      },
+    };
+
+    await expect(
+      new CloudSqlWaitlistRepository(db).join(command),
+    ).resolves.toEqual({
+      outcome: "giveaway_completed",
+      welcomes: [
+        {
+          id: "11111111-1111-4111-8111-111111111111",
+          fullName: null,
+          giveaway: false,
+          instagramHandle: null,
+        },
+        {
+          id: "22222222-2222-4222-8222-222222222222",
+          fullName: "Ola Renter",
+          giveaway: true,
+          instagramHandle: "ola.rents",
+        },
+      ],
+    });
   });
 
   it("fails closed when Cloud SQL does not return a known outcome", async () => {

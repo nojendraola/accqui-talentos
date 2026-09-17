@@ -219,6 +219,7 @@ async function send(
   const outcome = await sendCore(templateKey, to, vars, {
     entityType: opts.entityType,
     entityId: opts.entityId,
+    idempotencyKey: opts.idempotencyKey,
   });
   switch (outcome.kind) {
     case "sent":

@@ -195,8 +195,7 @@ BEGIN
   FROM accqui_runtime.waitlist_welcome_transitions AS transition
   WHERE transition.waitlist_id = v_existing_id
     AND transition.status = 'pending'
-  ORDER BY transition.created_at, transition.id
-  LIMIT 1;
+  ORDER BY transition.created_at, transition.id;
 
   IF NOT FOUND THEN
     RETURN QUERY SELECT
@@ -250,6 +249,21 @@ REVOKE ALL ON FUNCTION accqui_runtime.join_waitlist_with_welcome(
 ) FROM PUBLIC;
 REVOKE ALL ON FUNCTION accqui_runtime.complete_waitlist_welcome(uuid)
   FROM PUBLIC;
+
+-- Once the transactional outbox exists, the runtime must not retain a second
+-- mutation path that can create a waitlist row without its welcome transition.
+REVOKE EXECUTE ON FUNCTION accqui_runtime.join_waitlist(
+  text,
+  text,
+  text,
+  text,
+  text,
+  text,
+  text,
+  text,
+  text,
+  boolean
+) FROM "accqui-platform-runtime-stg@accqui-rewards-production.iam";
 
 GRANT EXECUTE ON FUNCTION accqui_runtime.join_waitlist_with_welcome(
   text,

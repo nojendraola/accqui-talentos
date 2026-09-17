@@ -96,10 +96,11 @@ export async function joinWaitlistAction(
     // Supabase preserves the current behavior while it remains authoritative.
     // Cloud SQL returns a durable pending transition, including on a retry
     // after a process stopped between the database commit and email delivery.
-    if (result.welcome) {
-      const sent = await welcome(email, result.welcome);
-      if (sent && result.welcome.id) {
-        await repository.completeWelcomeTransition(result.welcome.id);
+    for (const transition of result.welcomes) {
+      const sent = await welcome(email, transition);
+      if (!sent) break;
+      if (transition.id) {
+        await repository.completeWelcomeTransition(transition.id);
       }
     }
     return { ok: true };
