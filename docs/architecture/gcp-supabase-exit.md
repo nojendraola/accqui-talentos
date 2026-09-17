@@ -325,6 +325,15 @@ Storage access or the production authority. It must remain in `supabase` mode
 until the disabled rehearsal tenant is enabled for an approved cohort and the
 password, Google-provider, reset, disabled-user and rollback matrix passes.
 
+The staging-only runtime prerequisite is provisioned. Custom role
+`accquiIdentityTokenVerifier` contains exactly `firebaseauth.users.get` and is
+bound only to `accqui-platform-runtime-stg`; the production web and Rewards
+service accounts do not receive it. An impersonated IAM check confirmed that
+the staging runtime has `firebaseauth.users.get` while user update, user delete
+and tenant administration remain denied. This permission supports the Admin
+SDK's revocation/disabled-user lookup and does not enable the tenant or route
+traffic.
+
 - add the four interfaces above;
 - move domains in the stated order;
 - mirror reads from Supabase and GCP for comparison, but keep one writer;
