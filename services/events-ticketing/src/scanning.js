@@ -20,7 +20,11 @@
 // 6. TIMING IS DEVELOPMENT CONFIGURATION. The production values are not
 //    approved; without explicit development timing, nothing here prepares a
 //    pack or enforces a checkout deadline.
-// 7. NO REFUND OR CANCELLATION STATE. A manual cash refund does not change a
+// 7. LOST STORAGE FAILS CLOSED. A device that reports lost or incomplete local
+//    storage can no longer download packs or surrender, and blocks pack
+//    preparation while it is the active device. It may still upload what it
+//    has. Nothing recovers automatically; staff escalate (migration 011).
+// 8. NO REFUND OR CANCELLATION STATE. A manual cash refund does not change a
 //    ticket's validity here; the manual admission procedure for that case is
 //    not decided and must be before live use.
 
@@ -263,7 +267,7 @@ export class ScanningRepository {
     const lastCheck = (await client.query(
       "select provider_succeeded, checked_by from ticketing.event_checkout_reconciliations where event_id = $1", [eventId])).rows[0];
     if (lastCheck?.provider_succeeded > 0 && lastCheck.checked_by === "WORKER") {
-      blockers.push({ code: "PAYMENT_SUCCEEDED_UNRECORDED", message: `The payment provider reports ${lastCheck.provider_succeeded} payment(s) succeeded that are not recorded yet. Select "Reconcile open payments now" to record them.` });
+      blockers.push({ code: "PAYMENT_SUCCEEDED_UNRECORDED", message: `The payment provider reports ${lastCheck.provider_succeeded} payment(s) succeeded that Accqui has not recorded yet. The automatic deadline check may only look, not record. An event manager must select "Reconcile open payments now"; the customer's tickets are then issued and the pack can be prepared.` });
     }
 
     const unresolved = await client.query(`
@@ -314,8 +318,11 @@ export class ScanningRepository {
     }
 
     const active = await client.query(
-      "select id from ticketing.scanner_devices where event_id = $1 and status = 'ACTIVE'", [eventId]);
+      "select id, label, storage_loss_reported_at from ticketing.scanner_devices where event_id = $1 and status = 'ACTIVE'", [eventId]);
     if (active.rowCount === 0) blockers.push({ code: "NO_ACTIVE_DEVICE", message: "No scanning device is active for this event." });
+    if (active.rows[0]?.storage_loss_reported_at) {
+      blockers.push({ code: "DEVICE_STORAGE_LOST", message: `"${active.rows[0].label}" reported that its stored admissions were lost or incomplete. Admissions it recorded may be missing, so no new pack can be prepared and it cannot be replaced from here. Pause digital admission and escalate.` });
+    }
 
     return { ready: blockers.length === 0, blockers, notes, checkedAt: now.toISOString() };
   }
@@ -494,6 +501,8 @@ export class ScanningRepository {
       // SCANNER-ACKNOWLEDGED: what the device reported installing.
       acknowledgedPackVersion: d.acknowledged_pack_version, acknowledgedAt: iso(d.acknowledged_at),
       lastSyncedSequence: d.last_synced_sequence, admissionsReceived: d.admissions, openConflicts: d.open_conflicts,
+      storageLossReportedAt: iso(d.storage_loss_reported_at), storageLossReason: d.storage_loss_reason,
+      storageLossLocalSequence: d.storage_loss_local_sequence,
     };
   }
 
@@ -621,26 +630,34 @@ export class ScanningRepository {
     const match = typeof header === "string" ? /^Scanner ([0-9a-f-]{36})\.([A-Za-z0-9_-]{43})$/.exec(header) : null;
     if (!match || !UUID.test(match[1])) throw new AuthenticationError("Scanner device credentials are required");
     const { rows } = await this.pool.query(
-      "select id, event_id, status, authority_epoch, secret_sha256 from ticketing.scanner_devices where id = $1", [match[1]]);
+      "select id, event_id, status, authority_epoch, secret_sha256, storage_loss_reported_at from ticketing.scanner_devices where id = $1", [match[1]]);
     const device = rows[0];
     const presented = sha256(match[2]);
     // Compare even when the device is unknown, so timing does not reveal ids.
     const expected = device?.secret_sha256 ?? Buffer.alloc(32);
     if (!timingSafeEqual(presented, expected) || !device) throw new AuthenticationError("Scanner device credentials are not valid");
     await this.pool.query("update ticketing.scanner_devices set last_seen_at = now() where id = $1", [device.id]);
-    return { id: device.id, eventId: device.event_id, status: device.status, authorityEpoch: device.authority_epoch };
+    return { id: device.id, eventId: device.event_id, status: device.status, authorityEpoch: device.authority_epoch,
+      storageLost: device.storage_loss_reported_at !== null };
   }
 
   async deviceStatus(device) {
     const view = await this.#deviceView(this.pool, device.id);
     const event = await this.#eventRow(this.pool, device.eventId);
-    return { device: view, event: { id: event.id, title: event.title, status: event.status,
+    const other = await this.pool.query(
+      "select 1 from ticketing.scanner_devices where event_id = $1 and status = 'ACTIVE' and id <> $2", [device.eventId, device.id]);
+    return { device: view, otherDeviceActive: other.rowCount > 0, event: { id: event.id, title: event.title, status: event.status,
       startsAt: iso(event.starts_at), endsAt: iso(event.ends_at), venueName: event.venue_name } };
   }
 
-  #requireActive(device) {
+  #requireActive(device, { allowStorageLoss = false } = {}) {
     if (device.status !== "ACTIVE") {
       throw new ScanningError(`This device is ${device.status} and holds no scanning authority`, "device_not_active", 403);
+    }
+    if (device.storageLost && !allowStorageLoss) {
+      throw new ScanningError(
+        "This device reported lost or incomplete storage. It cannot continue scanning, download a pack or hand over. "
+        + "Pause digital admission and escalate.", "device_storage_lost", 409);
     }
   }
 
@@ -688,7 +705,8 @@ export class ScanningRepository {
    * admission for an already-admitted ticket is stored as a CONFLICT.
    */
   async syncAdmissions(device, { records }, { requestId } = {}) {
-    this.#requireActive(device);
+    // Uploading what survived is allowed even after a storage loss: it is evidence.
+    this.#requireActive(device, { allowStorageLoss: true });
     if (!Array.isArray(records) || records.length > MAX_SYNC_RECORDS) {
       throw new ScanningError(`records must be an array of at most ${MAX_SYNC_RECORDS}`, "invalid_request", 422);
     }
@@ -771,6 +789,32 @@ export class ScanningRepository {
       await this.#audit(client, { actor: { kind: "SCANNER_DEVICE", ref: device.id }, action: "scanner.admission_conflict",
         resourceKind: "TICKET", resourceRef: r.ticketId, requestId, payload: { recordId: r.recordId } });
       return { recordId: r.recordId, status: "conflict" };
+    });
+  }
+
+  /**
+   * The phone found its local storage missing or incomplete. Recorded once and
+   * permanently; the device is then blocked from packs and handover. Nothing is
+   * recovered or replaced automatically.
+   */
+  async reportStorageLoss(device, { reason, localSequence }, { requestId } = {}) {
+    if (device.status !== "ACTIVE" && device.status !== "REGISTERED") {
+      throw new ScanningError(`This device is ${device.status}`, "device_not_active", 403);
+    }
+    const REASONS = ["DEVICE_RECORD_MISSING", "JOURNAL_INCOMPLETE", "BEHIND_SERVER", "STORE_UNAVAILABLE"];
+    if (!REASONS.includes(reason)) throw new ScanningError(`reason must be one of ${REASONS.join(", ")}`, "invalid_request", 422);
+    const local = Number.isInteger(localSequence) && localSequence >= 0 ? localSequence : null;
+    return this.#tx(async (client) => {
+      const { rowCount } = await client.query(`
+        update ticketing.scanner_devices
+           set storage_loss_reported_at = now(), storage_loss_reason = $2, storage_loss_local_sequence = $3
+         where id = $1 and storage_loss_reported_at is null`, [device.id, reason, local]);
+      if (rowCount > 0) {
+        await this.#audit(client, { actor: { kind: "SCANNER_DEVICE", ref: device.id }, action: "scanner.storage_loss_reported",
+          resourceKind: "SCANNER_DEVICE", resourceRef: device.id, requestId, outcome: "FAILED",
+          reason: "Local scanner storage lost or incomplete; escalate", payload: { eventId: device.eventId, reason, localSequence: local } });
+      }
+      return { reported: true, firstReport: rowCount > 0, device: await this.#deviceView(client, device.id) };
     });
   }
 

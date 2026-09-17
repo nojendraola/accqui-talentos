@@ -617,6 +617,9 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
         if (req.method === "POST" && path === "/v1/scanner/admissions") {
           return send(res, 200, await scanning.syncAdmissions(device, await readJson(req), { requestId }), requestId);
         }
+        if (req.method === "POST" && path === "/v1/scanner/storage-loss") {
+          return send(res, 200, await scanning.reportStorageLoss(device, await readJson(req), { requestId }), requestId);
+        }
         if (req.method === "POST" && path === "/v1/scanner/surrender") {
           return send(res, 200, await scanning.surrender(device, await readJson(req), { requestId }), requestId);
         }

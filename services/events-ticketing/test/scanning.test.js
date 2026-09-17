@@ -291,6 +291,48 @@ describe("offline scanning (restricted roles)", { skip: SKIP }, () => {
     await assert.rejects(owner.query("update ticketing.scanner_packs set ticket_count = 0 where event_id = $1", [event.id]), /immutable/);
   });
 
+  it("fails closed after a reported storage loss: no pack, no handover, no preparation, no clearing — but uploads still land", async () => {
+    const event = await eventWithStaff();
+    const { ticketIds } = await issued(event, 2);
+    const registered = await scanning.registerDevice(OPERATOR, event.id, { label: "Phone" });
+    await scanning.activateDevice(MANAGER, event.id, registered.deviceId);
+    await scanning.closeSales(MANAGER, event.id);
+    const { packVersion } = await scanning.preparePack(MANAGER, event.id, { now: afterWindow() });
+    const auth = `Scanner ${registered.deviceId}.${registered.deviceSecret}`;
+    let device = await scanning.authenticateDevice(auth);
+
+    await assert.rejects(scanning.reportStorageLoss(device, { reason: "FORGOT_EVERYTHING" }), (e) => e.code === "invalid_request");
+    const first = await scanning.reportStorageLoss(device, { reason: "JOURNAL_INCOMPLETE", localSequence: 0 });
+    assert.equal(first.firstReport, true);
+    const again = await scanning.reportStorageLoss(device, { reason: "BEHIND_SERVER", localSequence: 5 });
+    assert.equal(again.firstReport, false, "the first report stands");
+    assert.equal(again.device.storageLossReason, "JOURNAL_INCOMPLETE");
+
+    device = await scanning.authenticateDevice(auth);
+    assert.equal(device.storageLost, true);
+    await assert.rejects(scanning.latestPackForDevice(device), (e) => e.code === "device_storage_lost");
+    await assert.rejects(scanning.acknowledgePack(device, { packVersion }), (e) => e.code === "device_storage_lost");
+    await assert.rejects(scanning.surrender(device, { lastSequence: 0, disabledLocallyAt: new Date().toISOString() }),
+      (e) => e.code === "device_storage_lost");
+    // What survived on the phone may still be uploaded.
+    const { results } = await scanning.syncAdmissions(device, { records: [{ recordId: randomUUID(), scannerId: device.id,
+      authorityEpoch: device.authorityEpoch, eventId: event.id, ticketId: ticketIds[0], packVersion, sequence: 1,
+      admittedAt: new Date().toISOString() }] });
+    assert.equal(results[0].status, "accepted");
+
+    const readiness = await scanning.readiness(event.id, { now: afterWindow() });
+    assert.ok(codes(readiness).includes("DEVICE_STORAGE_LOST"));
+    await assert.rejects(scanning.preparePack(MANAGER, event.id, { now: afterWindow() }), (e) => e.code === "pack_not_ready");
+    // No replacement while the lost device holds authority.
+    const replacement = await scanning.registerDevice(OPERATOR, event.id, { label: "Replacement" });
+    await assert.rejects(scanning.activateDevice(MANAGER, event.id, replacement.deviceId), (e) => e.code === "device_already_active");
+    // Not by hand either.
+    await assert.rejects(owner.query("update ticketing.scanner_devices set storage_loss_reported_at = null, storage_loss_reason = null where id = $1",
+      [device.id]), /cannot be changed or cleared/);
+    await assert.rejects(owner.query("update ticketing.scanner_devices set status = 'SURRENDERED' where id = $1", [device.id]),
+      /cannot surrender/);
+  });
+
   it("rejects malformed, foreign and reused records without storing them", async () => {
     const event = await eventWithStaff();
     const { ticketIds } = await issued(event, 1);

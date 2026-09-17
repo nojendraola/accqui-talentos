@@ -24,15 +24,19 @@ const ticketMailer = resolveTicketMailer(process.env);
 const eventStaffAuthorizer = resolveEventStaffAuthorizer(process.env);
 const scanningTiming = resolveScanningTiming(process.env);
 const port = Number(process.env.PORT ?? 8080);
+// Cloud Run needs 0.0.0.0 (the default). Local development should set
+// HOST=127.0.0.1 so the development staff and device APIs are not reachable
+// from other machines on the network.
+const host = process.env.HOST?.trim() || "0.0.0.0";
 
 const server = createHttpServer({
   pool, authorizer, memberAuthorizer, rewards, paymentProvider, webhookSecret,
   ticketSigner, ticketMailer, eventStaffAuthorizer, scanningTiming, env: process.env });
-server.listen(port, "0.0.0.0", () => {
+server.listen(port, host, () => {
   // Every seam names which implementation it resolved to, so a log line is
   // enough to tell a development instance from a production one.
   console.log(JSON.stringify({
-    severity: "INFO", message: "events-ticketing listening", port,
+    severity: "INFO", message: "events-ticketing listening", host, port,
     authorizer: authorizer.kind, memberAuthorizer: memberAuthorizer.kind, rewards: rewards.kind,
     // "none" is the honest answer when no provider key is present: the service
     // refuses to take payments rather than pretending to.
