@@ -415,10 +415,27 @@ test("lost or missing storage fails closed: no ADMIT, no offline-ready, no silen
   await shot(phone, "12-journal-lost-offline-fails-closed");
 
   // The whole database then disappears: the loss is still remembered; no clean scanner is offered.
+  const diagnostics: string[] = [];
+  phone.on("pageerror", (e) => diagnostics.push(`pageerror: ${e.message}`));
+  phone.on("requestfailed", (r) => diagnostics.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`));
+  phone.on("console", (m) => { if (m.type() === "error") diagnostics.push(`console: ${m.text()}`); });
   await damageStorage(phone, "database");
   await phone.reload();
   // Storage that cannot even be opened in time also fails closed (open timeout is 5 s).
-  await expect(phone.getByTestId("storage-lost")).toBeVisible({ timeout: 25_000 });
+  try {
+    await expect(phone.getByTestId("storage-lost")).toBeVisible({ timeout: 25_000 });
+  } catch (error) {
+    const state = await phone.evaluate(async () => ({
+      controller: !!navigator.serviceWorker.controller,
+      text: document.body.innerText.slice(0, 200),
+      caches: await Promise.all((await caches.keys()).map(async (k) => `${k}: ${(await (await caches.open(k)).keys()).length}`)),
+      databases: (await indexedDB.databases?.())?.map((d) => d.name) ?? "unsupported",
+      marker: localStorage.getItem("accqui-scanner-marker"),
+    })).catch((e) => ({ evaluateFailed: String(e) }));
+    test.info().annotations.push({ type: "offline reload diagnostics", description: JSON.stringify({ state, diagnostics }).slice(0, 4000) });
+    console.log("OFFLINE RELOAD DIAGNOSTICS", JSON.stringify({ state, diagnostics }).slice(0, 4000));
+    throw error;
+  }
   const stalled = await phone.getByTestId("storage-lost").getAttribute("data-stalled-phase");
   if (stalled) test.info().annotations.push({ type: "storage stalled", description: `startup stalled at: ${stalled}` });
   await expect(phone.getByTestId("pair")).toHaveCount(0);
