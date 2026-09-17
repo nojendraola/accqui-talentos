@@ -52,11 +52,14 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   An impersonated permission check confirmed user update/delete and tenant
   administration are denied. No production runtime received the role and the
   imported staging tenant remains disabled.
-- PR #55 merged the default-off bearer identity seam. Follow-up branch
-  `ola/gcp-platform-repository` introduces the first provider-neutral data seam
-  around public waitlist joins. Its Supabase adapter remains the sole writer;
-  Cloud SQL activation requires an atomic upsert and exact staging
-  reconciliation first.
+- PRs #56–#59 merged the first provider-neutral data seam and staging-only
+  Cloud SQL waitlist runtime. The atomic function migration and rollback-only
+  SQL acceptance passed on the isolated rehearsal database. Cloud Run execution
+  `accqui-platform-waitlist-smoke-xlcfw` then used the real staging runtime IAM
+  identity over the private subnet, proved function execution without direct
+  table privileges, exercised four outcomes and retained zero synthetic rows.
+  The one-off job and temporary source-bucket grants were removed. Supabase
+  remains the sole production writer and the Cloud SQL write gate remains off.
 - Supabase exit discovery and the accepted shadow foundation are recorded in
   `docs/architecture/gcp-supabase-exit.md`. The read-only production inventory
   found 302 users, 62 public tables, 81 RLS policies and 261 private objects

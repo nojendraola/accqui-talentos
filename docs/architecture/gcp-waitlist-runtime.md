@@ -58,17 +58,26 @@ business-state checks against the restored staging schema inside a transaction
 that always rolls back. Cloud SQL's built-in import operator cannot impersonate
 an IAM database role, so hosted SQL acceptance proves the exact role's grants
 and executes the definer function as the trusted import operator. The local
-PG17 matrix additionally executes the function under the exact runtime role;
-the staging Cloud Run ADC smoke remains a separate gate.
+PG17 matrix additionally executes the function under the exact runtime role.
+
+Staging acceptance completed on 17 September 2026:
+
+- backup `1789677398470` was captured before migration;
+- migration 001 and rollback-only acceptance 002 passed on
+  `accqui_platform_rehearsal_20260917`;
+- Cloud Build `5f070040-1f86-40ad-88ad-aefc90853cb5` produced immutable image
+  digest `sha256:610bcf6284ad1f9c333783fe4493d6e00d4c15e6560db8a461fe0ceca1f979e5`;
+- Cloud Run execution `accqui-platform-waitlist-smoke-xlcfw` connected over the
+  private network using `accqui-platform-runtime-stg`, proved execute-only
+  runtime access, exercised four outcome transitions and retained zero
+  synthetic rows after rollback;
+- the one-off Cloud Run job and temporary source-bucket grants were removed.
+
+Application Cloud SQL writes remain disabled. The smoke establishes runtime
+reachability and privilege isolation; it does not make Cloud SQL authoritative.
 
 ## Remaining cutover blockers
 
-- Apply migration 001 and rollback-only acceptance 002 to staging.
-- Attach a dedicated staging Cloud Run service to the private subnet using
-  `accqui-platform-runtime-stg`; do not reuse the production web identity.
-- Build and run `platform-waitlist-cloudsql-smoke.mjs` as a one-off Cloud Run
-  job under that exact identity. It must prove private IAM connectivity,
-  execute-only privileges, all three outcomes and zero persisted test rows.
 - Add durable, idempotent welcome-email transition records.
 - Move review insertion, admin reads/updates/exports, beta-cohort selection and
   GDPR export/deletion behind repository contracts.
