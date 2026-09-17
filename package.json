@@ -10,7 +10,8 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:unit": "vitest run",
-    "test:unit:watch": "vitest"
+    "test:unit:watch": "vitest",
+    "gcp:cutover:preflight": "node scripts/gcp/production-cutover-preflight.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.117.1",
