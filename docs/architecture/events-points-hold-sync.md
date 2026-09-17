@@ -157,7 +157,49 @@ Numbered 012 because PR #50's branch uses 010 and 011; the migrator applies by n
 
 **`syncPointsHold`:** the worker's `SYNC_POINTS_HOLD` item and the inline calls above. Contradictions are thrown, not guessed at.
 
-## 3. Remaining limitations
+## 3. Evidence (local, 17 September 2026)
+
+`test/points-hold-sync.test.js` runs as the restricted roles (`ticketing_api_local`, `ticketing_worker_local`)
+against an isolated, freshly migrated database (`events_points_test`). Rewards is the development adapter with
+fault injection (outage, per-operation gates, lost responses); payments use the development simulator.
+
+| Scenario | Test |
+| --- | --- |
+| No Rewards request while any API/worker transaction is open, or while the order or inventory row is locked (checked before every Rewards call via `pg_stat_activity` and `lock_timeout`) | "makes no Rewards request…" |
+| Slow Rewards blocks neither another buyer of the event nor a writer of the order | "a slow Rewards call…" |
+| Rewards outage: attempt durable locally, `503 points_sync_pending`, release refused, retry reuses the same intent | "Rewards outage…" |
+| Attach succeeded, response lost: recognised by inspection, not re-sent | "an attach that succeeded…" |
+| Crash before local commit (nothing left), after it (durable item converges) | "a crash before the local commit…" |
+| Crash after the Rewards call, and inside the recording transaction: converges, effect sent once | "a crash after the Rewards call…" |
+| Release through outage and lost response: seat returned only after Rewards confirms, once; retries return the original; different reason conflicts; pricing and lines unchanged; audit rows cannot be updated or deleted | "release returns the seat only after…" |
+| Two overlapping recovery runs: released once, one audit, inventory once | "overlapping recovery attempts…" |
+| Worker outlives its lease, fails after another worker finished: its failure is fenced out | "a worker that outlives its lease…" |
+| Stale write from a superseded run lands after the newer run looked: detected and corrected | "a stale Rewards write…" |
+| Payment success versus a pending release: payment wins, points redeemed, release never reaches Rewards | "payment success wins…" |
+| Live intent with the attempt column cleared (pre-012 crash window): release refused in code and by trigger; retry repairs the attempt, no second intent; paid order not releasable | "a completed payment cannot be released…" |
+| Decline: clear and release refused, Rewards attempt stays | "a decline keeps the attempt open…" |
+| Replayed attach/clear/release return the original result; conflicting attempt or reason refused | "retries return the original result…" |
+| Concurrent attach, attach, release (API and worker), five rounds: never released with an attempt, inventory never returned twice | "concurrent attaches, clears and releases…" |
+| Five concurrent payment starts: one intent | "concurrent payment starts…" |
+| A hold that lands after the release looked (live taker, and a taker that died after Rewards accepted) is given back; seat not returned twice | "a points hold that lands…", "a hold whose taker died…" |
+
+**Each safeguard was removed in turn, and the test aimed at it failed:**
+1. a Rewards call inside the attach transaction;
+2. the lease-token fence;
+3. superseded-run verification;
+4. seat-after-points;
+5. the live-payment trigger;
+6. post-release verification;
+7. inspect-first comparison;
+8. decline-as-terminal on clear;
+9. the reuse-path repair;
+10. settlement keeping the release request.
+
+The first version of the late-hold test did **not** catch the removal of post-release verification; the "taker died" test was added for it.
+
+**Full service suite on the isolated database:** 280/280, twice. The existing payments, orders, tickets and restricted-role tests are unchanged and pass.
+
+## 4. Remaining limitations
 - **Rewards cannot fence attach or clear.**
   - **The gap:** a request that a dead or paused worker already handed to Rewards can still be applied after a newer sync inspected. Superseded-generation verification catches every write that completes before its own worker records, but not one still in flight inside Rewards after the worker has died.
   - **The consequence:** Rewards' attempt flag (a guard against releasing points during payment) may briefly be wrong. Our own release refuses independently of that flag (local guards and trigger), and settlement escalates `hold_released`.

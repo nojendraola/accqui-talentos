@@ -487,3 +487,9 @@ update ticketing.orders
 
 The order stays `RESERVED`, reports `overdue: true`, keeps its tickets held, appears in
 `GET /v1/staff/orders/overdue`, and still settles.
+
+## Payment attempts and release since migration 012
+
+`attachPaymentAttempt`, `clearPaymentAttempt` and `release` no longer call Rewards inside a transaction.
+A release of an order with points is recorded as a request, and the seat is returned only after Rewards
+confirms the points. See [events-points-hold-sync.md](events-points-hold-sync.md).
