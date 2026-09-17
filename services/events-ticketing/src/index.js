@@ -3,7 +3,8 @@
 // request is harder to diagnose than one that does not start.
 import pg from "pg";
 import { createHttpServer } from "./api.js";
-import { resolveAuthorizer, resolveMemberAuthorizer } from "./authorization.js";
+import { resolveAuthorizer, resolveEventStaffAuthorizer, resolveMemberAuthorizer } from "./authorization.js";
+import { resolveScanningTiming } from "./scanning.js";
 import { resolveRewardsAdapter } from "./rewards-adapter.js";
 import { resolvePaymentProvider, resolveWebhookSecret } from "./stripe.js";
 import { resolveTicketSigner } from "./ticket-credentials.js";
@@ -20,11 +21,13 @@ const paymentProvider = resolvePaymentProvider(process.env);
 const webhookSecret = resolveWebhookSecret(process.env);
 const ticketSigner = resolveTicketSigner(process.env);
 const ticketMailer = resolveTicketMailer(process.env);
+const eventStaffAuthorizer = resolveEventStaffAuthorizer(process.env);
+const scanningTiming = resolveScanningTiming(process.env);
 const port = Number(process.env.PORT ?? 8080);
 
 const server = createHttpServer({
   pool, authorizer, memberAuthorizer, rewards, paymentProvider, webhookSecret,
-  ticketSigner, ticketMailer, env: process.env });
+  ticketSigner, ticketMailer, eventStaffAuthorizer, scanningTiming, env: process.env });
 server.listen(port, "0.0.0.0", () => {
   // Every seam names which implementation it resolved to, so a log line is
   // enough to tell a development instance from a production one.
@@ -39,6 +42,9 @@ server.listen(port, "0.0.0.0", () => {
     // paid order stays awaiting issuance. Mail is capture-only or none.
     tickets: ticketSigner ? `${ticketSigner.kind} (${ticketSigner.trustDomain}, ${ticketSigner.keyId})` : "none",
     ticketMail: ticketMailer ? ticketMailer.kind : "none",
+    eventStaffAuthorizer: eventStaffAuthorizer.kind,
+    // "none" in production: offline scanning timing policies are not approved.
+    scanningTiming: scanningTiming ? scanningTiming : "none",
   }));
 });
 
