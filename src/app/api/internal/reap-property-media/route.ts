@@ -23,10 +23,10 @@
 // DARK DEPLOY: with CRON_SECRET unset this rejects every call (401) and the
 // scheduled trigger no-ops, so nothing is deleted until the secret is set.
 
-import { createHash, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { logAudit } from "@/lib/audit";
 import { PROPERTY_EVIDENCE_BUCKET } from "@/lib/property/media";
+import { authorizeCronRequest } from "@/lib/internal/cron-auth";
 
 // node:crypto + the service-role client; keep this on the Node runtime.
 export const runtime = "nodejs";
@@ -46,21 +46,8 @@ function json(body: unknown, status = 200): Response {
   return Response.json(body, { status });
 }
 
-function secretsMatch(provided: string, expected: string): boolean {
-  const a = createHash("sha256").update(provided).digest();
-  const b = createHash("sha256").update(expected).digest();
-  return timingSafeEqual(a, b);
-}
-
 export async function POST(request: Request): Promise<Response> {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) {
-    console.warn("[reap-property-media] CRON_SECRET is unset — rejecting call.");
-    return json({ error: "Not authorised." }, 401);
-  }
-  const header = request.headers.get("authorization") ?? "";
-  const token = header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
-  if (!token || !secretsMatch(token, secret)) {
+  if (!(await authorizeCronRequest(request))) {
     return json({ error: "Not authorised." }, 401);
   }
 

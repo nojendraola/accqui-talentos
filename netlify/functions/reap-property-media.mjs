@@ -1,8 +1,6 @@
-// Netlify scheduled function: POST the internal property-media reaper, which
-// removes abandoned photo uploads — PENDING_UPLOAD rows well past their
-// finalisation deadline, plus any bytes that were uploaded but never committed.
-// This file is a thin trigger; all logic + auth live in the route so they deploy
-// with the app.
+// Legacy Netlify trigger retained for rollback. Google Cloud Scheduler owns
+// the production schedule after the GCP cutover. The route removes abandoned
+// photo uploads without touching READY or QUARANTINED evidence.
 //
 // It never touches READY evidence, and never touches QUARANTINED bytes — those
 // are erased through the purge path, which is a decision, not a chore.
@@ -31,8 +29,3 @@ const handler = async () => {
 };
 
 export default handler;
-
-export const config = {
-  // Hourly, offset from the other jobs so the three reapers don't contend.
-  schedule: "43 * * * *",
-};

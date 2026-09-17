@@ -18,11 +18,11 @@
 // loud no-op — authenticated callers get 200 {enabled:false} so the cron log
 // shows the system is alive but switched off.
 
-import { createHash, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sendByTemplateKey } from "@/lib/email/resend";
 import { EMAIL_TEMPLATES, type EmailTemplateKey } from "@/lib/email/templates";
 import type { Database } from "@/lib/supabase/types";
+import { authorizeCronRequest } from "@/lib/internal/cron-auth";
 
 // Talks to Resend + the service-role client; keep it on Node (node:crypto).
 export const runtime = "nodejs";
@@ -46,15 +46,6 @@ const BACKOFF_BASE_MINUTES = 5;
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status });
-}
-
-/** Constant-time secret comparison. Hash both sides to fixed-length digests
- *  so timingSafeEqual never throws on length mismatch and the comparison
- *  leaks neither length nor content. */
-function secretsMatch(provided: string, expected: string): boolean {
-  const a = createHash("sha256").update(provided).digest();
-  const b = createHash("sha256").update(expected).digest();
-  return timingSafeEqual(a, b);
 }
 
 function isTemplateKey(key: string): key is EmailTemplateKey {
@@ -101,17 +92,7 @@ async function updateRow(
 
 export async function POST(request: Request): Promise<Response> {
   // ── Auth: Bearer CRON_SECRET, timing-safe ─────────────────────────────────
-  const secret = process.env.CRON_SECRET;
-  if (!secret) {
-    // No secret configured means nobody can be authenticated — reject loudly.
-    console.warn("[outbox-dispatch] CRON_SECRET is unset — rejecting call.");
-    return json({ error: "Not authorised." }, 401);
-  }
-  const header = request.headers.get("authorization") ?? "";
-  const token = header.startsWith("Bearer ")
-    ? header.slice("Bearer ".length)
-    : "";
-  if (!token || !secretsMatch(token, secret)) {
+  if (!(await authorizeCronRequest(request))) {
     return json({ error: "Not authorised." }, 401);
   }
 
