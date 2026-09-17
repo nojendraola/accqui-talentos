@@ -53,8 +53,11 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   changed. A non-PII collision preflight compared all 302 Supabase accounts
   with the one project-level Identity Platform account and the empty staging
   tenant: UID, normalised-email and provider-subject collision counts are all
-  zero. The next gates are private runtime connectivity, denial and restore
-  tests, then a separately approved founder-controlled identity rehearsal.
+  zero. Operator impersonation is scoped directly to the two staging service
+  accounts. The runtime identity passed private object create/read/delete and
+  was denied bucket-IAM administration; the temporary object was removed. The
+  next gates are private database connectivity and restore tests, then a
+  separately approved founder-controlled identity rehearsal.
 
 - Dependency remediation is in PR #24, owned by Codex on
   `fix/rewards-web-dependency-vulnerabilities` (created before this team's

@@ -184,8 +184,8 @@ Exit gate: reviewed inventory with no production mutation.
 
 ### Phase 1 — shadow GCP foundation
 
-Status: **staging resources provisioned; connectivity, restore and denial gates
-remain open**.
+Status: **staging resources provisioned; private database connectivity and
+restore gates remain open**.
 
 Accepted staging state on 17 September 2026:
 
@@ -197,6 +197,9 @@ Accepted staging state on 17 September 2026:
   and seven-day soft delete;
 - migration and runtime service accounts with Cloud SQL Client, bucket-scoped
   object permissions, and runtime-only logging, metrics and tracing roles;
+- operator impersonation scoped directly to the two staging service accounts;
+  the runtime identity passed object create/read/delete and was denied bucket
+  IAM administration, with the acceptance object removed afterward;
 - Identity Platform multi-tenancy enabled and empty tenant
   `Accqui-Staging-fwi9x` created; the existing project-level mobile identity
   namespace and its users remain separate and unchanged;
@@ -323,6 +326,6 @@ The next data-bearing mutation requires all of the following:
 3. Select the production maintenance window and session grace period.
 
 Before any import, the staging foundation must also pass private application
-connectivity, least-privilege denial and backup/restore exercises. Until those
-gates and approvals are recorded, production identities, rows, objects and
-settings remain unchanged.
+connectivity and backup/restore exercises. Storage object access and bucket-IAM
+denial checks have passed. Until the remaining gates and approvals are
+recorded, production identities, rows, objects and settings remain unchanged.

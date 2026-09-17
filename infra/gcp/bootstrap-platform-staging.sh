@@ -5,7 +5,9 @@ set -euo pipefail
 # Idempotent shadow foundation for the Supabase exit rehearsal.
 # This script deliberately creates no production data, imports no identities,
 # changes no Firebase sign-in configuration and never touches the Rewards SQL
-# instance. Run it only with a reviewed GCP identity.
+# instance. Run it only with a reviewed GCP identity. Set ACCQUI_GCP_OPERATOR to
+# an explicit user: or serviceAccount: principal only when that operator needs
+# tenant-scoped acceptance-test impersonation of the two staging identities.
 
 gcp_project="${ACCQUI_GCP_PROJECT:-accqui-rewards-production}"
 gcp_region="${ACCQUI_GCP_REGION:-europe-west2}"
@@ -17,6 +19,7 @@ migration_sa_id="accqui-platform-migrate-stg"
 runtime_sa_id="accqui-platform-runtime-stg"
 migration_sa="${migration_sa_id}@${gcp_project}.iam.gserviceaccount.com"
 runtime_sa="${runtime_sa_id}@${gcp_project}.iam.gserviceaccount.com"
+operator_member="${ACCQUI_GCP_OPERATOR:-}"
 
 recruitment_bucket="gs://accqui-platform-staging-recruitment-351995872901"
 property_bucket="gs://accqui-platform-staging-property-351995872901"
@@ -56,6 +59,27 @@ ensure_project_role() {
   fi
 
   gcloud projects add-iam-policy-binding "$gcp_project" \
+    --member="$member" \
+    --role="$role" \
+    --condition=None \
+    --quiet >/dev/null
+}
+
+ensure_service_account_role() {
+  local service_account="$1"
+  local member="$2"
+  local role="$3"
+
+  if gcloud iam service-accounts get-iam-policy "$service_account" \
+    --project="$gcp_project" \
+    --flatten='bindings[].members' \
+    --filter="bindings.role=${role} AND bindings.members=${member}" \
+    --format='value(bindings.role)' | grep -qx "$role"; then
+    return
+  fi
+
+  gcloud iam service-accounts add-iam-policy-binding "$service_account" \
+    --project="$gcp_project" \
     --member="$member" \
     --role="$role" \
     --condition=None \
@@ -139,6 +163,20 @@ gcloud services enable \
 
 ensure_service_account "$migration_sa_id" "Accqui Platform Migrator Staging"
 ensure_service_account "$runtime_sa_id" "Accqui Platform Runtime Staging"
+
+if [[ -n "$operator_member" ]]; then
+  if [[ "$operator_member" != user:* && "$operator_member" != serviceAccount:* ]]; then
+    printf 'ACCQUI_GCP_OPERATOR must start with user: or serviceAccount:.\n' >&2
+    exit 1
+  fi
+
+  for service_account in "$migration_sa" "$runtime_sa"; do
+    ensure_service_account_role \
+      "$service_account" \
+      "$operator_member" \
+      'roles/iam.serviceAccountTokenCreator'
+  done
+fi
 
 for service_account in "$migration_sa" "$runtime_sa"; do
   ensure_project_role \
