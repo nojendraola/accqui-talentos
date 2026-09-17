@@ -115,14 +115,29 @@ async function closeSales(staff: Page, eventId: string) {
   await expect(staff.getByText(/^Sales closed: /)).toBeVisible();
 }
 
-/** Phone: register for the event; returns the label. */
-async function registerPhone(phone: Page, eventId: string) {
-  await phone.goto("/scanner");
-  await dismissCookies(phone);
+/** Let this page's browser context keep persistent storage, as an installed app would. */
+async function grantDurableStorage(browser: Browser, page: Page) {
+  const session = await page.context().newCDPSession(page);
+  const { targetInfo } = await session.send("Target.getTargetInfo") as { targetInfo: { browserContextId: string } };
+  const browserSession = await browser.newBrowserCDPSession();
+  await browserSession.send("Browser.grantPermissions", {
+    permissions: ["durableStorage"], origin: new URL(page.url()).origin, browserContextId: targetInfo.browserContextId });
+}
+
+/** Staff pairs a new phone (one-time code); the phone pastes it. Returns the label. */
+async function pairPhone(staff: Page, phone: Page, eventId: string, browser: Browser, { durable = true } = {}) {
   const label = `E2E phone ${Math.random().toString(36).slice(2, 7)}`;
-  await phone.getByLabel("Event").selectOption(eventId);
-  await phone.getByLabel("Name for this phone").fill(label);
-  await phone.getByRole("button", { name: "Register" }).click();
+  await staff.goto(`/staff/events/${eventId}`);
+  await dismissCookies(staff);
+  await staff.getByLabel("Name for the phone").fill(label);
+  await staff.getByRole("button", { name: "Pair a new phone" }).click();
+  const code = (await staff.getByTestId("pairing-code").textContent({ timeout: 15_000 }))!.trim();
+  expect(code).toMatch(/^ACQS1\./);
+  await phone.goto("/scanner");
+  if (durable) await grantDurableStorage(browser, phone);
+  await phone.reload();
+  await phone.getByTestId("pairing-input").fill(code);
+  await phone.getByRole("button", { name: "Pair", exact: true }).click();
   await expect(phone.getByTestId("server-device-status")).toHaveText("REGISTERED");
   return label;
 }
@@ -143,13 +158,35 @@ async function activateAndPrepare(staff: Page, eventId: string, label: string) {
 }
 
 /** Phone: once controlled by the service worker, install and acknowledge the pack. */
-async function installPack(phone: Page) {
+async function installPack(phone: Page, { expectReady = true } = {}) {
   await expect.poll(async () => {
     await phone.reload();
     return phone.evaluate(() => !!navigator.serviceWorker.controller);
   }, { timeout: 30_000, intervals: [1_000] }).toBe(true);
   await phone.getByRole("button", { name: "Download pack" }).click();
   await expect(phone.getByTestId("pack-status")).toContainText("acknowledged to the server");
+  if (expectReady) await expect(phone.getByTestId("offline-ready")).toHaveAttribute("data-ready", "true");
+}
+
+/** Remove scanner data from the phone's storage, as a browser clear or eviction would. */
+async function damageStorage(page: Page, what: "journal" | "database" | "journal-and-counter" | "everything") {
+  await page.evaluate(async (kind) => {
+    const req = <T,>(r: IDBRequest<T>) => new Promise<T>((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    if (kind === "database" || kind === "everything") {
+      await new Promise<void>((res) => { const d = indexedDB.deleteDatabase("accqui-scanner"); d.onsuccess = () => res(); d.onerror = () => res(); d.onblocked = () => res(); });
+      if (kind === "everything") {
+        localStorage.clear();
+        for (const key of await caches.keys()) await caches.delete(key);
+      }
+      return;
+    }
+    const db = await req(indexedDB.open("accqui-scanner"));
+    const tx = db.transaction(["state", "journal"], "readwrite");
+    tx.objectStore("journal").clear();
+    if (kind === "journal-and-counter") tx.objectStore("state").delete("sequence");
+    await new Promise<void>((res) => { tx.oncomplete = () => res(); });
+    db.close();
+  }, what);
 }
 
 async function scanText(page: Page, credential: string) {
@@ -185,7 +222,10 @@ test("prepare online, scan offline, refuse repeats across a reload, synchronise 
   await closeSales(staff, event.id);
   const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const phone = await phoneContext.newPage();
-  const label = await registerPhone(phone, event.id);
+  // The cookie notice is in the page flow on the scanner, never floating over its controls.
+  await phone.goto("/scanner");
+  await expect(phone.locator(".play-cookies")).toHaveCSS("position", "static");
+  const label = await pairPhone(staff, phone, event.id, browser);
 
   // ── Staff: activate, then prepare the final pack once the deadline passes ─
   await activateAndPrepare(staff, event.id, label);
@@ -270,7 +310,7 @@ test("camera and manual reference scans, two tabs racing on one ticket, and a co
   const phoneContext = await cameraBrowser.newContext({ baseURL: test.info().project.use.baseURL, viewport: { width: 390, height: 844 },
     permissions: ["camera"] });
   const phone = await phoneContext.newPage();
-  const labelA = await registerPhone(phone, event.id);
+  const labelA = await pairPhone(staff, phone, event.id, cameraBrowser);
   await activateAndPrepare(staff, event.id, labelA);
   await installPack(phone);
 
@@ -291,7 +331,8 @@ test("camera and manual reference scans, two tabs racing on one ticket, and a co
   await expect(tab2.getByTestId("pack-status")).toContainText("Pack v");
   await Promise.all([scanText(phone, tickets[1].credential), scanText(tab2, tickets[1].credential)]);
   const decisions = await Promise.all([phone, tab2].map(async (p) => {
-    await expect(p.getByTestId("scan-result")).toHaveAttribute("data-decision", /ADMIT|REFUSE/);
+    // Wait for THIS scan's answer (ticket 2), not the card left by the previous scan.
+    await expect(p.getByTestId("scan-result")).toContainText(tickets[1].reference);
     return p.getByTestId("scan-result").getAttribute("data-decision");
   }));
   expect(decisions.sort()).toEqual(["ADMIT", "REFUSE"]);
@@ -301,7 +342,8 @@ test("camera and manual reference scans, two tabs racing on one ticket, and a co
   // ── While A is active, a replacement cannot be activated ─────────────────
   const replacementContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const replacement = await replacementContext.newPage();
-  const labelB = await registerPhone(replacement, event.id);
+  const labelB = await pairPhone(staff, replacement, event.id, browser);
+  await expect(replacement.getByTestId("other-device-active")).toBeVisible();
   await staff.goto(`/staff/events/${event.id}`);
   await expect(staff.getByTestId(`device-${labelB}`)).toContainText("REGISTERED");
   await expect(staff.getByTestId(`device-${labelB}`).getByRole("button", { name: "Activate" })).toHaveCount(0);
@@ -311,7 +353,7 @@ test("camera and manual reference scans, two tabs racing on one ticket, and a co
   phone.once("dialog", (dialog) => void dialog.accept());
   await phone.getByRole("button", { name: "Start handover" }).click();
   await expect(phone.getByText(/Handover complete/)).toBeVisible({ timeout: 20_000 });
-  await expect(phone.getByRole("heading", { name: "Register this phone" })).toBeVisible();
+  await expect(phone.getByRole("heading", { name: "Pair this phone" })).toBeVisible();
   await shot(phone, "09-handover-complete");
   const afterHandover = await overview();
   expect(afterHandover.admissionsReceived).toBe(2);
@@ -330,4 +372,87 @@ test("camera and manual reference scans, two tabs racing on one ticket, and a co
 
   await Promise.all([staffContext.close(), replacementContext.close(), phoneContext.close()]);
   await cameraBrowser.close();
+});
+
+test("lost or missing storage fails closed: no ADMIT, no offline-ready, no silent clean scanner, and escalation", async ({ browser }) => {
+  test.setTimeout(240_000 + WINDOW_SECONDS * 2000);
+  const staffContext = await browser.newContext();
+  const staff = await staffContext.newPage();
+
+  // ── A: no persistent storage → pack installs, but no Offline ready and no scanning ─
+  const a = await seedEvent();
+  await closeSales(staff, a.event.id);
+  const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const phone = await phoneContext.newPage();
+  const labelA = await pairPhone(staff, phone, a.event.id, browser, { durable: false });
+  await activateAndPrepare(staff, a.event.id, labelA);
+  await installPack(phone, { expectReady: false });
+  await expect(phone.getByTestId("persistence-needed")).toBeVisible();
+  await expect(phone.getByTestId("offline-ready")).toHaveAttribute("data-ready", "false");
+  await expect(phone.getByTestId("scanner-input")).toHaveCount(0);
+  await shot(phone, "11-no-persistent-storage-blocked");
+
+  // Granted (as an installed app would be): ready, and scanning works.
+  await grantDurableStorage(browser, phone);
+  await phone.reload();
+  await expect(phone.getByTestId("offline-ready")).toHaveAttribute("data-ready", "true");
+
+  // ── B: offline admission, then the journal alone disappears ──────────────
+  await phoneContext.setOffline(true);
+  await scanText(phone, a.tickets[0].credential);
+  await expect(phone.getByTestId("scan-result")).toHaveAttribute("data-decision", "ADMIT");
+  await damageStorage(phone, "journal");
+  await phone.reload();
+  await expect(phone.getByTestId("storage-lost")).toContainText("Some saved admissions are missing");
+  await expect(phone.getByTestId("offline-ready")).toHaveAttribute("data-ready", "false");
+  await expect(phone.getByTestId("scanner-input")).toHaveCount(0);
+  await expect(phone.getByTestId("pair")).toHaveCount(0);
+  await shot(phone, "12-journal-lost-offline-fails-closed");
+
+  // The whole database then disappears: the loss is still remembered; no clean scanner is offered.
+  await damageStorage(phone, "database");
+  await phone.reload();
+  await expect(phone.getByTestId("storage-lost")).toBeVisible();
+  await expect(phone.getByTestId("pair")).toHaveCount(0);
+  await expect(phone.getByTestId("scanner-input")).toHaveCount(0);
+  // The unsynchronised admission never reached the server: nothing claims it was recovered.
+  expect((await a.overview()).admissionsReceived).toBe(0);
+
+  // ── C: EVERYTHING cleared: the phone cannot know, so the SERVER holds the line ─
+  await phoneContext.setOffline(false);
+  await damageStorage(phone, "everything");
+  const labelA2 = await pairPhone(staff, phone, a.event.id, browser);
+  await expect(phone.getByTestId("other-device-active")).toBeVisible();
+  await staff.goto(`/staff/events/${a.event.id}`);
+  await expect(staff.getByTestId(`device-${labelA2}`).getByRole("button", { name: "Activate" })).toHaveCount(0);
+  await expect(staff.getByText(/had its browser data cleared, do not try to work around it/)).toBeVisible();
+  await shot(phone, "13-cleared-phone-cannot-take-over");
+
+  // ── D: storage that looks tidy but is BEHIND the server → reported, staff blocked ─
+  const b = await seedEvent();
+  await closeSales(staff, b.event.id);
+  const phoneBContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const phoneB = await phoneBContext.newPage();
+  const labelB = await pairPhone(staff, phoneB, b.event.id, browser);
+  await activateAndPrepare(staff, b.event.id, labelB);
+  await installPack(phoneB);
+  await scanText(phoneB, b.tickets[0].credential);
+  await expect(phoneB.getByTestId("scan-result")).toHaveAttribute("data-decision", "ADMIT");
+  await expect(phoneB.getByTestId("unsynced-count")).toHaveText("0");
+  await damageStorage(phoneB, "journal-and-counter");
+  await phoneB.reload();
+  await expect(phoneB.getByTestId("storage-lost")).toContainText("The server has admissions from this phone");
+  await expect(phoneB.getByTestId("loss-report")).toHaveText("sent to the server");
+  const lostDevice = (await b.overview()) as unknown as { devices: { label: string; storageLossReason: string | null }[];
+    readiness: { blockers: { code: string }[] } };
+  expect(lostDevice.devices.find((d) => d.label === labelB)?.storageLossReason).toBe("BEHIND_SERVER");
+  expect(lostDevice.readiness.blockers.map((x) => x.code)).toContain("DEVICE_STORAGE_LOST");
+  await staff.goto(`/staff/events/${b.event.id}`);
+  await expect(staff.getByTestId("storage-loss-alert")).toContainText("Pause digital admission for this event and escalate");
+  await shot(staff, "14-staff-storage-loss-escalation");
+  // Even the ticket it did admit cannot be re-admitted by it: it is blocked outright.
+  await phoneB.reload();
+  await expect(phoneB.getByTestId("scanner-input")).toHaveCount(0);
+
+  await Promise.all([staffContext.close(), phoneContext.close(), phoneBContext.close()]);
 });

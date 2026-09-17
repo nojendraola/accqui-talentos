@@ -69,7 +69,9 @@ On the event screen:
 
 | Feature | Behaviour |
 | --- | --- |
-| Registration | Through the same-origin route, which forwards only an allow-list of device paths |
+| Pairing | The event manager selects **Pair a new phone** on the staff screen, which shows a one-time pairing code (QR and text) carrying the device secret. The phone scans or pastes it and checks it with the server before storing it. The phone never calls a staff action; the same-origin route forwards only device-authenticated paths |
+| Readiness gate | **No ADMIT and no "Offline ready"** unless storage passes its integrity check, the browser has **granted persistent storage**, and a verified pack is valid now. "Offline ready" also needs the pack acknowledged and the page cached |
+| Lost storage | Device record, journal or counter missing, or behind the server: the phone stops, records the loss locally (it survives a reload), reports it when online, uploads whatever admissions survive, and never offers to pair a clean scanner in its place |
 | Pack install | Verify → store → **read back and re-verify** → acknowledge |
 | Scanning | Camera (`getUserMedia`, video only; `BarcodeDetector` or jsQR), scanner input (hardware or pasted) and manual reference |
 | Recording | **Atomic** (below) |
@@ -81,7 +83,32 @@ Atomic recording:
 - One IndexedDB transaction reads the device, the ticket's journal entry and the sequence, then
   writes the record and the new counter.
 - A unique `ticketId` index lets only one tab win.
-- **"ADMIT" is shown only after that transaction completes.**
+- **"ADMIT" is shown only after that transaction completes**, with `durability: "strict"`.
+- The same transaction refuses if the device record is gone, a loss is recorded, or the journal
+  count no longer matches the counter.
+
+**Storage loss on the server (migration 011):**
+- A device's report is permanent.
+- It then cannot download or acknowledge a pack or surrender, and blocks preparation while active
+  (`DEVICE_STORAGE_LOST`).
+- It can still upload surviving admissions.
+- Clearing the report, or surrendering after it, is refused even by hand.
+- The staff screen shows **"Pause digital admission for this event and escalate"**.
+
+**Clearing all site data** cannot be detected on the phone itself: it looks like a new phone. The
+server then refuses to activate it while the old device holds authority. Both the phone and the
+staff screen say that if this happened, admissions may be lost and the event must be escalated.
+
+**Staff screen additions:**
+- **Unrecorded payments:** a plain explanation, with the reconcile button beside it, when the
+  deadline check found payments the provider reports as paid but not yet recorded.
+- **Waiting phone:** a warning when a phone is waiting while another holds authority.
+
+**Other fixes:**
+- **Cookie notice:** it no longer floats over controls on `/scanner` and `/staff/*`; there it sits
+  in the page flow.
+- **Loopback binding:** the scanner demo stack now binds to `127.0.0.1` (`HOST` for the service,
+  `--hostname` for the website).
 
 ## 2. Development timing configuration
 
@@ -111,28 +138,37 @@ trust domain; a production build never does).
   - Event staff identity and device registration are development-only.
   - The shared Supabase↔Rewards bridge is merged, but this service does not use it.
   - Production event-staff authorisation does not exist.
-- **The worker cannot record payments.** A success the provider reports at the deadline blocks
-  preparation until staff press "Reconcile open payments now", which the booking service records.
-  Giving the worker that write would change a deliberate role boundary, which needs a decision.
-- **Storage:** browser storage durability is conditional. `navigator.storage.persist()` is
-  requested and its answer shown, not assumed.
+- **The worker cannot record payments** (confirmed by the product owner, 17 September 2026: worker
+  database permissions stay unchanged). A success the provider reports at the deadline blocks
+  preparation until an authorised event manager presses "Reconcile open payments now". The staff
+  screen explains why.
+- **Storage:**
+  - Browser storage durability is conditional.
+  - Scanning requires `navigator.storage.persisted()` to be true; on iPhone that is expected to
+    mean a Home Screen app, but this is not yet verified on a device.
+  - Clearing all site data is detectable only on the server side, as above.
 - **Browsers:**
   - The Claude app's built-in browser cannot register service workers ("unknown error when
     fetching the script"), so its offline reload was not demonstrated there.
   - The demonstration used Chrome through Playwright.
-- **Screen overlap:** the site-wide cookie banner overlays the scanner screen on a small viewport.
-  Fix before live use.
-- **Not tested:** physical phones, iOS Safari, camera decoding on real devices, storage eviction,
-  sustained offline operation, and production keys.
+- **Not tested:**
+  - physical phones, iOS Safari and Android Chrome (see `events-scanner-phone-testing.md`);
+  - camera decoding on real devices;
+  - real storage eviction;
+  - sustained offline operation;
+  - production keys.
+- **Original stack exposure:** the original development stack (:8100, :3000) listens on all
+  interfaces; rebinding it to loopback awaits approval.
 
 ## 4. Evidence (what ran where)
 
 | Check | Where | Result |
 | --- | --- | --- |
-| Service suite incl. `scanning.test.js` (11) on real PostgreSQL, as the restricted API and worker roles, and HTTP authorisation | Local, this worktree | 303/303 |
+| Service suite incl. `scanning.test.js` (12, with storage loss) on real PostgreSQL, as the restricted API and worker roles, and HTTP authorisation | Local, this worktree | 304/304 |
 | Unit tests (Vitest) | Local | 1,080/1,080 |
 | `tsc`, eslint on changed files | Local | Clean |
-| `events-scanner-offline.spec.ts`, two tests, Chrome via Playwright | Local, **desktop Chrome, not a phone** | 6/6 over 3 repeats, then 4/4 over 2 repeats after the migration change |
+| `events-scanner-offline.spec.ts`, three tests (offline flow; camera, reference, race, handover; storage loss and persistence), Chrome via Playwright | Local, **desktop Chrome, not a phone** | 6/6 over 2 repeats |
+| Phone gateway restrictions (`phone-proxy.mjs`) | Local self-test | Allowed paths 200/401; staff and member paths 404; a client not on the allow-list is dropped |
 | Same spec, headless Chromium | CI Events job | See the PR |
 | Production build | CI general job | See the PR |
 | Physical phone | **None** | Not run |
@@ -154,6 +190,15 @@ The second test covers:
 - a replacement refused while the first device is active;
 - **handover** (sync, disable, surrender);
 - the replacement's new pack refusing both admitted tickets while offline.
+
+The third test covers storage:
+- without persistent storage: the pack installs, but there is no Offline ready and no scanning;
+- the journal lost offline: the phone stops, with no scanning and no pairing;
+- the database then lost too: the loss is still remembered, and nothing claims the unsent
+  admission was recovered;
+- everything cleared: the phone re-pairs as a new device, and the server and staff screen refuse to
+  activate it;
+- storage behind the server: reported, staff alert shown, preparation blocked.
 
 ## 5. Running the demonstration
 
