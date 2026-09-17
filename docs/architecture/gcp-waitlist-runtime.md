@@ -55,7 +55,11 @@ emails.
 
 `infra/gcp/sql/002_platform_waitlist_acceptance.sql` repeats the privilege and
 business-state checks against the restored staging schema inside a transaction
-that always rolls back.
+that always rolls back. Cloud SQL's built-in import operator cannot impersonate
+an IAM database role, so hosted SQL acceptance proves the exact role's grants
+and executes the definer function as the trusted import operator. The local
+PG17 matrix additionally executes the function under the exact runtime role;
+the staging Cloud Run ADC smoke remains a separate gate.
 
 ## Remaining cutover blockers
 
@@ -68,4 +72,3 @@ that always rolls back.
 - Add PII-safe row-level reconciliation preserving `waitlist.id` and
   `created_at` before any shadow replay.
 - Run an observation window with Supabase still authoritative.
-
