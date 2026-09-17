@@ -12,6 +12,13 @@
 // would make the next offline reload show a page whose code cannot load. So a
 // new page copy replaces the previous one only after all of its referenced
 // /_next/static/ assets are cached; otherwise the previous working copy stays.
+//
+// The page that first registers this worker never passes through it, so on a
+// first install nothing is saved until the next navigation. The app therefore
+// asks for a copy explicitly ("cache-scanner-page") and shows "Offline ready"
+// only once src/lib/events/scanner/offline-shell.ts finds a complete copy.
+// CACHE, PAGE_KEY and the asset pattern must match that file (checked by
+// tests/unit/events-scanner-offline-shell.test.ts).
 const CACHE = "accqui-scanner-shell-v2";
 const PAGE_KEY = "/scanner";
 
@@ -29,6 +36,7 @@ function referencedAssets(html) {
   return [...found];
 }
 
+/** Saves the page only if every referenced asset is cached. Returns whether it was saved. */
 async function cachePageWithAssets(cache, response) {
   const html = await response.clone().text();
   const results = await Promise.all(referencedAssets(html).map(async (path) => {
@@ -42,8 +50,28 @@ async function cachePageWithAssets(cache, response) {
       return false;
     }
   }));
-  if (results.every(Boolean)) await cache.put(PAGE_KEY, response);
+  if (!results.every(Boolean)) return false;
+  await cache.put(PAGE_KEY, response);
+  return true;
 }
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type !== "cache-scanner-page") return;
+  const port = event.ports?.[0];
+  event.waitUntil((async () => {
+    let ok = false;
+    try {
+      const cache = await caches.open(CACHE);
+      const response = await fetch(PAGE_KEY, { cache: "no-store", credentials: "same-origin" });
+      if (response.ok && (response.headers.get("content-type") ?? "").includes("text/html")) {
+        ok = await cachePageWithAssets(cache, response);
+      }
+    } catch {
+      ok = false;
+    }
+    port?.postMessage({ ok });
+  })());
+});
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;

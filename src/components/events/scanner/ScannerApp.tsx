@@ -16,6 +16,10 @@
 // • THIS PHONE ONLY KNOWS ITS PACK. A change recorded on the server reaches it
 //   only with a newer pack.
 // • HANDOVER IS CONTROLLED. Sync, conflicts resolved, disable here, surrender.
+// • "OFFLINE READY" MEANS IT CAN REOPEN OFFLINE: a complete copy of this page and
+//   its assets is saved (offline-shell.ts), not merely a service worker in control.
+// • NO GREEN RESULT WHILE THE PHONE CANNOT SCAN. After handover, storage loss or
+//   pack expiry, an earlier ADMIT is not left on screen.
 //
 // NOT PROVEN HERE: behaviour on every phone model; see the device matrix in
 // docs/architecture/events-scanner-offline-app.md.
@@ -32,6 +36,7 @@ import {
   hasScannerMarker, requestPersistence, saveDevice,
   type AdmissionOutcome, type Integrity, type JournalRecord, type StoredDevice, type StoredPack,
 } from "@/lib/events/scanner/store";
+import { offlineShellComplete, requestOfflineShell } from "@/lib/events/scanner/offline-shell";
 import { CameraScanner } from "./CameraScanner";
 
 const TRUST_DOMAIN: TrustDomain = scannerTrustDomain({
@@ -94,6 +99,8 @@ export function ScannerApp() {
   const [stalledPhase, setStalledPhase] = useState<string | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [swControlled, setSwControlled] = useState(false);
+  // A complete saved copy of this page and its assets (see offline-shell.ts).
+  const [shellSaved, setShellSaved] = useState<boolean | null>(null);
   const [server, setServer] = useState<ServerDevice | null>(null);
   const [lossReported, setLossReported] = useState(false);
   const [message, setMessage] = useState<{ tone: "good" | "bad" | "info"; text: string } | null>(null);
@@ -195,6 +202,24 @@ export function ScannerApp() {
       window.removeEventListener("online", update); window.removeEventListener("offline", update);
     };
   }, [refresh]);
+
+  // Make sure this page can be reopened offline: check the saved copy, and while
+  // online ask the service worker to save one if it is missing or incomplete.
+  const ensureOfflineShell = useCallback(async () => {
+    try {
+      if (!(await offlineShellComplete()) && navigator.onLine) await requestOfflineShell();
+      setShellSaved(await offlineShellComplete());
+    } catch {
+      setShellSaved(false);
+    }
+  }, []);
+  useEffect(() => {
+    if (!swControlled) return;
+    const timer = window.setTimeout(() => { void ensureOfflineShell(); }, 0);
+    const onOnline = () => { void ensureOfflineShell(); };
+    window.addEventListener("online", onOnline);
+    return () => { window.clearTimeout(timer); window.removeEventListener("online", onOnline); };
+  }, [ensureOfflineShell, swControlled]);
 
   const call = useCallback(async (path: string, init?: { method?: string; body?: unknown; auth?: string }) => {
     const auth = init?.auth ?? authHeader;
@@ -332,6 +357,7 @@ export function ScannerApp() {
         await markPackAcknowledged(db, installed.pack.packVersion);
         await refresh(db);
         setMessage({ tone: "good", text: `Pack v${installed.pack.packVersion} installed, verified and acknowledged.` });
+        void ensureOfflineShell();
       } catch {
         setMessage({ tone: "info", text: `Pack v${installed.pack.packVersion} installed and verified; the server has not received the acknowledgement yet.` });
       }
@@ -402,6 +428,7 @@ export function ScannerApp() {
       await call("surrender", { method: "POST", body: { lastSequence: await lastSequence(db), disabledLocallyAt: disabledAt } });
       await forgetAfterSurrender(db);
       setServer(null);
+      setResult(null);
       await refresh(db);
       setMessage({ tone: "good", text: "Handover complete. This phone has surrendered its scanning authority; the manager can activate the replacement." });
     } catch (error) {
@@ -428,6 +455,9 @@ export function ScannerApp() {
   const canScan = notReady.length === 0;
   if (canScan && !stored?.acknowledgedAt) notReady.push("the pack is not yet acknowledged to the server");
   if (canScan && !swControlled) notReady.push("the app is not yet cached for offline reload");
+  else if (canScan && shellSaved !== true) {
+    notReady.push(online ? "saving the app for reopening offline" : "the app is not saved for reopening offline; connect to finish");
+  }
   const offlineReady = notReady.length === 0;
 
   return (
@@ -507,7 +537,7 @@ export function ScannerApp() {
           <ScannerInput onSubmit={(t) => void onScannedText(t, "SCANNER_INPUT")} />
           <ManualReference onSubmit={(r) => void onManualReference(r)} />
         </section>
-      ) : result ? <section className="sc-card"><ResultCard result={result} /></section> : null}
+      ) : result?.outcome.decision === "REFUSE" ? <section className="sc-card"><ResultCard result={result} /></section> : null}
 
       {integrity.status === "ok" && device ? (
         <section className="sc-card" aria-labelledby="h-handover">
