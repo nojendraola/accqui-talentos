@@ -1,31 +1,98 @@
-# Events continuation handoff — 17 September 2026, ~14:50 BST
+# Events continuation handoff — 17 September 2026, ~15:40 BST
 
-Refreshed from checked state, not from memory. It replaces the 12:05 version (git history keeps it).
+Refreshed from checked state, not from memory. It replaces the 14:50 version (git history keeps it).
 Secrets appear nowhere here. The phone's IP address is deliberately not recorded.
 
 ## 1. Current state and next steps
 
-**Physical iPhone test of the development offline scanner (PR #50): COMPLETE.** Device: iPhone 14 Pro Max,
-iOS 26.6.2, Safari Home Screen app. Android Chrome NOT tested (no device). Full results:
-`docs/architecture/events-scanner-phone-testing.md` on #50; summary in the PR #50 description.
+The physical iPhone test of the development offline scanner (PR #50) is complete. Afterwards the lost-storage
+counter was fixed in `87eb179` (approved wording: "unknown"); **its iPhone check is PENDING for the next
+consolidated device test before release** — do not reinstall certificates or phone access just for it.
 
-- **Steps 1–8 at `b528f01`:** passed, but found two defects: "Offline ready" without an offline page copy
-  on a first install (offline relaunch failed), and a stale green ADMIT after handover. Both fixed in
-  `3718ce6` with `tests/e2e/events-scanner-offline-first-install.spec.ts` (fails on `b528f01`).
-- **Fix re-test at `2e0fc3a`** on a verified-clean install (Safari Web Inspector read-only checks): passed.
-- **Original blocker (database deleted with an unsent admission), at `2e0fc3a`:** passed on the phone.
-- **Both release blockers CLOSED** by their exact scenarios (CI plus iPhone).
-- **Open defect (not fixed):** a phone whose storage was lost shows "Not yet sent: 0" in its status card.
-- **Confirmed limitation:** a phone whose database is gone cannot report the loss (credentials gone); the
-  server keeps the device ACTIVE with no report; the phone says to tell the manager in person.
-- **Clean-up done:** gateway stopped (~14:38); on the iPhone (tester report) test scanner app, the single
-  `192.168.68.100` Website Data entry, the CA profile and Web Inspector removed; on the Mac the CA key,
-  gateway certificate/key, public CA copies and QR ticket pages moved to the Trash (folder
-  `accqui-scanner-phone-test-20260917-144233`) — **the owner should empty the Trash**. The Mac keychain never
-  held the CA. The owner may also turn off Safari → Settings → Advanced → "Show features for web developers".
+**Review of `87eb179`:** presentation and tests only. The only source change is the status-card JSX in
+`ScannerApp.tsx`: when `integrity.status === "lost"` it renders "unknown" (plus still-readable records) from
+the same `journal`/`unsynced` values it already had. No change to `store.ts`, the service worker, admission
+recording, synchronisation, loss reporting, handover, pairing or the server. Tests only add assertions.
 
-**Next, awaiting the user:** whether to fix the "Not yet sent: 0" counter; production timing policy
-approval; the manual admission procedure for manually refunded tickets; production event-staff identity.
+### Scanner verification table (17 September 2026)
+
+Device for every phone row: **iPhone 14 Pro Max, iOS 26.6.2, Safari Home Screen app**, HTTPS gateway limited to
+the phone. Commit tested is the scanner code on the stack at the time; only the listed commits count.
+
+**A. Verified on the iPhone**
+
+| Scenario | Commit(s) tested on the iPhone | Notes |
+| --- | --- | --- |
+| Trusted HTTPS install, Home Screen app, persistent storage granted | `b528f01`, `2e0fc3a` | A certificate warning appeared once while full trust was off; that visit was closed and its data cleared |
+| Fresh install contains no earlier scanner data (read-only Web Inspector checks) | `2e0fc3a` | |
+| Pair by QR with the phone camera, activate, download and acknowledge pack | `b528f01`, `2e0fc3a` | |
+| Real camera QR scan online: ADMIT, uploaded at once | `b528f01` | At `2e0fc3a` the camera was used offline |
+| Offline ADMIT, then repeat refused from local records | `b528f01`, `2e0fc3a` | First ADMIT screenshots missing in both runs; saved record confirmed by refusal text / storage check |
+| First install, one page load: Offline ready only with a complete saved page copy (28/28 assets) | `2e0fc3a` | At `b528f01` this **failed** (Offline ready shown, offline relaunch could not open) |
+| Close completely and reopen offline, admissions intact | `2e0fc3a` (single-load install); `b528f01` only after a later online load had saved the page | |
+| Reconnect: automatic sync, exactly one server row per ticket, 0 conflicts | `b528f01`, `2e0fc3a` | |
+| Manual reference: admitted reference refused, unused one admitted | `b528f01` (refusal is tester report); `2e0fc3a` admit only | |
+| Controlled handover: SURRENDERED, phone returns to pairing | `b528f01`, `2e0fc3a` | |
+| No green ADMIT left on screen after handover | `2e0fc3a` | At `b528f01` this **failed** |
+| Database deleted with an unsent admission: same-page offline reload and full reopen both stop ("Stop scanning with this phone"), no Offline ready, no scanning, no pairing, no loop; online stays stopped; server 0 admissions | `2e0fc3a` | Deletion "deleted" is tester report. Clean start before pairing is indirect evidence |
+| Phone without credentials cannot report its loss; server keeps the device ACTIVE and blocks a replacement | `2e0fc3a` | Confirmed limitation, not a defect |
+
+**B. Verified only in desktop automation (Playwright, Chrome locally and bundled Chromium in CI) or unit/service tests**
+
+| Scenario | Where |
+| --- | --- |
+| Lost-storage status card reads "unknown", never a confident count (`87eb179`) | e2e local + CI `c230f60`; **iPhone pending** (at `2e0fc3a` the phone showed the "0" defect) |
+| Offline reload receiving a fresh document (the original CI condition) | e2e `…-reload-blocker` |
+| No persistent storage granted: pack installs but no Offline ready and no scanning | e2e (the iPhone always granted persistence) |
+| Journal-only loss (JOURNAL_INCOMPLETE) | e2e |
+| Storage behind the server (BEHIND_SERVER): reported, staff alert, preparation blocked | e2e + service tests |
+| All site data cleared: phone re-pairs as a new device, activation refused while the old device holds authority | e2e (on the iPhone only the staff refusal message was seen) |
+| Two tabs racing on one ticket: exactly one ADMIT | e2e |
+| Replacement blocked while a device is active; replacement pack refuses admitted tickets offline | e2e + service tests |
+| Resent record answers `duplicate`; second admission stored as a conflict; malformed/foreign/reused records rejected | e2e + service tests |
+| Readiness blockers (sales open, checkout window, unresolved payments, no exclusion), per-event roles, device authentication over HTTP | service tests |
+| Pack expiry, clock behind records, wrong event, invalid credential | unit tests (admission decision) |
+
+**Not tested anywhere:** Android Chrome (no device); other iPhones/iOS versions; real storage eviction;
+device restart and long background termination; sustained offline operation at an event; production build
+(the preview guard refuses the scanner in production); production keys; conflict resolution through the staff UI.
+
+**C. Remaining defects and release blockers (scanner)**
+- **Release blockers:** none open. Both closed by their exact iPhone scenarios at `2e0fc3a` (first-install
+  Offline ready; offline reload after database deletion).
+- **Pending verification:** the "unknown" counter (`87eb179`) on a physical phone.
+- **Open defects:** none known in scanner logic. Cosmetic: page content scrolls under the iOS status bar in the
+  Home Screen app; `/icon-32.png` missing (404).
+- **Before live use (not defects):** production event-staff identity; production timing approval; manual
+  admission procedure for manually refunded tickets; production signing keys; Android device test.
+
+**D. Latest CI:** #50 `c230f60`, run 35229682012 — **both jobs passed**: scanner step 7/7, Events journey 43,
+payments/tickets 12 (2 skipped by design), unit 1,085/1,085, general Playwright 114 passed, 1 skipped, 0 flaky.
+
+### Remaining v1 work (assessed 17 September 2026 against `events-ticketing-v1.md` and DECISIONS)
+
+Refunds/cancellation features stay excluded (manual via ola@accqui.com).
+
+| Plan item | State (development) | Unfinished FEATURES (code) | Deployment / configuration | Testing |
+| --- | --- | --- | --- | --- |
+| 1–2 Design, pricing core | Done | — | — | — |
+| 3 Event administration and discovery | Customer discovery pages and staff API exist; staff scanner screens exist | **Staff UI to create, edit, publish and set allocation for events** (today only the service API with a development token) | Artwork storage (Cloud Storage) | — |
+| 4 Inventory and orders | Done, incl. no per-person cap and Rewards order-scoped holds (accqui-mobile PR #7, unmerged) | **Defect: `attachPaymentAttempt`, `clearPaymentAttempt` and `release` call Rewards inside the SQL transaction with the order row locked** (settlement was fixed in 008). Zero-cash stays refused until decided | Rewards PR #7 merge/deploy (other repo) | — |
+| 5 Stripe checkout | Test mode verified end to end incl. 3DS | Two stale orders left open (not authorised to cancel) | Live keys, webhook endpoint | Refund/dispute events only escalated (feature excluded) |
+| 6 Tickets and delivery | DEVELOPMENT trust domain; email captured to files | **Real email sending adapter** | **Production signing keys (Secret Manager/KMS), email sender domain** | Delivery failure/retry against a real provider |
+| 7 Offline scanner | Development build phone-tested (table above) | Production event-staff identity (see 8) | Production timing approval; scanner allowed in production build | Consolidated device test: counter check, Android, restart/background |
+| 8 Identity and staging | **Not built**: production member and event-staff authorizers refuse by design | **Consume the merged Supabase↔Rewards bridge for members; real staff identity for grants** (needs ID-01 interface agreement) | Netlify → private Cloud Run identity (unresolved); Cloud Run/Cloud SQL (paid; not authorised) | Staging dependency contract tests |
+
+**Recommended next bounded increment:** fix the Rewards-call-inside-transaction defect in `attachPaymentAttempt`,
+`clearPaymentAttempt` and `release`, using the settlement pattern from migration 008 (durable intent in a
+transaction, the Rewards call with no lock, a resumable completing transaction), with crash-point and
+concurrency tests on real PostgreSQL. Fully local, no infrastructure or decisions needed, and it removes a known
+correctness risk in the money/points path before identity work builds on it. After that: the identity
+integration (once ID-01 agrees the interface), then the staff event administration UI.
+
+**Clean-up after the phone test:** gateway stopped; iPhone test app, website data, CA profile and Web Inspector
+removed (tester report); CA key, certificates and QR pages in the Mac Trash
+(`accqui-scanner-phone-test-20260917-144233`) for the owner to empty.
 
 ## 2. Repositories, worktrees, branches, PRs
 
@@ -37,8 +104,8 @@ approval; the manual admission procedure for manually refunded tickets; producti
 | --- | --- | --- | --- |
 | `talentos` | `dev/local/events-stripe-setup` | `547c5a6` | setup fixes |
 | `talentos-tickets` | `claude/events-stripe-scenarios` (#48) | this commit | **main booking stack runs here**; this handoff |
-| `talentos-scanner` | `claude/events-scanner-app` (#50) | `cd1a493` | **scanner test stack runs here**; untracked local `playwright.scanner-local.config.ts` |
-| `talentos-scanner-blocker` | `claude/events-scanner-offline-reload-blocker` (local only, not pushed) | `3718ce6` | investigation; untracked `playwright.blocker-local.config.ts`; has a production `.next` build |
+| `talentos-scanner` | `claude/events-scanner-app` (#50) | `c230f60` | **scanner test stack runs here**; untracked local `playwright.scanner-local.config.ts` |
+| `talentos-scanner-blocker` | `claude/events-scanner-offline-reload-blocker` (local only, not pushed) | `87eb179` | investigation; untracked `playwright.blocker-local.config.ts`; has a production `.next` build |
 | `talentos-ci` | `claude/events-ci` (#47) | `208ef5f` | |
 | `accqui-mobile` and `mobile` | `dev/local/events-points-setup` (accqui-mobile#7) | unchanged | Rewards dev harness only |
 
@@ -55,7 +122,7 @@ from `65d6314` to `b528f01`, adding only:
 - `b528f01`: `experimental.reactDebugChannel: false` in `next.config.ts` and a doc update.
 
 Later normal commits on #50: `3718ce6` (Offline ready requires a complete saved page copy; no stale result),
-`2e0fc3a`, `60d7571`, `cd1a493` (docs: phone results and clean-up). PR #50 description updated.
+`2e0fc3a`, `60d7571`, `cd1a493` (docs), `87eb179` (lost-storage counts read "unknown"), `c230f60` (docs). PR #50 description updated.
 
 ## 3. Running services (checked 17 Sep ~14:45)
 
@@ -102,15 +169,10 @@ Configuration files and secrets are as in the 16 Sep handoff (`talentos-tickets/
 
 ## 4. CI and tests
 
-- **#48:** both jobs pass at `87e166d`; later commits there are docs only.
-- **#50 `b528f01`:** run 35212989118 passed; scanner step 6/6.
-- **#50 `2e0fc3a`:** run 35220321114 passed, both jobs; scanner step **7/7** (3 original, 3 reload-blocker,
-  1 first-install). One unrelated flaky test in the general job (`responsive-public.spec.ts`, /privacy
-  overflow at 360 px) passed on retry. Later #50 commits are docs only.
-- **Local, fixed code:** all 7 scanner e2e tests pass (Chrome headless; first-install also headed);
-  scanner unit tests 53/53 incl. `tests/unit/events-scanner-offline-shell.test.ts`; tsc and eslint clean.
-- **Production build:** cannot run the scanner (`isPreviewEnabled()` refuses in production). Not weakened.
-- **Service:** 304/304 locally.
+See §1 D for the latest #50 result. Earlier: #50 `b528f01` run 35212989118 (scanner 6/6); `2e0fc3a` run
+35220321114 (scanner 7/7; one unrelated flaky public-page test). #48 passes at `87e166d`; later #48 commits are
+docs only. Local: 7 scanner e2e pass on `87eb179`, and the strengthened storage-loss tests fail on `3718ce6`
+with the counter reading "0"; scanner unit 53/53; service 304/304.
 
 ## 5. Scanner test data (`events_scanner_dev`)
 
