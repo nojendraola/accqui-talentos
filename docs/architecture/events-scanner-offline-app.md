@@ -212,10 +212,11 @@ trust domain; a production build never does).
     admissions (nothing invented or "recovered").
   - **Development-only:** a production build cannot run the scanner at all (the preview guard refuses in
     production).
-- **Open defect (found in the same test, not fixed): the lost phone's counter reads "Not yet sent: 0".**
-  After the database is lost, the status card counts an empty journal and shows 0, which reads as
-  "nothing pending" on a phone that has just lost an unsent admission. The red panel is correct and no
-  ADMIT is shown, but the counter should not show a confident number when storage is lost.
+- **Fixed after the phone test (`87eb179`; not yet re-checked on a phone): the lost phone's counter read
+  "Not yet sent: 0".** After the database was lost, the status card counted an empty journal and showed 0,
+  which read as "nothing pending" on a phone that had just lost an unsent admission. It now reads "Saved
+  scans: unknown · Not yet sent: unknown · some may have been lost", listing any still-readable records
+  separately. The storage-loss e2e tests assert it; on `3718ce6` they fail with the counter reading "0".
 - **Limitation confirmed on the phone: a phone whose database is gone cannot report the loss.** Its device
   credentials were in that database, so the server keeps showing the device ACTIVE with no loss report
   and no admissions. The phone says so ("report cannot be sent from this phone… tell the manager in
@@ -236,7 +237,7 @@ trust domain; a production build never does).
 | Scanner unit tests (Vitest) | Local | 53/53 |
 | Same specs, headless Chromium | CI Events job | `b528f01`: 6/6 (run 35212989118); `2e0fc3a`: 7/7 including the first-install test (run 35220321114) |
 | Production build | CI general job | See the PR |
-| Physical iPhone 14 Pro Max, iOS 26.6.2 (Safari, Home Screen app) | Hand test, 17 Sep 2026 | See `events-scanner-phone-testing.md`: steps 1–8 at `b528f01` (two defects found); fixes re-tested at `2e0fc3a` on a verified-clean install; database-deletion case passed; one open defect (counter) |
+| Physical iPhone 14 Pro Max, iOS 26.6.2 (Safari, Home Screen app) | Hand test, 17 Sep 2026 | See `events-scanner-phone-testing.md`: steps 1–8 at `b528f01` (two defects found); fixes re-tested at `2e0fc3a` on a verified-clean install; database-deletion case passed; counter defect found there, fixed in `87eb179` (not re-checked on a phone) |
 | Android Chrome | **None** | No device available |
 
 The demonstration covers:

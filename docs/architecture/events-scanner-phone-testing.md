@@ -3,7 +3,7 @@
 Status, 17 September 2026:
 - **iPhone Safari (Home Screen app), iPhone 14 Pro Max, iOS 26.6.2:** guided steps 1–8 at `b528f01` found
   two defects; both fixes re-tested at `2e0fc3a` on a verified-clean install; the storage-deletion case
-  passed. Both release blockers closed. One open defect (the lost phone's "Not yet sent: 0"). See
+  passed. Both release blockers closed. The lost phone's "Not yet sent: 0" counter was fixed afterwards (`87eb179`), not yet re-checked on a phone. See
   [Results](#results-iphone-17-september-2026).
 - **Android Chrome:** not tested; no device available.
 - **Scope:** development only, dedicated test data (database `events_scanner_dev`).
@@ -208,8 +208,9 @@ storage-loss test" (`8cd66904…`), two test tickets.
 | S4 Close completely, reopen offline | Pass | Same panel. Storage check: marker present, storage loss recorded, no device, no pack, 0 journal records; page copy intact |
 | S5 Reconnect | Pass | Online, still stopped, no pairing form. Server: 0 admissions (nothing invented), device still ACTIVE with no loss report (the phone has no credentials to send one); staff page refuses to activate a replacement while it holds authority |
 
-**Open defect from S3–S5:** the status card shows "Saved scans: 0 · Not yet sent: 0" on the phone that has
-just lost an unsent admission. Not fixed.
+**Defect from S3–S5:** the status card showed "Saved scans: 0 · Not yet sent: 0" on the phone that had just
+lost an unsent admission. Fixed afterwards in `87eb179` (counts read "unknown"), verified by e2e tests in
+desktop Chrome; **not yet re-checked on a phone**.
 
 ### Clean-up after testing
 
