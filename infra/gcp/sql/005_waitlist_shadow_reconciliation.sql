@@ -5,10 +5,22 @@
 
 BEGIN;
 
+DO $target$
+BEGIN
+  IF pg_catalog.current_database() <> 'accqui_platform_rehearsal_20260917' THEN
+    RAISE EXCEPTION 'waitlist shadow target database mismatch'
+      USING ERRCODE = '42501';
+  END IF;
+END
+$target$;
+
 CREATE SCHEMA IF NOT EXISTS accqui_runtime;
 REVOKE ALL ON SCHEMA accqui_runtime FROM PUBLIC;
 
-CREATE OR REPLACE FUNCTION accqui_runtime.read_waitlist_shadow()
+DROP FUNCTION IF EXISTS accqui_runtime.read_waitlist_shadow();
+DROP FUNCTION IF EXISTS accqui_runtime.apply_waitlist_shadow(jsonb);
+
+CREATE FUNCTION accqui_runtime.read_waitlist_shadow()
 RETURNS TABLE (
   id text,
   email text,
@@ -48,7 +60,7 @@ AS $function$
   ORDER BY waitlist.id
 $function$;
 
-CREATE OR REPLACE FUNCTION accqui_runtime.apply_waitlist_shadow(
+CREATE FUNCTION accqui_runtime.apply_waitlist_shadow(
   p_rows jsonb
 )
 RETURNS bigint
@@ -59,11 +71,6 @@ AS $function$
 DECLARE
   v_affected_rows bigint;
 BEGIN
-  IF pg_catalog.current_database() <> 'accqui_platform_rehearsal_20260917' THEN
-    RAISE EXCEPTION 'waitlist shadow target database mismatch'
-      USING ERRCODE = '42501';
-  END IF;
-
   IF p_rows IS NULL
     OR pg_catalog.jsonb_typeof(p_rows) <> 'array'
     OR pg_catalog.jsonb_array_length(p_rows) = 0
@@ -75,6 +82,11 @@ BEGIN
   PERFORM pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended('accqui-waitlist-shadow', 20260917)
   );
+
+  -- Hold a real table write barrier until the caller commits. This blocks any
+  -- concurrent runtime INSERT/UPDATE even if that writer does not share the
+  -- reconciliation advisory-lock namespace.
+  LOCK TABLE public.waitlist IN EXCLUSIVE MODE;
 
   INSERT INTO public.waitlist (
     id,

@@ -30,6 +30,7 @@ const EXPECTED = Object.freeze({
 });
 
 const PAGE_SIZE = 500;
+const MAX_APPLY_ATTEMPTS = 3;
 const ROW_FIELDS = Object.freeze([
   "id",
   "email",
@@ -218,13 +219,14 @@ async function readSupabaseWaitlist() {
   const baseUrl = required("NEXT_PUBLIC_SUPABASE_URL").replace(/\/$/u, "");
   const serviceKey = required("SUPABASE_SERVICE_ROLE_KEY");
   const rows = [];
-  for (let offset = 0; ; offset += PAGE_SIZE) {
+  let lastId = null;
+  for (;;) {
     const params = new URLSearchParams({
       select: ROW_FIELDS.join(","),
       order: "id.asc",
       limit: String(PAGE_SIZE),
-      offset: String(offset),
     });
+    if (lastId) params.set("id", `gt.${lastId}`);
     const response = await fetch(`${baseUrl}/rest/v1/waitlist?${params}`, {
       headers: {
         apikey: serviceKey,
@@ -240,8 +242,23 @@ async function readSupabaseWaitlist() {
     if (!Array.isArray(page)) throw new ReconciliationError("SUPABASE_INVALID_RESPONSE");
     rows.push(...page);
     if (page.length < PAGE_SIZE) break;
+    const nextLastId = page.at(-1)?.id;
+    if (typeof nextLastId !== "string" || nextLastId === lastId) {
+      throw new ReconciliationError("SUPABASE_PAGINATION_INVALID");
+    }
+    lastId = nextLastId;
   }
   return rows;
+}
+
+async function captureStableSource(digestKey) {
+  const first = await readSupabaseWaitlist();
+  const second = await readSupabaseWaitlist();
+  const stability = reconcileWaitlistRows(first, second, digestKey);
+  if (!stability.exact) {
+    throw new ReconciliationError("SOURCE_CHANGED_DURING_CAPTURE");
+  }
+  return second;
 }
 
 const TARGET_SELECT = `
@@ -324,15 +341,52 @@ export async function main() {
   }
   const boundary = assertRuntimeBoundary(mode);
   const digestKey = randomBytes(32);
-  const sourceRows = await readSupabaseWaitlist();
   const target = await createTargetPool();
   try {
-    const targetRows = (await target.pool.query(TARGET_SELECT)).rows;
-    const before = reconcileWaitlistRows(sourceRows, targetRows, digestKey);
-    if (mode === "apply") assertSafePreflight(before);
-    const after = mode === "apply"
-      ? await applySnapshot(target.pool, sourceRows, digestKey)
-      : before;
+    let sourceRows;
+    let before;
+    let after;
+    let sourceAfterApply;
+    let attempts = 0;
+    let sourceCaptureChanged = false;
+    for (; attempts < (mode === "apply" ? MAX_APPLY_ATTEMPTS : 1); attempts += 1) {
+      try {
+        sourceRows = await captureStableSource(digestKey);
+        sourceCaptureChanged = false;
+      } catch (error) {
+        if (
+          mode === "apply" &&
+          error instanceof ReconciliationError &&
+          error.code === "SOURCE_CHANGED_DURING_CAPTURE"
+        ) {
+          sourceCaptureChanged = true;
+          continue;
+        }
+        throw error;
+      }
+      const targetRows = (await target.pool.query(TARGET_SELECT)).rows;
+      before = reconcileWaitlistRows(sourceRows, targetRows, digestKey);
+      if (mode === "apply") assertSafePreflight(before);
+      after = mode === "apply"
+        ? await applySnapshot(target.pool, sourceRows, digestKey)
+        : before;
+      const latestSourceRows = await readSupabaseWaitlist();
+      sourceAfterApply = reconcileWaitlistRows(
+        sourceRows,
+        latestSourceRows,
+        digestKey,
+      );
+      if (sourceAfterApply.exact) break;
+    }
+    if (sourceCaptureChanged && !sourceRows) {
+      throw new ReconciliationError("SOURCE_DID_NOT_QUIESCE");
+    }
+    if (!sourceRows || !before || !after || !sourceAfterApply) {
+      throw new ReconciliationError("RECONCILIATION_STATE_MISSING");
+    }
+    if (!sourceAfterApply.exact) {
+      throw new ReconciliationError("SOURCE_DID_NOT_QUIESCE");
+    }
     process.stdout.write(`${JSON.stringify({
       reportVersion: 1,
       generatedAt: new Date().toISOString(),
@@ -342,9 +396,14 @@ export async function main() {
       sourceAuthority: "supabase",
       targetDatabase: boundary.database,
       productionAuthorityChanged: false,
-      applicationWritesEnabled: false,
+      pointInTimeReconciliation: true,
+      sourceCaptureReads: 2,
+      postApplySourceReads: 1,
+      attempts: attempts + 1,
+      targetWriteBarrier: mode === "apply" ? "exclusive-table-lock" : "none",
       before,
       after,
+      sourceAfterApply,
       result: after.exact ? "pass" : "differences",
     })}\n`);
     if (!after.exact) process.exitCode = 2;

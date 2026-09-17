@@ -54,6 +54,23 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'application runtime can execute reconciliation functions';
   END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_proc AS routine
+    CROSS JOIN LATERAL pg_catalog.aclexplode(routine.proacl) AS acl
+    WHERE routine.oid IN (
+      'accqui_runtime.read_waitlist_shadow()'::regprocedure,
+      'accqui_runtime.apply_waitlist_shadow(jsonb)'::regprocedure
+    )
+    AND acl.privilege_type = 'EXECUTE'
+    AND acl.grantee NOT IN (
+      routine.proowner,
+      pg_catalog.to_regrole(migration_role)::oid
+    )
+  ) THEN
+    RAISE EXCEPTION 'unexpected reconciliation function execute grantee';
+  END IF;
 END
 $acceptance$;
 
