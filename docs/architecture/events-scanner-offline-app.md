@@ -157,6 +157,17 @@ trust domain; a production build never does).
   - real storage eviction;
   - sustained offline operation;
   - production keys.
+- **Open: offline reload in CI after the database is deleted.**
+  - **What happens:** in GitHub Actions' headless Chromium, the development server's client
+    sometimes does not start after an OFFLINE reload immediately following deletion of the
+    scanner's IndexedDB database.
+  - **Recorded diagnostics:** the service worker was in control, 31 assets were cached, there were
+    no page errors and no failed requests, the database was gone and the loss marker was intact.
+  - **Effect:** the page stays on "Checking scanner storage… (starting)". It shows neither ADMIT
+    nor Offline ready, but also not the escalation message.
+  - **Coverage:** earlier offline reloads in the same tests start normally in CI and locally, and
+    the step passes locally in Chrome. The CI test now reloads online at that step.
+  - **To check:** behaviour on the iPhone, and in a production-mode build, before live use.
 - **Original stack exposure:** the original development stack (:8100, :3000) listens on all
   interfaces; rebinding it to loopback awaits approval.
 
