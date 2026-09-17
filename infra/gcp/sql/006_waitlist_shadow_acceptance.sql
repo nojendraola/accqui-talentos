@@ -71,6 +71,20 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'unexpected reconciliation function execute grantee';
   END IF;
+
+  IF pg_catalog.to_regprocedure(
+    'migration_control.read_waitlist_shadow()'
+  ) IS NOT NULL OR pg_catalog.to_regprocedure(
+    'migration_control.apply_waitlist_shadow(jsonb)'
+  ) IS NOT NULL THEN
+    RAISE EXCEPTION 'legacy reconciliation function remains reachable';
+  END IF;
+
+  IF pg_catalog.to_regnamespace('migration_control') IS NOT NULL
+    AND has_schema_privilege(migration_role, 'migration_control', 'USAGE')
+  THEN
+    RAISE EXCEPTION 'legacy migration schema usage remains granted';
+  END IF;
 END
 $acceptance$;
 

@@ -17,6 +17,20 @@ $target$;
 CREATE SCHEMA IF NOT EXISTS accqui_runtime;
 REVOKE ALL ON SCHEMA accqui_runtime FROM PUBLIC;
 
+-- Remove the pre-acceptance schema names before installing the constrained
+-- replacements. Leaving either SECURITY DEFINER function reachable would
+-- preserve its legacy ACLs and allow callers to bypass the new write barrier.
+DROP FUNCTION IF EXISTS migration_control.read_waitlist_shadow();
+DROP FUNCTION IF EXISTS migration_control.apply_waitlist_shadow(jsonb);
+DO $legacy_acl$
+BEGIN
+  IF pg_catalog.to_regnamespace('migration_control') IS NOT NULL THEN
+    REVOKE USAGE ON SCHEMA migration_control FROM
+      "accqui-platform-migrate-stg@accqui-rewards-production.iam";
+  END IF;
+END
+$legacy_acl$;
+
 DROP FUNCTION IF EXISTS accqui_runtime.read_waitlist_shadow();
 DROP FUNCTION IF EXISTS accqui_runtime.apply_waitlist_shadow(jsonb);
 

@@ -215,24 +215,80 @@ function assertRuntimeBoundary(mode) {
   return values;
 }
 
-async function readSupabaseWaitlist() {
+function supabaseHeaders(serviceKey, extra = {}) {
+  return {
+    apikey: serviceKey,
+    Authorization: `Bearer ${serviceKey}`,
+    Accept: "application/json",
+    ...extra,
+  };
+}
+
+async function readSupabaseBoundary() {
+  const baseUrl = required("NEXT_PUBLIC_SUPABASE_URL").replace(/\/$/u, "");
+  const serviceKey = required("SUPABASE_SERVICE_ROLE_KEY");
+  const params = new URLSearchParams({
+    select: "created_at",
+    order: "created_at.desc",
+    limit: "1",
+  });
+  const response = await fetch(`${baseUrl}/rest/v1/waitlist?${params}`, {
+    headers: supabaseHeaders(serviceKey),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) {
+    throw new ReconciliationError(`SUPABASE_READ_${response.status}`);
+  }
+  const rows = await response.json();
+  if (!Array.isArray(rows)) throw new ReconciliationError("SUPABASE_INVALID_RESPONSE");
+  if (rows.length === 0) return null;
+  return canonicalUtcTimestamp(rows[0]?.created_at);
+}
+
+async function readBoundedSourceCount(baseUrl, serviceKey, boundary) {
+  const params = new URLSearchParams({
+    select: "id",
+    created_at: `lte.${boundary}`,
+    limit: "1",
+  });
+  const response = await fetch(`${baseUrl}/rest/v1/waitlist?${params}`, {
+    headers: supabaseHeaders(serviceKey, {
+      Prefer: "count=exact",
+      Range: "0-0",
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) {
+    throw new ReconciliationError(`SUPABASE_COUNT_${response.status}`);
+  }
+  const contentRange = response.headers.get("content-range");
+  const match = contentRange?.match(/\/(\d+)$/u);
+  if (!match) throw new ReconciliationError("SUPABASE_COUNT_INVALID");
+  return Number.parseInt(match[1], 10);
+}
+
+async function readSupabaseWaitlist(boundary) {
+  if (boundary === null) return [];
   const baseUrl = required("NEXT_PUBLIC_SUPABASE_URL").replace(/\/$/u, "");
   const serviceKey = required("SUPABASE_SERVICE_ROLE_KEY");
   const rows = [];
   let lastId = null;
+  let lastCreatedAt = null;
   for (;;) {
     const params = new URLSearchParams({
       select: ROW_FIELDS.join(","),
-      order: "id.asc",
+      order: "created_at.asc,id.asc",
+      created_at: `lte.${boundary}`,
       limit: String(PAGE_SIZE),
     });
-    if (lastId) params.set("id", `gt.${lastId}`);
+    if (lastId && lastCreatedAt) {
+      params.set(
+        "or",
+        `(created_at.gt.${lastCreatedAt},and(created_at.eq.${lastCreatedAt},id.gt.${lastId}))`,
+      );
+    }
     const response = await fetch(`${baseUrl}/rest/v1/waitlist?${params}`, {
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        Accept: "application/json",
-      },
+      headers: supabaseHeaders(serviceKey),
       signal: AbortSignal.timeout(20_000),
     });
     if (!response.ok) {
@@ -243,22 +299,47 @@ async function readSupabaseWaitlist() {
     rows.push(...page);
     if (page.length < PAGE_SIZE) break;
     const nextLastId = page.at(-1)?.id;
-    if (typeof nextLastId !== "string" || nextLastId === lastId) {
+    const nextLastCreatedAt = page.at(-1)?.created_at;
+    if (
+      typeof nextLastId !== "string" ||
+      typeof nextLastCreatedAt !== "string" ||
+      (nextLastId === lastId && nextLastCreatedAt === lastCreatedAt)
+    ) {
       throw new ReconciliationError("SUPABASE_PAGINATION_INVALID");
     }
     lastId = nextLastId;
+    lastCreatedAt = canonicalUtcTimestamp(nextLastCreatedAt);
+  }
+  const boundedCount = await readBoundedSourceCount(
+    baseUrl,
+    serviceKey,
+    boundary,
+  );
+  if (boundedCount !== rows.length) {
+    throw new ReconciliationError("SOURCE_CHANGED_DURING_PAGE");
   }
   return rows;
 }
 
 async function captureStableSource(digestKey) {
-  const first = await readSupabaseWaitlist();
-  const second = await readSupabaseWaitlist();
-  const stability = reconcileWaitlistRows(first, second, digestKey);
-  if (!stability.exact) {
-    throw new ReconciliationError("SOURCE_CHANGED_DURING_CAPTURE");
+  const boundary = await readSupabaseBoundary();
+  try {
+    const first = await readSupabaseWaitlist(boundary);
+    const second = await readSupabaseWaitlist(boundary);
+    const stability = reconcileWaitlistRows(first, second, digestKey);
+    if (!stability.exact) {
+      throw new ReconciliationError("SOURCE_CHANGED_DURING_CAPTURE");
+    }
+    return { boundary, rows: second };
+  } catch (error) {
+    if (
+      error instanceof ReconciliationError &&
+      error.code === "SOURCE_CHANGED_DURING_PAGE"
+    ) {
+      throw new ReconciliationError("SOURCE_CHANGED_DURING_CAPTURE", error);
+    }
+    throw error;
   }
-  return second;
 }
 
 const TARGET_SELECT = `
@@ -347,19 +428,22 @@ export async function main() {
     let before;
     let after;
     let sourceAfterApply;
+    let sourceBoundary;
     let attempts = 0;
-    let sourceCaptureChanged = false;
+    let sourceDidNotQuiesce = false;
     for (; attempts < (mode === "apply" ? MAX_APPLY_ATTEMPTS : 1); attempts += 1) {
       try {
-        sourceRows = await captureStableSource(digestKey);
-        sourceCaptureChanged = false;
+        const snapshot = await captureStableSource(digestKey);
+        sourceRows = snapshot.rows;
+        sourceBoundary = snapshot.boundary;
+        sourceDidNotQuiesce = false;
       } catch (error) {
         if (
           mode === "apply" &&
           error instanceof ReconciliationError &&
           error.code === "SOURCE_CHANGED_DURING_CAPTURE"
         ) {
-          sourceCaptureChanged = true;
+          sourceDidNotQuiesce = true;
           continue;
         }
         throw error;
@@ -370,15 +454,30 @@ export async function main() {
       after = mode === "apply"
         ? await applySnapshot(target.pool, sourceRows, digestKey)
         : before;
-      const latestSourceRows = await readSupabaseWaitlist();
+      let latestSourceRows;
+      try {
+        latestSourceRows = await readSupabaseWaitlist(sourceBoundary);
+      } catch (error) {
+        if (
+          mode === "apply" &&
+          error instanceof ReconciliationError &&
+          error.code === "SOURCE_CHANGED_DURING_PAGE"
+        ) {
+          sourceDidNotQuiesce = true;
+          sourceAfterApply = undefined;
+          continue;
+        }
+        throw error;
+      }
       sourceAfterApply = reconcileWaitlistRows(
         sourceRows,
         latestSourceRows,
         digestKey,
       );
       if (sourceAfterApply.exact) break;
+      sourceDidNotQuiesce = true;
     }
-    if (sourceCaptureChanged && !sourceRows) {
+    if (sourceDidNotQuiesce && (!sourceAfterApply || !sourceAfterApply.exact)) {
       throw new ReconciliationError("SOURCE_DID_NOT_QUIESCE");
     }
     if (!sourceRows || !before || !after || !sourceAfterApply) {
@@ -397,6 +496,7 @@ export async function main() {
       targetDatabase: boundary.database,
       productionAuthorityChanged: false,
       pointInTimeReconciliation: true,
+      sourceSnapshotBoundedByCreatedAt: true,
       sourceCaptureReads: 2,
       postApplySourceReads: 1,
       attempts: attempts + 1,
