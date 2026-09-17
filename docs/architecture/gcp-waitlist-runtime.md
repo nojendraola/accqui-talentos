@@ -81,13 +81,32 @@ Staging acceptance completed on 17 September 2026:
   synthetic rows after rollback;
 - the one-off Cloud Run job and temporary source-bucket grants were removed.
 
+The durable welcome-transition follow-up was accepted on the same isolated
+database after PR #62 merged:
+
+- backup `1789681699805` was captured before migration 003;
+- migration 003 import operation
+  `1d44a490-7d7e-4bc3-beb2-40ac0000002d` and rollback-only acceptance 004
+  import operation `1d2af4a4-11df-467f-a53b-3b5b0000002d` both completed;
+- Cloud Build `59e332ca-e8c6-4dec-9708-fbcc821386ac` produced immutable image
+  digest `sha256:5377a2470a99bb73ee0c86bd14e4dba3907f28e9cba606ef0aeb7e2f7b241f65`;
+- Cloud Run execution `accqui-platform-waitlist-welcome-smoke-vx8th` used the
+  exact staging runtime identity and private network, proved that the legacy
+  outbox-free function is no longer executable, exercised four outcomes,
+  replayed and completed overlapping durable transitions, and retained zero
+  synthetic rows after rollback;
+- the execution returned `result=pass`, `privateIamConnection=true`,
+  `executeOnlyRuntime=true`, `durableWelcomeTransitions=true`, `outcomes=4`
+  and `persistedSyntheticRows=0`;
+- the one-off job and all temporary Cloud Build and migration-bucket grants
+  were removed. The immutable image, build record and execution logs remain as
+  audit evidence.
+
 Application Cloud SQL writes remain disabled. The smoke establishes runtime
 reachability and privilege isolation; it does not make Cloud SQL authoritative.
 
 ## Remaining cutover blockers
 
-- Apply migration 003 and rollback-only acceptance 004 to staging, then rerun
-  the private-IAM Cloud Run smoke against the immutable reviewed image.
 - Move review insertion, admin reads/updates/exports, beta-cohort selection and
   GDPR export/deletion behind repository contracts.
 - Add PII-safe row-level reconciliation preserving `waitlist.id` and
