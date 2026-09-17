@@ -1,0 +1,360 @@
+import "server-only";
+
+import { cache } from "react";
+import { supabaseServer } from "@/lib/supabase/server";
+import { favouriteInput, favouriteState } from "./favourites";
+import { type ConfirmedVisitCheckIn, visitCheckInInput } from "./visits";
+
+export type LivePointsBalance = {
+  available: number;
+  pending: number;
+  confirmed: number;
+  asOf: string;
+};
+
+export type LiveLedgerEntry = {
+  id: string;
+  eventType: string;
+  deltaPoints: number;
+  state: string;
+  createdAt: string;
+};
+
+export type LiveCatalogueLocation = {
+  id: string;
+  name: string;
+  address: string;
+  postcode: string;
+  primary: boolean;
+};
+
+export type LiveCatalogueOffer = {
+  id: string;
+  partnerId: string;
+  partnerName: string;
+  category: string;
+  tint: string;
+  title: string;
+  description: string;
+  type: "discount" | "cashback" | "gift" | "points_bonus";
+  discountPercent?: number;
+  pointsBonus?: number;
+  cashbackPence?: number;
+  pointsCost?: number;
+  terms: string;
+  validTo: string;
+};
+
+export type LiveCataloguePartner = {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  tags: readonly string[];
+  tint: string;
+  pointsPerVisit: number;
+  locations: readonly LiveCatalogueLocation[];
+  featuredOffer?: LiveCatalogueOffer;
+};
+
+export type LiveJourney = {
+  campaignId: string;
+  partnerId: string;
+  partnerName: string;
+  title: string;
+  description: string;
+  visits: number;
+  target: number;
+  pointsPerVisit: number;
+  completionBonus: number;
+  endsAt: string;
+  terms: string;
+  completed: boolean;
+  bonusAwarded: boolean;
+};
+
+export type RewardsSnapshot = {
+  balance: LivePointsBalance;
+  activity: readonly LiveLedgerEntry[];
+  partners: readonly LiveCataloguePartner[];
+  offers: readonly LiveCatalogueOffer[];
+  journeys: readonly LiveJourney[];
+};
+
+export class RewardsGatewayError extends Error {
+  readonly status?: number;
+
+  constructor(message: string, status?: number) {
+    super(message);
+    this.name = "RewardsGatewayError";
+    this.status = status;
+  }
+}
+
+export function isVisitCheckInEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  return env.REWARDS_VISIT_CHECKIN_ENABLED === "true";
+}
+
+function apiOrigin(): string {
+  const raw = process.env.REWARDS_API_BASE_URL?.trim();
+  if (!raw) throw new RewardsGatewayError("Rewards service is not configured");
+  const url = new URL(raw);
+  if (process.env.NODE_ENV === "production" && url.protocol !== "https:") {
+    throw new RewardsGatewayError("Rewards service must use HTTPS");
+  }
+  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+    throw new RewardsGatewayError("Rewards service URL is invalid");
+  }
+  return url.origin;
+}
+
+const rewardsAccessToken = cache(async (): Promise<string> => {
+  const supabase = await supabaseServer();
+  const [{ data: claimsData, error: claimsError }, { data: sessionData, error: sessionError }] =
+    await Promise.all([supabase.auth.getClaims(), supabase.auth.getSession()]);
+  const subject = claimsData?.claims?.sub;
+  const session = sessionData.session;
+  if (claimsError || sessionError || typeof subject !== "string" || !session?.access_token) {
+    throw new RewardsGatewayError("Rewards authentication is unavailable", 401);
+  }
+  if (session.user.id !== subject) {
+    throw new RewardsGatewayError("Rewards identity does not match the signed session", 401);
+  }
+  return session.access_token;
+});
+
+async function rewardsGet(path: string): Promise<unknown> {
+  if (!path.startsWith("/v1/") || path.includes("..")) {
+    throw new RewardsGatewayError("Rewards path is invalid");
+  }
+  const token = await rewardsAccessToken();
+  const response = await fetch(`${apiOrigin()}${path}`, {
+    method: "GET",
+    headers: { authorization: `Bearer ${token}`, accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.ok) {
+    throw new RewardsGatewayError(
+      response.status === 401 ? "Rewards session needs refreshing" : "Rewards service is unavailable",
+      response.status,
+    );
+  }
+  return response.json();
+}
+
+function record(value: unknown, name: string): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new RewardsGatewayError(`Invalid ${name} response`);
+  }
+  return value as Record<string, unknown>;
+}
+
+export async function getMemberFavourites(): Promise<string[]> {
+  return favouriteState.parse(await rewardsGet("/v1/catalogue/member-state")).favourites;
+}
+
+export async function setMemberFavourite(input: unknown): Promise<{ partnerId: string; favourite: boolean }> {
+  const value = favouriteInput.parse(input);
+  const token = await rewardsAccessToken();
+  const response = await fetch(`${apiOrigin()}/v1/catalogue/favourites/${value.partnerId}`, {
+    method: "PUT",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ favourite: value.favourite }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.ok) throw new RewardsGatewayError("Unable to save favourite", response.status);
+  const result = favouriteInput.parse(await response.json());
+  if (result.partnerId !== value.partnerId || result.favourite !== value.favourite) {
+    throw new RewardsGatewayError("Favourite acknowledgement mismatch");
+  }
+  return result;
+}
+
+export async function submitMemberVisitCheckIn(input: unknown): Promise<ConfirmedVisitCheckIn> {
+  if (!isVisitCheckInEnabled()) throw new RewardsGatewayError("Visit check-in is disabled", 503);
+  const value = visitCheckInInput.parse(input);
+  const token = await rewardsAccessToken();
+  const response = await fetch(`${apiOrigin()}/v1/visits/check-ins`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+      accept: "application/json",
+      "idempotency-key": value.idempotencyKey,
+    },
+    body: JSON.stringify({ code: value.code }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.ok) throw new RewardsGatewayError("Unable to confirm visit", response.status);
+  return parseConfirmedVisit(await response.json());
+}
+
+function text(value: unknown, name: string): string {
+  if (typeof value !== "string" || !value) throw new RewardsGatewayError(`Invalid ${name}`);
+  return value;
+}
+
+function integer(value: unknown, name: string, minimum = 0): number {
+  if (!Number.isSafeInteger(value) || Number(value) < minimum) {
+    throw new RewardsGatewayError(`Invalid ${name}`);
+  }
+  return Number(value);
+}
+
+function boolean(value: unknown, name: string): boolean {
+  if (typeof value !== "boolean") throw new RewardsGatewayError(`Invalid ${name}`);
+  return value;
+}
+
+function parseConfirmedVisit(value: unknown): ConfirmedVisitCheckIn {
+  const item = record(value, "visit check-in");
+  if (item.status !== "confirmed") throw new RewardsGatewayError("Visit was not confirmed");
+  const journeyValue = record(item.journey, "visit journey");
+  const perVisitPoints = integer(item.perVisitPoints, "visit points");
+  const bonusPoints = integer(item.bonusPoints, "visit bonus points");
+  const totalPoints = integer(item.totalPoints, "visit total points");
+  const visits = integer(journeyValue.visits, "journey visits");
+  const target = integer(journeyValue.target, "journey target", 1);
+  if (totalPoints !== perVisitPoints + bonusPoints || visits > target) {
+    throw new RewardsGatewayError("Visit acknowledgement mismatch");
+  }
+  return {
+    visitId: text(item.visitId, "visit id"),
+    verifiedAt: text(item.verifiedAt, "visit timestamp"),
+    perVisitPoints,
+    bonusPoints,
+    totalPoints,
+    journey: {
+      campaignId: text(journeyValue.campaignId, "journey id"),
+      partnerId: text(journeyValue.partnerId, "journey partner id"),
+      visits,
+      target,
+      completed: boolean(journeyValue.completed, "journey completion"),
+      bonusAwarded: boolean(journeyValue.bonusAwarded, "journey bonus state"),
+    },
+  };
+}
+
+function list(value: unknown, name: string): unknown[] {
+  if (!Array.isArray(value)) throw new RewardsGatewayError(`Invalid ${name}`);
+  return value;
+}
+
+function parseOffer(value: unknown): LiveCatalogueOffer {
+  const item = record(value, "offer");
+  const type = text(item.type, "offer type");
+  if (!["discount", "cashback", "gift", "points_bonus"].includes(type)) {
+    throw new RewardsGatewayError("Invalid offer type");
+  }
+  return {
+    id: text(item.id, "offer id"),
+    partnerId: text(item.partnerId, "offer partner id"),
+    partnerName: text(item.partnerName, "offer partner name"),
+    category: text(item.category, "offer category"),
+    tint: text(item.tint, "offer tint"),
+    title: text(item.title, "offer title"),
+    description: text(item.description, "offer description"),
+    type: type as LiveCatalogueOffer["type"],
+    ...(Number.isSafeInteger(item.discountPercent) ? { discountPercent: Number(item.discountPercent) } : {}),
+    ...(Number.isSafeInteger(item.pointsBonus) ? { pointsBonus: Number(item.pointsBonus) } : {}),
+    ...(Number.isSafeInteger(item.cashbackPence) ? { cashbackPence: Number(item.cashbackPence) } : {}),
+    ...(Number.isSafeInteger(item.pointsCost) ? { pointsCost: Number(item.pointsCost) } : {}),
+    terms: text(item.terms, "offer terms"),
+    validTo: text(item.validTo, "offer expiry"),
+  };
+}
+
+function parseBalance(value: unknown): LivePointsBalance {
+  const item = record(value, "points balance");
+  return {
+    available: integer(item.available, "available points"),
+    pending: integer(item.pending, "pending points"),
+    confirmed: integer(item.confirmed, "confirmed points"),
+    asOf: text(item.asOf, "balance timestamp"),
+  };
+}
+
+function parseActivity(value: unknown): LiveLedgerEntry[] {
+  return list(record(value, "points activity").items, "points activity items").map((value) => {
+    const item = record(value, "ledger entry");
+    return {
+      id: text(item.id, "ledger id"),
+      eventType: text(item.eventType, "ledger event type"),
+      deltaPoints: integer(item.deltaPoints, "ledger points", Number.MIN_SAFE_INTEGER),
+      state: text(item.state, "ledger state"),
+      createdAt: text(item.createdAt, "ledger timestamp"),
+    };
+  });
+}
+
+function parsePartners(value: unknown): LiveCataloguePartner[] {
+  return list(record(value, "partner catalogue").items, "partners").map((value) => {
+    const item = record(value, "partner");
+    const locations = list(item.locations, "partner locations").map((locationValue) => {
+      const location = record(locationValue, "partner location");
+      return {
+        id: text(location.id, "location id"),
+        name: text(location.name, "location name"),
+        address: text(location.address, "location address"),
+        postcode: text(location.postcode, "location postcode"),
+        primary: location.primary === true,
+      };
+    });
+    return {
+      id: text(item.id, "partner id"),
+      name: text(item.name, "partner name"),
+      category: text(item.category, "partner category"),
+      description: text(item.description, "partner description"),
+      tags: list(item.tags, "partner tags").filter((tag): tag is string => typeof tag === "string"),
+      tint: text(item.tint, "partner tint"),
+      pointsPerVisit: integer(item.pointsPerVisit, "points per visit"),
+      locations,
+      ...(item.featuredOffer ? { featuredOffer: parseOffer(item.featuredOffer) } : {}),
+    };
+  });
+}
+
+function parseOffers(value: unknown): LiveCatalogueOffer[] {
+  return list(record(value, "offer catalogue").items, "offers").map(parseOffer);
+}
+
+function parseJourneys(value: unknown): LiveJourney[] {
+  return list(record(value, "journeys").items, "journeys").map((value) => {
+    const item = record(value, "journey");
+    return {
+      campaignId: text(item.campaignId, "journey id"),
+      partnerId: text(item.partnerId, "journey partner id"),
+      partnerName: text(item.partnerName, "journey partner name"),
+      title: text(item.title, "journey title"),
+      description: text(item.description, "journey description"),
+      visits: integer(item.visits, "journey visits"),
+      target: integer(item.target, "journey target", 1),
+      pointsPerVisit: integer(item.pointsPerVisit, "journey points"),
+      completionBonus: integer(item.completionBonus, "journey bonus"),
+      endsAt: text(item.endsAt, "journey expiry"),
+      terms: text(item.terms, "journey terms"),
+      completed: item.completed === true,
+      bonusAwarded: item.bonusAwarded === true,
+    };
+  });
+}
+
+export const getRewardsSnapshot = cache(async (): Promise<RewardsSnapshot> => {
+  const [balance, activity, partners, offers, journeys] = await Promise.all([
+    rewardsGet("/v1/points/balance"),
+    rewardsGet("/v1/points/activity"),
+    rewardsGet("/v1/catalogue/partners?limit=50"),
+    rewardsGet("/v1/catalogue/offers?limit=50"),
+    rewardsGet("/v1/visits/journeys"),
+  ]);
+  return {
+    balance: parseBalance(balance),
+    activity: parseActivity(activity),
+    partners: parsePartners(partners),
+    offers: parseOffers(offers),
+    journeys: parseJourneys(journeys),
+  };
+});

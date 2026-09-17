@@ -1,0 +1,48 @@
+steps:
+  - id: build-web
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    secretEnv:
+      - NEXT_PUBLIC_SUPABASE_URL
+      - NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+      - NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
+    args:
+      - -ceu
+      - |
+        docker build \
+          --build-arg NEXT_PUBLIC_SITE_URL="${_SITE_URL}" \
+          --build-arg NEXT_PUBLIC_SUPABASE_URL="$${NEXT_PUBLIC_SUPABASE_URL}" \
+          --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}" \
+          --build-arg NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY}" \
+          --build-arg DEPLOYMENT_VERSION="${BUILD_ID}" \
+          --tag "${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}" \
+          .
+
+  - id: push-web
+    name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - ${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}
+
+images:
+  - ${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}
+
+substitutions:
+  _AR_HOST: europe-west2-docker.pkg.dev
+  _REPO: accqui-rewards
+  _IMAGE_NAME: accqui-web
+  _SITE_URL: https://accqui.com
+
+availableSecrets:
+  secretManager:
+    - versionName: projects/${PROJECT_ID}/secrets/accqui-web-next-public-supabase-url-production/versions/latest
+      env: NEXT_PUBLIC_SUPABASE_URL
+    - versionName: projects/${PROJECT_ID}/secrets/accqui-web-next-public-supabase-publishable-key-production/versions/latest
+      env: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+    - versionName: projects/${PROJECT_ID}/secrets/accqui-web-server-actions-key-production/versions/latest
+      env: NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+timeout: 1800s

@@ -23,9 +23,9 @@
 // Route-handler signature per this Next version: see
 // node_modules/next/dist/docs/01-app/01-getting-started/15-route-handlers.md
 
-import { createHash, timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { UPLOAD_LIMITS } from "@/lib/constants/uploads";
+import { authorizeCronRequest } from "@/lib/internal/cron-auth";
 
 // Uses node:crypto + the service-role client; keep it on the Node runtime.
 export const runtime = "nodejs";
@@ -42,26 +42,9 @@ function json(body: unknown, status = 200): Response {
   return Response.json(body, { status });
 }
 
-// Constant-time secret comparison: hash both sides to fixed-length digests so
-// timingSafeEqual never throws on length mismatch and leaks neither.
-function secretsMatch(provided: string, expected: string): boolean {
-  const a = createHash("sha256").update(provided).digest();
-  const b = createHash("sha256").update(expected).digest();
-  return timingSafeEqual(a, b);
-}
-
 export async function POST(request: Request): Promise<Response> {
   // ── Auth: Bearer CRON_SECRET, timing-safe ─────────────────────────────────
-  const secret = process.env.CRON_SECRET;
-  if (!secret) {
-    console.warn("[reap-review-photos] CRON_SECRET is unset — rejecting call.");
-    return json({ error: "Not authorised." }, 401);
-  }
-  const header = request.headers.get("authorization") ?? "";
-  const token = header.startsWith("Bearer ")
-    ? header.slice("Bearer ".length)
-    : "";
-  if (!token || !secretsMatch(token, secret)) {
+  if (!(await authorizeCronRequest(request))) {
     return json({ error: "Not authorised." }, 401);
   }
 

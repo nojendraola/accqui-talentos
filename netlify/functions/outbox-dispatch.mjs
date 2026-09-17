@@ -1,9 +1,9 @@
 // Sprint 8B — the system's first clock.
 //
-// Netlify scheduled function: every 5 minutes, POST the internal dispatch
-// route, which processes due email_outbox rows (bulk decisions, heard
-// fan-out). This file is a thin trigger — all logic, auth, and the
-// OUTBOX_ENABLED kill switch live in the route so they deploy with the app.
+// Legacy Netlify trigger retained for rollback. Scheduling moved to Google
+// Cloud Scheduler during the GCP cutover, so this function is no longer
+// registered with a Netlify schedule. All logic, auth and the OUTBOX_ENABLED
+// kill switch remain in the route.
 //
 // DARK DEPLOY: with CRON_SECRET unset this no-ops loudly in the function
 // log and the route would reject the call anyway (401). Nothing dispatches
@@ -26,8 +26,4 @@ export default async () => {
   } catch (err) {
     console.error("[outbox-dispatch] trigger failed:", err);
   }
-};
-
-export const config = {
-  schedule: "*/5 * * * *",
 };

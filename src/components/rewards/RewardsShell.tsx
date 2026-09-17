@@ -36,7 +36,7 @@ export function RewardsShell({
   children: React.ReactNode;
   displayName: string;
   /** Null when the authoritative balance could not be read: shown as "—",
-   *  never replaced by a sample figure. (Same contract as main's WEB-01 shell.) */
+   *  never replaced by a sample figure. */
   availablePoints: number | null;
   /** "Sample" in the design preview, so an invented balance is labelled. */
   pointsLabel?: string;
@@ -72,9 +72,9 @@ export function RewardsShell({
         </nav>
         <div className="rewards-sidebar__nearby">
           <MapPinned size={22} />
-          <strong>Leicester launch area</strong>
-          <span>6 places within 2 miles</span>
-          <Link href="/app/discover">Explore nearby</Link>
+          <strong>Discover Accqui partners</strong>
+          <span>Browse available places and offers</span>
+          <Link href="/app/discover">Explore partners</Link>
         </div>
         <div className="rewards-sidebar__account">
           <div className="rewards-avatar">{displayName.slice(0, 1).toUpperCase()}</div>
@@ -101,4 +101,3 @@ export function RewardsShell({
     </div>
   );
 }
-

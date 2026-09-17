@@ -2,7 +2,7 @@
 #
 # Fires on every PR and every push to main. Each job runs on Ubuntu, with
 # Node pinned to the same major version we use locally (package.json
-# engines unset, so we mirror Netlify's NODE_VERSION=20 from netlify.toml).
+# engines unset, so we mirror Netlify's NODE_VERSION=22 from netlify.toml).
 #
 # Notes:
 #   - We install Chromium only (faster, matches local config in
@@ -68,14 +68,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node 20
+      - name: Setup Node 22
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Audit application and worker dependencies
+        run: |
+          npm audit
+          npm ci --prefix services/property-ai-worker
+          npm audit --prefix services/property-ai-worker
+          npm run build --prefix services/property-ai-worker
+          npm ci --ignore-scripts --prefix services/ai-dispatcher
+          npm audit --prefix services/ai-dispatcher
+          npm test --prefix services/ai-dispatcher
 
       - name: Cache Playwright browsers
         # Speeds repeat runs by ~30s. Keyed on the @playwright/test version
