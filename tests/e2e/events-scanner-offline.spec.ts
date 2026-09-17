@@ -173,7 +173,12 @@ async function damageStorage(page: Page, what: "journal" | "database" | "journal
   await page.evaluate(async (kind) => {
     const req = <T,>(r: IDBRequest<T>) => new Promise<T>((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
     if (kind === "database" || kind === "everything") {
-      await new Promise<void>((res) => { const d = indexedDB.deleteDatabase("accqui-scanner"); d.onsuccess = () => res(); d.onerror = () => res(); d.onblocked = () => res(); });
+      // Wait for the deletion itself; the app's open connection closes on versionchange.
+      await new Promise<void>((res) => {
+        const d = indexedDB.deleteDatabase("accqui-scanner");
+        d.onsuccess = () => res(); d.onerror = () => res();
+        setTimeout(res, 10_000); // still pending: the reload below must then fail closed on its own
+      });
       if (kind === "everything") {
         localStorage.clear();
         for (const key of await caches.keys()) await caches.delete(key);
@@ -412,7 +417,8 @@ test("lost or missing storage fails closed: no ADMIT, no offline-ready, no silen
   // The whole database then disappears: the loss is still remembered; no clean scanner is offered.
   await damageStorage(phone, "database");
   await phone.reload();
-  await expect(phone.getByTestId("storage-lost")).toBeVisible();
+  // Storage that cannot even be opened in time also fails closed (open timeout is 5 s).
+  await expect(phone.getByTestId("storage-lost")).toBeVisible({ timeout: 20_000 });
   await expect(phone.getByTestId("pair")).toHaveCount(0);
   await expect(phone.getByTestId("scanner-input")).toHaveCount(0);
   // The unsynchronised admission never reached the server: nothing claims it was recovered.

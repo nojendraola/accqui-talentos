@@ -37,6 +37,7 @@ import { loadTrustedKeys, type TrustDomain, type VerificationResult } from "./ve
 const DB_NAME = "accqui-scanner";
 const DB_VERSION = 1;
 const MARKER_KEY = "accqui-scanner-marker";
+const OPEN_TIMEOUT_MS = 5_000;
 
 export type StorageLossReason = "DEVICE_RECORD_MISSING" | "JOURNAL_INCOMPLETE" | "BEHIND_SERVER" | "STORE_UNAVAILABLE";
 
@@ -116,7 +117,12 @@ export async function openScannerStore(): Promise<IDBDatabase> {
     journal.createIndex("ticketId", "ticketId", { unique: true });
     journal.createIndex("sequence", "sequence", { unique: true });
   };
-  const db = await request(open);
+  // Opening can wait indefinitely (for example behind a pending deletion). A
+  // scanner that cannot open its storage must say so, not spin.
+  const db = await Promise.race([
+    request(open),
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Scanner storage did not open in time")), OPEN_TIMEOUT_MS)),
+  ]);
   // Another tab or a storage clear deleting the database closes this
   // connection; later operations then fail and the app treats it as loss.
   db.onversionchange = () => db.close();
