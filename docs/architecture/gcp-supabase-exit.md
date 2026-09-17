@@ -184,7 +184,8 @@ Exit gate: reviewed inventory with no production mutation.
 
 ### Phase 1 — shadow GCP foundation
 
-Status: **staging infrastructure acceptance complete; no data imported**.
+Status: **staging infrastructure acceptance complete**. The foundation was
+accepted empty; phases 2–4 have since imported isolated staging data.
 
 Accepted staging state on 17 September 2026:
 
@@ -216,8 +217,10 @@ Accepted staging state on 17 September 2026:
 - a second run of the bootstrap completed successfully, proving resource
   creation is repeatable.
 
-No Supabase identity, row or object has been imported. The existing
-`accqui-rewards-production` Cloud SQL instance remains unchanged and separate.
+At the point of the foundation acceptance no Supabase identity, row or object
+had been imported. The later rehearsals documented below use only the isolated
+platform resources. The existing Rewards Cloud SQL database remains unchanged
+and separate.
 
 - run `infra/gcp/bootstrap-platform-staging.sh` to create only the isolated
   staging resources; the script is idempotent and does not import users or data;
@@ -235,6 +238,16 @@ Exit gate: empty target infrastructure passes connectivity, least-privilege,
 backup/restore and denial tests. No user traffic is routed to it.
 
 ### Phase 2 — identity rehearsal
+
+Status: **all 302 accounts imported into the disabled isolated staging tenant;
+provider activation and sign-in acceptance remain open**.
+
+The 17 September rehearsal preserved all 302 source UIDs and imported 296 valid
+bcrypt hashes with zero failures. The 31 Google provider subjects are retained
+in the sealed migration export but were not activated because the staging
+tenant has no approved Google OAuth provider configuration. The tenant was
+disabled immediately after the import. No sessions, refresh tokens, recovery
+tokens or confirmation tokens were copied.
 
 - run `scripts/gcp/identity-collision-report.mjs` before every import; it reads
   identifiers transiently but emits aggregate counts only;
@@ -257,6 +270,16 @@ import it.
 
 ### Phase 3 — schema and data rehearsal
 
+Status: **two clean isolated restores and exact reconciliation complete**.
+
+Both restores produced 62/62 matching public tables, 13,692/13,692 matching
+rows, 8/8 matching schema metrics and the same structural fingerprint
+`f1d0c239ae3f2354e9c7f846e6ad69a2`. The retained rehearsal database is
+`accqui_platform_rehearsal_20260917`. Supabase `auth.users` foreign keys were
+replaced by the password-free `app_identity.users` projection. The duplicate
+second rehearsal database was deleted after its report was preserved. See
+`gcp-data-migration-2026-09-17.md`.
+
 - build a live-derived target baseline replacing Supabase-only `auth` and
   `storage` dependencies with GCP equivalents;
 - restore a snapshot into staging;
@@ -269,6 +292,12 @@ Exit gate: two clean rehearsals produce the same schema fingerprint and
 reconciliation report.
 
 ### Phase 4 — object rehearsal
+
+Status: **complete for the full source inventory**.
+
+All 261 objects totalling 185,232,055 bytes were copied into private staging
+GCS data-class buckets. Every target matched source length and per-object
+SHA-256 metadata; missing and mismatched counts are both zero.
 
 - copy all nine buckets into staging GCS;
 - calculate byte-level SHA-256 during transfer;
@@ -326,17 +355,21 @@ Rollback is a controlled authority switch, not simultaneous writes.
 
 ## Remaining approvals and blockers
 
-The next data-bearing mutation requires all of the following:
+The source export, full staging identity import, two Cloud SQL rehearsals and
+full Storage copy are complete. Temporary source database access has been
+revoked. Production identities, rows and Storage authority remain unchanged.
 
-1. Approve a controlled test import of founder-owned identities into staging
-   Identity Platform.
-2. Provide direct database export access. Supabase temporary DB access is
-   currently unavailable until SSL enforcement is enabled; that setting must
-   not be changed without confirming every direct client supports SSL.
-3. Select the production maintenance window and session grace period.
+The remaining gates are:
 
-The staging foundation has passed private application connectivity, Storage
-object access, bucket-IAM denial, Cloud SQL backup/restore and Rewards-isolation
-checks. The remaining blockers apply to data migration: direct source export
-access and approval of the founder-controlled identity cohort. Until those are
-recorded, production identities, rows, objects and settings remain unchanged.
+1. Provide or approve the Google OAuth provider configuration for the isolated
+   staging tenant, then run collision-checked provider linking.
+2. Select founder-controlled accounts and explicitly open a short tenant
+   acceptance window for old-password, Google, reset and linking tests.
+3. Complete the four application seams and the domain-by-domain strangler
+   rollout; the current application still contains Supabase Auth, PostgREST and
+   Storage call sites.
+4. Select the production maintenance window and session grace period.
+
+Do not route production traffic to the rehearsal database or enable GCP writes
+until these gates pass. Financial operations, banking and automated rent remain
+outside this cutover.
