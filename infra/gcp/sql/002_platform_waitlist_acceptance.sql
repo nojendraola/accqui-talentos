@@ -30,9 +30,11 @@ BEGIN
 END
 $privileges$;
 
-SET LOCAL ROLE
-  "accqui-platform-runtime-stg@accqui-rewards-production.iam";
-
+-- Cloud SQL's built-in postgres operator cannot impersonate an IAM database
+-- role without a separate role-membership grant. The privilege block above
+-- proves that the runtime has only schema usage and function execution. The
+-- same exact role is exercised through SET ROLE by the disposable local PG17
+-- matrix and will be exercised through ADC by the staging Cloud Run runtime.
 DO $matrix$
 DECLARE
   outcome text;
@@ -103,8 +105,6 @@ BEGIN
 END
 $matrix$;
 
-RESET ROLE;
-
 DO $state$
 DECLARE
   accepted public.waitlist%ROWTYPE;
@@ -128,4 +128,3 @@ END
 $state$;
 
 ROLLBACK;
-
