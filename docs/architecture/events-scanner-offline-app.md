@@ -157,17 +157,28 @@ trust domain; a production build never does).
   - real storage eviction;
   - sustained offline operation;
   - production keys.
-- **Open: offline reload in CI after the database is deleted.**
-  - **What happens:** in GitHub Actions' headless Chromium, the development server's client
-    sometimes does not start after an OFFLINE reload immediately following deletion of the
-    scanner's IndexedDB database.
-  - **Recorded diagnostics:** the service worker was in control, 31 assets were cached, there were
-    no page errors and no failed requests, the database was gone and the loss marker was intact.
-  - **Effect:** the page stays on "Checking scanner storage… (starting)". It shows neither ADMIT
-    nor Offline ready, but also not the escalation message.
-  - **Coverage:** earlier offline reloads in the same tests start normally in CI and locally, and
-    the step passes locally in Chrome. The CI test now reloads online at that step.
-  - **To check:** behaviour on the iPhone, and in a production-mode build, before live use.
+- **Release blocker: offline reload after the database is deleted (cause found; fix awaits CI).**
+  - **What happened:** in GitHub Actions' headless Chromium, an OFFLINE reload right after the
+    scanner's IndexedDB database was deleted left the page on "Checking scanner storage… (starting)":
+    no ADMIT and no Offline ready, but also no escalation message. React never hydrated.
+  - **Cause (measured):** Next 16's development server turns on the React debug channel
+    (`experimental.reactDebugChannel`). Hydration then waits for debug data sent over the dev
+    server's WebSocket, or, for a document served from a cache, for a sessionStorage copy keyed by
+    that document's request id (missing: the page calls `location.reload()`). Offline there is no
+    WebSocket. The CI trace shows the service worker's network fetch for that one reload was NOT
+    taken offline, so a fresh document arrived and waited forever. Earlier offline reloads received
+    the cached copy that tab had already hydrated, so they started.
+  - **Also affected:** reopening `/scanner` offline in a NEW tab (a phone relaunching the app): the
+    cached page reloads itself hundreds of times and never reaches the storage checks.
+  - **Fix:** `experimental.reactDebugChannel: false` in `next.config.ts` (development server only;
+    no guard changed). The scanner's own fail-closed logic was not at fault.
+  - **Coverage:** `events-scanner-offline-reload-blocker.spec.ts` (release-blocker tests): same-tab
+    offline reload, new-tab offline reopen, and same-tab reload with a fresh document (the CI
+    condition, forced and asserted). Locally, desktop Chrome headless and headed: the last two fail
+    without the fix and all three pass with it. The online-reload step in
+    `events-scanner-offline.spec.ts` stays as separate coverage.
+  - **Still to check:** CI's bundled headless Chromium, and the iPhone. A production build cannot run
+    the scanner at all (the preview guard refuses in production), so this is development-only.
 - **Original stack exposure:** the original development stack (:8100, :3000) listens on all
   interfaces; rebinding it to loopback awaits approval.
 
