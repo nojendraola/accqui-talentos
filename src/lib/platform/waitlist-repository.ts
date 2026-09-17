@@ -4,6 +4,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import type { GiveawayEntry } from "@/lib/waitlist/giveaway";
+import {
+  platformCloudSqlExecutor,
+  type PlatformSqlExecutor,
+} from "@/lib/platform/cloud-sql";
 
 export type WaitlistJoinCommand = {
   email: string;
@@ -117,7 +121,93 @@ export class SupabaseWaitlistRepository implements WaitlistRepository {
   }
 }
 
-/** Supabase remains authoritative until the Cloud SQL writer gate is approved. */
+type CloudSqlWaitlistOutcomeRow = {
+  outcome: WaitlistJoinOutcome;
+};
+
+/** The runtime role receives EXECUTE on this function, not direct PII access. */
+export const CLOUD_SQL_WAITLIST_JOIN = `
+SELECT accqui_runtime.join_waitlist(
+  $1::text,
+  $2::text,
+  $3::text,
+  $4::text,
+  $5::text,
+  $6::text,
+  $7::text,
+  $8::text,
+  $9::text,
+  $10::boolean
+) AS outcome;
+`;
+
+export class CloudSqlWaitlistRepository implements WaitlistRepository {
+  constructor(private readonly db: PlatformSqlExecutor) {}
+
+  async join(command: WaitlistJoinCommand): Promise<WaitlistJoinOutcome> {
+    try {
+      const { rows } = await this.db.query<CloudSqlWaitlistOutcomeRow>(
+        CLOUD_SQL_WAITLIST_JOIN,
+        [
+          command.email,
+          command.city,
+          command.source,
+          command.userAgent,
+          command.referrer,
+          command.giveaway?.fullName ?? null,
+          command.giveaway?.postcode ?? null,
+          command.giveaway?.address ?? null,
+          command.giveaway?.instagramHandle ?? null,
+          command.giveaway !== null,
+        ],
+      );
+      const outcome = rows[0]?.outcome;
+      if (
+        outcome !== "created" &&
+        outcome !== "giveaway_completed" &&
+        outcome !== "already_exists"
+      ) {
+        throw new WaitlistRepositoryError("CLOUD_SQL_INVALID_OUTCOME");
+      }
+      return outcome;
+    } catch (error) {
+      if (error instanceof WaitlistRepositoryError) throw error;
+      const code =
+        typeof error === "object" && error && "code" in error
+          ? String(error.code)
+          : "CLOUD_SQL_QUERY_FAILED";
+      throw new WaitlistRepositoryError(code, error);
+    }
+  }
+}
+
+/**
+ * Supabase remains authoritative by default. Cloud SQL can only be selected by
+ * an explicit staging environment; production refuses the setting closed.
+ */
 export function platformWaitlistRepository(): WaitlistRepository {
+  const mode = process.env.ACCQUI_WAITLIST_REPOSITORY_MODE?.trim() || "supabase";
+  if (mode === "cloud-sql") {
+    const stagingIdentityMatches =
+      process.env.ACCQUI_DEPLOYMENT_ENVIRONMENT === "staging" &&
+      process.env.GOOGLE_CLOUD_PROJECT === "accqui-rewards-production" &&
+      process.env.ACCQUI_PLATFORM_SQL_INSTANCE ===
+        "accqui-rewards-production:europe-west2:accqui-platform-staging" &&
+      process.env.ACCQUI_PLATFORM_SQL_USER?.replace(
+        /\.gserviceaccount\.com$/u,
+        "",
+      ) ===
+        "accqui-platform-runtime-stg@accqui-rewards-production.iam";
+    if (
+      process.env.ACCQUI_WAITLIST_CLOUDSQL_WRITES_ENABLED !== "true" ||
+      !stagingIdentityMatches
+    ) {
+      throw new WaitlistRepositoryError("CLOUD_SQL_WAITLIST_NOT_STAGING");
+    }
+    return new CloudSqlWaitlistRepository(platformCloudSqlExecutor());
+  }
+  if (mode !== "supabase") {
+    throw new WaitlistRepositoryError("WAITLIST_REPOSITORY_MODE_INVALID");
+  }
   return new SupabaseWaitlistRepository(supabaseAdmin());
 }

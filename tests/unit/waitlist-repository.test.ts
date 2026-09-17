@@ -1,11 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  CLOUD_SQL_WAITLIST_JOIN,
+  CloudSqlWaitlistRepository,
+  platformWaitlistRepository,
   SupabaseWaitlistRepository,
   WaitlistRepositoryError,
   type WaitlistJoinCommand,
 } from "@/lib/platform/waitlist-repository";
+import type { PlatformSqlExecutor } from "@/lib/platform/cloud-sql";
 import type { Database } from "@/lib/supabase/types";
+
+afterEach(() => vi.unstubAllEnvs());
 
 const giveaway = {
   fullName: "Ola Renter",
@@ -187,5 +193,111 @@ describe("SupabaseWaitlistRepository", () => {
       code: "42501",
       message: "The waitlist repository operation failed.",
     } satisfies Partial<WaitlistRepositoryError>);
+  });
+});
+
+describe("CloudSqlWaitlistRepository", () => {
+  it.each(["created", "giveaway_completed", "already_exists"] as const)(
+    "returns the validated %s business outcome",
+    async (outcome) => {
+      const calls: Array<{ text: string; values: readonly unknown[] }> = [];
+      const db: PlatformSqlExecutor = {
+        async query<Row>(text: string, values: readonly unknown[]) {
+          calls.push({ text, values });
+          return { rows: [{ outcome } as Row] };
+        },
+      };
+      const repository = new CloudSqlWaitlistRepository(db);
+
+      await expect(repository.join(command)).resolves.toBe(outcome);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.text).toBe(CLOUD_SQL_WAITLIST_JOIN);
+      expect(calls[0]?.values).toEqual([
+        "ola@example.com",
+        "London",
+        "waitlist-giveaway",
+        "test-agent",
+        "https://accqui.com/",
+        "Ola Renter",
+        "SW1A 1AA",
+        "1 Example Street, London",
+        "ola.rents",
+        true,
+      ]);
+      expect(CLOUD_SQL_WAITLIST_JOIN).toContain(
+        "accqui_runtime.join_waitlist",
+      );
+    },
+  );
+
+  it("passes null giveaway values for a plain signup", async () => {
+    const calls: readonly unknown[][] = [];
+    const mutableCalls = calls as unknown as unknown[][];
+    const db: PlatformSqlExecutor = {
+      async query<Row>(_text: string, values: readonly unknown[]) {
+        mutableCalls.push([...values]);
+        return { rows: [{ outcome: "already_exists" } as Row] };
+      },
+    };
+    const repository = new CloudSqlWaitlistRepository(db);
+
+    await repository.join({ ...command, giveaway: null });
+    expect(calls[0]?.slice(5)).toEqual([null, null, null, null, false]);
+  });
+
+  it("fails closed when Cloud SQL does not return a known outcome", async () => {
+    const db: PlatformSqlExecutor = {
+      async query<Row>() {
+        return { rows: [{ outcome: "unexpected" } as Row] };
+      },
+    };
+    const repository = new CloudSqlWaitlistRepository(db);
+
+    await expect(repository.join(command)).rejects.toMatchObject({
+      name: "WaitlistRepositoryError",
+      code: "CLOUD_SQL_INVALID_OUTCOME",
+    });
+  });
+});
+
+describe("platformWaitlistRepository", () => {
+  function stageCloudSqlEnvironment() {
+    vi.stubEnv("ACCQUI_WAITLIST_REPOSITORY_MODE", "cloud-sql");
+    vi.stubEnv("ACCQUI_DEPLOYMENT_ENVIRONMENT", "staging");
+    vi.stubEnv("GOOGLE_CLOUD_PROJECT", "accqui-rewards-production");
+    vi.stubEnv(
+      "ACCQUI_PLATFORM_SQL_INSTANCE",
+      "accqui-rewards-production:europe-west2:accqui-platform-staging",
+    );
+    vi.stubEnv(
+      "ACCQUI_PLATFORM_SQL_USER",
+      "accqui-platform-runtime-stg@accqui-rewards-production.iam.gserviceaccount.com",
+    );
+  }
+
+  it("refuses Cloud SQL when the separate write gate is closed", () => {
+    stageCloudSqlEnvironment();
+    vi.stubEnv("ACCQUI_WAITLIST_CLOUDSQL_WRITES_ENABLED", "false");
+
+    expect(() => platformWaitlistRepository()).toThrowError(
+      expect.objectContaining({ code: "CLOUD_SQL_WAITLIST_NOT_STAGING" }),
+    );
+  });
+
+  it("constructs the adapter only for the exact gated staging identity", () => {
+    stageCloudSqlEnvironment();
+    vi.stubEnv("ACCQUI_WAITLIST_CLOUDSQL_WRITES_ENABLED", "true");
+
+    expect(platformWaitlistRepository()).toBeInstanceOf(
+      CloudSqlWaitlistRepository,
+    );
+  });
+
+  it("fails closed for an unknown repository mode", () => {
+    vi.stubEnv("ACCQUI_WAITLIST_REPOSITORY_MODE", "dual-write");
+
+    expect(() => platformWaitlistRepository()).toThrowError(
+      expect.objectContaining({ code: "WAITLIST_REPOSITORY_MODE_INVALID" }),
+    );
   });
 });
