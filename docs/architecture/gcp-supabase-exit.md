@@ -223,6 +223,8 @@ backup/restore and denial tests. No user traffic is routed to it.
 
 ### Phase 2 — identity rehearsal
 
+- run `scripts/gcp/identity-collision-report.mjs` before every import; it reads
+  identifiers transiently but emits aggregate counts only;
 - export a tiny founder-controlled test cohort through a non-logging stream;
 - dry-run collision checks against current Firebase users;
 - import preserved UIDs, bcrypt hashes and provider subjects into an isolated
@@ -233,6 +235,12 @@ backup/restore and denial tests. No user traffic is routed to it.
 
 Exit gate: every test account maps to one UID and every failed collision is
 reported without automatic linking.
+
+Preflight on 17 September 2026 found all 302 Supabase accounts collision-free:
+zero UID, normalised-email or provider-subject collisions against the one
+project-level Identity Platform account, and zero collisions against the empty
+staging tenant. This is evidence for selecting a test cohort, not approval to
+import it.
 
 ### Phase 3 — schema and data rehearsal
 

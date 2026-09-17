@@ -50,7 +50,10 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   accounts and empty tenant-isolated Identity Platform namespace are now
   provisioned. Bootstrap rerun and configuration checks passed. No Supabase
   account, row or object was imported, and the Rewards database was not
-  changed. The next gates are private runtime connectivity, denial and restore
+  changed. A non-PII collision preflight compared all 302 Supabase accounts
+  with the one project-level Identity Platform account and the empty staging
+  tenant: UID, normalised-email and provider-subject collision counts are all
+  zero. The next gates are private runtime connectivity, denial and restore
   tests, then a separately approved founder-controlled identity rehearsal.
 
 - Dependency remediation is in PR #24, owned by Codex on
