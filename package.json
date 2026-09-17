@@ -15,6 +15,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.117.1",
     "@anthropic-ai/vertex-sdk": "^0.19.4",
+    "@google-cloud/cloud-sql-connector": "1.10.0",
     "@google/genai": "^2.16.0",
     "@notionhq/client": "^5.22.0",
     "@supabase/ssr": "^0.10.3",
@@ -26,6 +27,7 @@
     "motion": "^12.40.0",
     "next": "16.3.5",
     "pdf-lib": "^1.17.1",
+    "pg": "8.16.3",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "resend": "^6.12.4",
@@ -37,6 +39,7 @@
     "@playwright/test": "^1.60.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20.19.41",
+    "@types/pg": "8.15.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

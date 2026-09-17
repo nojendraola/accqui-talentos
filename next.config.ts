@@ -5,6 +5,11 @@ const nextConfig: NextConfig = {
   // between candidate and production instead of rebuilding at cutover time.
   output: "standalone",
 
+  // These server-only packages open sockets and use ADC at runtime. Keep them
+  // out of Turbopack's compilation graph while retaining them in standalone
+  // output through Next's server dependency tracing.
+  serverExternalPackages: ["@google-cloud/cloud-sql-connector", "pg"],
+
   // Protect clients from stale Server Action and asset references during a
   // rolling Cloud Run deployment. Cloud Build supplies the immutable image tag.
   deploymentId: process.env.DEPLOYMENT_VERSION,
