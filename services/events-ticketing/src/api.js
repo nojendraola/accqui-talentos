@@ -25,6 +25,7 @@ import { PaymentsRepository } from "./payments.js";
 import { PaymentError } from "./stripe.js";
 import { TicketError, TicketsRepository } from "./tickets.js";
 import { AuthenticationError, AuthorizationError } from "./authorization.js";
+import { ScanningError, ScanningRepository } from "./scanning.js";
 import { ValidationError } from "./validation.js";
 
 const MAX_BODY_BYTES = 32 * 1024;
@@ -96,6 +97,7 @@ function sendError(res, error, requestId) {
     retryable: status >= 500 || status === 503,
   };
   if (error instanceof ValidationError) body.fields = error.fields;
+  if (error instanceof ScanningError && error.details) body.details = error.details;
   if (status === 500) {
     console.error(JSON.stringify({
       severity: "ERROR", requestId,
@@ -109,7 +111,8 @@ function sendError(res, error, requestId) {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function createApp({ pool, authorizer, memberAuthorizer, rewards, paymentProvider,
-  webhookSecret, ticketSigner = null, ticketMailer = null, env = process.env }) {
+  webhookSecret, ticketSigner = null, ticketMailer = null, eventStaffAuthorizer = null, scanningTiming = null,
+  env = process.env }) {
   const repo = new EventsRepository(pool);
   const orders = memberAuthorizer && rewards
     ? new OrdersRepository(pool, rewards, env)
@@ -122,6 +125,40 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
   const payments = orders
     ? new PaymentsRepository(pool, { provider: paymentProvider, webhookSecret, orders, rewards, tickets, env })
     : null;
+  // Offline scanning. Present only with an event-staff authorizer; timing is
+  // DEVELOPMENT configuration (production values are not approved), and
+  // without it nothing prepares a pack or enforces a checkout deadline.
+  const scanning = eventStaffAuthorizer
+    ? new ScanningRepository(pool, { signer: ticketSigner, payments, timing: scanningTiming })
+    : null;
+
+  /** Resolve an event staff member and require one of `roles` for the event. */
+  async function eventStaff(req, eventId, roles, { action, requestId }) {
+    if (!scanning) {
+      throw Object.assign(new Error("Offline scanning is not available on this instance"),
+        { httpStatus: 503, code: "scanning_unavailable" });
+    }
+    let actor;
+    try {
+      actor = await eventStaffAuthorizer.authorize(req.headers);
+    } catch (error) {
+      await repo.recordDenied({
+        actorRef: error instanceof AuthenticationError ? "unauthenticated" : "unauthorised",
+        action, resourceRef: eventId, reason: error.message.slice(0, 200), requestId,
+      }).catch(() => {});
+      throw error;
+    }
+    if (eventId !== null) await scanning.requireRole(actor, eventId, roles, { action, requestId });
+    return actor;
+  }
+
+  async function scannerDevice(req) {
+    if (!scanning) {
+      throw Object.assign(new Error("Offline scanning is not available on this instance"),
+        { httpStatus: 503, code: "scanning_unavailable" });
+    }
+    return scanning.authenticateDevice(req.headers.authorization);
+  }
 
   /** Authorize, and record the refusal when it fails. A denial nobody can see
    *  afterwards is a denial nobody can investigate. */
@@ -305,6 +342,8 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
               return send(res, 503, { code: "payments_unavailable",
                 message: "Payments are not available on this instance", requestId }, requestId);
             }
+            // After sales close and the checkout window ends, no NEW attempt.
+            if (scanning) await scanning.assertCheckoutOpen(orderId);
             return send(res, 200, await payments.createIntent({
               orderId, memberRef: actor.ref, requestId }), requestId);
           }
@@ -499,12 +538,101 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
         }
       }
 
+      // ── Accqui staff: per-event staff grants ─────────────────────────────
+      if (seg[0] === "v1" && seg[1] === "staff" && seg[2] === "events" && seg[4] === "staff-grants" && UUID.test(seg[3] ?? "")) {
+        if (!scanning) return send(res, 503, { code: "scanning_unavailable", message: "Offline scanning is not available", requestId }, requestId);
+        const eventId = seg[3].toLowerCase();
+        if (req.method === "GET" && seg.length === 5) {
+          await staff(req, { action: "event.staff_grants.read", resourceRef: eventId, requestId });
+          return send(res, 200, { items: await scanning.listGrants(eventId) }, requestId);
+        }
+        if (req.method === "POST" && seg.length === 5) {
+          const actor = await staff(req, { action: "event.staff_grant", resourceRef: eventId, requestId });
+          return send(res, 200, { items: await scanning.grant(actor, eventId, await readJson(req), { requestId }) }, requestId);
+        }
+        if (req.method === "POST" && seg.length === 7 && seg[6] === "revoke") {
+          const actor = await staff(req, { action: "event.staff_revoke", resourceRef: eventId, requestId });
+          return send(res, 200, { items: await scanning.revokeGrant(actor, eventId, seg[5], { requestId }) }, requestId);
+        }
+      }
+
+      // ── Event staff: scanning management ─────────────────────────────────
+      // Identity from the event-staff seam; authority from the grants table,
+      // checked on every request.
+      if (seg[0] === "v1" && seg[1] === "event-staff" && seg[2] === "events") {
+        if (req.method === "GET" && seg.length === 3) {
+          const actor = await eventStaff(req, null, [], { action: "event_staff.events", requestId });
+          return send(res, 200, { items: await scanning.eventsForStaff(actor) }, requestId);
+        }
+        const eventId = (seg[3] ?? "").toLowerCase();
+        if (!UUID.test(eventId)) return send(res, 404, { code: "not_found", message: "Event not found", requestId }, requestId);
+        const MANAGER = ["EVENT_MANAGER"];
+        const ANY = ["EVENT_MANAGER", "SCANNER_OPERATOR"];
+        if (req.method === "GET" && seg[4] === "scanning" && seg.length === 5) {
+          await eventStaff(req, eventId, ANY, { action: "scanning.overview", requestId });
+          return send(res, 200, await scanning.overview(eventId), requestId);
+        }
+        if (req.method === "POST" && seg[4] === "close-sales" && seg.length === 5) {
+          const actor = await eventStaff(req, eventId, MANAGER, { action: "event.sales_close", requestId });
+          return send(res, 200, await scanning.closeSales(actor, eventId, { requestId }), requestId);
+        }
+        if (req.method === "POST" && seg[4] === "reconcile-checkouts" && seg.length === 5) {
+          const actor = await eventStaff(req, eventId, MANAGER, { action: "event.checkout_reconcile", requestId });
+          return send(res, 200, await scanning.reconcileCheckouts(eventId, { actor, requestId }), requestId);
+        }
+        if (req.method === "POST" && seg[4] === "devices" && seg.length === 5) {
+          const actor = await eventStaff(req, eventId, ANY, { action: "scanner.device_register", requestId });
+          return send(res, 201, await scanning.registerDevice(actor, eventId, await readJson(req), { requestId }), requestId);
+        }
+        if (req.method === "POST" && seg[4] === "devices" && seg[6] === "activate" && seg.length === 7) {
+          const actor = await eventStaff(req, eventId, MANAGER, { action: "scanner.device_activate", requestId });
+          return send(res, 200, await scanning.activateDevice(actor, eventId, seg[5], { requestId }), requestId);
+        }
+        if (req.method === "POST" && seg[4] === "devices" && seg[6] === "retire" && seg.length === 7) {
+          const actor = await eventStaff(req, eventId, MANAGER, { action: "scanner.device_retire", requestId });
+          return send(res, 200, await scanning.retireDevice(actor, eventId, seg[5], { requestId }), requestId);
+        }
+        if (req.method === "POST" && seg[4] === "packs" && seg.length === 5) {
+          const actor = await eventStaff(req, eventId, MANAGER, { action: "scanner.pack_prepare", requestId });
+          return send(res, 201, await scanning.preparePack(actor, eventId, { requestId }), requestId);
+        }
+        if (req.method === "POST" && seg[4] === "conflicts" && seg[6] === "resolve" && seg.length === 7) {
+          const actor = await eventStaff(req, eventId, MANAGER, { action: "scanner.conflict_resolve", requestId });
+          return send(res, 200, await scanning.resolveConflict(actor, eventId, seg[5], await readJson(req), { requestId }), requestId);
+        }
+      }
+
+      // ── Scanner device ───────────────────────────────────────────────────
+      if (seg[0] === "v1" && seg[1] === "scanner") {
+        const device = await scannerDevice(req);
+        if (req.method === "GET" && path === "/v1/scanner/device") {
+          return send(res, 200, await scanning.deviceStatus(device), requestId);
+        }
+        if (req.method === "GET" && path === "/v1/scanner/pack") {
+          return send(res, 200, await scanning.latestPackForDevice(device), requestId);
+        }
+        if (req.method === "POST" && path === "/v1/scanner/pack-acknowledgements") {
+          return send(res, 200, await scanning.acknowledgePack(device, await readJson(req), { requestId }), requestId);
+        }
+        if (req.method === "POST" && path === "/v1/scanner/admissions") {
+          return send(res, 200, await scanning.syncAdmissions(device, await readJson(req), { requestId }), requestId);
+        }
+        if (req.method === "POST" && path === "/v1/scanner/storage-loss") {
+          return send(res, 200, await scanning.reportStorageLoss(device, await readJson(req), { requestId }), requestId);
+        }
+        if (req.method === "POST" && path === "/v1/scanner/surrender") {
+          return send(res, 200, await scanning.surrender(device, await readJson(req), { requestId }), requestId);
+        }
+      }
+
       return send(res, 404, { code: "not_found", message: "Not found", requestId }, requestId);
     } catch (error) {
       if (error instanceof AuthenticationError || error instanceof AuthorizationError) {
         return sendError(res, error, requestId);
       }
-      if (error instanceof PaymentError || error instanceof TicketError) return sendError(res, error, requestId);
+      if (error instanceof PaymentError || error instanceof TicketError || error instanceof ScanningError) {
+        return sendError(res, error, requestId);
+      }
       // A database CHECK or trigger that the code layer did not catch first is
       // still a refusal, not a crash: surface it as a conflict with its own
       // message rather than a 500 that says nothing.

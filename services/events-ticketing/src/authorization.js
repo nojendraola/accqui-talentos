@@ -188,3 +188,54 @@ export function resolveMemberAuthorizer(env = process.env) {
   }
   return createProductionMemberAuthorizer();
 }
+
+// ── Event staff (per-event managers and scanner operators) ──────────────────
+//
+// WHO someone is and WHAT they may do at an event are separate questions.
+// The second is answered in the database, by `ticketing.event_staff_grants`,
+// on every request (scanning.js). This seam answers only the first.
+//
+// There is NO production event-staff identity: the shared Supabase↔Rewards
+// bridge proves a member, not an Accqui events operator, and this service is
+// not wired to it. So production refuses. Development takes a staff reference
+// from a header behind an explicit flag and labels it unverified — exactly as
+// the development member authorizer does. A grant is still required.
+
+const STAFF_REF = /^[A-Za-z0-9:_@.-]{3,200}$/;
+
+export function createProductionEventStaffAuthorizer() {
+  return {
+    kind: "production",
+    async authorize() {
+      throw new AuthorizationError(
+        "Event staff identity cannot be verified: no Events staff authority exists and this service "
+        + "is not wired to the Accqui identity bridge.");
+    },
+  };
+}
+
+export function createDevelopmentEventStaffAuthorizer(env = process.env) {
+  if (env.NODE_ENV === "production") {
+    throw new Error("The development event staff authorizer must never be constructed in production");
+  }
+  if (env.EVENTS_DEV_EVENT_STAFF_AUTH !== "true") {
+    throw new Error('EVENTS_DEV_EVENT_STAFF_AUTH must be exactly "true" to use the development event staff authorizer');
+  }
+  return {
+    kind: "development",
+    async authorize(headers) {
+      const ref = headers["x-accqui-dev-staff-ref"];
+      if (typeof ref !== "string" || !STAFF_REF.test(ref)) {
+        throw new AuthenticationError("A development staff reference is required in x-accqui-dev-staff-ref");
+      }
+      return { kind: "EVENT_STAFF", ref, source: "development-unverified" };
+    },
+  };
+}
+
+export function resolveEventStaffAuthorizer(env = process.env) {
+  if (env.NODE_ENV !== "production" && env.EVENTS_DEV_EVENT_STAFF_AUTH === "true") {
+    return createDevelopmentEventStaffAuthorizer(env);
+  }
+  return createProductionEventStaffAuthorizer();
+}
