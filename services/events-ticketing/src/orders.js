@@ -213,7 +213,7 @@ export class OrdersRepository {
    *                          behind if the commit then fails;
    *   7. insert and commit.
    */
-  async reserve({ memberRef, eventId, quantity, requestedPoints = 0, pricingVersion,
+  async reserve({ memberRef, memberToken, eventId, quantity, requestedPoints = 0, pricingVersion,
     idempotencyKey, requestId, now = new Date() }) {
     if (typeof idempotencyKey !== "string" || idempotencyKey.length < 16 || idempotencyKey.length > 128) {
       throw new OrderError("An Idempotency-Key of 16 to 128 characters is required", "invalid_request", 400);
@@ -229,7 +229,10 @@ export class OrdersRepository {
     // The balance read is a network call, but it is a READ: if it or anything
     // after it fails, no state exists anywhere to reconcile.
     const event = await this.#readOnSale(this.pool, eventId, pricingVersion, now);
-    const balance = await this.rewards.balance(memberRef);
+    // The customer's own session reads their own balance. A service identity
+    // cannot ask on their behalf, and does not need to: this read only happens
+    // inside the request they made.
+    const balance = await this.rewards.balance(memberRef, { memberToken });
     const priced = priceOrder({
       quantity,
       regularPence: event.regular_pence,
@@ -322,7 +325,7 @@ export class OrdersRepository {
     // ── STEP 4: hold the points, OUTSIDE any transaction. ───────────────────
     // Every outcome from here is recoverable, because the order is already
     // durable and the work item is already queued.
-    const completed = await this.completePointsHold({ orderId, memberRef, requestId, now });
+    const completed = await this.completePointsHold({ orderId, memberRef, requestId, now, memberToken });
     return { order: completed, replayed: false };
   }
 
@@ -338,7 +341,7 @@ export class OrdersRepository {
    *   * a crash between taking the hold and recording it is repaired by asking
    *     Rewards what it holds for this order — which is what `inspect` is for.
    */
-  async completePointsHold({ orderId, memberRef, requestId, now = new Date() }) {
+  async completePointsHold({ orderId, memberRef, requestId, now = new Date(), memberToken }) {
     const row = await this.#load(this.pool, orderId, memberRef);
     if (row.points_hold_status === "HELD") {
       return toOrderView(row, await this.#lines(this.pool, orderId), now);
@@ -369,6 +372,11 @@ export class OrdersRepository {
         const hold = await this.rewards.reserve({
           memberRef, orderRef: orderId, points: row.points_applied,
           expiresAt: row.reservation_expires_at.toISOString(),
+          // The customer's own session, present only when this runs inside the
+          // request they made. A worker has none — and cannot take a hold
+          // without one, which is the point: nobody spends a member's points
+          // while they are not there.
+          memberToken,
         });
         holdId = hold.holdId;
         await this.#fault("hold:after-reserve");

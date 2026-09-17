@@ -14,8 +14,11 @@ if (!connectionString) { console.error("DATABASE_URL is required"); process.exit
 
 const pool = new pg.Pool({ connectionString, max: Number(process.env.PG_POOL_MAX ?? 10) });
 const authorizer = resolveAuthorizer(process.env);
-const memberAuthorizer = resolveMemberAuthorizer(process.env);
 const rewards = resolveRewardsAdapter(process.env);
+// The member authorizer asks Rewards who the customer is, so it needs the same
+// Rewards seam the order code holds. One identity authority, one member
+// registry, one answer.
+const memberAuthorizer = resolveMemberAuthorizer(process.env, { rewards });
 const paymentProvider = resolvePaymentProvider(process.env);
 const webhookSecret = resolveWebhookSecret(process.env);
 const ticketSigner = resolveTicketSigner(process.env);

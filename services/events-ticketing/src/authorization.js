@@ -39,6 +39,23 @@ export class AuthorizationError extends Error {
   }
 }
 
+/**
+ * The identity authority could not be ASKED.
+ *
+ * Kept apart from AuthenticationError on purpose. "This session is not valid"
+ * and "we could not check this session" are different facts, and collapsing
+ * them signs every customer out for somebody else's outage. A 503 says: keep
+ * the session you have and try again.
+ */
+export class IdentityUnavailableError extends Error {
+  constructor(message = "We could not check your sign-in just now. Please try again shortly.") {
+    super(message);
+    this.name = "IdentityUnavailableError";
+    this.httpStatus = 503;
+    this.code = "identity_unavailable";
+  }
+}
+
 export class AuthenticationError extends Error {
   constructor(message = "Please sign in again.") {
     super(message);
@@ -156,6 +173,67 @@ export function createProductionMemberAuthorizer() {
   };
 }
 
+/**
+ * The real member authorizer: Rewards says who the customer is.
+ *
+ * ── WHY THIS SERVICE DOES NOT VERIFY THE TOKEN ITSELF ──────────────────────
+ * Rewards already verifies exactly these sessions, and already owns the member
+ * registry the points hang off. A second verifier here would be a second thing
+ * to keep correct through an identity-provider migration, and the first time the
+ * two disagreed, one of them would be wrong about who owns an order. So this
+ * asks, and stores the answer: `accqui:<member id>` — the MEMBER, never the
+ * provider subject, so a change of provider does not detach a person from their
+ * orders and tickets.
+ *
+ * Nothing here infers identity from an email address or from a matching UUID.
+ * The only input is the customer's own bearer token, and the only answer comes
+ * from the identity authority.
+ *
+ * ── FAILURES STAY DISTINCT ─────────────────────────────────────────────────
+ * A refusal about the session is a refusal (401/403). An identity authority that
+ * could not be reached is a 503, never a refusal, and NEVER a fall back to a
+ * development identity: a header is not authentication, and a bad afternoon is
+ * not a reason to start pretending it is.
+ */
+export function createRewardsMemberAuthorizer(rewards) {
+  if (!rewards || typeof rewards.resolveMember !== "function") {
+    throw new Error("A Rewards adapter that can resolve a member session is required");
+  }
+  return {
+    kind: "rewards",
+    async authorize(headers) {
+      const token = bearer(headers.authorization);
+      let resolved;
+      try {
+        resolved = await rewards.resolveMember({ memberToken: token });
+      } catch (error) {
+        if (error?.name === "RewardsUnavailableError") {
+          throw new IdentityUnavailableError();
+        }
+        if (error?.code === "account_unavailable" || error?.code === "member_inactive") {
+          throw new AuthorizationError("This account cannot be used to book at the moment.");
+        }
+        if (error?.code === "customer_session_expired") {
+          throw new AuthenticationError("Your sign-in has expired. Please sign in again.");
+        }
+        if (error?.name === "RewardsRefusedError") throw new AuthenticationError();
+        // An unexpected failure is not permission to proceed.
+        throw new IdentityUnavailableError();
+      }
+      const ref = resolved?.memberRef;
+      if (typeof ref !== "string" || !MEMBER_REF.test(ref) || !ref.startsWith("accqui:")) {
+        // A verified answer that is not a member reference is not an identity.
+        // Failing closed here is what stops `ref: undefined` reaching an order.
+        throw new IdentityUnavailableError();
+      }
+      // The token travels with the actor for ONE reason: reserving points needs
+      // the customer's own live session at Rewards. Nothing else uses it, and it
+      // is never stored, logged or written to an order.
+      return { kind: "MEMBER", ref, source: "rewards-verified", token };
+    },
+  };
+}
+
 export function createDevelopmentMemberAuthorizer(env = process.env) {
   if (env.NODE_ENV === "production") {
     throw new Error("The development member authorizer must never be constructed in production");
@@ -178,9 +256,22 @@ export function createDevelopmentMemberAuthorizer(env = process.env) {
   };
 }
 
-export function resolveMemberAuthorizer(env = process.env) {
-  if (env.NODE_ENV !== "production" && env.EVENTS_DEV_MEMBER_AUTH === "true") {
+/**
+ * Pick a member authorizer.
+ *
+ * In production the ONLY possibilities are the Rewards authorizer and the one
+ * that refuses: the development authorizer cannot be constructed there at all,
+ * and there is deliberately no path from a failed verification to it anywhere.
+ * `EVENTS_MEMBER_AUTH=rewards` selects the real one locally, so the identity
+ * path can be exercised on a developer's machine rather than only in a
+ * deployment.
+ */
+export function resolveMemberAuthorizer(env = process.env, { rewards } = {}) {
+  const wantsRewards = env.EVENTS_MEMBER_AUTH === "rewards";
+  const canResolve = Boolean(rewards && typeof rewards.resolveMember === "function");
+  if (env.NODE_ENV !== "production" && env.EVENTS_DEV_MEMBER_AUTH === "true" && !wantsRewards) {
     return createDevelopmentMemberAuthorizer(env);
   }
+  if (canResolve) return createRewardsMemberAuthorizer(rewards);
   return createProductionMemberAuthorizer();
 }

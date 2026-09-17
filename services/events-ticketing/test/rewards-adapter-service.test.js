@@ -115,6 +115,23 @@ describe("the Rewards HTTP adapter", () => {
     assert.deepEqual(requests[0].body, { orderRef: ORDER, sourceGeneration: 5 });
   });
 
+  it("asks who the customer is with the customer's own session, and stores only the answer", async () => {
+    const rewards = adapter();
+    reply = [{ status: 200, body: { memberRef: "accqui:11111111-2222-4333-8444-555555555555" } }];
+    const resolved = await rewards.resolveMember({ memberToken: "the-customers-session" });
+    assert.deepEqual(resolved, { memberRef: "accqui:11111111-2222-4333-8444-555555555555" });
+    assert.equal(requests[0].path, "/v1/service/events/members/resolve");
+    assert.equal(requests[0].authorization, "Bearer service-token", "this service proves who IT is");
+    assert.equal(requests[0].memberAuthorization, "Bearer the-customers-session",
+      "the session for THIS request wins over any configured token");
+    assert.equal(requests[0].body, null, "nothing about the member is sent in a body");
+
+    // No session, no question: a service must not ask "who is this" with nobody.
+    await assert.rejects(() => rewards.resolveMember({}),
+      (error) => error instanceof RewardsRefusedError && error.code === "customer_session_required");
+    assert.equal(requests.length, 1, "and it does not call");
+  });
+
   it("keeps a refusal about ordering apart from the service being unreachable", async () => {
     const rewards = adapter();
     reply = [{ status: 409, body: {
@@ -163,7 +180,8 @@ describe("the Rewards HTTP adapter", () => {
     assert.equal(rewards.reverse, undefined, "refunds are handled by a person, not by this seam");
     assert.deepEqual(
       Object.keys(rewards).filter((name) => name !== "kind").sort(),
-      ["attachPaymentAttempt", "balance", "clearPaymentAttempt", "inspect", "redeem", "release", "reserve"]);
+      ["attachPaymentAttempt", "balance", "clearPaymentAttempt", "inspect", "redeem",
+        "release", "reserve", "resolveMember"]);
     void randomUUID();
   });
 });
