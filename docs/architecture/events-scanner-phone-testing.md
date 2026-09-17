@@ -1,8 +1,10 @@
 # Testing the development scanner on a real phone
 
 Status, 17 September 2026:
-- **iPhone Safari (Home Screen app):** guided steps 1–8 run on one iPhone. Two defects found and fixed
-  (see [Results](#results-iphone-17-september-2026)); a re-test on a fresh install is pending.
+- **iPhone Safari (Home Screen app), iPhone 14 Pro Max, iOS 26.6.2:** guided steps 1–8 at `b528f01` found
+  two defects; both fixes re-tested at `2e0fc3a` on a verified-clean install; the storage-deletion case
+  passed. Both release blockers closed. One open defect (the lost phone's "Not yet sent: 0"). See
+  [Results](#results-iphone-17-september-2026).
 - **Android Chrome:** not tested; no device available.
 - **Scope:** development only, dedicated test data (database `events_scanner_dev`).
 - **Never:** a public tunnel; bypassing a certificate warning.
@@ -90,8 +92,10 @@ forwarding is itself a connection.
    force-quit before continuing, and nothing was paired from it.
 
    This is trusting a certificate deliberately, not clicking through a warning. Anyone holding that
-   CA key could impersonate websites to this phone, so **remove the profile/certificate from the
-   phone and run `mkcert -uninstall` after testing**.
+   CA key could impersonate websites to this phone, so **remove the profile from the phone after
+   testing and delete the CA key**. In the test setup the CA was created in its own folder
+   (`run/scanner-demo/phone-ca`, `CAROOT`) and was never installed on the Mac, so `mkcert -uninstall` is
+   not needed.
 4. **macOS firewall:** the first time the gateway listens on the Wi-Fi address, macOS asks whether
    `node` may accept incoming connections. Allowing it applies to the `node` program, which would
    also let any `node` server listening on all interfaces be reached. This is why the original :8100
@@ -134,11 +138,13 @@ data):
 | --- | --- |
 | Desktop Chrome (Playwright, headed channel) | Tested: 3 end-to-end tests, including storage loss |
 | Headless Chromium (CI) | Tested in the Events job |
-| iPhone Safari, Home Screen app (one device) | **Tested by hand**, 17 September 2026: steps 1–8. Re-test of the fixes pending |
+| iPhone 14 Pro Max, iOS 26.6.2, Safari Home Screen app (one device) | **Tested by hand**, 17 September 2026: steps 1–8, fix re-test, storage-deletion case |
 | Android Chrome | **Not tested**: no device available |
 | iOS Simulator (Xcode) | Not a substitute: no real camera and no physical-device storage behaviour |
 
 ## Results: iPhone, 17 September 2026
+
+Device: iPhone 14 Pro Max, iOS 26.6.2 (model and version reported by the tester before the re-test).
 
 Setup: iPhone on the same private Wi-Fi, development CA profile installed with full trust (fingerprint
 checked), gateway limited to that phone's address. Scanner stack at `b528f01`. Event "iPhone scanner
@@ -170,5 +176,43 @@ Other observations:
 - **Missing assets (cosmetic):** `/__nextjs_font/geist-latin.woff2` is outside the gateway allow-list and
   `/icon-32.png` does not exist (both 404); the page falls back to other fonts and icons.
 
-Not yet done on the phone: the storage-loss checks (they need a new dedicated test event, since all three
-tickets are now admitted) and a re-test of both fixes on a fresh Home Screen install.
+### Re-test of the fixes (commit `2e0fc3a`, CI run 35220321114 passed)
+
+Before the re-test the old device `8bf6ddda` was confirmed SURRENDERED with all 3 admissions synchronised
+and 0 conflicts. Only the test scanner was removed: its Home Screen app and the single `192.168.68.100`
+Safari Website Data entry; Safari was force-quit. Deleting an icon was **not** taken as proof: the fresh
+install was inspected over USB with Safari Web Inspector using read-only console checks. New dedicated
+event "iPhone scanner re-test" (`c7053e9d…`), three new test tickets.
+
+| Step | Result | Evidence |
+| --- | --- | --- |
+| Fresh install is clean | Pass | Before pairing: no marker, no device, no pack, 0 journal records, no storage-loss record; the database existed but empty (created on open); the only cache `accqui-scanner-shell-v2` held a page copy saved 12:43:35 GMT, after the gateway session began; the offline helper script was downloaded in full (200); persistent storage granted |
+| 1 Install and pair | Pass | Device `da928156` ACTIVE (authority 1); pack v1, 3 tickets, acknowledged 13:49:39 BST |
+| 2 Offline ready, verified | Pass | Storage check: device, pack, marker, persisted, page copy saved; asset check: 28 referenced assets, **0 missing**. Since install the app had loaded `/scanner` once (plus the explicit page save) |
+| 3 Offline | Pass | Offline, still Offline ready; no phone traffic from 13:49:39 |
+| 4 Close completely, reopen offline (**blocker scenario**) | Pass | Opened normally with the paired scanner, Offline ready, no error, no reload; no phone traffic |
+| 5 Fresh ticket offline, repeat | Pass | ADMIT (tester report; confirmed by storage check: 1 journal record, sequence 1) then DO NOT ADMIT "first admitted 14:07:39"; server 0 admissions |
+| 6 Reconnect | Pass | Synchronised automatically; server: F32BE-5CB0E sequence 1, saved 14:07:39.022, received 14:13:47.290; exactly one row, 0 conflicts, one admission upload |
+| 7 Handover with a green ADMIT showing (**stale ADMIT fix**) | Pass | ADMIT #2 (ED0EB-45AF8) on screen, then handover: only the handover message and the pairing form, no green result; device SURRENDERED 14:16:47, last synced 2, 2 rows, 0 conflicts |
+
+### Storage-deletion case (the original release blocker), separate dedicated event
+
+Not a fresh install: a working scanner loses its database while holding an unsent admission. Event "iPhone
+storage-loss test" (`8cd66904…`), two test tickets.
+
+| Step | Result | Evidence |
+| --- | --- | --- |
+| S1 Pair after the handover | Pass (indirect clean-start evidence) | The check run here was the asset check, not the storage check; pairing succeeded, which the store refuses when a scanner marker exists, and the phone showed 0 saved scans. Device `d92c7594` ACTIVE, pack v1 acknowledged 14:25:23 |
+| S2 Unsent admission offline | Pass | ADMIT #1 (8FCEB-DA611) screenshot; storage check: 1 journal record, marker present; server 0 admissions; no phone traffic |
+| S3 Delete the scanner database (marker kept), reload the same page offline | Pass | Deletion reported "deleted" (tester report). Phone: "Stop scanning with this phone", reason DEVICE_RECORD_MISSING, Not offline ready, no scanning, no pairing form, no reload loop; "report cannot be sent from this phone (its credentials are gone); tell the manager in person" |
+| S4 Close completely, reopen offline | Pass | Same panel. Storage check: marker present, storage loss recorded, no device, no pack, 0 journal records; page copy intact |
+| S5 Reconnect | Pass | Online, still stopped, no pairing form. Server: 0 admissions (nothing invented), device still ACTIVE with no loss report (the phone has no credentials to send one); staff page refuses to activate a replacement while it holds authority |
+
+**Open defect from S3–S5:** the status card shows "Saved scans: 0 · Not yet sent: 0" on the phone that has
+just lost an unsent admission. Not fixed.
+
+### Clean-up after testing
+
+Gateway stopped 17 September 2026 ~14:38 BST. Phone-side removal (test scanner Home Screen app, the
+`192.168.68.100` Website Data entry, the development CA profile, Web Inspector) and removal of the CA and
+certificate files on the Mac are guided separately and recorded in the handoff.

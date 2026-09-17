@@ -70,7 +70,7 @@ On the event screen:
 | Feature | Behaviour |
 | --- | --- |
 | Pairing | The event manager selects **Pair a new phone** on the staff screen, which shows a one-time pairing code (QR and text) carrying the device secret. The phone scans or pastes it and checks it with the server before storing it. The phone never calls a staff action; the same-origin route forwards only device-authenticated paths |
-| Readiness gate | **No ADMIT and no "Offline ready"** unless storage passes its integrity check, the browser has **granted persistent storage**, and a verified pack is valid now. "Offline ready" also needs the pack acknowledged and the page cached |
+| Readiness gate | **No ADMIT and no "Offline ready"** unless storage passes its integrity check, the browser has **granted persistent storage**, and a verified pack is valid now. "Offline ready" also needs the pack acknowledged and a **complete saved copy of the page and every asset it references** (`offline-shell.ts`), not merely a service worker in control |
 | Lost storage | Device record, journal or counter missing, or behind the server: the phone stops, records the loss locally (it survives a reload), reports it when online, uploads whatever admissions survive, and never offers to pair a clean scanner in its place |
 | Pack install | Verify → store → **read back and re-verify** → acknowledge |
 | Scanning | Camera (`getUserMedia`, video only; `BarcodeDetector` or jsQR), scanner input (hardware or pasted) and manual reference |
@@ -159,8 +159,9 @@ trust domain; a production build never does).
   - real storage eviction, and the storage-loss cases on a physical phone;
   - sustained offline operation;
   - production keys.
-- **Release blocker: "Offline ready" on a first install without an offline page copy (fixed; awaits
-  CI and an iPhone re-test).**
+- **Release blocker, CLOSED 17 September 2026: "Offline ready" on a first install without an offline
+  page copy.** Fixed in `3718ce6`; CI run 35220321114 (`2e0fc3a`) passed; verified by its exact scenario on
+  an iPhone 14 Pro Max, iOS 26.6.2 (see `events-scanner-phone-testing.md`, re-test).
   - **What happened (real iPhone, 17 September 2026):** the Home Screen app was opened once, paired,
     downloaded its pack and scanned, all in that one page. It showed **Offline ready**. Offline, iOS
     reloaded the app and it could not open ("FetchEvent.respondWith received an error: Error: offline
@@ -180,8 +181,7 @@ trust domain; a production build never does).
 - **Fixed with it: a stale green ADMIT after handover.** On the same iPhone, "ADMIT · saved as #3"
   stayed under the pairing form after the phone surrendered. When the phone cannot scan, only
   refusals stay on screen; handover clears the result. Covered by the same spec.
-- **Release blocker: offline reload after the database is deleted (fix passed CI and an iPhone
-  offline reopen; database-deletion case not yet repeated on a phone).**
+- **Release blocker, CLOSED 17 September 2026: offline reload after the database is deleted.**
   - **What happened:** in GitHub Actions' headless Chromium, an OFFLINE reload right after the
     scanner's IndexedDB database was deleted left the page on "Checking scanner storage… (starting)":
     no ADMIT and no Offline ready, but also no escalation message. React never hydrated.
@@ -204,9 +204,22 @@ trust domain; a production build never does).
   - **Verified since:** CI run 35212989118 on `b528f01` (bundled headless Chromium): all three
     release-blocker tests passed. On the iPhone, closing the Home Screen app completely and reopening
     it offline started the scanner straight away with its saved admissions (no reload loop).
-  - **Still to check:** the database-deletion case itself on a physical phone. A production build
-    cannot run the scanner at all (the preview guard refuses in production), so this is
-    development-only.
+  - **Verified on a physical phone:** the exact case on the iPhone 14 Pro Max, iOS 26.6.2, commit
+    `2e0fc3a`: paired, durable storage, verified pack, one unsent offline admission; the scanner database
+    deleted (marker kept); a same-page offline reload and then a full close and reopen offline. Both
+    times the phone stopped with "Stop scanning with this phone" (DEVICE_RECORD_MISSING), no Offline ready,
+    no scanning, no pairing form, no reload loop; online again it stayed stopped. The server kept 0
+    admissions (nothing invented or "recovered").
+  - **Development-only:** a production build cannot run the scanner at all (the preview guard refuses in
+    production).
+- **Open defect (found in the same test, not fixed): the lost phone's counter reads "Not yet sent: 0".**
+  After the database is lost, the status card counts an empty journal and shows 0, which reads as
+  "nothing pending" on a phone that has just lost an unsent admission. The red panel is correct and no
+  ADMIT is shown, but the counter should not show a confident number when storage is lost.
+- **Limitation confirmed on the phone: a phone whose database is gone cannot report the loss.** Its device
+  credentials were in that database, so the server keeps showing the device ACTIVE with no loss report
+  and no admissions. The phone says so ("report cannot be sent from this phone… tell the manager in
+  person"). The server still refuses to activate a replacement while that device holds authority.
 - **Original stack exposure (resolved 17 September 2026):** with the product owner's approval the
   original development stack (:8100, :3000) was restarted bound to 127.0.0.1.
 
@@ -221,9 +234,9 @@ trust domain; a production build never does).
 | Phone gateway restrictions (`phone-proxy.mjs`) | Local self-test | Allowed paths 200/401; staff and member paths 404; a client not on the allow-list is dropped. A `..` path bypass found and fixed 17 Sep; 16 bypass probes then 404 |
 | Release-blocker specs (`…-reload-blocker`, `…-first-install`) and the original spec, 7 tests | Local, desktop Chrome headless (first-install also headed) | 7/7 with the fixes; the first-install test fails on `b528f01` |
 | Scanner unit tests (Vitest) | Local | 53/53 |
-| Same specs, headless Chromium | CI Events job | `b528f01`: 6/6 (run 35212989118); later commits: see the PR |
+| Same specs, headless Chromium | CI Events job | `b528f01`: 6/6 (run 35212989118); `2e0fc3a`: 7/7 including the first-install test (run 35220321114) |
 | Production build | CI general job | See the PR |
-| Physical iPhone (Safari, Home Screen app) | Hand test, 17 Sep 2026 | See `events-scanner-phone-testing.md`: steps 1–8 passed, two defects found and fixed, re-test pending |
+| Physical iPhone 14 Pro Max, iOS 26.6.2 (Safari, Home Screen app) | Hand test, 17 Sep 2026 | See `events-scanner-phone-testing.md`: steps 1–8 at `b528f01` (two defects found); fixes re-tested at `2e0fc3a` on a verified-clean install; database-deletion case passed; one open defect (counter) |
 | Android Chrome | **None** | No device available |
 
 The demonstration covers:
