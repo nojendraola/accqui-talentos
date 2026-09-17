@@ -58,9 +58,13 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   was denied bucket-IAM administration; the temporary object was removed. The
   on-demand Cloud SQL backup restored successfully into an isolated clone; the
   database and both IAM users were verified before the clone was removed. The
-  retained backup can reproduce the test. The next infrastructure gate is
-  private application-to-database connectivity, followed by a separately
-  approved founder-controlled identity rehearsal.
+  retained backup can reproduce the test. A temporary Cloud Run Direct VPC job
+  then connected over TLS as the runtime identity and returned
+  `accqui_platform`. Cloud SQL Client and Instance User IAM bindings are
+  conditioned to the staging instance; a bounded Rewards negative test did not
+  establish a session. Both temporary jobs were deleted. Staging foundation
+  acceptance is complete. Next: establish direct source export access and get
+  separate approval for the founder-controlled identity rehearsal.
 
 - Dependency remediation is in PR #24, owned by Codex on
   `fix/rewards-web-dependency-vulnerabilities` (created before this team's

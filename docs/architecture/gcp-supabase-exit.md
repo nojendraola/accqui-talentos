@@ -184,14 +184,16 @@ Exit gate: reviewed inventory with no production mutation.
 
 ### Phase 1 — shadow GCP foundation
 
-Status: **staging resources provisioned; private application connectivity is
-the remaining infrastructure gate**.
+Status: **staging infrastructure acceptance complete; no data imported**.
 
 Accepted staging state on 17 September 2026:
 
 - `accqui-platform-staging`: PostgreSQL 17 Enterprise in `europe-west2`, zonal,
   private IP only, encrypted connections, deletion protection, backups and PITR;
 - database `accqui_platform` with migration and runtime Cloud IAM database users;
+- Cloud SQL Client and Instance User grants conditioned to
+  `accqui-platform-staging`, preventing those identities from receiving the
+  same IAM permissions on the Rewards instance;
 - three private, uniform-access GCS buckets for recruitment,
   property-evidence and community-content, each with public access prevention
   and seven-day soft delete;
@@ -204,6 +206,10 @@ Accepted staging state on 17 September 2026:
   isolated temporary clone; the restored `accqui_platform` database and both
   IAM database users were verified, the source and Rewards instances stayed
   runnable, and the temporary clone was deleted afterward;
+- a temporary Cloud Run job using the runtime identity and Direct VPC egress
+  connected over TLS and returned `accqui_platform`; the same identity did not
+  establish a Rewards database session during the bounded negative test. Both
+  temporary jobs were deleted afterward;
 - Identity Platform multi-tenancy enabled and empty tenant
   `Accqui-Staging-fwi9x` created; the existing project-level mobile identity
   namespace and its users remain separate and unchanged;
@@ -329,7 +335,8 @@ The next data-bearing mutation requires all of the following:
    not be changed without confirming every direct client supports SSL.
 3. Select the production maintenance window and session grace period.
 
-Before any import, the staging foundation must also pass private application
-connectivity. Storage object access, bucket-IAM denial and Cloud SQL
-backup/restore checks have passed. Until the remaining gate and approvals are
+The staging foundation has passed private application connectivity, Storage
+object access, bucket-IAM denial, Cloud SQL backup/restore and Rewards-isolation
+checks. The remaining blockers apply to data migration: direct source export
+access and approval of the founder-controlled identity cohort. Until those are
 recorded, production identities, rows, objects and settings remain unchanged.

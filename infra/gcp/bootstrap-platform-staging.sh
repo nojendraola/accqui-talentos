@@ -65,6 +65,26 @@ ensure_project_role() {
     --quiet >/dev/null
 }
 
+ensure_project_conditional_role() {
+  local member="$1"
+  local role="$2"
+  local title="$3"
+  local expression="$4"
+
+  if gcloud projects get-iam-policy "$gcp_project" \
+    --flatten='bindings[].members' \
+    --filter="bindings.role=${role} AND bindings.members=${member} AND bindings.condition.title=${title}" \
+    --format='value(bindings.role)' | grep -qx "$role"; then
+    return
+  fi
+
+  gcloud projects add-iam-policy-binding "$gcp_project" \
+    --member="$member" \
+    --role="$role" \
+    --condition="expression=${expression},title=${title},description=Access only to the Accqui platform staging SQL instance" \
+    --quiet >/dev/null
+}
+
 ensure_service_account_role() {
   local service_account="$1"
   local member="$2"
@@ -178,10 +198,27 @@ if [[ -n "$operator_member" ]]; then
   done
 fi
 
+sql_condition_title="accqui-platform-staging-only"
+sql_condition="resource.name == 'projects/${gcp_project}/instances/${sql_instance}' && resource.service == 'sqladmin.googleapis.com'"
+
 for service_account in "$migration_sa" "$runtime_sa"; do
-  ensure_project_role \
-    "serviceAccount:${service_account}" \
-    'roles/cloudsql.client'
+  service_account_member="serviceAccount:${service_account}"
+
+  # Replace the initial project-wide connector grant with instance-scoped
+  # connect and IAM-login grants. This keeps the Rewards instance out of scope.
+  gcloud projects remove-iam-policy-binding "$gcp_project" \
+    --member="$service_account_member" \
+    --role='roles/cloudsql.client' \
+    --condition=None \
+    --quiet >/dev/null 2>&1 || true
+
+  for role in roles/cloudsql.client roles/cloudsql.instanceUser; do
+    ensure_project_conditional_role \
+      "$service_account_member" \
+      "$role" \
+      "$sql_condition_title" \
+      "$sql_condition"
+  done
 done
 
 for role in roles/logging.logWriter roles/monitoring.metricWriter roles/cloudtrace.agent; do
