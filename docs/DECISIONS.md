@@ -132,8 +132,16 @@ Accepted decisions are changed through a reviewed pull request that explains the
   - **Checkout deadline:** triggers payment reconciliation, never automatic release of inventory or
     points while payment may still complete. Unresolved payments cannot be bypassed by excluding
     orders from a pack.
-  - **Still PENDING approval:** sales cutoff, checkout window, and pack freshness and expiry values
-    (`architecture/events-scanner-operating-policies.md` on the scanner branch).
+  - **Still PENDING approval:** sales cutoff, checkout window, earliest pack preparation and pack
+    expiry values (`architecture/events-scanner-operating-policies.md` on the scanner branches).
+    Development uses explicit development-only timing configuration (17 September 2026, #50).
+  - **Final pack preparation** requires sales closure and resolution of relevant payment and
+    fulfilment work; unresolved orders are never silently excluded.
+  - **No successful admission is displayed before the scan is durably saved** on the device.
+  - **Recorded limitation (17 September 2026):** a manual cash refund alone does NOT change ticket
+    validity; the offline pack keeps listing the ticket as admissible. The manual admission procedure
+    for refunded tickets will be resolved before live use, and must not become a refund or
+    cancellation feature.
 - Events is WEBSITE-ONLY. Mobile client screens, navigation and client code are not
   modified. The shared Rewards backend in accqui-mobile gains order-scoped points
   operations; the mobile app consumes the same balance it always did.

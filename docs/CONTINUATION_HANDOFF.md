@@ -22,12 +22,17 @@ except:
      email ola@accqui.com." The address was given by the user.
    - `events-refunds-proposal.md` is DEFERRED; do not request its policies.
    - Checkout safety is unaffected.
-4. **Scanner:** operating rules confirmed. Pending approval: sales cutoff, checkout window, pack
-   freshness and expiry. Foundation built in #49: pack format and admission decision (§8).
-   - Next independent work: none that avoids the pending values, staff/device authorization or
-     physical devices, except IndexedDB journal logic (still needs the device matrix before any claim).
-   - Open question: how a manual refund becomes a server-recorded ticket change without a refund
-     feature.
+4. **Scanner (17 September 2026): development increment built, draft PR #50** (`claude/events-scanner-app`,
+   stacked on #49, worktree `talentos-scanner`). Staff screens, per-event grants, device registration,
+   pack download, IndexedDB admission, camera/scanner-input/manual scanning, reconnect sync and
+   controlled handover. Demonstrated in desktop Chrome (not a phone). Details:
+   `docs/architecture/events-scanner-offline-app.md` on that branch.
+   - Pending the user: sales cutoff, checkout window, earliest preparation, expiry; whether the worker
+     may record provider-confirmed payments (currently no).
+   - Before live use: the manual admission procedure for manually refunded tickets; cookie banner overlap
+     on the scanner; physical-phone matrix; production staff identity.
+   - Demo stack (outside the repo): `run/scanner-demo/start.sh` / `stop.sh`, DB `events_scanner_dev`,
+     service :8110, worker, web :3100. Local-only Playwright config `talentos-scanner/playwright.scanner-local.config.ts` (untracked).
 
 ## 2. Repositories, worktrees, branches, PRs
 
@@ -59,6 +64,7 @@ Draft PR stack in `nojendraola/accqui-talentos`; nothing merged or deployed:
 - #47 `claude/events-ci`: Events CI job, plus `0adf1ba` quantity double-press race fix
 - #48 `claude/events-stripe-scenarios` → base #47: §15 evidence, deferred refunds proposal, manual refund contact line, identity-comment correction, this handoff
 - #49 `claude/events-scanner-verification` → base #47: scanner foundation (credential verification, `ACQP1` pack format, admission decision) and the operating rules
+- #50 `claude/events-scanner-app` → base #49: development offline scanner (service, staff screens, phone app, e2e, CI step)
 
 Mobile: PR `nojendraola/accqui-mobile#7`, unchanged.
 
