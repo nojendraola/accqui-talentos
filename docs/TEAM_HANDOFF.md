@@ -15,6 +15,26 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
 
 ## Current state
 
+- **Continuation handoff (16 September 2026, ~21:40 BST):** [CONTINUATION_HANDOFF.md](CONTINUATION_HANDOFF.md)
+  records exact next steps, worktrees, PRs, running services, Stripe status and open issues.
+
+- **16 September 2026 (evening): bounded Stripe test-mode verification and cancellation.**
+  Draft PRs #43–#47 are stacked on #42. Decline, browser closure, redelivery, delayed delivery
+  and worker restart, Rewards outage, and both cancel-vs-success races were run against Stripe
+  test mode, with fault injection labelled
+  ([§15](LOCAL_STRIPE_HANDOFF.md#15-bounded-stripe-test-mode-verification-16-september-2026)).
+  3-D Secure completed in a browser is still pending.
+  A decline no longer clears the payment attempt (Stripe keeps the intent payable), and release
+  refuses unless Stripe reports every intent `canceled`. Staff can cancel an attempt through
+  Stripe (`POST /v1/staff/orders/:id/payment/cancel`).
+  **Refunds, cancellations and disputes are handled manually**; no feature is to be built. Pages
+  and the ticket email say: "For refund or cancellation requests, please email ola@accqui.com."
+  The proposal in `architecture/events-refunds-proposal.md` is DEFERRED; its questions are not
+  requested.
+  CI now runs the Events tests in a dedicated job (#47).
+  The scanner's offline verification core (Web Crypto) exists; admission, packs and devices do
+  not (O1/O2/O3 unapproved).
+
 - **16 September 2026: the local stack runs on a real Mac, and development ticket
   issuance exists**, on `claude/events-ticketing-v1-tickets`, stacked on
   `claude/events-local-mac-setup`, which is stacked on `claude/events-ticketing-v1-stripe`.

@@ -77,7 +77,9 @@ Accepted decisions are changed through a reviewed pull request that explains the
 - Events zero-cash orders: **remain UNAVAILABLE.** An order that would cost nothing is
   refused with `zero_cash_unsupported`. Still a separate question from the provider
   minimum, which is why the two refusals stay distinct.
-- Events cancellation: the REQUIREMENT is **established** — a staff-controlled event
+- Events cancellation (SUPERSEDED 16 September 2026 by "Events refunds and cancellations"
+  below: no cancellation feature is built; requests are handled manually): the requirement
+  was recorded as **established** — a staff-controlled event
   cancellation must eventually coordinate cash refunds, points reversals and ticket
   invalidation, preserving financial history. The detailed workflow is not implemented and
   is not in the payments increment. What is no longer open is *whether* it is needed.
@@ -104,6 +106,42 @@ Accepted decisions are changed through a reviewed pull request that explains the
   schema, the published view, staff validation (`maxPerAccount` is refused with an explanation)
   and the customer UI; the per-order cap of 50 that would otherwise have stood in for it was
   widened to the existing allocation bound. See `architecture/events-quantity-and-points.md`.
+- Events refunds and cancellations: **NO FEATURE (scope correction, 16 September 2026).** Do not
+  build any customer or staff refund or cancellation feature, interface, workflow or automation.
+  Requests are handled MANUALLY. Customer-facing pages and the ticket email say only: "For
+  refund or cancellation requests, please email ola@accqui.com." (address confirmed by the
+  product owner). No eligibility, amount or timeline is promised.
+  - Manual handling must still coordinate cash (Stripe), points (Rewards) and the ticket.
+  - `architecture/events-refunds-proposal.md` is DEFERRED; its policy questions are not requested
+    and not blockers.
+  - Stripe refund and dispute events are escalated to the attention queue only. Escalation is not
+    handling.
+  - NOT affected, and preserved: checkout safety. That covers failed-payment handling, duplicate
+    prevention, payment reconciliation, and safe release of unpaid reservations.
+- Events offline scanning (confirmed by the product owner, 16 September 2026):
+  - **One active offline scanning device per event.** No separate one-entrance restriction.
+  - **No silent failover, and no emergency takeover** based only on a supervisor's remote approval
+    when the old phone is lost, unreachable or unsynchronised. A server cannot immediately disable
+    a disconnected phone.
+  - **Normal handover:** synchronise admissions, resolve conflicts, disable the old scanner locally
+    and surrender its authority, then prepare the replacement. Otherwise pause digital admission
+    and escalate.
+  - **Server-recorded vs scanner-acknowledged:** a ticket change recorded on the server is distinct
+    from the same change acknowledged by the scanner. Never claim an offline phone immediately
+    learns a change.
+  - **Checkout deadline:** triggers payment reconciliation, never automatic release of inventory or
+    points while payment may still complete. Unresolved payments cannot be bypassed by excluding
+    orders from a pack.
+  - **Still PENDING approval:** sales cutoff, checkout window, earliest pack preparation and pack
+    expiry values (`architecture/events-scanner-operating-policies.md` on the scanner branches).
+    Development uses explicit development-only timing configuration (17 September 2026, #50).
+  - **Final pack preparation** requires sales closure and resolution of relevant payment and
+    fulfilment work; unresolved orders are never silently excluded.
+  - **No successful admission is displayed before the scan is durably saved** on the device.
+  - **Recorded limitation (17 September 2026):** a manual cash refund alone does NOT change ticket
+    validity; the offline pack keeps listing the ticket as admissible. The manual admission procedure
+    for refunded tickets will be resolved before live use, and must not become a refund or
+    cancellation feature.
 - Events is WEBSITE-ONLY. Mobile client screens, navigation and client code are not
   modified. The shared Rewards backend in accqui-mobile gains order-scoped points
   operations; the mobile app consumes the same balance it always did.
@@ -126,7 +164,8 @@ Accepted decisions are changed through a reviewed pull request that explains the
   an unchargeably small positive amount is a DIFFERENT refusal (`below_payment_minimum`)
   measured against a documented development placeholder, not a provider fact.
 - Events refunds on cancellation: an event with committed orders has NO refund or
-  points-reversal behaviour. Nothing was invented. OPEN.
+  points-reversal behaviour, and none is to be built (see "Events refunds and cancellations").
+  Handled manually.
 
 - Final Supabase-to-Rewards identity assertion mechanism and existing Firebase account migration sequence.
 - Launch gift-card supplier and commercial rates.

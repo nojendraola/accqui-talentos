@@ -25,6 +25,7 @@ import { findCatalogueEvent } from "@/lib/events/catalogue";
 import { memberPointsBalance } from "@/lib/events/reservations";
 import { findReservation } from "@/lib/events/reservations";
 import { orderTickets } from "@/lib/events/tickets";
+import { RefundContact } from "@/components/events/RefundContact";
 
 export const metadata: Metadata = { title: "Order confirmation" };
 
@@ -258,9 +259,9 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
             ))}
           </ul>
           <p className="ev-note" style={{ marginTop: 12 }}>
-            These per-ticket amounts are what a refund would return. They are frozen at
-            purchase and never recalculated afterwards.
+            These per-ticket amounts are frozen at purchase and never recalculated afterwards.
           </p>
+          <RefundContact />
         </aside>
       </div>
     </>

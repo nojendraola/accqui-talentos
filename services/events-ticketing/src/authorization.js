@@ -1,29 +1,27 @@
 // Staff authorization for Events administration.
 //
-// ── THE DEPENDENCY, NAMED EXACTLY ───────────────────────────────────────────
-// Production staff authorization is NOT IMPLEMENTED here, and cannot be yet. It
-// depends on work that is written but unmerged:
+// ── THE DEPENDENCY, NAMED EXACTLY (re-verified 16 September 2026) ───────────
+// Production staff authorization is NOT IMPLEMENTED here. Two different things
+// are involved, and only the first exists:
 //
-//   repo:   nojendraola/accqui-mobile
-//   branch: ola/supabase-rewards-identity   commit b9db817   (open draft PR #1)
-//   files:  backend/src/runtime/auth.ts     — createMemberIdentityVerifier(),
-//                                             createSupabaseIdentityVerifier(),
-//                                             memberSubjectRef()
-//           backend/src/operations/claims.ts — parseOpsPrincipal(), the
-//                                             `accqui_role` claim policy
-//           backend/src/operations/repository.ts — activatePrincipal(), which
-//                                             re-checks the claim against the
-//                                             authoritative membership tables
-//                                             on EVERY request
+// 1. The SHARED identity bridge — MERGED to accqui-mobile main (PR #1, #6) and
+//    consumed by the website's Rewards gateway (accqui-talentos #36). It verifies
+//    a Supabase session (ES256 JWKS, issuer `<project>/auth/v1`, audience
+//    `authenticated`, anonymous refused) and maps it to a Rewards member through
+//    `accqui.members.external_auth_subject = supabase:<uuid>`
+//    (backend/src/runtime/auth.ts: createSupabaseIdentityVerifier(),
+//    memberSubjectRef()). It is off unless SUPABASE_AUTH_PROJECT_URL is set, and
+//    its own docs record staging only. Supabase tokens carry NO `accqui_role`:
+//    the Accqui operator roles in backend/src/operations/claims.ts are reachable
+//    only through Firebase claims, and Supabase super-admin is a separate live
+//    `profiles.role` check. This service does not call the bridge at all yet.
 //
-// That stack already does the hard part correctly: issuer-routed verifier
-// selection, strict per-provider signature/issuer/audience checks, `accqui_role`
-// treated as an untrusted claim that a policy accepts or rejects, and a live
-// membership re-check so a revoked operator loses access immediately rather
-// than when a token happens to expire.
+// 2. EVENTS STAFF AUTHORIZATION — ABSENT everywhere. There is no Accqui
+//    events-staff role, no per-event door-staff or scanner-operator grant, no
+//    scanner device enrollment and no authority epoch. Consuming (1) proves who
+//    someone is; deciding that they may administer or scan an event is new work.
 //
-// Events must CONSUME that, not build a second staff authority. Until it is
-// merged and reachable, `createProductionAuthorizer()` fails closed on every
+// Until both exist, `createProductionAuthorizer()` fails closed on every
 // request. It does not "allow for now"; it refuses.
 //
 // ── WHY PARTNER ACCESS IS NOT STAFF ACCESS ──────────────────────────────────
@@ -62,16 +60,16 @@ function bearer(header) {
  *
  * Returning a principal here would be inventing an authority that does not
  * exist. Throwing keeps the honest state of the world: staff administration
- * cannot be enabled in a hosted environment until the identity bridge above is
- * merged, deployed, and wired in.
+ * cannot be enabled in a hosted environment until this service consumes the
+ * identity bridge above AND an Events staff authority exists.
  */
 export function createProductionAuthorizer() {
   return {
     kind: "production",
     async authorize() {
       throw new AuthorizationError(
-        "Staff administration is not available: the Accqui identity bridge " +
-          "(accqui-mobile PR #1, ola/supabase-rewards-identity) is not merged or deployed.",
+        "Staff administration is not available: this service is not wired to the Accqui identity bridge "
+          + "and no Events staff authority exists yet.",
       );
     },
   };
@@ -135,11 +133,10 @@ export function resolveAuthorizer(env = process.env) {
 
 // ── Member authorization ────────────────────────────────────────────────────
 //
-// The service cannot authenticate a member either, and for the same reason it
-// cannot authenticate staff: the bridge that would let it verify a TalentOS
-// (Supabase) identity against the Rewards member record exists only on an
-// unmerged draft branch (nojendraola/accqui-mobile PR #1,
-// `ola/supabase-rewards-identity` @ b9db817).
+// The service cannot authenticate a member in production either. The shared
+// identity bridge that verifies a TalentOS (Supabase) session against the
+// Rewards member record is merged (accqui-mobile PR #1/#6) and used by the
+// website's Rewards gateway, but this service is not wired to it yet.
 //
 // So the production member authorizer refuses and names the dependency, and the
 // development one takes an opaque member reference from a header behind two
@@ -154,8 +151,7 @@ export function createProductionMemberAuthorizer() {
     kind: "production",
     async authorize() {
       throw new AuthorizationError(
-        "Member identity cannot be verified: the Accqui identity bridge "
-        + "(nojendraola/accqui-mobile PR #1, ola/supabase-rewards-identity) is not merged or deployed.");
+        "Member identity cannot be verified: this service is not wired to the Accqui identity bridge yet.");
     },
   };
 }

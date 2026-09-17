@@ -37,8 +37,9 @@ Two further consequences are recorded but not acted on:
 
 * **Refunds and disputes.** `charge.refunded` is escalated (existing). A refunded
   order's tickets stay `ACTIVE` because invalidation does not exist. Development
-  tickets admit no one, so nothing is harmed now, but the refunds milestone must
-  handle it.
+  tickets admit no one, so nothing is harmed now. There is no refunds milestone (refunds
+  are handled manually, DECISIONS 16 September 2026), so how a manual refund reaches the
+  scanner's ticket list is an open scanner question.
 * **ES256 signature malleability.** A second valid signature for the same ticket
   can be derived from a first. Uniqueness is therefore enforced on
   `(order_id, ordinal)` and on `ticket id`, never on the credential text, and

@@ -40,7 +40,7 @@ An explicit list makes that a pull request.
 | --- | --- |
 | `card` (incl. Apple Pay, Google Pay, Link, which settle as cards) | **Enabled.** Definitive outcome in seconds |
 | Bacs, SEPA, Pay by Bank, bank transfer, Konbini, OXXO, Boleto | **Excluded.** Days to a definitive outcome; incompatible with a never-timer-released hold |
-| Klarna, Clearpay and other BNPL | **Excluded for now.** Authorisation is prompt, but refunds and disputes run through the provider's own flow, which the unbuilt cancellation workflow would have to understand first |
+| Klarna, Clearpay and other BNPL | **Excluded for now.** Authorisation is prompt, but refunds and disputes run through the provider's own flow, which manual refund handling would have to cover |
 
 **Automatic capture**, not manual. Manual capture would add a fourth state
 (`requires_capture`) and an authorisation that expires on Stripe's clock. The
@@ -103,7 +103,7 @@ decided about is noise. Only a failure to verify, or to record, may fail.
 | `payment_intent.succeeded` | amount checked, then **enqueued** for settlement |
 | `payment_intent.processing` | recorded. Nothing released — unknown means wait |
 | `payment_intent.payment_failed` / `canceled` | attempt cleared, order back to `RESERVED`. **Seat and points kept** |
-| `charge.refunded` / `charge.dispute.created` | **recorded for review** — these need the cancellation workflow, which is not built |
+| `charge.refunded` / `charge.dispute.created` | **recorded for review** — refunds and disputes are handled manually; no workflow is to be built |
 | anything else | recorded and ignored |
 | an intent we have no record of | **recorded for review**, never guessed at |
 
@@ -252,6 +252,7 @@ environment, so not one API call had been made — in test mode or otherwise.
 | Request shape, API version pinning, idempotency keys | **Stripe test mode, one payment:** intent create (card only, automatic capture, metadata) and retrieve were accepted; retrieve is now also used to resume. Decline, 3-D Secure and refunds are still unexercised |
 | Intent lifecycle, duplicate/stale/out-of-order handling, amount check, outbox retry and abandonment, reconciliation, "paid is not fulfilled" | **Really tested**, against real PostgreSQL — but with the **development provider**, a simulator that agrees with itself. These prove this service's orchestration, not Stripe |
 | Payment Element rendering and submission | **Stripe test mode:** rendered from `js.stripe.com`, took test card 4242, `confirmPayment` succeeded (one charge, £30.00). The Pay button's busy state, decline message, retry and redirect are covered by `tests/e2e/events-pay-button.spec.ts` with a **fake Stripe.js** (4 tests), which is not Stripe evidence |
+| Decline and retry, authentication required (abandoned), browser closure, redelivery, delayed delivery and worker restart, Rewards outage, cancel-vs-success races | **Stripe test mode, 16 Sep 2026**, with the fault-injected parts labelled; see [LOCAL_STRIPE_HANDOFF §15](../LOCAL_STRIPE_HANDOFF.md#15-bounded-stripe-test-mode-verification-16-september-2026). Authentication completed in a browser: pending |
 | Webhook delivery via `stripe listen`, settlement, redemption, issuance | **Stripe test mode, one payment:** `payment_intent.succeeded` delivered once (200), applied once; settle, issue and deliver each ran once as the restricted worker role; the 1,200-point hold was redeemed once |
 | The request this code sends to Stripe | **Asserted against a stub transport**, not against Stripe — `services/events-ticketing/test/stripe-requests.test.js`, 15 tests. Form encoding rather than JSON, `payment_method_types[0]=card` with no `automatic_payment_methods`, `metadata[…]` bracket syntax, the idempotency key `events-order:{orderRef}:{attempt}`, the pinned `stripe-version`, the key never appearing in a URL or body, path-encoded ids, and refusal separated from outage. This shows what we *construct*; it cannot show that Stripe accepts it |
 | The payment surface in a real browser | **Really tested**, against the whole stack — `tests/e2e/events-payment.spec.ts`, 9 passing. See below |

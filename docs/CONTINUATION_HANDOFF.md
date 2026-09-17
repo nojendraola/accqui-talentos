@@ -1,0 +1,229 @@
+# Events continuation handoff — 17 September 2026, ~15:40 BST
+
+Refreshed from checked state, not from memory. It replaces the 14:50 version (git history keeps it).
+Secrets appear nowhere here. The phone's IP address is deliberately not recorded.
+
+## 1. Current state and next steps
+
+The physical iPhone test of the development offline scanner (PR #50) is complete. Afterwards the lost-storage
+counter was fixed in `87eb179` (approved wording: "unknown"); **its iPhone check is PENDING for the next
+consolidated device test before release** — do not reinstall certificates or phone access just for it.
+
+**Review of `87eb179`:** presentation and tests only. The only source change is the status-card JSX in
+`ScannerApp.tsx`: when `integrity.status === "lost"` it renders "unknown" (plus still-readable records) from
+the same `journal`/`unsynced` values it already had. No change to `store.ts`, the service worker, admission
+recording, synchronisation, loss reporting, handover, pairing or the server. Tests only add assertions.
+
+### Scanner verification table (17 September 2026)
+
+Device for every phone row: **iPhone 14 Pro Max, iOS 26.6.2, Safari Home Screen app**, HTTPS gateway limited to
+the phone. Commit tested is the scanner code on the stack at the time; only the listed commits count.
+
+**A. Verified on the iPhone**
+
+| Scenario | Commit(s) tested on the iPhone | Notes |
+| --- | --- | --- |
+| Trusted HTTPS install, Home Screen app, persistent storage granted | `b528f01`, `2e0fc3a` | A certificate warning appeared once while full trust was off; that visit was closed and its data cleared |
+| Fresh install contains no earlier scanner data (read-only Web Inspector checks) | `2e0fc3a` | |
+| Pair by QR with the phone camera, activate, download and acknowledge pack | `b528f01`, `2e0fc3a` | |
+| Real camera QR scan online: ADMIT, uploaded at once | `b528f01` | At `2e0fc3a` the camera was used offline |
+| Offline ADMIT, then repeat refused from local records | `b528f01`, `2e0fc3a` | First ADMIT screenshots missing in both runs; saved record confirmed by refusal text / storage check |
+| First install, one page load: Offline ready only with a complete saved page copy (28/28 assets) | `2e0fc3a` | At `b528f01` this **failed** (Offline ready shown, offline relaunch could not open) |
+| Close completely and reopen offline, admissions intact | `2e0fc3a` (single-load install); `b528f01` only after a later online load had saved the page | |
+| Reconnect: automatic sync, exactly one server row per ticket, 0 conflicts | `b528f01`, `2e0fc3a` | |
+| Manual reference: admitted reference refused, unused one admitted | `b528f01` (refusal is tester report); `2e0fc3a` admit only | |
+| Controlled handover: SURRENDERED, phone returns to pairing | `b528f01`, `2e0fc3a` | |
+| No green ADMIT left on screen after handover | `2e0fc3a` | At `b528f01` this **failed** |
+| Database deleted with an unsent admission: same-page offline reload and full reopen both stop ("Stop scanning with this phone"), no Offline ready, no scanning, no pairing, no loop; online stays stopped; server 0 admissions | `2e0fc3a` | Deletion "deleted" is tester report. Clean start before pairing is indirect evidence |
+| Phone without credentials cannot report its loss; server keeps the device ACTIVE and blocks a replacement | `2e0fc3a` | Confirmed limitation, not a defect |
+
+**B. Verified only in desktop automation (Playwright, Chrome locally and bundled Chromium in CI) or unit/service tests**
+
+| Scenario | Where |
+| --- | --- |
+| Lost-storage status card reads "unknown", never a confident count (`87eb179`) | e2e local + CI `c230f60`; **iPhone pending** (at `2e0fc3a` the phone showed the "0" defect) |
+| Offline reload receiving a fresh document (the original CI condition) | e2e `…-reload-blocker` |
+| No persistent storage granted: pack installs but no Offline ready and no scanning | e2e (the iPhone always granted persistence) |
+| Journal-only loss (JOURNAL_INCOMPLETE) | e2e |
+| Storage behind the server (BEHIND_SERVER): reported, staff alert, preparation blocked | e2e + service tests |
+| All site data cleared: phone re-pairs as a new device, activation refused while the old device holds authority | e2e (on the iPhone only the staff refusal message was seen) |
+| Two tabs racing on one ticket: exactly one ADMIT | e2e |
+| Replacement blocked while a device is active; replacement pack refuses admitted tickets offline | e2e + service tests |
+| Resent record answers `duplicate`; second admission stored as a conflict; malformed/foreign/reused records rejected | e2e + service tests |
+| Readiness blockers (sales open, checkout window, unresolved payments, no exclusion), per-event roles, device authentication over HTTP | service tests |
+| Pack expiry, clock behind records, wrong event, invalid credential | unit tests (admission decision) |
+
+**Not tested anywhere:** Android Chrome (no device); other iPhones/iOS versions; real storage eviction;
+device restart and long background termination; sustained offline operation at an event; production build
+(the preview guard refuses the scanner in production); production keys; conflict resolution through the staff UI.
+
+**C. Remaining defects and release blockers (scanner)**
+- **Release blockers:** none open. Both closed by their exact iPhone scenarios at `2e0fc3a` (first-install
+  Offline ready; offline reload after database deletion).
+- **Pending verification:** the "unknown" counter (`87eb179`) on a physical phone.
+- **Open defects:** none known in scanner logic. Cosmetic: page content scrolls under the iOS status bar in the
+  Home Screen app; `/icon-32.png` missing (404).
+- **Before live use (not defects):** production event-staff identity; production timing approval; manual
+  admission procedure for manually refunded tickets; production signing keys; Android device test.
+
+**D. Latest CI:** #50 `c230f60`, run 35229682012 — **both jobs passed**: scanner step 7/7, Events journey 43,
+payments/tickets 12 (2 skipped by design), unit 1,085/1,085, general Playwright 114 passed, 1 skipped, 0 flaky.
+
+### Remaining v1 work (assessed 17 September 2026 against `events-ticketing-v1.md` and DECISIONS)
+
+Refunds/cancellation features stay excluded (manual via ola@accqui.com).
+
+| Plan item | State (development) | Unfinished FEATURES (code) | Deployment / configuration | Testing |
+| --- | --- | --- | --- | --- |
+| 1–2 Design, pricing core | Done | — | — | — |
+| 3 Event administration and discovery | Customer discovery pages and staff API exist; staff scanner screens exist | **Staff UI to create, edit, publish and set allocation for events** (today only the service API with a development token) | Artwork storage (Cloud Storage) | — |
+| 4 Inventory and orders | Done, incl. no per-person cap and Rewards order-scoped holds (accqui-mobile PR #7, unmerged) | **Defect: `attachPaymentAttempt`, `clearPaymentAttempt` and `release` call Rewards inside the SQL transaction with the order row locked** (settlement was fixed in 008). Zero-cash stays refused until decided | Rewards PR #7 merge/deploy (other repo) | — |
+| 5 Stripe checkout | Test mode verified end to end incl. 3DS | Two stale orders left open (not authorised to cancel) | Live keys, webhook endpoint | Refund/dispute events only escalated (feature excluded) |
+| 6 Tickets and delivery | DEVELOPMENT trust domain; email captured to files | **Real email sending adapter** | **Production signing keys (Secret Manager/KMS), email sender domain** | Delivery failure/retry against a real provider |
+| 7 Offline scanner | Development build phone-tested (table above) | Production event-staff identity (see 8) | Production timing approval; scanner allowed in production build | Consolidated device test: counter check, Android, restart/background |
+| 8 Identity and staging | **Not built**: production member and event-staff authorizers refuse by design | **Consume the merged Supabase↔Rewards bridge for members; real staff identity for grants** (needs ID-01 interface agreement) | Netlify → private Cloud Run identity (unresolved); Cloud Run/Cloud SQL (paid; not authorised) | Staging dependency contract tests |
+
+**Recommended next bounded increment:** fix the Rewards-call-inside-transaction defect in `attachPaymentAttempt`,
+`clearPaymentAttempt` and `release`, using the settlement pattern from migration 008 (durable intent in a
+transaction, the Rewards call with no lock, a resumable completing transaction), with crash-point and
+concurrency tests on real PostgreSQL. Fully local, no infrastructure or decisions needed, and it removes a known
+correctness risk in the money/points path before identity work builds on it. After that: the identity
+integration (once ID-01 agrees the interface), then the staff event administration UI.
+
+**Clean-up after the phone test:** gateway stopped; iPhone test app, website data, CA profile and Web Inspector
+removed (tester report); CA key, certificates and QR pages in the Mac Trash
+(`accqui-scanner-phone-test-20260917-144233`) for the owner to empty.
+
+## 2. Repositories, worktrees, branches, PRs
+
+- **Main clone, untouched:** `~/Documents/Codex/2026-09-12/github-plugin-github-openai-curated-remote/accqui-talentos`
+  (`fix/rewards-web-dependency-vulnerabilities`, `ca7d6e2`, clean). Never modify it.
+- **Work area:** `~/Documents/Codex/2026-09-16/accqui-events/`
+
+| Worktree | Branch | HEAD | Notes |
+| --- | --- | --- | --- |
+| `talentos` | `dev/local/events-stripe-setup` | `547c5a6` | setup fixes |
+| `talentos-tickets` | `claude/events-stripe-scenarios` (#48) | this commit | **main booking stack runs here**; this handoff |
+| `talentos-scanner` | `claude/events-scanner-app` (#50) | `c230f60` | **scanner test stack runs here**; untracked local `playwright.scanner-local.config.ts` |
+| `talentos-scanner-blocker` | `claude/events-scanner-offline-reload-blocker` (local only, not pushed) | `87eb179` | investigation; untracked `playwright.blocker-local.config.ts`; has a production `.next` build |
+| `talentos-ci` | `claude/events-ci` (#47) | `208ef5f` | |
+| `accqui-mobile` and `mobile` | `dev/local/events-points-setup` (accqui-mobile#7) | unchanged | Rewards dev harness only |
+
+**Draft PR stack** in `nojendraola/accqui-talentos`; nothing merged or deployed. #39 → #41 → #42 → #43 → #44 → #45 → #46 → #47. Then:
+- **#48** (`claude/events-stripe-scenarios`, base #47): Stripe evidence, the manual refund contact line and handoffs.
+- **#49** (`claude/events-scanner-verification`, base #47): scanner core and operating rules.
+- **#50** (`claude/events-scanner-app`, base #49): development offline scanner.
+
+Only GitHub Actions runs on these stacked PRs. Netlify previews appear only for PRs into `main`.
+
+**#50 was fast-forwarded on 17 Sep (user-authorised exception to "no merges", for this branch update only)**
+from `65d6314` to `b528f01`, adding only:
+- `48472da`: release-blocker regression tests;
+- `b528f01`: `experimental.reactDebugChannel: false` in `next.config.ts` and a doc update.
+
+Later normal commits on #50: `3718ce6` (Offline ready requires a complete saved page copy; no stale result),
+`2e0fc3a`, `60d7571`, `cd1a493` (docs), `87eb179` (lost-storage counts read "unknown"), `c230f60` (docs). PR #50 description updated.
+
+## 3. Running services (checked 17 Sep ~14:45)
+
+Every Node service is bound to **127.0.0.1**. PostgreSQL 16 is on 127.0.0.1:55433.
+
+**Main booking stack:** `run/start.sh` / `run/stop.sh` (recorded pids). Not restarted on 17 Sep.
+
+| Service | Port | Pid |
+| --- | --- | --- |
+| Events booking service | 8100 | 7532 |
+| Website (`next dev`, `talentos-tickets`) | 3000 | 7914 (listener 7922) |
+| Worker | — | 42512 |
+| `stripe listen` supervisor | — | 40695 |
+| Rewards dev harness | 8200 | 78909 |
+
+The Rewards harness member token was due to expire ~01:50 on 17 Sep. It was not renewed, so Rewards
+calls from the main stack may fail. **Restarting the harness is dangerous**: it creates a new member and
+seed entry unless `EVENTS_DEV_MEMBER_SUBJECT` and `EVENTS_DEV_SEED_POINTS=0` are set.
+
+**Scanner test stack:** `run/scanner-demo/start.sh` / `stop.sh`, database `events_scanner_dev`. Restarted
+~10:45 on 17 Sep with `DEMO_EXTRA_ORIGINS=192.168.68.100`, serving `b528f01`.
+
+| Service | Port | Pid |
+| --- | --- | --- |
+| Events service | 8110 | 39786 |
+| Worker | — | 39789 |
+| Website | 3100 | 39791 (listener 39799) |
+
+- **Timing:** development only. Checkout window 60 s, earliest preparation 30 days, grace after end 2 h.
+- **Fix loaded:** the web log lists `⨯ reactDebugChannel`. A headless Chrome check (no server data)
+  found offline reopen in a new tab served from the offline cache, React running, "Pair this phone"
+  shown, and 2 navigation events in 12 s. Before the fix the investigation measured hundreds of
+  self-reloads.
+- **Phone gateway (:3443):** STOPPED. Log kept: `run/scanner-demo/gateway.log` (mode 600).
+- **Isolated test stack** (service :8130, web :3130, DB `events_scanner_blocker`, from `talentos-scanner-blocker`;
+  scripts in the session scratchpad): STOPPED; its database is left in place and is disposable.
+
+**Databases:** `events_ticketing_dev` (main; holds the £30 booking), `events_scanner_dev` (phone test),
+`events_scanner_blocker` (investigation; disposable), `events_scanner_test`, `events_ticketing_test`,
+`accqui_rewards_dev`, `accqui_rewards_test`.
+
+Configuration files and secrets are as in the 16 Sep handoff (`talentos-tickets/local/env/*.env`,
+`.env.local`, `run/stripe.log`, `run/scanner-demo/staff-token`). **Never print them.**
+
+## 4. CI and tests
+
+See §1 D for the latest #50 result. Earlier: #50 `b528f01` run 35212989118 (scanner 6/6); `2e0fc3a` run
+35220321114 (scanner 7/7; one unrelated flaky public-page test). #48 passes at `87e166d`; later #48 commits are
+docs only. Local: 7 scanner e2e pass on `87eb179`, and the strengthened storage-loss tests fail on `3718ce6`
+with the counter reading "0"; scanner unit 53/53; service 304/304.
+
+## 5. Scanner test data (`events_scanner_dev`)
+
+| Event | Id | State |
+| --- | --- | --- |
+| iPhone scanner test | `c647717e-f561-4506-9a37-9663eec5932a` | Device `8bf6ddda` SURRENDERED; 3/3 tickets admitted, 0 conflicts |
+| iPhone scanner re-test | `c7053e9d-4891-4d56-b21f-c70fe8372f42` | Device `da928156` SURRENDERED; 2 of 3 tickets admitted, 0 conflicts |
+| iPhone storage-loss test | `8cd66904-e87c-492b-80ae-7a1f64485971` | Device `d92c7594` ACTIVE, storage lost on the phone, no loss report, 0 admissions (by design of the test) |
+
+Seed outputs: `run/scanner-demo/iphone-seed.json`, `iphone-retest-seed.json`, `iphone-storage-loss-seed.json`.
+The customer My tickets page does not work on the scanner stack (needs Supabase sign-in); QR pages were
+generated locally from the service and are now in the Trash.
+
+**Main database:** the £30 booking `f14707d1-f2ce-48ba-a1da-0043eb4f0bad` is PAID / REDEEMED / ISSUED with 3
+tickets (checked ~14:45). Preserve it, and do not reset the main database.
+
+## 6. Phone access (development only) — removed
+
+The development CA, gateway certificate and keys are in the Trash; the iPhone profile was removed. To test a
+phone again, create a new CA and certificate (see `events-scanner-phone-testing.md`), check the new
+fingerprint with the owner, and start `run/scanner-demo/phone-proxy.mjs` (path filter fixed 17 Sep) for
+the phone's IP only. No public tunnel; never bypass a certificate warning.
+
+## 7. Decisions and constraints to preserve
+
+- Events is website-only; mobile client code stays untouched. GCP is the target, and the Rewards ledger owns points.
+- No per-person cap. 200 points = £1, and price floors are unchanged.
+- **Refunds and cancellations:** no feature. Requests go by email to ola@accqui.com, with no promised
+  eligibility or timelines. Do not request refund policy approval. A manual cash refund alone does not
+  change ticket validity.
+- **Scanner rules:**
+  - one active offline device per event, with no one-entrance restriction;
+  - no remote takeover;
+  - handover = sync, resolve conflicts, disable locally, surrender;
+  - server-recorded and scanner-acknowledged stay distinct;
+  - a checkout deadline triggers reconciliation, never release, and unresolved orders are never
+    silently excluded;
+  - no ADMIT before a durable save;
+  - never Offline ready or ADMIT without a verified pack and durable storage;
+  - lost storage fails closed and escalates.
+- **Worker database permissions** stay unchanged. Successful payments found during deadline
+  reconciliation block pack preparation until staff run the reconciliation action; the staff screen
+  explains this.
+- **Production scanner timing** (sales cutoff, checkout window, earliest preparation, expiry) is
+  unapproved. Only explicit development configuration is used.
+- **Not without explicit authorisation:** merges, deployments, paid provisioning, production
+  migrations, live payments, production financial writes. The only exception so far is the #50
+  fast-forward in §2.
+- **Stripe CLI authorisation works:** do not re-authorise or revoke it.
+- **Open from 16 Sep, unchanged:**
+  - `attachPaymentAttempt`, `clearPaymentAttempt` and `release` still call Rewards inside their
+    transactions;
+  - orders `989f1a6a` and `81a20ec2` are HELD locally but redeemed in Rewards;
+  - `6ecf4bbe` and five simulator orders are left open (not authorised to cancel).

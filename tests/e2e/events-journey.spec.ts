@@ -83,12 +83,26 @@ test.describe("Entry from the customer Partners area", () => {
     await page.getByRole("link", { name: /Continue to checkout/ }).click();
     await expect(page).toHaveURL(/\/checkout/);
     await expect(page.getByRole("heading", { name: "Check your order" })).toBeVisible();
+    await expectRefundContactOnly(page);
 
     await page.getByRole("link", { name: /Confirm \(sample — no payment\)/ }).click();
     await expect(page).toHaveURL(/\/confirmation/);
     await expect(page.getByText(/Sample order confirmed/)).toBeVisible();
+    await expectRefundContactOnly(page);
+
+    await page.goto("/app/events/tickets");
+    await expectRefundContactOnly(page);
   });
 });
+
+// Refunds and cancellations are handled manually: the pages say where to write
+// and promise nothing about eligibility, amounts or timelines.
+async function expectRefundContactOnly(page: Page) {
+  const contact = page.getByTestId("events-refund-contact");
+  await expect(contact).toHaveText("For refund or cancellation requests, please email ola@accqui.com.");
+  await expect(contact.getByRole("link", { name: "ola@accqui.com" })).toHaveAttribute("href", "mailto:ola@accqui.com");
+  await expect(page.getByText(/what a refund would return|if a ticket is ever refunded/i)).toHaveCount(0);
+}
 
 test.describe("Quantity control and no per-person limit", () => {
   test("is one labelled number input with fewer/more buttons, not a row of buttons", async ({ page }) => {
