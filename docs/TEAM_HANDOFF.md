@@ -52,14 +52,24 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   An impersonated permission check confirmed user update/delete and tenant
   administration are denied. No production runtime received the role and the
   imported staging tenant remains disabled.
-- PRs #56–#59 merged the first provider-neutral data seam and staging-only
-  Cloud SQL waitlist runtime. The atomic function migration and rollback-only
-  SQL acceptance passed on the isolated rehearsal database. Cloud Run execution
-  `accqui-platform-waitlist-smoke-xlcfw` then used the real staging runtime IAM
-  identity over the private subnet, proved function execution without direct
-  table privileges, exercised four outcomes and retained zero synthetic rows.
-  The one-off job and temporary source-bucket grants were removed. Supabase
-  remains the sole production writer and the Cloud SQL write gate remains off.
+- PRs #56–#62 merged the first provider-neutral data seam and staging-only
+  Cloud SQL waitlist runtime. The initial atomic function and the transactional
+  welcome outbox migrations both passed rollback-only SQL acceptance on the
+  isolated rehearsal database. The latest pre-migration backup is
+  `1789681699805`; migration operations
+  `1d44a490-7d7e-4bc3-beb2-40ac0000002d` and
+  `1d2af4a4-11df-467f-a53b-3b5b0000002d` completed successfully. Cloud Build
+  `59e332ca-e8c6-4dec-9708-fbcc821386ac` produced immutable image digest
+  `sha256:5377a2470a99bb73ee0c86bd14e4dba3907f28e9cba606ef0aeb7e2f7b241f65`.
+  Cloud Run execution `accqui-platform-waitlist-welcome-smoke-vx8th` then used
+  the exact staging runtime IAM identity over the private subnet, proved
+  execute-only access and legacy-function revocation, exercised four outcomes,
+  replayed and completed durable transitions and retained zero synthetic rows.
+  The one-off jobs and temporary source/migration-bucket grants were removed.
+  Supabase remains the sole production writer and the Cloud SQL write gate
+  remains off. Next: PII-safe shadow reconciliation preserving waitlist IDs and
+  timestamps, then move the remaining waitlist access paths behind repository
+  contracts before an observation window.
 - Supabase exit discovery and the accepted shadow foundation are recorded in
   `docs/architecture/gcp-supabase-exit.md`. The read-only production inventory
   found 302 users, 62 public tables, 81 RLS policies and 261 private objects
