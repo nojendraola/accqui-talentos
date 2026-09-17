@@ -75,6 +75,15 @@ contradictions becoming durable attention cases instead of retry loops.
   intent; cancel then a new attempt; a missed webhook recovered by reconcile exactly once; a duplicate
   delivery answered `duplicate` with one settlement and one ticket; a release with no customer session.
 - **Simulated, never to be reported otherwise:** signing keys. No hosted identity is proved.
+- **CI:** accqui-mobile #10 `cae760a` — CI, Staging gate and Container smoke all passed.
+  accqui-talentos #61 `4e9f978`, run 35275523410 — both jobs passed: Events service 294/294 (0 skipped),
+  journey 43, payments/tickets 12 (2 skipped by design), general Playwright 114 passed, 0 flaky.
+  #54's docs-only `65b0c10` also passed; that is documentation evidence, not code evidence.
+
+**Kept for reproducibility** (isolated, none of them a development or production database):
+`rewards_service_test`, `rewards_service_demo`, `rewards_race_repro` (Rewards) and `events_points_demo`
+(Events). The temporary Events stack, its `stripe listen` and the second Rewards harness were stopped;
+the running booking and scanner stacks were never touched.
 
 **Still open:** no notification for the attention queue; pre-012 orders not rewritten; account closure
 with an open hold is a Rewards-owner question; the worker cannot take a hold the inline attempt failed
