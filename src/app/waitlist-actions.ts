@@ -11,10 +11,11 @@
 // are logged by code and message only (PostgREST messages carry no row values;
 // the values sit in `details`, which is deliberately not logged).
 import { headers } from "next/headers";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { supabaseAdmin } from "@/lib/supabase/admin";
-import type { Database } from "@/lib/supabase/types";
 import { sendWaitlistWelcome } from "@/lib/email/resend";
+import {
+  platformWaitlistRepository,
+  WaitlistRepositoryError,
+} from "@/lib/platform/waitlist-repository";
 import {
   isValidEmail,
   normalizeEmail,
@@ -82,50 +83,27 @@ export async function joinWaitlistAction(
       (isGiveaway ? GIVEAWAY_SOURCE : "signup-cta-talentos");
 
     const h = await headers();
-    const db = supabaseAdmin();
-    const { error } = await db.from("waitlist").insert({
+    const outcome = await platformWaitlistRepository().join({
       email,
       city,
       source,
-      user_agent: h.get("user-agent"),
+      userAgent: h.get("user-agent"),
       referrer: h.get("referer"),
-      ...(giveaway
-        ? {
-            full_name: giveaway.fullName,
-            postcode: giveaway.postcode,
-            address: giveaway.address,
-            instagram_handle: giveaway.instagramHandle,
-            // Submitting a handle never verifies anything; a person checks the
-            // follow before the draw.
-            instagram_verification_status: "pending",
-          }
-        : {}),
+      giveaway,
     });
 
-    // 23505 (unique violation) = already on the list. Still a success for the
-    // visitor, and the welcome email is not re-sent. For a giveaway entry the
-    // existing row is completed where it is blank — never overwritten, so
-    // knowing someone's email cannot rewrite their entry.
-    if (error && error.code !== "23505") {
-      console.error("[waitlist] insert failed:", error.code, error.message);
-      return { ok: false, reason: "server" };
-    }
-    if (error) {
-      if (giveaway) {
-        const completed = await backfillGiveawayFields(db, email, giveaway);
-        // Someone already on the list who has just entered the giveaway gets
-        // the entry steps once; a plain re-signup gets nothing.
-        if (completed) await welcome(email, giveaway);
-      }
-      return { ok: true };
-    }
-
-    await welcome(email, giveaway);
+    // A duplicate remains a successful, non-enumerating response. Welcome only
+    // on a fresh row or when an existing email completed its giveaway fields.
+    if (outcome !== "already_exists") await welcome(email, giveaway);
     return { ok: true };
   } catch (err) {
     console.error(
       "[waitlist] joinWaitlistAction failed:",
-      err instanceof Error ? err.name : "unknown",
+      err instanceof WaitlistRepositoryError
+        ? err.code
+        : err instanceof Error
+          ? err.name
+          : "unknown",
     );
     return { ok: false, reason: "server" };
   }
@@ -143,42 +121,4 @@ async function welcome(email: string, giveaway: GiveawayEntry | null): Promise<v
   } catch {
     console.error("[waitlist] welcome email failed (non-fatal)");
   }
-}
-
-// The unique index is on lower(email), so match the same way. LIKE wildcards
-// in the address itself are escaped so "a_b@x.com" cannot match "aab@x.com".
-// Resolves true when the row went from "no handle" to "handle" (a completed
-// giveaway entry), false otherwise.
-async function backfillGiveawayFields(
-  db: SupabaseClient<Database>,
-  email: string,
-  entry: GiveawayEntry,
-): Promise<boolean> {
-  const pattern = email.replace(/[\\%_]/g, (m) => `\\${m}`);
-  const { data: row, error } = await db
-    .from("waitlist")
-    .select("id, full_name, postcode, address, instagram_handle")
-    .ilike("email", pattern)
-    .limit(1)
-    .maybeSingle();
-  if (error || !row) {
-    if (error) console.error("[waitlist] backfill lookup failed:", error.code);
-    return false;
-  }
-  const patch: Database["public"]["Tables"]["waitlist"]["Update"] = {};
-  if (!row.full_name) patch.full_name = entry.fullName;
-  if (!row.postcode) patch.postcode = entry.postcode;
-  if (!row.address) patch.address = entry.address;
-  const newEntry = !row.instagram_handle;
-  if (newEntry) {
-    patch.instagram_handle = entry.instagramHandle;
-    patch.instagram_verification_status = "pending";
-  }
-  if (Object.keys(patch).length === 0) return false;
-  const { error: updErr } = await db.from("waitlist").update(patch).eq("id", row.id);
-  if (updErr) {
-    console.error("[waitlist] backfill update failed:", updErr.code);
-    return false;
-  }
-  return newEntry;
 }
