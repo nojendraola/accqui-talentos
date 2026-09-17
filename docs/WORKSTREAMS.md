@@ -1,6 +1,6 @@
 # Accqui workstreams
 
-Last updated: 15 September 2026
+Last updated: 17 September 2026
 
 Claim an owner and branch before changing code. One person owns a workstream at a time. Work may run concurrently only when file and contract boundaries are clear.
 
@@ -18,7 +18,7 @@ Claim an owner and branch before changing code. One person owns a workstream at 
 | WALLET-01 | Apple and Google Wallet membership pass | Planned | Mobile/service repository branch | Identity bridge, ledger read API | Pass issuance and server-pushed balance updates |
 | GIFTCARD-01 | Authorised supplier integration | Commercial dependency | Separate service branch | Supplier contract | Catalogue, purchase, fulfilment, reconciliation and refund handling |
 | RELEASE-01 | Production launch and monitoring | Blocked | Integration/release branch | All launch gates | Feature flags, rollback, alerts, support and store/web release evidence |
-| GCP-01 | Web hosting and platform consolidation (owner: Codex) | Web runtime cut over; Supabase exit remains | `ola/gcp-platform-migration` | Supabase export credentials and identity transition | `accqui.com` and `www` now use Firebase Hosting → Cloud Run; Secret Manager, OIDC Scheduler and monitoring are active; Netlify is an unscheduled rollback deploy; Supabase data/Auth/Storage migration follows as a reversible phase |
+| GCP-01 | Web hosting and platform consolidation (owner: Codex) | Web runtime cut over; Supabase exit discovery complete; shadow foundation pending approval and refreshed GCP login | `ola/gcp-supabase-exit` | Direct export path, Identity Platform test-import approval and GCP authentication | `accqui.com` and `www` use Firebase Hosting → Cloud Run. Supabase production inventory and the reversible exit runbook are recorded in `docs/architecture/gcp-supabase-exit.md`; Rewards Cloud SQL remains isolated and authoritative for financial data. |
 
 ## Integration order
 
@@ -46,6 +46,17 @@ WEB-01
 ID-01 + API-01 ── WALLET-01
 Supplier contract ── GIFTCARD-01
 All launch gates ── RELEASE-01
+```
+
+GCP consolidation follows a separate gated chain:
+
+```text
+read-only inventory
+  -> shadow Identity Platform / platform Cloud SQL / GCS
+  -> identity + schema + object rehearsals
+  -> domain-by-domain application seams
+  -> one-writer production cutover
+  -> reconciliation window and Supabase retirement
 ```
 
 ## Coordination updates

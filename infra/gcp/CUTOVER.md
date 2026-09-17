@@ -73,3 +73,7 @@ or Storage can be retired, all of the following must pass:
 Rewards balances and financial operations remain in the existing Cloud SQL
 Rewards service throughout this migration. AI, banking and rent automation do
 not receive financial authority.
+
+The live dependency inventory, target boundaries, delivery phases and rollback
+procedure are maintained in
+[`docs/architecture/gcp-supabase-exit.md`](../../docs/architecture/gcp-supabase-exit.md).

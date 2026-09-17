@@ -1,0 +1,295 @@
+# GCP Supabase exit architecture and cutover plan
+
+Last verified: **17 September 2026**.
+
+## Outcome
+
+Move the remaining Accqui-controlled website dependencies from Supabase to GCP
+without changing Rewards balances, enabling financial writes, or creating two
+authoritative writers.
+
+The target is deliberately split:
+
+```text
+Firebase Hosting
+      |
+Cloud Run: accqui-web-production
+      |-- Identity Platform (account authentication)
+      |-- Cloud SQL: platform database (website, property, talent, access)
+      |-- Cloud Storage: private evidence and application objects
+      `-- Rewards API -> existing Cloud SQL Rewards ledger
+```
+
+The existing Rewards database remains the sole financial ledger. Website,
+property, hiring and evidence data must move to a separate Cloud SQL instance or
+equivalent isolated database boundary. A general-platform migration must never
+restore its tables into the Rewards ledger database.
+
+## What is still on Supabase
+
+The 17 September read-only production inventory found:
+
+| Area | Observed production state |
+| --- | --- |
+| PostgreSQL | 17.6, approximately 28 MB total |
+| Public application schema | 62 tables, 37 functions, 45 non-internal triggers, 81 RLS policies |
+| Auth | 302 users, 327 identities, 70 sessions, 567 refresh-token rows |
+| Password identities | 296 bcrypt `$2a$`, cost 10 |
+| Provider combinations | 271 email/password; 25 email/password + Google; 6 Google-only |
+| MFA | No enrolled factors observed |
+| User-key dependencies | 28 public foreign-key columns reference `auth.users` |
+| Storage | 9 private buckets, 261 objects, approximately 180 MB |
+| Populated buckets | `candidate-files` 243; `property-evidence` 9; `video-submissions` 9 |
+| Static application coupling | 195 source/script files reference Supabase clients or APIs; 60 touch Auth and 13 touch Storage |
+
+No emails, user IDs, object paths, row contents, tokens or password hashes were
+printed during inventory. The repeatable scanner is
+`scripts/gcp/supabase-readonly-inventory.mjs`.
+
+This is not a `pg_dump`-only migration. The application currently relies on:
+
+- Supabase cookie refresh and Auth endpoints;
+- browser and server PostgREST query builders;
+- RLS policies using `auth.uid()` and, in one legacy policy, `auth.jwt()`;
+- service-role bypasses for controlled server writes;
+- Auth administration, action-link and password-reset APIs;
+- private Storage uploads, signed URLs, list/download/delete calls;
+- database functions, triggers and RPC calls.
+
+## Target boundaries
+
+### Identity Platform
+
+Identity Platform becomes the account authority. Import the existing Supabase
+UUID as the Firebase `localId`/UID so all current UUID foreign keys remain
+stable. Do not allocate new UIDs for imported users.
+
+Import rules:
+
+- preserve the 296 bcrypt hashes after proving a small isolated import can sign
+  in with the existing password;
+- import Google provider subjects from `auth.identities` onto the same UID;
+- never join an existing Firebase/mobile account to a Supabase account merely
+  because their email strings match;
+- treat a verified provider subject or a user-completed authenticated linking
+  ceremony as the account-link proof;
+- reject UID, email or provider-subject collisions into a review file rather
+  than choosing a winner automatically;
+- do not export Supabase sessions or refresh tokens. They are credentials, not
+  durable user data.
+
+Cloud SQL holds a minimal identity projection such as
+`app_identity.users(id uuid primary key, status, created_at, updated_at)`. It is
+the relational foreign-key anchor, not an authentication system, and stores no
+password hashes or refresh tokens.
+
+### Platform Cloud SQL
+
+Create a new PostgreSQL 17 platform database in `europe-west2`, separate from
+the Rewards ledger. Production requirements:
+
+- high availability, automated backups and point-in-time recovery;
+- encryption with Google-managed keys initially unless a reviewed compliance
+  requirement selects CMEK;
+- Cloud Run connectivity through the Cloud SQL connector and IAM, with no
+  public database password in application configuration;
+- transaction pooling and a small per-instance pool; connection limits are
+  budgeted across Cloud Run maximum instances;
+- a migration owner role, a no-login schema-owner role and narrow runtime
+  reader/writer roles; the application never connects as `postgres` or owner;
+- all foreign-key columns required by runtime joins and cascades indexed after
+  measured review;
+- migrations applied from source control and recorded in a new, honest ledger.
+
+The current Supabase migration ledger is incomplete, so it must not be used as
+proof of the live schema. Generate the target baseline from live catalog
+introspection, compare it with repository migrations, and store a signed schema
+manifest before loading data.
+
+### Authorisation after PostgREST
+
+Browsers do not connect directly to Cloud SQL. All database access passes
+through server actions, route handlers or a private platform API.
+
+Keep defence in depth in Postgres:
+
+1. Verify the Firebase session at the HTTP boundary.
+2. Begin a database transaction using a non-owner runtime role.
+3. Set the verified UID with `set local app.current_user_id = '<uuid>'`.
+4. Express migrated tenant and evidence policies against a stable
+   `app_identity.current_user_id()` helper.
+5. Force RLS on tenant/evidence tables and explicitly test owner-bypass and
+   missing-context cases.
+6. Commit or roll back before returning the pooled connection so identity
+   context cannot leak between requests.
+
+Replace the legacy email-based `auth.jwt()` policy with UID-based membership.
+Complex `security definer` functions require explicit `search_path`, an internal
+schema, their own caller checks and revoked public execution.
+
+### Cloud Storage
+
+Map each private Supabase bucket to a private GCS bucket or a prefix inside a
+data-class bucket. Keep property evidence separate from recruitment media so
+retention, access and incident response are independently controllable.
+
+The migration preserves object keys only as lineage, not as authority. Every
+request must re-authorise the caller before minting a short-lived, object-bound
+signed URL. Original property evidence remains immutable; derivatives remain
+separate objects.
+
+Supabase metadata contains an ETag but no independent checksum field. The copy
+job must stream each object, calculate SHA-256 from the bytes, upload with that
+digest as controlled metadata, and record source length, target length and both
+digests in a reconciliation manifest. Acceptance requires exact count and byte
+agreement per bucket plus successful random re-download hashing.
+
+## Application migration seams
+
+Do not attempt a mechanical rewrite of 195 files in one pull request. Introduce
+four narrow interfaces and move one domain at a time:
+
+| Seam | Supabase implementation | GCP implementation |
+| --- | --- | --- |
+| `IdentityService` | Supabase Auth/cookies | Firebase Admin session cookies + Identity Platform |
+| `PlatformRepository` | PostgREST/RPC | parameterised PostgreSQL repositories |
+| `ObjectStore` | Supabase Storage | GCS signed uploads/downloads and service writes |
+| `AuthorisationContext` | `auth.uid()` / JWT claims | verified UID + transaction-local DB context |
+
+Recommended domain order:
+
+1. public waitlist and low-risk content;
+2. authenticated profiles, consents and notifications;
+3. talent/applicant workflows and private candidate files;
+4. partner access and invitation administration;
+5. property occupancy, inspection and evidence workflows;
+6. background jobs, webhooks and retention tooling;
+7. remove the final Supabase client and environment settings.
+
+Property/evidence moves last because its temporal access, privacy pinning,
+immutable originals and signed-capability rules are the most sensitive.
+
+## Delivery phases and gates
+
+### Phase 0 — inventory and freeze contract
+
+Status: **complete for read-only discovery**.
+
+- capture schema, row estimates, identity/provider counts and Storage totals;
+- classify all runtime dependencies;
+- document the separate financial boundary;
+- commit the repeatable non-PII scanner.
+
+Exit gate: reviewed inventory with no production mutation.
+
+### Phase 1 — shadow GCP foundation
+
+- restore GCP CLI authentication;
+- provision staging and production platform Cloud SQL instances, databases,
+  roles, backups, alerts and connectivity;
+- enable Identity Platform providers without changing the production website;
+- create private GCS buckets, service identities, retention rules and audit
+  logging;
+- store migration credentials only in Secret Manager.
+
+Exit gate: empty target infrastructure passes connectivity, least-privilege,
+backup/restore and denial tests. No user traffic is routed to it.
+
+### Phase 2 — identity rehearsal
+
+- export a tiny founder-controlled test cohort through a non-logging stream;
+- dry-run collision checks against current Firebase users;
+- import preserved UIDs, bcrypt hashes and provider subjects into an isolated
+  Identity Platform environment;
+- verify old-password sign-in, Google sign-in, reset, confirmation, disabled
+  user and account-linking behavior;
+- build dual token verification for the transition window.
+
+Exit gate: every test account maps to one UID and every failed collision is
+reported without automatic linking.
+
+### Phase 3 — schema and data rehearsal
+
+- build a live-derived target baseline replacing Supabase-only `auth` and
+  `storage` dependencies with GCP equivalents;
+- restore a snapshot into staging;
+- run table count, primary-key range, aggregate and sampled row-hash checks;
+- execute all database functions, triggers, RLS-equivalent policies and
+  retention jobs under their intended runtime roles;
+- repeat from a clean target to prove the process is deterministic.
+
+Exit gate: two clean rehearsals produce the same schema fingerprint and
+reconciliation report.
+
+### Phase 4 — object rehearsal
+
+- copy all nine buckets into staging GCS;
+- calculate byte-level SHA-256 during transfer;
+- compare object count, total bytes, MIME rules and sampled re-download hashes;
+- exercise signed upload, read, replay refusal, deletion and retention paths.
+
+Exit gate: zero unexplained object differences and no public bucket/object.
+
+### Phase 5 — application strangler rollout
+
+- add the four interfaces above;
+- move domains in the stated order;
+- mirror reads from Supabase and GCP for comparison, but keep one writer;
+- record mismatch metrics without logging personal row content;
+- run two-user/two-tenant isolation tests for every moved domain.
+
+Exit gate: GCP read results match the Supabase authority for a full observation
+window and all migrated writes are still disabled in production.
+
+### Phase 6 — production cutover
+
+1. Announce a short maintenance window and disable platform writes.
+2. Capture immutable database, identity and object exports.
+3. Apply the final public-table delta to Cloud SQL.
+4. Copy the final object delta and close the reconciliation manifest.
+5. Import remaining identities and run collision checks.
+6. Switch new sign-ins and platform repositories to GCP.
+7. Run public, password, Google, portal, admin, partner, upload, evidence,
+   webhook, scheduler and Rewards read smoke tests.
+8. Enable platform writes on GCP only after acceptance; Supabase remains
+   read-only.
+
+Financial capabilities, automated rent and banking remain under their existing
+independent flags throughout.
+
+### Phase 7 — observe and retire
+
+- retain Supabase read-only through the rollback window;
+- reconcile identities, table counts, writes, jobs and objects daily;
+- expire the Supabase-session grace period;
+- remove Supabase keys from Cloud Run only after no call sites remain;
+- take final encrypted exports before project deletion is separately approved.
+
+## Rollback
+
+Rollback is a controlled authority switch, not simultaneous writes.
+
+- Before GCP writes are enabled: point reads and sign-in back to Supabase.
+- After GCP writes are enabled: freeze writes first, export the GCP delta,
+  reconcile it into Supabase or retain GCP as authority, and only then route
+  traffic. Never simply turn Supabase writes back on.
+- Keep the accepted Cloud Run image, GCS manifests, Cloud SQL backups and
+  Supabase exports until the observation window closes.
+- A failed identity import does not delete or modify the Supabase user.
+
+## Remaining approvals and blockers
+
+The next mutation requires all of the following:
+
+1. Refresh `gcloud` authentication on the workstation.
+2. Approve creation of the separate platform Cloud SQL and GCS resources.
+3. Approve a controlled test import of founder-owned identities into staging
+   Identity Platform.
+4. Provide direct database export access. Supabase temporary DB access is
+   currently unavailable until SSL enforcement is enabled; that setting must
+   not be changed without confirming every direct client supports SSL.
+5. Select the production maintenance window and session grace period.
+
+Until those approvals are recorded, discovery and code preparation may
+continue, but production identities, rows, objects and settings remain
+unchanged.
