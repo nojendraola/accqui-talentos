@@ -245,11 +245,11 @@ async function readSupabaseWaitlist() {
 }
 
 const TARGET_SELECT = `
-SELECT * FROM migration_control.read_waitlist_shadow();
+SELECT * FROM accqui_runtime.read_waitlist_shadow();
 `;
 
 const TARGET_UPSERT = `
-SELECT migration_control.apply_waitlist_shadow($1::jsonb) AS affected_rows;
+SELECT accqui_runtime.apply_waitlist_shadow($1::jsonb) AS affected_rows;
 `;
 
 async function createTargetPool() {

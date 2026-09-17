@@ -17,19 +17,19 @@ BEGIN
 
   IF NOT has_schema_privilege(
     migration_role,
-    'migration_control',
+    'accqui_runtime',
     'USAGE'
   ) THEN
-    RAISE EXCEPTION 'migration identity lacks migration_control usage';
+    RAISE EXCEPTION 'migration identity lacks accqui_runtime usage';
   END IF;
 
   IF NOT has_function_privilege(
     migration_role,
-    'migration_control.read_waitlist_shadow()',
+    'accqui_runtime.read_waitlist_shadow()',
     'EXECUTE'
   ) OR NOT has_function_privilege(
     migration_role,
-    'migration_control.apply_waitlist_shadow(jsonb)',
+    'accqui_runtime.apply_waitlist_shadow(jsonb)',
     'EXECUTE'
   ) THEN
     RAISE EXCEPTION 'migration identity lacks reconciliation execution';
@@ -45,11 +45,11 @@ BEGIN
 
   IF has_function_privilege(
     runtime_role,
-    'migration_control.read_waitlist_shadow()',
+    'accqui_runtime.read_waitlist_shadow()',
     'EXECUTE'
   ) OR has_function_privilege(
     runtime_role,
-    'migration_control.apply_waitlist_shadow(jsonb)',
+    'accqui_runtime.apply_waitlist_shadow(jsonb)',
     'EXECUTE'
   ) THEN
     RAISE EXCEPTION 'application runtime can execute reconciliation functions';
@@ -58,6 +58,6 @@ END
 $acceptance$;
 
 SELECT count(*) AS current_rows
-FROM migration_control.read_waitlist_shadow();
+FROM accqui_runtime.read_waitlist_shadow();
 
 ROLLBACK;

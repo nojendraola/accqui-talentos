@@ -5,10 +5,10 @@
 
 BEGIN;
 
-CREATE SCHEMA IF NOT EXISTS migration_control;
-REVOKE ALL ON SCHEMA migration_control FROM PUBLIC;
+CREATE SCHEMA IF NOT EXISTS accqui_runtime;
+REVOKE ALL ON SCHEMA accqui_runtime FROM PUBLIC;
 
-CREATE OR REPLACE FUNCTION migration_control.read_waitlist_shadow()
+CREATE OR REPLACE FUNCTION accqui_runtime.read_waitlist_shadow()
 RETURNS TABLE (
   id text,
   email text,
@@ -48,7 +48,7 @@ AS $function$
   ORDER BY waitlist.id
 $function$;
 
-CREATE OR REPLACE FUNCTION migration_control.apply_waitlist_shadow(
+CREATE OR REPLACE FUNCTION accqui_runtime.apply_waitlist_shadow(
   p_rows jsonb
 )
 RETURNS bigint
@@ -135,19 +135,19 @@ BEGIN
 END
 $function$;
 
-REVOKE ALL ON FUNCTION migration_control.read_waitlist_shadow() FROM PUBLIC;
-REVOKE ALL ON FUNCTION migration_control.apply_waitlist_shadow(jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION accqui_runtime.read_waitlist_shadow() FROM PUBLIC;
+REVOKE ALL ON FUNCTION accqui_runtime.apply_waitlist_shadow(jsonb) FROM PUBLIC;
 
-GRANT USAGE ON SCHEMA migration_control TO
+GRANT USAGE ON SCHEMA accqui_runtime TO
   "accqui-platform-migrate-stg@accqui-rewards-production.iam";
-GRANT EXECUTE ON FUNCTION migration_control.read_waitlist_shadow() TO
+GRANT EXECUTE ON FUNCTION accqui_runtime.read_waitlist_shadow() TO
   "accqui-platform-migrate-stg@accqui-rewards-production.iam";
-GRANT EXECUTE ON FUNCTION migration_control.apply_waitlist_shadow(jsonb) TO
+GRANT EXECUTE ON FUNCTION accqui_runtime.apply_waitlist_shadow(jsonb) TO
   "accqui-platform-migrate-stg@accqui-rewards-production.iam";
 
-REVOKE ALL ON FUNCTION migration_control.read_waitlist_shadow() FROM
+REVOKE ALL ON FUNCTION accqui_runtime.read_waitlist_shadow() FROM
   "accqui-platform-runtime-stg@accqui-rewards-production.iam";
-REVOKE ALL ON FUNCTION migration_control.apply_waitlist_shadow(jsonb) FROM
+REVOKE ALL ON FUNCTION accqui_runtime.apply_waitlist_shadow(jsonb) FROM
   "accqui-platform-runtime-stg@accqui-rewards-production.iam";
 
 COMMIT;
