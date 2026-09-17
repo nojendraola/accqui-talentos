@@ -66,6 +66,9 @@ the staging Cloud Run ADC smoke remains a separate gate.
 - Apply migration 001 and rollback-only acceptance 002 to staging.
 - Attach a dedicated staging Cloud Run service to the private subnet using
   `accqui-platform-runtime-stg`; do not reuse the production web identity.
+- Build and run `platform-waitlist-cloudsql-smoke.mjs` as a one-off Cloud Run
+  job under that exact identity. It must prove private IAM connectivity,
+  execute-only privileges, all three outcomes and zero persisted test rows.
 - Add durable, idempotent welcome-email transition records.
 - Move review insertion, admin reads/updates/exports, beta-cohort selection and
   GDPR export/deletion behind repository contracts.
