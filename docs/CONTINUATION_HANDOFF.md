@@ -25,8 +25,25 @@ a client secret only after Rewards confirms the attach. Outbox claims are fenced
 - **Remaining limitations:** Rewards cannot fence attach/clear by expected attempt (proposal for accqui-mobile:
   `expectedPaymentAttemptRef`); no notification for the attention queue; pre-012 rows not rewritten; no refund,
   reversal or event-cancellation workflow (excluded).
-- **Next (not started):** the identity integration scope has been PROPOSED to the user only; the shared identity
-  boundary must not be changed before the user and ID-01 agree it.
+- **CI, kept separate:** code commit `870a1f7` → run 35232906370 passed (above). Docs-only `d48c375` → run 35233861833 passed; it is not code evidence.
+- **Next (not started):** see "Rewards boundary proposal" below. Identity must wait for that and for ID-01 agreement.
+
+### Rewards boundary proposal — findings recorded, NOTHING approved or implemented (17 Sep, evening)
+
+`docs/architecture/events-rewards-boundary-proposal.md`. accqui-mobile was read only (PR #7 `421e7f5`, 3 commits behind
+its main). Local reproductions used an **isolated** second Rewards harness (port 8299, database `rewards_race_repro`,
+stopped afterwards; database kept) and `events_points_test`. Findings:
+- late attach/clear accepted by Rewards (a late clear let release through);
+- Events' own flow opens that window briefly (PR #54 detects and corrects; it does not prevent);
+- **every hold write is callable with the member's own token**: self-release during payment leaves an Events order PAID
+  with no tickets, and self-reverse after payment returns the points;
+- background work depends on a member session;
+- `api.ts` requires Idempotency-Key where Events sends none;
+- suspended members block settlement.
+
+Proposal: a Rewards generation fence (`expectedPaymentAttemptRef` alone is insufficient), service-only hold routes using
+the existing internal OIDC invoker pattern, and an Events adapter change. **Awaiting user approval of the accqui-mobile
+backend scope and decisions F7 and identity.**
 
 ### Scanner: status in one paragraph
 
