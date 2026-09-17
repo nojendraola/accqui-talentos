@@ -337,12 +337,13 @@ traffic.
 The first `PlatformRepository` slice is also implemented for the public
 waitlist. The server action now depends on `WaitlistRepository` and receives
 only the business outcomes `created`, `giveaway_completed` or `already_exists`;
-it no longer receives a Supabase client, PostgREST row or provider error. The
-only implementation is still `SupabaseWaitlistRepository`, so production write
-authority is unchanged. A Cloud SQL writer is not permitted until the current
-duplicate/backfill behavior is expressed as one atomic, parameterised
-`INSERT ... ON CONFLICT ... DO UPDATE` operation and staging reconciliation
-proves the welcome-email outcome cannot be duplicated.
+it no longer receives a Supabase client, PostgREST row or provider error.
+Production write authority is unchanged. The Cloud SQL adapter and one atomic,
+parameterised `INSERT ... ON CONFLICT ... DO UPDATE` function are now present
+behind exact staging-only gates. Migration, rollback-only SQL acceptance and a
+real private-IAM Cloud Run smoke passed with zero retained synthetic rows. The
+writer must remain disabled until PII-safe shadow reconciliation passes and a
+durable welcome-email transition prevents duplicate delivery.
 
 - add the four interfaces above;
 - move domains in the stated order;
