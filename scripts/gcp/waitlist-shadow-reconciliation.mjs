@@ -29,7 +29,7 @@ const EXPECTED = Object.freeze({
     "accqui-platform-migrate-stg@accqui-rewards-production.iam",
 });
 
-const PAGE_SIZE = 500;
+const MAX_ATOMIC_SOURCE_ROWS = 1000;
 const MAX_APPLY_ATTEMPTS = 3;
 const ROW_FIELDS = Object.freeze([
   "id",
@@ -245,101 +245,50 @@ async function readSupabaseBoundary() {
   return canonicalUtcTimestamp(rows[0]?.created_at);
 }
 
-async function readBoundedSourceCount(baseUrl, serviceKey, boundary) {
-  const params = new URLSearchParams({
-    select: "id",
-    created_at: `lte.${boundary}`,
-    limit: "1",
-  });
-  const response = await fetch(`${baseUrl}/rest/v1/waitlist?${params}`, {
-    headers: supabaseHeaders(serviceKey, {
-      Prefer: "count=exact",
-      Range: "0-0",
-    }),
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (!response.ok) {
-    throw new ReconciliationError(`SUPABASE_COUNT_${response.status}`);
-  }
-  const contentRange = response.headers.get("content-range");
-  const match = contentRange?.match(/\/(\d+)$/u);
-  if (!match) throw new ReconciliationError("SUPABASE_COUNT_INVALID");
-  return Number.parseInt(match[1], 10);
-}
-
 async function readSupabaseWaitlist(boundary) {
   if (boundary === null) return [];
   const baseUrl = required("NEXT_PUBLIC_SUPABASE_URL").replace(/\/$/u, "");
   const serviceKey = required("SUPABASE_SERVICE_ROLE_KEY");
-  const rows = [];
-  let lastId = null;
-  let lastCreatedAt = null;
-  for (;;) {
-    const params = new URLSearchParams({
-      select: ROW_FIELDS.join(","),
-      order: "created_at.asc,id.asc",
-      created_at: `lte.${boundary}`,
-      limit: String(PAGE_SIZE),
-    });
-    if (lastId && lastCreatedAt) {
-      params.set(
-        "or",
-        `(created_at.gt.${lastCreatedAt},and(created_at.eq.${lastCreatedAt},id.gt.${lastId}))`,
-      );
-    }
-    const response = await fetch(`${baseUrl}/rest/v1/waitlist?${params}`, {
-      headers: supabaseHeaders(serviceKey),
-      signal: AbortSignal.timeout(20_000),
-    });
-    if (!response.ok) {
-      throw new ReconciliationError(`SUPABASE_READ_${response.status}`);
-    }
-    const page = await response.json();
-    if (!Array.isArray(page)) throw new ReconciliationError("SUPABASE_INVALID_RESPONSE");
-    rows.push(...page);
-    if (page.length < PAGE_SIZE) break;
-    const nextLastId = page.at(-1)?.id;
-    const nextLastCreatedAt = page.at(-1)?.created_at;
-    if (
-      typeof nextLastId !== "string" ||
-      typeof nextLastCreatedAt !== "string" ||
-      (nextLastId === lastId && nextLastCreatedAt === lastCreatedAt)
-    ) {
-      throw new ReconciliationError("SUPABASE_PAGINATION_INVALID");
-    }
-    lastId = nextLastId;
-    lastCreatedAt = canonicalUtcTimestamp(nextLastCreatedAt);
+  const params = new URLSearchParams({
+    select: ROW_FIELDS.join(","),
+    order: "created_at.asc,id.asc",
+    created_at: `lte.${boundary}`,
+    limit: String(MAX_ATOMIC_SOURCE_ROWS),
+  });
+  // One PostgREST request maps to one database transaction. Refuse to
+  // paginate: a single result-set snapshot cannot mix values from before and
+  // after an in-place waitlist update.
+  const response = await fetch(`${baseUrl}/rest/v1/waitlist?${params}`, {
+    headers: supabaseHeaders(serviceKey, {
+      Prefer: "count=exact",
+      Range: `0-${MAX_ATOMIC_SOURCE_ROWS - 1}`,
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) {
+    throw new ReconciliationError(`SUPABASE_READ_${response.status}`);
   }
-  const boundedCount = await readBoundedSourceCount(
-    baseUrl,
-    serviceKey,
-    boundary,
-  );
+  const rows = await response.json();
+  if (!Array.isArray(rows)) throw new ReconciliationError("SUPABASE_INVALID_RESPONSE");
+  const contentRange = response.headers.get("content-range");
+  const match = contentRange?.match(/\/(\d+)$/u);
+  if (!match) throw new ReconciliationError("SUPABASE_COUNT_INVALID");
+  const boundedCount = Number.parseInt(match[1], 10);
   if (boundedCount !== rows.length) {
-    throw new ReconciliationError("SOURCE_CHANGED_DURING_PAGE");
+    throw new ReconciliationError("SOURCE_ATOMIC_SNAPSHOT_TRUNCATED");
   }
   return rows;
 }
 
 async function captureStableSource(digestKey) {
   const boundary = await readSupabaseBoundary();
-  try {
-    const first = await readSupabaseWaitlist(boundary);
-    const second = await readSupabaseWaitlist(boundary);
-    const stability = reconcileWaitlistRows(first, second, digestKey);
-    if (!stability.exact) {
-      throw new ReconciliationError("SOURCE_CHANGED_DURING_CAPTURE");
-    }
-    return { boundary, rows: second };
-  } catch (error) {
-    if (
-      error instanceof ReconciliationError &&
-      error.code === "SOURCE_CHANGED_DURING_PAGE"
-    ) {
-      throw new ReconciliationError("SOURCE_CHANGED_DURING_CAPTURE", error);
-    }
-    throw error;
+  const first = await readSupabaseWaitlist(boundary);
+  const second = await readSupabaseWaitlist(boundary);
+  const stability = reconcileWaitlistRows(first, second, digestKey);
+  if (!stability.exact) {
+    throw new ReconciliationError("SOURCE_CHANGED_DURING_CAPTURE");
   }
+  return { boundary, rows: second };
 }
 
 const TARGET_SELECT = `
@@ -454,21 +403,7 @@ export async function main() {
       after = mode === "apply"
         ? await applySnapshot(target.pool, sourceRows, digestKey)
         : before;
-      let latestSourceRows;
-      try {
-        latestSourceRows = await readSupabaseWaitlist(sourceBoundary);
-      } catch (error) {
-        if (
-          mode === "apply" &&
-          error instanceof ReconciliationError &&
-          error.code === "SOURCE_CHANGED_DURING_PAGE"
-        ) {
-          sourceDidNotQuiesce = true;
-          sourceAfterApply = undefined;
-          continue;
-        }
-        throw error;
-      }
+      const latestSourceRows = await readSupabaseWaitlist(sourceBoundary);
       sourceAfterApply = reconcileWaitlistRows(
         sourceRows,
         latestSourceRows,
@@ -497,6 +432,7 @@ export async function main() {
       productionAuthorityChanged: false,
       pointInTimeReconciliation: true,
       sourceSnapshotBoundedByCreatedAt: true,
+      sourceSnapshotAtomicRequest: true,
       sourceCaptureReads: 2,
       postApplySourceReads: 1,
       attempts: attempts + 1,
