@@ -502,7 +502,8 @@ export class OrdersRepository {
     if (holdStatus === "HELD") {
       try {
         await this.rewards.release({
-          memberRef, holdId: existing.holdId, reason: "ORDER_ABANDONED",
+          memberRef, holdId: existing.holdId, orderRef: orderId, reason: "ORDER_ABANDONED",
+          sourceGeneration: await this.#bumpGeneration(orderId),
         });
       } catch (error) {
         // `hold_released` means somebody already put them back — the outcome we
@@ -874,7 +875,31 @@ export class OrdersRepository {
 
     // ── 2. Redeem the points, outside any transaction ────────────────────────
     if (paid.points_hold_ref && paid.points_hold_status === "HELD") {
-      await this.rewards.redeem({ memberRef, holdId: paid.points_hold_ref, settlementRef });
+      try {
+        await this.rewards.redeem({
+          memberRef, holdId: paid.points_hold_ref, orderRef: orderId, settlementRef });
+      } catch (error) {
+        if (error instanceof RewardsRefusedError
+          && (error.code === "hold_released" || error.code === "settlement_ref_conflict")) {
+          // TERMINAL, and the worst case there is: the customer paid, and the
+          // points behind their discount are not there to spend. Retrying asks
+          // the same question for ever, so this is recorded once and abandoned
+          // to the attention queue immediately. The seat stays the customer's
+          // (they paid) and the tickets are NOT issued: whether to issue them,
+          // and what to do about the discount, is a decision for a person.
+          await this.#tx(async (client) => {
+            await this.#audit(client, {
+              action: "order.points_hold_unusable_at_settlement", resourceRef: orderId,
+              outcome: "FAILED", requestId,
+              payload: { code: error.code, settlementRef, pointsApplied: paid.points_applied,
+                holdRef: paid.points_hold_ref } });
+          });
+          throw this.#contradiction(
+            `This order was paid, but Rewards cannot settle its points (${error.code}).`,
+            "points_hold_unusable_at_settlement");
+        }
+        throw error;
+      }
 
       // ── 3. Record that it happened ──────────────────────────────────────────
       await this.#tx(async (client) => {
@@ -1025,7 +1050,14 @@ export class OrdersRepository {
   }
 
   #contradiction(message, code) {
-    return new OrderError(`${message} This needs a person; nothing was changed to hide it.`, code, 409);
+    const error = new OrderError(
+      `${message} This needs a person; nothing was changed to hide it.`, code, 409);
+    // TERMINAL. Retrying a contradiction just asks the same question twelve more
+    // times and answers it the same way; the item is abandoned at once so it
+    // reaches the attention queue while somebody can still act on it. Transient
+    // failures (Rewards unreachable, a lost response) stay retryable.
+    error.terminal = true;
+    return error;
   }
 
   /** Re-read, without a lock, that a release may still go ahead. Called right
@@ -1084,56 +1116,128 @@ export class OrdersRepository {
     // Throws when Rewards cannot be asked: unknown is not "nothing held".
     const remote = await this.rewards.inspect({ memberRef, orderRef: orderId });
     await this.#fault("sync:after-inspect");
+    // Rewards records the highest decision it has applied. If that is ahead of
+    // the generation this run is working on, this run is the outdated one — so
+    // it records nothing and hands over to the newer generation's item, rather
+    // than sending a request Rewards would refuse anyway.
+    if (remote?.known && Number(remote.sourceGeneration ?? 0) > generation) {
+      return this.#overtaken(orderId, memberRef, generation, requestId);
+    }
     const status = remote?.known ? String(remote.status ?? "").toUpperCase() : "NONE";
     let releasedHoldId = null;
 
-    if (status === "NONE") {
-      if (row.points_hold_ref) {
-        throw this.#contradiction("Rewards has no hold for this order, but one is recorded.", "points_hold_missing");
-      }
-      // wantRelease with no hold anywhere: nothing to give back.
-    } else if (status === "REDEEMED") {
-      throw this.#contradiction("Rewards reports these points as spent for an order that is not paid.",
-        "points_hold_redeemed_unexpectedly");
-    } else if (status === "RELEASED") {
-      if (!wantRelease) {
-        throw this.#contradiction("Rewards reports these points as released while the order is still live.",
-          "points_hold_released_externally");
-      }
-      releasedHoldId = remote.holdId;
-    } else if (status === "HELD") {
-      if (row.points_hold_ref && remote.holdId !== row.points_hold_ref) {
-        throw this.#contradiction("Rewards holds a different hold for this order than the one recorded.",
-          "points_hold_mismatch");
-      }
-      if (wantRelease) {
-        if (remote.paymentAttemptRef) {
-          // Rewards still records an attempt this order no longer has. Confirm
-          // afresh that nothing can pay before telling Rewards otherwise.
-          await this.#assertStillReleasable(orderId, memberRef);
-          await this.#rewardsWrite(() => this.rewards.clearPaymentAttempt({
-            memberRef, holdId: remote.holdId, idempotencyKey: key("clear") }));
+    try {
+      if (status === "NONE") {
+        if (row.points_hold_ref) {
+          throw this.#contradiction("Rewards has no hold for this order, but one is recorded.", "points_hold_missing");
         }
-        await this.#assertStillReleasable(orderId, memberRef);
-        await this.#rewardsWrite(() => this.rewards.release({
-          memberRef, holdId: remote.holdId, reason: row.release_requested_reason,
-          idempotencyKey: key("release") }), { alreadyDone: "hold_released" });
+        // wantRelease with no hold anywhere: nothing to give back.
+      } else if (status === "REDEEMED") {
+        throw this.#contradiction("Rewards reports these points as spent for an order that is not paid.",
+          "points_hold_redeemed_unexpectedly");
+      } else if (status === "RELEASED") {
+        if (!wantRelease) {
+          throw this.#contradiction("Rewards reports these points as released while the order is still live.",
+            "points_hold_released_externally");
+        }
         releasedHoldId = remote.holdId;
-      } else if ((remote.paymentAttemptRef ?? null) !== desiredAttempt) {
-        await this.#rewardsWrite(() => (desiredAttempt
-          ? this.rewards.attachPaymentAttempt({
-            memberRef, holdId: remote.holdId, paymentAttemptRef: desiredAttempt, idempotencyKey: key("attach") })
-          : this.rewards.clearPaymentAttempt({
-            memberRef, holdId: remote.holdId, idempotencyKey: key("clear") })));
+      } else if (status === "HELD") {
+        if (row.points_hold_ref && remote.holdId !== row.points_hold_ref) {
+          throw this.#contradiction("Rewards holds a different hold for this order than the one recorded.",
+            "points_hold_mismatch");
+        }
+        if (wantRelease) {
+          if (remote.paymentAttemptRef) {
+            // Rewards still records an attempt this order no longer has. Confirm
+            // afresh that nothing can pay before telling Rewards otherwise.
+            await this.#assertStillReleasable(orderId, memberRef);
+            await this.#rewardsWrite(() => this.rewards.clearPaymentAttempt({
+              memberRef, holdId: remote.holdId, orderRef: orderId,
+              paymentAttemptRef: remote.paymentAttemptRef, sourceGeneration: generation,
+              idempotencyKey: key("clear") }));
+          }
+          await this.#assertStillReleasable(orderId, memberRef);
+          await this.#rewardsWrite(() => this.rewards.release({
+            memberRef, holdId: remote.holdId, orderRef: orderId, reason: row.release_requested_reason,
+            sourceGeneration: generation,
+            idempotencyKey: key("release") }), { alreadyDone: "hold_released" });
+          releasedHoldId = remote.holdId;
+        } else if ((remote.paymentAttemptRef ?? null) !== desiredAttempt
+          || Number(remote.sourceGeneration ?? 0) < generation) {
+          // The second condition is not redundant. If this decision asks for the
+          // state Rewards is already in, writing nothing would leave Rewards'
+          // fence behind — and an OLDER request still in flight would then be
+          // accepted, putting back an attempt this order no longer has. So the
+          // decision is stated anyway; Rewards records it and refuses anything
+          // older from then on.
+          await this.#rewardsWrite(() => (desiredAttempt
+            ? this.rewards.attachPaymentAttempt({
+              memberRef, holdId: remote.holdId, orderRef: orderId, paymentAttemptRef: desiredAttempt,
+              sourceGeneration: generation, idempotencyKey: key("attach") })
+            : this.rewards.clearPaymentAttempt({
+              memberRef, holdId: remote.holdId, orderRef: orderId,
+              // Naming an attempt only when one is open: otherwise this is the
+              // confirmation that none is, which is what moves the fence.
+              ...(remote.paymentAttemptRef ? { paymentAttemptRef: remote.paymentAttemptRef } : {}),
+              sourceGeneration: generation,
+              idempotencyKey: key("clear") })));
+        }
+      } else {
+        throw this.#contradiction(`Rewards reported an unrecognised hold status (${status || "empty"}).`,
+          "points_hold_status_unrecognised");
       }
-    } else {
-      throw this.#contradiction(`Rewards reported an unrecognised hold status (${status || "empty"}).`,
-        "points_hold_status_unrecognised");
+    } catch (error) {
+      // Overtaken: Rewards has applied a NEWER decision for this order than the
+      // one this run carries. Nothing is recorded as synced for this generation;
+      // the newer generation's item does the converging. This is the same
+      // outcome as noticing it from the inspect above, for the case where the
+      // newer decision landed while this run was mid-flight.
+      if (error?.overtaken) return this.#overtaken(orderId, memberRef, generation, requestId);
+      throw error;
     }
     await this.#fault("sync:after-rewards");
 
     if (wantRelease) return this.#finalizeRelease(orderId, memberRef, generation, releasedHoldId, requestId);
     return this.#recordSynced(orderId, memberRef, generation, requestId, { attempt: desiredAttempt });
+  }
+
+  /**
+   * The next decision number for this order, recorded before it is used.
+   *
+   * Recovery paths (an abandoned order's orphan hold, a hold that arrived after
+   * a release) write to Rewards outside the ordinary sync loop. They still need
+   * a generation, and it has to come from the SAME counter, or a later ordinary
+   * sync would carry a number Rewards has already passed and be refused as
+   * outdated for ever.
+   */
+  async #bumpGeneration(orderId) {
+    const { rows } = await this.pool.query(`
+      update ticketing.orders
+         set points_sync_generation = points_sync_generation + 1
+       where id = $1
+      returning points_sync_generation
+    `, [orderId]);
+    if (!rows[0]) throw new OrderError("This order no longer exists", "order_not_found", 404);
+    return rows[0].points_sync_generation;
+  }
+
+  /**
+   * This run carries an older decision than Rewards has applied.
+   *
+   * Normally that means this order moved on while the run was in flight, so the
+   * newer generation's item converges and this one records nothing. If the
+   * order has NOT moved on, Rewards applied a decision this service never sent,
+   * which is a contradiction and belongs to a person.
+   */
+  async #overtaken(orderId, memberRef, generation, requestId) {
+    const { rows } = await this.pool.query(
+      "select points_sync_generation from ticketing.orders where id = $1", [orderId]);
+    if (!rows[0] || rows[0].points_sync_generation <= generation) {
+      throw this.#contradiction(
+        "Rewards has applied a decision for this order that this service did not send.",
+        "points_hold_generation_ahead");
+    }
+    return this.#recordSynced(orderId, memberRef, generation, requestId, { overtaken: true });
   }
 
   /** A Rewards mutation. Refusals that only a pre-existing, contradicting state
@@ -1145,6 +1249,21 @@ export class OrdersRepository {
     } catch (error) {
       if (!(error instanceof RewardsRefusedError)) throw error;
       if (alreadyDone && error.code === alreadyDone) return null;
+      // Rewards applied a NEWER decision for this order than the one this run
+      // carries. Being overtaken is not a failure: the newer generation's item
+      // converges, and repeating this one would only be refused again.
+      if (error.code === "stale_generation") {
+        const overtaken = new Error("A newer decision for this order has already been applied");
+        overtaken.code = "points_sync_overtaken";
+        overtaken.overtaken = true;
+        throw overtaken;
+      }
+      if (error.code === "generation_conflict" || error.code === "payment_attempt_mismatch"
+        || error.code === "hold_order_mismatch") {
+        throw this.#contradiction(
+          `Rewards refused this order's decision (${error.code}): ${error.message}`,
+          "points_hold_decision_conflict");
+      }
       if (error.code === "already_redeemed") {
         throw this.#contradiction("Rewards reports these points as spent for an order that is not paid.",
           "points_hold_redeemed_unexpectedly");
@@ -1263,14 +1382,20 @@ export class OrdersRepository {
         "points_hold_redeemed_unexpectedly");
     }
     if (status === "HELD") {
+      const clearGeneration = remote.paymentAttemptRef ? await this.#bumpGeneration(row.id) : 0;
       if (remote.paymentAttemptRef) {
         await this.#rewardsWrite(() => this.rewards.clearPaymentAttempt({
-          memberRef: row.member_ref, holdId: remote.holdId,
-          idempotencyKey: `events-order:${row.id}:released:clear` }));
+          memberRef: row.member_ref, holdId: remote.holdId, orderRef: row.id,
+          paymentAttemptRef: remote.paymentAttemptRef,
+          sourceGeneration: clearGeneration,
+          idempotencyKey: `events-order:${row.id}:g${clearGeneration}:clear` }));
       }
+      const releaseGeneration = await this.#bumpGeneration(row.id);
       await this.#rewardsWrite(() => this.rewards.release({
-        memberRef: row.member_ref, holdId: remote.holdId, reason: row.released_reason ?? "ORDER_ABANDONED",
-        idempotencyKey: `events-order:${row.id}:released:release` }), { alreadyDone: "hold_released" });
+        memberRef: row.member_ref, holdId: remote.holdId, orderRef: row.id,
+        reason: row.released_reason ?? "ORDER_ABANDONED", sourceGeneration: releaseGeneration,
+        idempotencyKey: `events-order:${row.id}:g${releaseGeneration}:release` }),
+      { alreadyDone: "hold_released" });
     } else if (status !== "RELEASED") {
       throw this.#contradiction(`Rewards reported an unrecognised hold status (${status || "empty"}).`,
         "points_hold_status_unrecognised");

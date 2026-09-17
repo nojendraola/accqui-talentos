@@ -1,231 +1,179 @@
-# Events ↔ Rewards points boundary: findings and PROPOSAL (17 September 2026)
+# The Events ↔ Rewards points boundary: findings, and the correction that was made
 
-**Status: PROPOSAL ONLY. Nothing here is approved or implemented.** accqui-mobile was read, not changed.
-ID-01 has not agreed any of the identity parts. Refunds/cancellations stay out of scope (manual via ola@accqui.com).
+**Status: implemented in two stacked draft PRs. Nothing is merged, deployed or enabled.**
+The owner approved the bounded shared-Rewards-backend scope on 17 September 2026.
 
-Code inspected:
-- **Rewards:** accqui-mobile PR #7 `claude/events-points-operations` at `421e7f5` (draft, unmerged, CI green, **3 commits
-  behind main**, missing #8 `GRANT UPDATE (id) ON accqui.ledger_entries` and #9).
-  - Files: `backend/src/events/event-points-repository.ts`, `backend/src/api.ts` (Events routes),
-    `backend/db/migrations/015_event_points_holds.sql`, `backend/db/grants.sql`, `backend/dev/events-points-dev-server.ts`,
-    `backend/src/runtime/{auth,internal-auth,http-idempotency,member-mutation-guard}.ts`.
-- **Events:** PR #54 at `d48c375`.
-- **Deployment:** PR #7 routes appear in no staging record and the mobile client has no reference to them, so there is
-  **no deployed behaviour** to describe.
+| Repository | Branch / PR | What it contains |
+| --- | --- | --- |
+| accqui-mobile | `claude/events-points-service-auth`, PR #10, based on #7 with current `main` merged in | Rewards migration 016, the generation fence, service-only routes, one shared route module |
+| accqui-talentos | `claude/events-points-service-integration`, based on #54 | The Events adapter, sync and settlement changes that speak that contract |
+
+**Dependency order:** accqui-mobile #7 → accqui-mobile #10 → this repository's follow-up. The Events
+change cannot work against the old routes and must not ship before the Rewards change.
+
+Refunds, reversals and event cancellation remain OUT OF SCOPE and unbuilt; a refund request is handled
+by a person (ola@accqui.com). The broader customer identity integration, the staff role model and the
+Identity Platform migration are NOT in this increment.
 
 ## 1. Evidence classes
 
 | Class | Meaning |
 | --- | --- |
-| CODE | Read in the source at the commits above |
-| LOCAL-R | Reproduced against the real Rewards `EventPointsRepository` + schema (migrations 001–015) through a second, isolated dev harness (port 8299, database `rewards_race_repro`), as the **database owner**. The harness is not `api.ts`: it enforces no Idempotency-Key, stubs session introspection and does not run the restricted `accqui_api` role |
-| LOCAL-E2E | Events PR #54 code on `events_points_test` as the restricted API/worker roles, calling the same isolated Rewards harness through `createHttpRewardsAdapter`; payment provider is the development simulator (not Stripe) |
-| DEPLOYED | None exists |
+| CODE | Read in the source at the commits named above |
+| REWARDS-DB | The real Rewards repository and schema on an isolated PostgreSQL 16 database, as the restricted `accqui_api` login role, one freshly migrated schema per suite |
+| REWARDS-HTTP | The real route module over real HTTP, with the production Supabase verifier and internal-invoker claim policy. **Signing keys are local** |
+| EVENTS-DB | Events code on `events_points_test` as the restricted `ticketing_api_local` / `ticketing_worker_local` roles |
+| LIVE | Events (isolated stack) against the ACTUAL local Rewards service on an isolated database and port |
+| STRIPE | Stripe TEST mode, isolated stack, its own `stripe listen`, dedicated test events and orders |
+| DEPLOYED | None. Nothing here has run in a hosted environment |
 
-Scripts and raw output: session scratchpad `rewards-repro/` (`repro-rewards.mjs`, `repro-events.mjs`, `repro-events-b2.mjs`,
-`repro-suspended.mjs`, `expired-session.ts`). The running stacks (8100/3000/8200 and 8110/3100) were not touched.
+## 2. What was wrong (reproduced before the change)
 
-## 2. Findings
-
-| # | Finding | Evidence | Practical impact |
+| # | Finding | Evidence | Impact |
 | --- | --- | --- | --- |
-| F1 | **A late attach overwrites a newer attempt.** `attachPaymentAttempt` sets `payment_attempt_ref` with no precondition | CODE; LOCAL-R A1: attach A, attach B, late attach A → 200, hold shows A | Rewards names the wrong attempt. Blocks release (safe direction); Events PR #54 detects and re-attaches |
-| F2 | **A late clear removes a newer live attempt, and Rewards then accepts release.** `clearPaymentAttempt` takes no attempt ref | CODE; LOCAL-R A2: attach A, attach B, late clear → null, release 200, redeem for B → 409 `hold_released` | Rewards' own "no release while a payment is open" guard is defeated |
-| F2e | Events' own flow opens that window | LOCAL-E2E B2: cancel of intent A queued a clear; intent B attached and **client secret issued**; the late clear then landed → Rewards attempt `null` while Events was `PENDING_PAYMENT` with B. Same worker run re-attached B within milliseconds | PR #54 **detects and corrects**; it does **not prevent**. A worker crash right after the late clear stretches the window until the next sync item |
-| F3 | **Every hold write is callable with the member's own session.** reserve, attach, clear, redeem, release, reverse: `authenticate` + `requireSupabaseWriteCapability('events')` + `requireVerifiedMemberMutation`. Nothing identifies the Events service; Rewards cannot see payment state | CODE (api.ts) | See F3a–F3c |
-| F3a | Member clears a live attempt and releases during payment | LOCAL-R A3; LOCAL-E2E B1: member DELETE attempt 200, release 200, Stripe-simulated success → Events order **PAID, seats committed, 0 tickets**, `SETTLE_ORDER` retrying on `hold_released` (6 passes in the run, still PENDING) | Customer pays cash, gets back the 800 points **and** no tickets until a person intervenes. Fulfilment undermined |
-| F3b | Member redeems without paying | LOCAL-R A4: redeem 200; Events release later → 409 `already_redeemed` | Seats stuck held; attention item; self-harm |
-| F3c | **Member reverses a paid order's points** | LOCAL-R A5: after the order was paid, reverse 800 → 200; available 7,600 → 8,400; hold still `redeemed` | **Financial exploit:** keep the tickets, recover the points |
-| F4 | Background work cannot rely on the member session | CODE: Events HTTP adapter sends one static `EVENTS_REWARDS_MEMBER_TOKEN`; the verifier (probe with the real `createSupabaseIdentityVerifier`): expired token → refused (`"exp" claim timestamp check failed`); unexpired but signed out → mutation refused (`Supabase session is not active`) | Settlement, release and recovery after the customer's access token expires (≈1 h default) or sign-out would fail. The main-stack harness token already expired on 17 Sep |
-| F5 | **Contract mismatch hidden by the harness:** `api.ts` requires `Idempotency-Key` on reserve, redeem, release and reverse. Events' adapter sends one only for attach, clear and release (per-call key); reserve, redeem and reverse send none | CODE | Against the real API, Events reserve and redeem would get 400 `idempotency_key_required`. Not caught locally because the harness ignores the header |
-| F6 | Attach/clear write **no** hold event or audit row; the per-member `withIdempotency` store is not used for them | CODE | No history of which attempt Rewards believed at which time |
-| F7 | `lockActiveMember` refuses every hold operation for a suspended/closed member | CODE; LOCAL-R: suspended member → redeem after payment refused, release of unpaid order refused (harness 500; `api.ts` maps to `account_unavailable`) | A paid order cannot settle and an unpaid hold cannot be returned while an account is suspended. PR #7 account-closure code does not mention event holds |
-| F8 | Voucher compatibility | CODE | Holds are pending negative ledger rows. `member_point_balances.available_points` subtracts them, `lockActiveMember` serialises voucher and Events writes, and the voucher expiry sweeper cannot see `event_points_holds`. **Stuck holds (F3b, F4, F7) reduce voucher spending indefinitely.** Nothing below changes voucher tables or code |
+| F1 | A late `attach` overwrote a newer payment attempt | accepted, 200 | Rewards named the wrong attempt |
+| F2 | A late `clear` removed a LIVE attempt; release was then accepted; the payment that succeeded could not be redeemed | 200, 200, then `hold_released` | Rewards' own "no release while a payment is open" guard defeated |
+| F2e | Events' own flow opened that window briefly — detected and corrected, not prevented | Rewards showed no attempt while Events had one and had issued a client secret | A worker crash in that window widened it |
+| F3 | **Every mutation was callable with the customer's own session**: self-release mid-payment (order PAID, seats committed, **0 tickets**), redeem without paying, and **reverse the points of an order already paid for** | end to end | Keep the tickets, get the points back |
+| F4 | Everything depended on a live customer session | verifier probe | Settlement and recovery failed once the token expired (about an hour) |
+| F5 | The API requires an `Idempotency-Key`; the adapter sent none on reserve, redeem or reverse, and the harness's near-copy of the routes did not check | CODE | Against the real API those calls would fail with 400 |
+| F6 | Attach and clear wrote no history | CODE | "Which attempt did Rewards believe, and who said so" was unanswerable |
+| F7 | A suspension after checkout blocked settlement AND release | REWARDS-DB | Money that had already moved was stranded |
 
-**What PR #54 does and does not resolve.**
-- **Resolved:** within Events, no Rewards call runs inside a transaction; local release is gated by local payment state and a
-  trigger; lost responses and stale writes are **detected and corrected**.
-- **Not resolved:** cross-service ordering (F1, F2, F2e), direct member access (F3), session dependence (F4) and the
-  idempotency-header mismatch (F5).
+## 3. The correction
 
-## 3. Is `expectedPaymentAttemptRef` enough? No.
+**Ordering — a generation fence.** Every attach, clear and release carries the order's
+`points_sync_generation`. Rewards stores it as `event_points_holds.source_generation` and:
 
-- **Stale clear (F2):** a precondition "clear only if the current attempt is A" refuses it. ✔
-- **Stale attach resurrection (ABA):**
-  1. attach(A, expected null) is delayed;
-  2. clear(A) lands first and finds null, which counts as already cleared;
-  3. the delayed attach then lands, sees null as expected, and re-opens a cancelled attempt.
-  A value precondition cannot tell "null before A" from "null after A". The effect only blocks release, so it is safe but
-  stalls, and it is still a stale write accepted.
-- **A local lease is no fence.** Events' `lease_token` fences Events rows only. A request already inside Rewards from a
-  worker whose lease expired is unaffected. The fence has to be checked **at Rewards**.
-- **Member access (F3):** a member can read the current ref and send a matching precondition, so preconditions do nothing
-  against F3a–F3c. Only **service authorization** closes F3.
+- **older** → `409 stale_generation`, nothing changes, and the current hold travels back in the body;
+- **equal and already satisfied** → replay, with no second history row;
+- **equal, asking for something else** → `409 generation_conflict`;
+- **newer** → applied and recorded. The counter can never decrease (trigger).
 
-**Recommended ordering mechanism: a monotonic generation fence, checked by Rewards.** Events already owns
-`orders.points_sync_generation`, bumped on every attach, clear and release request (migration 012).
+**Why not `expectedPaymentAttemptRef` alone:** it cannot tell "no attempt yet" from "the attempt was
+cleared", so a delayed attach could re-open a cancelled payment (now a test); a customer can read the
+current value and satisfy the precondition; and a lease in the website's database cannot fence a
+request that is already inside Rewards.
 
-## 4. Proposed Rewards change (accqui-mobile, for approval)
+**A decision that needs no change still states itself**, so the fence advances. Without this, a newer
+decision that matched Rewards' state left the applied generation behind and an older request still in
+flight was accepted — reproduced, then closed: a clear naming no attempt confirms that none is open,
+and is refused outright while one IS open.
 
-Rebase PR #7 onto main first (#8's ledger row-lock grant is required under `accqui_api`). Then add the following.
+**Terminal states answer before the fence.** A released hold is never revived and never settles; a
+redeemed hold is never released.
 
-**`backend/db/migrations/016_event_points_service_fencing.sql`** — a new file, because 015 is already applied to local
-`accqui_rewards_dev` and the runner refuses changed checksums:
-- `event_points_holds.source_generation integer not null default 0 check (source_generation >= 0)`;
-- extend `enforce_event_points_hold_transition()` so `source_generation` can never decrease;
-- `event_points_hold_events` gains `source_generation integer` and `payment_attempt_ref text` (nullable), so same-status
-  attach and clear events are recorded (`from_status = to_status = 'held'`, reasons `payment_attempt_attached` and
-  `payment_attempt_cleared`);
-- no new grants (`accqui_api` already has UPDATE on holds and INSERT on events).
+**Redeem is not fenced** (money moved) but is refused against a released hold, and `settlement_ref` is
+write-once, so a different settlement for the same hold is a conflict rather than a silent overwrite.
 
-**`backend/src/events/event-points-repository.ts`** — the member is derived from the hold row; callers never name one.
+**Authorization.** Mutations live under `/v1/service/events/points/...` and require a Google OIDC
+credential from an exact, named service account; settlement is the worker identity only. Reserve
+additionally requires the customer's live, introspected session with a verified email. Members keep
+read access to their own holds; their write routes and the reverse route are gone. Two switches, both
+default off: `EVENTS_POINTS_SERVICE_ENABLED` and the existing `events` write capability.
 
-| Op | Input | Rule |
-| --- | --- | --- |
-| attach | `holdId`, `paymentAttemptRef`, `sourceGeneration` | gen < stored → 409 `stale_generation` + current view (not applied). Gen = stored and state already equal → 200 replay; else 409 `generation_conflict`. Gen > stored → hold must be `held`; set ref and generation; event row |
-| clear | `holdId`, `paymentAttemptRef` (the attempt being closed), `sourceGeneration` | Same fence. Applies only if current ref equals the named one or is already null; otherwise 409 `payment_attempt_mismatch` |
-| release | `holdId`, `reason`, `sourceGeneration` | Same fence. Existing rules unchanged: attempt must be null, `released` → replay, `redeemed` → refuse |
-| redeem | `holdId`, `settlementRef` (required) | **Not generation-fenced:** money moved, so settlement wins over any attempt state. Refuses `released`. Idempotent, and a replay with a different `settlementRef` → 409 |
-| reserve | member session + `orderRef`, `points` | Unchanged (`order_ref` unique); stores generation 0 |
-| inspect | `orderRef` or `holdId` | Adds `sourceGeneration` |
-| reverse | — | **No route in this scope** (refunds excluded). Repository method and tests stay |
+**Binding.** Every service mutation names the hold AND its Events order; the binding is immutable.
 
-- **Member status (F7, needs a Rewards decision):** the service redeem and release lock the member row without the
-  `status = 'active'` filter, so suspension cannot strand a paid order or a hold. Reserve still requires an active member.
-  Closure and erasure sweeping of open holds is a separate question for the Rewards owner.
+**Suspension.** Settlement and release take the account-deletion lock barrier without requiring an
+active account. New spending still requires one, on this path and the voucher path. Once personal data
+is erased, everything is refused.
 
-**`backend/src/events/event-points-routes.ts`** (new): one route module mounted by **both** `api.ts` and the dev harness,
-which removes harness drift (F5 went unnoticed because of it).
-- `POST /v1/service/events/points/holds` (reserve): service principal **and** a live member session in
-  `X-Accqui-Member-Authorization`, checked with the existing mutation verifier (introspection, verified email).
-- `GET /v1/service/events/points/holds?orderRef=` and `/:holdId`: service principal.
-- `POST /v1/service/events/points/holds/:holdId/payment-attempt`, `…/payment-attempt/clear`, `…/release`, `…/redeem`:
-  service principal only.
-- **Member routes:** keep `GET /v1/events/points/holds` read-only for the member's own holds. **Remove** member POST and
-  DELETE for attach, clear, redeem, release and reverse. They are undeployed, so nothing breaks.
-- **Idempotency:** business idempotency (order, generation, settlementRef) is authoritative. `Idempotency-Key` is optional
-  on service routes, which removes F5.
-- **Service authentication:** reuse `runtime.internalInvoker` (Google OIDC: issuer, audience = Rewards API URL, verified
-  email) and `requireInternalInvoker(request, response, expectedCaller)`, following the existing `internalCallers.scheduler`
-  precedent.
-  - New `internalCallers.eventsApi` and `internalCallers.eventsWorker` (two service-account emails) in
-    `backend/src/runtime/config.ts`.
-  - New kill switch `EVENTS_POINTS_SERVICE_ENABLED`, default false.
-  - No service-account keys: Cloud Run metadata-server ID tokens only, consistent with the org policy.
+**Events side.** The adapter sends its own identity (a Cloud Run metadata-server ID token; no key
+exists) and the customer's session only on reserve; it names the order, the generation and a stable
+idempotency key (`events-order:<order>:g<generation>:<op>`). A `stale_generation` refusal is recognised
+as being overtaken, not as a failure. A Rewards generation ahead of ours with no local movement is a
+contradiction. Recovery paths — an abandoned order's orphan hold, a hold that arrives after a release —
+take their generation from the same counter, so nothing later is refused as outdated.
 
-**Per-operation permission:**
+**Attention cases.** A contradiction, including "this order was paid but Rewards cannot settle its
+points", abandons its outbox item on the FIRST failure instead of retrying twelve times, records an
+audit row, and withholds the tickets. Transient failures stay retryable.
+**Discovery is a QUEUE, not a notification:** `GET /v1/staff/payments/attention` lists escalated
+payment events and abandoned items. **No email, alert or page is sent.** Somebody has to open the list.
 
-| Operation | events-api SA | events-worker SA | Member session |
-| --- | --- | --- | --- |
-| reserve | ✔ (with member session) | ✗ | required, live |
-| inspect | ✔ | ✔ | own holds via member GET |
-| attach | ✔ | ✔ | ✗ |
-| clear | ✔ | ✔ | ✗ |
-| release | ✔ | ✔ | ✗ |
-| redeem | ✗ | ✔ | ✗ |
+## 4. Evidence
 
-Rewards still cannot verify payment state; it trusts the **authenticated Events service** for that assertion. Removing
-direct member access is what makes that trust meaningful, and hold events record every assertion with generation and caller.
+**Rewards (REWARDS-DB, REWARDS-HTTP)** — `event-points.integration` 64/64,
+`event-points-service-routes.integration` 14/14, every other database suite green, `npm test` green,
+both type-checks, lint, the staging static and contract gates. CI on `cae760a`: CI, Staging gate and
+Container smoke all passed. Eleven safeguard-removal mutations each made their targeted test fail.
 
-- **Contract and tests:** `backend/contracts/openapi.yaml` and `event-points-contract.test.ts` (route parity). The harness
-  gets an injected local service-token verifier, the same technique as its local JWKS. It must say it proves nothing about
-  Google tokens.
+**Events (EVENTS-DB)** — the whole service suite 294/294 as the restricted roles, including the new
+`points-service-boundary` (6) and `rewards-adapter-service` (9) suites; unit tests 1,032/1,032; lint 0
+errors (20 warnings, identical on the base branch); the production build passes with the CI environment
+values. No dependency manifest or lockfile changed, so audit results are unchanged.
 
-## 5. Proposed Events change (accqui-talentos, new branch stacked on #54, after the Rewards change)
+**LIVE — Events against the actual local Rewards service:**
 
-- **`src/rewards-adapter.js`:**
-  - service credential provider: in Cloud Run, a metadata-server ID token with audience = Rewards URL; locally, the
-    harness service token;
-  - member token only on reserve;
-  - send `sourceGeneration`, and the attempt ref on clear;
-  - map `stale_generation` to a superseded result, not an error.
-- **`src/orders.js` `syncPointsHold` / `#recordSynced`:** record synced only when Rewards' `sourceGeneration` ≥ the
-  generation being recorded. The late-write check then relies on Rewards' fence rather than on comparing values.
-- **`src/payments.js` settlement:** `hold_released` at redeem becomes an immediate contradiction escalation (one attention
-  item, no blind retries). Tickets are not issued automatically; a person decides.
+| Case | Result |
+| --- | --- |
+| Ordinary checkout | hold taken, attempt attached at generation 1, settled; `points_hold_status` REDEEMED, Rewards `redeemed` with the settlement reference, seat committed |
+| The customer's own token on every service mutation | `401 service_authentication_required`, hold untouched |
+| The old member mutation and reverse routes | `404` |
+| The worker, with no customer session | settles and releases; asking it to spend is refused by the adapter (`customer_session_required`) and by Rewards (`403 service_forbidden`) |
+| Late attach and late clear at an old generation | `409 stale_generation`; the newer attempt survives |
+| Release while a payment is live | `409 payment_in_flight` |
+| An identical retry of an earlier request | replays its stored answer and writes nothing; the hold still shows the newer decision |
 
-## 6. Identity (refined; needs user + ID-01 agreement; separate increment after §4–5)
+**STRIPE (test mode, isolated stack, dedicated orders):**
 
-ID-01 facts used:
-- Rewards verifies Supabase ES256 tokens (pinned issuer and audience, anonymous refused, mutation introspection) and maps
-  `supabase:<uuid>` to `accqui.members.external_auth_subject` via `ensureMember`.
-- The web gateway forwards the Supabase access token after `getClaims()`.
-- ACC-016: Supabase Auth → Identity Platform, importing the Supabase UUID as UID.
-- **Open decision:** "Final Supabase-to-Rewards identity assertion mechanism".
+| Scenario | Result |
+| --- | --- |
+| Payment succeeds | order PAID, points REDEEMED in the real Rewards ledger, ticket issued |
+| Decline, then success on the SAME intent | the attempt stays open, release is refused (`payment_outcome_uncertain`), and the same intent then pays and settles |
+| Cancel, then a new attempt | order back to RESERVED with no attempt; a NEW intent pays, settles, ticket issued |
+| The webhook never arrives (listener stopped) | the order stays PENDING_PAYMENT — it does not settle itself — and `payment/reconcile` settles it exactly once |
+| The same event delivered twice | first `applied`, second `duplicate`; one settlement, one ticket |
+| Release with no customer session anywhere | points released at Rewards (generation 3), seat returned |
 
-1. **Customer session → Rewards member:**
-   - the website server route verifies the session (the existing gateway pattern) and forwards the access token to the
-     Events API;
-   - the Events API verifies it with the **same `IdentityVerifier` interface and rules** as Rewards' Supabase verifier,
-     implemented in Events and tested against shared ES256 vectors (no new identity system, no shared package until ID-01
-     defines one); checkout mutations also use live introspection and verified email;
-   - Events `member_ref` = the ID-01 subject ref, stored opaquely;
-   - the Rewards member is resolved **by Rewards** from the forwarded token at reserve, and Events never names a member to
-     Rewards afterwards (holds are bound at reserve);
-   - **cutover risk:** after the Identity Platform migration, `memberSubjectRef` for a Firebase-provider token of the same
-     UUID is not `supabase:<uuid>`. That mapping is ID-01's decision; Events must follow it.
-2. **Webhooks, workers, API → Rewards:** each uses its own Cloud Run service identity (§4). Stripe webhooks are
-   authenticated by Stripe signature only. No step after reserve needs a customer session; an expired session only blocks
-   *new* checkouts (401, sign in again).
-3. **Operation scope:** see the permission table in §4. Events-side restricted DB roles are unchanged.
-4. **Staff and scanner operators:**
-   - **No automatic Events privilege for TalentOS `profiles.role` admin or super_admin.**
-   - New Events-owned `events_staff_roles` (subject ref, role `EVENTS_ADMIN` | `EVENTS_MANAGER` | `EVENTS_SUPPORT`, granted
-     by, revoked at), checked live per request. `EVENTS_SUPPORT` is read-only: no refunds, which stay manual.
-   - First `EVENTS_ADMIN` bootstrap: one audited command run by a verified TalentOS `super_admin`, never automatic.
-   - Per-event grants: the existing `event_staff_grants` (`EVENT_MANAGER`, `SCANNER_OPERATOR`) keyed by the same verified
-     subject ref, granted only by `EVENTS_ADMIN` or `EVENTS_MANAGER`.
-   - Scanner devices keep their own enrolled credentials. The existing handover rules are unchanged (one active offline
-     device, no remote takeover).
+## 5. Limitations
 
-## 7. Tests to add
+- **Nothing is deployed, and no hosted identity is proved.** Member tokens and "Google" service tokens
+  are signed locally; the claim policy and the route code are production, the keys are not.
+- **Rewards trusts the Events service** for payment state — it cannot see Stripe. Removing direct member
+  access is what makes that trust meaningful.
+- **An idempotent replay can return a body older than the hold's current state**: it is the stored
+  answer to that exact request. Events records its own generation and re-inspects, so it never acts on
+  that body.
+- **No notification exists** for the attention queue.
+- **Pre-012 Events orders** are not rewritten (`989f1a6a`, `81a20ec2`).
+- **Account closure with an open hold** is not handled beyond refusing operations once personal data is
+  erased. It belongs to the Rewards owner.
+- **The worker cannot take a hold the inline attempt failed to take**: with no customer session it can
+  only find an existing hold or give the seat back (tested). That is deliberate — the alternative is
+  spending somebody's points while they are not there.
+- Refund, reversal and event-cancellation workflows remain unbuilt.
 
-**Rewards (accqui-mobile, real PostgreSQL as `accqui_api`):**
-- **Generation fence:** every late-arrival permutation of attach, clear and release (including the F1, F2 and ABA
-  sequences) is refused with 409 and nothing changes. Equal-generation replay → 200 with one event row. A conflicting equal
-  generation → 409. A direct UPDATE lowering the generation → trigger error.
-- **Lost responses:** apply G, repeat G → identical view, and no duplicate ledger state event.
-- **Concurrency:** 20 parallel mixed-generation attach, clear and release → final state equals the highest generation's
-  intent. Parallel reserve and voucher reservation for one member serialise, and available points stay consistent.
-- **Direct member access:** member token on every service route → 401/403. Removed member write routes → 404. Member GET
-  of own hold → 200; of another member's hold → 404.
-- **Service authorization:**
-  - refused: wrong audience, wrong or unverified email, expired Google token, member token on a service route, events-api
-    SA calling redeem;
-  - kill switch off → 503.
-- **Sessions at reserve:** service token without a member session → refused. Expired member token → 401. Signed-out
-  session → 401. Suspended member → reserve refused, but redeem and release succeed (if F7's decision is accepted).
-- **Voucher regression:** the existing redemption integration suites pass unchanged, and the voucher expiry sweeper leaves
-  event holds untouched.
+## 6. Migration order and rollback
 
-**Events (real PostgreSQL restricted roles, stand-in updated to the fenced contract):**
-- **F2e regression:** Rewards never shows a null attempt while B is open, and the late clear is refused.
-- **F3a regression:** settlement with `hold_released` escalates once, no tickets.
-- **Expired customer session after checkout:** settlement, release and recovery succeed with service identity only (no
-  member token configured for the worker).
-- **Worker recovery:** a worker crashes after Rewards applied G; the takeover replays G idempotently; the old worker's late
-  G−1 is refused.
-- **Concurrency:** createIntent, cancel webhook and release racing.
+1. Merge and deploy the Rewards change with `EVENTS_POINTS_SERVICE_ENABLED=false` (the default).
+2. Apply Rewards migration `016_event_points_service_fencing.sql`. Additive: one defaulted column, one
+   nullable column, two nullable history columns and a replaced trigger function. No row is rewritten.
+3. Name the two Events service accounts and add them to `INTERNAL_ALLOWED_INVOKERS` as well. The deploy
+   script refuses to enable the feature without both.
+4. Deploy the Events change. It reads `EVENTS_REWARDS_SERVICE_AUDIENCE` (the Cloud Run metadata
+   identity) or, in development, `EVENTS_REWARDS_SERVICE_TOKEN`.
+5. Enable `EVENTS_POINTS_SERVICE_ENABLED=true` and the `events` write capability together.
 
-## 8. Test plan with the actual local Rewards service and the Stripe sandbox (after approval; separate from stand-in tests)
+**Rollback** needs no schema change: set `EVENTS_POINTS_SERVICE_ENABLED=false`. Every mutation is then
+refused with `503`, reads keep working, and Events reports points as unavailable rather than settling
+anything. The 016 columns are inert while the feature is off, and the previous Rewards image runs
+against the 016 schema because every added column is defaulted or nullable. Roll Events back BEFORE
+Rewards: the new Events code cannot use the old routes, and the old Events code cannot use the new ones.
 
-- **L1 — Rewards `api.ts` route module, local:**
-  - the new route module mounted by the harness on an isolated port and database, as `accqui_api` (not the owner);
-  - the local OIDC issuer stands in for Google, and the report must say so;
-  - rerun LOCAL-R A1–A5 and E2E B1–B2: every attack is refused and every legitimate flow succeeds.
-- **L2 — Stripe test mode:**
-  - isolated Events stack on new ports and a new database, dedicated test event and orders, Rewards L1 instance;
-  - a separate `stripe listen` forwarding only to that stack; unknown-intent events from the main stack are expected to
-    appear as escalations, not settlements;
-  - scenarios: success; decline then success on the same intent; cancel then new attempt; 3DS; delayed webhooks (listener
-    stopped, then `stripe events resend`); duplicate delivery; settlement after the member token expired (short-lived
-    harness token).
-  - Never the main stack's databases, the £30 order or live keys.
-- **L3 — hosted staging:** not authorised; needs a separate approval.
+## 7. Identity: what is still needed from ID-01
 
-## 9. Decisions requested
+Not implemented here, and **not agreed**. This work deliberately does not change how a customer is
+identified: Rewards still resolves the member from the forwarded Supabase session, exactly as ID-01
+built it.
 
-1. **Approve the Rewards backend scope in §4** (accqui-mobile, stacked on a rebased PR #7; no mobile client files).
-2. **F7:** should service redeem and release proceed for suspended members? Recommended: yes.
-3. **Identity (§6), with ID-01:** the verifier approach (same interface, Events implementation, shared vectors); the Events
-   staff role model and super-admin bootstrap; subject-ref namespacing across the Identity Platform cutover.
+- **A durable member mapping.** Today: `supabase:<uuid>` → `accqui.members.external_auth_subject`.
+  After the Identity Platform migration (ACC-016) the same UUID arriving as a Firebase-provider token
+  does NOT produce that reference. Which one is authoritative across the cutover, and who rewrites the
+  other, is ID-01's decision; Events stores the subject opaquely and will follow it.
+- **A verifier contract Events can implement**: the `IdentityVerifier` interface, its rules (pinned
+  issuer and audience, ES256, anonymous refused), the live-introspection requirement for mutations, and
+  shared token fixtures so both sides test the same vectors.
+- **Whether Events re-verifies the session itself** or accepts a Rewards assertion.
+- **Staff identity is separate**: no TalentOS `profiles.role` admin gets Events privileges
+  automatically, and the Events role model and its bootstrap need agreement before implementation.

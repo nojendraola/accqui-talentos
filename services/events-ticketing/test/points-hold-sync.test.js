@@ -475,7 +475,12 @@ describe("payment attempts, release and the Rewards hold (012), as restricted ro
     assert.equal((await hold(m, order.id)).paymentAttemptRef, "att-lease");
   });
 
-  it("a stale Rewards write from a superseded run is detected and corrected", async () => {
+  it("a stale Rewards write from a superseded run is REFUSED, not merely corrected afterwards", async () => {
+    // Until Rewards migration 016 the old run's attach landed, Rewards recorded
+    // an attempt this order no longer had, and only a later verification put it
+    // right — a window in which Rewards' own "no release while a payment is
+    // open" guard was wrong in both directions. Now the decision itself carries
+    // the generation, so the outdated write is refused where it arrives.
     const m = member();
     const { order } = await reserved(m);
     rewards.control.outage = true;
@@ -490,15 +495,20 @@ describe("payment attempts, release and the Rewards hold (012), as restricted ro
     rewards.control.gates.delete("attachPaymentAttempt");
     const cleared = await api.orders.clearPaymentAttempt(order.id, m, { requestId: "t" });  // generation 2
     assert.equal(cleared.status, "RESERVED");
-    assert.equal(cleared.pointsSync.pending, false, "generation 2 looked synced: Rewards had no attempt yet");
+    assert.equal(cleared.pointsSync.pending, false);
+    // Generation 2 needed no change at Rewards — and states itself anyway, so
+    // the fence moves and nothing older can land afterwards.
+    assert.equal((await hold(m, order.id)).sourceGeneration, 2);
 
     slow.open();                                              // the old attach lands AFTER that
     const oldResult = await oldRun;
     assert.equal(oldResult.action, "superseded");
-    assert.equal((await hold(m, order.id)).paymentAttemptRef, "att-stale", "Rewards is now wrong");
+    assert.equal((await hold(m, order.id)).paymentAttemptRef, null,
+      "the cancelled attempt was never put back");
 
-    await drain(order.id);                                    // the verification enqueued by the old run
-    assert.equal((await hold(m, order.id)).paymentAttemptRef, null, "corrected");
+    await drain(order.id);
+    assert.equal((await hold(m, order.id)).paymentAttemptRef, null);
+    assert.equal((await row(order.id)).points_synced_generation, 2);
   });
 
   // ── Payment versus release ─────────────────────────────────────────────────

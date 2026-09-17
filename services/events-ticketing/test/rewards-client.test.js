@@ -66,8 +66,12 @@ describe("the Rewards seam resolver", () => {
 });
 
 describe("the HTTP Rewards client", () => {
-  const adapter = (responses, memberToken = "test-token") =>
-    createHttpRewardsAdapter({ baseUrl: "http://rewards.invalid", memberToken });
+  // Two credentials since Rewards migration 016: this service's own identity on
+  // every call, and the customer's session only where spending their points
+  // requires them to be there.
+  const adapter = (_responses, overrides = {}) => createHttpRewardsAdapter({
+    baseUrl: "http://rewards.invalid", serviceToken: "service-token", memberToken: "member-session",
+    ...overrides });
 
   it("reports the ledger's encumbered figure as spendable, without recomputing it", async () => {
     const { calls, fetchStub } = transport([
@@ -76,27 +80,31 @@ describe("the HTTP Rewards client", () => {
     assert.deepEqual(balance, {
       confirmed: 2470, spendable: 1870, pending: -600, source: "rewards-service" });
     assert.equal(calls[0].url, "http://rewards.invalid/v1/me/points");
-    assert.equal(calls[0].headers.authorization, "Bearer test-token");
+    // A member-facing READ, on the member's own credential.
+    assert.equal(calls[0].headers.authorization, "Bearer member-session");
   });
 
-  it("forwards a credential and never sends a member id in a body", async () => {
+  it("forwards both credentials on a reservation and never sends a member id in a body", async () => {
     const { calls, fetchStub } = transport([{ status: 201, body: { holdId: "h1", status: "held", points: 600 } }]);
     await withFetch(fetchStub, () => adapter([]).reserve({
       memberRef: "dev:someone", orderRef: "o1", points: 600 }));
+    assert.equal(calls[0].url, "http://rewards.invalid/v1/service/events/points/holds");
+    assert.equal(calls[0].headers.authorization, "Bearer service-token");
+    assert.equal(calls[0].headers["x-accqui-member-authorization"], "Bearer member-session");
     assert.deepEqual(calls[0].body, { orderRef: "o1", points: 600 });
     assert.ok(!JSON.stringify(calls[0].body).includes("dev:someone"),
       "the member must be resolved from the credential, never from the body");
   });
 
-  it("refuses to call at all without a credential", async () => {
+  it("refuses to call at all without this service's own credential", async () => {
     const { calls, fetchStub } = transport([]);
     // Built directly rather than through the helper: passing `undefined` to a
     // defaulted parameter would have silently restored the default token, and
     // the test would have proved nothing.
     const noCredential = createHttpRewardsAdapter({ baseUrl: "http://rewards.invalid" });
     await withFetch(fetchStub, async () => {
-      await assert.rejects(() => noCredential.balance("m"),
-        (e) => e instanceof RewardsUnavailableError && /never mints one/.test(e.message));
+      await assert.rejects(() => noCredential.inspect({ memberRef: "m", orderRef: "o" }),
+        (e) => e instanceof RewardsUnavailableError && /never mints a member credential/.test(e.message));
     });
     assert.equal(calls.length, 0, "no request may be attempted");
   });
@@ -148,8 +156,8 @@ describe("the HTTP Rewards client", () => {
   it("translates release reasons to the casing Rewards expects", async () => {
     const { calls, fetchStub } = transport([{ body: { holdId: "h1", status: "released", releasedReason: "payment_failed" } }]);
     const view = await withFetch(fetchStub, () => adapter([]).release({
-      memberRef: "m", holdId: "h1", reason: "PAYMENT_FAILED" }));
-    assert.deepEqual(calls[0].body, { reason: "payment_failed" });
+      memberRef: "m", holdId: "h1", orderRef: "o1", reason: "PAYMENT_FAILED", sourceGeneration: 3 }));
+    assert.deepEqual(calls[0].body, { orderRef: "o1", reason: "payment_failed", sourceGeneration: 3 });
     // and back again, so the order code never learns which adapter it holds.
     assert.equal(view.status, "RELEASED");
     assert.equal(view.releasedReason, "PAYMENT_FAILED");
@@ -157,8 +165,9 @@ describe("the HTTP Rewards client", () => {
 
   it("addresses a hold by a path-encoded id", async () => {
     const { calls, fetchStub } = transport([{ body: { holdId: "a/b", status: "redeemed" } }]);
-    await withFetch(fetchStub, () => adapter([]).redeem({ memberRef: "m", holdId: "a/b" }));
-    assert.ok(calls[0].url.endsWith("/v1/events/points/holds/a%2Fb/redeem"),
+    await withFetch(fetchStub, () => adapter([]).redeem({
+      memberRef: "m", holdId: "a/b", orderRef: "o1", settlementRef: "pi_1" }));
+    assert.ok(calls[0].url.endsWith("/v1/service/events/points/holds/a%2Fb/redeem"),
       `a hold id is never interpolated raw: ${calls[0].url}`);
   });
 });

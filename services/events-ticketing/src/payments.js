@@ -560,7 +560,13 @@ export class PaymentsRepository {
         results.push({ id: item.id, kind: item.kind, outcome: finished.rowCount > 0 ? "done" : "fenced" });
       } catch (error) {
         const attempts = item.attempts + 1;
-        const abandon = attempts >= MAX_OUTBOX_ATTEMPTS;
+        // A TERMINAL error is a contradiction between this service and Rewards:
+        // the same request will be refused the same way for ever, so retrying it
+        // twelve times only delays the moment a person sees it. It is abandoned
+        // at once, which is what puts it in the attention queue. Everything else
+        // — Rewards unreachable, a lost response, a database blip — stays
+        // retryable, because "we do not know yet" is not "we know it failed".
+        const abandon = error?.terminal === true || attempts >= MAX_OUTBOX_ATTEMPTS;
         // Fenced first: if another worker has taken this item over (or finished
         // it), this worker's failure is not recorded and has no side effects.
         const failed = await this.pool.query(`
@@ -597,6 +603,10 @@ export class PaymentsRepository {
         //   SYNC_POINTS_HOLD — Rewards could not be brought in line, or reports
         //     something contradicting this order. Nothing is released and
         //     nothing is rewritten; a person sees it in the attention queue.
+        //     A contradiction abandons on the FIRST failure rather than the
+        //     twelfth: repeating a question whose answer cannot change wastes
+        //     the only thing that matters here, which is the time before
+        //     somebody looks.
         // DELIVER_TICKETS — the delivery is recorded as FAILED. The tickets are
         //   not touched: a failed email is never lost entitlement.
         if (abandon && item.kind === "DELIVER_TICKETS" && this.tickets) {

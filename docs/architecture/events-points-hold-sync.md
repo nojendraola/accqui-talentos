@@ -200,10 +200,24 @@ The first version of the late-hold test did **not** catch the removal of post-re
 **Full service suite on the isolated database:** 280/280, twice. The existing payments, orders, tickets and restricted-role tests are unchanged and pass.
 
 ## 4. Remaining limitations
-- **Rewards cannot fence attach or clear.**
-  - **The gap:** a request that a dead or paused worker already handed to Rewards can still be applied after a newer sync inspected. Superseded-generation verification catches every write that completes before its own worker records, but not one still in flight inside Rewards after the worker has died.
-  - **The consequence:** Rewards' attempt flag (a guard against releasing points during payment) may briefly be wrong. Our own release refuses independently of that flag (local guards and trigger), and settlement escalates `hold_released`.
-  - **Proposed fix (accqui-mobile):** accept `expectedPaymentAttemptRef` on attach and clear, and reject a stale write.
-- **Rewards' member-authenticated hold routes can be called directly by the member.** That is a Rewards-side authorisation question, not solved here.
-- **Nothing notifies a person.** Contradictions and exhausted syncs land in the existing attention queue.
+
+The first two below were CLOSED by the follow-up change (Rewards migration 016, accqui-mobile PR #10,
+and the matching Events branch). Full record, evidence, migration order and rollback:
+`events-rewards-boundary-proposal.md`.
+
+- ~~**Rewards cannot fence attach or clear.**~~ **CLOSED.** The generation this service already counts
+  (`points_sync_generation`) now travels with every attach, clear and release, and Rewards refuses
+  anything older than what it has applied — including a request already inside Rewards from a worker
+  that has lost its lease, which is precisely what a local lease cannot fence. `expectedPaymentAttemptRef`
+  was considered and is NOT sufficient on its own: it cannot tell "no attempt yet" from "the attempt was
+  cleared", so a delayed attach could re-open a cancelled payment.
+- ~~**Rewards' member-authenticated hold routes can be called directly by the member.**~~ **CLOSED.**
+  Every mutation is a service operation under `/v1/service/events/points/...`, authenticated by an exact
+  Events service account; only reserve also needs the customer's live session. Reproduced before the
+  fix: a customer could clear a live attempt and release their points mid-payment (the order then
+  recorded PAID with no tickets issued) and could reverse the points of an order they had already paid
+  for.
+- **Nothing notifies a person.** Contradictions and exhausted syncs land in the existing attention
+  queue, which is a list somebody has to open. A terminal contradiction now lands there on the FIRST
+  failure rather than the twelfth.
 - **No refund, reversal or event-cancellation workflow.** Excluded by decision; manual via ola@accqui.com.
