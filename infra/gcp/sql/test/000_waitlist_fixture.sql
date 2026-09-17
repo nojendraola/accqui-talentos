@@ -9,6 +9,13 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END
 $roles$;
 
+DO $roles$
+BEGIN
+  CREATE ROLE "accqui-platform-migrate-stg@accqui-rewards-production.iam" NOLOGIN;
+EXCEPTION WHEN duplicate_object THEN NULL;
+END
+$roles$;
+
 CREATE TABLE public.waitlist (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   email text NOT NULL,
@@ -50,4 +57,3 @@ CREATE UNIQUE INDEX waitlist_email_unique
   ON public.waitlist (lower(email));
 
 ALTER TABLE public.waitlist ENABLE ROW LEVEL SECURITY;
-

@@ -245,80 +245,11 @@ async function readSupabaseWaitlist() {
 }
 
 const TARGET_SELECT = `
-SELECT
-  id::text AS id,
-  email,
-  source,
-  user_agent,
-  referrer,
-  to_char(
-    created_at AT TIME ZONE 'UTC',
-    'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
-  ) AS created_at,
-  city,
-  full_name,
-  address,
-  postcode,
-  instagram_handle,
-  instagram_verification_status
-FROM public.waitlist
-ORDER BY id;
+SELECT * FROM migration_control.read_waitlist_shadow();
 `;
 
 const TARGET_UPSERT = `
-INSERT INTO public.waitlist (
-  id,
-  email,
-  source,
-  user_agent,
-  referrer,
-  created_at,
-  city,
-  full_name,
-  address,
-  postcode,
-  instagram_handle,
-  instagram_verification_status
-)
-SELECT
-  source_row.id::uuid,
-  source_row.email,
-  source_row.source,
-  source_row.user_agent,
-  source_row.referrer,
-  source_row.created_at::timestamptz,
-  source_row.city,
-  source_row.full_name,
-  source_row.address,
-  source_row.postcode,
-  source_row.instagram_handle,
-  source_row.instagram_verification_status
-FROM jsonb_to_recordset($1::jsonb) AS source_row(
-  id text,
-  email text,
-  source text,
-  user_agent text,
-  referrer text,
-  created_at text,
-  city text,
-  full_name text,
-  address text,
-  postcode text,
-  instagram_handle text,
-  instagram_verification_status text
-)
-ON CONFLICT (id) DO UPDATE SET
-  email = EXCLUDED.email,
-  source = EXCLUDED.source,
-  user_agent = EXCLUDED.user_agent,
-  referrer = EXCLUDED.referrer,
-  created_at = EXCLUDED.created_at,
-  city = EXCLUDED.city,
-  full_name = EXCLUDED.full_name,
-  address = EXCLUDED.address,
-  postcode = EXCLUDED.postcode,
-  instagram_handle = EXCLUDED.instagram_handle,
-  instagram_verification_status = EXCLUDED.instagram_verification_status;
+SELECT migration_control.apply_waitlist_shadow($1::jsonb) AS affected_rows;
 `;
 
 async function createTargetPool() {
