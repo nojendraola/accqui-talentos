@@ -65,3 +65,7 @@ deno.lock
 # being present, so an absent graph degrades to ordinary reading rather than
 # to a wrong answer. Build your own with `graphify .`.
 /graphify-out/
+
+# Local Supabase CLI link and version cache. It can contain machine-specific
+# connection state and must never be committed.
+/supabase/.temp/
