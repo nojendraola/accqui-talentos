@@ -106,9 +106,42 @@ describe("the Rewards seam", () => {
     // An expiry far in the past. Age is irrelevant to the refusal, which is
     // the point.
     const h = await r.reserve({ memberRef: "m", orderRef, points: 200, expiresAt: "2000-01-01T00:00:00Z" });
-    await r.attachPaymentAttempt({ memberRef: "m", holdId: h.holdId, paymentAttemptRef: "pi_1" });
-    await assert.rejects(r.release({ memberRef: "m", holdId: h.holdId, reason: "PAYMENT_FAILED" }),
-      (e) => e instanceof RewardsRefusedError && e.code === "payment_in_flight");
+    await r.attachPaymentAttempt({
+      memberRef: "m", holdId: h.holdId, orderRef, paymentAttemptRef: "pi_1", sourceGeneration: 1 });
+    await assert.rejects(r.release({
+      memberRef: "m", holdId: h.holdId, orderRef, reason: "PAYMENT_FAILED", sourceGeneration: 2 }),
+    (e) => e instanceof RewardsRefusedError && e.code === "payment_in_flight");
+  });
+
+  it("refuses a decision older than the one it has applied, and one that claims another order", async () => {
+    // The stand-in enforces the same fence and the same hold/order binding as
+    // the Rewards service (its migration 016). A stand-in that did not would let
+    // this service pass tests the real service fails.
+    const r = createDevelopmentRewardsAdapter({ ...DEV_ENV, EVENTS_DEV_REWARDS_SEED_POINTS: "1000" });
+    const orderRef = randomUUID();
+    const h = await r.reserve({ memberRef: "m", orderRef, points: 200, expiresAt: "2026-12-01T00:00:00Z" });
+    await r.attachPaymentAttempt({
+      memberRef: "m", holdId: h.holdId, orderRef, paymentAttemptRef: "pi_A", sourceGeneration: 1 });
+    await r.clearPaymentAttempt({
+      memberRef: "m", holdId: h.holdId, orderRef, paymentAttemptRef: "pi_A", sourceGeneration: 2 });
+
+    // The delayed attach that used to re-open a cancelled payment.
+    await assert.rejects(r.attachPaymentAttempt({
+      memberRef: "m", holdId: h.holdId, orderRef, paymentAttemptRef: "pi_A", sourceGeneration: 1 }),
+    (e) => e.code === "stale_generation");
+    assert.equal((await r.inspect({ memberRef: "m", orderRef })).paymentAttemptRef, null);
+
+    // One generation cannot carry two different decisions.
+    await r.attachPaymentAttempt({
+      memberRef: "m", holdId: h.holdId, orderRef, paymentAttemptRef: "pi_B", sourceGeneration: 3 });
+    await assert.rejects(r.attachPaymentAttempt({
+      memberRef: "m", holdId: h.holdId, orderRef, paymentAttemptRef: "pi_C", sourceGeneration: 3 }),
+    (e) => e.code === "generation_conflict");
+
+    // And a hold belongs to one order for ever.
+    await assert.rejects(r.release({
+      memberRef: "m", holdId: h.holdId, orderRef: randomUUID(), reason: "PAYMENT_FAILED", sourceGeneration: 4 }),
+    (e) => e.code === "hold_order_mismatch");
   });
 
   it("reports an unknown hold as unknown instead of inventing one", async () => {
@@ -119,22 +152,36 @@ describe("the Rewards seam", () => {
 
   it("treats redeem and release as idempotent, and redeem-after-release as terminal", async () => {
     const r = createDevelopmentRewardsAdapter({ ...DEV_ENV, EVENTS_DEV_REWARDS_SEED_POINTS: "1000" });
-    const h = await r.reserve({ memberRef: "m", orderRef: randomUUID(), points: 200, expiresAt: "2026-01-01T00:00:00Z" });
-    assert.equal((await r.redeem({ memberRef: "m", holdId: h.holdId })).status, "REDEEMED");
-    assert.equal((await r.redeem({ memberRef: "m", holdId: h.holdId })).status, "REDEEMED", "a retry is not an error");
-    await assert.rejects(r.release({ memberRef: "m", holdId: h.holdId, reason: "PAYMENT_FAILED" }),
-      (e) => e.code === "already_redeemed");
+    const paidOrder = randomUUID();
+    const h = await r.reserve({ memberRef: "m", orderRef: paidOrder, points: 200, expiresAt: "2026-01-01T00:00:00Z" });
+    const redeem = { memberRef: "m", holdId: h.holdId, orderRef: paidOrder, settlementRef: "pi_1" };
+    assert.equal((await r.redeem(redeem)).status, "REDEEMED");
+    assert.equal((await r.redeem(redeem)).status, "REDEEMED", "a retry is not an error");
+    // A DIFFERENT settlement for the same hold is not a retry.
+    await assert.rejects(r.redeem({ ...redeem, settlementRef: "pi_2" }), (e) => e.code === "settlement_ref_conflict");
+    await assert.rejects(r.release({
+      memberRef: "m", holdId: h.holdId, orderRef: paidOrder, reason: "PAYMENT_FAILED", sourceGeneration: 1 }),
+    (e) => e.code === "already_redeemed");
 
-    const g = await r.reserve({ memberRef: "m", orderRef: randomUUID(), points: 100, expiresAt: "2026-01-01T00:00:00Z" });
-    await r.release({ memberRef: "m", holdId: g.holdId, reason: "CUSTOMER_CANCELLED" });
-    await r.release({ memberRef: "m", holdId: g.holdId, reason: "CUSTOMER_CANCELLED" });
-    await assert.rejects(r.redeem({ memberRef: "m", holdId: g.holdId }), (e) => e.code === "hold_released");
+    const cancelledOrder = randomUUID();
+    const g = await r.reserve({
+      memberRef: "m", orderRef: cancelledOrder, points: 100, expiresAt: "2026-01-01T00:00:00Z" });
+    const release = {
+      memberRef: "m", holdId: g.holdId, orderRef: cancelledOrder, reason: "CUSTOMER_CANCELLED", sourceGeneration: 1 };
+    await r.release(release);
+    await r.release(release);
+    await assert.rejects(r.release({ ...release, reason: "PAYMENT_FAILED", sourceGeneration: 2 }),
+      (e) => e.code === "release_reason_conflict");
+    await assert.rejects(r.redeem({
+      memberRef: "m", holdId: g.holdId, orderRef: cancelledOrder, settlementRef: "pi_late" }),
+    (e) => e.code === "hold_released");
   });
 
   it("reverses partially and never beyond the original redemption", async () => {
     const r = createDevelopmentRewardsAdapter({ ...DEV_ENV, EVENTS_DEV_REWARDS_SEED_POINTS: "1000" });
-    const h = await r.reserve({ memberRef: "m", orderRef: randomUUID(), points: 600, expiresAt: "2026-01-01T00:00:00Z" });
-    const redeemed = await r.redeem({ memberRef: "m", holdId: h.holdId });
+    const reversedOrder = randomUUID();
+    const h = await r.reserve({ memberRef: "m", orderRef: reversedOrder, points: 600, expiresAt: "2026-01-01T00:00:00Z" });
+    const redeemed = await r.redeem({ memberRef: "m", holdId: h.holdId, orderRef: reversedOrder, settlementRef: "pi_r" });
     assert.equal((await r.balance("m")).confirmed, 400);
     const after = await r.reverse({ memberRef: "m", redemptionId: redeemed.redemptionId, points: 200 });
     assert.equal(after.reversiblePoints, 400);

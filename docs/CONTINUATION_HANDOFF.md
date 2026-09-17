@@ -28,22 +28,69 @@ a client secret only after Rewards confirms the attach. Outbox claims are fenced
 - **CI, kept separate:** code commit `870a1f7` → run 35232906370 passed (above). Docs-only `d48c375` → run 35233861833 passed; it is not code evidence.
 - **Next (not started):** see "Rewards boundary proposal" below. Identity must wait for that and for ID-01 agreement.
 
-### Rewards boundary proposal — findings recorded, NOTHING approved or implemented (17 Sep, evening)
+### Rewards service boundary — IMPLEMENTED in two stacked draft PRs (17 Sep, evening)
 
-`docs/architecture/events-rewards-boundary-proposal.md`. accqui-mobile was read only (PR #7 `421e7f5`, 3 commits behind
-its main). Local reproductions used an **isolated** second Rewards harness (port 8299, database `rewards_race_repro`,
-stopped afterwards; database kept) and `events_points_test`. Findings:
-- late attach/clear accepted by Rewards (a late clear let release through);
-- Events' own flow opens that window briefly (PR #54 detects and corrects; it does not prevent);
-- **every hold write is callable with the member's own token**: self-release during payment leaves an Events order PAID
-  with no tickets, and self-reverse after payment returns the points;
-- background work depends on a member session;
-- `api.ts` requires Idempotency-Key where Events sends none;
-- suspended members block settlement.
+Approved scope: the shared Rewards backend only, in accqui-mobile. No mobile screen, navigation or
+Expo client file is touched; Events stays website-only. **Nothing is merged, deployed or enabled.**
 
-Proposal: a Rewards generation fence (`expectedPaymentAttemptRef` alone is insufficient), service-only hold routes using
-the existing internal OIDC invoker pattern, and an Events adapter change. **Awaiting user approval of the accqui-mobile
-backend scope and decisions F7 and identity.**
+| Repository | Branch / PR | Base |
+| --- | --- | --- |
+| accqui-mobile | `claude/events-points-service-auth` — **PR #10** (draft) | #7 `claude/events-points-operations`, with current `main` merged in for #8's ledger row-lock grant |
+| accqui-talentos | `claude/events-points-service-integration` — draft PR | #54 `claude/events-points-reliability` |
+
+**Dependency order: accqui-mobile #7 → accqui-mobile #10 → the Events follow-up.** The Events change
+cannot work against the old routes; roll back in the reverse order.
+
+**What was wrong** (reproduced against the 015 code before changing it):
+- a late attach overwrote a newer payment attempt; a late clear removed a LIVE one, after which release
+  was accepted and the payment that then succeeded could not be redeemed;
+- **every hold mutation was callable with the customer's own session** — self-release mid-payment left
+  an order PAID with no tickets, and a customer could reverse the points of an order already paid for;
+- everything depended on a live customer session, so settlement after expiry failed;
+- the API required an `Idempotency-Key` the adapter did not send, hidden by the harness's near-copy of
+  the routes;
+- a suspension after checkout blocked both settlement and release.
+
+**What changed:** a generation fence at Rewards (migration 016; `expectedPaymentAttemptRef` alone is
+NOT sufficient — it cannot tell "no attempt yet" from "the attempt was cleared"); service-only mutation
+routes with per-operation service identities, default off; the customer's live session required only to
+reserve; hold/order binding; write-once settlement reference; suspension no longer stranding money; one
+route module shared by the API and the harness; and on the Events side a service credential from the
+Cloud Run metadata server, generations and stable idempotency keys on every call, plus terminal
+contradictions becoming durable attention cases instead of retry loops.
+
+**Evidence** (details: `docs/architecture/events-rewards-boundary-proposal.md`):
+- Rewards, as the restricted `accqui_api` role on a fresh schema per suite: `event-points.integration`
+  64/64, `event-points-service-routes.integration` 14/14 (real HTTP), every other database suite green,
+  `npm test` green, type-checks, lint and the staging gates green. CI on `cae760a`: CI, Staging gate and
+  Container smoke all passed. 11 safeguard-removal mutations each failed their targeted test.
+- Events, as the restricted roles: service suite 294/294; unit 1,032/1,032; lint 0 errors (20 warnings,
+  identical on the base branch); production build passes with the CI environment values; no dependency
+  or lockfile change.
+- **Live against the actual local Rewards service:** ordinary checkout settles; the customer's token is
+  refused on every mutation (401) and the old routes are gone (404); the worker settles and releases
+  with no customer session and cannot spend; late requests are refused (`stale_generation`); release
+  during a live payment is refused.
+- **Stripe test mode, isolated stack and its own listener:** success; decline then success on the same
+  intent; cancel then a new attempt; a missed webhook recovered by reconcile exactly once; a duplicate
+  delivery answered `duplicate` with one settlement and one ticket; a release with no customer session.
+- **Simulated, never to be reported otherwise:** signing keys. No hosted identity is proved.
+- **CI:** accqui-mobile #10 `cae760a` — CI, Staging gate and Container smoke all passed.
+  accqui-talentos #61 `4e9f978`, run 35275523410 — both jobs passed: Events service 294/294 (0 skipped),
+  journey 43, payments/tickets 12 (2 skipped by design), general Playwright 114 passed, 0 flaky.
+  #54's docs-only `65b0c10` also passed; that is documentation evidence, not code evidence.
+
+**Kept for reproducibility** (isolated, none of them a development or production database):
+`rewards_service_test`, `rewards_service_demo`, `rewards_race_repro` (Rewards) and `events_points_demo`
+(Events). The temporary Events stack, its `stripe listen` and the second Rewards harness were stopped;
+the running booking and scanner stacks were never touched.
+
+**Still open:** no notification for the attention queue; pre-012 orders not rewritten; account closure
+with an open hold is a Rewards-owner question; the worker cannot take a hold the inline attempt failed
+to take (deliberate); refunds/cancellations remain manual via ola@accqui.com.
+
+**Identity is NOT part of this increment.** What ID-01 must decide is listed in §7 of the boundary
+document, including the durable member mapping across the Identity Platform cutover.
 
 ### Scanner: status in one paragraph
 
@@ -166,6 +213,8 @@ removed (tester report); CA key, certificates and QR pages in the Mac Trash
 | `talentos-scanner-blocker` | `claude/events-scanner-offline-reload-blocker` (local only, not pushed) | `87eb179` | investigation; untracked `playwright.blocker-local.config.ts`; has a production `.next` build |
 | `talentos-ci` | `claude/events-ci` (#47) | `208ef5f` | |
 | `talentos-points` | `claude/events-points-reliability` (#54) | see git | points/payment reliability; test DB `events_points_test`; root and service `node_modules` installed |
+| `talentos-points-service` | `claude/events-points-service-integration` (draft PR, base #54) | see git | Events side of the Rewards service boundary; this handoff. Demonstration databases `events_points_demo` (Events) kept |
+| `mobile-service-auth` | accqui-mobile `claude/events-points-service-auth` (PR #10, base #7) | `cae760a` | Rewards migration 016 and the service-only routes; test DBs `rewards_service_test`, `rewards_service_demo` kept |
 | `accqui-mobile` and `mobile` | `dev/local/events-points-setup` (accqui-mobile#7) | unchanged | Rewards dev harness only |
 
 **Draft PR stack** in `nojendraola/accqui-talentos`; nothing merged or deployed. #39 → #41 → #42 → #43 → #44 → #45 → #46 → #47. Then:
@@ -173,6 +222,10 @@ removed (tester report); CA key, certificates and QR pages in the Mac Trash
 - **#49** (`claude/events-scanner-verification`, base #47): scanner core and operating rules.
 - **#50** (`claude/events-scanner-app`, base #49): development offline scanner.
 - **#54** (`claude/events-points-reliability`, base #48): no Rewards request inside a transaction for attach, clear and release; migration 012.
+- **(new, base #54)** `claude/events-points-service-integration`: the Events side of the Rewards service boundary — service credential, generations, terminal attention cases.
+
+In **accqui-mobile**: **#10** (`claude/events-points-service-auth`, base #7) — Rewards migration 016,
+the generation fence and service-only hold routes. Merge order is #7, then #10, then the Events branch.
 
 Only GitHub Actions runs on these stacked PRs. Netlify previews appear only for PRs into `main`.
 
