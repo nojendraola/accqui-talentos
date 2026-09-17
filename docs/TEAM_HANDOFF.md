@@ -56,8 +56,11 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   zero. Operator impersonation is scoped directly to the two staging service
   accounts. The runtime identity passed private object create/read/delete and
   was denied bucket-IAM administration; the temporary object was removed. The
-  next gates are private database connectivity and restore tests, then a
-  separately approved founder-controlled identity rehearsal.
+  on-demand Cloud SQL backup restored successfully into an isolated clone; the
+  database and both IAM users were verified before the clone was removed. The
+  retained backup can reproduce the test. The next infrastructure gate is
+  private application-to-database connectivity, followed by a separately
+  approved founder-controlled identity rehearsal.
 
 - Dependency remediation is in PR #24, owned by Codex on
   `fix/rewards-web-dependency-vulnerabilities` (created before this team's
