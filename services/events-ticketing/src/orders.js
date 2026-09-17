@@ -371,6 +371,7 @@ export class OrdersRepository {
           expiresAt: row.reservation_expires_at.toISOString(),
         });
         holdId = hold.holdId;
+        await this.#fault("hold:after-reserve");
       } catch (error) {
         if (error instanceof RewardsRefusedError) {
           // A refusal means this call did not create a hold. It does NOT mean

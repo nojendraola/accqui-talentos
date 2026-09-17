@@ -670,4 +670,37 @@ describe("payment attempts, release and the Rewards hold (012), as restricted ro
     assert.equal((await base.balance(m)).spendable, spendableBefore);
     assert.deepEqual(await held(event.id), { held: 0, committed: 0 }, "inventory unchanged by the verification");
   });
+
+  it("a hold whose taker died after Rewards accepted it, while the order was being released, is still given back", async () => {
+    // The process taking the hold dies between Rewards accepting `reserve` and
+    // recording it, so nothing on that path ever looks again. Only the release's
+    // own delayed verification can find this hold.
+    const m = member();
+    const event = await published();
+    const spendableBefore = (await base.balance(m)).spendable;
+    const slow = gate();
+    rewards.control.gates.set("reserve", slow.wait);
+    apiFaults = (point) => { if (point === "hold:after-reserve") throw new Error("process died after reserve"); };
+    const reserving = api.orders.reserve({
+      memberRef: m, eventId: event.id, quantity: 1, requestedPoints: 400, pricingVersion: event.pricingVersion,
+      idempotencyKey: `pts-${randomUUID()}`, requestId: "t" }).catch((e) => e);
+    await slow.reached;
+    const orderId = (await owner.query("select id from ticketing.orders where member_ref = $1", [m])).rows[0].id;
+
+    const released = await worker.orders.release(orderId, m, "CUSTOMER_CANCELLED", { requestId: "t" });
+    assert.equal(released.status, "RELEASED");
+    slow.open();
+    assert.match(String((await reserving).message), /process died after reserve|could not confirm/);
+    assert.equal((await hold(m, orderId)).status, "HELD", "stranded unless something looks again");
+    const beforeDrain = (await owner.query(
+      "select count(*)::int as n from ticketing.outbox where order_id = $1 and dedupe_key like 'points-verify-released:%'",
+      [orderId])).rows[0].n;
+    assert.equal(beforeDrain, 1, "the release queued its verification");
+
+    apiFaults = null;
+    await drain(orderId);
+    assert.equal((await hold(m, orderId)).status, "RELEASED");
+    assert.equal((await base.balance(m)).spendable, spendableBefore);
+    assert.deepEqual(await held(event.id), { held: 0, committed: 0 });
+  });
 });
