@@ -18,7 +18,7 @@ Claim an owner and branch before changing code. One person owns a workstream at 
 | WALLET-01 | Apple and Google Wallet membership pass | Planned | Mobile/service repository branch | Identity bridge, ledger read API | Pass issuance and server-pushed balance updates |
 | GIFTCARD-01 | Authorised supplier integration | Commercial dependency | Separate service branch | Supplier contract | Catalogue, purchase, fulfilment, reconciliation and refund handling |
 | RELEASE-01 | Production launch and monitoring | Blocked | Integration/release branch | All launch gates | Feature flags, rollback, alerts, support and store/web release evidence |
-| GCP-01 | Web hosting and platform consolidation (owner: Codex) | Web runtime cut over; Supabase exit discovery complete; shadow foundation pending approval and refreshed GCP login | `ola/gcp-supabase-exit` | Direct export path, Identity Platform test-import approval and GCP authentication | `accqui.com` and `www` use Firebase Hosting → Cloud Run. Supabase production inventory and the reversible exit runbook are recorded in `docs/architecture/gcp-supabase-exit.md`; Rewards Cloud SQL remains isolated and authoritative for financial data. |
+| GCP-01 | Web hosting and platform consolidation (owner: Codex) | Web runtime cut over; isolated staging Cloud SQL/GCS/Identity foundation provisioned and verified; no data imported | `ola/gcp-supabase-exit`, PR #52 | Private connectivity/restore/denial tests, direct export path and controlled identity-import approval | `accqui.com` and `www` use Firebase Hosting → Cloud Run. Supabase inventory and the reversible exit runbook are recorded in `docs/architecture/gcp-supabase-exit.md`. The empty GCP target is separate from the authoritative Rewards ledger. |
 
 ## Integration order
 

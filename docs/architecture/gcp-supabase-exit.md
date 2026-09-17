@@ -184,6 +184,32 @@ Exit gate: reviewed inventory with no production mutation.
 
 ### Phase 1 — shadow GCP foundation
 
+Status: **staging resources provisioned; connectivity, restore and denial gates
+remain open**.
+
+Accepted staging state on 17 September 2026:
+
+- `accqui-platform-staging`: PostgreSQL 17 Enterprise in `europe-west2`, zonal,
+  private IP only, encrypted connections, deletion protection, backups and PITR;
+- database `accqui_platform` with migration and runtime Cloud IAM database users;
+- three private, uniform-access GCS buckets for recruitment,
+  property-evidence and community-content, each with public access prevention
+  and seven-day soft delete;
+- migration and runtime service accounts with Cloud SQL Client, bucket-scoped
+  object permissions, and runtime-only logging, metrics and tracing roles;
+- Identity Platform multi-tenancy enabled and empty tenant
+  `Accqui-Staging-fwi9x` created; the existing project-level mobile identity
+  namespace and its users remain separate and unchanged;
+- a second run of the bootstrap completed successfully, proving resource
+  creation is repeatable.
+
+No Supabase identity, row or object has been imported. The existing
+`accqui-rewards-production` Cloud SQL instance remains unchanged and separate.
+
+- run `infra/gcp/bootstrap-platform-staging.sh` to create only the isolated
+  staging resources; the script is idempotent and does not import users or data;
+- run `scripts/gcp/ensure-identity-staging-tenant.mjs` to create the empty,
+  tenant-isolated Identity Platform namespace used by import rehearsals;
 - restore GCP CLI authentication;
 - provision staging and production platform Cloud SQL instances, databases,
   roles, backups, alerts and connectivity;
@@ -279,17 +305,16 @@ Rollback is a controlled authority switch, not simultaneous writes.
 
 ## Remaining approvals and blockers
 
-The next mutation requires all of the following:
+The next data-bearing mutation requires all of the following:
 
-1. Refresh `gcloud` authentication on the workstation.
-2. Approve creation of the separate platform Cloud SQL and GCS resources.
-3. Approve a controlled test import of founder-owned identities into staging
+1. Approve a controlled test import of founder-owned identities into staging
    Identity Platform.
-4. Provide direct database export access. Supabase temporary DB access is
+2. Provide direct database export access. Supabase temporary DB access is
    currently unavailable until SSL enforcement is enabled; that setting must
    not be changed without confirming every direct client supports SSL.
-5. Select the production maintenance window and session grace period.
+3. Select the production maintenance window and session grace period.
 
-Until those approvals are recorded, discovery and code preparation may
-continue, but production identities, rows, objects and settings remain
-unchanged.
+Before any import, the staging foundation must also pass private application
+connectivity, least-privilege denial and backup/restore exercises. Until those
+gates and approvals are recorded, production identities, rows, objects and
+settings remain unchanged.

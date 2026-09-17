@@ -41,14 +41,17 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   removed until identity export/linking, schema and object transfer, one-writer
   reconciliation and rollback all pass. Cloud SQL Rewards remains the only
   source of truth for balances and financial operations.
-- Supabase exit discovery is recorded in
+- Supabase exit discovery and the accepted shadow foundation are recorded in
   `docs/architecture/gcp-supabase-exit.md`. The read-only production inventory
   found 302 users, 62 public tables, 81 RLS policies and 261 private objects
   (about 180 MB). All 296 password identities use bcrypt `$2a$` cost 10; the 31
-  Google identities require provider-subject-preserving import. No production
-  account, row, object or configuration was changed. The next gated work is a
-  separate platform Cloud SQL/GCS/Identity Platform foundation after GCP login
-  is refreshed and the test identity import is approved.
+  Google identities require provider-subject-preserving import. The separate
+  PostgreSQL 17 staging instance, three private GCS buckets, scoped service
+  accounts and empty tenant-isolated Identity Platform namespace are now
+  provisioned. Bootstrap rerun and configuration checks passed. No Supabase
+  account, row or object was imported, and the Rewards database was not
+  changed. The next gates are private runtime connectivity, denial and restore
+  tests, then a separately approved founder-controlled identity rehearsal.
 
 - Dependency remediation is in PR #24, owned by Codex on
   `fix/rewards-web-dependency-vulnerabilities` (created before this team's
