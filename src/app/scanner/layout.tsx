@@ -8,6 +8,10 @@ import "@/app/designs/scanner.css";
 export const metadata: Metadata = {
   title: "Accqui scanner (development)",
   robots: { index: false, follow: false },
+  // Installable on its own scope: a Home Screen / installed app is what gets
+  // persistent storage on iPhone and, usually, on Android.
+  manifest: "/scanner.webmanifest",
+  appleWebApp: { capable: true, title: "Accqui scanner", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#101425" };

@@ -11,6 +11,8 @@ export interface ActionState {
   ok: boolean | null;
   message: string;
   blockers?: { code: string; message: string }[];
+  /** Shown ONCE, to pair a phone. Never stored by this page. */
+  pairing?: { code: string; label: string; deviceId: string };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -51,6 +53,18 @@ export async function staffAction(_prev: ActionState, form: FormData): Promise<A
         const r = await staffCall<{ packVersion: number; ticketCount: number }>(`events/${eventId}/packs`, { method: "POST" });
         return `Pack version ${r.packVersion} recorded on the server with ${r.ticketCount} ticket(s). The phone has not acknowledged it yet.`;
       });
+    case "pair": {
+      if (!UUID.test(eventId)) return { ok: false, message: "Unknown event." };
+      try {
+        const label = field(form, "label").trim() || "Door phone";
+        const r = await staffCall<{ deviceId: string; deviceSecret: string }>(`events/${eventId}/devices`, { method: "POST", body: { label } });
+        revalidatePath(`/staff/events/${eventId}`);
+        return { ok: true, message: `"${label}" registered. Scan this pairing code with the scanner on that phone. It is shown once.`,
+          pairing: { code: `ACQS1.${eventId}.${r.deviceId}.${r.deviceSecret}`, label, deviceId: r.deviceId } };
+      } catch (error) {
+        return { ok: false, message: error instanceof ScanningServiceError ? error.message : "The Events service could not be reached." };
+      }
+    }
     case "activate":
       return run(eventId, async () => {
         const deviceId = field(form, "deviceId");

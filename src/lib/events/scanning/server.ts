@@ -66,6 +66,7 @@ const DEVICE_ROUTES: Record<string, "GET" | "POST"> = {
   "pack-acknowledgements": "POST",
   admissions: "POST",
   surrender: "POST",
+  "storage-loss": "POST",
 };
 
 export async function forwardDevice(path: string, method: string, authorization: string | null, body: string | null) {

@@ -19,10 +19,16 @@
 //    installing a newer pack keeps every journal record until the server has
 //    acknowledged it.
 //
+// 6. LOST STORAGE FAILS CLOSED. `checkIntegrity` compares the device record,
+//    the sequence counter and the journal, and a separate marker in
+//    localStorage that survives the loss of the database alone. Any gap is
+//    "lost": scanning stops, the loss is recorded locally so a reload cannot
+//    forget it, and the app never offers to pair a clean scanner in its place.
+//
 // Browser storage durability is CONDITIONAL (eviction, private windows, a
-// cleared site). `navigator.storage.persist()` is requested and its answer is
-// shown; it is not a guarantee, and supported phones need a measured device
-// matrix before any claim.
+// cleared site). Scanning requires `navigator.storage.persisted()` to be true;
+// clearing ALL site data cannot be detected on the phone itself, and the server
+// then refuses to activate another device while the old one holds authority.
 
 import { decideAdmission, type AdmissionRecord, type AdmissionRefusal } from "./admission";
 import { verifyScannerPack, type VerifiedPack } from "./pack";
@@ -30,6 +36,29 @@ import { loadTrustedKeys, type TrustDomain, type VerificationResult } from "./ve
 
 const DB_NAME = "accqui-scanner";
 const DB_VERSION = 1;
+const MARKER_KEY = "accqui-scanner-marker";
+
+export type StorageLossReason = "DEVICE_RECORD_MISSING" | "JOURNAL_INCOMPLETE" | "BEHIND_SERVER" | "STORE_UNAVAILABLE";
+
+interface Marker { deviceId: string; eventId: string; pairedAt: string; lost?: StorageLossReason; lostAt?: string }
+
+function readMarker(): Marker | null {
+  try {
+    const raw = localStorage.getItem(MARKER_KEY);
+    return raw ? (JSON.parse(raw) as Marker) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** True when this browser has ever held a paired scanner that was not cleanly surrendered. */
+export function hasScannerMarker(): boolean {
+  return readMarker() !== null;
+}
+
+function writeMarker(marker: Marker) {
+  try { localStorage.setItem(MARKER_KEY, JSON.stringify(marker)); } catch { /* reported by checkIntegrity */ }
+}
 
 export interface StoredDevice {
   key: "device";
@@ -87,7 +116,72 @@ export async function openScannerStore(): Promise<IDBDatabase> {
     journal.createIndex("ticketId", "ticketId", { unique: true });
     journal.createIndex("sequence", "sequence", { unique: true });
   };
-  return request(open);
+  const db = await request(open);
+  // Another tab or a storage clear deleting the database closes this
+  // connection; later operations then fail and the app treats it as loss.
+  db.onversionchange = () => db.close();
+  return db;
+}
+
+export type Integrity =
+  | { status: "unpaired" }
+  | { status: "ok"; device: StoredDevice; sequence: number }
+  | { status: "lost"; reason: StorageLossReason; deviceId: string | null; device: StoredDevice | null; localSequence: number | null };
+
+/**
+ * Is this phone's scanner storage whole? Also re-reads a loss recorded earlier,
+ * so a reload can never forget it.
+ */
+export async function checkIntegrity(db: IDBDatabase, server?: { lastSyncedSequence: number }): Promise<Integrity> {
+  const marker = readMarker();
+  let device: StoredDevice | undefined;
+  let counter: { value: number } | undefined;
+  let loss: { reason: StorageLossReason } | undefined;
+  let records: JournalRecord[];
+  try {
+    const tx = db.transaction(["state", "journal"], "readonly");
+    device = await request(tx.objectStore("state").get("device"));
+    counter = await request(tx.objectStore("state").get("sequence"));
+    loss = await request(tx.objectStore("state").get("storageLoss"));
+    records = await request(tx.objectStore("journal").getAll());
+  } catch {
+    return { status: "lost", reason: "STORE_UNAVAILABLE", deviceId: marker?.deviceId ?? null, device: null, localSequence: null };
+  }
+  const lost = (reason: StorageLossReason): Integrity =>
+    ({ status: "lost", reason, deviceId: device?.deviceId ?? marker?.deviceId ?? null, device: device ?? null,
+      localSequence: counter?.value ?? null });
+
+  if (marker?.lost) return lost(marker.lost);
+  if (loss) return lost(loss.reason);
+  if (!device) return marker ? lost("DEVICE_RECORD_MISSING") : { status: "unpaired" };
+  if (marker && marker.deviceId !== device.deviceId) return lost("DEVICE_RECORD_MISSING");
+  const sequence = counter?.value ?? 0;
+  const sorted = records.map((r) => r.sequence).sort((a, b) => a - b);
+  const contiguous = sorted.every((s, i) => s === i + 1);
+  if (records.length !== sequence || !contiguous) return lost("JOURNAL_INCOMPLETE");
+  if (server && server.lastSyncedSequence > sequence) return lost("BEHIND_SERVER");
+  if (!marker) writeMarker({ deviceId: device.deviceId, eventId: device.eventId, pairedAt: device.registeredAt });
+  return { status: "ok", device, sequence };
+}
+
+/** Record a detected loss durably, in the database (if it still works) and the marker. */
+export async function recordStorageLoss(db: IDBDatabase | null, integrity: Extract<Integrity, { status: "lost" }>): Promise<void> {
+  const marker = readMarker();
+  writeMarker({ deviceId: integrity.deviceId ?? marker?.deviceId ?? "unknown", eventId: integrity.device?.eventId ?? marker?.eventId ?? "unknown",
+    pairedAt: marker?.pairedAt ?? integrity.device?.registeredAt ?? new Date().toISOString(),
+    lost: integrity.reason, lostAt: new Date().toISOString() });
+  if (!db) return;
+  try {
+    const tx = db.transaction("state", "readwrite", { durability: "strict" });
+    tx.objectStore("state").put({ key: "storageLoss", reason: integrity.reason, detectedAt: new Date().toISOString() });
+    await done(tx);
+  } catch { /* the marker still holds it */ }
+}
+
+/** Whether the browser has granted persistent storage (not merely asked). */
+export async function isPersisted(): Promise<boolean | null> {
+  if (typeof navigator === "undefined" || !navigator.storage?.persisted) return null;
+  try { return await navigator.storage.persisted(); } catch { return false; }
 }
 
 /** Ask the browser not to evict this origin's storage. The answer is reported, not assumed. */
@@ -111,14 +205,25 @@ export async function readPack(db: IDBDatabase): Promise<StoredPack | null> {
 }
 
 export async function saveDevice(db: IDBDatabase, device: Omit<StoredDevice, "key">): Promise<void> {
-  const tx = db.transaction("state", "readwrite");
+  if (readMarker()) {
+    throw new Error("This phone already has scanner data (or a record that it was lost). It cannot be paired again here; escalate.");
+  }
+  const tx = db.transaction("state", "readwrite", { durability: "strict" });
   const existing = await request(tx.objectStore("state").get("device"));
   if (existing) {
     tx.abort();
-    throw new Error("This phone is already registered. Surrender it before registering again.");
+    throw new Error("This phone is already paired. Hand it over before pairing again.");
   }
   tx.objectStore("state").put({ key: "device", ...device });
   await done(tx);
+  writeMarker({ deviceId: device.deviceId, eventId: device.eventId, pairedAt: device.registeredAt });
+}
+
+/** `ACQS1.<eventId>.<deviceId>.<secret>`, shown once on the staff screen. */
+export function parsePairingCode(text: string): { eventId: string; deviceId: string; deviceSecret: string } | null {
+  const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
+  const match = new RegExp(`^ACQS1\\.(${uuid})\\.(${uuid})\\.([A-Za-z0-9_-]{43})$`).exec(text.trim());
+  return match ? { eventId: match[1], deviceId: match[2], deviceSecret: match[3] } : null;
 }
 
 export async function listJournal(db: IDBDatabase): Promise<JournalRecord[]> {
@@ -147,7 +252,7 @@ export async function installPack(
     return { ok: false, reason: "older_than_installed" };
   }
 
-  const tx = db.transaction("state", "readwrite");
+  const tx = db.transaction("state", "readwrite", { durability: "strict" });
   tx.objectStore("state").put({
     key: "pack", document: payload.pack, verificationKeys: payload.verificationKeys, event: payload.event,
     packVersion: first.pack.packVersion, authorityEpoch: first.pack.authorityEpoch,
@@ -175,7 +280,7 @@ export async function markPackAcknowledged(db: IDBDatabase, packVersion: number)
 
 export type AdmissionOutcome =
   | { decision: "ADMIT"; record: JournalRecord }
-  | { decision: "REFUSE"; reason: AdmissionRefusal | "storage_conflict"; credentialReason?: string; previous?: JournalRecord };
+  | { decision: "REFUSE"; reason: AdmissionRefusal | "storage_conflict" | "storage_lost"; credentialReason?: string; previous?: JournalRecord };
 
 /**
  * Decide and record ONE scan, atomically. Resolves only after the transaction
@@ -189,7 +294,8 @@ export async function recordAdmission(
   input: { pack: VerifiedPack; credential: VerificationResult; method: JournalRecord["method"]; now: Date },
 ): Promise<AdmissionOutcome> {
   const recordId = crypto.randomUUID();
-  const tx = db.transaction(["state", "journal"], "readwrite");
+  // "strict": the browser flushes to disk before reporting completion.
+  const tx = db.transaction(["state", "journal"], "readwrite", { durability: "strict" });
   const state = tx.objectStore("state");
   const journal = tx.objectStore("journal");
   const completion = done(tx);
@@ -199,6 +305,15 @@ export async function recordAdmission(
   const latest: { key: "lastAdmittedAt"; value: string } | undefined = await request(state.get("lastAdmittedAt"));
   const ticketId = input.credential.ok ? input.credential.ticketId : null;
   const previous: JournalRecord | undefined = ticketId ? await request(journal.index("ticketId").get(ticketId)) : undefined;
+  const count = await request(journal.count());
+  const lossRecorded = await request(state.get("storageLoss"));
+
+  // Storage that is not whole never admits anyone.
+  if (!device || lossRecorded || count !== (counter?.value ?? 0)) {
+    tx.abort();
+    await completion.catch(() => {});
+    return { decision: "REFUSE", reason: "storage_lost" };
+  }
 
   const decision = decideAdmission({
     device: {
@@ -265,7 +380,7 @@ export async function lastSequence(db: IDBDatabase): Promise<number> {
 
 /** Handover step 3: disable scanning on this phone. Irreversible for this registration. */
 export async function disableLocally(db: IDBDatabase): Promise<string> {
-  const tx = db.transaction("state", "readwrite");
+  const tx = db.transaction("state", "readwrite", { durability: "strict" });
   const store = tx.objectStore("state");
   const device: StoredDevice | undefined = await request(store.get("device"));
   if (!device) {
@@ -285,8 +400,10 @@ export async function disableLocally(db: IDBDatabase): Promise<string> {
 export async function forgetAfterSurrender(db: IDBDatabase): Promise<void> {
   const unsynced = (await listJournal(db)).filter((r) => !r.syncedAt);
   if (unsynced.length > 0) throw new Error(`${unsynced.length} admission(s) are not synchronised; nothing was removed.`);
-  const tx = db.transaction(["state", "journal"], "readwrite");
+  const tx = db.transaction(["state", "journal"], "readwrite", { durability: "strict" });
   tx.objectStore("state").clear();
   tx.objectStore("journal").clear();
   await done(tx);
+  // Surrendered cleanly: this phone may be paired again later.
+  try { localStorage.removeItem(MARKER_KEY); } catch { /* nothing to remove */ }
 }

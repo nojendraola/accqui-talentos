@@ -11,6 +11,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { staffCall, ScanningServiceError } from "@/lib/events/scanning/server";
 import { StaffActionForm } from "@/components/events/scanner/StaffActionForm";
+import { PairPhoneForm } from "@/components/events/scanner/PairPhoneForm";
 import { staffAction } from "./actions";
 
 export const metadata: Metadata = { title: "Scanning" };
@@ -25,7 +26,8 @@ interface Overview {
   readiness: { ready: boolean; blockers: { code: string; message: string }[]; notes: { code: string; message: string }[]; checkedAt: string };
   devices: { id: string; label: string; status: string; authorityEpoch: number | null; registeredAt: string; activatedAt: string | null;
     surrenderedAt: string | null; lastSeenAt: string | null; latestPackVersion: number | null; acknowledgedPackVersion: number | null;
-    acknowledgedAt: string | null; lastSyncedSequence: number; admissionsReceived: number; openConflicts: number }[];
+    acknowledgedAt: string | null; lastSyncedSequence: number; admissionsReceived: number; openConflicts: number;
+    storageLossReportedAt: string | null; storageLossReason: string | null; storageLossLocalSequence: number | null }[];
   packs: { packVersion: number; deviceId: string; authorityEpoch: number; preparedBy: string; preparedAt: string; validUntil: string;
     ticketCount: number; serverRecorded: boolean; scannerAcknowledged: boolean }[];
   tickets: number;
@@ -98,6 +100,24 @@ export default async function EventScanningPage({ params }: { params: Promise<{ 
             <ul data-testid="readiness-blockers">{data.readiness.blockers.map((b, i) => <li key={`${b.code}-${i}`}>{b.message}</li>)}</ul>
           </div>
         )}
+        {data.readiness.blockers.some((b) => b.code === "PAYMENT_SUCCEEDED_UNRECORDED") ? (
+          <div className="sc-alert sc-alert--info" data-testid="unrecorded-payment-explainer">
+            <p><b>Why a paid order is blocking the pack</b></p>
+            <p>
+              At the checkout deadline Accqui automatically asked the payment provider about payments still in progress. The
+              provider says at least one customer has paid, but Accqui&apos;s own payment record has not been updated yet.
+            </p>
+            <p>
+              The automatic check is only allowed to look, not to record payments. Until the payment is recorded, the customer has
+              no tickets, so a pack prepared now would leave them out. Nothing is released and the customer is not charged again.
+            </p>
+            <p>
+              <b>What to do:</b> an event manager selects &ldquo;Reconcile open payments now&rdquo; below. That records the payment and
+              issues the tickets. Then prepare the pack.
+            </p>
+            <StaffActionForm action={staffAction} eventId={event.id} intent="reconcile" label="Reconcile open payments now" />
+          </div>
+        ) : null}
         {data.readiness.notes.length ? <ul className="sc-muted">{data.readiness.notes.map((n) => <li key={n.code}>{n.message}</li>)}</ul> : null}
         <StaffActionForm action={staffAction} eventId={event.id} intent="prepare-pack" label="Prepare pack for the active device" />
       </section>
@@ -109,14 +129,30 @@ export default async function EventScanningPage({ params }: { params: Promise<{ 
           resolved, disables itself and surrenders. If it is lost, broken or unreachable, pause digital admission and escalate: it
           cannot be replaced from here.
         </p>
-        {data.devices.length === 0 ? <p>No device registered. Register one from the scanner on the phone.</p> : null}
+        {data.devices.filter((d) => d.storageLossReportedAt).map((d) => (
+          <div key={`loss-${d.id}`} className="sc-alert sc-alert--bad" role="alert" data-testid="storage-loss-alert">
+            <p><b>&ldquo;{d.label}&rdquo; reported lost scanner storage</b> at {time(d.storageLossReportedAt)} ({d.storageLossReason}).</p>
+            <p>
+              Admissions it saved may be gone, including any it never sent. It cannot download a pack, hand over, or be replaced from
+              here, and no pack can be prepared while it holds authority. <b>Pause digital admission for this event and escalate.</b>
+            </p>
+          </div>
+        ))}
+        {active && data.devices.some((d) => d.status === "REGISTERED") ? (
+          <p className="sc-alert sc-alert--info">
+            A phone is waiting while &ldquo;{active.label}&rdquo; holds scanning authority. It cannot be activated until that phone synchronises
+            and surrenders. If that phone is lost, cannot be reached, or had its browser data cleared, do not try to work around it:
+            pause digital admission and escalate.
+          </p>
+        ) : null}
+        {data.devices.length === 0 ? <p>No device yet. Pair a phone below.</p> : null}
         <table className="sc-table">
           <thead><tr><th>Device</th><th>Status</th><th>Newest pack recorded</th><th>Pack acknowledged by phone</th><th>Admissions received</th><th /></tr></thead>
           <tbody>
             {data.devices.map((d) => (
               <tr key={d.id} data-testid={`device-${d.label}`}>
                 <td>{d.label}<br /><span className="sc-muted">{d.id.slice(0, 8)} · seen {time(d.lastSeenAt)}</span></td>
-                <td>{d.status}{d.authorityEpoch ? ` (authority ${d.authorityEpoch})` : ""}</td>
+                <td>{d.status}{d.authorityEpoch ? ` (authority ${d.authorityEpoch})` : ""}{d.storageLossReportedAt ? " · STORAGE LOST" : ""}</td>
                 <td>{d.latestPackVersion ?? "—"}</td>
                 <td>{d.acknowledgedPackVersion ? `v${d.acknowledgedPackVersion} at ${time(d.acknowledgedAt)}` : "Not acknowledged"}</td>
                 <td>{d.admissionsReceived} (synchronised to #{d.lastSyncedSequence}){d.openConflicts ? `, ${d.openConflicts} open conflict(s)` : ""}</td>
@@ -132,6 +168,8 @@ export default async function EventScanningPage({ params }: { params: Promise<{ 
             ))}
           </tbody>
         </table>
+        <PairPhoneForm action={staffAction} eventId={event.id}
+          disabledReason={active ? "Pairing registers a phone; it can only be activated after the active phone surrenders." : undefined} />
       </section>
 
       <section className="sc-card" aria-labelledby="h-packs">

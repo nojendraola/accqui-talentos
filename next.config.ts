@@ -24,7 +24,12 @@ const nextConfig: NextConfig = {
   // Listing the loopback hosts makes either spelling work, which matters
   // because tooling defaults disagree — Playwright's baseURL, curl scripts and
   // people's bookmarks are not all going to say the same thing.
-  allowedDevOrigins: ["127.0.0.1", "localhost", "[::1]"],
+  //
+  // ACCQUI_DEV_EXTRA_ORIGINS adds hosts for local device testing (for example the
+  // phone gateway's LAN address). Development server only; it has no effect on a
+  // production build.
+  allowedDevOrigins: ["127.0.0.1", "localhost", "[::1]",
+    ...(process.env.ACCQUI_DEV_EXTRA_ORIGINS ?? "").split(",").map((h) => h.trim()).filter(Boolean)],
 
   // Keep paused product areas recoverable in code while exposing only the
   // three approved journeys in the live application. These are temporary

@@ -15,7 +15,7 @@ import { useEffect, useRef, useState } from "react";
 
 type Detector = { detect(source: CanvasImageSource): Promise<{ rawValue: string }[]> };
 
-export function CameraScanner({ onText }: { onText: (text: string) => void }) {
+export function CameraScanner({ onText, label = "Scan with camera" }: { onText: (text: string) => void; label?: string }) {
   const [on, setOn] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
@@ -88,7 +88,7 @@ export function CameraScanner({ onText }: { onText: (text: string) => void }) {
     <div className="sc-camera">
       <button type="button" className="sc-button sc-button--primary" onClick={() => { setProblem(null); setOn((v) => !v); }}
         data-testid="camera-toggle">
-        {on ? "Stop camera" : "Scan with camera"}
+        {on ? "Stop camera" : label}
       </button>
       {problem ? <p className="sc-alert sc-alert--bad">{problem}</p> : null}
       {on ? <video ref={video} className="sc-video" muted playsInline aria-label="Camera preview" /> : null}
