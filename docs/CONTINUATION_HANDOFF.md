@@ -1,4 +1,4 @@
-# Events continuation handoff — 17 September 2026, ~11:10 BST
+# Events continuation handoff — 17 September 2026, ~12:05 BST
 
 Refreshed from checked state, not from memory. It replaces the 16 September 21:40 version (git
 history keeps it). Secrets appear nowhere here. The phone's IP address is deliberately not recorded.
@@ -8,10 +8,9 @@ history keeps it). Secrets appear nowhere here. The phone's IP address is delibe
 **In progress: physical iPhone (Safari) test of the development offline scanner, PR #50.** Android
 Chrome is NOT available (no device) and must be reported as untested.
 
-1. **User:** install the development CA profile on the iPhone, check its fingerprint (§6), enable full
-   trust, and send the iPhone's Wi-Fi IP address. Not yet reported done.
-2. **Then:** start the phone gateway for that IP only (§6). The user must allow `node` in the macOS
-   firewall prompt.
+1. **Done (user, ~12:00):** CA profile installed on the iPhone, fingerprint matched (§6), full trust on.
+2. **Done (~12:03):** phone gateway running for the iPhone's IP only (§6). The user may need to allow
+   `node` in the macOS firewall prompt.
 3. **Guided test, one step at a time** (event and tickets in §5):
    1. Open `https://192.168.68.100:3443/scanner`, Add to Home Screen, and open the Home Screen app.
    2. Staff screen on the Mac: close sales, pair the phone by QR, activate, then prepare the pack after
@@ -92,7 +91,8 @@ seed entry unless `EVENTS_DEV_MEMBER_SUBJECT` and `EVENTS_DEV_SEED_POINTS=0` are
   found offline reopen in a new tab served from the offline cache, React running, "Pair this phone"
   shown, and 2 navigation events in 12 s. Before the fix the investigation measured hundreds of
   self-reloads.
-- **Phone gateway (:3443):** not running (§6).
+- **Phone gateway (:3443):** running on 192.168.68.100 for the iPhone only, started ~12:03 (§6).
+  Log: `run/scanner-demo/gateway.log` (mode 600). A connection from the Mac itself was refused before TLS.
 
 **Databases:** `events_ticketing_dev` (main; holds the £30 booking), `events_scanner_dev` (phone test),
 `events_scanner_blocker` (investigation; disposable), `events_scanner_test`, `events_ticketing_test`,
@@ -105,8 +105,9 @@ Configuration files and secrets are as in the 16 Sep handoff (`talentos-tickets/
 
 - **#48 `87e166d`:** both jobs pass.
 - **#50 `65d6314`:** both jobs pass (run 35175822912), but only because that step reloaded ONLINE.
-- **#50 `b528f01`:** run 35212989118 was IN PROGRESS at writing. It is the first run of the
-  release-blocker tests in CI's bundled Chromium.
+- **#50 `b528f01`:** run 35212989118 PASSED, both jobs. The scanner step ran 6 tests (3 existing and 3
+  release-blocker), all passed, none skipped or flaky, in CI's bundled headless Chromium. The blocker
+  stays open until step 6 passes on the iPhone.
 - **Release-blocker tests** (`tests/e2e/events-scanner-offline-reload-blocker.spec.ts`), all three
   requiring the storage-lost panel within 30 s and 0 server admissions:
   - same-tab offline reload;
