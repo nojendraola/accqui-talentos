@@ -1,0 +1,169 @@
+# Events offline scanner: development increment
+
+Status, 17 September 2026:
+- **Branch:** `claude/events-scanner-app`, stacked on `claude/events-scanner-verification` (#49).
+- **Scope:** development preview only; every surface fails closed outside it.
+- **Timing:** development configuration only. Production timing is not approved.
+- **Not merged, not deployed.**
+
+Operating rules: `events-scanner-operating-policies.md`. Cryptographic core, pack format and
+admission decision: `events-scanner-verification-core.md`.
+
+## 1. What exists
+
+| Area | Where | What it does |
+| --- | --- | --- |
+| Schema | `services/events-ticketing/db/010_offline_scanning.sql` | See the first table below |
+| Service | `services/events-ticketing/src/scanning.js`, routes in `api.js` | See the second table below |
+| Event-staff identity | `authorization.js` | Production refuses. Development takes `x-accqui-dev-staff-ref` behind `EVENTS_DEV_EVENT_STAFF_AUTH`, labelled `development-unverified` |
+| Staff screens | `/staff/events`, `/staff/events/[eventId]` | See the third table below |
+| Phone | `/scanner` (`ScannerApp`, `CameraScanner`, `store.ts`, `public/scanner-sw.js`) | See the fourth table below |
+| Worker | `worker.js` | At the checkout deadline, asks the payment provider about each open payment and records what it found. It may **not** write payment records |
+
+**Migration 010:**
+
+| Addition | Rule |
+| --- | --- |
+| `events.sales_closed_at` | Stamped by the database at the `SALES_CLOSED` transition |
+| `event_staff_grants` | `EVENT_MANAGER` and `SCANNER_OPERATOR`; revoked by timestamp, never deleted |
+| `scanner_devices` | Stores only the secret's hash. **One `ACTIVE` per event** (partial unique index). The trigger allows only `REGISTERED→ACTIVE|RETIRED` and `ACTIVE→SURRENDERED`, so there is no remote replacement |
+| `scanner_packs` | Immutable; `DEVELOPMENT` trust domain only |
+| `ticket_admissions` | **At most one per ticket**, and one per device sequence |
+| `admission_conflicts` | A second admission is kept for review. Evidence cannot be edited or deleted |
+| `event_checkout_reconciliations` | Records each check with the provider after the deadline |
+
+**Service (`scanning.js` and its routes):**
+
+| Function | Behaviour |
+| --- | --- |
+| Grants | Created by Accqui staff |
+| Per-event role checks | Run on every request |
+| Close sales | Stops new reservations |
+| Checkout deadline | After it, no new payment attempt; an attempt already open is reconciled, not refused |
+| Readiness | Lists every blocker **per order**. There is no exclusion option |
+| Registration | Returns the device secret once |
+| Activation | Refused while another device is `ACTIVE` |
+| Pack preparation | Binds the pack to device, version and epoch; expiry is event end + grace |
+| Device credentials | `Authorization: Scanner <id>.<secret>` |
+| Pack download and acknowledgement | The acknowledgement comes from the device |
+| Idempotent admission sync | See below |
+| Surrender | Requires every sequence received, no open conflicts, and a local disable reported first |
+
+Idempotent admission sync answers per record:
+- `accepted` or `duplicate`;
+- `conflict` (a second admission of the same ticket, kept for review);
+- `rejected`: `invalid_record`, `unknown_ticket`, `unknown_pack`, `sequence_reused` or `record_id_reused`.
+
+**Staff screens:**
+
+| Screen | Contents |
+| --- | --- |
+| `/staff/events` | Events the staff member holds a role for |
+| `/staff/events/[eventId]` | Sales and checkout deadline; readiness blockers; devices; packs; admissions received; conflict resolution; limitations |
+
+On the event screen:
+- **Packs** show server-recorded and scanner-acknowledged in separate columns.
+- **No button** retires or replaces an active device, and none excludes an order.
+
+**Phone (`/scanner`):**
+
+| Feature | Behaviour |
+| --- | --- |
+| Registration | Through the same-origin route, which forwards only an allow-list of device paths |
+| Pack install | Verify → store → **read back and re-verify** → acknowledge |
+| Scanning | Camera (`getUserMedia`, video only; `BarcodeDetector` or jsQR), scanner input (hardware or pasted) and manual reference |
+| Recording | **Atomic** (below) |
+| Sync | Automatic when online, or on demand |
+| Handover | Sync → no conflicts → disable locally → surrender → forget |
+| Offline reload | The service worker (scope `/scanner`) caches the page and static assets, never `/api/` |
+
+Atomic recording:
+- One IndexedDB transaction reads the device, the ticket's journal entry and the sequence, then
+  writes the record and the new counter.
+- A unique `ticketId` index lets only one tab win.
+- **"ADMIT" is shown only after that transaction completes.**
+
+## 2. Development timing configuration
+
+Set on the service and the worker. Without all three, no pack can be prepared and no deadline is
+enforced. Production ignores them.
+
+| Variable | Meaning | Demo value |
+| --- | --- | --- |
+| `EVENTS_DEV_SCANNER=true` | Enables development timing | |
+| `EVENTS_DEV_SCANNER_CHECKOUT_WINDOW_SECONDS` | After sales close, how long a checkout in progress may still **start** paying | 10 (CI 5) |
+| `EVENTS_DEV_SCANNER_EARLIEST_PREPARATION_SECONDS_BEFORE_START` | The **earliest** a pack may be prepared, counted back from the start. It is not a limit on pack age while scanning | 2,592,000 (30 days) |
+| `EVENTS_DEV_SCANNER_PACK_GRACE_AFTER_END_SECONDS` | Packs are valid until the **event's own end time** plus this | 7,200 (2 h) |
+
+Website: `EVENTS_DEV_EVENT_STAFF_REF` (the development staff identity) and
+`NEXT_PUBLIC_EVENTS_SCANNER_ACCEPT_DEV_KEYS=true` (a development build accepts the `DEVELOPMENT`
+trust domain; a production build never does).
+
+## 3. Limitations recorded
+
+- **A manual cash refund does not change ticket validity.** There is no refund or cancellation
+  state, and packs keep listing the ticket as admissible. The manual admission procedure for
+  refunded tickets must be decided before live use.
+- **A lost, broken or unreachable active device cannot be replaced remotely.** Digital admission for
+  that event stays paused until the device is recovered and surrenders; escalation decides venue
+  operations outside the app.
+- **Identity:**
+  - Event staff identity and device registration are development-only.
+  - The shared Supabase↔Rewards bridge is merged, but this service does not use it.
+  - Production event-staff authorisation does not exist.
+- **The worker cannot record payments.** A success the provider reports at the deadline blocks
+  preparation until staff press "Reconcile open payments now", which the booking service records.
+  Giving the worker that write would change a deliberate role boundary, which needs a decision.
+- **Storage:** browser storage durability is conditional. `navigator.storage.persist()` is
+  requested and its answer shown, not assumed.
+- **Browsers:**
+  - The Claude app's built-in browser cannot register service workers ("unknown error when
+    fetching the script"), so its offline reload was not demonstrated there.
+  - The demonstration used Chrome through Playwright.
+- **Screen overlap:** the site-wide cookie banner overlays the scanner screen on a small viewport.
+  Fix before live use.
+- **Not tested:** physical phones, iOS Safari, camera decoding on real devices, storage eviction,
+  sustained offline operation, and production keys.
+
+## 4. Evidence (what ran where)
+
+| Check | Where | Result |
+| --- | --- | --- |
+| Service suite incl. `scanning.test.js` (11) on real PostgreSQL, as the restricted API and worker roles, and HTTP authorisation | Local, this worktree | 303/303 |
+| Unit tests (Vitest) | Local | 1,080/1,080 |
+| `tsc`, eslint on changed files | Local | Clean |
+| `events-scanner-offline.spec.ts`, two tests, Chrome via Playwright | Local, **desktop Chrome, not a phone** | 6/6 over 3 repeats, then 4/4 over 2 repeats after the migration change |
+| Same spec, headless Chromium | CI Events job | See the PR |
+| Production build | CI general job | See the PR |
+| Physical phone | **None** | Not run |
+
+The demonstration covers:
+- close sales;
+- register a phone, activate it, prepare the pack after the deadline;
+- install and acknowledge the pack;
+- go offline and scan a test ticket: **ADMIT, saved as #1**;
+- scan it again: refused;
+- **reload while offline**: served by the service worker, still refused;
+- reconnect and synchronise: server count 1; a resent record answers `duplicate` and the count
+  stays 1.
+
+The second test covers:
+- a **camera** scan with Chromium's fake camera fed a QR video;
+- a manual reference;
+- **two tabs racing** on one ticket: exactly one ADMIT;
+- a replacement refused while the first device is active;
+- **handover** (sync, disable, surrender);
+- the replacement's new pack refusing both admitted tickets while offline.
+
+## 5. Running the demonstration
+
+Scripts live outside the repository in `~/Documents/Codex/2026-09-16/accqui-events/run/scanner-demo/`.
+The stack runs its own database `events_scanner_dev`, the service on :8110, a worker, and the
+website on :3100. It does not touch :8100/:3000 or `events_ticketing_dev`.
+
+```
+run/scanner-demo/start.sh      # DEMO_CHECKOUT_WINDOW_SECONDS=10 to shorten the window
+run/scanner-demo/seed.mjs      # optional: an event with two test tickets
+open http://localhost:3100/staff/events   and   http://localhost:3100/scanner   in Chrome
+run/scanner-demo/stop.sh
+```
