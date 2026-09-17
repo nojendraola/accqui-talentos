@@ -161,7 +161,58 @@ anything. The 016 columns are inert while the feature is off, and the previous R
 against the 016 schema because every added column is defaulted or nullable. Roll Events back BEFORE
 Rewards: the new Events code cannot use the old routes, and the old Events code cannot use the new ones.
 
-## 7. Identity: what is still needed from ID-01
+## 7. Customer identity (implemented; the cross-provider link is not)
+
+Implemented on `claude/events-member-identity` (Events) and accqui-mobile PR #11
+(the Rewards half). Nothing merged, deployed or enabled.
+
+**How Events knows who the customer is.** It asks. Rewards already verifies these
+sessions and already owns the member registry the points hang off, so the Events
+production member authorizer calls
+`POST /v1/service/events/members/resolve` with its own service credential and the
+customer's bearer token, and stores the answer: `accqui:<member id>`.
+
+- **No second verifier, no second registry, no second balance.** Events verifies
+  no tokens itself and keeps no member table — asserted by a test that fails if
+  one appears.
+- **The member, never the provider subject.** A reference built from the subject
+  would detach a person from their orders and tickets the day the identity
+  provider changes.
+- **One member for the order, the points and the tickets.** The reference on the
+  order is the reference the hold is taken under, and every order and ticket
+  operation is scoped to it in the WHERE clause, so another member's order is
+  *not found* rather than refused.
+- **The customer's own session travels only where their own authority is
+  required:** reading their balance, and reserving their points. Settlement,
+  release and recovery run on the service identity and keep working after the
+  session has expired or they have signed out — tested both ways.
+- **Three different failures, three different answers:** an invalid session
+  (401), an expired one (401, with "sign in again"), an account that is not
+  available (403), and an identity authority that could not be reached (**503**,
+  `identity_unavailable`). There is no path from any of them to a development
+  identity: in production the development authorizer cannot be constructed at
+  all, and `EVENTS_MEMBER_AUTH=rewards` selects the real one locally.
+
+**What is NOT proved: migration continuity.** A person keeps their points and
+tickets across the Identity Platform cutover only if a token from the new
+provider resolves to the SAME member row. Nothing merged does that today
+(`members.external_auth_subject` is unique; `member_auth_subject_fingerprints`
+holds one fingerprint per key version of one subject, for rotation and erasure).
+A durable member id preserves ownership through everything else, but until both
+providers resolve to that same member, continuity is an open dependency — ID-01's,
+recorded here and not worked around.
+
+**Repository state this was built against** (fetched 18 September 2026): the
+website's bearer identity seam is merged and **default-off**
+(`ACCQUI_BEARER_IDENTITY_MODE=supabase`), main's own plan records Phase 5 as
+"no traffic has moved" and the imported staging tenant as disabled; Rewards' main
+has no Identity Platform verifier and does not contain the Events points feature
+at all. Bases were chosen accordingly: the Events work sits on the Events stack
+and the Rewards work on PR #10. Merging main into the Events stack conflicts in
+seven files (`package.json`, the lockfile, Rewards UI components and two docs);
+that integration is the stack's own work, not this increment's.
+
+## 8. Identity: what is still needed from ID-01
 
 Not implemented here, and **not agreed**. This work deliberately does not change how a customer is
 identified: Rewards still resolves the member from the forwarded Supabase session, exactly as ID-01

@@ -24,7 +24,7 @@ import { OrdersRepository } from "./orders.js";
 import { PaymentsRepository } from "./payments.js";
 import { PaymentError } from "./stripe.js";
 import { TicketError, TicketsRepository } from "./tickets.js";
-import { AuthenticationError, AuthorizationError } from "./authorization.js";
+import { AuthenticationError, AuthorizationError, IdentityUnavailableError } from "./authorization.js";
 import { ValidationError } from "./validation.js";
 
 const MAX_BODY_BYTES = 32 * 1024;
@@ -193,7 +193,7 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
       // authority starts.
       if (req.method === "GET" && path === "/v1/me/points") {
         const actor = await member(req, { action: "points.read", requestId });
-        const balance = await rewards.balance(actor.ref);
+        const balance = await rewards.balance(actor.ref, { memberToken: actor.token });
         // `held` is DERIVED from the two figures Rewards reports, not a third
         // balance: points encumbered by holds (checkouts in progress) that are
         // still confirmed but not available to spend again. Shown so held
@@ -258,6 +258,11 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
           const idempotencyKey = req.headers["idempotency-key"];
           const { order, replayed } = await orders.reserve({
             memberRef: actor.ref,
+            // Present only when a verified customer session is doing the asking.
+            // Rewards requires it to hold that member's points, and requires it
+            // to be live — which is what stops points being spent for somebody
+            // who is not there.
+            memberToken: actor.token,
             eventId: body.eventId,
             quantity: body.quantity,
             requestedPoints: body.requestedPoints ?? 0,
@@ -503,7 +508,12 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
 
       return send(res, 404, { code: "not_found", message: "Not found", requestId }, requestId);
     } catch (error) {
-      if (error instanceof AuthenticationError || error instanceof AuthorizationError) {
+      if (error instanceof AuthenticationError || error instanceof AuthorizationError
+        || error instanceof IdentityUnavailableError) {
+        // The third one is a 503 and must never be answered as a refusal: the
+        // customer's session may be perfectly good and unusable only because we
+        // could not ask. Telling them to sign in again would be a lie, and at
+        // scale a self-inflicted sign-out of everybody at once.
         return sendError(res, error, requestId);
       }
       if (error instanceof PaymentError || error instanceof TicketError) return sendError(res, error, requestId);

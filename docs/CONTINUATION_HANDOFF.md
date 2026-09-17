@@ -92,6 +92,45 @@ to take (deliberate); refunds/cancellations remain manual via ola@accqui.com.
 **Identity is NOT part of this increment.** What ID-01 must decide is listed in §7 of the boundary
 document, including the durable member mapping across the Identity Platform cutover.
 
+### Customer identity — IMPLEMENTED, draft PRs (18 September 2026)
+
+| Repository | Branch / PR | Base |
+| --- | --- | --- |
+| accqui-mobile | `claude/events-member-resolution` — **PR #11** (draft) | PR #10 |
+| accqui-talentos | `claude/events-member-identity` (worktree `talentos-identity`) — draft PR | `claude/events-points-service-integration` (#61) |
+
+**Dependency order:** accqui-mobile #7 → #10 → #11 → this Events branch. Nothing
+merges to `main` in either repository until the owner says so.
+
+Events now learns who a customer is by asking Rewards, which already verifies
+these sessions and already owns the member registry. It stores `accqui:<member id>`
+on the order — the member, never the provider subject — and the points hold is
+taken for that same member. Every order and ticket operation is scoped to it.
+The customer's session travels only to read their balance and reserve their
+points; settlement, release and recovery run on the service identity and keep
+working after the session expires. An invalid session, an expired one, an
+unavailable account and an identity authority that could not be reached are four
+distinct answers, and none of them falls back to a development identity.
+
+**State this was built against** (fetched 18 Sep): the website's bearer identity
+seam is merged but **default-off**, main's own plan records "no traffic has
+moved" and the imported staging tenant as disabled, and Rewards' main has no
+Identity Platform verifier and no Events points feature. So **migration
+continuity is NOT proved**: a token from the new provider resolving to the same
+member needs a link that nothing merged has. That is an open ID-01 dependency.
+
+**Evidence:** Events service suite 304/304 as the restricted roles (9 new
+identity tests through the real HTTP API); unit 1,032/1,032; lint 0 errors;
+app/e2e type-checks and the production build pass. Rewards: 21/21 route tests
+with the real member registry, 64/64 hold tests, `npm test` 477/477, type-check,
+staging static and contract gates. **Live against the actual local Rewards
+routes:** a real session created an order whose member reference matched the
+Rewards member and whose hold matched the order; no session, a malformed one and
+a wrong-issuer one were all refused; with the Rewards process stopped the API
+answered **503 `identity_unavailable`**, not a refusal; two orders on one session
+produced exactly one member reference. **Simulated:** signing keys only — nothing
+touched hosted GCP.
+
 ### Scanner: status in one paragraph
 
 **The scanner is NOT production-ready.** The specific defects investigated on 17 September are resolved and

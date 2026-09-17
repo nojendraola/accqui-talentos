@@ -350,7 +350,9 @@ export function createHttpRewardsAdapter(options = {}) {
   const resolve = async (source, memberRef) => (
     typeof source === "function" ? await source(memberRef) : source);
 
-  async function call(method, path, { body, memberRef, idempotencyKey, memberCredential = false } = {}) {
+  async function call(method, path, {
+    body, memberRef, idempotencyKey, memberCredential = false, memberCredentialToken,
+  } = {}) {
     const token = await resolve(serviceToken, memberRef);
     if (!token) {
       throw new RewardsUnavailableError(
@@ -364,10 +366,14 @@ export function createHttpRewardsAdapter(options = {}) {
       ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}),
     };
     if (memberCredential) {
-      // Only `reserve` asks for this, and it is required there: without the
-      // customer's live session nobody may spend their points, and proceeding
-      // on the service identity alone would be exactly that.
-      const credential = await resolve(memberToken, memberRef);
+      // Only identification and `reserve` ask for this, and it is required in
+      // both: without the customer's live session nobody may spend their points,
+      // and proceeding on the service identity alone would be exactly that.
+      //
+      // The token given for THIS call wins over the configured one. A deployment
+      // forwards the session from the request it is serving; the configured
+      // token is a development convenience.
+      const credential = memberCredentialToken ?? await resolve(memberToken, memberRef);
       if (!credential) {
         throw new RewardsRefusedError(
           "A signed-in customer session is required to spend points", "customer_session_required");
@@ -430,9 +436,11 @@ export function createHttpRewardsAdapter(options = {}) {
   return {
     kind: "rewards-service",
 
-    async balance(memberRef) {
-      // A member-facing read, on the member's own credential.
-      const credential = await resolve(memberToken, memberRef);
+    async balance(memberRef, { memberToken: token } = {}) {
+      // A member-facing read, on the member's own credential. The session for
+      // THIS request wins over any configured token, exactly as it does for
+      // identification and for reserving points.
+      const credential = token ?? await resolve(memberToken, memberRef);
       if (!credential) {
         throw new RewardsRefusedError(
           "A signed-in customer session is required to read a points balance", "customer_session_required");
@@ -462,9 +470,28 @@ export function createHttpRewardsAdapter(options = {}) {
       };
     },
 
-    async reserve({ memberRef, orderRef, points }) {
+    /**
+     * Who is this customer? The ONE question this service asks about identity.
+     *
+     * It never verifies a token itself: Rewards already does, and Rewards owns
+     * the member registry the points hang off. The answer is a member
+     * reference, never a provider subject, so a change of identity provider
+     * does not detach a person from their orders and tickets.
+     */
+    async resolveMember({ memberToken: token }) {
+      if (!token) {
+        throw new RewardsRefusedError(
+          "A signed-in customer session is required", "customer_session_required");
+      }
+      const body = await call("POST", "/v1/service/events/members/resolve", {
+        memberCredential: true, memberCredentialToken: token,
+      });
+      return { memberRef: body?.memberRef ?? null };
+    },
+
+    async reserve({ memberRef, orderRef, points, memberToken: token }) {
       return view(await call("POST", "/v1/service/events/points/holds", {
-        memberRef, body: { orderRef, points }, memberCredential: true,
+        memberRef, body: { orderRef, points }, memberCredential: true, memberCredentialToken: token,
         // Idempotent on the ORDER in Rewards as well; the key is stable so a
         // retry after a lost response is the same request, not a new one.
         idempotencyKey: `events-order:${orderRef}:reserve`,
