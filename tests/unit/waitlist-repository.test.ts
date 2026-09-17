@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  CLOUD_SQL_WAITLIST_COMPLETE_WELCOME,
   CLOUD_SQL_WAITLIST_JOIN,
   CloudSqlWaitlistRepository,
   platformWaitlistRepository,
@@ -104,7 +105,15 @@ describe("SupabaseWaitlistRepository", () => {
     const fake = fakeDb();
     const repository = new SupabaseWaitlistRepository(fake.db);
 
-    await expect(repository.join(command)).resolves.toBe("created");
+    await expect(repository.join(command)).resolves.toEqual({
+      outcome: "created",
+      welcomes: [{
+        id: null,
+        fullName: "Ola Renter",
+        giveaway: true,
+        instagramHandle: "ola.rents",
+      }],
+    });
     expect(fake.inserts).toEqual([
       {
         email: "ola@example.com",
@@ -130,7 +139,7 @@ describe("SupabaseWaitlistRepository", () => {
 
     await expect(
       repository.join({ ...command, giveaway: null }),
-    ).resolves.toBe("already_exists");
+    ).resolves.toEqual({ outcome: "already_exists", welcomes: [] });
     expect(fake.lookupCount()).toBe(0);
     expect(fake.updates).toEqual([]);
   });
@@ -151,7 +160,15 @@ describe("SupabaseWaitlistRepository", () => {
     });
     const repository = new SupabaseWaitlistRepository(fake.db);
 
-    await expect(repository.join(command)).resolves.toBe("giveaway_completed");
+    await expect(repository.join(command)).resolves.toEqual({
+      outcome: "giveaway_completed",
+      welcomes: [{
+        id: null,
+        fullName: "Ola Renter",
+        giveaway: true,
+        instagramHandle: "ola.rents",
+      }],
+    });
     expect(fake.updates).toEqual([
       {
         postcode: "SW1A 1AA",
@@ -178,7 +195,10 @@ describe("SupabaseWaitlistRepository", () => {
     });
     const repository = new SupabaseWaitlistRepository(fake.db);
 
-    await expect(repository.join(command)).resolves.toBe("already_exists");
+    await expect(repository.join(command)).resolves.toEqual({
+      outcome: "already_exists",
+      welcomes: [],
+    });
     expect(fake.updates).toEqual([]);
   });
 
@@ -201,15 +221,38 @@ describe("CloudSqlWaitlistRepository", () => {
     "returns the validated %s business outcome",
     async (outcome) => {
       const calls: Array<{ text: string; values: readonly unknown[] }> = [];
+      const transitionId = "11111111-1111-4111-8111-111111111111";
       const db: PlatformSqlExecutor = {
         async query<Row>(text: string, values: readonly unknown[]) {
           calls.push({ text, values });
-          return { rows: [{ outcome } as Row] };
+          return {
+            rows: [
+              {
+                outcome,
+                welcome_transition_id:
+                  outcome === "already_exists" ? null : transitionId,
+                welcome_full_name: "Ola Renter",
+                welcome_giveaway: true,
+                welcome_instagram_handle: "ola.rents",
+              } as Row,
+            ],
+          };
         },
       };
       const repository = new CloudSqlWaitlistRepository(db);
 
-      await expect(repository.join(command)).resolves.toBe(outcome);
+      await expect(repository.join(command)).resolves.toEqual({
+        outcome,
+        welcomes:
+          outcome === "already_exists"
+            ? []
+            : [{
+                id: transitionId,
+                fullName: "Ola Renter",
+                giveaway: true,
+                instagramHandle: "ola.rents",
+              }],
+      });
       expect(calls).toHaveLength(1);
       expect(calls[0]?.text).toBe(CLOUD_SQL_WAITLIST_JOIN);
       expect(calls[0]?.values).toEqual([
@@ -236,7 +279,17 @@ describe("CloudSqlWaitlistRepository", () => {
     const db: PlatformSqlExecutor = {
       async query<Row>(_text: string, values: readonly unknown[]) {
         mutableCalls.push([...values]);
-        return { rows: [{ outcome: "already_exists" } as Row] };
+        return {
+          rows: [
+            {
+              outcome: "already_exists",
+              welcome_transition_id: null,
+              welcome_full_name: null,
+              welcome_giveaway: null,
+              welcome_instagram_handle: null,
+            } as Row,
+          ],
+        };
       },
     };
     const repository = new CloudSqlWaitlistRepository(db);
@@ -245,10 +298,65 @@ describe("CloudSqlWaitlistRepository", () => {
     expect(calls[0]?.slice(5)).toEqual([null, null, null, null, false]);
   });
 
+  it("returns every pending transition in database order", async () => {
+    const db: PlatformSqlExecutor = {
+      async query<Row>() {
+        return {
+          rows: [
+            {
+              outcome: "giveaway_completed",
+              welcome_transition_id: "11111111-1111-4111-8111-111111111111",
+              welcome_full_name: null,
+              welcome_giveaway: false,
+              welcome_instagram_handle: null,
+            } as Row,
+            {
+              outcome: "giveaway_completed",
+              welcome_transition_id: "22222222-2222-4222-8222-222222222222",
+              welcome_full_name: "Ola Renter",
+              welcome_giveaway: true,
+              welcome_instagram_handle: "ola.rents",
+            } as Row,
+          ],
+        };
+      },
+    };
+
+    await expect(
+      new CloudSqlWaitlistRepository(db).join(command),
+    ).resolves.toEqual({
+      outcome: "giveaway_completed",
+      welcomes: [
+        {
+          id: "11111111-1111-4111-8111-111111111111",
+          fullName: null,
+          giveaway: false,
+          instagramHandle: null,
+        },
+        {
+          id: "22222222-2222-4222-8222-222222222222",
+          fullName: "Ola Renter",
+          giveaway: true,
+          instagramHandle: "ola.rents",
+        },
+      ],
+    });
+  });
+
   it("fails closed when Cloud SQL does not return a known outcome", async () => {
     const db: PlatformSqlExecutor = {
       async query<Row>() {
-        return { rows: [{ outcome: "unexpected" } as Row] };
+        return {
+          rows: [
+            {
+              outcome: "unexpected",
+              welcome_transition_id: null,
+              welcome_full_name: null,
+              welcome_giveaway: null,
+              welcome_instagram_handle: null,
+            } as Row,
+          ],
+        };
       },
     };
     const repository = new CloudSqlWaitlistRepository(db);
@@ -256,6 +364,70 @@ describe("CloudSqlWaitlistRepository", () => {
     await expect(repository.join(command)).rejects.toMatchObject({
       name: "WaitlistRepositoryError",
       code: "CLOUD_SQL_INVALID_OUTCOME",
+    });
+  });
+
+  it("fails closed when a durable transition has an invalid payload", async () => {
+    const db: PlatformSqlExecutor = {
+      async query<Row>() {
+        return {
+          rows: [
+            {
+              outcome: "created",
+              welcome_transition_id: "11111111-1111-4111-8111-111111111111",
+              welcome_full_name: null,
+              welcome_giveaway: null,
+              welcome_instagram_handle: null,
+            } as Row,
+          ],
+        };
+      },
+    };
+
+    await expect(
+      new CloudSqlWaitlistRepository(db).join(command),
+    ).rejects.toMatchObject({
+      name: "WaitlistRepositoryError",
+      code: "CLOUD_SQL_INVALID_WELCOME_TRANSITION",
+    });
+  });
+
+  it("completes a durable welcome transition through the definer function", async () => {
+    const calls: Array<{ text: string; values: readonly unknown[] }> = [];
+    const db: PlatformSqlExecutor = {
+      async query<Row>(text: string, values: readonly unknown[]) {
+        calls.push({ text, values });
+        return { rows: [{ completed: true } as Row] };
+      },
+    };
+    const repository = new CloudSqlWaitlistRepository(db);
+    const transitionId = "11111111-1111-4111-8111-111111111111";
+
+    await expect(
+      repository.completeWelcomeTransition(transitionId),
+    ).resolves.toBeUndefined();
+    expect(calls).toEqual([
+      {
+        text: CLOUD_SQL_WAITLIST_COMPLETE_WELCOME,
+        values: [transitionId],
+      },
+    ]);
+  });
+
+  it("refuses to hide a missing welcome transition", async () => {
+    const db: PlatformSqlExecutor = {
+      async query<Row>() {
+        return { rows: [{ completed: false } as Row] };
+      },
+    };
+
+    await expect(
+      new CloudSqlWaitlistRepository(db).completeWelcomeTransition(
+        "11111111-1111-4111-8111-111111111111",
+      ),
+    ).rejects.toMatchObject({
+      name: "WaitlistRepositoryError",
+      code: "CLOUD_SQL_WELCOME_TRANSITION_NOT_FOUND",
     });
   });
 });

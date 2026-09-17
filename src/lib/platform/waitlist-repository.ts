@@ -23,6 +23,19 @@ export type WaitlistJoinOutcome =
   | "giveaway_completed"
   | "already_exists";
 
+export type WaitlistWelcomeTransition = {
+  /** Null while Supabase remains authoritative; Cloud SQL uses a durable UUID. */
+  id: string | null;
+  fullName: string | null;
+  giveaway: boolean;
+  instagramHandle: string | null;
+};
+
+export type WaitlistJoinResult = {
+  outcome: WaitlistJoinOutcome;
+  welcomes: WaitlistWelcomeTransition[];
+};
+
 /**
  * The first PlatformRepository domain seam.
  *
@@ -31,7 +44,8 @@ export type WaitlistJoinOutcome =
  * implementation later moves to parameterised Cloud SQL transactions.
  */
 export interface WaitlistRepository {
-  join(command: WaitlistJoinCommand): Promise<WaitlistJoinOutcome>;
+  join(command: WaitlistJoinCommand): Promise<WaitlistJoinResult>;
+  completeWelcomeTransition(transitionId: string): Promise<void>;
 }
 
 export class WaitlistRepositoryError extends Error {
@@ -44,7 +58,7 @@ export class WaitlistRepositoryError extends Error {
 export class SupabaseWaitlistRepository implements WaitlistRepository {
   constructor(private readonly db: SupabaseClient<Database>) {}
 
-  async join(command: WaitlistJoinCommand): Promise<WaitlistJoinOutcome> {
+  async join(command: WaitlistJoinCommand): Promise<WaitlistJoinResult> {
     const { error } = await this.db.from("waitlist").insert({
       email: command.email,
       city: command.city,
@@ -63,15 +77,37 @@ export class SupabaseWaitlistRepository implements WaitlistRepository {
         : {}),
     });
 
-    if (!error) return "created";
+    if (!error) return this.result("created", command.giveaway);
     if (error.code !== "23505") {
       throw new WaitlistRepositoryError(error.code, error);
     }
-    if (!command.giveaway) return "already_exists";
+    if (!command.giveaway) return this.result("already_exists", null);
 
     return (await this.backfillGiveaway(command.email, command.giveaway))
-      ? "giveaway_completed"
-      : "already_exists";
+      ? this.result("giveaway_completed", command.giveaway)
+      : this.result("already_exists", null);
+  }
+
+  async completeWelcomeTransition(): Promise<void> {
+    throw new WaitlistRepositoryError("SUPABASE_WELCOME_TRANSITION_UNSUPPORTED");
+  }
+
+  private result(
+    outcome: WaitlistJoinOutcome,
+    giveaway: GiveawayEntry | null,
+  ): WaitlistJoinResult {
+    return {
+      outcome,
+      welcomes:
+        outcome === "already_exists"
+          ? []
+          : [{
+              id: null,
+              fullName: giveaway?.fullName ?? null,
+              giveaway: giveaway !== null,
+              instagramHandle: giveaway?.instagramHandle ?? null,
+            }],
+    };
   }
 
   /**
@@ -123,11 +159,15 @@ export class SupabaseWaitlistRepository implements WaitlistRepository {
 
 type CloudSqlWaitlistOutcomeRow = {
   outcome: WaitlistJoinOutcome;
+  welcome_transition_id: string | null;
+  welcome_full_name: string | null;
+  welcome_giveaway: boolean | null;
+  welcome_instagram_handle: string | null;
 };
 
 /** The runtime role receives EXECUTE on this function, not direct PII access. */
 export const CLOUD_SQL_WAITLIST_JOIN = `
-SELECT accqui_runtime.join_waitlist(
+SELECT * FROM accqui_runtime.join_waitlist_with_welcome(
   $1::text,
   $2::text,
   $3::text,
@@ -138,13 +178,17 @@ SELECT accqui_runtime.join_waitlist(
   $8::text,
   $9::text,
   $10::boolean
-) AS outcome;
+);
+`;
+
+export const CLOUD_SQL_WAITLIST_COMPLETE_WELCOME = `
+SELECT accqui_runtime.complete_waitlist_welcome($1::uuid) AS completed;
 `;
 
 export class CloudSqlWaitlistRepository implements WaitlistRepository {
   constructor(private readonly db: PlatformSqlExecutor) {}
 
-  async join(command: WaitlistJoinCommand): Promise<WaitlistJoinOutcome> {
+  async join(command: WaitlistJoinCommand): Promise<WaitlistJoinResult> {
     try {
       const { rows } = await this.db.query<CloudSqlWaitlistOutcomeRow>(
         CLOUD_SQL_WAITLIST_JOIN,
@@ -169,7 +213,55 @@ export class CloudSqlWaitlistRepository implements WaitlistRepository {
       ) {
         throw new WaitlistRepositoryError("CLOUD_SQL_INVALID_OUTCOME");
       }
-      return outcome;
+      const transitionIds = new Set<string>();
+      const welcomes: WaitlistWelcomeTransition[] = [];
+      for (const row of rows) {
+        if (row.outcome !== outcome) {
+          throw new WaitlistRepositoryError("CLOUD_SQL_INCONSISTENT_OUTCOME");
+        }
+        const transitionId = row.welcome_transition_id;
+        if (transitionId === null) continue;
+        if (
+          typeof row.welcome_giveaway !== "boolean" ||
+          transitionIds.has(transitionId)
+        ) {
+          throw new WaitlistRepositoryError(
+            "CLOUD_SQL_INVALID_WELCOME_TRANSITION",
+          );
+        }
+        transitionIds.add(transitionId);
+        welcomes.push({
+          id: transitionId,
+          fullName: row.welcome_full_name,
+          giveaway: row.welcome_giveaway,
+          instagramHandle: row.welcome_instagram_handle,
+        });
+      }
+      return {
+        outcome,
+        welcomes,
+      };
+    } catch (error) {
+      if (error instanceof WaitlistRepositoryError) throw error;
+      const code =
+        typeof error === "object" && error && "code" in error
+          ? String(error.code)
+          : "CLOUD_SQL_QUERY_FAILED";
+      throw new WaitlistRepositoryError(code, error);
+    }
+  }
+
+  async completeWelcomeTransition(transitionId: string): Promise<void> {
+    try {
+      const { rows } = await this.db.query<{ completed: boolean }>(
+        CLOUD_SQL_WAITLIST_COMPLETE_WELCOME,
+        [transitionId],
+      );
+      if (rows[0]?.completed !== true) {
+        throw new WaitlistRepositoryError(
+          "CLOUD_SQL_WELCOME_TRANSITION_NOT_FOUND",
+        );
+      }
     } catch (error) {
       if (error instanceof WaitlistRepositoryError) throw error;
       const code =

@@ -83,7 +83,8 @@ export async function joinWaitlistAction(
       (isGiveaway ? GIVEAWAY_SOURCE : "signup-cta-talentos");
 
     const h = await headers();
-    const outcome = await platformWaitlistRepository().join({
+    const repository = platformWaitlistRepository();
+    const result = await repository.join({
       email,
       city,
       source,
@@ -92,9 +93,16 @@ export async function joinWaitlistAction(
       giveaway,
     });
 
-    // A duplicate remains a successful, non-enumerating response. Welcome only
-    // on a fresh row or when an existing email completed its giveaway fields.
-    if (outcome !== "already_exists") await welcome(email, giveaway);
+    // Supabase preserves the current behavior while it remains authoritative.
+    // Cloud SQL returns a durable pending transition, including on a retry
+    // after a process stopped between the database commit and email delivery.
+    for (const transition of result.welcomes) {
+      const sent = await welcome(email, transition);
+      if (!sent) break;
+      if (transition.id) {
+        await repository.completeWelcomeTransition(transition.id);
+      }
+    }
     return { ok: true };
   } catch (err) {
     console.error(
@@ -111,14 +119,29 @@ export async function joinWaitlistAction(
 
 // Best-effort: an email failure must never fail the join — the row is
 // already committed by the time this runs.
-async function welcome(email: string, giveaway: GiveawayEntry | null): Promise<void> {
+async function welcome(
+  email: string,
+  transition: {
+    id: string | null;
+    fullName: string | null;
+    giveaway: boolean;
+    instagramHandle: string | null;
+  },
+): Promise<boolean> {
   try {
-    await sendWaitlistWelcome(email, {
-      fullName: giveaway?.fullName ?? null,
-      giveaway: giveaway !== null,
-      instagramHandle: giveaway?.instagramHandle ?? null,
-    });
+    return await sendWaitlistWelcome(
+      email,
+      {
+        fullName: transition.fullName,
+        giveaway: transition.giveaway,
+        instagramHandle: transition.instagramHandle,
+      },
+      transition.id
+        ? { idempotencyKey: `waitlist-welcome-${transition.id}` }
+        : undefined,
+    );
   } catch {
     console.error("[waitlist] welcome email failed (non-fatal)");
+    return false;
   }
 }
