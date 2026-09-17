@@ -19,16 +19,24 @@ Rewards ledger database.
 - The pool is capped at five connections per instance and applies connection,
   query, statement and lock timeouts.
 - The IAM database principal receives `USAGE` on `accqui_runtime` and `EXECUTE`
-  on `accqui_runtime.join_waitlist(...)` only.
+  on the waitlist join and welcome-completion functions only.
 - It receives no direct `SELECT`, `INSERT`, `UPDATE` or `DELETE` privilege on
-  `public.waitlist`, no schema creation, no `BYPASSRLS` and no Rewards access.
-- The function is `SECURITY DEFINER`, has an empty fixed `search_path`, uses
-  fully qualified objects and has `PUBLIC` execution revoked.
+  `public.waitlist` or the welcome-transition outbox, no schema creation, no
+  `BYPASSRLS` and no Rewards access.
+- Both functions are `SECURITY DEFINER`, have an empty fixed `search_path`, use
+  fully qualified objects and have `PUBLIC` execution revoked.
 
 The function serialises one normalised email with a transaction advisory lock,
 uses expression-index conflict handling on `lower(email)`, fills only null
 giveaway fields, never resets verified/rejected status and returns only
 `created`, `giveaway_completed` or `already_exists`.
+
+Migration 003 adds a transactional welcome outbox. A fresh join or first
+giveaway completion creates one unique transition in the same transaction as
+the waitlist change. Pending transitions are replayed on a later duplicate
+request, Resend receives a deterministic transition-based idempotency key, and
+the transition is marked sent only after provider acceptance. Supabase keeps
+its current behavior while it remains the live writer.
 
 ## Default-off activation contract
 
@@ -49,9 +57,9 @@ these settings and therefore continues to use Supabase.
 The local PostgreSQL 17 matrix executes the real migration, checks that the
 runtime can execute the function but cannot access the table directly, and
 tests fresh, duplicate, case-insensitive, giveaway completion, no-overwrite,
-verified-status and mixed concurrency behavior. The current matrix completed
-eight cases and 300 concurrent attempts with exactly zero duplicate normalised
-emails.
+verified-status, durable welcome replay/completion and mixed concurrency
+behavior. The current local matrix completed nine cases and 300 concurrent
+attempts with exactly zero duplicate normalised emails.
 
 `infra/gcp/sql/002_platform_waitlist_acceptance.sql` repeats the privilege and
 business-state checks against the restored staging schema inside a transaction
@@ -78,7 +86,8 @@ reachability and privilege isolation; it does not make Cloud SQL authoritative.
 
 ## Remaining cutover blockers
 
-- Add durable, idempotent welcome-email transition records.
+- Apply migration 003 and rollback-only acceptance 004 to staging, then rerun
+  the private-IAM Cloud Run smoke against the immutable reviewed image.
 - Move review insertion, admin reads/updates/exports, beta-cohort selection and
   GDPR export/deletion behind repository contracts.
 - Add PII-safe row-level reconciliation preserving `waitlist.id` and

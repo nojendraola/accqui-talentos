@@ -51,32 +51,44 @@ try {
        has_schema_privilege(current_user, 'accqui_runtime', 'USAGE') AS schema_usage,
        has_function_privilege(
          current_user,
-         'accqui_runtime.join_waitlist(text,text,text,text,text,text,text,text,text,boolean)',
+         'accqui_runtime.join_waitlist_with_welcome(text,text,text,text,text,text,text,text,text,boolean)',
          'EXECUTE'
-       ) AS function_execute,
+       ) AS join_execute,
+       has_function_privilege(
+         current_user,
+         'accqui_runtime.complete_waitlist_welcome(uuid)',
+         'EXECUTE'
+       ) AS complete_execute,
        has_table_privilege(current_user, 'public.waitlist', 'SELECT') AS table_select,
        has_table_privilege(current_user, 'public.waitlist', 'INSERT') AS table_insert,
        has_table_privilege(current_user, 'public.waitlist', 'UPDATE') AS table_update,
-       has_table_privilege(current_user, 'public.waitlist', 'DELETE') AS table_delete`,
+       has_table_privilege(current_user, 'public.waitlist', 'DELETE') AS table_delete,
+       has_table_privilege(
+         current_user,
+         'accqui_runtime.waitlist_welcome_transitions',
+         'SELECT,INSERT,UPDATE,DELETE'
+       ) AS outbox_access`,
   );
   assert.deepEqual(privilegeRows[0], {
     current_user: user,
     schema_usage: true,
-    function_execute: true,
+    join_execute: true,
+    complete_execute: true,
     table_select: false,
     table_insert: false,
     table_update: false,
     table_delete: false,
+    outbox_access: false,
   });
 
   const targetEmail =
     `accqui-cloud-run-${randomUUID().replaceAll("-", "")}@example.invalid`;
   const join = async (giveaway) => {
     const { rows } = await client.query(
-      `SELECT accqui_runtime.join_waitlist(
+      `SELECT * FROM accqui_runtime.join_waitlist_with_welcome(
         $1::text, 'London', 'gcp-cloud-run-smoke', 'runtime-smoke', NULL,
         $2::text, $3::text, $4::text, $5::text, $6::boolean
-      ) AS outcome`,
+      )`,
       giveaway
         ? [
             targetEmail,
@@ -88,13 +100,34 @@ try {
           ]
         : [targetEmail, null, null, null, null, false],
     );
-    return rows[0]?.outcome;
+    return rows[0];
   };
 
-  assert.equal(await join(false), "created");
-  assert.equal(await join(false), "already_exists");
-  assert.equal(await join(true), "giveaway_completed");
-  assert.equal(await join(true), "already_exists");
+  const created = await join(false);
+  assert.equal(created.outcome, "created");
+  assert.ok(created.welcome_transition_id);
+
+  const pendingReplay = await join(false);
+  assert.equal(pendingReplay.outcome, "already_exists");
+  assert.equal(
+    pendingReplay.welcome_transition_id,
+    created.welcome_transition_id,
+  );
+
+  const { rows: completedRows } = await client.query(
+    `SELECT accqui_runtime.complete_waitlist_welcome($1::uuid) AS completed`,
+    [created.welcome_transition_id],
+  );
+  assert.equal(completedRows[0]?.completed, true);
+
+  const giveaway = await join(true);
+  assert.equal(giveaway.outcome, "giveaway_completed");
+  assert.ok(giveaway.welcome_transition_id);
+  assert.notEqual(
+    giveaway.welcome_transition_id,
+    created.welcome_transition_id,
+  );
+  assert.equal((await join(true)).outcome, "already_exists");
 
   await client.query("ROLLBACK");
   client.release();
@@ -106,6 +139,7 @@ try {
       privateIamConnection: true,
       executeOnlyRuntime: true,
       outcomes: 4,
+      durableWelcomeTransitions: true,
       persistedSyntheticRows: 0,
     }),
   );
@@ -123,4 +157,3 @@ try {
   await pool?.end();
   connector.close();
 }
-

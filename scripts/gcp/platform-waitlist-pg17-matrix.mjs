@@ -28,10 +28,10 @@ async function join({
   source = "gcp-acceptance",
 }) {
   const { rows } = await pool.query(
-    `SELECT accqui_runtime.join_waitlist(
+    `SELECT * FROM accqui_runtime.join_waitlist_with_welcome(
       $1::text, $2::text, $3::text, $4::text, $5::text,
       $6::text, $7::text, $8::text, $9::text, $10::boolean
-    ) AS outcome`,
+    )`,
     [
       targetEmail,
       "London",
@@ -45,7 +45,15 @@ async function join({
       giveaway !== null,
     ],
   );
-  return rows[0]?.outcome;
+  return rows[0];
+}
+
+async function completeWelcome(transitionId) {
+  const { rows } = await pool.query(
+    `SELECT accqui_runtime.complete_waitlist_welcome($1::uuid) AS completed`,
+    [transitionId],
+  );
+  return rows[0]?.completed;
 }
 
 const giveaway = (index = 0) => ({
@@ -82,22 +90,34 @@ async function run() {
        has_schema_privilege($1, 'accqui_runtime', 'USAGE') AS schema_usage,
        has_function_privilege(
          $1,
-         'accqui_runtime.join_waitlist(text,text,text,text,text,text,text,text,text,boolean)',
+         'accqui_runtime.join_waitlist_with_welcome(text,text,text,text,text,text,text,text,text,boolean)',
          'EXECUTE'
-       ) AS function_execute,
+       ) AS join_execute,
+       has_function_privilege(
+         $1,
+         'accqui_runtime.complete_waitlist_welcome(uuid)',
+         'EXECUTE'
+       ) AS complete_execute,
        has_table_privilege($1, 'public.waitlist', 'SELECT') AS table_select,
        has_table_privilege($1, 'public.waitlist', 'INSERT') AS table_insert,
        has_table_privilege($1, 'public.waitlist', 'UPDATE') AS table_update,
-       has_table_privilege($1, 'public.waitlist', 'DELETE') AS table_delete`,
+       has_table_privilege($1, 'public.waitlist', 'DELETE') AS table_delete,
+       has_table_privilege(
+         $1,
+         'accqui_runtime.waitlist_welcome_transitions',
+         'SELECT,INSERT,UPDATE,DELETE'
+       ) AS outbox_access`,
     [runtimeRole],
   );
   assert.deepEqual(privilegeRows[0], {
     schema_usage: true,
-    function_execute: true,
+    join_execute: true,
+    complete_execute: true,
     table_select: false,
     table_insert: false,
     table_update: false,
     table_delete: false,
+    outbox_access: false,
   });
 
   const runtimeClient = await pool.connect();
@@ -107,10 +127,10 @@ async function run() {
       `SET LOCAL ROLE "accqui-platform-runtime-stg@accqui-rewards-production.iam"`,
     );
     const { rows } = await runtimeClient.query(
-      `SELECT accqui_runtime.join_waitlist(
+      `SELECT * FROM accqui_runtime.join_waitlist_with_welcome(
         $1, 'London', 'gcp-acceptance', NULL, NULL,
         NULL, NULL, NULL, NULL, false
-      ) AS outcome`,
+      )`,
       [email("runtime-role")],
     );
     assert.equal(rows[0]?.outcome, "created");
@@ -124,21 +144,35 @@ async function run() {
   }
 
   const plainEmail = email("plain");
-  assert.equal(await join({ targetEmail: plainEmail }), "created");
+  const plainCreated = await join({ targetEmail: plainEmail });
+  assert.equal(plainCreated.outcome, "created");
+  assert.ok(plainCreated.welcome_transition_id);
   const plainBefore = await row(plainEmail);
   assert.equal(
-    await join({ targetEmail: plainEmail.toUpperCase() }),
+    (await join({ targetEmail: plainEmail.toUpperCase() })).outcome,
     "already_exists",
+  );
+  assert.equal(
+    (await join({ targetEmail: plainEmail })).welcome_transition_id,
+    plainCreated.welcome_transition_id,
+  );
+  assert.equal(await completeWelcome(plainCreated.welcome_transition_id), true);
+  assert.equal(await completeWelcome(plainCreated.welcome_transition_id), true);
+  assert.equal(
+    (await join({ targetEmail: plainEmail })).welcome_transition_id,
+    null,
   );
   assert.deepEqual(await row(plainEmail), plainBefore);
 
   const freshGiveawayEmail = email("fresh-giveaway");
   assert.equal(
-    await join({ targetEmail: freshGiveawayEmail, giveaway: giveaway(1) }),
+    (await join({ targetEmail: freshGiveawayEmail, giveaway: giveaway(1) }))
+      .outcome,
     "created",
   );
   assert.equal(
-    await join({ targetEmail: freshGiveawayEmail, giveaway: giveaway(2) }),
+    (await join({ targetEmail: freshGiveawayEmail, giveaway: giveaway(2) }))
+      .outcome,
     "already_exists",
   );
   const freshGiveawayRow = await row(freshGiveawayEmail);
@@ -146,13 +180,28 @@ async function run() {
   assert.equal(freshGiveawayRow.instagram_verification_status, "pending");
 
   const completionEmail = email("completion");
-  assert.equal(await join({ targetEmail: completionEmail }), "created");
+  const completionCreated = await join({ targetEmail: completionEmail });
+  assert.equal(completionCreated.outcome, "created");
   assert.equal(
-    await join({ targetEmail: completionEmail, giveaway: giveaway(3) }),
+    await completeWelcome(completionCreated.welcome_transition_id),
+    true,
+  );
+  assert.equal(
+    (
+      await join({
+        targetEmail: completionEmail,
+        giveaway: giveaway(3),
+      })
+    ).outcome,
     "giveaway_completed",
   );
   assert.equal(
-    await join({ targetEmail: completionEmail, giveaway: giveaway(4) }),
+    (
+      await join({
+        targetEmail: completionEmail,
+        giveaway: giveaway(4),
+      })
+    ).outcome,
     "already_exists",
   );
 
@@ -164,7 +213,7 @@ async function run() {
     [verifiedEmail],
   );
   assert.equal(
-    await join({ targetEmail: verifiedEmail, giveaway: giveaway(5) }),
+    (await join({ targetEmail: verifiedEmail, giveaway: giveaway(5) })).outcome,
     "already_exists",
   );
   const verifiedRow = await row(verifiedEmail);
@@ -175,7 +224,7 @@ async function run() {
   const concurrentPlainEmail = email("concurrent-plain");
   const concurrentPlain = await Promise.all(
     Array.from({ length: 100 }, () =>
-      join({ targetEmail: concurrentPlainEmail }),
+      join({ targetEmail: concurrentPlainEmail }).then((result) => result.outcome),
     ),
   );
   assert.deepEqual(counts(concurrentPlain), {
@@ -184,13 +233,16 @@ async function run() {
   });
 
   const concurrentCompletionEmail = email("concurrent-completion");
-  assert.equal(await join({ targetEmail: concurrentCompletionEmail }), "created");
+  assert.equal(
+    (await join({ targetEmail: concurrentCompletionEmail })).outcome,
+    "created",
+  );
   const concurrentCompletion = await Promise.all(
     Array.from({ length: 100 }, (_, index) =>
       join({
         targetEmail: concurrentCompletionEmail,
         giveaway: giveaway(index + 10),
-      }),
+      }).then((result) => result.outcome),
     ),
   );
   assert.deepEqual(counts(concurrentCompletion), {
@@ -202,8 +254,11 @@ async function run() {
   const mixed = await Promise.all(
     Array.from({ length: 100 }, (_, index) =>
       index % 2 === 0
-        ? join({ targetEmail: mixedEmail })
-        : join({ targetEmail: mixedEmail, giveaway: giveaway(index + 200) }),
+        ? join({ targetEmail: mixedEmail }).then((result) => result.outcome)
+        : join({
+            targetEmail: mixedEmail,
+            giveaway: giveaway(index + 200),
+          }).then((result) => result.outcome),
     ),
   );
   const mixedCounts = counts(mixed);
@@ -228,10 +283,11 @@ async function run() {
   assert.deepEqual(duplicateRows, []);
 
   return {
-    cases: 8,
+    cases: 9,
     concurrentAttempts: 300,
     duplicateNormalisedEmails: 0,
     runtimeDirectTablePrivileges: 0,
+    durableWelcomeTransitions: true,
     result: "pass",
   };
 }

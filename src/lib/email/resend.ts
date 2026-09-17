@@ -25,6 +25,8 @@ import { INSTAGRAM_ACCOUNT } from "@/lib/waitlist/giveaway";
 export interface SendContext {
   entityType?: string;
   entityId?: string;
+  /** Stable provider key for a durable business transition. */
+  idempotencyKey?: string;
 }
 
 interface SendOpts extends SendContext {
@@ -168,7 +170,12 @@ async function sendCore(
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (attempt > 0) await sleep(RETRY_DELAY_MS);
     try {
-      const { data, error } = await resend.emails.send(payload);
+      const { data, error } = await resend.emails.send(
+        payload,
+        context.idempotencyKey
+          ? { idempotencyKey: context.idempotencyKey }
+          : undefined,
+      );
       if (error) {
         lastError = new Error(`Resend failed: ${error.message ?? String(error)}`);
         continue;
