@@ -257,7 +257,7 @@ export function createHttpRewardsAdapter(options = {}) {
   const memberToken = options.memberToken;
   const timeoutMs = Number(options.timeoutMs ?? 10_000);
 
-  async function call(method, path, { body, memberRef } = {}) {
+  async function call(method, path, { body, memberRef, idempotencyKey } = {}) {
     // The member reference is a routing hint for the DEVELOPMENT identity only.
     // Rewards resolves the member from the credential; if the two disagreed,
     // the credential wins, which is why nothing here sends a member id.
@@ -275,7 +275,10 @@ export function createHttpRewardsAdapter(options = {}) {
           accept: "application/json",
           authorization: `Bearer ${token}`,
           ...(body === undefined ? {} : { "content-type": "application/json" }),
-          ...(options.idempotencyKey ? { "idempotency-key": options.idempotencyKey } : {}),
+          // Per call when the caller has a stable key for this exact effect
+          // (events-order:<order>:g<generation>:<op>), else the configured one.
+          ...((idempotencyKey ?? options.idempotencyKey)
+            ? { "idempotency-key": idempotencyKey ?? options.idempotencyKey } : {}),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         cache: "no-store",
@@ -353,14 +356,14 @@ export function createHttpRewardsAdapter(options = {}) {
       }
     },
 
-    async attachPaymentAttempt({ memberRef, holdId, paymentAttemptRef }) {
+    async attachPaymentAttempt({ memberRef, holdId, paymentAttemptRef, idempotencyKey }) {
       return view(await call("POST", `${holdPath(holdId)}/payment-attempt`, {
-        memberRef, body: { paymentAttemptRef },
+        memberRef, body: { paymentAttemptRef }, idempotencyKey,
       }));
     },
 
-    async clearPaymentAttempt({ memberRef, holdId }) {
-      return view(await call("DELETE", `${holdPath(holdId)}/payment-attempt`, { memberRef }));
+    async clearPaymentAttempt({ memberRef, holdId, idempotencyKey }) {
+      return view(await call("DELETE", `${holdPath(holdId)}/payment-attempt`, { memberRef, idempotencyKey }));
     },
 
     async redeem({ memberRef, holdId, settlementRef }) {
@@ -369,12 +372,12 @@ export function createHttpRewardsAdapter(options = {}) {
       }));
     },
 
-    async release({ memberRef, holdId, reason }) {
+    async release({ memberRef, holdId, reason, idempotencyKey }) {
       // The seam speaks upper case; Rewards speaks lower case. Converting here
       // rather than changing either is what keeps the order code unaware of
       // which adapter it holds.
       return view(await call("POST", `${holdPath(holdId)}/release`, {
-        memberRef, body: { reason: String(reason ?? "").toLowerCase() },
+        memberRef, body: { reason: String(reason ?? "").toLowerCase() }, idempotencyKey,
       }));
     },
 

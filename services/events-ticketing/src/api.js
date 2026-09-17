@@ -343,8 +343,10 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
             // about the provider and belong to staff, who can check.
             await orders.get(orderId, actor.ref);  // 404 for someone else's order, before asking the provider
             if (payments) await payments.assertCannotSucceed(orderId);
-            return send(res, 200, await orders.release(
-              orderId, actor.ref, "CUSTOMER_CANCELLED", { requestId }), requestId);
+            const released = await orders.release(orderId, actor.ref, "CUSTOMER_CANCELLED", { requestId });
+            // 202 while the release waits for Rewards to confirm the points are
+            // back; the seat is returned only after that (a queued sync finishes it).
+            return send(res, released.status === "RELEASED" ? 200 : 202, released, requestId);
           }
         }
       }
@@ -430,8 +432,8 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
             // Only once the provider confirms no payment for this order can still
             // succeed. An uncertain outcome keeps every hold.
             if (payments) await payments.assertCannotSucceed(orderId);
-            return send(res, 200, await orders.release(
-              orderId, body.memberRef, body.reason, { requestId }), requestId);
+            const released = await orders.release(orderId, body.memberRef, body.reason, { requestId });
+            return send(res, released.status === "RELEASED" ? 200 : 202, released, requestId);
           }
         }
       }
