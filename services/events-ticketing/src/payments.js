@@ -25,6 +25,8 @@
 
 import { createHmac, randomUUID } from "node:crypto";
 import { PaymentError, verifyStripeSignature } from "./stripe.js";
+import { OrderError } from "./orders.js";
+import { RewardsRefusedError, RewardsUnavailableError } from "./rewards-adapter.js";
 
 const MAX_OUTBOX_ATTEMPTS = 12;
 
@@ -46,8 +48,10 @@ function backoffSeconds(attempts) {
 }
 
 export class PaymentsRepository {
-  constructor(pool, { provider, webhookSecret, orders, rewards, tickets = null, env = process.env } = {}) {
+  constructor(pool, { provider, webhookSecret, orders, rewards, tickets = null, env = process.env, faults } = {}) {
     this.pool = pool;
+    // TEST seam, as in OrdersRepository: ignored unless NODE_ENV is exactly "test".
+    this.faults = env?.NODE_ENV === "test" && typeof faults === "function" ? faults : null;
     this.tickets = tickets;
     this.provider = provider;
     this.webhookSecret = webhookSecret;
@@ -71,6 +75,31 @@ export class PaymentsRepository {
     }
   }
 
+  async #faultHook(point) {
+    if (this.faults) await this.faults(point);
+  }
+
+  /**
+   * A client secret is only handed out once Rewards has confirmed the attempt
+   * on the points hold, so the discount's points cannot be given back while the
+   * customer is paying. Rewards unreachable: 503, and a retry reuses the SAME
+   * intent (nothing is created twice).
+   */
+  async #requirePointsAttached(orderId, memberRef, requestId) {
+    try {
+      await this.orders.syncPointsHold({ orderId, memberRef, requestId });
+    } catch (error) {
+      if (!(error instanceof RewardsUnavailableError || error instanceof RewardsRefusedError
+        || error instanceof OrderError)) throw error;
+    }
+    const order = await this.orders.get(orderId, memberRef);
+    if (order.pointsHoldRef && order.pointsSync.pending) {
+      throw new PaymentError(
+        "Your points discount could not be confirmed just now. Nothing was charged; please try again.",
+        "points_sync_pending", 503);
+    }
+  }
+
   /**
    * Begin a payment for an order.
    *
@@ -90,7 +119,7 @@ export class PaymentsRepository {
     // Phase 1: decide, and claim the attempt slot, in one transaction.
     const claim = await this.#tx(async (client) => {
       const { rows } = await client.query(
-        `select id, status, payable_pence, currency, points_hold_ref, member_ref
+        `select id, status, payable_pence, currency, points_hold_ref, member_ref, release_requested_at
            from ticketing.orders where id = $1 and member_ref = $2 for update`,
         [orderId, memberRef]);
       const order = rows[0];
@@ -101,6 +130,9 @@ export class PaymentsRepository {
       if (order.status === "RELEASED") {
         throw new PaymentError("This order was cancelled and its tickets returned", "order_released", 409);
       }
+      if (order.release_requested_at) {
+        throw new PaymentError("This order is being cancelled, so it cannot be paid", "release_in_progress", 409);
+      }
 
       // Reuse a live intent rather than creating a second one the customer
       // could also pay. The partial unique index enforces this independently.
@@ -108,6 +140,11 @@ export class PaymentsRepository {
         `select provider_intent_id, amount_pence from ticketing.payment_intents
           where order_id = $1 and status in ('REQUIRES_PAYMENT','PROCESSING')`, [orderId]);
       if (live.rowCount > 0) {
+        // Repair: before 012 an intent could be recorded without its attempt
+        // being opened (two transactions). Opening it here, under the same lock,
+        // is a no-op when it is already open.
+        await this.orders.openPaymentAttempt(client, orderId, memberRef,
+          live.rows[0].provider_intent_id, { requestId });
         return { reuse: live.rows[0].provider_intent_id, order };
       }
 
@@ -120,6 +157,7 @@ export class PaymentsRepository {
       // A second tab, or a retry. Fetch the existing intent's client secret from
       // the provider rather than storing it: a client secret is a bearer token
       // for that payment and has no business sitting in our database.
+      await this.#requirePointsAttached(orderId, memberRef, requestId);
       const existing = await this.provider.getPaymentIntent(claim.reuse);
       return {
         provider: this.provider.kind,
@@ -147,9 +185,11 @@ export class PaymentsRepository {
         "amount_mismatch", 502);
     }
 
-    // Phase 3: record it, and move the order and the points hold to
-    // "a payment is open", which is what makes release refuse from here on.
-    await this.#tx(async (client) => {
+    // Phase 3: record the intent AND open the attempt IN ONE TRANSACTION. Until
+    // 012 these were two, and a crash between them left a live, payable intent
+    // on an order whose attempt was not open. No Rewards call happens in here:
+    // the attempt's Rewards side is a queued sync, run just below.
+    const opened = await this.#tx(async (client) => {
       await client.query(`
         insert into ticketing.payment_intents
           (order_id, provider, provider_intent_id, amount_pence, currency)
@@ -161,11 +201,24 @@ export class PaymentsRepository {
         action: "payment.intent_created", resourceRef: orderId, requestId,
         payload: { amountPence: claim.order.payable_pence, provider: this.provider.kind },
       });
+      try {
+        await this.orders.openPaymentAttempt(client, orderId, memberRef, intent.id, { requestId });
+        return null;
+      } catch (error) {
+        // The order moved on while the provider was being called (for example a
+        // release was requested). The intent is STILL recorded, as live, so the
+        // release cannot complete while it could take money; its client secret
+        // is not handed out.
+        if (error instanceof OrderError) return error;
+        throw error;
+      }
     });
+    if (opened) {
+      throw new PaymentError(`The payment could not be started: ${opened.message}`, opened.code, 409);
+    }
+    await this.#faultHook("createIntent:after-local-commit");
 
-    // Marks the order PENDING_PAYMENT and tells Rewards an attempt is open, so
-    // neither the seat nor the points can be released while it is.
-    await this.orders.attachPaymentAttempt(orderId, memberRef, intent.id, { requestId });
+    await this.#requirePointsAttached(orderId, memberRef, requestId);
 
     return {
       provider: this.provider.kind,
@@ -475,26 +528,52 @@ export class PaymentsRepository {
       // worker that dies mid-item does not strand it: the lease expires and the
       // next drain picks it up, which is the behaviour we want and the reason
       // this is a lease rather than a flag.
-      if (rows.length > 0 && !now) {
-        await client.query(
-          "update ticketing.outbox set next_attempt_at = now() + make_interval(secs => $2)"
-          + " where id = any($1::uuid[])",
-          [rows.map((row) => row.id), leaseSeconds(this.env)]);
-      }
-      return rows;
+      //
+      // AND A FENCE. A lease hides the item; it does not stop the worker that
+      // claimed it, which may be paused rather than dead. Each claim takes a
+      // fresh `lease_token` and every later write to the item names it, so a
+      // worker that outlives its lease cannot overwrite the outcome recorded by
+      // the worker that took over, nor put a finished item back in the queue.
+      if (rows.length === 0) return rows;
+      const { rows: tokens } = await client.query(`
+        update ticketing.outbox
+           set lease_token = gen_random_uuid(),
+               next_attempt_at = case when $3 then now() + make_interval(secs => $2) else next_attempt_at end
+         where id = any($1::uuid[])
+        returning id, lease_token
+      `, [rows.map((row) => row.id), leaseSeconds(this.env), !now]);
+      const tokenOf = new Map(tokens.map((t) => [t.id, t.lease_token]));
+      return rows.map((row) => ({ ...row, lease_token: tokenOf.get(row.id) }));
     });
 
     const results = [];
     for (const item of claimed) {
       try {
         await this.#perform(item);
-        await this.pool.query(
-          "update ticketing.outbox set status = 'DONE', completed_at = now() where id = $1",
-          [item.id]);
-        results.push({ id: item.id, kind: item.kind, outcome: "done" });
+        await this.#faultHook(`drain:after-perform:${item.kind}`);
+        const finished = await this.pool.query(
+          "update ticketing.outbox set status = 'DONE', completed_at = now()"
+          // Not PENDING-only: the perform itself may have closed its own item
+          // (a sync closes every item it satisfied). The token is the fence.
+          + " where id = $1 and lease_token = $2 and status <> 'ABANDONED'",
+          [item.id, item.lease_token]);
+        results.push({ id: item.id, kind: item.kind, outcome: finished.rowCount > 0 ? "done" : "fenced" });
       } catch (error) {
         const attempts = item.attempts + 1;
         const abandon = attempts >= MAX_OUTBOX_ATTEMPTS;
+        // Fenced first: if another worker has taken this item over (or finished
+        // it), this worker's failure is not recorded and has no side effects.
+        const failed = await this.pool.query(`
+          update ticketing.outbox
+             set attempts = $2, last_error = $3, status = $4,
+                 next_attempt_at = now() + make_interval(secs => $5)
+           where id = $1 and lease_token = $6 and status = 'PENDING'
+        `, [item.id, attempts, String(error.message).slice(0, 1000),
+          abandon ? "ABANDONED" : "PENDING", backoffSeconds(attempts), item.lease_token]);
+        if (failed.rowCount === 0) {
+          results.push({ id: item.id, kind: item.kind, outcome: "fenced", error: error.message });
+          continue;
+        }
         // What abandonment MEANS depends on what was being abandoned, and the
         // difference is the whole point:
         //
@@ -515,6 +594,9 @@ export class PaymentsRepository {
         //     person sees it in the attention queue. Holding a seat too long is
         //     a service problem; stranding somebody's points is a ledger
         //     problem, and the ledger wins.
+        //   SYNC_POINTS_HOLD — Rewards could not be brought in line, or reports
+        //     something contradicting this order. Nothing is released and
+        //     nothing is rewritten; a person sees it in the attention queue.
         // DELIVER_TICKETS — the delivery is recorded as FAILED. The tickets are
         //   not touched: a failed email is never lost entitlement.
         if (abandon && item.kind === "DELIVER_TICKETS" && this.tickets) {
@@ -529,13 +611,6 @@ export class PaymentsRepository {
             memberRef: (item.payload ?? {}).memberRef, reason: "hold_unreachable",
           })]).catch(() => {});
         }
-        await this.pool.query(`
-          update ticketing.outbox
-             set attempts = $2, last_error = $3, status = $4,
-                 next_attempt_at = now() + make_interval(secs => $5)
-           where id = $1
-        `, [item.id, attempts, String(error.message).slice(0, 1000),
-          abandon ? "ABANDONED" : "PENDING", backoffSeconds(attempts)]);
         results.push({ id: item.id, kind: item.kind, outcome: abandon ? "abandoned" : "retry",
           error: error.message });
       }
@@ -578,7 +653,20 @@ export class PaymentsRepository {
       await this.orders.completePointsHold({
         orderId: item.order_id, memberRef: payload.memberRef,
         requestId: `outbox:${item.id}`,
+      }).catch((error) => {
+        // Released (or being released) first: nothing to hold. Any hold that
+        // landed anyway is found by the release's verification.
+        if (error.code === "order_released") return;
+        throw error;
       });
+      return;
+    }
+    if (item.kind === "SYNC_POINTS_HOLD") {
+      // Inspect Rewards, apply only what differs from the order's desired state,
+      // record by compare-and-set. Throws on an unknown outcome or a
+      // contradiction, which keeps the item queued and, eventually, visible.
+      await this.orders.syncPointsHold({
+        orderId: item.order_id, memberRef: payload.memberRef, requestId: `outbox:${item.id}` });
       return;
     }
     if (item.kind === "RECONCILE_POINTS_HOLD") {
@@ -596,7 +684,7 @@ export class PaymentsRepository {
       // Misleadingly named for history's sake: this CLEARS the payment attempt.
       // It does not release points, and it must not — the customer may pay again.
       await this.orders.clearPaymentAttempt(item.order_id, payload.memberRef,
-        { requestId: `outbox:${item.id}` }).catch((error) => {
+        { requestId: `outbox:${item.id}`, paymentAttemptRef: payload.paymentIntentId }).catch((error) => {
         if (error.code === "no_payment_attempt") return;  // already cleared
         throw error;
       });

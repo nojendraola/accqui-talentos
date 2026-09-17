@@ -25,7 +25,7 @@
 
 import { createHash, randomUUID } from "node:crypto";
 import { PricingRefusedError, assessChargeability, paymentMinimumPence, priceOrder } from "./order-pricing.js";
-import { RewardsRefusedError } from "./rewards-adapter.js";
+import { RewardsRefusedError, RewardsUnavailableError } from "./rewards-adapter.js";
 
 export class OrderError extends Error {
   constructor(message, code, httpStatus = 409) {
@@ -42,7 +42,16 @@ const ORDER_FIELDS = [
   "payable_pence", "currency", "points_hold_ref", "points_hold_status", "payment_attempt_ref",
   "reservation_expires_at", "released_reason", "released_at", "paid_at", "fulfilment_status",
   "refunded_at", "version", "created_at", "updated_at",
+  "points_sync_generation", "points_synced_generation", "release_requested_reason", "release_requested_at",
 ];
+
+const RELEASE_REASONS = ["PAYMENT_FAILED", "PAYMENT_ABANDONED", "CUSTOMER_CANCELLED",
+  "ORDER_EXPIRED_UNPAID", "EVENT_CANCELLED"];
+
+/** How long after a release to look once more for a points hold that landed
+ *  late (a `reserve` still in flight when the release checked Rewards). */
+const RELEASE_VERIFY_DELAY_SECONDS = 120;
+
 const ORDER_COLUMNS = ORDER_FIELDS.join(", ");
 
 /** How long a reservation is expected to take. NOT a deadline after which
@@ -73,7 +82,7 @@ function toOrderView(row, lines, now = new Date()) {
     payablePence: row.payable_pence,
     currency: row.currency,
     pointsHoldRef: row.points_hold_ref,
-    // NOT_REQUIRED | PENDING | HELD | FAILED | REDEEMED. An order with PENDING
+    // NOT_REQUIRED | PENDING | HELD | FAILED | REDEEMED | RELEASED. An order with PENDING
     // points is durable and holds its tickets, but cannot be paid until the
     // discount is confirmed. PAID with HELD means the redemption is still owed
     // (settlement retries it); REDEEMED means Rewards confirmed it.
@@ -92,6 +101,18 @@ function toOrderView(row, lines, now = new Date()) {
     // database trigger refuses it otherwise). Screens read this, never a URL.
     fulfilmentStatus: row.fulfilment_status,
     refundedAt: row.refunded_at ? row.refunded_at.toISOString() : null,
+    // Whether the Rewards hold has been confirmed to match this order's current
+    // state (attempt attached / cleared / released). `pending` means the local
+    // state is final and durable, and a queued sync is still bringing Rewards
+    // in line.
+    pointsSync: {
+      generation: row.points_sync_generation,
+      syncedGeneration: row.points_synced_generation,
+      pending: row.points_synced_generation < row.points_sync_generation,
+    },
+    releaseRequested: row.release_requested_at
+      ? { reason: row.release_requested_reason, at: row.release_requested_at.toISOString() }
+      : null,
     version: row.version,
     createdAt: row.created_at.toISOString(),
     lines: lines.map((l) => ({
@@ -106,10 +127,20 @@ function toOrderView(row, lines, now = new Date()) {
 }
 
 export class OrdersRepository {
-  constructor(pool, rewards, env = process.env) {
+  /**
+   * `options.faults` is a TEST seam: a function called with a named point
+   * (e.g. "attach:before-commit") that may throw to simulate a crash there. It
+   * is ignored unless NODE_ENV is exactly "test".
+   */
+  constructor(pool, rewards, env = process.env, options = {}) {
     this.pool = pool;
     this.rewards = rewards;
     this.env = env;
+    this.faults = env?.NODE_ENV === "test" && typeof options.faults === "function" ? options.faults : null;
+  }
+
+  async #fault(point) {
+    if (this.faults) await this.faults(point);
   }
 
   async #tx(fn) {
@@ -312,7 +343,10 @@ export class OrdersRepository {
     if (row.points_hold_status === "HELD") {
       return toOrderView(row, await this.#lines(this.pool, orderId), now);
     }
-    if (row.status === "RELEASED") {
+    if (row.status === "RELEASED" || row.release_requested_at) {
+      // Taking a hold now would take points for an order that is being given
+      // back. If an earlier attempt's hold landed anyway, the release's own
+      // verification finds and releases it.
       throw new OrderError("This order was released before its points were held",
         "order_released", 409);
     }
@@ -337,6 +371,7 @@ export class OrdersRepository {
           expiresAt: row.reservation_expires_at.toISOString(),
         });
         holdId = hold.holdId;
+        await this.#fault("hold:after-reserve");
       } catch (error) {
         if (error instanceof RewardsRefusedError) {
           // A refusal means this call did not create a hold. It does NOT mean
@@ -378,7 +413,7 @@ export class OrdersRepository {
       const { rowCount } = await client.query(`
         update ticketing.orders
            set points_hold_ref = $2, points_hold_status = 'HELD'
-         where id = $1 and member_ref = $3 and points_hold_status = 'PENDING'
+         where id = $1 and member_ref = $3 and points_hold_status = 'PENDING' and status <> 'RELEASED'
       `, [orderId, holdId, memberRef]);
       if (rowCount === 0) return false;
       await client.query(
@@ -399,6 +434,13 @@ export class OrdersRepository {
       // second needs Rewards, so both go through reconciliation rather than
       // being guessed at here.
       const after = await this.#load(this.pool, orderId, memberRef);
+      if (after.status === "RELEASED") {
+        // Released while this hold was being taken. The hold belongs to nothing:
+        // hand it to the post-release verification, which releases it in Rewards.
+        await this.#enqueueReleaseVerification(this.pool, orderId, memberRef, 0);
+        throw new OrderError("This order was released before its points were held",
+          "order_released", 409);
+      }
       if (after.points_hold_status !== "HELD") {
         await this.#enqueueReconciliation(orderId, memberRef, "hold_recorded_too_late");
         throw new OrderError(
@@ -538,7 +580,7 @@ export class OrdersRepository {
       await client.query(`
         update ticketing.orders
            set status = 'RELEASED', released_reason = 'POINTS_HOLD_FAILED', released_at = now(),
-               points_hold_status = 'FAILED'
+               points_hold_status = 'FAILED', release_requested_reason = null, release_requested_at = null
          where id = $1
       `, [orderId]);
       // BOTH items, because the order is now resolved: the completion item that
@@ -599,29 +641,120 @@ export class OrdersRepository {
     return out;
   }
 
-  /** A payment attempt is opened. From here the order cannot be released until
-   *  the attempt is cleared with a definitive provider outcome — at any age. */
-  async attachPaymentAttempt(orderId, memberRef, paymentAttemptRef, { requestId } = {}) {
+  // ── Payment attempts ───────────────────────────────────────────────────────
+  //
+  // NO REWARDS REQUEST INSIDE A TRANSACTION (migration 012; see
+  // docs/architecture/events-points-hold-sync.md). Each operation is:
+  //
+  //   1. a short transaction that records the DESIRED state on the order, bumps
+  //      `points_sync_generation` and enqueues a SYNC_POINTS_HOLD item in the
+  //      same commit — so a crash one instruction later strands nothing;
+  //   2. `syncPointsHold`, with no lock held, which inspects Rewards, applies
+  //      only what is missing, and records the generation as synced by
+  //      compare-and-set.
+  //
+  // The LOCAL state is what makes payment safe (release refuses while an
+  // attempt or a live intent exists, in code and by trigger). Rewards' copy of
+  // the attempt is a second guard, brought in line as soon as Rewards answers.
+
+  /** Live or succeeded payment intents for an order, read inside the caller's
+   *  transaction. A declined intent is REQUIRES_PAYMENT, i.e. still live. */
+  async #intentCounts(client, orderId) {
+    const { rows } = await client.query(`
+      select count(*) filter (where status in ('REQUIRES_PAYMENT','PROCESSING'))::int as live,
+             count(*) filter (where status = 'SUCCEEDED')::int as succeeded
+        from ticketing.payment_intents where order_id = $1
+    `, [orderId]);
+    return rows[0];
+  }
+
+  async #intentStatus(client, orderId, providerIntentId) {
+    const { rows } = await client.query(
+      "select status from ticketing.payment_intents where order_id = $1 and provider_intent_id = $2",
+      [orderId, providerIntentId]);
+    return rows[0]?.status ?? null;
+  }
+
+  async #enqueueSync(client, orderId, memberRef, generation, { delaySeconds = 0, suffix = "" } = {}) {
+    await client.query(`
+      insert into ticketing.outbox (kind, order_id, dedupe_key, payload, next_attempt_at)
+      values ('SYNC_POINTS_HOLD', $1, $2, $3, now() + make_interval(secs => $4))
+      on conflict (dedupe_key) do nothing
+    `, [orderId, `points-sync:${orderId}:${generation}${suffix}`, JSON.stringify({ memberRef, generation }),
+      delaySeconds]);
+  }
+
+  async #enqueueReleaseVerification(client, orderId, memberRef, delaySeconds = RELEASE_VERIFY_DELAY_SECONDS) {
+    await client.query(`
+      insert into ticketing.outbox (kind, order_id, dedupe_key, payload, next_attempt_at)
+      values ('SYNC_POINTS_HOLD', $1, $2, $3, now() + make_interval(secs => $4))
+      on conflict (dedupe_key) do nothing
+    `, [orderId, `points-verify-released:${orderId}`, JSON.stringify({ memberRef, verifyReleased: true }),
+      delaySeconds]);
+  }
+
+  /**
+   * Open (or confirm) the payment attempt ON AN ALREADY LOCKED ORDER ROW, inside
+   * the caller's transaction. Used by `attachPaymentAttempt` and by
+   * `PaymentsRepository.createIntent`, which records the provider intent in the
+   * same transaction so no crash can leave a live intent on an order whose
+   * attempt is not open.
+   *
+   * Returns { replayed } — true when this exact attempt was already open.
+   */
+  async openPaymentAttemptLocked(client, row, paymentAttemptRef, { requestId } = {}) {
     if (typeof paymentAttemptRef !== "string" || paymentAttemptRef.length < 1 || paymentAttemptRef.length > 200) {
       throw new OrderError("paymentAttemptRef must be text of 1 to 200 characters", "invalid_request", 400);
     }
-    return this.#tx(async (client) => {
-      const row = await this.#load(client, orderId, memberRef, { lock: true });
-      if (row.status !== "RESERVED" && row.status !== "PENDING_PAYMENT") {
-        throw new OrderError(`An order that is ${row.status} cannot start a payment`, "order_not_payable");
+    if (row.release_requested_at) {
+      throw new OrderError("This order is being released, so a payment cannot start", "release_in_progress");
+    }
+    if (row.status === "PENDING_PAYMENT") {
+      if (row.payment_attempt_ref === paymentAttemptRef) return { replayed: true };
+      // A different attempt is open. It may be replaced only if its intent is
+      // recorded as definitively cancelled (a cancel webhook whose clear has not
+      // run yet). Anything else could still take money.
+      const previous = await this.#intentStatus(client, row.id, row.payment_attempt_ref);
+      if (previous !== "CANCELLED") {
+        throw new OrderError(
+          "A different payment attempt is still open on this order", "payment_attempt_conflict");
       }
-      await client.query(
-        "update ticketing.orders set status = 'PENDING_PAYMENT', payment_attempt_ref = $2 where id = $1",
-        [orderId, paymentAttemptRef]);
-      if (row.points_hold_ref) {
-        await this.rewards.attachPaymentAttempt({
-          memberRef, holdId: row.points_hold_ref, paymentAttemptRef });
-      }
-      await this.#audit(client, {
-        action: "order.payment_attempt_opened", resourceRef: orderId, outcome: "AUTHORISED", requestId });
-      const after = await this.#load(client, orderId, memberRef);
-      return toOrderView(after, await this.#lines(client, orderId));
+    } else if (row.status !== "RESERVED") {
+      throw new OrderError(`An order that is ${row.status} cannot start a payment`, "order_not_payable");
+    }
+    const { rows } = await client.query(`
+      update ticketing.orders
+         set status = 'PENDING_PAYMENT', payment_attempt_ref = $2,
+             points_sync_generation = points_sync_generation + 1
+       where id = $1
+      returning points_sync_generation
+    `, [row.id, paymentAttemptRef]);
+    if (row.points_hold_ref) {
+      await this.#enqueueSync(client, row.id, row.member_ref, rows[0].points_sync_generation);
+    }
+    await this.#audit(client, {
+      action: "order.payment_attempt_opened", resourceRef: row.id, outcome: "AUTHORISED", requestId,
+      payload: { generation: rows[0].points_sync_generation, replaced: row.payment_attempt_ref ?? null },
     });
+    return { replayed: false };
+  }
+
+  /** Lock the order in the caller's transaction and open the attempt on it. */
+  async openPaymentAttempt(client, orderId, memberRef, paymentAttemptRef, { requestId } = {}) {
+    const row = await this.#load(client, orderId, memberRef, { lock: true });
+    return this.openPaymentAttemptLocked(client, row, paymentAttemptRef, { requestId });
+  }
+
+  /** A payment attempt is opened. From here the order cannot be released until
+   *  the attempt is cleared with a definitive provider outcome — at any age. */
+  async attachPaymentAttempt(orderId, memberRef, paymentAttemptRef, { requestId } = {}) {
+    await this.#tx(async (client) => {
+      const row = await this.#load(client, orderId, memberRef, { lock: true });
+      await this.openPaymentAttemptLocked(client, row, paymentAttemptRef, { requestId });
+      await this.#fault("attach:before-commit");
+    });
+    await this.#fault("attach:after-commit");
+    return this.#syncInline(orderId, memberRef, requestId);
   }
 
   /**
@@ -629,25 +762,57 @@ export class OrdersRepository {
    *
    * This is the only way back out of PENDING_PAYMENT without paying, and it
    * exists as a separate step precisely so that "we stopped hearing from the
-   * provider" cannot be mistaken for "the payment failed". An unknown outcome
-   * leaves the attempt open, the order held, and a human to resolve it.
+   * provider" cannot be mistaken for "the payment failed". It refuses while any
+   * intent for the order is still live — a DECLINE leaves the intent payable.
+   *
+   * `paymentAttemptRef`, when given, names the attempt being closed: a clear for
+   * an attempt that has since been replaced is a no-op, and repeating a clear
+   * that already happened returns the order rather than an error.
    */
-  async clearPaymentAttempt(orderId, memberRef, { requestId } = {}) {
-    return this.#tx(async (client) => {
+  async clearPaymentAttempt(orderId, memberRef, { requestId, paymentAttemptRef } = {}) {
+    const outcome = await this.#tx(async (client) => {
       const row = await this.#load(client, orderId, memberRef, { lock: true });
       if (row.status !== "PENDING_PAYMENT") {
+        if (paymentAttemptRef && row.status === "RESERVED"
+          && await this.#intentStatus(client, orderId, paymentAttemptRef) === "CANCELLED") {
+          return "replayed";
+        }
         throw new OrderError("There is no open payment attempt on this order", "no_payment_attempt");
       }
-      await client.query(
-        "update ticketing.orders set status = 'RESERVED', payment_attempt_ref = null where id = $1", [orderId]);
+      if (paymentAttemptRef && row.payment_attempt_ref !== paymentAttemptRef) {
+        // A late clear for an attempt that has already been replaced. Clearing
+        // the new one would open a payable order to release.
+        return "stale";
+      }
+      const counts = await this.#intentCounts(client, orderId);
+      if (counts.succeeded > 0) {
+        throw new OrderError("This order has a successful payment; it will be settled, not reopened",
+          "already_paid");
+      }
+      if (counts.live > 0) {
+        throw new OrderError(
+          "A payment for this order can still complete with the provider, so the attempt stays open. "
+          + "Cancel it with the provider first.", "payment_in_flight");
+      }
+      const { rows } = await client.query(`
+        update ticketing.orders
+           set status = 'RESERVED', payment_attempt_ref = null,
+               points_sync_generation = points_sync_generation + 1
+         where id = $1
+        returning points_sync_generation
+      `, [orderId]);
       if (row.points_hold_ref) {
-        await this.rewards.clearPaymentAttempt({ memberRef, holdId: row.points_hold_ref });
+        await this.#enqueueSync(client, orderId, memberRef, rows[0].points_sync_generation);
       }
       await this.#audit(client, {
-        action: "order.payment_attempt_cleared", resourceRef: orderId, outcome: "AUTHORISED", requestId });
-      const after = await this.#load(client, orderId, memberRef);
-      return toOrderView(after, await this.#lines(client, orderId));
+        action: "order.payment_attempt_cleared", resourceRef: orderId, outcome: "AUTHORISED", requestId,
+        payload: { generation: rows[0].points_sync_generation, paymentAttemptRef: row.payment_attempt_ref },
+      });
+      await this.#fault("clear:before-commit");
+      return "cleared";
     });
+    if (outcome === "cleared") await this.#fault("clear:after-commit");
+    return this.#syncInline(orderId, memberRef, requestId);
   }
 
   /**
@@ -686,9 +851,21 @@ export class OrdersRepository {
       if (moved.rowCount === 0) {
         throw new OrderError("This order's tickets are no longer held", "reservation_lost");
       }
-      await client.query(
-        "update ticketing.orders set status = 'PAID', paid_at = now(), payment_attempt_ref = null where id = $1",
-        [orderId]);
+      // PAYMENT WINS over a release that has not yet completed: money moved, so
+      // the seat is the customer's and the pending release request is dropped
+      // (recorded, not silently). A release that already completed is refused
+      // above (RELEASED cannot be settled) and lands in the attention queue.
+      await client.query(`
+        update ticketing.orders
+           set status = 'PAID', paid_at = now(), payment_attempt_ref = null,
+               release_requested_reason = null, release_requested_at = null
+         where id = $1
+      `, [orderId]);
+      if (row.release_requested_at) {
+        await this.#audit(client, {
+          action: "order.release_request_superseded_by_payment", resourceRef: orderId, outcome: "AUTHORISED",
+          reason: row.release_requested_reason, requestId });
+      }
       await this.#audit(client, {
         action: "order.paid", resourceRef: orderId, outcome: "AUTHORISED", requestId,
         payload: { payablePence: row.payable_pence, pointsApplied: row.points_applied } });
@@ -727,24 +904,34 @@ export class OrdersRepository {
    *
    * NOT REACHABLE BY A TIMER. A reason is mandatory and there is no member of
    * `order_release_reason` meaning "it got old", because elapsed time is not
-   * evidence that a payment cannot still land. While a payment attempt is open
-   * this refuses at ANY age — the database CHECK
-   * `orders_release_needs_no_attempt` says the same thing independently.
+   * evidence that a payment cannot still land. It refuses at ANY age while a
+   * payment attempt is open or ANY payment intent for the order is live or
+   * succeeded — in this transaction, and again by the database
+   * (`orders_release_needs_no_attempt`, `orders_release_needs_no_live_payment`).
    *
-   * Idempotent: releasing an already-released order returns it unchanged.
+   * SEAT AFTER POINTS. An order with points is not released here: the release
+   * is RECORDED as a request (which also stops any new payment starting), and
+   * `syncPointsHold` returns the seat only after Rewards confirms the points
+   * are released — or confirms no hold exists. The response is RELEASED if that
+   * finished inline, otherwise RESERVED with `releaseRequested` set.
+   *
+   * Idempotent: repeating a release with the same reason returns the original
+   * result; a different reason for the same order is a conflict.
    */
   async release(orderId, memberRef, reason, { requestId } = {}) {
-    const REASONS = ["PAYMENT_FAILED", "PAYMENT_ABANDONED", "CUSTOMER_CANCELLED",
-      "ORDER_EXPIRED_UNPAID", "EVENT_CANCELLED"];
-    if (!REASONS.includes(reason)) {
+    if (!RELEASE_REASONS.includes(reason)) {
       throw new OrderError(
-        `A release reason is required and must be one of ${REASONS.join(", ")}. `
+        `A release reason is required and must be one of ${RELEASE_REASONS.join(", ")}. `
         + "Expiry alone is not a reason: an order may still be paid after its window closes.",
         "release_reason_required", 400);
     }
-    return this.#tx(async (client) => {
+    const outcome = await this.#tx(async (client) => {
       const row = await this.#load(client, orderId, memberRef, { lock: true });
-      if (row.status === "RELEASED") return toOrderView(row, await this.#lines(client, orderId));
+      if (row.status === "RELEASED") {
+        if (row.released_reason === reason) return "final";
+        throw new OrderError(`This order was already released for ${row.released_reason}`,
+          "release_reason_conflict");
+      }
       if (row.status === "PAID" || row.status === "REFUNDED") {
         throw new OrderError(
           "This order was paid. Refund it rather than releasing it.", "already_paid");
@@ -760,22 +947,349 @@ export class OrdersRepository {
           "This order reached payment, so it cannot be released as never-attempted.",
           "release_reason_not_applicable");
       }
-      await client.query(`
-        update ticketing.event_inventory
-           set held = held - $2, updated_at = now()
-         where event_id = $1 and held >= $2
-      `, [row.event_id, row.quantity]);
-      await client.query(
-        "update ticketing.orders set status = 'RELEASED', released_reason = $2, released_at = now() where id = $1",
-        [orderId, reason]);
-      if (row.points_hold_ref) {
-        await this.rewards.release({ memberRef, holdId: row.points_hold_ref, reason });
+      const counts = await this.#intentCounts(client, orderId);
+      if (counts.succeeded > 0) {
+        throw new OrderError("This order has a successful payment. Refund it; do not release it.", "already_paid");
       }
+      if (counts.live > 0) {
+        throw new OrderError(
+          "A payment for this order can still complete with the provider. Cancel it first; nothing was released.",
+          "payment_in_flight");
+      }
+
+      if (row.release_requested_at) {
+        if (row.release_requested_reason !== reason) {
+          throw new OrderError(`A release for ${row.release_requested_reason} is already in progress`,
+            "release_reason_conflict");
+        }
+        return "requested";
+      }
+
+      if (row.points_applied === 0) {
+        // No points anywhere: nothing external to confirm, so the seat goes
+        // back in this transaction.
+        await this.#returnInventory(client, row);
+        await client.query(
+          "update ticketing.orders set status = 'RELEASED', released_reason = $2, released_at = now() where id = $1",
+          [orderId, reason]);
+        await this.#audit(client, {
+          action: "order.released", resourceRef: orderId, outcome: "AUTHORISED", reason, requestId });
+        await this.#fault("release:before-commit");
+        return "final";
+      }
+
+      const { rows } = await client.query(`
+        update ticketing.orders
+           set release_requested_reason = $2, release_requested_at = now(),
+               points_sync_generation = points_sync_generation + 1
+         where id = $1
+        returning points_sync_generation
+      `, [orderId, reason]);
+      await this.#enqueueSync(client, orderId, memberRef, rows[0].points_sync_generation);
       await this.#audit(client, {
-        action: "order.released", resourceRef: orderId, outcome: "AUTHORISED", reason, requestId });
-      const after = await this.#load(client, orderId, memberRef);
-      return toOrderView(after, await this.#lines(client, orderId));
+        action: "order.release_requested", resourceRef: orderId, outcome: "AUTHORISED", reason, requestId,
+        payload: { generation: rows[0].points_sync_generation } });
+      await this.#fault("release:before-commit");
+      return "requested";
     });
+    if (outcome === "final") return this.get(orderId, memberRef);
+    await this.#fault("release:after-commit");
+    return this.#syncInline(orderId, memberRef, requestId);
+  }
+
+  async #returnInventory(client, row) {
+    const moved = await client.query(`
+      update ticketing.event_inventory
+         set held = held - $2, updated_at = now()
+       where event_id = $1 and held >= $2
+    `, [row.event_id, row.quantity]);
+    if (moved.rowCount === 0) {
+      throw new OrderError("This order's tickets are not recorded as held; nothing was released",
+        "reservation_lost");
+    }
+  }
+
+  // ── Bringing Rewards in line ────────────────────────────────────────────────
+
+  /** Run a sync now, best effort. The local state is already committed and the
+   *  queued item remains, so an unreachable or contradicting Rewards only
+   *  delays convergence. Returns the order as it now stands. */
+  async #syncInline(orderId, memberRef, requestId) {
+    try {
+      await this.syncPointsHold({ orderId, memberRef, requestId });
+    } catch (error) {
+      if (!(error instanceof RewardsUnavailableError || error instanceof RewardsRefusedError
+        || error instanceof OrderError)) throw error;
+    }
+    return this.get(orderId, memberRef);
+  }
+
+  #contradiction(message, code) {
+    return new OrderError(`${message} This needs a person; nothing was changed to hide it.`, code, 409);
+  }
+
+  /** Re-read, without a lock, that a release may still go ahead. Called right
+   *  before each Rewards call that would give points back. */
+  async #assertStillReleasable(orderId, memberRef) {
+    const fresh = await this.#load(this.pool, orderId, memberRef);
+    if (fresh.status !== "RESERVED" || !fresh.release_requested_at || fresh.payment_attempt_ref) {
+      throw new OrderError("The release was superseded before Rewards was asked", "release_superseded");
+    }
+    const counts = await this.#intentCounts(this.pool, orderId);
+    if (counts.live > 0 || counts.succeeded > 0) {
+      throw new OrderError("A payment for this order can still complete or already has", "payment_in_flight");
+    }
+  }
+
+  /**
+   * Bring the Rewards hold to this order's desired state, then record it.
+   *
+   * NO LOCK AND NO TRANSACTION IS HELD WHILE REWARDS IS ASKED ANYTHING. The
+   * steps are: read the order; INSPECT Rewards (a successful call whose response
+   * was lost shows up here as already applied, and is not repeated); apply only
+   * what differs; then record by compare-and-set on `points_sync_generation`.
+   *
+   * Superseded while working (the order's desired state changed): the newer
+   * generation's item does the work, and a verification for it is enqueued too,
+   * because a Rewards write from THIS run may have landed after that newer run
+   * inspected. A lease that expired is never taken to mean this run stopped.
+   *
+   * Unknown outcome (Rewards unreachable) or a contradiction (points redeemed or
+   * released for a live order, a recorded hold Rewards does not know): THROWN.
+   * Nothing is released or rewritten to make the two agree.
+   */
+  async syncPointsHold({ orderId, memberRef, requestId }) {
+    const row = await this.#load(this.pool, orderId, memberRef);
+    const generation = row.points_sync_generation;
+    const key = (op) => `events-order:${orderId}:g${generation}:${op}`;
+
+    if (row.status === "PAID" || row.status === "REFUNDED") {
+      // Settlement owns a paid order's hold: redeem clears the attempt.
+      return this.#recordSynced(orderId, memberRef, generation, requestId, { owner: "settlement" });
+    }
+    if (row.status === "RELEASED") {
+      return this.#verifyReleased(row, requestId);
+    }
+
+    const wantRelease = Boolean(row.release_requested_at);
+    const desiredAttempt = row.status === "PENDING_PAYMENT" ? row.payment_attempt_ref : null;
+
+    if (!wantRelease && !row.points_hold_ref) {
+      // No hold recorded and nothing to give back: either no points, or the
+      // hold is still being taken (COMPLETE_POINTS_HOLD owns that; an order
+      // cannot open a payment until it is HELD).
+      return this.#recordSynced(orderId, memberRef, generation, requestId, { owner: "none" });
+    }
+
+    // Throws when Rewards cannot be asked: unknown is not "nothing held".
+    const remote = await this.rewards.inspect({ memberRef, orderRef: orderId });
+    await this.#fault("sync:after-inspect");
+    const status = remote?.known ? String(remote.status ?? "").toUpperCase() : "NONE";
+    let releasedHoldId = null;
+
+    if (status === "NONE") {
+      if (row.points_hold_ref) {
+        throw this.#contradiction("Rewards has no hold for this order, but one is recorded.", "points_hold_missing");
+      }
+      // wantRelease with no hold anywhere: nothing to give back.
+    } else if (status === "REDEEMED") {
+      throw this.#contradiction("Rewards reports these points as spent for an order that is not paid.",
+        "points_hold_redeemed_unexpectedly");
+    } else if (status === "RELEASED") {
+      if (!wantRelease) {
+        throw this.#contradiction("Rewards reports these points as released while the order is still live.",
+          "points_hold_released_externally");
+      }
+      releasedHoldId = remote.holdId;
+    } else if (status === "HELD") {
+      if (row.points_hold_ref && remote.holdId !== row.points_hold_ref) {
+        throw this.#contradiction("Rewards holds a different hold for this order than the one recorded.",
+          "points_hold_mismatch");
+      }
+      if (wantRelease) {
+        if (remote.paymentAttemptRef) {
+          // Rewards still records an attempt this order no longer has. Confirm
+          // afresh that nothing can pay before telling Rewards otherwise.
+          await this.#assertStillReleasable(orderId, memberRef);
+          await this.#rewardsWrite(() => this.rewards.clearPaymentAttempt({
+            memberRef, holdId: remote.holdId, idempotencyKey: key("clear") }));
+        }
+        await this.#assertStillReleasable(orderId, memberRef);
+        await this.#rewardsWrite(() => this.rewards.release({
+          memberRef, holdId: remote.holdId, reason: row.release_requested_reason,
+          idempotencyKey: key("release") }), { alreadyDone: "hold_released" });
+        releasedHoldId = remote.holdId;
+      } else if ((remote.paymentAttemptRef ?? null) !== desiredAttempt) {
+        await this.#rewardsWrite(() => (desiredAttempt
+          ? this.rewards.attachPaymentAttempt({
+            memberRef, holdId: remote.holdId, paymentAttemptRef: desiredAttempt, idempotencyKey: key("attach") })
+          : this.rewards.clearPaymentAttempt({
+            memberRef, holdId: remote.holdId, idempotencyKey: key("clear") })));
+      }
+    } else {
+      throw this.#contradiction(`Rewards reported an unrecognised hold status (${status || "empty"}).`,
+        "points_hold_status_unrecognised");
+    }
+    await this.#fault("sync:after-rewards");
+
+    if (wantRelease) return this.#finalizeRelease(orderId, memberRef, generation, releasedHoldId, requestId);
+    return this.#recordSynced(orderId, memberRef, generation, requestId, { attempt: desiredAttempt });
+  }
+
+  /** A Rewards mutation. Refusals that only a pre-existing, contradicting state
+   *  can produce are contradictions; `alreadyDone` names the refusal that means
+   *  the wanted outcome already holds. Transport failures propagate (unknown). */
+  async #rewardsWrite(call, { alreadyDone } = {}) {
+    try {
+      return await call();
+    } catch (error) {
+      if (!(error instanceof RewardsRefusedError)) throw error;
+      if (alreadyDone && error.code === alreadyDone) return null;
+      if (error.code === "already_redeemed") {
+        throw this.#contradiction("Rewards reports these points as spent for an order that is not paid.",
+          "points_hold_redeemed_unexpectedly");
+      }
+      if (error.code === "hold_released") {
+        throw this.#contradiction("Rewards reports these points as released while the order is still live.",
+          "points_hold_released_externally");
+      }
+      throw error;
+    }
+  }
+
+  /** Mark SYNC items for generations up to `generation` done. Items a worker is
+   *  still performing keep their lease token; its completion or failure only
+   *  lands on a PENDING row (payments.js), so this cannot be undone by it. */
+  async #closeSyncItems(client, orderId, generation) {
+    await client.query(`
+      update ticketing.outbox set status = 'DONE', completed_at = now()
+       where order_id = $1 and kind = 'SYNC_POINTS_HOLD' and status = 'PENDING'
+         and (payload->>'generation') is not null and (payload->>'generation')::int <= $2
+    `, [orderId, generation]);
+  }
+
+  async #recordSynced(orderId, memberRef, generation, requestId, detail) {
+    return this.#tx(async (client) => {
+      const moved = await client.query(`
+        update ticketing.orders set points_synced_generation = $2
+         where id = $1 and points_sync_generation = $2 and points_synced_generation < $2
+        returning id
+      `, [orderId, generation]);
+      if (moved.rowCount === 0) {
+        const { rows } = await client.query(
+          "select points_sync_generation from ticketing.orders where id = $1", [orderId]);
+        const current = rows[0].points_sync_generation;
+        if (current > generation) {
+          await this.#enqueueSync(client, orderId, memberRef, current, { suffix: `:after-${generation}` });
+          return { action: "superseded", generation, current };
+        }
+        return { action: "already_synced", generation };
+      }
+      await this.#closeSyncItems(client, orderId, generation);
+      await this.#audit(client, {
+        action: "order.points_hold_synced", resourceRef: orderId, outcome: "AUTHORISED", requestId,
+        payload: { generation, ...detail } });
+      await this.#fault("sync:record-before-commit");
+      return { action: "synced", generation, ...detail };
+    });
+  }
+
+  async #finalizeRelease(orderId, memberRef, generation, releasedHoldId, requestId) {
+    return this.#tx(async (client) => {
+      const fresh = await this.#load(client, orderId, memberRef, { lock: true });
+      if (fresh.status === "RELEASED") return { action: "already_released" };
+      if (fresh.status !== "RESERVED" || !fresh.release_requested_at) {
+        // Payment won (PAID), or the request is otherwise gone. If Rewards has
+        // already released the points, settlement's redeem will refuse and the
+        // settlement item escalates. Recorded here so it is not a mystery.
+        await this.#audit(client, {
+          action: "order.release_not_finalised", resourceRef: orderId, outcome: "FAILED", requestId,
+          reason: `order is ${fresh.status}`, payload: { generation, pointsReleased: Boolean(releasedHoldId) } });
+        return { action: "release_superseded", status: fresh.status };
+      }
+      if (fresh.points_sync_generation !== generation) {
+        await this.#enqueueSync(client, orderId, memberRef, fresh.points_sync_generation,
+          { suffix: `:after-${generation}` });
+        return { action: "superseded", generation, current: fresh.points_sync_generation };
+      }
+      const counts = await this.#intentCounts(client, orderId);
+      if (fresh.payment_attempt_ref || counts.live > 0 || counts.succeeded > 0) {
+        throw new OrderError("A payment for this order can still complete or already has; nothing was released",
+          "payment_in_flight");
+      }
+      if (fresh.points_hold_ref && fresh.points_hold_ref !== releasedHoldId) {
+        // A hold was recorded after Rewards was inspected. It has not been given
+        // back, so the seat must not be either. The next run releases it.
+        throw new OrderError("A points hold was recorded while the release was in progress", "points_hold_changed");
+      }
+      await this.#returnInventory(client, fresh);
+      await client.query(`
+        update ticketing.orders
+           set status = 'RELEASED', released_reason = release_requested_reason, released_at = now(),
+               release_requested_reason = null, release_requested_at = null,
+               points_synced_generation = $2,
+               points_hold_ref = coalesce(points_hold_ref, $3),
+               points_hold_status = case
+                 when $3::text is not null then 'RELEASED'
+                 when points_applied > 0 then 'FAILED'
+                 else points_hold_status end
+         where id = $1
+      `, [orderId, generation, releasedHoldId]);
+      await this.#closeSyncItems(client, orderId, generation);
+      // One more look later, for a hold that lands after this (a `reserve`
+      // that was still in flight when Rewards was inspected).
+      await this.#enqueueReleaseVerification(client, orderId, memberRef);
+      await this.#audit(client, {
+        action: "order.released", resourceRef: orderId, outcome: "AUTHORISED",
+        reason: fresh.release_requested_reason, requestId,
+        payload: { generation, pointsHoldReleased: Boolean(releasedHoldId) } });
+      await this.#fault("release:finalize-before-commit");
+      return { action: "released", generation };
+    });
+  }
+
+  /**
+   * An order that is already RELEASED: make sure Rewards is not still holding
+   * its points (a hold that landed after the release looked, or an attempt
+   * flag left behind). Gives points back; never changes the seat.
+   */
+  async #verifyReleased(row, requestId) {
+    if (row.points_applied === 0) return { action: "no_points" };
+    const remote = await this.rewards.inspect({ memberRef: row.member_ref, orderRef: row.id });
+    const status = remote?.known ? String(remote.status ?? "").toUpperCase() : "NONE";
+    if (status === "NONE") return { action: "nothing_held" };
+    if (status === "REDEEMED") {
+      throw this.#contradiction("Rewards reports these points as spent for a released order.",
+        "points_hold_redeemed_unexpectedly");
+    }
+    if (status === "HELD") {
+      if (remote.paymentAttemptRef) {
+        await this.#rewardsWrite(() => this.rewards.clearPaymentAttempt({
+          memberRef: row.member_ref, holdId: remote.holdId,
+          idempotencyKey: `events-order:${row.id}:released:clear` }));
+      }
+      await this.#rewardsWrite(() => this.rewards.release({
+        memberRef: row.member_ref, holdId: remote.holdId, reason: row.released_reason ?? "ORDER_ABANDONED",
+        idempotencyKey: `events-order:${row.id}:released:release` }), { alreadyDone: "hold_released" });
+    } else if (status !== "RELEASED") {
+      throw this.#contradiction(`Rewards reported an unrecognised hold status (${status || "empty"}).`,
+        "points_hold_status_unrecognised");
+    }
+    await this.#tx(async (client) => {
+      const updated = await client.query(`
+        update ticketing.orders
+           set points_hold_ref = coalesce(points_hold_ref, $2), points_hold_status = 'RELEASED'
+         where id = $1 and status = 'RELEASED' and points_hold_status in ('HELD','FAILED','PENDING')
+           and (points_hold_ref is null or points_hold_ref = $2)
+        returning id
+      `, [row.id, remote.holdId]);
+      if (updated.rowCount > 0 || status === "HELD") {
+        await this.#audit(client, {
+          action: "order.points_released_after_release", resourceRef: row.id, outcome: "AUTHORISED", requestId,
+          payload: { rewardsStatusBefore: status } });
+      }
+    });
+    return { action: status === "HELD" ? "late_hold_released" : "already_released" };
   }
 
   /**
