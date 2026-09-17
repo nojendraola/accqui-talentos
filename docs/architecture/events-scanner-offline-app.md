@@ -144,20 +144,44 @@ trust domain; a production build never does).
   screen explains why.
 - **Storage:**
   - Browser storage durability is conditional.
-  - Scanning requires `navigator.storage.persisted()` to be true; on iPhone that is expected to
-    mean a Home Screen app, but this is not yet verified on a device.
+  - Scanning requires `navigator.storage.persisted()` to be true. On one iPhone (17 September 2026)
+    the scanner opened from the Home Screen was granted it and could scan; other iOS versions and
+    Safari tabs are not verified.
   - Clearing all site data is detectable only on the server side, as above.
 - **Browsers:**
   - The Claude app's built-in browser cannot register service workers ("unknown error when
     fetching the script"), so its offline reload was not demonstrated there.
-  - The demonstration used Chrome through Playwright.
+  - Automated tests use Chrome through Playwright. One iPhone (Safari, Home Screen app) was tested by
+    hand; results in `events-scanner-phone-testing.md`.
 - **Not tested:**
-  - physical phones, iOS Safari and Android Chrome (see `events-scanner-phone-testing.md`);
-  - camera decoding on real devices;
-  - real storage eviction;
+  - Android Chrome (no device available);
+  - other iPhones and iOS versions;
+  - real storage eviction, and the storage-loss cases on a physical phone;
   - sustained offline operation;
   - production keys.
-- **Release blocker: offline reload after the database is deleted (cause found; fix awaits CI).**
+- **Release blocker: "Offline ready" on a first install without an offline page copy (fixed; awaits
+  CI and an iPhone re-test).**
+  - **What happened (real iPhone, 17 September 2026):** the Home Screen app was opened once, paired,
+    downloaded its pack and scanned, all in that one page. It showed **Offline ready**. Offline, iOS
+    reloaded the app and it could not open ("FetchEvent.respondWith received an error: Error: offline
+    and not cached"). Admissions were not lost, and no false ADMIT was shown, but the door phone was
+    stuck until it had a connection again.
+  - **Cause:** the page that registers the service worker never passes through it, so no page copy
+    was saved until a later navigation. Readiness only checked that a worker was in control. Every
+    automated test reloaded the phone online before going offline, which always saved a copy.
+  - **Fix:** the app asks the worker to save a complete page copy (`cache-scanner-page`) and shows
+    Offline ready only once `offline-shell.ts` finds the page and every asset it references in the
+    cache.
+  - **Coverage:** `events-scanner-offline-first-install.spec.ts`: exactly one `/scanner` load online,
+    then an offline reopen in a new tab must start the paired scanner. It fails on `b528f01` with
+    `net::ERR_FAILED` after Offline ready was shown, and passes with the fix (local Chrome, headless and
+    headed). `tests/unit/events-scanner-offline-shell.test.ts` checks the worker and the check agree
+    on cache name, page key and asset rule.
+- **Fixed with it: a stale green ADMIT after handover.** On the same iPhone, "ADMIT · saved as #3"
+  stayed under the pairing form after the phone surrendered. When the phone cannot scan, only
+  refusals stay on screen; handover clears the result. Covered by the same spec.
+- **Release blocker: offline reload after the database is deleted (fix passed CI and an iPhone
+  offline reopen; database-deletion case not yet repeated on a phone).**
   - **What happened:** in GitHub Actions' headless Chromium, an OFFLINE reload right after the
     scanner's IndexedDB database was deleted left the page on "Checking scanner storage… (starting)":
     no ADMIT and no Offline ready, but also no escalation message. React never hydrated.
@@ -177,10 +201,14 @@ trust domain; a production build never does).
     condition, forced and asserted). Locally, desktop Chrome headless and headed: the last two fail
     without the fix and all three pass with it. The online-reload step in
     `events-scanner-offline.spec.ts` stays as separate coverage.
-  - **Still to check:** CI's bundled headless Chromium, and the iPhone. A production build cannot run
-    the scanner at all (the preview guard refuses in production), so this is development-only.
-- **Original stack exposure:** the original development stack (:8100, :3000) listens on all
-  interfaces; rebinding it to loopback awaits approval.
+  - **Verified since:** CI run 35212989118 on `b528f01` (bundled headless Chromium): all three
+    release-blocker tests passed. On the iPhone, closing the Home Screen app completely and reopening
+    it offline started the scanner straight away with its saved admissions (no reload loop).
+  - **Still to check:** the database-deletion case itself on a physical phone. A production build
+    cannot run the scanner at all (the preview guard refuses in production), so this is
+    development-only.
+- **Original stack exposure (resolved 17 September 2026):** with the product owner's approval the
+  original development stack (:8100, :3000) was restarted bound to 127.0.0.1.
 
 ## 4. Evidence (what ran where)
 
@@ -190,10 +218,13 @@ trust domain; a production build never does).
 | Unit tests (Vitest) | Local | 1,080/1,080 |
 | `tsc`, eslint on changed files | Local | Clean |
 | `events-scanner-offline.spec.ts`, three tests (offline flow; camera, reference, race, handover; storage loss and persistence), Chrome via Playwright | Local, **desktop Chrome, not a phone** | 6/6 over 2 repeats |
-| Phone gateway restrictions (`phone-proxy.mjs`) | Local self-test | Allowed paths 200/401; staff and member paths 404; a client not on the allow-list is dropped |
-| Same spec, headless Chromium | CI Events job | See the PR |
+| Phone gateway restrictions (`phone-proxy.mjs`) | Local self-test | Allowed paths 200/401; staff and member paths 404; a client not on the allow-list is dropped. A `..` path bypass found and fixed 17 Sep; 16 bypass probes then 404 |
+| Release-blocker specs (`…-reload-blocker`, `…-first-install`) and the original spec, 7 tests | Local, desktop Chrome headless (first-install also headed) | 7/7 with the fixes; the first-install test fails on `b528f01` |
+| Scanner unit tests (Vitest) | Local | 53/53 |
+| Same specs, headless Chromium | CI Events job | `b528f01`: 6/6 (run 35212989118); later commits: see the PR |
 | Production build | CI general job | See the PR |
-| Physical phone | **None** | Not run |
+| Physical iPhone (Safari, Home Screen app) | Hand test, 17 Sep 2026 | See `events-scanner-phone-testing.md`: steps 1–8 passed, two defects found and fixed, re-test pending |
+| Android Chrome | **None** | No device available |
 
 The demonstration covers:
 - close sales;

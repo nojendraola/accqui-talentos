@@ -1,8 +1,10 @@
 # Testing the development scanner on a real phone
 
 Status, 17 September 2026:
-- **Physical phone tests:** not yet run. Setup awaits the user's approval.
-- **Scope:** development only.
+- **iPhone Safari (Home Screen app):** guided steps 1–8 run on one iPhone. Two defects found and fixed
+  (see [Results](#results-iphone-17-september-2026)); a re-test on a fresh install is pending.
+- **Android Chrome:** not tested; no device available.
+- **Scope:** development only, dedicated test data (database `events_scanner_dev`).
 - **Never:** a public tunnel; bypassing a certificate warning.
 
 ## Why a phone cannot simply open `http://<mac>:3100/scanner`
@@ -39,12 +41,19 @@ trusts**, or reached as `localhost` on the phone.
   - scanner pages answer 200, and the device API answers 401 without credentials;
   - `/staff/events`, member pages and staff APIs answer 404;
   - a client that is not on the allow-list is dropped.
+
+  **Fixed before any phone connected (17 September 2026):** the allow-list judged the raw path, but the
+  website resolves `..` itself, so `/_next/static/../../staff/events` returned the staff page (200).
+  The gateway now refuses dot segments, encoded dots, slashes, backslashes and percent signs, `//`, and
+  any path that normalises differently. `/_next/image` was removed (the scanner uses no optimised
+  images, and that endpoint fetches other site paths). Re-tested: every scanner asset 200, the device
+  API 401, and 16 bypass probes 404.
 - **Test data only:** a dedicated database `events_scanner_dev` with test tickets. The main
   development database and the £30 booking are not touched.
 
 **Found and fixed while preparing:** the scanner demo stack listened on all network interfaces. It
-now binds to `127.0.0.1`. The ORIGINAL development stack (Events service :8100, website :3000)
-still listens on all interfaces; restarting it bound to loopback needs the user's approval.
+now binds to `127.0.0.1`. The original development stack (Events service :8100, website :3000) was
+restarted bound to loopback with the user's approval.
 
 ## Options
 
@@ -75,6 +84,11 @@ forwarding is itself a connection.
    - **Android:** Settings → Security → *Encryption & credentials* → *Install a certificate* →
      *CA certificate*.
 
+   Check the trust switch is **green** (knob on the right). On the test iPhone the profile was
+   installed but full trust was still off, and Safari showed "This Connection Is Not Private". The
+   visit that continued past that warning was closed at once; its website data was deleted and Safari
+   force-quit before continuing, and nothing was paired from it.
+
    This is trusting a certificate deliberately, not clicking through a warning. Anyone holding that
    CA key could impersonate websites to this phone, so **remove the profile/certificate from the
    phone and run `mkcert -uninstall` after testing**.
@@ -101,7 +115,7 @@ persistent storage.
 | --- | --- | --- |
 | 1 | Open the scanner on the phone and install it (Home Screen / Install app) | "Pair this phone" shows |
 | 2 | On the Mac staff screen: close sales, **Pair a new phone** and scan the QR; activate; after the development checkout window, prepare the pack; download it on the phone | Staff page shows the pack **recorded** and then **acknowledged**; phone shows **Offline ready** |
-| 3 | Scan a dedicated test ticket QR (Mac: My tickets for the scanner test customer) with the real camera | **ADMIT, saved on this phone as #1** |
+| 3 | Scan a dedicated test ticket QR with the real camera. The customer's My tickets page does not work on the scanner stack (it needs Supabase sign-in, which that stack deliberately lacks), so the QR codes are rendered on the Mac from the scanner service's own ticket list into a local file | **ADMIT, saved on this phone as #1** |
 | 4 | Turn off Wi-Fi and mobile data (and unplug USB) | Phone shows **Offline** |
 | 5 | Scan the second test ticket, then scan it again | ADMIT; then **DO NOT ADMIT — Already admitted on this phone** |
 | 6 | Close the app completely and reopen it offline | Still **Offline ready**; "Not yet sent: 1"; scanning that ticket still refused |
@@ -120,6 +134,41 @@ data):
 | --- | --- |
 | Desktop Chrome (Playwright, headed channel) | Tested: 3 end-to-end tests, including storage loss |
 | Headless Chromium (CI) | Tested in the Events job |
-| iPhone Safari | **Not tested**: awaiting device and setup approval |
-| Android Chrome | **Not tested**: awaiting device and setup approval |
+| iPhone Safari, Home Screen app (one device) | **Tested by hand**, 17 September 2026: steps 1–8. Re-test of the fixes pending |
+| Android Chrome | **Not tested**: no device available |
 | iOS Simulator (Xcode) | Not a substitute: no real camera and no physical-device storage behaviour |
+
+## Results: iPhone, 17 September 2026
+
+Setup: iPhone on the same private Wi-Fi, development CA profile installed with full trust (fingerprint
+checked), gateway limited to that phone's address. Scanner stack at `b528f01`. Event "iPhone scanner
+test", three test tickets. Every server-side claim below was checked in `events_scanner_dev` and in the
+gateway log; screenshots were provided by the tester unless noted.
+
+| Step | Result | Evidence |
+| --- | --- | --- |
+| 1 Open, Home Screen app | Pass (after trust was switched on; see above) | Home Screen app full screen, "Pair this phone" |
+| 2 Pair, activate, pack | Pass | Device REGISTERED then ACTIVE (authority 1); pack v1, 3 tickets, DEVELOPMENT, acknowledged 12:25:19; persistent storage granted (scanning enabled) |
+| 3 Real camera scan online | Pass | ADMIT #1; server row sequence 1, received 60 ms after the phone saved it; live camera picture seen by the tester |
+| 4 Offline | **Defect 1** | The phone had shown Offline ready, but iOS reloaded the app offline and it could not open ("offline and not cached"). Gateway log: only one `/scanner` load since install, so no page copy existed. After reconnecting, a normal load saved the copy and the step was repeated successfully |
+| 5 Offline ADMIT and repeat | Pass | ADMIT (tester report, no screenshot) then DO NOT ADMIT "Already admitted on this phone, first admitted 12:48:33"; server still had only ticket 1; no phone traffic 12:42–12:58 |
+| 6 Close completely, reopen offline | Pass | Opened straight away (no reload loop): Offline, Offline ready, saved 2, not yet sent 1; repeat scan refused |
+| 7 Reconnect | Pass | Synchronised automatically when Wi-Fi returned; server sequence 2 received 12:58:46; exactly one row per ticket, 0 conflicts, 2 admission uploads in the gateway log |
+| 8a Manual reference | Pass | Admitted reference refused (tester report, no screenshot); unused reference ADMIT #3, received 51 ms later; 3 rows, 0 conflicts |
+| 8b Handover | Pass, **defect 2** | Device SURRENDERED 13:08:41, last synced sequence 3; phone returned to pairing. But the previous green "ADMIT · saved as #3" stayed on screen below the pairing form |
+
+Defects, both fixed in the same commit with a regression test (see `events-scanner-offline-app.md` §3):
+1. **Offline ready without an offline page copy on a first install.** Release blocker until re-tested on
+   the iPhone.
+2. **Stale green ADMIT after handover.**
+
+Other observations:
+- **Cookie notice:** inline at the end of the page in the Home Screen app, below the controls;
+  it no longer covers them.
+- **Status bar overlap (cosmetic):** in the Home Screen app, page content scrolls underneath the
+  status bar.
+- **Missing assets (cosmetic):** `/__nextjs_font/geist-latin.woff2` is outside the gateway allow-list and
+  `/icon-32.png` does not exist (both 404); the page falls back to other fonts and icons.
+
+Not yet done on the phone: the storage-loss checks (they need a new dedicated test event, since all three
+tickets are now admitted) and a re-test of both fixes on a fresh Home Screen install.
