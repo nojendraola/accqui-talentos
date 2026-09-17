@@ -418,7 +418,9 @@ test("lost or missing storage fails closed: no ADMIT, no offline-ready, no silen
   await damageStorage(phone, "database");
   await phone.reload();
   // Storage that cannot even be opened in time also fails closed (open timeout is 5 s).
-  await expect(phone.getByTestId("storage-lost")).toBeVisible({ timeout: 20_000 });
+  await expect(phone.getByTestId("storage-lost")).toBeVisible({ timeout: 25_000 });
+  const stalled = await phone.getByTestId("storage-lost").getAttribute("data-stalled-phase");
+  if (stalled) test.info().annotations.push({ type: "storage stalled", description: `startup stalled at: ${stalled}` });
   await expect(phone.getByTestId("pair")).toHaveCount(0);
   await expect(phone.getByTestId("scanner-input")).toHaveCount(0);
   // The unsynchronised admission never reached the server: nothing claims it was recovered.

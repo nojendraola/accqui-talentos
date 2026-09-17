@@ -92,6 +92,12 @@ export interface JournalRecord extends AdmissionRecord {
   serverReason: string | null;
 }
 
+/** Browser storage calls can stall (blocked opens, pending deletions, permission
+ *  checks). Everything the scanner waits on at startup is bounded. */
+export function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return Promise.race([promise, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`${label} timed out`)), ms))]);
+}
+
 function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
@@ -119,10 +125,7 @@ export async function openScannerStore(): Promise<IDBDatabase> {
   };
   // Opening can wait indefinitely (for example behind a pending deletion). A
   // scanner that cannot open its storage must say so, not spin.
-  const db = await Promise.race([
-    request(open),
-    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Scanner storage did not open in time")), OPEN_TIMEOUT_MS)),
-  ]);
+  const db = await withTimeout(request(open), OPEN_TIMEOUT_MS, "Opening scanner storage");
   // Another tab or a storage clear deleting the database closes this
   // connection; later operations then fail and the app treats it as loss.
   db.onversionchange = () => db.close();
@@ -146,10 +149,12 @@ export async function checkIntegrity(db: IDBDatabase, server?: { lastSyncedSeque
   let records: JournalRecord[];
   try {
     const tx = db.transaction(["state", "journal"], "readonly");
-    device = await request(tx.objectStore("state").get("device"));
-    counter = await request(tx.objectStore("state").get("sequence"));
-    loss = await request(tx.objectStore("state").get("storageLoss"));
-    records = await request(tx.objectStore("journal").getAll());
+    [device, counter, loss, records] = await withTimeout(Promise.all([
+      request(tx.objectStore("state").get("device")),
+      request(tx.objectStore("state").get("sequence")),
+      request(tx.objectStore("state").get("storageLoss")),
+      request(tx.objectStore("journal").getAll()),
+    ]), OPEN_TIMEOUT_MS, "Reading scanner storage");
   } catch {
     return { status: "lost", reason: "STORE_UNAVAILABLE", deviceId: marker?.deviceId ?? null, device: null, localSequence: null };
   }
@@ -180,21 +185,21 @@ export async function recordStorageLoss(db: IDBDatabase | null, integrity: Extra
   try {
     const tx = db.transaction("state", "readwrite", { durability: "strict" });
     tx.objectStore("state").put({ key: "storageLoss", reason: integrity.reason, detectedAt: new Date().toISOString() });
-    await done(tx);
+    await withTimeout(done(tx), OPEN_TIMEOUT_MS, "Recording storage loss");
   } catch { /* the marker still holds it */ }
 }
 
 /** Whether the browser has granted persistent storage (not merely asked). */
 export async function isPersisted(): Promise<boolean | null> {
   if (typeof navigator === "undefined" || !navigator.storage?.persisted) return null;
-  try { return await navigator.storage.persisted(); } catch { return false; }
+  try { return await withTimeout(navigator.storage.persisted(), 3_000, "Checking persistent storage"); } catch { return false; }
 }
 
 /** Ask the browser not to evict this origin's storage. The answer is reported, not assumed. */
 export async function requestPersistence(): Promise<"granted" | "not-granted" | "unsupported"> {
   if (typeof navigator === "undefined" || !navigator.storage?.persist) return "unsupported";
   try {
-    return (await navigator.storage.persist()) ? "granted" : "not-granted";
+    return (await withTimeout(navigator.storage.persist(), 3_000, "Requesting persistent storage")) ? "granted" : "not-granted";
   } catch {
     return "not-granted";
   }

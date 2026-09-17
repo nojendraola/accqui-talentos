@@ -84,7 +84,14 @@ export function ScannerApp() {
   const [pack, setPack] = useState<VerifiedPack | null>(null);
   const [keys, setKeys] = useState<Awaited<ReturnType<typeof loadTrustedKeys>>["keys"] | null>(null);
   const [journal, setJournal] = useState<JournalRecord[]>([]);
-  const [online, setOnline] = useState(true);
+  // Two separate facts: what the browser says about the network, and whether
+  // the last request to the server got an answer. Offline if either says so.
+  const [browserOnline, setBrowserOnline] = useState(true);
+  const [reachable, setReachable] = useState<boolean | null>(null);
+  const online = browserOnline && reachable !== false;
+  const [phase, setPhase] = useState("starting");
+  const phaseRef = useRef("starting");
+  const [stalledPhase, setStalledPhase] = useState<string | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [swControlled, setSwControlled] = useState(false);
   const [server, setServer] = useState<ServerDevice | null>(null);
@@ -136,9 +143,11 @@ export function ScannerApp() {
         if (!globalThis.crypto?.subtle) {
           throw new Error("This browser cannot verify tickets (no Web Crypto). Open the scanner over HTTPS.");
         }
+        setPhase("requesting persistent storage"); phaseRef.current = "requesting persistent storage";
         await requestPersistence();
         let database: IDBDatabase | null = null;
         try {
+          setPhase("opening storage"); phaseRef.current = "opening storage";
           database = await openScannerStore();
         } catch {
           // A phone that never held a scanner simply cannot scan here; one that did has lost its storage.
@@ -150,7 +159,9 @@ export function ScannerApp() {
         }
         if (cancelled) return;
         setDb(database);
+        setPhase("checking storage integrity"); phaseRef.current = "checking storage integrity";
         await refresh(database);
+        setPhase("ready"); phaseRef.current = "ready";
       } catch (error) {
         setFatal(error instanceof Error ? error.message : String(error));
       }
@@ -160,11 +171,29 @@ export function ScannerApp() {
       navigator.serviceWorker.ready.then(() => setSwControlled(!!navigator.serviceWorker.controller)).catch(() => {});
       navigator.serviceWorker.addEventListener("controllerchange", () => setSwControlled(!!navigator.serviceWorker.controller));
     }
-    const update = () => setOnline(navigator.onLine);
+    const update = () => { setBrowserOnline(navigator.onLine); if (navigator.onLine) setReachable(null); };
     update();
+    // Watchdog: whatever stalls, the phone must end in a clear state, never a spinner.
+    const watchdog = window.setTimeout(() => {
+      if (cancelled) return;
+      setStalledPhase(phaseRef.current);
+      setIntegrity((current) => {
+        if (current) return current;
+        if (!hasScannerMarker()) {
+          setFatal("Scanner storage did not respond, so this browser cannot scan.");
+          return current;
+        }
+        const lost: Integrity = { status: "lost", reason: "STORE_UNAVAILABLE", deviceId: null, device: null, localSequence: null };
+        void recordStorageLoss(null, lost);
+        return lost;
+      });
+    }, 15_000);
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
-    return () => { cancelled = true; window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+    return () => {
+      cancelled = true; window.clearTimeout(watchdog);
+      window.removeEventListener("online", update); window.removeEventListener("offline", update);
+    };
   }, [refresh]);
 
   const call = useCallback(async (path: string, init?: { method?: string; body?: unknown; auth?: string }) => {
@@ -190,7 +219,7 @@ export function ScannerApp() {
         packVersion: r.packVersion, sequence: r.sequence, admittedAt: r.admittedAt })) } });
       await markSynced(db, body.results);
       setJournal(await listJournal(db));
-      setOnline(true);
+      setReachable(true);
       const rejected = body.results.filter((r: { status: string }) => r.status === "rejected").length;
       const conflicts = body.results.filter((r: { status: string }) => r.status === "conflict").length;
       setMessage(rejected || conflicts
@@ -198,7 +227,7 @@ export function ScannerApp() {
         : { tone: "good", text: `Synchronised ${unsynced.length} admission(s).` });
       return rejected === 0;
     } catch (error) {
-      if ((error as { status?: number }).status === undefined) setOnline(false);
+      if ((error as { status?: number }).status === undefined) setReachable(false);
       setMessage({ tone: "info", text: "Could not reach the server. Scans stay saved on this phone." });
       return false;
     }
@@ -210,7 +239,7 @@ export function ScannerApp() {
     try {
       const status: ServerDevice = await call("device");
       setServer(status);
-      setOnline(true);
+      setReachable(true);
       if (status.device.storageLossReportedAt) {
         const lost: Integrity = { status: "lost", reason: "BEHIND_SERVER", deviceId: device.deviceId, device, localSequence: null };
         await recordStorageLoss(db, lost);
@@ -220,7 +249,7 @@ export function ScannerApp() {
       }
       await refresh(db, status.device.lastSyncedSequence);
     } catch (error) {
-      if ((error as { status?: number }).status === undefined) setOnline(false);
+      if ((error as { status?: number }).status === undefined) setReachable(false);
     }
   }, [call, db, device, refresh]);
 
@@ -384,7 +413,7 @@ export function ScannerApp() {
   }
 
   if (fatal) return <main className="sc-main sc-scanner"><p className="sc-alert sc-alert--bad">{fatal}</p></main>;
-  if (!integrity) return <main className="sc-main sc-scanner"><p>Checking scanner storage…</p></main>;
+  if (!integrity) return <main className="sc-main sc-scanner"><p data-testid="scanner-starting" data-phase={phase}>Checking scanner storage… ({phase})</p></main>;
 
   const unsynced = journal.filter((r) => !r.syncedAt).length;
   const packValid = !!pack && now >= Date.parse(pack.validFrom) && now < Date.parse(pack.validUntil);
@@ -419,7 +448,7 @@ export function ScannerApp() {
       {message ? <p className={`sc-alert sc-alert--${message.tone}`} role="status">{message.text}</p> : null}
 
       {integrity.status === "lost" ? (
-        <section className="sc-card sc-alert sc-alert--bad" role="alert" data-testid="storage-lost">
+        <section className="sc-card sc-alert sc-alert--bad" role="alert" data-testid="storage-lost" data-stalled-phase={stalledPhase ?? undefined}>
           <h2>Stop scanning with this phone</h2>
           <p><b>{LOSS_TEXT[integrity.reason]}</b> Admissions it saved may be gone, including any it never sent, so it could let someone in twice.</p>
           <p>Tell the event manager now. Digital admission for this event must pause and be escalated.</p>
