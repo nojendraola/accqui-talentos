@@ -334,6 +334,16 @@ and tenant administration remain denied. This permission supports the Admin
 SDK's revocation/disabled-user lookup and does not enable the tenant or route
 traffic.
 
+The first `PlatformRepository` slice is also implemented for the public
+waitlist. The server action now depends on `WaitlistRepository` and receives
+only the business outcomes `created`, `giveaway_completed` or `already_exists`;
+it no longer receives a Supabase client, PostgREST row or provider error. The
+only implementation is still `SupabaseWaitlistRepository`, so production write
+authority is unchanged. A Cloud SQL writer is not permitted until the current
+duplicate/backfill behavior is expressed as one atomic, parameterised
+`INSERT ... ON CONFLICT ... DO UPDATE` operation and staging reconciliation
+proves the welcome-email outcome cannot be duplicated.
+
 - add the four interfaces above;
 - move domains in the stated order;
 - mirror reads from Supabase and GCP for comparison, but keep one writer;
