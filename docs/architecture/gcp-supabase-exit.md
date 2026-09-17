@@ -308,6 +308,23 @@ Exit gate: zero unexplained object differences and no public bucket/object.
 
 ### Phase 5 — application strangler rollout
 
+Status: **bearer identity seam implemented, defaulting to Supabase; no traffic
+has moved**.
+
+The first application seam is deliberately limited to server-side bearer API
+verification. `ACCQUI_BEARER_IDENTITY_MODE` supports `supabase` (the default),
+`dual` and `identity-platform`. Dual mode routes only exact known issuer values
+to their matching verifier; the unverified issuer chooses the verifier but
+never grants identity. Identity Platform verification is tenant-bound, checks
+revocation through the Firebase Admin SDK and uses Cloud Run application-default
+credentials. It requires `ACCQUI_IDENTITY_PLATFORM_PROJECT_ID` (or
+`GOOGLE_CLOUD_PROJECT`) and `ACCQUI_IDENTITY_PLATFORM_TENANT_ID`.
+
+This seam does not change browser cookies, sign-in forms, PostgREST access,
+Storage access or the production authority. It must remain in `supabase` mode
+until the disabled rehearsal tenant is enabled for an approved cohort and the
+password, Google-provider, reset, disabled-user and rollback matrix passes.
+
 - add the four interfaces above;
 - move domains in the stated order;
 - mirror reads from Supabase and GCP for comparison, but keep one writer;
