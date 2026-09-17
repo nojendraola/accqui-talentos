@@ -24,6 +24,19 @@ rollback deployment during the observation window.
   Asia-Pacific and raises the production readiness policy if at least two
   regions fail for 60 seconds.
 
+## Platform data foundations
+
+`bootstrap-platform-staging.sh` remains the accepted idempotent staging
+bootstrap. `bootstrap-platform-production.sh` invokes the same controls with
+separate production service accounts, private buckets and a regional
+PostgreSQL 17 Cloud SQL instance. Neither script imports data, changes Identity
+Platform providers or touches the Rewards database.
+
+Run `npm run gcp:cutover:preflight` before a cutover. The preflight is
+read-only, emits no secret values or user data, and fails non-zero until the
+production database, buckets, Identity Platform tenant and all four Cloud Run
+application seams are ready.
+
 ## Cutover order
 
 1. Build an immutable image with `infra/gcp/cloudbuild-web.yaml`.
