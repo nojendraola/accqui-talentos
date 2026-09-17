@@ -1,202 +1,189 @@
-# Events continuation handoff — 16 September 2026, ~21:40 BST
+# Events continuation handoff — 17 September 2026, ~11:10 BST
 
-Written at a safe checkpoint: nothing uncommitted, no operation in flight. **Nothing was stopped,
-cleaned up or discarded to produce this.** Secrets appear nowhere here.
+Refreshed from checked state, not from memory. It replaces the 16 September 21:40 version (git
+history keeps it). Secrets appear nowhere here. The phone's IP address is deliberately not recorded.
 
 ## 1. Current task and exact next steps
 
-The user authorised a bounded Stripe TEST-mode verification, cancellation of specific test
-orders, the Events CI fix, pushes and draft PRs, and independent scanner work. Everything is done
-except:
+**In progress: physical iPhone (Safari) test of the development offline scanner, PR #50.** Android
+Chrome is NOT available (no device) and must be reported as untested.
 
-1. **3-D Secure completed in a browser (scenario 2b): done and verified (~22:00 BST).** Order `7c79ccf8`
-   paid through a real Stripe challenge; settlement, one ticket and one email capture verified against
-   Stripe and both databases. Details in `LOCAL_STRIPE_HANDOFF.md` §15 row 2b.
-2. **CI: done (verified ~21:55 BST).** GitHub had moved `claude/events-ci` to `0adf1ba` but never
-   processed that push, so #47 still showed `7763559` and no run started. An empty commit `208ef5f`
-   re-triggered it (no force-push, no content change). Both jobs passed on #47 `208ef5f`
-   (run 35147382576), #48 `a8546d9` (run 35146909218) and #49 `6896bed` (run 35146614322).
-   #43–#46 fail only because they predate the CI fix (#47). That is expected; see §5.
-3. **Refunds and cancellations: no feature; handled manually (scope correction, ~22:15 BST).**
-   - Customer pages and the ticket email say only: "For refund or cancellation requests, please
-     email ola@accqui.com." The address was given by the user.
-   - `events-refunds-proposal.md` is DEFERRED; do not request its policies.
-   - Checkout safety is unaffected.
-4. **Scanner (17 September 2026): development increment built, draft PR #50** (`claude/events-scanner-app`,
-   stacked on #49, worktree `talentos-scanner`). Staff screens, per-event grants, device registration,
-   pack download, IndexedDB admission, camera/scanner-input/manual scanning, reconnect sync and
-   controlled handover. Demonstrated in desktop Chrome (not a phone). Details:
-   `docs/architecture/events-scanner-offline-app.md` on that branch.
-   - Pending the user: sales cutoff, checkout window, earliest preparation, expiry; whether the worker
-     may record provider-confirmed payments (currently no).
-   - Before live use: the manual admission procedure for manually refunded tickets; cookie banner overlap
-     on the scanner; physical-phone matrix; production staff identity.
-   - Demo stack (outside the repo): `run/scanner-demo/start.sh` / `stop.sh`, DB `events_scanner_dev`,
-     service :8110, worker, web :3100. Local-only Playwright config `talentos-scanner/playwright.scanner-local.config.ts` (untracked).
+1. **User:** install the development CA profile on the iPhone, check its fingerprint (§6), enable full
+   trust, and send the iPhone's Wi-Fi IP address. Not yet reported done.
+2. **Then:** start the phone gateway for that IP only (§6). The user must allow `node` in the macOS
+   firewall prompt.
+3. **Guided test, one step at a time** (event and tickets in §5):
+   1. Open `https://192.168.68.100:3443/scanner`, Add to Home Screen, and open the Home Screen app.
+   2. Staff screen on the Mac: close sales, pair the phone by QR, activate, then prepare the pack after
+      the 60 s development checkout window. Verify on the phone and in the database.
+   3. Real camera scan of one test ticket: ADMIT.
+   4. Turn off Wi-Fi and mobile data.
+   5. Scan another ticket (ADMIT), then scan it again (refused).
+   6. Close and reopen the app offline: the admission persists. **This step also verifies the
+      release-blocker fix on a real phone.**
+   7. Reconnect: synchronised exactly once (check the database).
+   8. Manual reference lookup, then controlled handover (SURRENDERED on the staff screen).
+   9. If the user agrees: a storage-loss check on the phone (clear the site's data while an admission
+      is unsent). It must fail closed and escalate.
+4. **Afterwards:** record results in `docs/architecture/events-scanner-phone-testing.md` and
+   `events-scanner-offline-app.md` on #50, commit, push and update the PR #50 description. Stop the
+   gateway, have the user remove the profile, and delete `run/scanner-demo/phone-ca`, `certs` and
+   `phone-transfer`.
+
+**Release blocker, still OPEN: offline reload after the scanner database is deleted.** Cause found and
+fixed on #50, but not closed until CI's bundled Chromium and the iPhone both pass (§4).
 
 ## 2. Repositories, worktrees, branches, PRs
 
-Main clone, **untouched working tree**:
-`~/Documents/Codex/2026-09-12/github-plugin-github-openai-curated-remote/accqui-talentos`
-(branch `fix/rewards-web-dependency-vulnerabilities`, `ca7d6e2`). Its `.git` holds fetched refs and
-worktree metadata only.
+- **Main clone, untouched:** `~/Documents/Codex/2026-09-12/github-plugin-github-openai-curated-remote/accqui-talentos`
+  (`fix/rewards-web-dependency-vulnerabilities`, `ca7d6e2`, clean). Never modify it.
+- **Work area:** `~/Documents/Codex/2026-09-16/accqui-events/`
 
-Work area: `~/Documents/Codex/2026-09-16/accqui-events/`
-
-| Worktree | Branch | HEAD | Purpose |
+| Worktree | Branch | HEAD | Notes |
 | --- | --- | --- | --- |
-| `talentos` | `dev/local/events-stripe-setup` (pushed as `claude/events-local-mac-setup`) | `547c5a6` | setup fixes |
-| `talentos-tickets` (**live site runs here**; active) | `claude/events-stripe-scenarios` | this commit | evidence, proposal, this handoff |
-| `talentos-scanner` | `claude/events-scanner-verification` | `6896bed` | scanner core |
-| `talentos-ci` (temporary; kept) | `claude/events-ci` | `0adf1ba` | CI and quantity-race fix |
-| `accqui-mobile` (clone) + `mobile` worktree | `dev/local/events-points-setup` = PR #7 `421e7f5` | unchanged | Rewards dev harness (no mobile edits) |
+| `talentos` | `dev/local/events-stripe-setup` | `547c5a6` | setup fixes |
+| `talentos-tickets` | `claude/events-stripe-scenarios` (#48) | this commit | **main booking stack runs here**; this handoff |
+| `talentos-scanner` | `claude/events-scanner-app` (#50) | `b528f01` | **scanner test stack runs here**; untracked local `playwright.scanner-local.config.ts` |
+| `talentos-scanner-blocker` | `claude/events-scanner-offline-reload-blocker` (local only, not pushed) | `b528f01` | investigation; untracked `playwright.blocker-local.config.ts`; has a production `.next` build |
+| `talentos-ci` | `claude/events-ci` (#47) | `208ef5f` | |
+| `accqui-mobile` and `mobile` | `dev/local/events-points-setup` (accqui-mobile#7) | unchanged | Rewards dev harness only |
 
-A pre-existing Codex worktree, `~/Documents/Codex/2026-09-14/…/events-ticketing-v1`, was untouched.
+**Draft PR stack** in `nojendraola/accqui-talentos`; nothing merged or deployed. #39 → #41 → #42 → #43 → #44 → #45 → #46 → #47. Then:
+- **#48** (`claude/events-stripe-scenarios`, base #47): Stripe evidence, the manual refund contact line and handoffs.
+- **#49** (`claude/events-scanner-verification`, base #47): scanner core and operating rules.
+- **#50** (`claude/events-scanner-app`, base #49): development offline scanner.
 
-Draft PR stack in `nojendraola/accqui-talentos`; nothing merged or deployed:
-- #39 `claude/events-ticketing-v1-stripe`
-- #41 `claude/events-local-mac-setup`: Mac setup fixes
-- #42 `claude/events-ticketing-v1-tickets`: development ticket issuance and My tickets
-- #43 `claude/events-settlement-roles`: redeem outside the transaction (migration 008 `REDEEMED`), worker grants, restricted login roles
-- #44 `claude/events-quantity-points`: migration 009 no per-person cap, authoritative points, Pay button, resume `client_secret`
-- #45 `claude/events-stripe-evidence`: first real payment evidence, `charge.*` → `payment_intent`, Pay-button e2e (fake Stripe.js)
-- #46 `claude/events-payment-cancellation`: decline keeps attempt open, strict-older staleness, staff cancel through Stripe, release guard, webhook family mapping
-- #47 `claude/events-ci`: Events CI job, plus `0adf1ba` quantity double-press race fix
-- #48 `claude/events-stripe-scenarios` → base #47: §15 evidence, deferred refunds proposal, manual refund contact line, identity-comment correction, this handoff
-- #49 `claude/events-scanner-verification` → base #47: scanner foundation (credential verification, `ACQP1` pack format, admission decision) and the operating rules
-- #50 `claude/events-scanner-app` → base #49: development offline scanner (service, staff screens, phone app, e2e, CI step)
+Only GitHub Actions runs on these stacked PRs. Netlify previews appear only for PRs into `main`.
 
-Mobile: PR `nojendraola/accqui-mobile#7`, unchanged.
+**#50 was fast-forwarded on 17 Sep (user-authorised exception to "no merges", for this branch update only)**
+from `65d6314` to `b528f01`, adding only:
+- `48472da`: release-blocker regression tests;
+- `b528f01`: `experimental.reactDebugChannel: false` in `next.config.ts` and a doc update.
 
-Deployment triggers: stacked-branch PRs get only GitHub Actions ("CI" workflow); Netlify deploy
-previews appear only on PRs into `main`.
+## 3. Running services (checked 17 Sep ~10:50)
 
-## 3. Running services (started from `run/start.sh`; stop only with `run/stop.sh`, which uses recorded pids)
+Every Node service is bound to **127.0.0.1**. PostgreSQL 16 is on 127.0.0.1:55433.
 
-| Service | Port | Pid at handoff | Notes |
-| --- | --- | --- | --- |
-| PostgreSQL 16.15 cluster | 55433 (loopback, no unix socket) | — | `~/.accqui-local/pgdata`; start needs `LC_ALL=en_US.UTF-8` (script sets it) |
-| Rewards dev harness (`mobile/backend/dev/events-points-dev-server.ts`) | 8200 | 78909 | Member `82b1e6dc…`; its member token (in `events.env`) was issued ~13:50 and **expires ~01:50 on 17 Sep** |
-| Events booking service | 8100 | 36007 | as `ticketing_api_local`; `payments: stripe`, `rewards: rewards-service`, `tickets: development (DEVELOPMENT, dev-3d26b6dd09744ffa)`, `ticketMail: development-capture` |
-| Recovery worker | — | 42512 | as `ticketing_worker_local` |
-| Website (`next dev`) | 3000 | 36774 | from `talentos-tickets` |
-| `stripe listen` (supervised loop) | — | 40695 | forwards to `http://127.0.0.1:8100/v1/payments/webhook`; log `run/stripe.log` (mode 600; contains the signing secret — read only through redaction) |
+**Main booking stack:** `run/start.sh` / `run/stop.sh` (recorded pids). Not restarted on 17 Sep.
 
-**Restarting the Rewards harness is dangerous.** It creates a *new* member unless
-`EVENTS_DEV_MEMBER_SUBJECT` is set, and it inserts another seed ledger entry on every boot
-unless `EVENTS_DEV_SEED_POINTS=0`. It also issues a new token that must be copied into `events.env`.
+| Service | Port | Pid |
+| --- | --- | --- |
+| Events booking service | 8100 | 7532 |
+| Website (`next dev`, `talentos-tickets`) | 3000 | 7914 (listener 7922) |
+| Worker | — | 42512 |
+| `stripe listen` supervisor | — | 40695 |
+| Rewards dev harness | 8200 | 78909 |
 
-Configuration (gitignored, mode 600; **values are never to be printed**):
+The Rewards harness member token was due to expire ~01:50 on 17 Sep. It was not renewed, so Rewards
+calls from the main stack may fail. **Restarting the harness is dangerous**: it creates a new member and
+seed entry unless `EVENTS_DEV_MEMBER_SUBJECT` and `EVENTS_DEV_SEED_POINTS=0` are set.
 
-| File | What it configures |
-| --- | --- |
-| `talentos-tickets/local/env/events.env` | service: DB URL (api role), Stripe secret key, webhook secret, dev staff token, Rewards URL and member token, ticket key path, mail capture dir |
-| `talentos-tickets/local/env/worker.env` | worker DB URL (worker role) |
-| `talentos-tickets/local/env/rewards.env` | Rewards harness |
-| `talentos-tickets/.env.local` | website, including the publishable key |
+**Scanner test stack:** `run/scanner-demo/start.sh` / `stop.sh`, database `events_scanner_dev`. Restarted
+~10:45 on 17 Sep with `DEMO_EXTRA_ORIGINS=192.168.68.100`, serving `b528f01`.
 
-The `talentos/` worktree has older copies of the same files.
+| Service | Port | Pid |
+| --- | --- | --- |
+| Events service | 8110 | 39786 |
+| Worker | — | 39789 |
+| Website | 3100 | 39791 (listener 39799) |
 
-Other locations:
+- **Timing:** development only. Checkout window 60 s, earliest preparation 30 days, grace after end 2 h.
+- **Fix loaded:** the web log lists `⨯ reactDebugChannel`. A headless Chrome check (no server data)
+  found offline reopen in a new tab served from the offline cache, React running, "Pair this phone"
+  shown, and 2 navigation events in 12 s. Before the fix the investigation measured hundreds of
+  self-reloads.
+- **Phone gateway (:3443):** not running (§6).
 
-| Location | Contents |
-| --- | --- |
-| `~/.accqui-local/keys/ticket-signing-development.pem` | development ticket signing key |
-| `~/.accqui-local/mail/` | captured emails |
-| `tools/stripe` | Stripe CLI 1.50.11, from Stripe's release archive, checksum verified |
-| `run/` | helpers: `start.sh`, `stop.sh`, `stripe-api.mjs`, `verify-lib.mjs`, `stripe-same-account.mjs`, `stripe-webhook-secret.sh`, `scenario-evidence.json`, `cancellation-report.json`, `stripe-payload-shapes.json` |
+**Databases:** `events_ticketing_dev` (main; holds the £30 booking), `events_scanner_dev` (phone test),
+`events_scanner_blocker` (investigation; disposable), `events_scanner_test`, `events_ticketing_test`,
+`accqui_rewards_dev`, `accqui_rewards_test`.
 
-Toolchain: Node 22.23.2 via nvm (default Node 24 unchanged); Homebrew PostgreSQL 16 alongside 14 (14 untouched).
+Configuration files and secrets are as in the 16 Sep handoff (`talentos-tickets/local/env/*.env`,
+`.env.local`, `run/stripe.log`, `run/scanner-demo/staff-token`). **Never print them.**
 
-Databases:
-- `events_ticketing_dev` (migrations 001–009) and `accqui_rewards_dev` (Rewards 001–015 plus grants).
-- `events_ticketing_test`: dirty test database; recreate if order-count-sensitive tests misbehave.
-- Login roles `ticketing_api_local` and `ticketing_worker_local` (`local/bin/06-runtime-roles.sh`).
-- The throwaway `events_ci_dev` and `events_ci_test` from the CI rehearsal were dropped.
+## 4. CI and tests
 
-## 4. Stripe status (verified, not assumed)
+- **#48 `87e166d`:** both jobs pass.
+- **#50 `65d6314`:** both jobs pass (run 35175822912), but only because that step reloaded ONLINE.
+- **#50 `b528f01`:** run 35212989118 was IN PROGRESS at writing. It is the first run of the
+  release-blocker tests in CI's bundled Chromium.
+- **Release-blocker tests** (`tests/e2e/events-scanner-offline-reload-blocker.spec.ts`), all three
+  requiring the storage-lost panel within 30 s and 0 server admissions:
+  - same-tab offline reload;
+  - offline reopen in a new tab;
+  - same-tab reload receiving a fresh document (the CI condition, forced and asserted).
+- **Local results in Chrome, headless and headed:** without the fix, the new-tab and fresh-document tests
+  FAIL and the same-tab test passes; with the fix, all 3 pass. The unchanged `events-scanner-offline.spec.ts`
+  passes 3/3 with the fix (headless). Its online-reload step stays as separate coverage.
+- **Cause (measured):** Next 16 `next dev` enables the React debug channel. Hydration waits for data from
+  the dev WebSocket, or for a sessionStorage copy (missing → `location.reload()`). Offline there is
+  neither.
+- **Production build:** cannot run the scanner at all. `isPreviewEnabled()` refuses in production, so
+  `/scanner`, `/staff/events` and the device API all return 404. The guard was NOT weakened, so the fix
+  applies to the development server, which is the only place the scanner runs.
+- **Service:** 304/304 locally.
 
-- **Account:** keys, CLI and listener all belong to "Accqui sandbox" `acct_…tg5Z` (GB, GBP), test mode. Checked by API; the publishable key was proven via a cancelled £1 test intent.
-- **CLI authorisation works:** `stripe listen --print-secret` exits 0, and `stripe get /v1/account` returns Accqui sandbox (checked ~21:10). The CLI config holds account and display name only; keys are not in `config.toml` (this CLI version appears to use the macOS Keychain). The user reported Stripe's **Authorise button disabled** ("Modify permissions or accounts to authorise"). Re-authorisation was **not** needed and **not** done; nothing was revoked.
-- **The 18:43 failure** was the listener's session: "Session expired, reconnecting…" then "expired OAuth token" 401, and the process exited. Earlier "not authenticated" reports in chat were a bug in my check (the CLI prints a hint line first), not a real login failure.
-- **Listener now:** running under a restart loop, with 0 exits since restart. Its signing secret matched `STRIPE_WEBHOOK_SECRET` by hash at restart.
+## 5. Scanner test data (`events_scanner_dev`)
 
-## 5. Tests and checks
+- **Event:** "iPhone scanner test", `c647717e-f561-4506-9a37-9663eec5932a`. Starts 18 Sep 02:00 BST; 0 devices, 0 packs, 0 admissions.
+- **Tickets:** 3 ACTIVE: `8177B-BAA06`, `2229C-AC35F`, `7CEA2-50C20` (`run/scanner-demo/iphone-seed.json`).
+- **Mac pages:**
+  - QR codes: `http://127.0.0.1:3100/app/events/tickets`;
+  - staff page: `http://127.0.0.1:3100/staff/events/c647717e-f561-4506-9a37-9663eec5932a`.
+- **Main database:** the £30 booking `f14707d1-f2ce-48ba-a1da-0043eb4f0bad` is PAID / REDEEMED / ISSUED with 3
+  tickets (checked 17 Sep). Preserve it, and do not reset the main database.
 
-- **Events service:** 260/260 (fresh CI-style DB and dev test DB, including 10 restricted-role tests). Negative controls confirmed: old `markPaid` → `55P03`; no 008 grants → permission denied; no-op release guard fails 3; old charge mapping fails 2.
-- **Website:** unit 1,032/1,032 at #44 (later additions: scanner 21/21). `tsc` app + e2e clean; eslint clean on changed files; production build passes (placeholder public Supabase values).
-- **Playwright:** events-journey 43/43 (sample, incl. the new race test); events-payment 9 (+1 skip by design) and events-tickets 4 (connected, simulator, CI mode); events-pay-button 4/4 (live stack, fake Stripe.js; local-only).
-- **Scanner vectors:** browser 21/21, service 12/12.
-- **Known non-Events failures:** none found. All 27 failures on #39's CI were events-journey without the preview flag.
+## 6. Phone access (development only)
 
-Unresolved or noted issues, not fixed:
-- `attachPaymentAttempt`, `clearPaymentAttempt` and `release` still call Rewards inside their DB transaction; only settlement was fixed.
-- An outbox item that eventually succeeds keeps its last `last_error` text (cosmetic).
-- Orders `989f1a6a` and `81a20ec2` are `PAID` with `points_hold_status = HELD` locally while Rewards shows them redeemed (pre-008). `989f1a6a` has fulfilment `PENDING` and no issuance item. Completed orders were deliberately not rewritten.
-- Global Rewards wallet and activity pages on this stack still show design-preview figures (`main` replaced them); the signed-in header shows "—".
-- One false `charge.succeeded` escalation from the £30 payment remains in the append-only log.
-- Not authorised to cancel, so left open: `6ecf4bbe` (Stripe, £12) and five simulator orders from 14:11 (`6a75ed4c`, `6ae89781`, `177315d8`, `dd773e02`, `0fe429bd`).
+- **CA public certificate:** `run/scanner-demo/Accqui-dev-scanner-CA.pem`, also copied alone into
+  `run/scanner-demo/phone-transfer/` for AirDrop.
+  - Subject: "mkcert samyojandevkota@Samyojans-MacBook-Pro-2.local (Samyojan Devkota)".
+  - Serial `7BDACC1D97C54BC2BADE071A12F0852E`; valid to 2036.
+  - SHA-256 `13:D3:A7:CD:69:E9:34:16:D4:C6:A4:9D:68:5E:B8:51:8F:7A:67:EA:99:8A:53:45:A0:51:B3:3A:30:D0:EF:42`.
+- **CA private key:** `run/scanner-demo/phone-ca/rootCA-key.pem` (folder mode 700, file 400). Never
+  transferred, and not trusted on the Mac.
+- **Server certificate:** `run/scanner-demo/certs/phone.pem`. IP SAN 192.168.68.100, 822-day validity
+  (within iOS's 825-day limit), serverAuth.
+- **Gateway:** `run/scanner-demo/phone-proxy.mjs`. Start it only once the phone IP is known:
+  `PHONE_PROXY_HOST=192.168.68.100 PHONE_IPS=<phone ip> PHONE_PROXY_CERT=certs/phone.pem PHONE_PROXY_KEY=certs/phone-key.pem node phone-proxy.mjs`
+  - Binds one LAN address, accepts only the listed IPs (dropped before TLS), and forwards only
+    `/scanner`, its service worker, manifest, `/_next/static/`, icons and the six device-authenticated
+    `/api/events-scanner/*` paths.
+  - **Fixed 17 Sep:** `/_next/static/../../staff/events` had reached the staff page. The gateway now
+    refuses dot segments, encoded dots/slashes/backslashes/percent, `//`, and any path that normalises
+    differently; `/_next/image` was removed.
+  - Re-tested against the restarted site: 28 scanner paths answer 200, the device API answers 401
+    without credentials, and 9 bypass probes answer 404.
+- **Not allowed:** no public tunnel, and no certificate warning is to be bypassed.
 
-## 6. Stripe evidence: REAL vs simulated
+## 7. Decisions and constraints to preserve
 
-**REAL Stripe test mode:**
-- £30 payment `f14707d1` by the user in the Payment Element.
-- Cancellation of six unpaid test orders: `53b9a917` plus `12210f84`, `4b85739d`, `f86e6c9d`, `425cd03d`, `1688b395`, each `canceled`, 0 charges, released. The 400-point hold was released once.
-- Scenarios 1, 2a, 3, 4 and 7a/7b, and the real payment parts of 5 and 6, as listed in `LOCAL_STRIPE_HANDOFF.md` §15.
-- Payload shapes of refund and dispute events from two standalone intents linked to no order.
-
-**FAULT-injected:** listener and worker stopped, worker SIGKILL (landed between items), worker's Rewards URL unreachable.
-
-**Simulated only:** development payment provider tests, a mid-item crash inside issuance, concurrent issuers, provider `processing`/`requires_action`/unreachable during cancel, a success after cancel, and fake Stripe.js button tests.
-
-**Not tested against Stripe:** refunds, disputes, and live mode (never).
-
-**The £30 order must be preserved:** `f14707d1-f2ce-48ba-a1da-0043eb4f0bad`, `PAID`/`REDEEMED`/`ISSUED`, 3 tickets, intent `pi_3UGLSDJPm3x4tg5Z1psrH5my`.
-
-Development member balance at handoff: confirmed 400, held 0, available 400. That is fully explained: seed 2,470 + top-up 2,930 − redemptions 1,200/800/1,200/400/400/800/200.
-
-## 7. Refunds and cancellations
-
-No feature, and none is to be built. Requests are handled manually by email (ola@accqui.com).
-Stripe refund and dispute events are only escalated to the attention queue.
-`docs/architecture/events-refunds-proposal.md` is DEFERRED; its questions are not requested.
-
-## 8. Scanner
-
-**Done (#49), libraries only:**
-- **Credential verification core:** Web Crypto, trust domain first, key id derived from the key,
-  vectors shared with the signer, real tickets verified; production rejects development keys.
-- **`ACQP1` pack format:** signed, domain-separated, and bound to the scanner device, pack version
-  and authority epoch. Node and browser verifiers share 17 vectors.
-- **Offline admission decision (`decideAdmission`):** pure. An ADMIT is a proposed record only.
-
-Details: `docs/architecture/events-scanner-verification-core.md`.
-
-**Confirmed rules** (`docs/architecture/events-scanner-operating-policies.md`, DECISIONS):
-- one active offline scanning device per event, with no one-entrance restriction;
-- no remote-approval takeover: pause digital admission and escalate;
-- handover = sync, resolve conflicts, disable locally, surrender, then prepare the replacement;
-- server-recorded vs scanner-acknowledged changes kept distinct;
-- a checkout deadline triggers reconciliation (never release), and unresolved payments cannot be
-  excluded from a pack.
-
-**Pending approval:** sales cutoff (recommended 2 h), checkout window (30 min), pack freshness
-(no more than 24 h before start), pack expiry (event end + 2 h).
-
-**Identity (verified on main):** the shared Supabase↔Rewards bridge is merged (accqui-mobile
-#1/#6, accqui-talentos #36; off unless configured). Absent: the Events service's use of it, Events
-staff roles, per-event scanner operators, device enrollment and authority epochs.
-
-**Not built:** pack preparation endpoint, deadline reconciliation trigger, handover/sync/
-acknowledgement, IndexedDB/PWA durability, camera on physical devices, production keys.
-
-## 9. Decisions to preserve (see docs/DECISIONS.md)
-
-- Events is website-only; mobile client code untouched.
-- GCP is the target; the Rewards Cloud SQL ledger owns points.
-- No per-person ticket cap; inventory availability applies.
-- Available points come from Rewards; price floors and 200 points = £1 unchanged.
-- No refund or cancellation feature; requests handled manually via ola@accqui.com, with no eligibility or timeline promised. Checkout safety is preserved.
-- One active offline scanning device per event (no one-entrance restriction); no remote-approval takeover; handover only after sync, conflict resolution, local disable and surrender.
-- No merges, deployments, paid provisioning, production migrations or live payments without explicit authorisation.
-- Preserve the successful £30 test order and its tickets.
+- Events is website-only; mobile client code stays untouched. GCP is the target, and the Rewards ledger owns points.
+- No per-person cap. 200 points = £1, and price floors are unchanged.
+- **Refunds and cancellations:** no feature. Requests go by email to ola@accqui.com, with no promised
+  eligibility or timelines. Do not request refund policy approval. A manual cash refund alone does not
+  change ticket validity.
+- **Scanner rules:**
+  - one active offline device per event, with no one-entrance restriction;
+  - no remote takeover;
+  - handover = sync, resolve conflicts, disable locally, surrender;
+  - server-recorded and scanner-acknowledged stay distinct;
+  - a checkout deadline triggers reconciliation, never release, and unresolved orders are never
+    silently excluded;
+  - no ADMIT before a durable save;
+  - never Offline ready or ADMIT without a verified pack and durable storage;
+  - lost storage fails closed and escalates.
+- **Worker database permissions** stay unchanged. Successful payments found during deadline
+  reconciliation block pack preparation until staff run the reconciliation action; the staff screen
+  explains this.
+- **Production scanner timing** (sales cutoff, checkout window, earliest preparation, expiry) is
+  unapproved. Only explicit development configuration is used.
+- **Not without explicit authorisation:** merges, deployments, paid provisioning, production
+  migrations, live payments, production financial writes. The only exception so far is the #50
+  fast-forward in §2.
+- **Stripe CLI authorisation works:** do not re-authorise or revoke it.
+- **Open from 16 Sep, unchanged:**
+  - `attachPaymentAttempt`, `clearPaymentAttempt` and `release` still call Rewards inside their
+    transactions;
+  - orders `989f1a6a` and `81a20ec2` are HELD locally but redeemed in Rewards;
+  - `6ecf4bbe` and five simulator orders are left open (not authorised to cancel).
