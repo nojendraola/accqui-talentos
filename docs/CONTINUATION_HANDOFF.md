@@ -1,9 +1,46 @@
-# Events continuation handoff — 17 September 2026, ~15:40 BST
+# Events continuation handoff — 17 September 2026, ~17:30 BST
 
-Refreshed from checked state, not from memory. It replaces the 14:50 version (git history keeps it).
+Refreshed from checked state, not from memory. It replaces the 15:40 version (git history keeps it). **This copy lives on PR #54's branch** (`claude/events-points-reliability`, stacked on #48), the newest tip of the payments stack.
 Secrets appear nowhere here. The phone's IP address is deliberately not recorded.
 
 ## 1. Current state and next steps
+
+### Current increment: payment/points reliability — draft PR #54
+
+`claude/events-points-reliability` (worktree `talentos-points`), stacked on #48. `attachPaymentAttempt`,
+`clearPaymentAttempt` and `release` no longer make any Rewards request inside a transaction or while a row lock
+is held. Desired state is recorded first (generation + `SYNC_POINTS_HOLD` outbox item in the same commit),
+Rewards is inspected then changed with no lock, and the result is recorded by compare-and-set. A release returns
+the seat only after Rewards confirms the points. `createIntent` records intent and attempt together and hands out
+a client secret only after Rewards confirms the attach. Outbox claims are fenced by `lease_token`. Migration
+`012_points_hold_sync.sql` (additive; numbered to avoid #50's 010/011). Details and crash-window inventory:
+`docs/architecture/events-points-hold-sync.md`.
+
+- **Local evidence:** new `test/points-hold-sync.test.js`, 18 scenarios as the restricted API/worker roles on the
+  isolated database `events_points_test` (18/18); 10 safeguard-removal mutations each made their targeted test fail;
+  full service suite 280/280 twice; ESLint 0 errors.
+- **CI:** PR #54 `870a1f7`, run 35232906370 — both jobs passed. Events service 280/280 in CI with the restricted roles (the 18 new scenarios ran, none skipped); Events journey 43; payments/tickets 12 (2 skipped by design); unit 1,032/1,032; general Playwright 113 passed, 1 skipped, 1 flaky unrelated (`responsive-public.spec.ts`, /careers overflow at 390 px, passed on retry).
+- **Not touched:** main development database (still at migration 009), the £30 booking (PAID/REDEEMED/ISSUED,
+  3 tickets), scanner phone-test data, both running stacks.
+- **Remaining limitations:** Rewards cannot fence attach/clear by expected attempt (proposal for accqui-mobile:
+  `expectedPaymentAttemptRef`); no notification for the attention queue; pre-012 rows not rewritten; no refund,
+  reversal or event-cancellation workflow (excluded).
+- **Next (not started):** the identity integration scope has been PROPOSED to the user only; the shared identity
+  boundary must not be changed before the user and ID-01 agree it.
+
+### Scanner: status in one paragraph
+
+**The scanner is NOT production-ready.** The specific defects investigated on 17 September are resolved and
+verified (see the table below): the two release blockers by their exact iPhone scenarios, the stale ADMIT on the
+iPhone, and the lost-storage counter in desktop automation only. Launch still requires: **hosted
+authorization** (production event-staff identity and device enrolment; today development-only, production
+refuses), **production-build validation** (the preview guard refuses the scanner in a production build, so no
+production build of the scanner has run), **operating-policy approval** (sales cutoff, checkout window, earliest
+preparation, expiry; manual admission procedure for manually refunded tickets), **production signing keys**, and
+**remaining device verification** (the "unknown" counter on a phone, Android Chrome, other iOS versions, device
+restart/background termination, sustained offline use).
+
+### Scanner phone test and verification
 
 The physical iPhone test of the development offline scanner (PR #50) is complete. Afterwards the lost-storage
 counter was fixed in `87eb179` (approved wording: "unknown"); **its iPhone check is PENDING for the next
@@ -63,8 +100,10 @@ device restart and long background termination; sustained offline operation at a
 - **Pending verification:** the "unknown" counter (`87eb179`) on a physical phone.
 - **Open defects:** none known in scanner logic. Cosmetic: page content scrolls under the iOS status bar in the
   Home Screen app; `/icon-32.png` missing (404).
-- **Before live use (not defects):** production event-staff identity; production timing approval; manual
-  admission procedure for manually refunded tickets; production signing keys; Android device test.
+- **Launch requirements (not defects; the scanner is not production-ready):** hosted authorization (production
+  event-staff identity, device enrolment); production-build validation; operating-policy approval (timing values;
+  manual admission procedure for manually refunded tickets); production signing keys; remaining device
+  verification (counter on a phone, Android, other iOS versions, restart/background, sustained offline).
 
 **D. Latest CI:** #50 `c230f60`, run 35229682012 — **both jobs passed**: scanner step 7/7, Events journey 43,
 payments/tickets 12 (2 skipped by design), unit 1,085/1,085, general Playwright 114 passed, 1 skipped, 0 flaky.
@@ -77,13 +116,15 @@ Refunds/cancellation features stay excluded (manual via ola@accqui.com).
 | --- | --- | --- | --- | --- |
 | 1–2 Design, pricing core | Done | — | — | — |
 | 3 Event administration and discovery | Customer discovery pages and staff API exist; staff scanner screens exist | **Staff UI to create, edit, publish and set allocation for events** (today only the service API with a development token) | Artwork storage (Cloud Storage) | — |
-| 4 Inventory and orders | Done, incl. no per-person cap and Rewards order-scoped holds (accqui-mobile PR #7, unmerged) | **Defect: `attachPaymentAttempt`, `clearPaymentAttempt` and `release` call Rewards inside the SQL transaction with the order row locked** (settlement was fixed in 008). Zero-cash stays refused until decided | Rewards PR #7 merge/deploy (other repo) | — |
+| 4 Inventory and orders | Done, incl. no per-person cap and Rewards order-scoped holds (accqui-mobile PR #7, unmerged) | ~~Rewards calls inside the transaction in attach/clear/release~~ **fixed in draft PR #54** (not merged). Rewards-side fencing proposal (`expectedPaymentAttemptRef`) open. Zero-cash stays refused until decided | Rewards PR #7 merge/deploy (other repo) | — |
 | 5 Stripe checkout | Test mode verified end to end incl. 3DS | Two stale orders left open (not authorised to cancel) | Live keys, webhook endpoint | Refund/dispute events only escalated (feature excluded) |
 | 6 Tickets and delivery | DEVELOPMENT trust domain; email captured to files | **Real email sending adapter** | **Production signing keys (Secret Manager/KMS), email sender domain** | Delivery failure/retry against a real provider |
 | 7 Offline scanner | Development build phone-tested (table above) | Production event-staff identity (see 8) | Production timing approval; scanner allowed in production build | Consolidated device test: counter check, Android, restart/background |
 | 8 Identity and staging | **Not built**: production member and event-staff authorizers refuse by design | **Consume the merged Supabase↔Rewards bridge for members; real staff identity for grants** (needs ID-01 interface agreement) | Netlify → private Cloud Run identity (unresolved); Cloud Run/Cloud SQL (paid; not authorised) | Staging dependency contract tests |
 
-**Recommended next bounded increment:** fix the Rewards-call-inside-transaction defect in `attachPaymentAttempt`,
+**Done since (PR #54):** the increment recommended below. **Next proposed:** identity integration, scope awaiting agreement.
+
+**Previously recommended next bounded increment:** fix the Rewards-call-inside-transaction defect in `attachPaymentAttempt`,
 `clearPaymentAttempt` and `release`, using the settlement pattern from migration 008 (durable intent in a
 transaction, the Rewards call with no lock, a resumable completing transaction), with crash-point and
 concurrency tests on real PostgreSQL. Fully local, no infrastructure or decisions needed, and it removes a known
@@ -107,12 +148,14 @@ removed (tester report); CA key, certificates and QR pages in the Mac Trash
 | `talentos-scanner` | `claude/events-scanner-app` (#50) | `c230f60` | **scanner test stack runs here**; untracked local `playwright.scanner-local.config.ts` |
 | `talentos-scanner-blocker` | `claude/events-scanner-offline-reload-blocker` (local only, not pushed) | `87eb179` | investigation; untracked `playwright.blocker-local.config.ts`; has a production `.next` build |
 | `talentos-ci` | `claude/events-ci` (#47) | `208ef5f` | |
+| `talentos-points` | `claude/events-points-reliability` (#54) | see git | points/payment reliability; test DB `events_points_test`; root and service `node_modules` installed |
 | `accqui-mobile` and `mobile` | `dev/local/events-points-setup` (accqui-mobile#7) | unchanged | Rewards dev harness only |
 
 **Draft PR stack** in `nojendraola/accqui-talentos`; nothing merged or deployed. #39 → #41 → #42 → #43 → #44 → #45 → #46 → #47. Then:
 - **#48** (`claude/events-stripe-scenarios`, base #47): Stripe evidence, the manual refund contact line and handoffs.
 - **#49** (`claude/events-scanner-verification`, base #47): scanner core and operating rules.
 - **#50** (`claude/events-scanner-app`, base #49): development offline scanner.
+- **#54** (`claude/events-points-reliability`, base #48): no Rewards request inside a transaction for attach, clear and release; migration 012.
 
 Only GitHub Actions runs on these stacked PRs. Netlify previews appear only for PRs into `main`.
 
@@ -169,7 +212,7 @@ Configuration files and secrets are as in the 16 Sep handoff (`talentos-tickets/
 
 ## 4. CI and tests
 
-See §1 D for the latest #50 result. Earlier: #50 `b528f01` run 35212989118 (scanner 6/6); `2e0fc3a` run
+**PR #54 `870a1f7`:** run 35232906370 passed (details in §1). See §1 D for the latest #50 result. Earlier: #50 `b528f01` run 35212989118 (scanner 6/6); `2e0fc3a` run
 35220321114 (scanner 7/7; one unrelated flaky public-page test). #48 passes at `87e166d`; later #48 commits are
 docs only. Local: 7 scanner e2e pass on `87eb179`, and the strengthened storage-loss tests fail on `3718ce6`
 with the counter reading "0"; scanner unit 53/53; service 304/304.
