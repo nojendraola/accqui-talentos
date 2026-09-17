@@ -213,6 +213,11 @@ just lost an unsent admission. Not fixed.
 
 ### Clean-up after testing
 
-Gateway stopped 17 September 2026 ~14:38 BST. Phone-side removal (test scanner Home Screen app, the
-`192.168.68.100` Website Data entry, the development CA profile, Web Inspector) and removal of the CA and
-certificate files on the Mac are guided separately and recorded in the handoff.
+- **Gateway:** stopped 17 September 2026, ~14:38 BST.
+- **iPhone (tester report, no screenshots):** test scanner Home Screen app deleted; only the
+  `192.168.68.100` Website Data entry deleted; development CA profile removed, and Certificate Trust
+  Settings no longer lists it; Web Inspector turned off; cable unplugged.
+- **Mac:** the CA key and certificate, the gateway certificate and key, both public CA copies and the local
+  QR ticket pages were moved to the Trash (14:42 BST) for the owner to empty. The Mac keychain never held
+  the development CA. `mkcert` itself is still installed via Homebrew.
+- **Kept:** test data in `events_scanner_dev` (three dedicated events), the gateway script and log.
