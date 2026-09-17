@@ -412,6 +412,7 @@ test("lost or missing storage fails closed: no ADMIT, no offline-ready, no silen
   await expect(phone.getByTestId("offline-ready")).toHaveAttribute("data-ready", "false");
   await expect(phone.getByTestId("scanner-input")).toHaveCount(0);
   await expect(phone.getByTestId("pair")).toHaveCount(0);
+  await expect(phone.getByTestId("unsynced-count")).toHaveText("unknown");
   await shot(phone, "12-journal-lost-offline-fails-closed");
 
   // The whole database then disappears: the loss is still remembered; no clean scanner is offered.
@@ -425,6 +426,8 @@ test("lost or missing storage fails closed: no ADMIT, no offline-ready, no silen
   await expect(phone.getByTestId("storage-lost")).toBeVisible({ timeout: 25_000 });
   await expect(phone.getByTestId("pair")).toHaveCount(0);
   await expect(phone.getByTestId("scanner-input")).toHaveCount(0);
+  await expect(phone.getByTestId("scan-counts")).toHaveAttribute("data-known", "false");
+  await expect(phone.getByTestId("unsynced-count")).toHaveText("unknown");
   // The unsynchronised admission never reached the server: nothing claims it was recovered.
   expect((await a.overview()).admissionsReceived).toBe(0);
 
@@ -452,6 +455,7 @@ test("lost or missing storage fails closed: no ADMIT, no offline-ready, no silen
   await phoneB.reload();
   await expect(phoneB.getByTestId("storage-lost")).toContainText("The server has admissions from this phone");
   await expect(phoneB.getByTestId("loss-report")).toHaveText("sent to the server");
+  await expect(phoneB.getByTestId("unsynced-count")).toHaveText("unknown");
   const lostDevice = (await b.overview()) as unknown as { devices: { label: string; storageLossReason: string | null }[];
     readiness: { blockers: { code: string }[] } };
   expect(lostDevice.devices.find((d) => d.label === labelB)?.storageLossReason).toBe("BEHIND_SERVER");

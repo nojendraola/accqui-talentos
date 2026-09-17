@@ -150,6 +150,9 @@ async function expectFailedClosed(page: Page, overview: Overview, watcher: Retur
   await expect(page.getByTestId("pairing-input")).toHaveCount(0);
   await expect(page.locator("[data-testid=scan-result][data-decision=ADMIT]")).toHaveCount(0);
   await expect(page.getByTestId("scanner-starting")).toHaveCount(0);
+  // No confident count on a phone that lost an unsent admission (it read "Not yet sent: 0" on an iPhone).
+  await expect(page.getByTestId("scan-counts")).toHaveAttribute("data-known", "false");
+  await expect(page.getByTestId("unsynced-count")).toHaveText("unknown");
   const stalled = await page.getByTestId("storage-lost").getAttribute("data-stalled-phase");
   if (stalled) test.info().annotations.push({ type: "storage stalled", description: `startup stalled at: ${stalled}` });
   // Nothing claims the unsynchronised admission was recovered.

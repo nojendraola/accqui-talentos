@@ -18,6 +18,7 @@
 // • HANDOVER IS CONTROLLED. Sync, conflicts resolved, disable here, surrender.
 // • "OFFLINE READY" MEANS IT CAN REOPEN OFFLINE: a complete copy of this page and
 //   its assets is saved (offline-shell.ts), not merely a service worker in control.
+// • NO CONFIDENT COUNT AFTER STORAGE LOSS: saved and unsent scans read "unknown".
 // • NO GREEN RESULT WHILE THE PHONE CANNOT SCAN. After handover, storage loss or
 //   pack expiry, an earlier ADMIT is not left on screen.
 //
@@ -472,7 +473,22 @@ export function ScannerApp() {
               : <><span className="sc-badge sc-badge--notready">Not offline ready</span> <span className="sc-muted">{notReady.join("; ")}</span></>}
           </span>
         ) : null}
-        <span>Saved scans: {journal.length} · Not yet sent: <b data-testid="unsynced-count">{unsynced}</b></span>
+        {integrity.status === "lost" ? (
+          // Lost storage: the journal on this phone is no longer the whole story, so it must not
+          // produce a confident count. "Not yet sent: 0" here read as "nothing pending" on a phone
+          // that had just lost an unsent admission (real iPhone, 17 September 2026).
+          <span data-testid="scan-counts" data-known="false">
+            Saved scans: <b>unknown</b> · Not yet sent: <b data-testid="unsynced-count">unknown</b>
+            {" "}· some may have been lost
+            {journal.length > 0
+              ? <span className="sc-muted" data-testid="readable-records"> ({journal.length} still readable on this phone, {unsynced} of them not yet sent)</span>
+              : null}
+          </span>
+        ) : (
+          <span data-testid="scan-counts" data-known="true">
+            Saved scans: {journal.length} · Not yet sent: <b data-testid="unsynced-count">{unsynced}</b>
+          </span>
+        )}
       </header>
 
       {message ? <p className={`sc-alert sc-alert--${message.tone}`} role="status">{message.text}</p> : null}
