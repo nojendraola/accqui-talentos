@@ -41,6 +41,17 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   removed until identity export/linking, schema and object transfer, one-writer
   reconciliation and rollback all pass. Cloud SQL Rewards remains the only
   source of truth for balances and financial operations.
+- PR #53 merged the completed data rehearsal evidence into `main`: two exact
+  62-table/13,692-row Cloud SQL rehearsals, 302 imported-but-disabled staging
+  identities and all 261 Storage objects reconciled byte-for-byte. The next
+  branch is `ola/gcp-application-seams`. Its first server-side bearer verifier
+  supports Supabase, exact-issuer dual mode and tenant-bound Identity Platform,
+  while defaulting to Supabase so deployment alone moves no traffic.
+- The isolated staging platform runtime now has a custom role containing only
+  `firebaseauth.users.get`, required for revocation-aware token verification.
+  An impersonated permission check confirmed user update/delete and tenant
+  administration are denied. No production runtime received the role and the
+  imported staging tenant remains disabled.
 - Supabase exit discovery and the accepted shadow foundation are recorded in
   `docs/architecture/gcp-supabase-exit.md`. The read-only production inventory
   found 302 users, 62 public tables, 81 RLS policies and 261 private objects
