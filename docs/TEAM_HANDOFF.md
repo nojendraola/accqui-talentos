@@ -1,6 +1,6 @@
 # Accqui team handoff
 
-Last updated: 16 September 2026
+Last updated: 17 September 2026
 
 This file is the durable starting point for developers and coding agents on any computer. GitHub synchronises code; these checked-in documents synchronise context. A chat transcript is useful history, but it is not the source of truth for architecture, ownership or release state.
 
@@ -41,6 +41,30 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   removed until identity export/linking, schema and object transfer, one-writer
   reconciliation and rollback all pass. Cloud SQL Rewards remains the only
   source of truth for balances and financial operations.
+- Supabase exit discovery and the accepted shadow foundation are recorded in
+  `docs/architecture/gcp-supabase-exit.md`. The read-only production inventory
+  found 302 users, 62 public tables, 81 RLS policies and 261 private objects
+  (about 180 MB). All 296 password identities use bcrypt `$2a$` cost 10; the 31
+  Google identities require provider-subject-preserving import. The separate
+  PostgreSQL 17 staging instance, three private GCS buckets, scoped service
+  accounts and empty tenant-isolated Identity Platform namespace are now
+  provisioned. Bootstrap rerun and configuration checks passed. No Supabase
+  account, row or object was imported, and the Rewards database was not
+  changed. A non-PII collision preflight compared all 302 Supabase accounts
+  with the one project-level Identity Platform account and the empty staging
+  tenant: UID, normalised-email and provider-subject collision counts are all
+  zero. Operator impersonation is scoped directly to the two staging service
+  accounts. The runtime identity passed private object create/read/delete and
+  was denied bucket-IAM administration; the temporary object was removed. The
+  on-demand Cloud SQL backup restored successfully into an isolated clone; the
+  database and both IAM users were verified before the clone was removed. The
+  retained backup can reproduce the test. A temporary Cloud Run Direct VPC job
+  then connected over TLS as the runtime identity and returned
+  `accqui_platform`. Cloud SQL Client and Instance User IAM bindings are
+  conditioned to the staging instance; a bounded Rewards negative test did not
+  establish a session. Both temporary jobs were deleted. Staging foundation
+  acceptance is complete. Next: establish direct source export access and get
+  separate approval for the founder-controlled identity rehearsal.
 
 - Dependency remediation is in PR #24, owned by Codex on
   `fix/rewards-web-dependency-vulnerabilities` (created before this team's

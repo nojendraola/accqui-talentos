@@ -1,6 +1,6 @@
 # Accqui decision register
 
-Last updated: 16 September 2026
+Last updated: 17 September 2026
 
 Accepted decisions are changed through a reviewed pull request that explains the reason, migration and rollback. Do not silently replace them in implementation.
 
@@ -26,6 +26,9 @@ Accepted decisions are changed through a reviewed pull request that explains the
 ## Open decisions
 
 - Final Supabase-to-Rewards identity assertion mechanism and existing Firebase account migration sequence.
+- Final approval for a separate GCP platform Cloud SQL database boundary; it must not share the Rewards ledger database.
+- Identity Platform session-grace duration and the controlled cohort used to prove bcrypt and Google-provider imports.
+- Production maintenance window and the direct Supabase export method; temporary database access currently requires SSL enforcement.
 - Launch gift-card supplier and commercial rates.
 - Exact v1 rent-award limits, evidence retention period and manual-review service level.
 - Whether Samsung Wallet is included at launch or follows Apple and Google Wallet support.
