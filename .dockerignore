@@ -1,0 +1,16 @@
+.git
+.github
+.next
+.netlify
+node_modules
+coverage
+playwright-report
+test-results
+evaluation-data
+graphify-out
+.env
+.env.*
+!.env.example
+npm-debug.log*
+*.pem
+*.key

@@ -17,6 +17,7 @@ Claim an owner and branch before changing code. One person owns a workstream at 
 | WALLET-01 | Apple and Google Wallet membership pass | Planned | Mobile/service repository branch | Identity bridge, ledger read API | Pass issuance and server-pushed balance updates |
 | GIFTCARD-01 | Authorised supplier integration | Commercial dependency | Separate service branch | Supplier contract | Catalogue, purchase, fulfilment, reconciliation and refund handling |
 | RELEASE-01 | Production launch and monitoring | Blocked | Integration/release branch | All launch gates | Feature flags, rollback, alerts, support and store/web release evidence |
+| GCP-01 | Web hosting and platform consolidation (owner: Codex) | Web runtime cut over; Supabase exit remains | `ola/gcp-platform-migration` | Supabase export credentials and identity transition | `accqui.com` and `www` now use Firebase Hosting → Cloud Run; Secret Manager, OIDC Scheduler and monitoring are active; Netlify is an unscheduled rollback deploy; Supabase data/Auth/Storage migration follows as a reversible phase |
 
 ## Integration order
 

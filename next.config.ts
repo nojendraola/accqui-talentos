@@ -1,6 +1,14 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Cloud Run uses Next's traced standalone server. The same image is promoted
+  // between candidate and production instead of rebuilding at cutover time.
+  output: "standalone",
+
+  // Protect clients from stale Server Action and asset references during a
+  // rolling Cloud Run deployment. Cloud Build supplies the immutable image tag.
+  deploymentId: process.env.DEPLOYMENT_VERSION,
+
   // This repository is sometimes checked out below a home directory that has
   // its own unrelated package-lock.json. Pinning the root prevents Turbopack
   // and the Netlify adapter from writing or deploying another project's .next.

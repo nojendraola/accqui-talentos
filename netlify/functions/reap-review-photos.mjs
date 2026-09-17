@@ -1,7 +1,6 @@
-// Netlify scheduled function: hourly, POST the internal reaper route, which
-// deletes abandoned review photo uploads (never-submitted rows + their storage
-// objects, past a 24h TTL) and prunes stale rate-limit counters. This file is a
-// thin trigger — all logic + auth live in the route so they deploy with the app.
+// Legacy Netlify trigger retained for rollback. Google Cloud Scheduler owns
+// the production schedule after the GCP cutover. The route deletes abandoned
+// review photo uploads and prunes stale rate-limit counters.
 //
 // DARK DEPLOY: with CRON_SECRET unset this no-ops loudly and the route rejects
 // the call anyway (401). Nothing is deleted until the founder sets CRON_SECRET
@@ -27,9 +26,3 @@ const handler = async () => {
 };
 
 export default handler;
-
-export const config = {
-  // Hourly — with the route's internal drain loop this converges on a backlog
-  // and processes oldest orphans first.
-  schedule: "17 * * * *",
-};

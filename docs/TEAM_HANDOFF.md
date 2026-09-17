@@ -1,6 +1,6 @@
 # Accqui team handoff
 
-Last updated: 13 September 2026
+Last updated: 16 September 2026
 
 This file is the durable starting point for developers and coding agents on any computer. GitHub synchronises code; these checked-in documents synchronise context. A chat transcript is useful history, but it is not the source of truth for architecture, ownership or release state.
 
@@ -14,6 +14,33 @@ This file is the durable starting point for developers and coding agents on any 
 The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft PR #23. Its Netlify deploy preview is `https://deploy-preview-23--accqui.netlify.app`. Production is unchanged.
 
 ## Current state
+
+- GCP web consolidation is implemented on `ola/gcp-platform-migration`. The
+  immutable accepted image is deployed to Cloud Run service
+  `accqui-web-production` in `europe-west2` and exposed through Firebase Hosting
+  at `https://accqui-rewards-production.web.app`. Public-route, signed-out
+  authorization and isolated signed-in portal smoke tests pass. The temporary
+  smoke identity was deleted after verification.
+- Website secrets are stored individually in Secret Manager and exposed only to
+  the dedicated web runtime identity. The four web maintenance jobs exist in
+  Cloud Scheduler with exact-audience OIDC authentication and remain paused
+  while Netlify is authoritative, preventing duplicate work. A safe no-op
+  scheduler invocation returned 200 against production.
+- Production web readiness is monitored every minute from three regions with a
+  critical alert policy. `accqui.com` now resolves to Firebase Hosting and
+  `www.accqui.com` redirects to the apex; Firebase rewrites both to the accepted
+  Cloud Run production service. Public, authorization and isolated same-domain
+  sign-in checks passed after cutover.
+- Netlify deploy `6aab4fad8da2e6e5492d99a2` is retained as rollback but no
+  longer registers the four production schedules. The equivalent GCP OIDC jobs
+  are enabled and all four returned 200 after handover. The existing private
+  property-AI dispatcher remains on GCP project `theta-ember-502723-q0`; its
+  pull secret was reconciled with the new web runtime and minute ticks returned
+  to 200.
+- Supabase Auth, Postgres and Storage still serve the website. They are not to be
+  removed until identity export/linking, schema and object transfer, one-writer
+  reconciliation and rollback all pass. Cloud SQL Rewards remains the only
+  source of truth for balances and financial operations.
 
 - Dependency remediation is in PR #24, owned by Codex on
   `fix/rewards-web-dependency-vulnerabilities` (created before this team's

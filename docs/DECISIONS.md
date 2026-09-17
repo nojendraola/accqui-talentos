@@ -1,6 +1,6 @@
 # Accqui decision register
 
-Last updated: 12 September 2026
+Last updated: 16 September 2026
 
 Accepted decisions are changed through a reviewed pull request that explains the reason, migration and rollback. Do not silently replace them in implementation.
 
@@ -21,6 +21,7 @@ Accepted decisions are changed through a reviewed pull request that explains the
 | ACC-013 | The web app calls a same-origin Rewards gateway; browsers never receive service credentials or direct Cloud SQL access. | Accepted |
 | ACC-014 | Production financial writes remain behind a kill switch until staging reconciliation, authorization and rollback checks pass. | Accepted |
 | ACC-015 | Apple Wallet and Google Wallet membership passes reflect server-confirmed membership and points state; the pass itself is not a financial ledger. | Accepted |
+| ACC-016 | Accqui-controlled production runtimes consolidate on GCP. Web hosting moves to Cloud Run first; Supabase Auth, Postgres and Storage move through a reversible rolling migration with one authoritative writer at every stage. App stores and GitHub remain external distribution/source systems. | Accepted |
 
 ## Open decisions
 
