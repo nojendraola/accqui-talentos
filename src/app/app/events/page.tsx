@@ -12,6 +12,7 @@ import { Suspense } from "react";
 import { CalendarDays, MapPin, Ticket, CalendarX2 } from "lucide-react";
 import {
   formatEventTime,
+  artworkStyle,
   formatPence,
   isOnSale,
   remaining,
@@ -45,7 +46,7 @@ function EventCard({ event }: { event: PreviewEvent }) {
     >
       <div
         className="ev-card__art"
-        style={{ background: `linear-gradient(135deg, ${event.artwork[0]}, ${event.artwork[1]})` }}
+        style={artworkStyle(event)}
         aria-hidden
       >
         <span className={`ev-pill ev-pill--${state.tone}`}>{state.label}</span>

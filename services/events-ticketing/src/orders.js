@@ -1455,6 +1455,55 @@ export class OrdersRepository {
       inventoryStillHeld: true,
     }));
   }
+
+  /**
+   * Staff: the orders placed against ONE event.
+   *
+   * A READ, and only a read. Administration needs this to answer the question
+   * the allocation rule raises: a change refused as "below the 12 already
+   * committed" is unactionable if there is no way to see those twelve.
+   *
+   * `memberRef` is included because it is what every existing staff recovery
+   * operation already requires in its body, and nothing tells anyone what it
+   * is. It is an OPAQUE reference from the identity domain — the schema forbids
+   * it from being a name, an email or a balance, and nothing here resolves it
+   * to a person.
+   */
+  async listForEvent(eventId, { limit = 100, now = new Date() } = {}) {
+    const { rows } = await this.pool.query(`
+      select ${ORDER_FIELDS.map((f) => `o.${f}`).join(", ")},
+             (select count(*) from ticketing.tickets t where t.order_id = o.id)::int as ticket_count
+        from ticketing.orders o
+       where o.event_id = $1
+       order by o.created_at desc
+       limit $2
+    `, [eventId, Math.min(Math.max(limit, 1), 200)]);
+    return rows.map((row) => ({
+      ...toOrderView(row, [], now),
+      memberRef: row.member_ref,
+      ticketCount: row.ticket_count,
+    }));
+  }
+
+  /**
+   * Staff: one order by id, with no member scope.
+   *
+   * Deliberately a separate method rather than a flag on `get(orderId,
+   * memberRef)`. A boolean that switches ownership checking off is one careless
+   * caller away from serving a customer somebody else's order; a differently
+   * named method, reachable only from an authorized staff route, cannot be
+   * reached that way by accident.
+   */
+  async getForStaff(orderId, { now = new Date() } = {}) {
+    const { rows } = await this.pool.query(
+      `select ${ORDER_COLUMNS} from ticketing.orders where id = $1`, [orderId]);
+    const row = rows[0];
+    if (!row) throw new OrderError("Order not found", "order_not_found", 404);
+    const lines = await this.pool.query(
+      `select ordinal, regular_pence, minimum_pence, discount_pence, points_applied, payable_pence
+         from ticketing.order_lines where order_id = $1 order by ordinal`, [orderId]);
+    return { ...toOrderView(row, lines.rows, now), memberRef: row.member_ref };
+  }
 }
 
 export { PricingRefusedError };

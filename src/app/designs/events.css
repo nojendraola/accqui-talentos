@@ -504,3 +504,150 @@
   .ev-hero { aspect-ratio: 16 / 10; }
   .ev-stepper { max-width: none; }
 }
+
+/* ── Staff event administration ───────────────────────────────────────────────
+ *
+ * Imported by src/app/staff/event-administration/layout.tsx, which is a
+ * DEVELOPMENT-only subtree. Still `.ev-` prefixed, and additionally scoped
+ * under `.ev-admin`, so an administration rule cannot reach a customer page
+ * even though both surfaces load this one sheet.
+ *
+ * It deliberately adds no new colours: the tokens above are the Rewards
+ * palette, and a staff screen in different colours from the product it
+ * administers is a screen that has drifted.
+ */
+
+.ev-admin__main {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 22px 16px 64px;
+  display: grid;
+  gap: 18px;
+}
+
+.ev-admin__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+
+.ev-admin__row { display: grid; gap: 8px; }
+
+.ev-admin__rowhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ev-admin__rowhead h2 { font-size: 1.05rem; margin: 0; }
+
+.ev-admin__rowhead h2 a { color: inherit; text-decoration: none; }
+.ev-admin__rowhead h2 a:hover { text-decoration: underline; }
+
+.ev-admin h2 { font-size: 1.05rem; margin: 0 0 10px; }
+.ev-admin h3 { font-size: 0.92rem; margin: 18px 0 8px; }
+
+/* Inputs. One class for every kind, because a staff form with four different
+   field treatments is a form somebody has to think about instead of fill in. */
+.ev-admin__input {
+  width: 100%;
+  font: inherit;
+  color: var(--ev-ink);
+  background: var(--ev-card);
+  border: 1px solid var(--ev-line);
+  border-radius: 10px;
+  padding: 9px 11px;
+}
+
+.ev-admin__input:focus-visible {
+  outline: 2px solid var(--ev-blue);
+  outline-offset: 1px;
+  border-color: var(--ev-blue);
+}
+
+.ev-admin__input[aria-invalid="true"] { border-color: var(--ev-red); }
+
+textarea.ev-admin__input { resize: vertical; min-height: 72px; }
+
+.ev-admin__group {
+  border: 1px solid var(--ev-line);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 16px 0;
+  display: grid;
+  gap: 12px;
+}
+
+.ev-admin__group legend {
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ev-muted);
+  padding: 0 6px;
+}
+
+.ev-admin__search {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.ev-admin__search .ev-field { flex: 1 1 260px; }
+.ev-admin__search .ev-cta { flex: 0 0 auto; }
+
+.ev-admin__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  /* Long opaque references must not force the whole page sideways. */
+  display: block;
+  overflow-x: auto;
+}
+
+.ev-admin__table th,
+.ev-admin__table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--ev-line);
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.ev-admin__table th {
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ev-muted);
+  font-weight: 600;
+}
+
+.ev-admin__table code { font-size: 0.82em; }
+
+.ev-admin__artwork {
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--ev-line);
+  display: block;
+  margin-bottom: 12px;
+}
+
+.ev-admin .ev-banner { display: grid; gap: 6px; margin-bottom: 14px; }
+.ev-admin .ev-banner ul { margin: 0; padding-left: 20px; }
+.ev-admin .ev-cta { margin-top: 14px; }
+
+@media (max-width: 560px) {
+  .ev-admin__main { padding: 16px 16px 48px; }
+  .ev-admin__search { align-items: stretch; }
+}
+
+.ev-admin__confirm {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 14px;
+  font-size: 0.86rem;
+  color: var(--ev-ink);
+}
+
+.ev-admin__confirm input { margin-top: 3px; flex: 0 0 auto; }

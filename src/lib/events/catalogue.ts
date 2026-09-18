@@ -19,6 +19,7 @@
 // development-only and says so.
 
 import "server-only";
+import { artworkUrl } from "./administration/artwork";
 import {
   isPreviewEnabled,
   previewEvent,
@@ -39,6 +40,7 @@ interface ServiceEvent {
   endsAt: string;
   timezone: string;
   entryConditions: string[];
+  artworkObject?: string | null;
   regularPence: number;
   minimumPence: number;
   allocation: number;
@@ -107,6 +109,10 @@ function toPreviewEvent(e: ServiceEvent): PreviewEvent {
       : `${e.venue.name}, ${e.venue.city}`,
     description: e.description,
     artwork: artworkFor(e.id),
+    // Official artwork, when staff have attached one. `artworkUrl` refuses any
+    // name this system could not have produced, so a row carrying something
+    // unexpected yields null and the card keeps its gradient.
+    artworkUrl: e.artworkObject ? artworkUrl(e.artworkObject) : null,
     venueName: e.venue.name,
     venueAddress: e.venue.address,
     city: e.venue.city,

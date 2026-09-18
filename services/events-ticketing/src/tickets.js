@@ -64,6 +64,33 @@ function ticketView(row, count) {
   };
 }
 
+/** The same ticket as a STAFF screen may see it.
+ *
+ *  Written out in full, next to `ticketView`, rather than derived from it by
+ *  deleting a key: a projection built by subtraction silently regains whatever
+ *  a future field adds, and the field this one must never regain is
+ *  `credential`. `memberRef` stays — it is the opaque identity-domain reference
+ *  the recovery operations already require, and never a name or an address. */
+function staffTicketView(row, count) {
+  return {
+    id: row.id,
+    reference: ticketReference(row.id),
+    ordinal: row.ordinal,
+    ofCount: count,
+    status: row.status,
+    trustDomain: row.trust_domain,
+    keyId: row.key_id,
+    memberRef: row.member_ref,
+    payablePence: row.payable_pence,
+    pointsApplied: row.points_applied,
+    issuedAt: row.issued_at.toISOString(),
+    validForEntry: false,
+    label: row.trust_domain === "DEVELOPMENT"
+      ? "TEST TICKET — development key, not valid for entry"
+      : "NOT VALID FOR ENTRY",
+  };
+}
+
 export class TicketsRepository {
   constructor(pool, { signer = null, rewards = null, mailer = null, env = process.env, hooks = {} } = {}) {
     this.pool = pool;
@@ -292,6 +319,65 @@ export class TicketsRepository {
       },
       tickets,
     };
+  }
+
+  /**
+   * Staff: the tickets of one order, WITHOUT their credentials.
+   *
+   * The credential is the QR payload, and anything that can render it can
+   * present the ticket at the door. A support screen needs to know that three
+   * tickets exist and what their references are; it never needs the bearer
+   * token itself, so this is a different projection rather than the owner's
+   * view with a caller-supplied flag. `verifyForStaff` remains the only way to
+   * examine a credential, and it requires the credential as input — which means
+   * holding the ticket, not merely looking one up.
+   */
+  async listForOrderAsStaff(orderId) {
+    const { rows } = await this.pool.query(`
+      select t.id, t.ordinal, t.status, t.trust_domain, t.key_id, t.issued_at, t.member_ref,
+             l.payable_pence, l.points_applied
+        from ticketing.tickets t
+        join ticketing.order_lines l on l.order_id = t.order_id and l.ordinal = t.ordinal
+       where t.order_id = $1
+       order by t.ordinal`, [orderId]);
+    return rows.map((row) => staffTicketView(row, rows.length));
+  }
+
+  /**
+   * Staff: find a ticket by the short reference printed on it.
+   *
+   * The reference is DERIVED from the ticket id (`ticketReference`) rather than
+   * stored, so this is a prefix match on the id with the dashes removed — not a
+   * second identifier that could drift from the first. A reference is 10 hex
+   * characters, so a prefix can in principle match more than one ticket; every
+   * match is returned rather than one being picked, because a support screen
+   * silently choosing between two tickets is worse than showing both.
+   *
+   * Nothing here is a public oracle: the route is staff-only, and the reference
+   * must be complete. A shorter fragment is refused rather than enumerated.
+   */
+  async findByReferenceForStaff(reference) {
+    const compact = String(reference ?? "").replace(/-/g, "").trim().toLowerCase();
+    if (!/^[0-9a-f]{10}$/.test(compact)) {
+      throw new TicketError(
+        "A ticket reference is 10 characters, as printed on the ticket (for example ABCDE-12345).",
+        "invalid_reference", 422);
+    }
+    const { rows } = await this.pool.query(`
+      select t.id, t.ordinal, t.status, t.trust_domain, t.key_id, t.issued_at, t.member_ref,
+             t.order_id, t.event_id, e.title, l.payable_pence, l.points_applied
+        from ticketing.tickets t
+        join ticketing.events e on e.id = t.event_id
+        join ticketing.order_lines l on l.order_id = t.order_id and l.ordinal = t.ordinal
+       where replace(t.id::text, '-', '') like $1
+       order by t.issued_at desc
+       limit 20`, [`${compact}%`]);
+    return rows.map((row) => ({
+      ...staffTicketView(row, rows.length),
+      orderId: row.order_id,
+      eventId: row.event_id,
+      eventTitle: row.title,
+    }));
   }
 
   /**

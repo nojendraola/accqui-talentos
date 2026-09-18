@@ -408,6 +408,19 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
           }
           return send(res, 200, await payments.attentionQueue({}), requestId);
         }
+        // One order, for a person looking into it. A READ with no member scope,
+        // which is exactly why it is staff-only and audited like every other
+        // privileged read. It carries the order's `memberRef` because the
+        // recovery operations below already require one in their body and
+        // nothing else reports it.
+        if (req.method === "GET" && seg.length === 4 && UUID.test(seg[3])) {
+          await staff(req, { action: "order.read", resourceRef: seg[3], requestId });
+          const order = await orders.getForStaff(seg[3]);
+          return send(res, 200, {
+            order,
+            tickets: tickets ? await tickets.listForOrderAsStaff(seg[3]) : [],
+          }, requestId);
+        }
         if (seg.length >= 5 && UUID.test(seg[3])) {
           const orderId = seg[3];
           const body = await readJson(req);
@@ -441,6 +454,22 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
             return send(res, released.status === "RELEASED" ? 200 : 202, released, requestId);
           }
         }
+      }
+
+      // Staff: find a ticket by the reference printed on it. A READ.
+      //
+      // The reference must be COMPLETE. A prefix search that accepted three
+      // characters would be an enumeration oracle over every ticket sold, and
+      // the point of this screen is answering "a customer is on the phone with
+      // reference ABCDE-12345", not browsing.
+      if (req.method === "GET" && path === "/v1/staff/tickets") {
+        await staff(req, { action: "tickets.lookup", requestId });
+        if (!tickets) {
+          return send(res, 503, { code: "tickets_unavailable", message: "Tickets are not available", requestId }, requestId);
+        }
+        return send(res, 200, {
+          items: await tickets.findByReferenceForStaff(url.searchParams.get("reference")),
+        }, requestId);
       }
 
       // Staff: check a credential's signature and event. NOT admission.
@@ -502,6 +531,22 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
           if (req.method === "GET" && seg[4] === "audit" && seg.length === 5) {
             await staff(req, { action: "event.audit.read", resourceRef: eventId, requestId });
             return send(res, 200, { items: await repo.recentAudit(eventId) }, requestId);
+          }
+          // Who is holding this event's allocation. A READ.
+          //
+          // Administration cannot act on an allocation refusal without it: "12
+          // already committed" names a number, and this names the orders behind
+          // it. Nothing here releases, settles or cancels anything.
+          if (req.method === "GET" && seg[4] === "orders" && seg.length === 5) {
+            await staff(req, { action: "event.orders.read", resourceRef: eventId, requestId });
+            if (!orders) {
+              return send(res, 503, { code: "orders_unavailable",
+                message: "Ordering is not available on this instance", requestId }, requestId);
+            }
+            // Confirms the event exists first, so an unknown id is a 404 rather
+            // than an empty list that reads as "this event has sold nothing".
+            await repo.getForStaff(eventId);
+            return send(res, 200, { items: await orders.listForEvent(eventId) }, requestId);
           }
         }
       }
