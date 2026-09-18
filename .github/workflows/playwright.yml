@@ -278,6 +278,27 @@ jobs:
           EVENTS_E2E_TICKETS: "true"
         run: npx playwright test events-payment events-tickets
 
+      - name: Staff event administration, connected mode
+        env:
+          EVENTS_PREVIEW_ENABLED: "true"
+          ACCQUI_REWARDS_DESIGN_PREVIEW: "true"
+          EVENTS_API_BASE_URL: "http://127.0.0.1:8100"
+          EVENTS_DEV_MEMBER_REF: "dev:ci-customer"
+          # Administration is DEVELOPMENT-only and needs three independent
+          # things, none of them a default: the preview flag above, this flag,
+          # and the same token the service was started with. The token is a
+          # local development value, not a secret: it authenticates nothing
+          # outside this job, and the service's production authorizer refuses
+          # every request whatever it is set to.
+          EVENTS_DEV_STAFF_ADMIN: "true"
+          EVENTS_DEV_STAFF_API_TOKEN: "ci-local-staff-token-not-a-secret-0001"
+          EVENTS_DEV_STAFF_ACTOR: "dev:local-operator"
+          # The development stand-in for Cloud Storage. A directory, not a
+          # bucket; nothing here proves hosted artwork storage works.
+          EVENTS_DEV_ARTWORK_DIR: "${{ runner.temp }}/accqui/artwork"
+          EVENTS_E2E_STAFF: "true"
+        run: npx playwright test events-staff
+
       - name: Service logs
         if: always()
         run: |

@@ -21,6 +21,7 @@ import {
 import {
   formatEventDate,
   formatEventTime,
+  artworkStyle,
   formatPence,
   isOnSale,
   purchasableQuantity,
@@ -79,7 +80,7 @@ export default async function EventDetailPage({ params }: Props) {
           <CheckoutsInProgress eventId={event.id} orders={pending} />
           <div
             className="ev-hero"
-            style={{ background: `linear-gradient(135deg, ${event.artwork[0]}, ${event.artwork[1]})` }}
+            style={artworkStyle(event)}
             aria-hidden
           />
 

@@ -1,7 +1,7 @@
-# Events continuation handoff — 18 September 2026, ~00:30 BST
+# Events continuation handoff — 18 September 2026, ~03:00 BST
 
-Refreshed from checked state, not from memory. **This copy lives on PR #67's branch**
-(`claude/events-customer-journey`), the newest tip of the Events stack.
+Refreshed from checked state, not from memory. **This copy lives on PR #68's branch**
+(`claude/events-staff-admin`), the newest tip of the Events stack.
 Secrets appear nowhere here. The phone's IP address is deliberately not recorded.
 
 ## 0. STANDING RULE — nothing merges or deploys without the owner's approval
@@ -20,6 +20,7 @@ to hosted configuration, authentication modes or Identity Platform tenants.
 3. accqui-mobile **#11** `claude/events-member-resolution` — member resolution (LOOKUP only)
 4. accqui-talentos **#54** → **#61** → **#65** — points reliability, Rewards service boundary, service-side identity
 5. accqui-talentos **#67** — the website half of the customer journey
+6. accqui-talentos **#68** — staff event administration (base #67)
 
 A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
@@ -200,17 +201,85 @@ errors, `tsc` for the app and the e2e project, production build with the CI
 environment values. Rewards: 38/38 for the routes and contract, plus the staging
 static gate.
 
-### Branches, commits and CI (checked 18 September 2026, ~00:30)
+### Staff event administration — draft PR #68 (18 September 2026)
+
+Worktree `talentos-staff`, branch `claude/events-staff-admin`, based on #67. Plan item 3's
+staff UI, which until now existed only as a service API driven by `curl`.
+
+**Where it lives.** `/staff/event-administration`, deliberately NOT `/staff/events` — that
+route belongs to PR #50's scanner screens, which are a DIFFERENT authority (a per-event door
+grant at `/v1/event-staff/...`, versus this `accqui`-scope administration at `/v1/staff/...`).
+`authorization.js` is explicit that one never implies the other. **This change and #50 touch no
+file in common**, so they do not conflict.
+
+**What it does.** List every event in every state; create and edit title, description, official
+artwork, venue, date/time, timezone and entry conditions; set regular price, minimum selling
+price, Accqui allocation and the sales window; save drafts, publish, close sales; and look up
+the orders and tickets behind an event, including by the reference printed on a ticket.
+
+**Service changes: three READS, no new mutation.** `GET /v1/staff/events/:id/orders`,
+`GET /v1/staff/orders/:id` and `GET /v1/staff/tickets?reference=`. Create, update, allocation,
+transitions and audit already existed and are used unchanged. Staff ticket and order views are
+written out separately from the customer's rather than derived by deleting a key, so the QR
+`credential` — a bearer capability — cannot be regained by a later column. A ticket reference
+must be COMPLETE: a prefix search would be an enumeration oracle over every ticket sold.
+
+**Authorization is unchanged and still fails closed.** Production administration refuses every
+request and names its missing dependencies; the development authorizer cannot be constructed in
+production. The website adds a third independent refusal: the preview guard, plus
+`EVENTS_DEV_STAFF_ADMIN="true"`, plus a token of at least 24 characters. Missing any of them the
+whole subtree 404s — measured against a production build. The token is read in `server-only`
+modules and never rendered, returned, logged or put in a URL. **No TalentOS admin gains Events
+permissions**: no Supabase session, `profiles.role` or partner claim is consulted anywhere.
+Real staff identity remains a separate, unbuilt increment, and nothing here removes it from v1.
+
+**Rules held to:** allocation never below what is held or sold (refused in code, again by a
+trigger, and refused means unchanged); no per-person cap; `expectedVersion` on every mutation;
+publish and close sales are the only lifecycle changes offered — cancellation, refunds and order
+recovery are absent by decision, with the approved wording "email ola@accqui.com" kept; door
+times converted through the venue's own zone so an evening near a clock change is not an hour
+out; My tickets still inside the Partners/Events journey; the official Accqui `Logo` component
+and the existing `.ev-` design system throughout.
+
+**SIMULATED, and not to be reported otherwise: artwork storage.** The data model is real — the
+row holds a server-chosen object NAME, never bytes and never a URL, as Cloud Storage will. The
+storage is a directory on this machine served by a development-only route. There is no bucket,
+no IAM, no signed URL and no Cloud Storage credential in this codebase. Also simulated, as
+before: the staff identity (a shared development token, not a person) and the payments provider.
+
+**Evidence.** Events service **317/317** as the restricted roles (+13 new); website unit
+**1,117/1,117** (+24); browser **7/7** against the running service and database — create → edit →
+publish → **appears in customer discovery** → close sales, the draft genuinely absent before
+publication, an allocation below commitments refused and unchanged, field-level validation, the
+orders and ticket-reference lookups, artwork stored/served/visible to customers, a non-image
+refused despite claiming `image/png`, and no `ACQT1` credential in any staff page. No
+regression: journey **43/43**, payments/tickets **13 passed 1 skipped** against CI-equivalent
+seed data, lint 0 errors, both type-checks, production build. Details:
+`docs/architecture/events-staff-administration.md`.
+
+**Found by testing, not by reading:** React resets an uncontrolled form once its action
+resolves, so a refused submission handed back an EMPTY form — defeating the service's
+"every problem at once" validation. Fixed. And the create page was being prerendered at build
+time, which would have shipped a permanent 404; the subtree is now explicitly dynamic.
+
+### Branches, commits and CI (checked 18 September 2026, ~03:00)
 
 | Worktree | Branch (PR) | HEAD | Uncommitted | CI |
 | --- | --- | --- | --- | --- |
-| `talentos-journey` | `claude/events-customer-journey` (**#67**) | `0a3c558` | none | run 35290085173 — **both jobs passed** |
+| `talentos-staff` | `claude/events-staff-admin` (**#68**) | see git | none | pending first run |
+| `talentos-journey` | `claude/events-customer-journey` (#67) | `e75227c` | none | run 35290085173 — **both jobs passed** |
 | `talentos-identity` | `claude/events-member-identity` (#65) | `cd732d3` | none | run 35285489531 — both jobs passed |
 | `talentos-points-service` | `claude/events-points-service-integration` (#61) | `da9eb34` | none | run 35275523410 — both jobs passed |
 | `talentos-points` | `claude/events-points-reliability` (#54) | `65b0c10` | none | passed (docs commit) |
 | `mobile-identity` | `claude/events-member-resolution` (**#11**) | `cdce020` | none | CI, Staging gate, Container smoke — all passed |
 | `mobile-service-auth` | `claude/events-points-service-auth` (#10) | `1134d37` | none | all three passed |
 | `talentos-tickets`, `talentos-scanner`, `talentos-scanner-blocker`, `talentos-ci`, `talentos`, `accqui-mobile`, `mobile` | unchanged | — | — | — |
+
+The CI `events` job gained a step, **Staff event administration, connected mode**, which runs
+`events-staff` against the same service the payments and tickets specs use, with
+`EVENTS_DEV_STAFF_ADMIN`, the job's existing local staff token and a temporary artwork
+directory. `EVENTS_E2E_STAFF` gates the spec, so a run without a service SKIPS rather than
+failing for the wrong reason.
 
 **Test results on the newest tips.** Events service **304/304** as the restricted
 `ticketing_api_local` / `ticketing_worker_local` roles (9 of them the customer-identity suite driven
@@ -244,6 +313,24 @@ is `kill` on those pids; the two demonstration databases can be dropped afterwar
 the owner's own stack**: the booking stack (8100/3000, worker, Stripe listener, Rewards harness 8200)
 and the scanner stack (8110/3100) are untouched and still running.
 
+**Staff administration: http://127.0.0.1:3210/staff/event-administration** — a SECOND, separate
+preview for PR #68, on its own database `events_staff_demo` with its own test data. It does not
+touch the customer-journey preview above, and uses the DEVELOPMENT Rewards adapter and development
+member header rather than the real local Rewards service, so the two are fully independent.
+
+| Process | Port | Pid (18 Sep 03:00) | What it is |
+| --- | --- | --- | --- |
+| Events booking service | 8140 | see `staff-demo/api.pid` | branch `claude/events-staff-admin`, database `events_staff_demo` |
+| Events recovery worker | — | see `staff-demo/worker.pid` | |
+| Website (`next dev`) | 3210 | see `staff-demo/web.pid` | the same branch |
+
+Its configuration is in the session scratchpad (`staff-demo/*.env`, owner-only), including the
+development staff token — which authenticates nothing outside this machine. Seeded for review:
+*Leicester Jazz Nights: Opening Set* (published, one paid order, three test tickets) and
+*Leicester Comedy Cellar: Saturday Late* (a draft to publish). A second service on 8141 with
+database `events_staff_ci` was used to re-run the connected suites against CI-equivalent seed
+data; it is disposable.
+
 ### What the preview does NOT prove
 
 - **The identity provider is SIMULATED.** A local stub signs real-shaped ES256 tokens and answers the
@@ -273,7 +360,10 @@ and the scanner stack (8110/3100) are untouched and still running.
 3. Rebasing the Events stack onto `main` (PR #67 merges main in; #54–#65 have not).
 
 **Events v1, still unbuilt**
-4. Staff UI for creating, editing, publishing and allocating events (service API only today).
+4. ~~Staff UI for creating, editing, publishing and allocating events~~ — **built in PR #68**
+   (draft, unmerged). What remains behind it: a real per-person staff identity (the production
+   authorizer still refuses), Cloud Storage artwork in place of the development stand-in, and
+   pagination on the staff lists (capped, uncursored, which is the existing convention).
 5. Real e-mail sending, production signing keys and a sender domain.
 6. Scanner launch requirements: hosted authorization, production-build validation, operating-policy
    approval, production keys, and the remaining device verification (the "unknown" counter on a phone,
@@ -370,7 +460,7 @@ Refunds/cancellation features stay excluded (manual via ola@accqui.com).
 | Plan item | State (development) | Unfinished FEATURES (code) | Deployment / configuration | Testing |
 | --- | --- | --- | --- | --- |
 | 1–2 Design, pricing core | Done | — | — | — |
-| 3 Event administration and discovery | Customer discovery pages and staff API exist; staff scanner screens exist | **Staff UI to create, edit, publish and set allocation for events** (today only the service API with a development token) | Artwork storage (Cloud Storage) | — |
+| 3 Event administration and discovery | Customer discovery pages and staff API exist; staff scanner screens exist; **staff administration UI in draft PR #68** | Real per-person staff identity (production administration still refuses) | Artwork storage (Cloud Storage) — #68 ships a DEVELOPMENT stand-in only | Staff administration browser suite 7/7 (#68) |
 | 4 Inventory and orders | Done, incl. no per-person cap and Rewards order-scoped holds (accqui-mobile PR #7, unmerged) | ~~Rewards calls inside the transaction in attach/clear/release~~ **fixed in draft PR #54** (not merged). Rewards-side fencing proposal (`expectedPaymentAttemptRef`) open. Zero-cash stays refused until decided | Rewards PR #7 merge/deploy (other repo) | — |
 | 5 Stripe checkout | Test mode verified end to end incl. 3DS | Two stale orders left open (not authorised to cancel) | Live keys, webhook endpoint | Refund/dispute events only escalated (feature excluded) |
 | 6 Tickets and delivery | DEVELOPMENT trust domain; email captured to files | **Real email sending adapter** | **Production signing keys (Secret Manager/KMS), email sender domain** | Delivery failure/retry against a real provider |

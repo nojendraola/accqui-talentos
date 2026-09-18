@@ -24,15 +24,22 @@
 
 export type EventStatus = "PUBLISHED" | "SOLD_OUT" | "SALES_CLOSED";
 
+import type { CSSProperties } from "react";
+
 export interface PreviewEvent {
   id: string;
   title: string;
   /** Short line under the title in listings. */
   strapline: string;
   description: string;
-  /** Two CSS colours; artwork is drawn as a gradient so the preview pulls no
-   *  external image and needs no Cloud Storage bucket. */
+  /** Two CSS colours. The fallback when an event has no official artwork, and
+   *  the backdrop behind one that does — so a missing or unreachable image
+   *  leaves a coloured card rather than a broken-image icon. */
   artwork: readonly [string, string];
+  /** Where the official artwork is served from, when staff have attached one.
+   *  A same-origin path, never a URL the event row supplied: the row stores an
+   *  object NAME and the read path builds the address from it. */
+  artworkUrl?: string | null;
   venueName: string;
   venueAddress: string;
   city: string;
@@ -262,6 +269,22 @@ export function formatEventDate(iso: string): string {
 
 export function formatPence(pence: number): string {
   return `£${(pence / 100).toFixed(2)}`;
+}
+
+
+/** The card or hero backdrop: the official artwork when there is one, always
+ *  over the event's own gradient. Layered rather than swapped so an image that
+ *  is missing, slow or unreachable leaves a coloured panel behind it instead of
+ *  a broken-image icon. */
+export function artworkStyle(event: PreviewEvent): CSSProperties {
+  const gradient = `linear-gradient(135deg, ${event.artwork[0]}, ${event.artwork[1]})`;
+  if (!event.artworkUrl) return { background: gradient };
+  return {
+    background: gradient,
+    backgroundImage: `url("${event.artworkUrl}"), ${gradient}`,
+    backgroundSize: "cover",
+    backgroundPosition: "center",
+  };
 }
 
 export function formatPoints(points: number): string {
