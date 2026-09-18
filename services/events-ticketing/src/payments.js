@@ -1011,19 +1011,33 @@ export class PaymentsRepository {
       select id, kind, order_id, attempts, last_error, created_at
         from ticketing.outbox where status = 'ABANDONED'
        order by created_at desc limit $1`, [limit]);
+    // Ticket emails whose outcome nobody can state: the provider may have
+    // accepted the message and the answer was lost, and the provider's
+    // idempotency window has since passed. Resending would be a guess, so these
+    // wait for a person — the same rule the payment rows above follow.
+    const unresolvedDeliveries = await this.pool.query(`
+      select d.order_id, d.attempts, d.last_error, d.adapter, d.first_attempt_at, d.updated_at
+        from ticketing.ticket_deliveries d
+       where d.status = 'UNKNOWN'
+       order by d.updated_at desc limit $1`, [limit]);
     return {
       escalations: escalations.rows,
       abandoned: abandoned.rows,
+      unresolvedDeliveries: unresolvedDeliveries.rows,
       note: "Nothing here is resolved automatically. Money moved, or may have moved, "
         + "and the order did not finish — which is exactly when an automatic action "
-        + "would be the wrong one.",
+        + "would be the wrong one. The same applies to an unresolved ticket email: "
+        + "the customer may already have it.",
       // Said plainly, because the difference between a queue and an alert is the
       // difference between a problem somebody knows about and one nobody does.
       notification: "NONE. No email, alert or page is sent for these. Somebody has to "
         + "open this list. Automatic notification is not implemented.",
       recovery: "POST /v1/staff/payments/outbox/{id}/retry re-queues an abandoned item. "
         + "POST /v1/orders/{id}/payment/reconcile asks the provider what actually "
-        + "happened. Neither releases inventory.",
+        + "happened. Neither releases inventory. An UNKNOWN ticket email is settled by "
+        + "looking the message up at the provider by its recorded id or the customer's "
+        + "address; there is deliberately no button that resends one, because a "
+        + "duplicate is the one outcome a blind retry guarantees.",
     };
   }
 

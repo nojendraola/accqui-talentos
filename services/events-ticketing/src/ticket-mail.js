@@ -26,6 +26,23 @@ import { join } from "node:path";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
+/**
+ * A failed send attempt, and whether anybody can say what happened.
+ *
+ *   "not-sent"  the message was definitely not accepted. Safe to retry.
+ *   "unknown"   it may have been accepted. A retry inside the provider's
+ *               idempotency window is still safe because the provider
+ *               recognises the repeat; after that window it is a coin toss,
+ *               and the delivery is escalated instead of guessed.
+ */
+export class MailAttemptError extends Error {
+  constructor(message, certainty = "unknown") {
+    super(message);
+    this.name = "MailAttemptError";
+    this.certainty = certainty;
+  }
+}
+
 export function createDevelopmentMailCapture({ directory, failEveryAttempt = false }) {
   return Object.freeze({
     kind: "development-capture",
@@ -96,21 +113,36 @@ export function createWebsiteMailer({ endpoint, token, timeoutMs = 15_000, fetch
           signal: AbortSignal.timeout(timeoutMs),
         });
       } catch (cause) {
-        // Unreachable is retryable. The outbox will come back.
-        throw new Error(`The website mail endpoint could not be reached: ${cause?.message ?? cause}`);
+        // NO RESPONSE. The request may have arrived and the message may have
+        // been sent; we cannot tell from here. `certainty: "unknown"` is what
+        // stops a later retry being blind — see `deliver()`.
+        //
+        // A connection REFUSED is different: nothing was read, so nothing was
+        // sent. That one is safely retryable.
+        const refused = /ECONNREFUSED|ENOTFOUND|EAI_AGAIN/i.test(String(cause?.message ?? cause));
+        throw new MailAttemptError(
+          `The website mail endpoint could not be reached: ${cause?.message ?? cause}`,
+          refused ? "not-sent" : "unknown");
       }
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(
-          `The website mail endpoint refused (${response.status}): ${body?.message ?? "no detail"}`);
+        // The route answered. It only reports acceptance on success, so a
+        // refusal means this message was not accepted — definitely.
+        throw new MailAttemptError(
+          `The website mail endpoint refused (${response.status}): ${body?.message ?? "no detail"}`,
+          "not-sent");
       }
       if (body?.outcome === "suppressed") return { outcome: "suppressed" };
       if (body?.outcome === "accepted" && body?.providerMessageId) {
         return { outcome: "accepted", providerMessageId: body.providerMessageId };
       }
-      // An OK response that claims nothing useful is not an acceptance. Better
-      // to retry than to record a send that may not have happened.
-      throw new Error(`The website mail endpoint returned an unusable answer: ${JSON.stringify(body).slice(0, 200)}`);
+      // An OK response that claims nothing useful is NOT an acceptance — and it
+      // is not a clean failure either. The route returned 200, so it may well
+      // have sent something; recording either "sent" or "not sent" would be a
+      // guess.
+      throw new MailAttemptError(
+        `The website mail endpoint returned an unusable answer: ${JSON.stringify(body).slice(0, 200)}`,
+        "unknown");
     },
   });
 }

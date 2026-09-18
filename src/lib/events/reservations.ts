@@ -121,6 +121,14 @@ export function newIdempotencyKey(): string {
   return `checkout-${randomUUID()}`;
 }
 
+/** The shared secret the booking service checks before believing an address we
+ *  assert. Server-only, never rendered, and absent simply means no ticket email
+ *  — never a failed booking. */
+function contactAssertion(): string | null {
+  const token = process.env.EVENTS_CONTACT_ASSERTION_TOKEN?.trim();
+  return token && token.length >= 24 ? token : null;
+}
+
 /**
  * The signed-in account's address, as the identity provider verified it.
  *
@@ -170,6 +178,11 @@ export async function reserveTickets(input: {
       "content-type": "application/json",
       accept: "application/json",
       "idempotency-key": input.idempotencyKey,
+      // Proves this reserve came from OUR SERVER, not from somebody holding a
+      // customer token. Without it the booking service drops `deliveryEmail`,
+      // because a verified customer proves who is asking and not that the
+      // address they supplied is theirs.
+      ...(contactAssertion() ? { "x-accqui-contact-assertion": contactAssertion() as string } : {}),
       ...(await customerHeaders()),
     },
     body: JSON.stringify({

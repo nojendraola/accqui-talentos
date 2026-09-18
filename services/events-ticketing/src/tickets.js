@@ -24,7 +24,7 @@
 //    forbidden, so an order id is not an oracle.
 
 import { randomUUID } from "node:crypto";
-import { renderTicketEmail, ticketEmailVars } from "./ticket-mail.js";
+import { MailAttemptError, renderTicketEmail, ticketEmailVars } from "./ticket-mail.js";
 import { verifyCredential } from "./ticket-credentials.js";
 
 export class TicketError extends Error {
@@ -38,8 +38,26 @@ export class TicketError extends Error {
 
 /** A short, human-readable reference for support and the door. Derived from
  *  the ticket id, so it is not a second identifier that could disagree. */
-/** Delivery states that mean "do not send this again". */
-const SETTLED_DELIVERY = new Set(["CAPTURED", "ACCEPTED", "DELIVERED", "SUPPRESSED"]);
+/** Delivery states that mean "do not send this again". UNKNOWN is here too:
+ *  the outcome is unresolved, and resending is precisely what must not happen
+ *  automatically. It is settled by a person, not by a retry. */
+const SETTLED_DELIVERY = new Set([
+  "CAPTURED", "ACCEPTED", "DELIVERED", "SUPPRESSED", "UNKNOWN",
+]);
+
+/**
+ * How long a provider is assumed to recognise a repeat of the same message.
+ *
+ * CONFIGURATION, NOT A CLAIM. It must be set to the provider's own documented
+ * idempotency window; the default is deliberately short so that an unset
+ * deployment escalates early rather than silently assuming a long window it
+ * was never promised.
+ */
+function idempotencyWindowSeconds(env) {
+  const raw = env?.EVENTS_MAIL_IDEMPOTENCY_WINDOW_SECONDS;
+  if (typeof raw !== "string" || !/^\d{1,7}$/.test(raw.trim())) return 0;
+  return Number(raw.trim());
+}
 
 export function ticketReference(ticketId) {
   return ticketId.replace(/-/g, "").slice(0, 10).toUpperCase().replace(/(.{5})/, "$1-");
@@ -391,7 +409,7 @@ export class TicketsRepository {
    */
   async deliver({ orderId }) {
     const { rows } = await this.pool.query(`
-      select d.id, d.status, o.member_ref, c.email as contact_email
+      select d.id, d.status, d.first_attempt_at, o.member_ref, c.email as contact_email
         from ticketing.ticket_deliveries d
         join ticketing.orders o on o.id = d.order_id
         left join ticketing.order_delivery_contacts c on c.order_id = d.order_id
@@ -425,6 +443,15 @@ export class TicketsRepository {
       // the development capture, which has no templates.
       const message = renderTicketEmail(facts);
       const vars = ticketEmailVars(facts);
+      // Stamped BEFORE the call, so a crash between here and the provider still
+      // leaves evidence that a message may have gone out. Only on the first
+      // attempt: the question is how long ago the earliest possibly-accepted
+      // message was sent.
+      await this.pool.query(`
+        update ticketing.ticket_deliveries
+           set first_attempt_at = coalesce(first_attempt_at, now())
+         where id = $1`, [delivery.id]);
+
       const sent = await this.mailer.send({
         orderId, deliveryId: delivery.id, to: delivery.contact_email,
         // STABLE across every retry of this order, so a provider that supports
@@ -437,12 +464,42 @@ export class TicketsRepository {
       });
       return await this.#recordOutcome(delivery.id, sent);
     } catch (error) {
+      const certainty = error instanceof MailAttemptError ? error.certainty : "not-sent";
+      const message = String(error.message).slice(0, 1000);
+
+      // ── An outcome nobody can state ───────────────────────────────────────
+      // The provider may have accepted the message and the answer was lost. A
+      // retry is safe only while the provider still recognises the repeat;
+      // past that it would be a second email sent on a guess.
+      //
+      // So past the window this STOPS. It does not resend, and it does not
+      // record FAILED — which would claim the customer got nothing, when they
+      // may well have got their tickets. It records UNKNOWN, with the reason,
+      // and the attention queue puts it in front of a person.
+      if (certainty === "unknown") {
+        const window = idempotencyWindowSeconds(this.env);
+        const firstAttempt = delivery.first_attempt_at
+          ? new Date(delivery.first_attempt_at).getTime()
+          : Date.now();
+        const beyondWindow = Date.now() - firstAttempt >= window * 1000;
+        if (beyondWindow) {
+          await this.pool.query(`
+            update ticketing.ticket_deliveries
+               set status = 'UNKNOWN', attempts = attempts + 1, adapter = $3,
+                   last_error = $2, updated_at = now()
+             where id = $1 and status = 'PENDING'`,
+          [delivery.id, `Outcome unresolved and past the provider idempotency window: ${message}`,
+            this.mailer?.kind ?? null]);
+          // Returned, not thrown: the outbox must stop retrying this.
+          return { status: "unknown", adapter: this.mailer?.kind ?? null };
+        }
+      }
+
       await this.pool.query(`
         update ticketing.ticket_deliveries
            set attempts = attempts + 1, last_error = $2, adapter = $3, updated_at = now()
          where id = $1 and status <> ALL ($4)
-      `, [delivery.id, String(error.message).slice(0, 1000), this.mailer?.kind ?? null,
-        [...SETTLED_DELIVERY]]);
+      `, [delivery.id, message, this.mailer?.kind ?? null, [...SETTLED_DELIVERY]]);
       throw error;
     }
   }

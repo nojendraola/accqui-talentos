@@ -429,6 +429,31 @@ roles (438 before). Website unit **1,192/1,192**, lint 0 errors, both type-check
 **Two existing tests were given a recipient** rather than loosened: a delivery test without one
 now correctly refuses, which is the new behaviour working.
 
+**THREE POINTS VERIFIED AGAINST THE IMPLEMENTATION (19 September), one a real defect.**
+
+1. **The recipient's provenance — DEFECT FOUND AND FIXED.** The address was accepted from any
+   `rewards-verified` caller. That proves WHO is asking; a customer holds their own valid session,
+   so with curl they could have had their tickets emailed anywhere. It is now accepted only with
+   `EVENTS_CONTACT_ASSERTION_TOKEN`, proving the caller is our own server, which read it from the
+   session's verified claims. A test attempts the attack and asserts nothing is stored; the
+   booking still succeeds either way.
+2. **Retention — recorded as PENDING, not invented.** `ON DELETE CASCADE` prevents orphans and is
+   not a retention policy. The published `/privacy` categories cover none of this, and the
+   nearest precedent (Rewards ledger records) is itself awaiting confirmation. No period was
+   invented and no financial history is deleted. What the schema now guarantees, proved by test:
+   nothing holds a foreign key to a contact, so a future policy can erase the address while the
+   order, its amounts and its payment record survive, and a settled delivery stays settled.
+3. **The lost response — migration 015 adds `UNKNOWN`.** `first_attempt_at` is stamped BEFORE the
+   provider call. A failure we READ is certain and retries as before. An unresolved one retries
+   only while inside the provider window; past it the delivery **stops** at `UNKNOWN` with its
+   reason — never resent, and never recorded `FAILED`, which would claim the customer got nothing
+   when they may have their tickets. It surfaces in the existing attention queue as
+   `unresolvedDeliveries`, and there is deliberately no resend button.
+   `EVENTS_MAIL_IDEMPOTENCY_WINDOW_SECONDS` is configuration, not a claim, and defaults to **0**
+   so an unset deployment escalates rather than assuming a window nobody promised.
+
+Service suite now **470/470** as the restricted roles; `ticket-delivery` **32/32**.
+
 **SIMULATED:** the email provider, in every test. **The sender domain is NOT confirmed** — the
 repository contradicts itself and that is now recorded in `DECISIONS.md` as an open question for
 the product owner. No claim is made about what production sends from.

@@ -50,7 +50,17 @@ Accepted decisions are changed through a reviewed pull request that explains the
   never silently redirects tickets already bought; it is readable only by the worker that sends
   and writable only by the API that takes the booking; it never appears in QR payloads, offline
   packs, ordinary logs or audit payloads; and it is deleted with its order. Implementation:
-  migration 014 and `architecture/events-ticket-email.md`.
+  migrations 014/015 and `architecture/events-ticket-email.md`.
+- Events delivery-contact retention: **PENDING.** `ON DELETE CASCADE` prevents orphans; it does
+  not define how long the address is kept while the order is preserved — and orders are financial
+  history that must be kept. The published retention notice (`/privacy`) names rejected
+  applicants, waitlisted applicants, contributors, research data, audit logs and Rewards records;
+  **a ticket delivery contact falls under none of them**, and the nearest precedent (Rewards
+  ledger and voucher records) is itself recorded there as awaiting confirmation. No period is
+  invented here. What the schema guarantees meanwhile: nothing holds a foreign key to a contact,
+  so a future policy can delete or anonymise the address **without touching the order, its
+  amounts or its payment record** — proved by test. Until a period is approved, contacts persist
+  with their orders.
 - Events ticket email sender domain: **NOT CONFIRMED.** The repository contradicts itself —
   `DEPLOY.md` lists `onboarding@resend.dev` "until accqui.com is verified in Resend" and keeps
   verification as an open task, while the admin screen and `join/apply/otp-actions.ts` tell

@@ -26,12 +26,33 @@ Events database, in a dedicated record, and leave Rewards alone.
 
 | Condition of the approval | How it is held |
 | --- | --- |
-| Verified account address, never a browser field | The website reads it from `auth.getClaims()` server-side. The Events API accepts it **only** from a `rewards-verified` actor; from any other path it is dropped, not stored. There is no browser field and none may be added. |
+| Verified account address, never a browser field | The website reads it from `auth.getClaims()` server-side **and proves it is the website** with `EVENTS_CONTACT_ASSERTION_TOKEN`. A `rewards-verified` actor is **not sufficient on its own**: a customer holds their own valid session, so that proves who is asking and not whose address it is — without the assertion they could have had their tickets emailed anywhere. Proved by a test that attempts exactly that. Without the assertion the address is dropped, not stored. |
 | No order/contact partial write | Inserted inside the same transaction as the order, in `OrdersRepository.reserve`. |
 | Recipient never changes silently | A trigger refuses every UPDATE, and no role holds the privilege either. An account email changing next month cannot redirect tickets already bought. |
 | Only the components that need it | `grant insert` to `ticketing_api` (writes at checkout, **cannot read back**); `grant select` to `ticketing_worker` (reads to address a send, cannot write). `ticketing_readonly` is deliberately not granted: an address is not analytics data. |
 | Never in QR payloads, packs, logs or audit | The credential and pack builders never read this table; audit payloads are scalar-filtered and this is never passed to them; the address appears in no log line. |
-| Retention | `on delete cascade`. The contact cannot outlive its order, so whatever governs order retention governs this, with nothing separate to remember. **There is no automated erasure in this service today** — for anything — and this did not invent one. When one is built it must cover this table; that is why this row exists in this document. |
+| Retention | See below — `on delete cascade` prevents orphans, and is **not** a retention policy. |
+
+### Retention is PENDING, and cascade is not a policy
+
+`ON DELETE CASCADE` guarantees only that a contact cannot outlive its order. It
+says nothing about how long the address is kept **while the order is
+preserved** — and orders are financial history, which must be.
+
+The published notice at `/privacy` names its categories: rejected applicants,
+waitlisted applicants, accepted contributors, research data, audit logs, Rewards
+preferences, and Rewards ledger/voucher records. **A ticket delivery contact is
+none of these.** The nearest precedent — Rewards ledger and voucher records — is
+itself written there as awaiting confirmation before the public Rewards launch.
+
+So no period is invented here, and the decision is recorded as **PENDING** in
+`DECISIONS.md`. Until one is approved, a contact persists with its order.
+
+What the schema guarantees in the meantime, so a policy can be applied later
+without a migration: **nothing holds a foreign key to a contact row.** A
+retention job can delete or anonymise the address while the order, its amounts
+and its payment record are preserved in full, and an already-settled delivery
+stays settled with its provider message id intact. Both are proved by test.
 
 A missing contact is **not** an error at checkout. The booking succeeds, the
 tickets are owned and readable in My tickets, and only the email is
@@ -88,7 +109,8 @@ would *be* the tickets. Support and refund/cancellation requests go to
 
 `CAPTURED` a file was written; **nothing was sent**. `ACCEPTED` a provider took
 the message and returned an id — acceptance, not arrival. `SUPPRESSED` the
-address has bounced or complained before. `FAILED` delivery was abandoned.
+address has bounced or complained before. `UNKNOWN` a message may or may not
+have been accepted and nobody can say which. `FAILED` delivery was abandoned.
 
 `DELIVERED` exists in the schema and **is never set**, because this service
 never hears from the provider again. Setting it on acceptance would be exactly
@@ -96,21 +118,42 @@ the overstatement the vocabulary exists to prevent; it would be written by a
 delivery webhook, which is not built. `SENT` remains absent, because it would
 mean whichever of the three the reader assumed.
 
-## Idempotency, claimed precisely
+## The lost response, and the case nobody can resolve
 
-Two mechanisms, and neither is claimed to be the other:
+The failure that actually happens: the provider accepts a message and the
+answer never arrives. Three regimes, and the code distinguishes them.
 
-1. **The provider's key.** `events-ticket:<orderId>`, stable across retries, so
-   the failure that actually happens — the provider accepted and the response
-   was lost — does not produce a second email. This holds **within the
-   provider's own idempotency window**, which is documented in hours, not for
-   ever.
-2. **Local state.** Once a delivery is `ACCEPTED`, `CAPTURED`, `DELIVERED` or
-   `SUPPRESSED`, `deliver()` returns early and never calls the provider again.
-   This is what covers a retry long after the provider's window.
+**A failure we READ is certain.** The website route answers only on success, so
+an HTTP refusal means the message was not accepted. Connection refused means
+nothing was even read. Both are safely retryable and behave exactly as before.
 
-Together they are strong. Neither alone is a guarantee of no duplicate, and this
-document does not say otherwise.
+**Inside the provider's idempotency window, an unresolved attempt is retried.**
+`first_attempt_at` is stamped BEFORE the provider is called, so a crash between
+the two still leaves evidence. While `now - first_attempt_at` is inside the
+window, a retry carries the same key `events-ticket:<orderId>` and the provider
+recognises the repeat.
+
+**Past that window the delivery STOPS at `UNKNOWN`.** It is not retried, because
+a second email would be sent on a guess. It is not recorded `FAILED`, because
+that would claim the customer received nothing when they may well have their
+tickets. `UNKNOWN` names the true state, records why, and the existing
+**attention queue** puts it in front of a person
+(`GET /v1/staff/orders/attention` → `unresolvedDeliveries`).
+
+There is deliberately **no button that resends one.** A duplicate is the single
+outcome a blind retry guarantees. The case is settled by looking the message up
+at the provider by its recorded id or the customer's address — a person
+answering a question the system genuinely cannot.
+
+`EVENTS_MAIL_IDEMPOTENCY_WINDOW_SECONDS` is **configuration, not a claim.** It
+must be set to the provider's own documented window. Its default is **0**, so an
+unset deployment escalates on the first unresolved attempt rather than silently
+assuming a window nobody promised.
+
+Local state is what stops a much later resend: once a delivery is `ACCEPTED`,
+`CAPTURED`, `DELIVERED`, `SUPPRESSED` or `UNKNOWN`, `deliver()` returns early
+and never calls the provider again. It does **not** resolve an unknown outcome —
+it only stops the system making it worse.
 
 ## Suppression
 
@@ -136,6 +179,8 @@ email is never lost entitlement.
 | `EVENTS_MAIL_INTERNAL_TOKEN` | Events + worker **and** website | the shared route credential, ≥ 24 characters |
 | `EVENTS_MAIL_ENABLED=true` | website | the route is 503 without it |
 | `EVENTS_MAIL_ENVIRONMENT_LABEL` | website | subject prefix; `""` for production, `[TEST] ` otherwise |
+| `EVENTS_MAIL_IDEMPOTENCY_WINDOW_SECONDS` | Events + worker | the provider's documented window. Default `0` — escalate immediately rather than assume |
+| `EVENTS_CONTACT_ASSERTION_TOKEN` | website **and** Events | proves a reserve came from our own server before an address is believed |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | website | **existing**, unchanged, and not read by Events |
 
 ## What is NOT done
