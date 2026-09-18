@@ -267,6 +267,86 @@ export function formatEventDate(iso: string): string {
   return DATE_ONLY.format(new Date(iso));
 }
 
+/* ── When an event happens ─────────────────────────────────────────────────
+ *
+ * MOST EVENTS START AND END ON THE SAME DAY. A gig from 14:00 to 20:00 is the
+ * ordinary case, and it used to render as
+ *
+ *     Saturday 21 November
+ *     Sat 21 Nov, 14:00 GMT — ends Sat 21 Nov, 20:00 GMT
+ *
+ * which states the date three times and reads as though something had gone
+ * wrong. Nothing had. `ends_at > starts_at` is the only rule — in the database
+ * (`events_time_order`) and in the validator — so a same-day event has always
+ * been accepted. It merely looked as though it had not been.
+ *
+ * So the day is stated ONCE, and the end repeats it only when the event really
+ * does run past midnight, which is the case that repetition exists for.
+ *
+ * The other half: the formatters above hard-code Europe/London, while the event
+ * carries its own IANA zone and the staff form both reads and writes in it. A
+ * Paris event at 20:00 was shown to customers as 19:00. The schema comment on
+ * `events.timezone` says a door time is "a fact about the venue", so the zone is
+ * data and not a rendering preference — and this uses the event's.
+ */
+
+function zoned(iso: string, timezone: string, options: Intl.DateTimeFormatOptions): string {
+  try {
+    return new Intl.DateTimeFormat("en-GB", { ...options, timeZone: timezone })
+      .format(new Date(iso));
+  } catch {
+    // An unusable zone must not blank out a listing. The column is constrained
+    // and the validator checks the zone against the platform, so this is a
+    // fallback for the impossible rather than an expected path.
+    return new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "Europe/London" })
+      .format(new Date(iso));
+  }
+}
+
+/** Whether both instants fall on the same calendar day AT THE VENUE — not in
+ *  the reader's zone. An event is same-day, or not, where it happens. */
+function sameDayAtVenue(startsAt: string, endsAt: string, timezone: string): boolean {
+  const day = { year: "numeric", month: "2-digit", day: "2-digit" } as const;
+  return zoned(startsAt, timezone, day) === zoned(endsAt, timezone, day);
+}
+
+export interface EventWhen {
+  /** "Saturday 21 November" — the day it happens, stated once. */
+  date: string;
+  /** "14:00 — 20:00 GMT", or "21:00 — 02:00 GMT on Sun 22 Nov" when it runs
+   *  past midnight. */
+  time: string;
+  /** True when it runs past midnight at the venue. */
+  overnight: boolean;
+}
+
+/**
+ * When an event happens, in the venue's own zone.
+ *
+ * `timezone` is required rather than defaulted: every caller has an event in
+ * hand, and a default would silently reintroduce the London assumption this
+ * exists to remove.
+ */
+export function formatEventWhen(
+  startsAt: string, endsAt: string, timezone: string,
+): EventWhen {
+  const clock = { hour: "2-digit", minute: "2-digit" } as const;
+  const overnight = !sameDayAtVenue(startsAt, endsAt, timezone);
+
+  const from = zoned(startsAt, timezone, clock);
+  // The zone abbreviation appears ONCE, on the end, so a reader still gets it
+  // without "GMT" twice in six words.
+  const to = zoned(endsAt, timezone, { ...clock, timeZoneName: "short" });
+
+  return {
+    date: zoned(startsAt, timezone, { weekday: "long", day: "numeric", month: "long" }),
+    time: overnight
+      ? `${from} — ${to} on ${zoned(endsAt, timezone, { weekday: "short", day: "numeric", month: "short" })}`
+      : `${from} — ${to}`,
+    overnight,
+  };
+}
+
 export function formatPence(pence: number): string {
   return `£${(pence / 100).toFixed(2)}`;
 }

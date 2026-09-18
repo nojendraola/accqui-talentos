@@ -1,7 +1,7 @@
 # Events continuation handoff — 18 September 2026, ~03:00 BST
 
-Refreshed from checked state, not from memory. **This copy lives on PR #69's branch**
-(`claude/events-staff-identity`), the newest tip of the Events stack.
+Refreshed from checked state, not from memory. **This copy lives on PR #70's branch**
+(`claude/events-same-day-times`), the newest tip of the Events stack.
 Secrets appear nowhere here. The phone's IP address is deliberately not recorded.
 
 ## 0. STANDING RULE — nothing merges or deploys without the owner's approval
@@ -22,6 +22,7 @@ to hosted configuration, authentication modes or Identity Platform tenants.
 5. accqui-talentos **#67** — the website half of the customer journey
 6. accqui-talentos **#68** — staff event administration (base #67)
 7. accqui-talentos **#69** — individual staff authentication and authorization (base #68)
+8. accqui-talentos **#70** — same-day event times, read in the venue's zone (base #69)
 
 A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
@@ -329,11 +330,41 @@ Identity Platform). **Migration continuity is still unproved**: a grant is exact
 migration-safe as an order, and needs the same missing ID-01 cross-provider link. A staff member
 must already be an Accqui member.
 
+### Same-day event times — draft PR #70 (18 September 2026)
+
+Worktree `talentos-times`, branch `claude/events-same-day-times`, based on #69.
+
+**A same-day event was never blocked.** `ends_at > starts_at` is the only rule — the
+`events_time_order` constraint and the validator — and a 14:00-to-20:00 event was accepted
+through both the API and the staff form, checked before anything was changed. It only LOOKED
+blocked: the customer page rendered "Saturday 21 November" above "Sat 21 Nov, 14:00 GMT — ends
+Sat 21 Nov, 20:00 GMT", stating the date three times. It now reads "14:00 — 20:00 GMT", and an
+event that really does run past midnight still names the second day.
+
+**The venue's zone was being ignored.** Both formatters hard-coded Europe/London while the event
+carries its own IANA zone and the staff form reads and writes in it, so a Paris event at 20:00
+was shown to customers as 19:00. `formatEventWhen` takes the zone and REQUIRES it, so no default
+can reintroduce the assumption; same-day-ness is decided at the venue too.
+
+**Staff could not see the end time** on the list or manage pages — only inside the edit form.
+Both ends now show, and each page's ad-hoc formatter is gone.
+
+**Evidence:** 12 new unit tests (same-day, overnight, midnight exactly, either side of a British
+clock change, one pair of instants in three zones, an unusable zone falling back); unit
+**1,131/1,131**; lint 0 errors; both type-checks; production build; staff identity browser suite
+6/6 unchanged; verified in a browser on a published same-day event. CI run 35340619164, both jobs
+passed. Two tests caught my own wrong expectations — 23:00Z is already the next day in Paris.
+
+**Deliberately unchanged:** the single-start displays (listing card, checkout, payment,
+confirmation, My tickets) still use `formatEventTime` and keep the London assumption. Correct for
+every venue in the catalogue today, and worth its own change rather than a silent sweep.
+
 ### Branches, commits and CI (checked 18 September 2026, ~03:00)
 
 | Worktree | Branch (PR) | HEAD | Uncommitted | CI |
 | --- | --- | --- | --- | --- |
-| `talentos-staff-auth` | `claude/events-staff-identity` (**#69**) | `583d617` | none | run 35338620221 — **both jobs passed** |
+| `talentos-times` | `claude/events-same-day-times` (**#70**) | `c308a56` | none | run 35340619164 — **both jobs passed** |
+| `talentos-staff-auth` | `claude/events-staff-identity` (#69) | `934b8bd` | none | run 35338620221 — **both jobs passed** |
 | `talentos-staff` | `claude/events-staff-admin` (#68) | `edaf9e5` | none | run 35297489955 — **both jobs passed** |
 | `talentos-journey` | `claude/events-customer-journey` (#67) | `e75227c` | none | run 35290085173 — **both jobs passed** |
 | `talentos-identity` | `claude/events-member-identity` (#65) | `cd732d3` | none | run 35285489531 — both jobs passed |

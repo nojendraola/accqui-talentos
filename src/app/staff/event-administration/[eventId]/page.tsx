@@ -11,8 +11,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { CalendarDays, MapPin, Ticket } from "lucide-react";
-import { formatPence } from "@/lib/events/preview-fixtures";
+import { CalendarDays, Clock, MapPin, Ticket } from "lucide-react";
+import { formatEventWhen, formatPence } from "@/lib/events/preview-fixtures";
 import { AdminForm } from "@/components/events/staff/AdminForm";
 import { EventFields, PricingFields } from "@/components/events/staff/EventFields";
 import {
@@ -25,12 +25,6 @@ import {
 
 export const metadata: Metadata = { title: "Manage event" };
 export const dynamic = "force-dynamic";
-
-const when = (iso: string, timezone: string) =>
-  new Date(iso).toLocaleString("en-GB", {
-    weekday: "short", day: "numeric", month: "short", year: "numeric",
-    hour: "2-digit", minute: "2-digit", timeZone: timezone,
-  });
 
 /** What this status means for a customer, in the customer's terms. An
  *  administrator's question is almost always "can people buy this right now",
@@ -75,6 +69,10 @@ export default async function ManageEventPage({ params, searchParams }: {
     throw error;
   }
   const audit = await listAudit(eventId).catch(() => []);
+  // Both ends, in the venue's zone. Until now this page showed only the start,
+  // so an administrator who set an event to run 14:00–20:00 could not see the
+  // 20:00 anywhere except by opening the edit form.
+  const schedule = formatEventWhen(event.startsAt, event.endsAt, event.timezone);
   const state = meaning(event);
   const artwork = event.artworkObject ? artworkUrl(event.artworkObject) : null;
   const editable = event.status !== "CANCELLED";
@@ -95,7 +93,9 @@ export default async function ManageEventPage({ params, searchParams }: {
         <span>Accqui event administration</span>
         <h1>{event.title}</h1>
         <p className="ev-meta">
-          <CalendarDays size={15} aria-hidden /> {when(event.startsAt, event.timezone)}
+          <CalendarDays size={15} aria-hidden /> {schedule.date}
+          {" · "}
+          <Clock size={15} aria-hidden /> {schedule.time}
           {" · "}
           <MapPin size={15} aria-hidden /> {event.venue.name}, {event.venue.city}
         </p>

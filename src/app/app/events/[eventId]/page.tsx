@@ -19,8 +19,7 @@ import {
   Ticket,
 } from "lucide-react";
 import {
-  formatEventDate,
-  formatEventTime,
+  formatEventWhen,
   artworkStyle,
   formatPence,
   isOnSale,
@@ -59,6 +58,10 @@ export default async function EventDetailPage({ params }: Props) {
 
   const left = remaining(event);
   const onSale = isOnSale(event);
+  // When it happens, in the VENUE'S zone, with the day stated once. A same-day
+  // event reads "14:00 — 20:00 GMT"; one that runs past midnight names the
+  // second day, which is the only time that repetition helps.
+  const when = formatEventWhen(event.startsAt, event.endsAt, event.timezone);
   // What the member can actually spend, read through the booking service from
   // the Rewards seam — or, with no service, the LABELLED sample. A failed read
   // is "unavailable", never the sample figure.
@@ -119,16 +122,16 @@ export default async function EventDetailPage({ params }: Props) {
                 <CalendarDays size={17} aria-hidden />
                 <div>
                   <dt>Date</dt>
-                  <dd>{formatEventDate(event.startsAt)}</dd>
+                  {/* Stated once. `when.time` repeats the day only when the
+                      event actually runs past midnight. */}
+                  <dd>{when.date}</dd>
                 </div>
               </div>
               <div>
                 <Clock size={17} aria-hidden />
                 <div>
                   <dt>Doors</dt>
-                  <dd>
-                    {formatEventTime(event.startsAt)} — ends {formatEventTime(event.endsAt)}
-                  </dd>
+                  <dd>{when.time}</dd>
                 </div>
               </div>
               <div>
