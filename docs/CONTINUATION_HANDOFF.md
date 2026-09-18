@@ -1,9 +1,10 @@
 # Events continuation handoff — 18 September 2026, ~03:00 BST
 
-Refreshed from checked state, not from memory. **This copy lives on PR #71's branch**
-(`claude/events-scanner-identity-integration`), an INTEGRATION branch that merges the scanner
-(#50) into the staff-identity stack. It is not the linear tip: #70 remains the tip of the
-administration line, and #50 remains its own line.
+Refreshed from checked state, not from memory. **This copy lives on PR #72's branch**
+(`claude/events-door-identity`), which builds on the #71 integration branch. #71 merges the
+scanner (#50) into the staff-identity stack; #72 gives door staff individual identity on top of
+it. Neither is the linear tip of the administration line — that is still #70 — and #50 remains
+its own line.
 Secrets appear nowhere here. The phone's IP address is deliberately not recorded.
 
 ## 0. STANDING RULE — nothing merges or deploys without the owner's approval
@@ -26,10 +27,21 @@ to hosted configuration, authentication modes or Identity Platform tenants.
 7. accqui-talentos **#69** — individual staff authentication and authorization (base #68)
 8. accqui-talentos **#70** — same-day event times, read in the venue's zone (base #69)
 
-**#71 is an integration branch, not a step in that order.** It merges #50 (offline scanner)
-into #70 to prove the two authority systems separate correctly. Whichever of #50 and the
-administration line merges to `main` second will do this merge for real; #71 is the rehearsal and
-the evidence, and its test file is what should travel with that merge.
+9. accqui-talentos **#72** — individual identity for event staff and scanner preparation
+   (base #71)
+
+**#71 and #72 sit off the linear order, and depend on #50.**
+
+- **#71** merges #50 (offline scanner) into #70 to prove the two authority systems separate
+  correctly. Whichever of #50 and the administration line merges to `main` second will do that
+  merge for real; #71 is the rehearsal, and `authority-separation.integration.test.js` is what
+  should travel with it.
+- **#72** builds on #71, because giving door staff individual identity needs both grant tables in
+  one tree. It therefore inherits #71's dependency on #50: **#50 must merge before #72**, in
+  either order relative to the administration line.
+
+So the full order, when approved, is: accqui-mobile #7 → #10 → #11; accqui-talentos #54 → #61 →
+#65 → #67 → #68 → #69 → #70; then #50 (its own line, any time before #71); then #71; then #72.
 
 A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
@@ -372,6 +384,89 @@ passed. Two tests caught my own wrong expectations — 23:00Z is already the nex
 confirmation, My tickets) still use `formatEventTime` and keep the London assumption. Correct for
 every venue in the catalogue today, and worth its own change rather than a silent sweep.
 
+### Door staff become individuals — draft PR #72 (18 September 2026)
+
+Worktree `talentos-door`, branch `claude/events-door-identity`, **based on #71** (which is where
+both grant tables exist together). Depends on #71, which depends on #70 and on #50.
+
+**The blanket production refusal is gone, deliberately.**
+`createProductionEventStaffAuthorizer` used to refuse every request and name the identity bridge
+as its missing dependency. That dependency exists and is consumed, so door staff now use the SAME
+interface as customers and administrators — `rewards.resolveMember({ memberToken })` returning
+`accqui:<member id>`. A service started WITHOUT a way to resolve a session still refuses outright.
+
+**Nothing else moved.** No new identity system, no new role table, no permissions framework. The
+grant is still per-event, still `ticketing.event_staff_grants`, still read live by `requireRole`
+on every request. Administration and door authority stay separate — now in the sharpest possible
+form, since both seams take the same credential: one session, two authorities, and an
+administrator with no door grant is still refused at the door.
+
+**A device is still not a person.** A scanner phone authenticates with its own credential on its
+own scheme against a stored hash. A person's session opens no device route, and the device's own
+credential still works after that person's grant is revoked — which is what lets it work offline.
+
+**`EVENTS_EVENT_STAFF_AUTH` names the mode exactly** (`session` or `development`), with no
+trimming, no case folding, no default, and no fallback between them. In production the
+development authorizer cannot be constructed at all.
+
+**Evidence.** `door-identity` **26/26** through the real routes: sign-in naming the individual;
+missing, malformed and expired credentials; an unreachable identity authority answering 503 on
+both `/me` and a scanning route; signing in conferring no role and listing no events; an operator
+granted event A refused on every route for event B and seeing only A; revocation blocking the
+next online request through the real revoke route, with the row kept and the revoking
+administrator recorded; device registration, activation and pack authority recorded against the
+PERSON; the device credential proven separate from the session in both directions. Whole service
+suite **438/438** as the restricted roles (412 before). Website unit **1,192/1,192** (+8 for the
+website mode selection). Offline scanner browser suite **7/7** unchanged on the development path,
+including controlled handover and both release blockers. Lint 0 errors, both type-checks,
+production build.
+
+**The 16 cross-authority separation tests from #71 are preserved.** One assertion was updated
+because this increment deliberately changed its premise: it read "still refuses every production
+event-staff request", and now pins what still has to hold — a service with no way to resolve a
+session refuses outright.
+
+**DEMONSTRATED IN A BROWSER (18 September, later).** The gap recorded here earlier is closed. A
+SEPARATE temporary stack was built rather than restarting anything: its own identity stub (8320,
+freshly generated key and fresh subjects), its own Rewards service (8303) on its own database
+`rewards_door_verify` loaded from a schema-only dump, its own Events service (8172) on
+`events_door_verify`, and its own website (3250). No existing preview was restarted or modified,
+and the whole stack was stopped afterwards; its four databases are disposable.
+
+`events-door-identity.spec.ts` — **5/5 through the actual website**, plus the outage case run
+separately with the identity authority genuinely stopped (**1/1**):
+
+| Checked | Result |
+| --- | --- |
+| Signed-out staff sent to sign in | redirect to `/auth/signin?next=/staff/events`, not a refusal |
+| Signing in alone grants no access | named individually, "No event roles are granted to this identity", neither event listed |
+| Event A grant → prepare and activate | phone paired, activated, authority epoch assigned, recorded against the person |
+| Same person on event B | not listed, and the page is a 404 |
+| Administrator with no door grant | administers event A, and the door page is a 404 |
+| Identity-service outage | temporary-error page, "not a refusal", **no `dev:` reference anywhere** |
+
+Revocation was checked at the service after the browser run: scanning 200 → revoke → **403 on the
+very next request**, and 403 on pack preparation. The activated DEVICE stayed `ACTIVE` with its
+authority epoch — revoking a person's grant does not retire their device, and **nothing here
+reaches a phone that is already offline**.
+
+**Two defects in my own test, found by running it:** the first version intercepted browser
+requests to simulate an outage, which proves nothing because identity is resolved SERVER-side — it
+is now driven by the harness actually stopping the service, behind `EVENTS_E2E_IDENTITY_DOWN`. The
+second version did not sign in first, so it was testing the signed-out redirect instead. Both
+fixed. The preparation test also mints a FRESH event each run, because only one device may be
+active per event and retiring one to make room would be changing handover behaviour to suit a test.
+
+**Identity remains LOCALLY SIMULATED.** The provider is a stub signing real-shaped ES256 tokens;
+"Alice" and "Bob" are fixtures in it, not people. The verification rules, member resolution,
+per-event grant checks, audit rows and device credentials are real. **Nothing contacted hosted
+Supabase, Identity Platform or any GCP service.**
+
+**SIMULATED:** the identity provider, in every test here — a stand-in answering the way the real
+service does. Nothing has contacted hosted Supabase or Identity Platform.
+
+**CI on #72** `c290cf4`, run 35348956745 — both jobs passed.
+
 ### Scanner + staff identity, integrated — draft PR #71 (18 September 2026)
 
 Worktree `talentos-integration`, branch `claude/events-scanner-identity-integration`: #70 with
@@ -409,8 +504,16 @@ per event and controlled handover all still work with administration in the tree
 for what it REFUSES to assert: revoking a person's grant stops their online requests on the next
 one, and does **not** reach a phone already holding a downloaded pack — the pack is valid offline
 by design, the device authenticates as itself rather than as a person, and no network call happens
-for it to be refused on. Queuing a revocation until reconnect is the approved operating policy
-(O2); if it cannot wait, the answer is venue operations stopping admission.
+for it to be refused on.
+
+**Correction to earlier wording in this file.** An earlier version of this section called queuing a
+revocation until reconnect "the approved operating policy (O2)". That was wrong, and the citation
+does not exist. `docs/DECISIONS.md` records O1/O2/O3 — which include "post-pack revocation
+coordination" — as **"Explicit operating-policy approval remains PENDING"**, and the document that
+supersedes those drafts, `docs/architecture/events-scanner-operating-policies.md`, has no
+queued-revocation rule among its CONFIRMED rules; §2.5 records only that the manual admission
+procedure "will be resolved before live use". **What the code does is settled; what staff should do
+about an offline device is an operational decision that is PENDING approval.**
 
 **Combined regression result.** Events service **412/412** as the restricted roles (352 + 44 from
 #50, +16 new); website unit **1,184/1,184**; lint 0 errors (21 warnings, the extra one pre-existing
@@ -436,7 +539,8 @@ identity is separate work and nothing here should be read as having done it.
 
 | Worktree | Branch (PR) | HEAD | Uncommitted | CI |
 | --- | --- | --- | --- | --- |
-| `talentos-integration` | `claude/events-scanner-identity-integration` (**#71**, integration) | `ffd7dd0` | none | run 35342659965 — **both jobs passed** |
+| `talentos-door` | `claude/events-door-identity` (**#72**, base #71) | `c290cf4` | none | run 35348956745 — **both jobs passed** |
+| `talentos-integration` | `claude/events-scanner-identity-integration` (#71, integration) | `c65f588` | none | run 35342659965 — **both jobs passed** |
 | `talentos-times` | `claude/events-same-day-times` (#70) | `d7a9e27` | none | run 35340619164 — **both jobs passed** |
 | `talentos-staff-auth` | `claude/events-staff-identity` (#69) | `934b8bd` | none | run 35338620221 — **both jobs passed** |
 | `talentos-staff` | `claude/events-staff-admin` (#68) | `edaf9e5` | none | run 35297489955 — **both jobs passed** |

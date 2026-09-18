@@ -64,3 +64,16 @@
 .sc-badge { display: inline-block; font-weight: 700; padding: 4px 10px; border-radius: 999px; font-size: 14px; }
 .sc-badge--ready { background: var(--sc-green); color: #fff; }
 .sc-badge--notready { background: var(--sc-red-soft); color: var(--sc-red); }
+
+/* A verified individual, rather than a configured development reference.
+ *
+ * Deliberately a different colour from the amber development banner: "this is
+ * you, and it is recorded against you" and "nobody here is verified" are
+ * materially different statements, and a reviewer glancing at the top of the
+ * page should not have to read to tell which. */
+.sc-banner--verified {
+  border-color: #a7d7bd;
+  border-left-color: #16794a;
+  background: #f1faf5;
+  color: #14532d;
+}

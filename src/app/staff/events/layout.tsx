@@ -1,14 +1,29 @@
-// Event staff: offline scanning management. DEVELOPMENT PREVIEW ONLY.
+// Event staff: offline scanning management.
 //
-// Fails closed: outside a development preview with a configured Events service
-// and development staff identity, this subtree does not exist. The identity is
-// a development value chosen by server configuration and labelled unverified;
-// every action still needs a per-event grant checked by the service.
+// ── THREE DIFFERENT ANSWERS, NOT ONE ───────────────────────────────────────
+//   1. NOT CONFIGURED — scanning is not offered here at all: 404.
+//   2. NOT SIGNED IN — send them to sign in. Somebody who has not signed in has
+//      not been refused anything.
+//   3. SIGNED IN — shown who they are recorded as. Whether they may do anything
+//      at a given event is a PER-EVENT grant, checked by the service on every
+//      request; this layout never decides it, and the list below shows only the
+//      events they actually hold a role on.
+//
+// The screen protects nothing by itself. Every action re-checks the grant at
+// the service, which resolves the caller's own session and then reads
+// `ticketing.event_staff_grants` for that event.
+//
+// A DEVICE is not a person and never comes through here: a scanner phone
+// authenticates with its own credential on its own scheme, which is what lets
+// it keep working offline.
 
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
 import { isPreviewEnabled } from "@/lib/events/preview-fixtures";
-import { developmentStaffRef, scanningAvailable } from "@/lib/events/scanning/server";
+import {
+  ScanningServiceError, ScanningSessionRequired, developmentStaffRef, scanningMode, staffCall,
+} from "@/lib/events/scanning/server";
 import "@/app/designs/scanner.css";
 
 export const metadata: Metadata = {
@@ -16,16 +31,69 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function EventStaffLayout({ children }: { children: React.ReactNode }) {
-  if (!isPreviewEnabled() || !scanningAvailable()) notFound();
+// Every answer depends on who is asking, so nothing here is prerendered.
+export const dynamic = "force-dynamic";
+
+const SIGN_IN = "/auth/signin?next=%2Fstaff%2Fevents";
+
+export default async function EventStaffLayout({ children }: { children: React.ReactNode }) {
+  const mode = scanningMode();
+  if (!isPreviewEnabled() || mode === "off") notFound();
+
+  if (mode === "development") {
+    return (
+      <div className="sc-page">
+        <p className="sc-banner" role="note">
+          Development preview. Acting as <b>{developmentStaffRef()}</b>, a development identity
+          that is <b>not verified</b> and is not a person. Every action still needs a per-event
+          grant. Timing values are development settings; production timing is not approved. Test
+          tickets only, signed with a development key.
+        </p>
+        {children}
+      </div>
+    );
+  }
+
+  // Ask the service who we are, through the same credential every action uses,
+  // so the banner cannot disagree with what the service will allow.
+  let actor: { ref: string; source: string };
+  try {
+    ({ actor } = await staffCall<{ actor: { ref: string; source: string } }>("me"));
+  } catch (error) {
+    if (error instanceof ScanningSessionRequired) redirect(SIGN_IN);
+    if (error instanceof ScanningServiceError) {
+      if (error.status === 401) redirect(SIGN_IN);
+      if (error.status === 503) return <Unavailable message={error.message} />;
+    }
+    throw error;
+  }
+
   return (
     <div className="sc-page">
-      <p className="sc-banner" role="note">
-        Development preview. Signed in as <b>{developmentStaffRef()}</b>, a development identity that is
-        not verified. Timing values are development settings; production timing is not approved. Test
-        tickets only, signed with a development key.
+      <p className="sc-banner sc-banner--verified" role="note">
+        Signed in as <b data-testid="door-actor">{actor.ref}</b>, verified through Accqui sign-in.
+        Every action is recorded against you individually, and each one needs a grant for that
+        particular event. Timing values are development settings; production timing is not
+        approved. Test tickets only, signed with a development key.
       </p>
       {children}
+    </div>
+  );
+}
+
+/** The identity authority could not be reached. Never phrased as a refusal. */
+function Unavailable({ message }: { message: string }) {
+  return (
+    <div className="sc-page">
+      <main className="sc-main">
+        <h1>Not available just now</h1>
+        <p className="sc-alert sc-alert--bad" data-testid="identity-unavailable">{message}</p>
+        <p>
+          This is not a refusal: your sign-in may be perfectly good and unusable only because we
+          could not check it. Try again shortly.
+        </p>
+        <p><Link href="/app/events">Back to events</Link></p>
+      </main>
     </div>
   );
 }

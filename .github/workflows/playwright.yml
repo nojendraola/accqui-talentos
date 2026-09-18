@@ -311,6 +311,11 @@ jobs:
         env:
           EVENTS_PREVIEW_ENABLED: "true"
           EVENTS_API_BASE_URL: "http://127.0.0.1:8100"
+          # "development" means a configured reference stands in for a person,
+          # because this job runs no identity provider. The individual sign-in
+          # path ("session") is covered by the service suite against a real
+          # database (test/door-identity.test.js).
+          EVENTS_EVENT_STAFF_AUTH: "development"
           EVENTS_DEV_EVENT_STAFF_REF: "dev:event-manager"
           NEXT_PUBLIC_EVENTS_SCANNER_ACCEPT_DEV_KEYS: "true"
           EVENTS_DEV_STAFF_TOKEN: "ci-local-staff-token-not-a-secret-0001"

@@ -6,13 +6,27 @@
 // allow-list of device paths. DEVELOPMENT ONLY: `eventsApiBaseUrl()` returns
 // null unless the preview guard passes, and the guard refuses in production.
 //
-// The staff identity is a development value chosen by server configuration
-// (EVENTS_DEV_EVENT_STAFF_REF), never by the page. The service labels it
-// `development-unverified` and still requires a per-event grant for every
-// action. There is no production event-staff identity yet.
+// ── WHO IS AT THE DOOR ─────────────────────────────────────────────────────
+// `EVENTS_EVENT_STAFF_AUTH` names the mode EXACTLY — no trimming, no case
+// folding, no default that switches anything on:
+//
+//   "session"     — the signed-in person's OWN session is forwarded, and the
+//                   Events service resolves it through the same interface that
+//                   identifies customers and administrators. This is the real
+//                   path.
+//   "development" — a reference chosen by server configuration
+//                   (EVENTS_DEV_EVENT_STAFF_REF), labelled unverified by the
+//                   service and impossible to construct in production.
+//
+// There is no fallback between them. A machine set to "session" whose user is
+// not signed in gets a sign-in prompt, never a configured reference.
+//
+// Either way the service requires a per-event grant for every action, so this
+// module identifies and never authorises.
 
 import "server-only";
 import { eventsApiBaseUrl } from "@/lib/events/catalogue";
+import { customerAccessToken } from "@/lib/rewards/gateway";
 
 export class ScanningServiceError extends Error {
   readonly code: string;
@@ -32,8 +46,48 @@ export function developmentStaffRef(): string | null {
   return ref && /^[A-Za-z0-9:_@.-]{3,200}$/.test(ref) ? ref : null;
 }
 
+/** Nobody is signed in, so there is no individual to check a grant for.
+ *
+ *  Distinct from a refusal on purpose: "sign in" and "you have no role at this
+ *  event" are different facts and lead a person to different actions. */
+export class ScanningSessionRequired extends Error {
+  constructor(message = "Sign in to manage scanning for this event.") {
+    super(message);
+    this.name = "ScanningSessionRequired";
+  }
+}
+
+export type ScanningMode = "session" | "development" | "off";
+
+export function scanningMode(): ScanningMode {
+  if (eventsApiBaseUrl() === null) return "off";
+  // Compared EXACTLY, like the preview guard and every service-side flag.
+  const mode = process.env.EVENTS_EVENT_STAFF_AUTH;
+  if (mode === "session") return "session";
+  if (mode === "development") return developmentStaffRef() ? "development" : "off";
+  return "off";
+}
+
 export function scanningAvailable(): boolean {
-  return eventsApiBaseUrl() !== null && developmentStaffRef() !== null;
+  return scanningMode() !== "off";
+}
+
+/** What identifies this request to the Events service. The same shape as
+ *  `customerHeaders()` and the administration client, deliberately. */
+async function staffIdentity(): Promise<Record<string, string>> {
+  const mode = scanningMode();
+  if (mode === "off") {
+    throw new ScanningServiceError(503, "scanning_unavailable",
+      "Scanning is not configured on this preview.");
+  }
+  if (mode === "development") {
+    return { "x-accqui-dev-staff-ref": developmentStaffRef() as string };
+  }
+  try {
+    return { authorization: `Bearer ${await customerAccessToken()}` };
+  } catch {
+    throw new ScanningSessionRequired();
+  }
 }
 
 async function parse(response: Response) {
@@ -47,11 +101,13 @@ async function parse(response: Response) {
 
 export async function staffCall<T = unknown>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const base = eventsApiBaseUrl();
-  const ref = developmentStaffRef();
-  if (!base || !ref) throw new ScanningServiceError(503, "scanning_unavailable", "Scanning is not configured on this preview.");
+  if (!base) throw new ScanningServiceError(503, "scanning_unavailable", "Scanning is not configured on this preview.");
+  // Established BEFORE the request, so a session problem is reported as a
+  // session problem rather than as a refusal from the service.
+  const identity = await staffIdentity();
   const response = await fetch(`${base}/v1/event-staff/${path.replace(/^\//, "")}`, {
     method: init.method ?? "GET",
-    headers: { "x-accqui-dev-staff-ref": ref, accept: "application/json",
+    headers: { ...identity, accept: "application/json",
       ...(init.body !== undefined ? { "content-type": "application/json" } : {}) },
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     cache: "no-store",
