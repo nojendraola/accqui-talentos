@@ -214,7 +214,7 @@ export class OrdersRepository {
    *   7. insert and commit.
    */
   async reserve({ memberRef, memberToken, eventId, quantity, requestedPoints = 0, pricingVersion,
-    idempotencyKey, requestId, now = new Date() }) {
+    idempotencyKey, requestId, deliveryEmail = null, now = new Date() }) {
     if (typeof idempotencyKey !== "string" || idempotencyKey.length < 16 || idempotencyKey.length > 128) {
       throw new OrderError("An Idempotency-Key of 16 to 128 characters is required", "invalid_request", 400);
     }
@@ -275,6 +275,29 @@ export class OrdersRepository {
       `, [orderId, eventId, memberRef, quantity, current.pricing_version, event.regular_pence,
         event.minimum_pence, priced.pointsApplied, priced.discountPence, priced.payablePence,
         needsPoints ? "PENDING" : "NOT_REQUIRED", expiresAt.toISOString()]);
+
+      // The delivery contact, in the SAME transaction as the order it belongs
+      // to. Not a follow-up write: an order that exists without its recipient
+      // is an order whose tickets can never be delivered, and a recipient
+      // without an order is a stored address with no reason to exist. Either
+      // gap would be created by a crash between two statements, so there is
+      // only one statement's worth of gap to have.
+      //
+      // Absent is allowed and is not an error here. The booking still succeeds
+      // and the tickets are still owned; delivery is what suffers, visibly, in
+      // the attention queue. Refusing the booking instead would make an email
+      // address a condition of buying a ticket.
+      if (deliveryEmail) {
+        await client.query(`
+          insert into ticketing.order_delivery_contacts (order_id, email)
+          values ($1,$2)
+          -- Bare ON CONFLICT, with no inference clause: naming the conflict
+          -- target would require SELECT on this table, and the API role
+          -- deliberately has INSERT only. It writes the recipient and can never
+          -- read one back.
+          on conflict do nothing
+        `, [orderId, deliveryEmail]);
+      }
 
       for (const line of priced.lines) {
         await client.query(`

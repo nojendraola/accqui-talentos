@@ -69,6 +69,7 @@ export type EmailTemplateKey =
   | "waitlist-welcome"
   | "renting-review-thanks"
   | "story-thanks"
+  | "events-tickets"
   | "application-not-selected"
   | "application-waitlisted"
   | "beta-invite"
@@ -1218,6 +1219,125 @@ const applicationFollowUp: EmailTemplate = {
   },
 };
 
+/**
+ * The only email the Events booking service sends.
+ *
+ * ── WHAT IT DELIBERATELY DOES NOT CONTAIN ──────────────────────────────────
+ * The QR credentials. A ticket's credential is a bearer capability, so an
+ * email carrying them would BE the tickets — forwardable, screenshot-able,
+ * lost with the mailbox. It carries the short references and a link to My
+ * tickets, which is behind sign-in, so the tickets stay where ownership is
+ * checked.
+ *
+ * The subject is prefixed [TEST] outside production, because every ticket this
+ * system can currently issue is signed with a development key and is not valid
+ * for entry. `environmentLabel` is supplied by the caller rather than read
+ * here, so a template preview cannot claim an environment it is not in.
+ *
+ * Refunds and cancellations are not a feature: the message says where to write
+ * and promises no eligibility or timeline (DECISIONS.md).
+ */
+const eventsTickets: EmailTemplate = {
+  key: "events-tickets",
+  name: "Event tickets",
+  description:
+    "Confirms an Accqui event booking and links to My tickets. Carries ticket references, never QR credentials.",
+  when:
+    "Sent by the Events booking service's delivery worker after tickets are issued for a paid order. "
+    + "No customer session is involved; the recipient was verified at checkout.",
+  criticality: "best-effort",
+  variables: [
+    { name: "eventTitle", description: "The event's title.", sample: "Leicester Jazz Nights: Opening Set" },
+    { name: "eventWhen", description: "When it starts, already formatted.", sample: "Fri, 20 Nov 2026 19:00:00 GMT" },
+    { name: "venueName", description: "Where it is.", sample: "The Cookie" },
+    { name: "ticketCount", description: "How many tickets.", sample: 2 },
+    { name: "ticketReferences", description: "The short reference printed on each ticket.", sample: ["C1AE9-ADE1C", "FFA0A-37E58"] },
+    { name: "myTicketsUrl", description: "Link to My tickets, behind sign-in.", sample: "https://accqui.com/app/events/tickets" },
+    { name: "orderReference", description: "The order id, for support.", sample: "02deb7e9-3d2d-4b8d-b20e-9e092bd87351" },
+    { name: "supportEmail", description: "Where to write about this booking.", sample: "ola@accqui.com" },
+    { name: "environmentLabel", description: 'Empty in production; "[TEST] " elsewhere.', sample: "[TEST] " },
+  ],
+  render: (vars) => {
+    const title = String(vars.eventTitle ?? "your event");
+    const when = String(vars.eventWhen ?? "");
+    const venue = String(vars.venueName ?? "");
+    const url = String(vars.myTicketsUrl ?? "https://accqui.com/app/events/tickets");
+    const order = String(vars.orderReference ?? "");
+    const support = String(vars.supportEmail ?? "ola@accqui.com");
+    const prefix = String(vars.environmentLabel ?? "");
+    const references = Array.isArray(vars.ticketReferences)
+      ? vars.ticketReferences.map((r) => String(r))
+      : [];
+    const count = Number(vars.ticketCount ?? references.length) || references.length;
+    const noun = count === 1 ? "ticket" : "tickets";
+
+    const subject = `${prefix}Your tickets for ${title}`;
+    const text = [
+      "Hi,",
+      "",
+      `Your ${noun} for ${title} ${count === 1 ? "is" : "are"} ready.`,
+      "",
+      when ? `When: ${when}` : "",
+      venue ? `Where: ${venue}` : "",
+      `${count} ${noun}`,
+      "",
+      ...(references.length ? ["Ticket references:", ...references.map((r) => `  ${r}`), ""] : []),
+      "Open My tickets to show the QR code at the door:",
+      url,
+      "",
+      "Your ticket codes are not in this email. They live in My tickets, behind your sign-in,",
+      "so a forwarded email is never a set of tickets.",
+      "",
+      order ? `Order reference: ${order}` : "",
+      "",
+      `Questions about this booking, or a refund or cancellation request? Email ${support}.`,
+      "",
+      "The Accqui team",
+    ].filter((line) => line !== "" || true).join("\n");
+
+    const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · your tickets", PLAY_BLUE)}
+      <h1 style="margin:0 0 24px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        ${escapeHtml(title)}
+      </h1>
+      <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        Hi, your ${noun} ${count === 1 ? "is" : "are"} ready.
+      </p>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 24px;border:1px solid #E4E0D8;border-radius:12px;">
+        <tr><td style="padding:16px 18px;font-size:15px;line-height:1.7;color:${PLAY_INK};">
+          ${when ? `<div><b>When</b> &nbsp;${escapeHtml(when)}</div>` : ""}
+          ${venue ? `<div><b>Where</b> &nbsp;${escapeHtml(venue)}</div>` : ""}
+          <div><b>Tickets</b> &nbsp;${count}</div>
+          ${references.length
+            ? `<div style="margin-top:8px;"><b>References</b> &nbsp;${references.map((r) => escapeHtml(r)).join(", ")}</div>`
+            : ""}
+        </td></tr>
+      </table>
+      <p style="margin:0 0 28px;">
+        <a href="${escapeHtml(url)}" style="display:inline-block;background:${PLAY_BLUE};color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 22px;border-radius:10px;">
+          Open My tickets
+        </a>
+      </p>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        Your ticket codes are not in this email. They live in My tickets, behind your sign-in, so a
+        forwarded email is never a set of tickets.
+      </p>
+      ${order ? `<p style="margin:0 0 18px;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">Order reference: ${escapeHtml(order)}</p>` : ""}
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        Questions about this booking, or a refund or cancellation request? Email
+        <a href="mailto:${escapeHtml(support)}" style="color:${PLAY_BLUE};">${escapeHtml(support)}</a>.
+      </p>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        The Accqui team
+      </p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
 const storyThanks: EmailTemplate = {
   key: "story-thanks",
   name: "Story thanks",
@@ -1892,6 +2012,7 @@ export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
   "waitlist-welcome": waitlistWelcome,
   "renting-review-thanks": rentingReviewThanks,
   "story-thanks": storyThanks,
+  "events-tickets": eventsTickets,
   "application-not-selected": applicationNotSelected,
   "application-waitlisted": applicationWaitlisted,
   "beta-invite": betaInvite,

@@ -1,10 +1,21 @@
 // Ticket delivery adapters.
 //
-// ── NOTHING HERE SENDS EMAIL ────────────────────────────────────────────────
-// The only implementation is a DEVELOPMENT CAPTURE: it writes the message it
-// would have sent to a file, so a person can open it in a browser. No provider
-// is integrated, no network call is made, and nothing reaches an inbox. A real
-// provider is future work, and `resolveTicketMailer` returns null until then.
+// Two adapters, and the default is still the one that sends nothing.
+//
+//   development-capture  writes the message to a file. NOTHING is sent.
+//   website              posts to the Accqui website's internal ticket-delivery
+//                        route, which owns the only email provider integration
+//                        in this system (Resend) along with its templates,
+//                        suppression list and send log.
+//
+// THIS SERVICE HAS NO PROVIDER CREDENTIAL and no provider SDK. It does not know
+// what Resend is. It holds one internal token for one narrow route, which is
+// the smallest thing that could work and keeps the service's single runtime
+// dependency (`pg`) intact.
+//
+// Real sending is OFF unless `EVENTS_MAIL_TRANSPORT=website` is set explicitly.
+// There is no fallback between the adapters: a misconfigured website transport
+// fails and retries, and never quietly writes a file instead.
 //
 // A delivery is never entitlement. A failure here changes delivery state only;
 // the tickets already exist in the database and in My tickets.
@@ -46,12 +57,81 @@ export function createDevelopmentMailCapture({ directory, failEveryAttempt = fal
 }
 
 /**
- *   production                               -> null (no provider exists)
+ * Post one ticket email to the website's internal route.
+ *
+ * The website renders it from the shared template registry and sends it
+ * through the single Resend choke point, so a ticket email gets the same
+ * branding, the same legal footer, the same admin-editable copy, the same
+ * suppression rules and the same send log as every other Accqui email.
+ *
+ * ── ON IDEMPOTENCY, HONESTLY ───────────────────────────────────────────────
+ * `idempotencyKey` is stable per order and is passed to the provider. That
+ * covers the failure that actually happens: the provider accepted the message
+ * and the response was lost, so this retries and the provider recognises the
+ * repeat. It is NOT an unlimited guarantee — providers expire idempotency keys
+ * (Resend's window is documented in hours, not for ever), so a retry long
+ * afterwards could produce a second email. What prevents that here is the
+ * LOCAL state: once a delivery is ACCEPTED, `deliver()` returns early and never
+ * calls this again. Both together, neither claimed alone.
+ */
+export function createWebsiteMailer({ endpoint, token, timeoutMs = 15_000, fetchImpl = fetch }) {
+  if (!endpoint || !token) throw new Error("A website mail endpoint and token are required");
+  return Object.freeze({
+    kind: "website",
+    endpoint,
+    async send({ orderId, deliveryId, to, subject, text, html, idempotencyKey, vars }) {
+      let response;
+      try {
+        response = await fetchImpl(endpoint, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            // A dedicated credential for this one route. NOT the cron secret:
+            // a credential that also drains the outbox and reaps media is a
+            // wider blast radius than sending one email needs.
+            authorization: `Bearer ${token}`,
+            accept: "application/json",
+          },
+          body: JSON.stringify({ orderId, deliveryId, to, subject, text, html, idempotencyKey, vars }),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch (cause) {
+        // Unreachable is retryable. The outbox will come back.
+        throw new Error(`The website mail endpoint could not be reached: ${cause?.message ?? cause}`);
+      }
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(
+          `The website mail endpoint refused (${response.status}): ${body?.message ?? "no detail"}`);
+      }
+      if (body?.outcome === "suppressed") return { outcome: "suppressed" };
+      if (body?.outcome === "accepted" && body?.providerMessageId) {
+        return { outcome: "accepted", providerMessageId: body.providerMessageId };
+      }
+      // An OK response that claims nothing useful is not an acceptance. Better
+      // to retry than to record a send that may not have happened.
+      throw new Error(`The website mail endpoint returned an unusable answer: ${JSON.stringify(body).slice(0, 200)}`);
+    },
+  });
+}
+
+/**
+ *   EVENTS_MAIL_TRANSPORT="website"          -> the website route (REAL sending)
+ *   production, without that                 -> null (nothing can send)
  *   EVENTS_DEV_MAIL_CAPTURE_DIR set, or
  *   EVENTS_DEV_TICKET_ISSUANCE="true"        -> development capture
  *   otherwise                                -> null
+ *
+ * The website transport is the only one that can be selected in production, and
+ * it must be named explicitly. Nothing here reads a provider key.
  */
 export function resolveTicketMailer(env = process.env) {
+  if (env.EVENTS_MAIL_TRANSPORT === "website") {
+    return createWebsiteMailer({
+      endpoint: env.EVENTS_MAIL_ENDPOINT?.trim(),
+      token: env.EVENTS_MAIL_INTERNAL_TOKEN?.trim(),
+    });
+  }
   if (env.NODE_ENV === "production") return null;
   const configured = env.EVENTS_DEV_MAIL_CAPTURE_DIR?.trim();
   if (!configured && env.EVENTS_DEV_TICKET_ISSUANCE !== "true") return null;
@@ -69,6 +149,30 @@ const escape = (value) => String(value).replace(/[&<>"']/g, (c) => (
 // (src/components/events/RefundContact.tsx).
 export const REFUND_CONTACT_EMAIL = "ola@accqui.com";
 const REFUND_CONTACT_LINE = `For refund or cancellation requests, please email ${REFUND_CONTACT_EMAIL}.`;
+
+/**
+ * The facts the website's template needs, and nothing else.
+ *
+ * Events sends VARIABLES, not finished HTML, so the message is rendered by the
+ * shared template registry — same branding, same legal footer, same
+ * admin-editable copy as every other Accqui email. The local render below is
+ * kept for the development capture, which has no template system.
+ *
+ * No QR credential is included, for the same reason it is absent from the
+ * rendered message: a forwarded email must not be a set of tickets.
+ */
+export function ticketEmailVars({ order, event, tickets, myTicketsUrl }) {
+  return {
+    eventTitle: event.title,
+    eventWhen: event.startsAt ? new Date(event.startsAt).toUTCString() : "",
+    venueName: event.venueName ?? "",
+    ticketCount: tickets.length,
+    ticketReferences: tickets.map((t) => t.reference),
+    myTicketsUrl,
+    orderReference: order.id,
+    supportEmail: REFUND_CONTACT_EMAIL,
+  };
+}
 
 /** Render the message from STORED tickets. It deliberately carries no QR
  *  credential: a forwarded email must not be a set of tickets. */

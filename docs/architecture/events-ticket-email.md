@@ -1,0 +1,148 @@
+# Ticket email
+
+The Events booking service can now have a ticket email sent. **Real sending is
+off by default** and no external email has been sent from this work.
+
+## Why this needed a decision first
+
+Delivery is a background job with no customer session — deliberately, so it
+survives a session expiring. And there was no way for that job to learn an
+address:
+
+- `ticketing.orders.member_ref` is opaque, with the schema comment "Never a
+  name, never an email, never a points balance";
+- `accqui.members` in Rewards has **no email column** at all;
+- `external_auth_subject` is a **keyed one-way fingerprint**, so a member id
+  cannot be turned back into an account.
+
+Every route was closed. The product owner approved one narrow opening on
+18 September 2026 (`DECISIONS.md`): store the verified checkout recipient in the
+Events database, in a dedicated record, and leave Rewards alone.
+
+## What was actually stored
+
+`ticketing.order_delivery_contacts` (migration 014): `order_id` (primary key,
+`on delete cascade`), `email`, `source`, `captured_at`. That is all of it.
+
+| Condition of the approval | How it is held |
+| --- | --- |
+| Verified account address, never a browser field | The website reads it from `auth.getClaims()` server-side. The Events API accepts it **only** from a `rewards-verified` actor; from any other path it is dropped, not stored. There is no browser field and none may be added. |
+| No order/contact partial write | Inserted inside the same transaction as the order, in `OrdersRepository.reserve`. |
+| Recipient never changes silently | A trigger refuses every UPDATE, and no role holds the privilege either. An account email changing next month cannot redirect tickets already bought. |
+| Only the components that need it | `grant insert` to `ticketing_api` (writes at checkout, **cannot read back**); `grant select` to `ticketing_worker` (reads to address a send, cannot write). `ticketing_readonly` is deliberately not granted: an address is not analytics data. |
+| Never in QR payloads, packs, logs or audit | The credential and pack builders never read this table; audit payloads are scalar-filtered and this is never passed to them; the address appears in no log line. |
+| Retention | `on delete cascade`. The contact cannot outlive its order, so whatever governs order retention governs this, with nothing separate to remember. **There is no automated erasure in this service today** — for anything — and this did not invent one. When one is built it must cover this table; that is why this row exists in this document. |
+
+A missing contact is **not** an error at checkout. The booking succeeds, the
+tickets are owned and readable in My tickets, and only the email is
+undeliverable — visibly, in the attention queue. Refusing the booking would make
+an email address a condition of buying a ticket.
+
+## How it is sent
+
+The Events service holds **no provider credential and no provider SDK**, and
+keeps its single runtime dependency (`pg`). It posts facts to one narrow website
+route, which owns the only email integration in this system.
+
+```
+worker ──DELIVER_TICKETS──▶ tickets.deliver()
+                              reads order_delivery_contacts   (no session)
+                              renders template variables
+                              ▼
+                     POST /api/internal/events-ticket-delivery
+                              EVENTS_MAIL_INTERNAL_TOKEN
+                              ▼
+                     sendTemplateWithResult("events-tickets", …)
+                              → Resend, via the existing choke point
+```
+
+**The credential is its own, not `CRON_SECRET`.** That secret also drains the
+email outbox and reaps property media; handing it to the Events worker would
+widen what a compromised worker could do far past sending one email. The route
+takes `EVENTS_MAIL_INTERNAL_TOKEN`, compared in constant time, answers 405 to
+anything but POST, and is 503 unless `EVENTS_MAIL_ENABLED="true"`.
+
+**The route is narrow.** The template key is hard-coded. A caller cannot choose
+which email to send, cannot supply HTML, and cannot address a list: one
+recipient, one template, one order.
+
+## The template
+
+`events-tickets` in the existing registry, so it gets the Accqui lockup, the
+house styling, the s.82 legal footer, admin-editable copy at
+`/admin/email-templates` and a row in `email_sends` — like every other Accqui
+email.
+
+Subject: **"Your tickets for {event title}"**, prefixed `[TEST] ` unless
+`EVENTS_MAIL_ENVIRONMENT_LABEL` is set empty. Every ticket this system can issue
+today is signed with a development key and is not valid for entry, so the
+default is the honest one.
+
+It carries the event, when and where, the ticket count, the short **references**,
+an order reference, and a link to My tickets. It deliberately does **not** carry
+QR credentials: a credential is a bearer capability, so an email containing them
+would *be* the tickets. Support and refund/cancellation requests go to
+`ola@accqui.com`, with no eligibility or timeline promised.
+
+## States, and what each one claims
+
+`CAPTURED` a file was written; **nothing was sent**. `ACCEPTED` a provider took
+the message and returned an id — acceptance, not arrival. `SUPPRESSED` the
+address has bounced or complained before. `FAILED` delivery was abandoned.
+
+`DELIVERED` exists in the schema and **is never set**, because this service
+never hears from the provider again. Setting it on acceptance would be exactly
+the overstatement the vocabulary exists to prevent; it would be written by a
+delivery webhook, which is not built. `SENT` remains absent, because it would
+mean whichever of the three the reader assumed.
+
+## Idempotency, claimed precisely
+
+Two mechanisms, and neither is claimed to be the other:
+
+1. **The provider's key.** `events-ticket:<orderId>`, stable across retries, so
+   the failure that actually happens — the provider accepted and the response
+   was lost — does not produce a second email. This holds **within the
+   provider's own idempotency window**, which is documented in hours, not for
+   ever.
+2. **Local state.** Once a delivery is `ACCEPTED`, `CAPTURED`, `DELIVERED` or
+   `SUPPRESSED`, `deliver()` returns early and never calls the provider again.
+   This is what covers a retry long after the provider's window.
+
+Together they are strong. Neither alone is a guarantee of no duplicate, and this
+document does not say otherwise.
+
+## Suppression
+
+The route checks the existing suppression list and returns `suppressed`, which
+the worker records. **There is no bypass and no flag to add one.** Continuing to
+send to a bounced or complaining address is how a sending domain's reputation is
+lost for every Accqui email. `isSuppressed` fails open by design, and the
+provider applies its own list underneath.
+
+## Failures are visible, and never touch ownership
+
+A failure records the error on the delivery row and re-throws, so the outbox
+retries with backoff and abandons into the attention queue after 12 attempts.
+Tickets, `fulfilment_status` and My tickets are untouched throughout. A failed
+email is never lost entitlement.
+
+## Configuration
+
+| Variable | Process | Effect |
+| --- | --- | --- |
+| `EVENTS_MAIL_TRANSPORT=website` | Events + worker | selects real sending. Absent ⇒ development capture or nothing. |
+| `EVENTS_MAIL_ENDPOINT` | Events + worker | the website route's URL |
+| `EVENTS_MAIL_INTERNAL_TOKEN` | Events + worker **and** website | the shared route credential, ≥ 24 characters |
+| `EVENTS_MAIL_ENABLED=true` | website | the route is 503 without it |
+| `EVENTS_MAIL_ENVIRONMENT_LABEL` | website | subject prefix; `""` for production, `[TEST] ` otherwise |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | website | **existing**, unchanged, and not read by Events |
+
+## What is NOT done
+
+- **No external email has been sent.** Tested against the development capture
+  and a provider stub only.
+- **The sender domain is not confirmed** — see `DECISIONS.md`. No claim is made
+  here about what production sends from.
+- **No delivery webhook**, so `DELIVERED` is never reached.
+- **No DNS, hosted configuration, provisioning or deployment.**

@@ -111,6 +111,26 @@ function sendError(res, error, requestId) {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+/** The address tickets will be sent to, or null.
+ *
+ *  Two conditions, both required. It must look like an address at all, and the
+ *  caller must have been identified by a VERIFIED session — `rewards-verified`,
+ *  the same source that decides whose points may be spent. A development
+ *  member header asserts an identity nobody checked, so an address arriving
+ *  with one is dropped: the booking still succeeds, and delivery is honestly
+ *  undeliverable rather than quietly sent somewhere unverified.
+ *
+ *  Refusing loudly would be worse. An address is not a condition of buying a
+ *  ticket, and the tickets exist either way. */
+function deliveryContact(value, actor) {
+  if (typeof value !== "string") return null;
+  const email = value.trim();
+  if (email.length < 3 || email.length > 320) return null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+  if (actor?.source !== "rewards-verified") return null;
+  return email;
+}
+
 export function createApp({ pool, authorizer, memberAuthorizer, rewards, paymentProvider,
   webhookSecret, ticketSigner = null, ticketMailer = null, eventStaffAuthorizer = null, scanningTiming = null,
   env = process.env }) {
@@ -334,6 +354,16 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
             pricingVersion: body.pricingVersion,
             idempotencyKey,
             requestId,
+            // Where to send the tickets. The WEBSITE verified this server-side
+            // from the signed-in session before calling; there is no browser
+            // field for it and none may be added.
+            //
+            // It is accepted ONLY on the verified-identity path. A caller
+            // identified by a development header has not had anything verified,
+            // so an address from that path is refused rather than stored —
+            // otherwise the one field the whole delivery rests on would be the
+            // one field anybody could assert.
+            deliveryEmail: deliveryContact(body.deliveryEmail, actor),
           });
           // A replay is 200, a new reservation 201: a caller that retried after
           // a lost response can tell which happened without guessing.

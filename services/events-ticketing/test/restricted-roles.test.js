@@ -95,7 +95,11 @@ describe("restricted database roles", { skip: SKIP }, () => {
     try {
       const { order } = await service.orders.reserve({
         memberRef: m, eventId: event.id, quantity, requestedPoints, pricingVersion: event.pricingVersion,
-        idempotencyKey: `roles-${randomUUID()}`, requestId: "t" });
+        idempotencyKey: `roles-${randomUUID()}`, requestId: "t",
+        // Written by the API role in the same transaction as the order, and
+        // read later by the WORKER role to address the delivery — which is part
+        // of what this least-privilege journey proves.
+        deliveryEmail: `roles-${randomUUID().slice(0, 8)}@example.test` });
       return { event, order };
     } catch (error) {
       // With Rewards down, reserve tells the customer the discount is not yet

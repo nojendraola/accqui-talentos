@@ -1,7 +1,7 @@
 # Events continuation handoff — 18 September 2026, ~03:00 BST
 
-Refreshed from checked state, not from memory. **This copy lives on PR #72's branch**
-(`claude/events-door-identity`), which builds on the #71 integration branch. #71 merges the
+Refreshed from checked state, not from memory. **This copy lives on PR #73's branch**
+(`claude/events-ticket-email`), which builds on #72 (`claude/events-door-identity`), which builds on the #71 integration branch. #71 merges the
 scanner (#50) into the staff-identity stack; #72 gives door staff individual identity on top of
 it. Neither is the linear tip of the administration line — that is still #70 — and #50 remains
 its own line.
@@ -29,6 +29,7 @@ to hosted configuration, authentication modes or Identity Platform tenants.
 
 9. accqui-talentos **#72** — individual identity for event staff and scanner preparation
    (base #71)
+10. accqui-talentos **#73** — ticket email (base #72)
 
 **#71 and #72 sit off the linear order, and depend on #50.**
 
@@ -384,6 +385,54 @@ passed. Two tests caught my own wrong expectations — 23:00Z is already the nex
 confirmation, My tickets) still use `formatEventTime` and keep the London assumption. Correct for
 every venue in the catalogue today, and worth its own change rather than a silent sweep.
 
+### Ticket email — draft PR #73 (18 September 2026)
+
+Worktree `talentos-email`, branch `claude/events-ticket-email`, based on #72. **No external email
+has been sent**, real sending is off by default, and nothing was provisioned or deployed.
+
+**An approved boundary change, recorded.** Delivery is a background job with no customer session,
+`accqui.members` has no email column, and `external_auth_subject` is a one-way fingerprint — so
+there was no route to an address at all. The product owner approved storing the verified checkout
+recipient in the Events database (`DECISIONS.md`, 18 Sep). Migration **014** adds
+`ticketing.order_delivery_contacts`: one address per order, written in the SAME transaction as the
+order, **write-once** (a trigger refuses UPDATE, so a later account change cannot redirect tickets
+already bought), `insert` for the API which cannot read it back, `select` for the worker which
+cannot write it, not granted to the analytics role, and `on delete cascade` as the whole retention
+mechanism. Rewards is unchanged.
+
+**Sent through the existing website integration.** The Events service holds no provider credential
+and no SDK, and keeps its single `pg` dependency: it posts facts to one narrow website route,
+which renders the new `events-tickets` template from the shared registry and sends through the
+existing Resend choke point — so a ticket email gets the Accqui lockup, the legal footer,
+admin-editable copy and an `email_sends` row like every other Accqui email. The route uses
+**`EVENTS_MAIL_INTERNAL_TOKEN`, not `CRON_SECRET`** (that credential also drains the outbox and
+reaps media), compared in constant time, 405 on anything but POST, 503 unless explicitly enabled.
+
+**States claim only what is true.** `CAPTURED` (a file; nothing sent), `ACCEPTED` (provider took
+it, id recorded), `SUPPRESSED`, `FAILED`. `DELIVERED` exists in the schema and is **never set** —
+there is no delivery webhook, and claiming it on acceptance would be the overstatement the
+vocabulary exists to prevent. `SENT` stays absent.
+
+**Idempotency, stated precisely:** the provider key `events-ticket:<orderId>` covers the lost
+response within the provider's own window (hours, not for ever); local state covers everything
+after, because an `ACCEPTED` delivery is never sent again. Neither is claimed as a guarantee
+alone. **Suppression is never bypassed** and there is no flag to add one. A failure retries,
+abandons into the attention queue, and never touches ticket ownership.
+
+**Evidence.** `ticket-delivery` **21/21** (transport selection with no silent fallback, the
+website mailer's credential and stable key, acceptance/suppression/refusal outcomes, an OK
+response claiming nothing treated as retryable, no QR credential in either form, the contact's
+one-per-order/write-once/shape/source constraints, cascade deletion, and the restricted-role
+privileges proved by running as those roles). Whole service suite **459/459** as the restricted
+roles (438 before). Website unit **1,192/1,192**, lint 0 errors, both type-checks.
+
+**Two existing tests were given a recipient** rather than loosened: a delivery test without one
+now correctly refuses, which is the new behaviour working.
+
+**SIMULATED:** the email provider, in every test. **The sender domain is NOT confirmed** — the
+repository contradicts itself and that is now recorded in `DECISIONS.md` as an open question for
+the product owner. No claim is made about what production sends from.
+
 ### Door staff become individuals — draft PR #72 (18 September 2026)
 
 Worktree `talentos-door`, branch `claude/events-door-identity`, **based on #71** (which is where
@@ -539,7 +588,8 @@ identity is separate work and nothing here should be read as having done it.
 
 | Worktree | Branch (PR) | HEAD | Uncommitted | CI |
 | --- | --- | --- | --- | --- |
-| `talentos-door` | `claude/events-door-identity` (**#72**, base #71) | `c290cf4` | none | run 35348956745 — **both jobs passed** |
+| `talentos-email` | `claude/events-ticket-email` (**#73**, base #72) | see git | none | pending first run |
+| `talentos-door` | `claude/events-door-identity` (#72, base #71) | `4d7692e` | none | run 35348956745 — **both jobs passed** |
 | `talentos-integration` | `claude/events-scanner-identity-integration` (#71, integration) | `c65f588` | none | run 35342659965 — **both jobs passed** |
 | `talentos-times` | `claude/events-same-day-times` (#70) | `d7a9e27` | none | run 35340619164 — **both jobs passed** |
 | `talentos-staff-auth` | `claude/events-staff-identity` (#69) | `934b8bd` | none | run 35338620221 — **both jobs passed** |

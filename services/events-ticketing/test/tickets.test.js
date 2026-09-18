@@ -183,6 +183,10 @@ describe("ticket issuance", { skip: !DATABASE_URL && "TEST_DATABASE_URL is not s
     const { order } = await orders.reserve({
       memberRef: m, eventId: ev.id, quantity, requestedPoints, pricingVersion: ev.pricingVersion,
       idempotencyKey: `tix-${randomUUID()}`, requestId: "t",
+      // Where the tickets go. Recorded with the order in one transaction
+      // (migration 014); without it there is nothing to deliver to, which the
+      // delivery tests below rely on being present.
+      deliveryEmail: `order-${randomUUID().slice(0, 8)}@example.test`,
     });
     return { event: ev, order };
   }

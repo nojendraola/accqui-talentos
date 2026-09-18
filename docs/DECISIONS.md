@@ -37,6 +37,26 @@ Accepted decisions are changed through a reviewed pull request that explains the
 - Events O1/O2/O3: sales/finality freeze before pack preparation, post-pack revocation
   coordination, and handover requiring old-device surrender. Explicit operating-policy
   approval remains PENDING. The Figma design approval below did not cover these.
+- Events ticket delivery contact: **APPROVED 18 September 2026** by the Accqui product owner.
+  A narrow, named exception to the "never an email" rule on orders: the verified checkout
+  recipient is stored in the Events database, in a dedicated `ticketing.order_delivery_contacts`
+  record, one address per order. It was unavoidable — delivery is a background job with no
+  customer session, `accqui.members` has no email column, and `external_auth_subject` is a
+  one-way fingerprint, so no route to an address existed. Rewards is unchanged. This is NOT a
+  member registry, a reversible identity mapping or an account-link database, and it does not
+  authorise any other personal data in Events. Conditions recorded with the approval: the
+  address comes from the server-verified account session and never from a browser field; it is
+  written in the same transaction as its order; it is write-once, so a later account change
+  never silently redirects tickets already bought; it is readable only by the worker that sends
+  and writable only by the API that takes the booking; it never appears in QR payloads, offline
+  packs, ordinary logs or audit payloads; and it is deleted with its order. Implementation:
+  migration 014 and `architecture/events-ticket-email.md`.
+- Events ticket email sender domain: **NOT CONFIRMED.** The repository contradicts itself —
+  `DEPLOY.md` lists `onboarding@resend.dev` "until accqui.com is verified in Resend" and keeps
+  verification as an open task, while the admin screen and `join/apply/otp-actions.ts` tell
+  staff that `mail.accqui.com` is verified. No DNS, DKIM or SPF evidence exists in the
+  repository. Until the product owner confirms what Resend → Domains shows, no claim may be
+  made about the production sender, and ticket email stays disabled by default.
 - Events Figma design: **APPROVED 14 September 2026** by the Accqui product owner,
   recorded in `docs/design/events-ticketing-v1-figma.json`. The approved design includes
   Accqui's official logo assets and route-scoped `My tickets` visibility. Visual design
