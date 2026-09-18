@@ -11,7 +11,7 @@
 
 import "server-only";
 import { eventsApiBaseUrl } from "./catalogue";
-import { developmentMemberRef } from "./reservations";
+import { customerHeaders } from "./reservations";
 
 export interface IssuedTicket {
   readonly id: string;
@@ -48,7 +48,9 @@ async function get(path: string): Promise<Response | undefined> {
   const base = eventsApiBaseUrl();
   if (!base) return undefined;
   return fetch(`${base}${path}`, {
-    headers: { accept: "application/json", "x-accqui-member-ref": developmentMemberRef() },
+    // My tickets is the same customer, proved the same way as the booking that
+    // produced them; the service answers 404 for anybody else's order.
+    headers: { accept: "application/json", ...(await customerHeaders()) },
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),
   });

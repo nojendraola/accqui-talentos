@@ -131,6 +131,55 @@ answered **503 `identity_unavailable`**, not a refusal; two orders on one sessio
 produced exactly one member reference. **Simulated:** signing keys only — nothing
 touched hosted GCP.
 
+### Customer journey connected end to end — draft PR (18 September 2026)
+
+Worktree `talentos-journey`, branch `claude/events-customer-journey`, which
+**merges current `main`** into the Events stack (seven conflicts resolved:
+`package.json` and the lockfile take main's newer versions plus the scanner's
+`uqr`/`jsqr`; the Rewards shell keeps its labelled-sample prop; the partners page
+and `/app` layout keep main's LIVE Rewards view model AND the Events journey
+navigation; the two docs keep both records, with our stale workstream rows
+dropped in favour of main's newer ones).
+
+**What changed.** The website now forwards the signed-in customer's own session
+to Events, reusing the merged Rewards gateway's session step (exported as
+`customerAccessToken`) — there is one way to establish who the customer is, not
+two. The development member reference must now be asked for by name
+(`EVENTS_DEV_MEMBER_REF`); with neither a session nor that variable the client
+does not call at all, so a failed sign-in can never quietly become "some
+development member". The confirmation page no longer draws its sample when a
+NAMED order is refused: somebody else's order is a 404, not a fabricated
+"you're going".
+
+**Rewards side (accqui-mobile PR #11).** Resolution is a LOOKUP: it created a
+member before, through `ensureMember`, and now answers `account_setup_required`
+for an identity with no membership. Onboarding is untouched where it belongs
+(reserving points still brings a first-time member into being). The development
+harness gained an external-identity option, separate service keys and
+per-session introspection — all found by driving the real website through it.
+
+**Demonstrated locally, in a browser, with two test users** (Alice and Bob,
+separate subjects, separate members, real local Rewards service and PostgreSQL):
+sign in → browse → apply points → checkout → reserve → pay → settlement →
+My tickets, for each of them. Each saw only their own tickets; each was refused
+the other's order and tickets (404); a signed-out visitor was redirected to
+sign-in; an expired session was refused (401); with the identity authority
+stopped the service answered **503 `identity_unavailable`** and recovered when it
+returned; and an order paid on a 20-second session was settled to PAID/REDEEMED
+with a ticket by the worker alone, after the customer's session had expired.
+
+**SIMULATED, and not to be reported otherwise:** the identity provider. A local
+stub signs real-shaped ES256 tokens and answers the few Supabase Auth endpoints
+the SSR client and the Rewards verifier use. **Nothing has contacted hosted
+Supabase, Identity Platform or any GCP service, and no hosted configuration or
+data was touched.** Migration continuity remains unproved: both login providers
+resolving to one member needs the cross-provider link nothing merged has.
+
+**Checks:** Events service 304/304 (restricted roles), unit 1,093/1,093, lint 0
+errors, `tsc` for the app and the e2e project, production build with the CI
+environment values. Rewards: 38/38 for the routes and contract, plus the staging
+static gate.
+
 ### Scanner: status in one paragraph
 
 **The scanner is NOT production-ready.** The specific defects investigated on 17 September are resolved and

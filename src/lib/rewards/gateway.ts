@@ -108,6 +108,18 @@ function apiOrigin(): string {
   return url.origin;
 }
 
+/**
+ * The signed-in customer's own access token, for a server-to-server call made on
+ * their behalf.
+ *
+ * Exported because Events needs exactly this and must not grow a second way of
+ * establishing who the customer is. Two ways is one too many: the first time
+ * they disagreed, one of them would be wrong about who owns an order.
+ *
+ * It is the token, and nothing else: no claims, no user object, no session.
+ */
+export const customerAccessToken = (): Promise<string> => rewardsAccessToken();
+
 const rewardsAccessToken = cache(async (): Promise<string> => {
   const supabase = await supabaseServer();
   const [{ data: claimsData, error: claimsError }, { data: sessionData, error: sessionError }] =

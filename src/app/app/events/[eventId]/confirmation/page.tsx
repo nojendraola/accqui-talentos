@@ -50,6 +50,12 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
   // PostgreSQL, not from the URL — so a hand-edited quantity cannot change what
   // this page reports, and what is shown is what was actually written.
   const reservation = query.order ? await findReservation(query.order) : undefined;
+  // An order was NAMED and the service did not return it: it belongs to somebody
+  // else, or it does not exist. Either way this is not the reader's order, and
+  // drawing the sample confirmation here would show a stranger a fabricated
+  // "you're going" for an order they cannot see. Ownership is enforced by the
+  // service; this is the page not papering over the refusal.
+  if (query.order && !reservation) notFound();
 
   const issued = reservation?.fulfilmentStatus === "ISSUED" ? await orderTickets(reservation.id) : undefined;
   const issuedCount = issued?.tickets.length ?? 0;
