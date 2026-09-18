@@ -5,7 +5,7 @@
 import { buildIcs } from "@/lib/calendar";
 import { getAppBaseUrl, getCandidateBookingPath } from "@/lib/cal/client";
 import { loadCandidateInterviewCalendar } from "@/modules/talent/interviews/application/load-candidate-interview-calendar";
-import { createSupabaseCandidateCalendarRepository } from "@/modules/talent/interviews/infrastructure/supabase-candidate-calendar-repository";
+import { candidateCalendarReadRepository } from "@/modules/talent/interviews/infrastructure/candidate-read-selector";
 
 export const runtime = "nodejs";
 
@@ -16,7 +16,7 @@ export async function GET(
   const { interviewId } = await params;
   const result = await loadCandidateInterviewCalendar(
     interviewId,
-    createSupabaseCandidateCalendarRepository(),
+    candidateCalendarReadRepository(),
   );
 
   if (result.kind === "invalid-capability") {

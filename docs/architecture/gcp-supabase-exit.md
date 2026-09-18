@@ -438,11 +438,12 @@ The remaining gates are:
 3. Apply the new community, recruitment and property read contracts to a clean
    shadow database and complete their reconciliation windows. Continue the
    domain-by-domain repository and upload-transport rollout: the current source
-   inventory still finds 207 files directly coupled to Supabase Auth,
+   inventory still finds 209 files directly coupled to Supabase Auth,
    PostgREST, Storage or client configuration. Categories overlap and the count
    includes the newly isolated Supabase repository adapters, so the total can
    rise while direct page/action coupling falls. It is a removal backlog, not
-   an authority claim. Auth- and database-coupled counts are now 49 and 152.
+   an authority claim. Auth-, database- and storage-coupled counts are now 46,
+   150 and 18 respectively.
 4. Select the production maintenance window and session grace period, freeze
    writes, create the final replacement snapshot and reconcile it before any
    authority switch.

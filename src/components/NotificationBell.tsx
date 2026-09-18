@@ -3,9 +3,8 @@
 /**
  * NotificationBell — in-app notification indicator and dropdown panel.
  *
- * Reads directly from the `notifications` table via the authenticated browser
- * client (RLS ensures each user sees only their own rows). No server action is
- * needed for read or mark-read operations.
+ * Reads through the Supabase-authoritative member repository. Cloud SQL can
+ * only observe exact-UID reads. Mark-read operations remain Supabase-only.
  *
  * Props:
  *   tone — "mission" (portal, public) or "admin" (admin shell). Controls the
@@ -18,12 +17,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { supabaseBrowser } from "@/lib/supabase/client";
-import type { Database } from "@/lib/supabase/types";
+import {
+  loadNotificationSnapshot,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from "@/lib/notifications";
+import type { MemberNotification } from "@/lib/member";
 
 // ── Types ────────────────────────────────────────────────────────────────────
-
-type NotificationRow = Database["public"]["Tables"]["notifications"]["Row"];
 
 type Tone = "mission" | "admin";
 
@@ -55,7 +56,7 @@ export function NotificationBell({ tone = "mission" }: Props) {
   const isAdmin = tone === "admin";
 
   const [open, setOpen] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationRow[]>([]);
+  const [notifications, setNotifications] = useState<MemberNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
   // null = not yet checked, false = definitely no user
@@ -64,27 +65,16 @@ export function NotificationBell({ tone = "mission" }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  // ── Auth check (once on mount) ───────────────────────────────────────────
-  useEffect(() => {
-    const supabase = supabaseBrowser();
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      setHasUser(!!user);
-    });
-  }, []);
-
   // ── Initial load + 60-second poll for unread count ──────────────────────
   // setState lives inside the async callback (not the synchronous effect
   // body), so we only update state in response to the fetch resolving.
   useEffect(() => {
-    if (!hasUser) return;
     let cancelled = false;
     const loadUnread = async () => {
-      const supabase = supabaseBrowser();
-      const { count } = await supabase
-        .from("notifications")
-        .select("id", { count: "exact", head: true })
-        .is("read_at", null);
-      if (!cancelled) setUnreadCount(count ?? 0);
+      const result = await loadNotificationSnapshot(0);
+      if (cancelled) return;
+      setHasUser(result.ok);
+      if (result.ok) setUnreadCount(result.snapshot.unreadCount);
     };
     loadUnread();
     const intervalId = setInterval(loadUnread, 60_000);
@@ -92,7 +82,7 @@ export function NotificationBell({ tone = "mission" }: Props) {
       cancelled = true;
       clearInterval(intervalId);
     };
-  }, [hasUser]);
+  }, []);
 
   // ── Fetch full list when the panel opens ─────────────────────────────────
   useEffect(() => {
@@ -100,15 +90,12 @@ export function NotificationBell({ tone = "mission" }: Props) {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const supabase = supabaseBrowser();
-      const { data } = await supabase
-        .from("notifications")
-        .select("id, user_id, kind, title, body, url, read_at, created_at")
-        .order("created_at", { ascending: false })
-        .limit(15);
+      const result = await loadNotificationSnapshot(15);
       if (cancelled) return;
-      setNotifications(data ?? []);
-      setUnreadCount((data ?? []).filter((n) => !n.read_at).length);
+      if (result.ok) {
+        setNotifications([...result.snapshot.notifications]);
+        setUnreadCount(result.snapshot.unreadCount);
+      }
       setLoading(false);
     })();
     return () => {
@@ -151,6 +138,7 @@ export function NotificationBell({ tone = "mission" }: Props) {
     if (!open) return;
     const panel = panelRef.current;
     if (!panel) return;
+    const trigger = buttonRef.current;
 
     const focusables = panel.querySelectorAll<HTMLElement>(
       'a, button, [href], select, textarea, input, [tabindex]:not([tabindex="-1"])',
@@ -179,42 +167,35 @@ export function NotificationBell({ tone = "mission" }: Props) {
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       // Restore focus to the trigger button on close.
-      buttonRef.current?.focus();
+      trigger?.focus();
     };
   }, [open]);
 
   // ── Mark one notification read ───────────────────────────────────────────
   async function markRead(id: string) {
-    const supabase = supabaseBrowser();
     const now = new Date().toISOString();
-    await supabase
-      .from("notifications")
-      .update({ read_at: now })
-      .eq("id", id)
-      .is("read_at", null); // idempotent: only update if currently unread
+    const result = await markNotificationRead(id);
+    if (!result.ok) return;
     setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read_at: now } : n)),
+      prev.map((n) => (n.id === id ? { ...n, readAt: now } : n)),
     );
     setUnreadCount((c) => Math.max(0, c - 1));
   }
 
   // ── Mark all unread notifications as read ───────────────────────────────
   async function markAllRead() {
-    const unread = notifications.filter((n) => !n.read_at);
+    const unread = notifications.filter((n) => !n.readAt);
     if (unread.length === 0) return;
-    const supabase = supabaseBrowser();
     const now = new Date().toISOString();
-    await supabase
-      .from("notifications")
-      .update({ read_at: now })
-      .is("read_at", null);
-    setNotifications((prev) => prev.map((n) => ({ ...n, read_at: n.read_at ?? now })));
+    const result = await markAllNotificationsRead();
+    if (!result.ok) return;
+    setNotifications((prev) => prev.map((n) => ({ ...n, readAt: n.readAt ?? now })));
     setUnreadCount(0);
   }
 
   // ── Handle notification row click ────────────────────────────────────────
-  async function handleNotificationClick(n: NotificationRow) {
-    if (!n.read_at) await markRead(n.id);
+  async function handleNotificationClick(n: MemberNotification) {
+    if (!n.readAt) await markRead(n.id);
     if (n.url) {
       setOpen(false);
       router.push(n.url);
@@ -370,7 +351,7 @@ export function NotificationBell({ tone = "mission" }: Props) {
               </div>
             ) : (
               notifications.map((n) => {
-                const isUnread = !n.read_at;
+                const isUnread = !n.readAt;
                 return (
                   <div
                     key={n.id}
@@ -438,7 +419,7 @@ export function NotificationBell({ tone = "mission" }: Props) {
                             itemTime,
                           ].join(" ")}
                         >
-                          {formatRelativeTime(n.created_at)}
+                          {formatRelativeTime(n.createdAt)}
                         </p>
                       </div>
                     </div>

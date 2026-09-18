@@ -28,7 +28,7 @@ The read-only production foundation preflight passed on 18 September 2026:
 | Identity | 302 imported accounts; 296 password hashes; 31 Google links; Google, reset-request and disabled-user checks passed | Supabase |
 | Object data | 261 objects, 185,232,055 bytes; exact destination count, size and checksum match | Supabase |
 | Database rehearsal | Two staging restores matched 62/62 tables and 13,692/13,692 rows | Supabase |
-| Application seams | Server identity; browser password/reset/callback guards; platform repositories; community, recruitment, property and portal read shadows; recruitment upload observation | Supabase |
+| Application seams | Server identity; browser password/reset/callback guards; community, recruitment, property, portal, renter-record, member and candidate-booking read shadows; recruitment and renter-photo observations | Supabase |
 
 The founder existing-password check still requires founder-only entry in the
 local acceptance harness. No operator or automation should receive that

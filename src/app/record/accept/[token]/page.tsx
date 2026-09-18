@@ -13,8 +13,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
-import { supabaseAdmin } from "@/lib/supabase/admin";
 import { hashBetaInviteToken } from "@/lib/record/access";
+import { recordReadRepository } from "@/lib/record";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { AcceptInviteClient } from "@/components/record/AcceptInviteClient";
 
@@ -62,14 +62,15 @@ export default async function AcceptBetaInvitePage({
     );
   }
 
-  // Look up the invite by token hash (read-only, service role — the table
-  // has no anon policy by design).
-  const admin = supabaseAdmin();
-  const { data: invite } = await admin
-    .from("beta_invites")
-    .select("id, email, expires_at, accepted_at, accepted_by, revoked_at")
-    .eq("token_hash", hashBetaInviteToken(token))
-    .maybeSingle();
+  const supabase = await supabaseServer();
+  let invite = null;
+  try {
+    invite = await recordReadRepository(supabase).getInvitationByTokenHash(
+      hashBetaInviteToken(token),
+    );
+  } catch {
+    invite = null;
+  }
 
   if (!invite) {
     return (
@@ -90,15 +91,14 @@ export default async function AcceptBetaInvitePage({
   }
 
   // Auth state — needed for the accepted branch and both valid branches.
-  const supabase = await supabaseServer();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   // Already accepted. By this user → friendly shortcut to the record
   // (matches acceptBetaInvite's idempotency). By anyone else → honest no.
-  if (invite.accepted_at) {
-    if (user && invite.accepted_by === user.id) {
+  if (invite.acceptedAt) {
+    if (user && invite.acceptedBy === user.id) {
       return (
         <AuthShell
           title={<>You&apos;re already in.</>}
@@ -161,7 +161,7 @@ export default async function AcceptBetaInvitePage({
     );
   }
 
-  if (invite.revoked_at) {
+  if (invite.revokedAt) {
     return (
       <AuthShell title={<>This invite is no longer active.</>}>
         <p style={{ color: "var(--muted)", fontSize: 14 }}>
@@ -174,7 +174,7 @@ export default async function AcceptBetaInvitePage({
 
   // Capture "now" into a const so the comparison reads a stable value
   // (Date.now() called directly during render is flagged as impure).
-  const expiresAtMs = new Date(invite.expires_at).getTime();
+  const expiresAtMs = new Date(invite.expiresAt).getTime();
   const now = Date.parse(new Date().toISOString());
   if (expiresAtMs < now) {
     const expiredOn = new Intl.DateTimeFormat("en-GB", {
@@ -182,7 +182,7 @@ export default async function AcceptBetaInvitePage({
       month: "long",
       year: "numeric",
       timeZone: "Europe/London",
-    }).format(new Date(invite.expires_at));
+    }).format(new Date(invite.expiresAt));
     return (
       <AuthShell title={<>This invite link has expired.</>}>
         <p style={{ color: "var(--muted)", fontSize: 14 }}>

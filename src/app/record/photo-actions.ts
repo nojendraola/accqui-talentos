@@ -1,28 +1,25 @@
 "use server";
 
-// recordPhoto — the row-after-storage half of the move-in photo upload.
+// Provider-neutral control plane for legacy move-in record photos.
+// Supabase remains the sole writer. GCS, when explicitly enabled, is only a
+// read shadow and can never mint, write or delete through this slice.
 //
-// The browser uploads bytes DIRECTLY to the private move-in-photos bucket
-// (the own-folder storage policy from migration 0012 is the boundary), then
-// calls this action to make the photo real: the move_in_photos ROW is the
-// record — an object with no row is invisible to the product.
+// Security model: identity, ownership and the receipt row use the user's own
+// session client and RLS. The server-side storage adapter is limited to the
+// exact server-generated object for mint, verification and orphan cleanup.
 //
-// Security model: everything here runs with the user's OWN session client
-// (supabaseServer), never the service role. The move_in_* tables are
-// owner-only by RLS, and the bucket has no admin read policy — photographs
-// of people's homes stay between the tenant and their own session. This
-// action re-verifies ownership anyway (path shape + record + room) so a
-// crafted call can't attach a row to someone else's record.
-//
-// Orphan discipline: if the row insert fails after storage succeeded, we
-// attempt to remove the object. If that also fails we log loudly with the
-// path — the reconciliation query in the runbook is the backstop.
+// The server chooses every object path and verifies the stored length, MIME
+// metadata and image signature before inserting the immutable receipt row.
 
 import { supabaseServer } from "@/lib/supabase/server";
-// Service role is used ONLY in removeObjectOrLogOrphan — owners have no
-// storage delete rights by design (receipt integrity, 0012).
-import { supabaseAdmin } from "@/lib/supabase/admin";
 import { UPLOAD_LIMITS } from "@/lib/constants/uploads";
+import {
+  createMoveInPhotoObject,
+  createRecordPhotoStorage,
+  moveInPhotoObjectFromUploadedPath,
+  recordPhotoShadowRef,
+  type RecordPhotoObject,
+} from "@/lib/record/storage";
 import type { Database } from "@/lib/supabase/types";
 
 type MoveInPhotoRow = Database["public"]["Tables"]["move_in_photos"]["Row"];
@@ -31,8 +28,6 @@ export type RecordPhotoResult =
   | { ok: true; photo: MoveInPhotoRow }
   | { ok: false; error: string };
 
-const BUCKET = UPLOAD_LIMITS.movein.bucket; // "move-in-photos"
-
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -40,6 +35,42 @@ const UUID_RE =
 // the photo is not part of the record yet.
 const SAVE_FAILED =
   "The photo uploaded, but we couldn't add it to your record, so it isn't saved yet. Try again.";
+
+export async function createRecordPhotoUpload(input: {
+  recordId: string;
+  roomId: string;
+  mime: string;
+  sizeBytes: number;
+}): Promise<
+  | { ok: true; path: string; token: string }
+  | { ok: false; error: string }
+> {
+  const supabase = await supabaseServer();
+  try {
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
+    if (userError || !user) return sessionExpired();
+    if (!await ownsRecordRoom(supabase, user.id, input.recordId, input.roomId)) {
+      return photoMismatch();
+    }
+    const object = createMoveInPhotoObject({
+      userId: user.id,
+      recordId: input.recordId,
+      roomId: input.roomId,
+      contentType: input.mime,
+      sizeBytes: input.sizeBytes,
+    });
+    const authorization = await createRecordPhotoStorage().createUploadAuthorization(object);
+    return { ok: true, path: authorization.path, token: authorization.token };
+  } catch {
+    return {
+      ok: false,
+      error: `That photo couldn't be prepared. ${UPLOAD_LIMITS.movein.label}.`,
+    };
+  }
+}
 
 /**
  * Verify ownership, best-effort-extract the EXIF capture time, and insert
@@ -53,76 +84,34 @@ export async function recordPhoto(
   mime: string,
   sizeBytes: number,
 ): Promise<RecordPhotoResult> {
-  // 1. Shape checks before touching the database.
   if (!UUID_RE.test(recordId) || !UUID_RE.test(roomId)) {
-    return { ok: false, error: "We couldn't match this photo to your record. Try again." };
-  }
-  const limits = UPLOAD_LIMITS.movein;
-  if (!(limits.accept as readonly string[]).includes(mime)) {
-    return { ok: false, error: `That file type isn't one we can accept. ${limits.label}.` };
-  }
-  if (
-    !Number.isInteger(sizeBytes) ||
-    sizeBytes <= 0 ||
-    sizeBytes > limits.maxBytes
-  ) {
-    return { ok: false, error: `That photo is over the size limit. ${limits.label}.` };
+    return photoMismatch();
   }
 
   const supabase = await supabaseServer();
+  let object: RecordPhotoObject | null = null;
 
   try {
-    // 2. The caller must be signed in; we only ever act as them.
     const {
       data: { user },
       error: userError,
     } = await supabase.auth.getUser();
-    if (userError || !user) {
-      return {
-        ok: false,
-        error: "Your session has expired. Sign in again, then retry this photo.",
-      };
+    if (userError || !user) return sessionExpired();
+    object = moveInPhotoObjectFromUploadedPath({
+      userId: user.id,
+      recordId,
+      roomId,
+      path: storagePath,
+      contentType: mime,
+      sizeBytes,
+    });
+    const storage = createRecordPhotoStorage();
+    if (!await ownsRecordRoom(supabase, user.id, recordId, roomId)) {
+      await removeObjectOrLogOrphan(storage, object);
+      return photoMismatch();
     }
-
-    // 3. The path must sit in the caller's own folder AND name this exact
-    //    record and room — the same shape PhotoUploader builds. recordId and
-    //    roomId are UUID-validated above, so this template is regex-safe.
-    const pathRe = new RegExp(
-      `^${user.id}/${recordId}/${roomId}/[A-Za-z0-9._-]{1,120}$`,
-      "i",
-    );
-    if (!pathRe.test(storagePath)) {
-      return { ok: false, error: "We couldn't match this photo to your record. Try again." };
-    }
-
-    // 4. Ownership: the record must belong to the session user, and the room
-    //    must belong to the record. RLS enforces this too; checking here
-    //    gives an honest error instead of a silent empty insert.
-    const [recordRes, roomRes] = await Promise.all([
-      supabase
-        .from("move_in_records")
-        .select("id")
-        .eq("id", recordId)
-        .eq("user_id", user.id)
-        .maybeSingle(),
-      supabase
-        .from("move_in_rooms")
-        .select("id")
-        .eq("id", roomId)
-        .eq("record_id", recordId)
-        .maybeSingle(),
-    ]);
-    if (recordRes.error || roomRes.error || !recordRes.data || !roomRes.data) {
-      // The object exists in the caller's own folder but can't be attached
-      // to a record — clean it up rather than leave an orphan.
-      await removeObjectOrLogOrphan(supabase, storagePath, recordId, roomId);
-      return { ok: false, error: "We couldn't match this photo to your record. Try again." };
-    }
-
-    // 5. Best-effort EXIF capture time. Device-reported, shown labelled as
-    //    such — created_at (server receipt) is the timestamp Accqui vouches
-    //    for. Any failure here stores null; the UI copes.
-    const exifTakenAt = await bestEffortExifTakenAt(supabase, storagePath, mime);
+    const bytes = await storage.verifyUploadedObject(object);
+    const exifTakenAt = bestEffortExifTakenAt(bytes, object.contentType);
 
     // 6. The row IS the record. Insert with the user's own client (RLS
     //    with-check re-verifies record ownership at the database).
@@ -132,22 +121,29 @@ export async function recordPhoto(
         record_id: recordId,
         room_id: roomId,
         storage_path: storagePath,
-        mime,
-        size_bytes: sizeBytes,
+        mime: object.contentType,
+        size_bytes: object.sizeBytes,
         exif_taken_at: exifTakenAt,
       })
       .select("*")
       .single();
 
     if (insertError || !photo) {
-      console.error("move_in_photos insert failed:", insertError);
-      await removeObjectOrLogOrphan(supabase, storagePath, recordId, roomId);
+      console.error("[record-photo] receipt insert failed");
+      await removeObjectOrLogOrphan(storage, object);
       return { ok: false, error: SAVE_FAILED };
     }
 
+    await storage.observeShadow(object, recordPhotoShadowRef({
+      kind: "MOVE_IN",
+      scopeId: recordId,
+      photoId: photo.id,
+      contentType: object.contentType,
+    }));
     return { ok: true, photo };
-  } catch (err) {
-    console.error("recordPhoto error:", err);
+  } catch {
+    if (object) await cleanupFromEnvironment(object);
+    console.error("[record-photo] finalisation failed");
     return { ok: false, error: SAVE_FAILED };
   }
 }
@@ -156,8 +152,8 @@ export async function recordPhoto(
 
 /**
  * Storage succeeded but no row will exist — remove the object so the bucket
- * doesn't accumulate invisible files. If removal also fails, log loudly with
- * everything reconciliation needs; the runbook query is the backstop.
+ * doesn't accumulate invisible files. Logs contain status only; object and
+ * actor identifiers remain out of telemetry.
  *
  * Service role by necessity: owners deliberately have NO storage delete
  * policy (receipt integrity — see 0012). This is the one sanctioned
@@ -165,33 +161,30 @@ export async function recordPhoto(
  * the caller's own before the upload began.
  */
 async function removeObjectOrLogOrphan(
-  _supabase: Awaited<ReturnType<typeof supabaseServer>>,
-  storagePath: string,
-  recordId: string,
-  roomId: string,
+  storage: ReturnType<typeof createRecordPhotoStorage>,
+  object: RecordPhotoObject,
 ): Promise<void> {
   try {
-    const { error } = await supabaseAdmin().storage.from(BUCKET).remove([storagePath]);
-    if (error) {
-      console.error(
-        "[move-in ORPHAN] no row exists for this object AND storage cleanup failed — needs reconciliation:",
-        { bucket: BUCKET, storagePath, recordId, roomId, cleanupError: error },
-      );
-    }
-  } catch (err) {
-    console.error(
-      "[move-in ORPHAN] no row exists for this object AND storage cleanup threw — needs reconciliation:",
-      { bucket: BUCKET, storagePath, recordId, roomId, cleanupError: err },
-    );
+    if (await storage.deleteObject(object)) return;
+  } catch {
+    // Fall through to the identifier-free failure signal.
+  }
+  console.error("[record-photo] orphan cleanup failed");
+}
+
+async function cleanupFromEnvironment(object: RecordPhotoObject): Promise<void> {
+  try {
+    await removeObjectOrLogOrphan(createRecordPhotoStorage(), object);
+  } catch {
+    console.error("[record-photo] orphan cleanup failed");
   }
 }
 
 // ── Best-effort EXIF ────────────────────────────────────────────────────────
 
 /**
- * Download the just-uploaded object (with the USER'S OWN client — the
- * own-folder read policy applies; no service-role access) and pull
- * DateTimeOriginal out of the EXIF block. JPEG only: that's the common,
+ * Pull DateTimeOriginal from the already verified authoritative bytes. JPEG
+ * only: that's the common,
  * trivially-extractable case. HEIC and anything else returns null — the UI
  * copes, and created_at remains the receipt timestamp regardless.
  *
@@ -201,24 +194,40 @@ async function removeObjectOrLogOrphan(
  * marker walk below does the same extraction in ~25 typed lines without
  * pulling a native decoder into the server-action bundle.
  */
-async function bestEffortExifTakenAt(
-  supabase: Awaited<ReturnType<typeof supabaseServer>>,
-  storagePath: string,
+function bestEffortExifTakenAt(
+  bytes: Buffer,
   mime: string,
-): Promise<string | null> {
+): string | null {
   if (mime !== "image/jpeg") return null;
   try {
-    const { data, error } = await supabase.storage
-      .from(BUCKET)
-      .download(storagePath);
-    if (error || !data) return null;
-    const buf = Buffer.from(await data.arrayBuffer());
-    const exif = extractJpegExif(buf);
+    const exif = extractJpegExif(bytes);
     if (!exif) return null;
     return parseExifDateTimeOriginal(exif);
   } catch {
     return null;
   }
+}
+
+async function ownsRecordRoom(
+  supabase: Awaited<ReturnType<typeof supabaseServer>>,
+  userId: string,
+  recordId: string,
+  roomId: string,
+): Promise<boolean> {
+  if (!UUID_RE.test(recordId) || !UUID_RE.test(roomId)) return false;
+  const [recordRes, roomRes] = await Promise.all([
+    supabase.from("move_in_records").select("id").eq("id", recordId).eq("user_id", userId).maybeSingle(),
+    supabase.from("move_in_rooms").select("id").eq("id", roomId).eq("record_id", recordId).maybeSingle(),
+  ]);
+  return !recordRes.error && !roomRes.error && Boolean(recordRes.data && roomRes.data);
+}
+
+function sessionExpired(): { ok: false; error: string } {
+  return { ok: false, error: "Your session has expired. Sign in again, then retry this photo." };
+}
+
+function photoMismatch(): { ok: false; error: string } {
+  return { ok: false, error: "We couldn't match this photo to your record. Try again." };
 }
 
 /**

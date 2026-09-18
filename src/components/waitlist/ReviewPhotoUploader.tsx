@@ -17,7 +17,11 @@
 import { useId, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { UPLOAD_LIMITS } from "@/lib/constants/uploads";
-import { createReviewPhotoUpload, deleteReviewPhoto } from "@/app/review-photo-actions";
+import {
+  completeReviewPhotoUpload,
+  createReviewPhotoUpload,
+  deleteReviewPhoto,
+} from "@/app/review-photo-actions";
 
 const LIMITS = UPLOAD_LIMITS.review;
 
@@ -97,6 +101,14 @@ export function ReviewPhotoUploader({ getDraftId }: { getDraftId: () => string }
         // Byte upload failed — drop the row we minted so it isn't an orphan.
         void deleteReviewPhoto({ id: minted.id, draftId });
         patch(localId, { status: "failed", error: "Upload didn't go through. Try again." });
+        return;
+      }
+      const completed = await completeReviewPhotoUpload({ id: minted.id, draftId });
+      if (!completed.ok) {
+        patch(localId, {
+          status: "failed",
+          error: completed.error ?? "Upload couldn't be verified. Try again.",
+        });
         return;
       }
       patch(localId, { status: "done" });

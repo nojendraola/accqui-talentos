@@ -3,10 +3,10 @@
 // PhotoUploader — multi-file photo upload for one room of a move-in record.
 //
 // Two-step flow, and the order is the point:
-//   1. Bytes go DIRECTLY to the private move-in-photos bucket with the
-//      user's own browser session (the own-folder storage policy from
-//      migration 0012 is the security boundary).
-//   2. Only after storage confirms do we call the recordPhoto server action,
+//   1. The server validates ownership and mints one Supabase upload token for
+//      one server-generated path.
+//   2. Bytes go directly to that exact private-bucket path.
+//   3. Only after storage confirms do we call the recordPhoto server action,
 //      which re-verifies ownership and inserts the move_in_photos ROW. The
 //      row is the record — we never show "Added" unless the row exists.
 //
@@ -18,10 +18,8 @@
 import { useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { UPLOAD_LIMITS } from "@/lib/constants/uploads";
-import { recordPhoto } from "@/app/record/photo-actions";
-import type { Database } from "@/lib/supabase/types";
-
-type MoveInPhotoRow = Database["public"]["Tables"]["move_in_photos"]["Row"];
+import { createRecordPhotoUpload, recordPhoto } from "@/app/record/photo-actions";
+import type { MoveInPhotoRead as MoveInPhotoRow } from "@/lib/record";
 
 const LIMITS = UPLOAD_LIMITS.movein;
 
@@ -32,24 +30,6 @@ interface UploadItem {
   error?: string;
   // Validation failures can't succeed on retry; network/server ones can.
   retryable: boolean;
-}
-
-// Pull a usable extension from the filename, falling back to the MIME type.
-const MIME_EXT: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/heic": "heic",
-  "image/heif": "heif",
-};
-
-function extFor(file: File): string {
-  const dot = file.name.lastIndexOf(".");
-  if (dot > 0 && dot < file.name.length - 1) {
-    const ext = file.name.slice(dot + 1).toLowerCase();
-    if (/^[a-z0-9]{1,5}$/.test(ext)) return ext;
-  }
-  return MIME_EXT[file.type] ?? "jpg";
 }
 
 function prettyBytes(bytes: number): string {
@@ -79,16 +59,20 @@ export function PhotoUploader(props: {
     patchItem(id, { status: "uploading", error: undefined });
     try {
       const supabase = supabaseBrowser();
-      // Path shape the server action re-verifies:
-      //   {userId}/{recordId}/{roomId}/{timestamp}-{rand}.{ext}
-      const stamp = Date.now();
-      const rand = Math.random().toString(36).slice(2, 8);
-      const path = `${props.userId}/${props.recordId}/${props.roomId}/${stamp}-${rand}.${extFor(file)}`;
+      const prepared = await createRecordPhotoUpload({
+        recordId: props.recordId,
+        roomId: props.roomId,
+        mime: file.type,
+        sizeBytes: file.size,
+      });
+      if (!prepared.ok) {
+        patchItem(id, { status: "failed", retryable: true, error: prepared.error });
+        return;
+      }
 
-      // 1. Bytes to storage first.
       const { error: uploadError } = await supabase.storage
         .from(LIMITS.bucket)
-        .upload(path, file, { contentType: file.type, upsert: false });
+        .uploadToSignedUrl(prepared.path, prepared.token, file, { contentType: file.type });
       if (uploadError) {
         patchItem(id, {
           status: "failed",
@@ -102,7 +86,7 @@ export function PhotoUploader(props: {
       const result = await recordPhoto(
         props.recordId,
         props.roomId,
-        path,
+        prepared.path,
         file.type,
         file.size,
       );

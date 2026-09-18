@@ -16,7 +16,7 @@ import { SlotPicker, type BookSlot } from "@/components/book/SlotPicker";
 import { buildMetadata } from "@/lib/seo";
 import { PlayMagneticLink } from "@/components/ui/play/PlayMagneticLink";
 import { loadCandidateBookingPage } from "@/modules/talent/interviews/application/load-candidate-booking-page";
-import { createSupabaseCandidateBookingReadRepository } from "@/modules/talent/interviews/infrastructure/supabase-candidate-booking-read-repository";
+import { candidateBookingPageReadRepository } from "@/modules/talent/interviews/infrastructure/candidate-read-selector";
 
 export const metadata: Metadata = buildMetadata({
   title: "Book your conversation",
@@ -51,7 +51,7 @@ export default async function BookInterviewPage({
   // validates the capability before the lazy service-role client is created.
   const pageData = await loadCandidateBookingPage(
     interviewId,
-    createSupabaseCandidateBookingReadRepository(),
+    candidateBookingPageReadRepository(),
   );
   const interview = pageData?.interview ?? null;
   const applicant = pageData?.applicant ?? null;

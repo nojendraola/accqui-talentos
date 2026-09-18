@@ -1,4 +1,4 @@
-import { isInterviewCapabilityId } from "../domain/candidate-booking";
+import { canonicalInterviewCapabilityId } from "../domain/candidate-booking";
 
 export interface CandidateCalendarInterviewSnapshot {
   scheduledAt: string | null;
@@ -32,11 +32,12 @@ export async function loadCandidateInterviewCalendar(
   interviewId: string,
   repository: CandidateCalendarRepository,
 ): Promise<LoadCandidateInterviewCalendarResult> {
-  if (!isInterviewCapabilityId(interviewId)) {
+  const capability = canonicalInterviewCapabilityId(interviewId);
+  if (!capability) {
     return { kind: "invalid-capability" };
   }
 
-  const interview = await repository.findInterview(interviewId);
+  const interview = await repository.findInterview(capability);
   if (!interview?.scheduledAt) return { kind: "not-booked" };
 
   return {
