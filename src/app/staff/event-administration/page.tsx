@@ -7,18 +7,12 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, MapPin, Plus } from "lucide-react";
-import { formatPence } from "@/lib/events/preview-fixtures";
+import { CalendarDays, Clock, MapPin, Plus } from "lucide-react";
+import { formatEventWhen, formatPence } from "@/lib/events/preview-fixtures";
 import { AdministrationError, listEvents, type StaffEvent } from "@/lib/events/administration/server";
 
 export const metadata: Metadata = { title: "Events" };
 export const dynamic = "force-dynamic";
-
-const when = (iso: string, timezone: string) =>
-  new Date(iso).toLocaleString("en-GB", {
-    weekday: "short", day: "numeric", month: "short", year: "numeric",
-    hour: "2-digit", minute: "2-digit", timeZone: timezone,
-  });
 
 /** Status is the event's own lifecycle, said plainly. It is never softened:
  *  "Draft" must not look like "on sale" at a glance, because the difference is
@@ -71,6 +65,7 @@ export default async function EventAdministrationListPage() {
         <ul className="ev-admin__list">
           {events.map((event) => {
             const status = STATUS[event.status] ?? { label: event.status, tone: "ev-pill" };
+            const schedule = formatEventWhen(event.startsAt, event.endsAt, event.timezone);
             return (
               <li key={event.id} className="ev-panel ev-admin__row">
                 <div className="ev-admin__rowhead">
@@ -80,7 +75,9 @@ export default async function EventAdministrationListPage() {
                   <span className={status.tone}>{status.label}</span>
                 </div>
                 <p className="ev-meta">
-                  <CalendarDays size={15} aria-hidden /> {when(event.startsAt, event.timezone)}
+                  <CalendarDays size={15} aria-hidden /> {schedule.date}
+                  {" · "}
+                  <Clock size={15} aria-hidden /> {schedule.time}
                   {" · "}
                   <MapPin size={15} aria-hidden /> {event.venue.name}, {event.venue.city}
                 </p>
