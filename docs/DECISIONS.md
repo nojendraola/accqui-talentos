@@ -61,12 +61,20 @@ Accepted decisions are changed through a reviewed pull request that explains the
   so a future policy can delete or anonymise the address **without touching the order, its
   amounts or its payment record** — proved by test. Until a period is approved, contacts persist
   with their orders.
-- Events ticket email sender domain: **NOT CONFIRMED.** The repository contradicts itself —
-  `DEPLOY.md` lists `onboarding@resend.dev` "until accqui.com is verified in Resend" and keeps
-  verification as an open task, while the admin screen and `join/apply/otp-actions.ts` tell
-  staff that `mail.accqui.com` is verified. No DNS, DKIM or SPF evidence exists in the
-  repository. Until the product owner confirms what Resend → Domains shows, no claim may be
-  made about the production sender, and ticket email stays disabled by default.
+- Events ticket email sender domain: **CONFIRMED 19 September 2026** by the Accqui product
+  owner, who reports Resend → Domains showing **`mail.accqui.com` as Verified**. This resolves a
+  contradiction in the repository: `DEPLOY.md` still listed `onboarding@resend.dev` "until
+  accqui.com is verified" while the admin screen claimed `mail.accqui.com` was verified. The
+  admin screen was right; `DEPLOY.md` was stale and is corrected.
+  **The sending address must be on that subdomain.** `RESEND_FROM_EMAIL` has a code default of
+  `hello@accqui.com` — the apex, which is NOT what was verified — so leaving it unset would send
+  from an unverified domain. It must be set explicitly, e.g. `Accqui <hello@mail.accqui.com>`.
+  Replies already route to the monitored `hello@accqui.com` mailbox.
+  Note what is confirmed: the DOMAIN. Nothing here enables general ticket email, which stays
+  behind `EVENTS_MAIL_ENABLED` and `EVENTS_MAIL_TRANSPORT`.
+- Events ticket email test send: **AUTHORISED 19 September 2026**, exactly once, to
+  `ola@accqui.com` only, with the `[TEST]` subject prefix retained. Not authority to send to
+  anybody else and not authority to enable general sending.
 - Events Figma design: **APPROVED 14 September 2026** by the Accqui product owner,
   recorded in `docs/design/events-ticketing-v1-figma.json`. The approved design includes
   Accqui's official logo assets and route-scoped `My tickets` visibility. Visual design

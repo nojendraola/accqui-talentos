@@ -454,9 +454,21 @@ now correctly refuses, which is the new behaviour working.
 
 Service suite now **470/470** as the restricted roles; `ticket-delivery` **32/32**.
 
-**SIMULATED:** the email provider, in every test. **The sender domain is NOT confirmed** — the
-repository contradicts itself and that is now recorded in `DECISIONS.md` as an open question for
-the product owner. No claim is made about what production sends from.
+**SIMULATED:** the email provider, in every automated test — nothing in CI or the suites sends.
+
+**Sender domain CONFIRMED 19 September 2026:** the product owner reports Resend → Domains showing
+**`mail.accqui.com` as Verified**. The admin screen was right and `DEPLOY.md` was stale; it is
+corrected. **A trap worth knowing:** `RESEND_FROM_EMAIL` defaults in code to `hello@accqui.com` —
+the APEX domain, which is not what was verified — so it must be set explicitly to an address on
+`mail.accqui.com`.
+
+**One test send AUTHORISED** (19 Sep), to `ola@accqui.com` only, `[TEST]` retained. It has **NOT
+been performed**: no `RESEND_API_KEY` exists anywhere on this machine, and asking for one to be
+pasted would be the wrong way to get it. `scripts/send-one-ticket-test-email.mjs` is the act
+written down — one message, one address refused-by-construction for any other, the `[TEST]` prefix
+and the absence of any ticket credential both re-checked before sending, and a refusal if the
+from-address is not on the verified subdomain. Run it with the key in the shell environment.
+General ticket sending remains off (`EVENTS_MAIL_ENABLED`, `EVENTS_MAIL_TRANSPORT`).
 
 ### Door staff become individuals — draft PR #72 (18 September 2026)
 

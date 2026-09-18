@@ -44,7 +44,7 @@ Production + Deploy previews). Copy the values from your local `.env.local`
 | `REWARDS_PARTNER_INVITE_PEPPER` | secret — server only, at least 32 characters; rotation invalidates pending invitation links |
 | `RESEND_API_KEY` | secret — email |
 | `ANTHROPIC_API_KEY` | secret — AI review |
-| `RESEND_FROM_EMAIL` | `Accqui <onboarding@resend.dev>` until accqui.com is verified in Resend |
+| `RESEND_FROM_EMAIL` | `Accqui <hello@mail.accqui.com>` — the VERIFIED sending subdomain (confirmed 19 Sep 2026). Must be set: the code default is `hello@accqui.com`, the apex, which is not verified |
 | `CAL_API_KEY` | secret — interviews (optional) |
 | `CAL_EVENT_TYPE_ID` | optional |
 | `CAL_BOOKING_URL` | optional — your public cal.com booking link; enables self-serve booking on /book |
@@ -86,8 +86,11 @@ Without this, magic-link sign-in (portal + admin) will reject the redirect.
 
 - Sign in once at `/portal` with `ola@accqui.com` or `nojendraola@gmail.com` —
   both are auto-elevated to super_admin, so you can reach `/admin`.
-- Set `RESEND_FROM_EMAIL` to a verified domain address once accqui.com is
-  verified in Resend (Resend → Domains).
+- `RESEND_FROM_EMAIL` must be an address on the verified sending subdomain,
+  `mail.accqui.com` (Resend → Domains, confirmed 19 September 2026). Leaving it
+  unset falls back to `hello@accqui.com` on the apex domain, which is not
+  verified and will be rejected. Replies route to the monitored
+  `hello@accqui.com` mailbox regardless.
 
 ## 7. CLI alternative
 
