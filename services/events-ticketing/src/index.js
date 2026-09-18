@@ -13,8 +13,12 @@ const connectionString = process.env.DATABASE_URL;
 if (!connectionString) { console.error("DATABASE_URL is required"); process.exit(1); }
 
 const pool = new pg.Pool({ connectionString, max: Number(process.env.PG_POOL_MAX ?? 10) });
-const authorizer = resolveAuthorizer(process.env);
 const rewards = resolveRewardsAdapter(process.env);
+// Staff are identified at the SAME boundary as customers: Rewards resolves the
+// signed-in person's own session to a durable member reference. Whether that
+// person may administer anything is a separate question, answered on every
+// request from ticketing.administration_grants.
+const authorizer = resolveAuthorizer(process.env, { rewards });
 // The member authorizer asks Rewards who the customer is, so it needs the same
 // Rewards seam the order code holds. One identity authority, one member
 // registry, one answer.

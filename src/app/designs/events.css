@@ -651,3 +651,16 @@ textarea.ev-admin__input { resize: vertical; min-height: 72px; }
 }
 
 .ev-admin__confirm input { margin-top: 3px; flex: 0 0 auto; }
+
+/* A verified individual, rather than a shared development token.
+ *
+ * Deliberately a different colour from the amber development banner. The two
+ * say materially different things — "this is you, and it is recorded against
+ * you" versus "nobody here is verified" — and a reviewer glancing at the top of
+ * the page should not have to read to tell which. */
+.ev-demo-banner--verified {
+  border-color: #a7d7bd;
+  border-left-color: var(--ev-green, #16794a);
+  background: #f1faf5;
+  color: #14532d;
+}

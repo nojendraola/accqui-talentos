@@ -25,6 +25,7 @@ import { PaymentsRepository } from "./payments.js";
 import { PaymentError } from "./stripe.js";
 import { TicketError, TicketsRepository } from "./tickets.js";
 import { AuthenticationError, AuthorizationError, IdentityUnavailableError } from "./authorization.js";
+import { AdministrationGrants } from "./administration.js";
 import { ValidationError } from "./validation.js";
 
 const MAX_BODY_BYTES = 32 * 1024;
@@ -123,11 +124,28 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
     ? new PaymentsRepository(pool, { provider: paymentProvider, webhookSecret, orders, rewards, tickets, env })
     : null;
 
-  /** Authorize, and record the refusal when it fails. A denial nobody can see
-   *  afterwards is a denial nobody can investigate. */
+  const grants = new AdministrationGrants(pool);
+
+  /**
+   * Identify the caller, then check they may administer. Both, every time.
+   *
+   * TWO SEPARATE QUESTIONS, in this order. `authorizer.authorize` says WHO this
+   * is — at the same identity boundary customers use — and
+   * `requireAdministration` says whether that person holds a grant. Being able
+   * to sign in is not permission to administer anything.
+   *
+   * Every `/v1/staff/...` route already went through this one function, which is
+   * why individual authorization could be added here rather than at thirteen
+   * call sites — and why a privileged route added later cannot quietly miss it.
+   *
+   * Both failures are audited, and the second with the REAL person's reference
+   * rather than "unauthorised" — knowable precisely because identity is
+   * established before authority is checked.
+   */
   async function staff(req, { action, resourceRef, requestId }) {
+    let actor;
     try {
-      return await authorizer.authorize(req.headers);
+      actor = await authorizer.authorize(req.headers);
     } catch (error) {
       await repo.recordDenied({
         actorRef: error instanceof AuthenticationError ? "unauthenticated" : "unauthorised",
@@ -135,6 +153,16 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
       }).catch(() => {});
       throw error;
     }
+    // The development principal is exempt from the grant check, because it is
+    // not a person: it has no member reference a grant could be keyed on, and it
+    // exists only where no identity provider does. Its isolation comes from the
+    // three conditions on `createDevelopmentAuthorizer` — which cannot be
+    // satisfied in production, where the authorizer cannot even be constructed —
+    // not from this line.
+    if (actor.source !== "development") {
+      await grants.requireAdministration(actor, { action, resourceRef, requestId });
+    }
+    return actor;
   }
 
   /** Resolve the acting member, recording the refusal like the staff path does. */
@@ -454,6 +482,22 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
             return send(res, released.status === "RELEASED" ? 200 : 202, released, requestId);
           }
         }
+      }
+
+      // Who this request is, and who else may administer. A READ.
+      //
+      // The screen shows both: an administrator should be able to see the
+      // identity their actions are being recorded against, and who else holds
+      // the same access. There is deliberately no WRITE here — the serving role
+      // has SELECT on the grants table and nothing more (migration 013), so
+      // granting and revoking need database access and go through
+      // scripts/grant-administration.mjs.
+      if (req.method === "GET" && path === "/v1/staff/administration") {
+        const actor = await staff(req, { action: "administration.read", requestId });
+        return send(res, 200, {
+          actor: { ref: actor.ref, source: actor.source, scope: actor.scope ?? null },
+          grants: await grants.list(),
+        }, requestId);
       }
 
       // Staff: find a ticket by the reference printed on it. A READ.

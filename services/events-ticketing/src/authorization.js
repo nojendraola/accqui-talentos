@@ -73,12 +73,12 @@ function bearer(header) {
 }
 
 /**
- * The production authorizer. Deliberately unimplemented and deliberately loud.
+ * The authorizer for when there is no way to establish who the caller is.
  *
  * Returning a principal here would be inventing an authority that does not
- * exist. Throwing keeps the honest state of the world: staff administration
- * cannot be enabled in a hosted environment until this service consumes the
- * identity bridge above AND an Events staff authority exists.
+ * exist. It is still reached whenever this service is started without a Rewards
+ * adapter that can resolve a session, so "we cannot check who you are" stays an
+ * outright refusal rather than a shrug.
  */
 export function createProductionAuthorizer() {
   return {
@@ -88,6 +88,77 @@ export function createProductionAuthorizer() {
         "Staff administration is not available: this service is not wired to the Accqui identity bridge "
           + "and no Events staff authority exists yet.",
       );
+    },
+  };
+}
+
+/**
+ * The real staff authorizer: the SAME identity boundary customers use.
+ *
+ * ── WHO, AND ONLY WHO ──────────────────────────────────────────────────────
+ * This answers one question — which person is making this request — and it
+ * answers it by asking Rewards to resolve the caller's own session, exactly as
+ * `createRewardsMemberAuthorizer` below does for a customer. There is ONE
+ * authentication boundary in this system and this is it. A second verifier here
+ * would be a second thing to keep correct through an identity-provider
+ * migration, and the first time the two disagreed, one of them would be wrong
+ * about who is publishing an event.
+ *
+ * WHAT that person may do is a different question, answered in the database by
+ * `ticketing.administration_grants` on every request. Being able to sign in is
+ * not permission to administer anything, and this function never pretends
+ * otherwise: every caller must still check a grant. That is the same division
+ * migration 010 established for per-event staff, kept deliberately.
+ *
+ * ── WHY THE MEMBER REFERENCE ───────────────────────────────────────────────
+ * Rewards returns `accqui:<member id>` — the member, never the provider
+ * subject — so a grant keyed on it survives a change of identity provider for
+ * the same reason an order does. It also means an administrator must already be
+ * an Accqui member: resolution is a LOOKUP, and an identity with no membership
+ * is refused here rather than quietly read as "not an administrator".
+ *
+ * ── FAILURES STAY DISTINCT ─────────────────────────────────────────────────
+ * An invalid session is 401, an expired one is 401 with its own message, an
+ * unusable account is 403, and an identity authority that could not be REACHED
+ * is 503 — never a refusal, and never a fall back to a development identity.
+ * Telling an administrator "you do not have access" during somebody else's
+ * outage sends them to look for the wrong problem.
+ */
+export function createRewardsStaffAuthorizer(rewards) {
+  if (!rewards || typeof rewards.resolveMember !== "function") {
+    throw new Error("A Rewards adapter that can resolve a member session is required");
+  }
+  return {
+    kind: "rewards",
+    async authorize(headers) {
+      const token = bearer(headers.authorization);
+      let resolved;
+      try {
+        resolved = await rewards.resolveMember({ memberToken: token });
+      } catch (error) {
+        if (error?.name === "RewardsUnavailableError") throw new IdentityUnavailableError();
+        if (error?.code === "account_setup_required") {
+          throw new AuthorizationError(
+            "This sign-in has no Accqui membership, so it cannot hold an Events grant.");
+        }
+        if (error?.code === "account_unavailable" || error?.code === "member_inactive") {
+          throw new AuthorizationError("This account cannot be used at the moment.");
+        }
+        if (error?.code === "customer_session_expired") {
+          throw new AuthenticationError("Your sign-in has expired. Please sign in again.");
+        }
+        if (error?.name === "RewardsRefusedError") throw new AuthenticationError();
+        // An unexpected failure is not permission to proceed.
+        throw new IdentityUnavailableError();
+      }
+      const ref = resolved?.memberRef;
+      if (typeof ref !== "string" || !MEMBER_REF.test(ref) || !ref.startsWith("accqui:")) {
+        // A verified answer that is not a member reference is not an identity.
+        throw new IdentityUnavailableError();
+      }
+      // `scope: "accqui"` matches the development principal's shape, so the two
+      // stay interchangeable everywhere downstream.
+      return { kind: "STAFF", ref, scope: "accqui", source: "rewards-verified" };
     },
   };
 }
@@ -136,15 +207,23 @@ export function createDevelopmentAuthorizer(env = process.env) {
 }
 
 /**
- * Pick an authorizer from the environment.
+ * Pick a staff authorizer.
  *
- * In production this is always the production authorizer, whatever the other
- * variables say — the development one cannot even be constructed there.
+ * In production the development one cannot be constructed at all, so the only
+ * possibilities there are the Rewards-backed authorizer and the one that
+ * refuses. `EVENTS_STAFF_AUTH=rewards` selects the real one locally, so an
+ * individual staff sign-in can be exercised on a developer's machine rather
+ * than only in a deployment — and it is checked BEFORE the development flag, so
+ * a machine configured for real identity cannot silently fall back to a shared
+ * token because somebody left a flag set.
  */
-export function resolveAuthorizer(env = process.env) {
-  if (env.NODE_ENV !== "production" && env.EVENTS_DEV_STAFF_AUTH === "true") {
+export function resolveAuthorizer(env = process.env, { rewards } = {}) {
+  const wantsRewards = env.EVENTS_STAFF_AUTH === "rewards";
+  const canResolve = Boolean(rewards && typeof rewards.resolveMember === "function");
+  if (env.NODE_ENV !== "production" && env.EVENTS_DEV_STAFF_AUTH === "true" && !wantsRewards) {
     return createDevelopmentAuthorizer(env);
   }
+  if (canResolve) return createRewardsStaffAuthorizer(rewards);
   return createProductionAuthorizer();
 }
 

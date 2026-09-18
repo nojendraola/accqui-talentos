@@ -1,7 +1,7 @@
 # Events continuation handoff — 18 September 2026, ~03:00 BST
 
-Refreshed from checked state, not from memory. **This copy lives on PR #68's branch**
-(`claude/events-staff-admin`), the newest tip of the Events stack.
+Refreshed from checked state, not from memory. **This copy lives on PR #69's branch**
+(`claude/events-staff-identity`), the newest tip of the Events stack.
 Secrets appear nowhere here. The phone's IP address is deliberately not recorded.
 
 ## 0. STANDING RULE — nothing merges or deploys without the owner's approval
@@ -21,6 +21,7 @@ to hosted configuration, authentication modes or Identity Platform tenants.
 4. accqui-talentos **#54** → **#61** → **#65** — points reliability, Rewards service boundary, service-side identity
 5. accqui-talentos **#67** — the website half of the customer journey
 6. accqui-talentos **#68** — staff event administration (base #67)
+7. accqui-talentos **#69** — individual staff authentication and authorization (base #68)
 
 A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
@@ -267,11 +268,67 @@ resolves, so a refused submission handed back an EMPTY form — defeating the se
 "every problem at once" validation. Fixed. And the create page was being prerendered at build
 time, which would have shipped a permanent 404; the subtree is now explicitly dynamic.
 
+### Individual staff identity — draft PR #69 (18 September 2026)
+
+Worktree `talentos-staff-auth`, branch `claude/events-staff-identity`, based on #68. Staff stop
+being a shared token and become people.
+
+**Two questions, in order.** WHO is answered at the EXISTING authentication boundary: the staff
+member signs in exactly as a customer does, the website forwards their own session, and Events
+asks Rewards to resolve it to `accqui:<member id>`. WHAT is answered by
+`ticketing.administration_grants` (migration **013**) on every request — live, uncached, so a
+revocation takes effect on the next request. Being able to sign in is not permission to
+administer anything.
+
+**One role, programme-wide:** `EVENTS_ADMIN`. Revocation is a timestamp, never a delete. The
+member-reference format is pinned by a CHECK, so `dev:local-operator` cannot be written into a
+real grant. **The serving role has SELECT and nothing else** — a compromised API cannot grant
+itself administration or lock anybody out.
+
+**Separation from scanner grants is structural.** `administration_grants` (programme-wide) and
+#50's `event_staff_grants` (per-event) have DISJOINT role vocabularies: neither CHECK accepts the
+other's values. A second table also keeps 013 independent of #50, which is a parallel branch, not
+an ancestor. What this branch cannot test is the full cross-event case, because
+`event_staff_grants` does not exist here — that belongs to whichever merges second.
+
+**The first grant** is `scripts/grant-administration.mjs`, run by the owner against the database
+and audited like everything else. Somebody has to be first, and at that moment no administrator
+exists to authorise it; database access is already the highest authority in the system. It stays
+the only route, and the Access screen says so rather than offering a button that could not work.
+
+**Not automatically authorized:** no Supabase claim, `profiles.role`, partner claim or
+`rewards_partner_access` row is read anywhere. A TalentOS `super_admin`, a partner and a customer
+all arrive identically and are all refused without a grant.
+
+**Architecture change worth naming.** `createProductionAuthorizer()` used to refuse EVERY
+request and name two missing dependencies; one of them, the identity bridge, now exists and is
+consumed, so a service configured with a Rewards adapter gets the real authorizer instead. The
+blanket refusal is deliberately gone, and the fail-closed weight moves onto: no grant means
+refused, the grants table is empty until somebody with database access acts, and the development
+authorizers still cannot be constructed in production.
+
+**Evidence.** `staff-identity.integration` **35/35**; whole Events service suite **352/352** as
+the restricted roles (317 before); website unit **1,119/1,119**; lint 0 errors; both type-checks;
+production build. Browser with TWO REAL PEOPLE at a local identity provider and the real local
+Rewards service, **6/6**: signed out → sent to sign in; an ordinary customer signed in → refused
+plainly on every page of the subtree; a granted staff member → admitted, named in the banner,
+seeing their own grant. The previous increment's administration suite **7/7**, unchanged, on the
+development path. Driven by hand: both refused before any grant existed; Alice granted and
+admitted while Bob stayed refused; every audit row naming the individual, including Bob's refused
+attempt to close sales; revocation effective immediately; an unreachable identity authority
+answering **503**, not a refusal. Details: `docs/architecture/events-staff-identity.md`.
+
+**SIMULATED:** the identity provider (a local stub — nothing has contacted hosted Supabase or
+Identity Platform). **Migration continuity is still unproved**: a grant is exactly as
+migration-safe as an order, and needs the same missing ID-01 cross-provider link. A staff member
+must already be an Accqui member.
+
 ### Branches, commits and CI (checked 18 September 2026, ~03:00)
 
 | Worktree | Branch (PR) | HEAD | Uncommitted | CI |
 | --- | --- | --- | --- | --- |
-| `talentos-staff` | `claude/events-staff-admin` (**#68**) | `b6980e6` | none | run 35297489955 — **both jobs passed** |
+| `talentos-staff-auth` | `claude/events-staff-identity` (**#69**) | see git | none | pending first run |
+| `talentos-staff` | `claude/events-staff-admin` (#68) | `edaf9e5` | none | run 35297489955 — **both jobs passed** |
 | `talentos-journey` | `claude/events-customer-journey` (#67) | `e75227c` | none | run 35290085173 — **both jobs passed** |
 | `talentos-identity` | `claude/events-member-identity` (#65) | `cd732d3` | none | run 35285489531 — both jobs passed |
 | `talentos-points-service` | `claude/events-points-service-integration` (#61) | `da9eb34` | none | run 35275523410 — both jobs passed |
@@ -329,6 +386,16 @@ member header rather than the real local Rewards service, so the two are fully i
 | Events recovery worker | — | see `staff-demo/worker.pid` | |
 | Website (`next dev`) | 3210 | see `staff-demo/web.pid` | the same branch |
 
+**Staff identity: http://127.0.0.1:3220/staff/event-administration** — a THIRD preview, for
+PR #69, on database `events_staffauth_demo` with Events on 8150. It runs `EVENTS_STAFF_ADMIN=session`
+with NO shared staff token: every call is made as whoever is signed in. It REUSES the
+customer-journey preview's identity stub (8310) and its real Rewards service (8302) read-only —
+resolving a session is a lookup and writes nothing — so that preview is untouched. Two people:
+**alice@example.test** holds `EVENTS_ADMIN`, **bob@example.test** holds nothing and is refused.
+A second service on 8152 with database `events_staffauth_dev` runs the DEVELOPMENT path so the
+previous increment's suite can be re-run; both are disposable. Configuration and both people's
+session tokens are in `staffauth-demo/` in the session scratchpad, owner-only.
+
 Its configuration is in the session scratchpad (`staff-demo/*.env`, owner-only), including the
 development staff token — which authenticates nothing outside this machine. Seeded for review:
 *Leicester Jazz Nights: Opening Set* (published, one paid order, three test tickets) and
@@ -365,10 +432,12 @@ data; it is disposable.
 3. Rebasing the Events stack onto `main` (PR #67 merges main in; #54–#65 have not).
 
 **Events v1, still unbuilt**
-4. ~~Staff UI for creating, editing, publishing and allocating events~~ — **built in PR #68**
-   (draft, unmerged). What remains behind it: a real per-person staff identity (the production
-   authorizer still refuses), Cloud Storage artwork in place of the development stand-in, and
-   pagination on the staff lists (capped, uncursored, which is the existing convention).
+4. ~~Staff UI for creating, editing, publishing and allocating events~~ — **built in PR #68**,
+   with ~~real per-person staff identity~~ **built in PR #69** (both draft, unmerged). What
+   remains behind them: hosted verification of a real token, the ID-01 cross-provider member
+   link, Cloud Storage artwork in place of the development stand-in, a read-only support role,
+   granting through a screen rather than the script, and pagination on the staff lists (capped,
+   uncursored, which is the existing convention).
 5. Real e-mail sending, production signing keys and a sender domain.
 6. Scanner launch requirements: hosted authorization, production-build validation, operating-policy
    approval, production keys, and the remaining device verification (the "unknown" counter on a phone,
@@ -470,7 +539,7 @@ Refunds/cancellation features stay excluded (manual via ola@accqui.com).
 | 5 Stripe checkout | Test mode verified end to end incl. 3DS | Two stale orders left open (not authorised to cancel) | Live keys, webhook endpoint | Refund/dispute events only escalated (feature excluded) |
 | 6 Tickets and delivery | DEVELOPMENT trust domain; email captured to files | **Real email sending adapter** | **Production signing keys (Secret Manager/KMS), email sender domain** | Delivery failure/retry against a real provider |
 | 7 Offline scanner | Development build phone-tested (table above) | Production event-staff identity (see 8) | Production timing approval; scanner allowed in production build | Consolidated device test: counter check, Android, restart/background |
-| 8 Identity and staging | **Not built**: production member and event-staff authorizers refuse by design | **Consume the merged Supabase↔Rewards bridge for members; real staff identity for grants** (needs ID-01 interface agreement) | Netlify → private Cloud Run identity (unresolved); Cloud Run/Cloud SQL (paid; not authorised) | Staging dependency contract tests |
+| 8 Identity and staging | Customer identity built (#65/#67); **event administration identity built in #69** — individual sign-in through the existing boundary plus an explicit Events grant. Event-staff (door) authorizer still refuses by design | **Consume the merged Supabase↔Rewards bridge for members; real staff identity for grants** (needs ID-01 interface agreement) | Netlify → private Cloud Run identity (unresolved); Cloud Run/Cloud SQL (paid; not authorised) | Staging dependency contract tests |
 
 **Done since (PR #54):** the increment recommended below. **Next proposed:** identity integration, scope awaiting agreement.
 
