@@ -255,6 +255,11 @@ jobs:
           EVENTS_DEV_TICKET_ISSUANCE=true
           EVENTS_DEV_TICKET_SIGNING_KEY_FILE=$ACCQUI_LOCAL_DIR/keys/ticket-signing-development.pem
           EVENTS_DEV_MAIL_CAPTURE_DIR=$ACCQUI_LOCAL_DIR/mail
+          EVENTS_DEV_EVENT_STAFF_AUTH=true
+          EVENTS_DEV_SCANNER=true
+          EVENTS_DEV_SCANNER_CHECKOUT_WINDOW_SECONDS=5
+          EVENTS_DEV_SCANNER_EARLIEST_PREPARATION_SECONDS_BEFORE_START=2592000
+          EVENTS_DEV_SCANNER_PACK_GRACE_AFTER_END_SECONDS=7200
           ENV
           set -a; . "$RUNNER_TEMP/events.env"; set +a
           ( cd services/events-ticketing && DATABASE_URL="postgresql://ticketing_api_local@127.0.0.1:5432/events_ci_dev" \
@@ -297,6 +302,21 @@ jobs:
           EVENTS_DEV_ARTWORK_DIR: "${{ runner.temp }}/accqui/artwork"
           EVENTS_E2E_STAFF: "true"
         run: npx playwright test events-staff
+
+      # Offline scanner: prepare online, scan offline, refuse repeats across an
+      # offline reload, synchronise exactly once; camera (Chromium fake camera),
+      # manual reference, a two-tab race and controlled handover. Desktop
+      # Chromium, NOT a phone. Timing is development configuration.
+      - name: Offline scanner, connected mode (development timing)
+        env:
+          EVENTS_PREVIEW_ENABLED: "true"
+          EVENTS_API_BASE_URL: "http://127.0.0.1:8100"
+          EVENTS_DEV_EVENT_STAFF_REF: "dev:event-manager"
+          NEXT_PUBLIC_EVENTS_SCANNER_ACCEPT_DEV_KEYS: "true"
+          EVENTS_DEV_STAFF_TOKEN: "ci-local-staff-token-not-a-secret-0001"
+          EVENTS_E2E_SCANNER: "true"
+          SCANNER_E2E_CHECKOUT_WINDOW_SECONDS: "5"
+        run: npx playwright test events-scanner-offline
 
       - name: Service logs
         if: always()

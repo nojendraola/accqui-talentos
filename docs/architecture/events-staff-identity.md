@@ -185,7 +185,9 @@ adapter still gets the refusing authorizer.
 ## Evidence
 
 Local, against real PostgreSQL 16, an isolated database, and the **real local
-Rewards service** with two separate people.
+Rewards service**, with two separate TEST ACCOUNTS in a local identity stub.
+"Alice" and "Bob" below are fixtures in that stub — not people, not hosted
+accounts, and not evidence that hosted authentication works.
 
 - `staff-identity.integration` **35/35**: the seam's six distinct failures;
   a verified principal that carries no token; an authorized staff member admitted
@@ -201,7 +203,8 @@ Rewards service** with two separate people.
 - Whole Events service suite **352/352** as the restricted roles (317 before).
 - Website unit **1,119/1,119**; lint **0 errors** (20 warnings, identical to the
   base branch); both type-checks; production build with the CI environment values.
-- Browser, two real people at a local identity provider, **6/6**
+- Browser, two TEST ACCOUNTS in a local identity stub — fixtures, not people, and
+  not hosted authentication — **6/6**
   (`events-staff-identity.spec.ts`): signed out → sent to sign in; an ordinary
   customer signed in → refused plainly on every page; a granted staff member →
   admitted, banner naming them, access page showing their own grant; no grant
@@ -209,9 +212,10 @@ Rewards service** with two separate people.
 - The previous increment's administration suite **7/7**, unchanged, on the
   development path.
 - Driven by hand end to end: both people refused before any grant existed; the
-  script refusing `dev:local-operator` and a bare UUID; Alice granted and
-  admitted while Bob stayed refused; Alice creating and publishing an event with
-  every row attributed to `accqui:b905f60e-…`; Bob's attempt to close sales
+  script refusing `dev:local-operator` and a bare UUID; the first account granted
+  and admitted while the second stayed refused; the granted account creating and
+  publishing an event with every row attributed to its own member reference; the
+  ungranted account's attempt to close sales
   refused and recorded against him; revocation taking effect immediately;
   re-granting; and an unreachable identity authority answering 503.
 
