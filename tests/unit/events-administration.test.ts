@@ -136,63 +136,85 @@ describe("administration availability fails closed", () => {
 
   afterEach(() => {
     for (const key of ["NODE_ENV", "EVENTS_PREVIEW_ENABLED", "EVENTS_API_BASE_URL",
-      "EVENTS_DEV_STAFF_ADMIN", "EVENTS_DEV_STAFF_API_TOKEN", "EVENTS_DEV_ARTWORK_DIR"]) {
+      "EVENTS_STAFF_ADMIN", "EVENTS_DEV_STAFF_API_TOKEN", "EVENTS_DEV_ARTWORK_DIR"]) {
       if (ORIGINAL[key] === undefined) delete (process.env as Record<string, unknown>)[key];
       else (process.env as Record<string, unknown>)[key] = ORIGINAL[key];
     }
   });
 
-  async function available(env: Record<string, string | undefined>) {
+  async function mode(env: Record<string, string | undefined>) {
     for (const [key, value] of Object.entries(env)) {
       if (value === undefined) delete (process.env as Record<string, unknown>)[key];
       else (process.env as Record<string, unknown>)[key] = value;
     }
     const administration = await import("@/lib/events/administration/server");
-    return administration.administrationAvailable();
+    return administration.administrationMode();
   }
 
-  const ON = {
+  const BASE = {
     NODE_ENV: "development",
     EVENTS_PREVIEW_ENABLED: "true",
     EVENTS_API_BASE_URL: "http://127.0.0.1:8100",
-    EVENTS_DEV_STAFF_ADMIN: "true",
     EVENTS_DEV_STAFF_API_TOKEN: "t".repeat(40),
   };
 
-  it("is available only when every condition is met", async () => {
-    expect(await available(ON)).toBe(true);
+  it("offers individual sign-in when it is asked for", async () => {
+    // The real path: no token involved, each person forwards their own session.
+    expect(await mode({ ...BASE, EVENTS_STAFF_ADMIN: "session" })).toBe("session");
   });
 
-  it("is refused in production whatever else is set", async () => {
-    // The website guard AND the service's production authorizer both refuse.
-    // This pins the first of the two.
-    expect(await available({ ...ON, NODE_ENV: "production" })).toBe(false);
+  it("needs no token for the session path", async () => {
+    expect(await mode({
+      ...BASE, EVENTS_STAFF_ADMIN: "session", EVENTS_DEV_STAFF_API_TOKEN: undefined,
+    })).toBe("session");
   });
 
-  it("is refused without the Events preview flag", async () => {
-    expect(await available({ ...ON, EVENTS_PREVIEW_ENABLED: undefined })).toBe(false);
+  it("offers the shared development token only when that is asked for by name", async () => {
+    expect(await mode({ ...BASE, EVENTS_STAFF_ADMIN: "development" })).toBe("development");
   });
 
-  it("treats anything other than the exact string \"true\" as off", async () => {
-    for (const value of ["TRUE", "1", "yes", " true", "", "false"]) {
-      expect(await available({ ...ON, EVENTS_DEV_STAFF_ADMIN: value }), value).toBe(false);
+  it("refuses the development mode without a token, rather than falling back", async () => {
+    expect(await mode({
+      ...BASE, EVENTS_STAFF_ADMIN: "development", EVENTS_DEV_STAFF_API_TOKEN: undefined,
+    })).toBe("off");
+    expect(await mode({
+      ...BASE, EVENTS_STAFF_ADMIN: "development", EVENTS_DEV_STAFF_API_TOKEN: "short",
+    })).toBe("off");
+  });
+
+  it("is off unless a mode is named exactly", async () => {
+    // No default switches administration on, and a typo switches it off rather
+    // than picking something.
+    for (const value of [undefined, "", "true", "TRUE", "1", "yes", "Session",
+      "development ", "both", "on"]) {
+      expect(await mode({ ...BASE, EVENTS_STAFF_ADMIN: value }), JSON.stringify(value)).toBe("off");
     }
   });
 
-  it("is refused without a service to talk to", async () => {
-    expect(await available({ ...ON, EVENTS_API_BASE_URL: undefined })).toBe(false);
+  it("is off in production whatever else is set", async () => {
+    // The website guard AND the service refuse. This pins the first of the two.
+    for (const named of ["session", "development"]) {
+      expect(await mode({ ...BASE, NODE_ENV: "production", EVENTS_STAFF_ADMIN: named })).toBe("off");
+    }
   });
 
-  it("is refused without a token, or with one too short to be one", async () => {
-    expect(await available({ ...ON, EVENTS_DEV_STAFF_API_TOKEN: undefined })).toBe(false);
-    expect(await available({ ...ON, EVENTS_DEV_STAFF_API_TOKEN: "short" })).toBe(false);
+  it("is off without the Events preview flag", async () => {
+    expect(await mode({
+      ...BASE, EVENTS_PREVIEW_ENABLED: undefined, EVENTS_STAFF_ADMIN: "session",
+    })).toBe("off");
+  });
+
+  it("is off without a service to talk to", async () => {
+    expect(await mode({
+      ...BASE, EVENTS_API_BASE_URL: undefined, EVENTS_STAFF_ADMIN: "session",
+    })).toBe("off");
   });
 
   it("switches artwork storage off independently of administration", async () => {
     // Administration without an artwork directory is a usable state: every
     // other field still edits, and the screen says upload is off rather than
     // failing when somebody tries.
-    await available({ ...ON, EVENTS_DEV_ARTWORK_DIR: undefined });
+    await mode({ ...BASE, EVENTS_STAFF_ADMIN: "session", EVENTS_DEV_ARTWORK_DIR: undefined });
     const { artworkStoreAvailable } = await import("@/lib/events/administration/artwork");
     expect(artworkStoreAvailable()).toBe(false);
   });

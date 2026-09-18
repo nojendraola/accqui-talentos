@@ -1,37 +1,44 @@
-// Accqui event administration. DEVELOPMENT PREVIEW ONLY.
+// Accqui event administration.
 //
 // ── WHY THIS IS NOT UNDER /staff/events ────────────────────────────────────
 // Two different authorities exist, and they are not the same permission:
 //
 //   * EVENT STAFF — a per-event grant to work a door: prepare a scanner pack,
 //     activate a phone, resolve an admission conflict. The service reaches it
-//     at `/v1/event-staff/...` with a per-event role check. Those screens live
-//     at `/staff/events` (accqui-talentos PR #50, the offline scanner).
+//     at `/v1/event-staff/...` and checks `ticketing.event_staff_grants`. Those
+//     screens live at `/staff/events` (accqui-talentos PR #50, the scanner).
 //
 //   * EVENT ADMINISTRATION — an `accqui`-scope permission to create an event,
 //     set the price floor Accqui sells against, and change the allocation
-//     Accqui paid for. The service reaches it at `/v1/staff/...`.
+//     Accqui paid for. The service reaches it at `/v1/staff/...` and checks
+//     `ticketing.administration_grants`.
 //
 // `services/events-ticketing/src/authorization.js` is explicit that the second
-// is never implied by a partner or per-event claim. Putting both surfaces on
-// one route would say the opposite in the one place a reader looks first, so
-// this subtree is its own.
+// is never implied by a partner claim or a per-event grant. The two grant
+// tables have disjoint role vocabularies, so neither can be written with the
+// other's values.
 //
-// ── FAIL CLOSED ────────────────────────────────────────────────────────────
-// Three independent conditions, checked HERE and again by the service on every
-// request: the Events preview guard, EVENTS_DEV_STAFF_ADMIN="true", and a
-// configured staff token. Missing any of them, this subtree does not exist.
-// In production the website guard refuses, AND the service's production
-// authorizer throws on every request, AND its development authorizer cannot be
-// constructed at all. Production staff access stays fail-closed: this increment
-// adds no production path and removes none of the refusals.
+// ── THREE DIFFERENT ANSWERS, NOT ONE ───────────────────────────────────────
+//   1. NOT CONFIGURED — administration is not offered here at all: 404, and
+//      these pages do not exist.
+//   2. NOT SIGNED IN — send them to sign in and come back. Somebody who has
+//      simply not signed in has not been refused anything.
+//   3. SIGNED IN, NO GRANT — say so plainly. Hiding it behind a 404 would leave
+//      an administrator whose grant was revoked guessing.
+//
+// The screen distinguishing them protects nothing by itself. The SERVICE
+// refuses every privileged request independently: it resolves the caller's own
+// session through Rewards and then requires an active grant, every time.
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { FlaskConical } from "lucide-react";
+import { notFound, redirect } from "next/navigation";
+import { FlaskConical, ShieldCheck, ShieldAlert } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
-import { administrationActor, administrationAvailable } from "@/lib/events/administration/server";
+import {
+  AdministrationError, StaffSessionRequired, administrationAccess, administrationMode,
+  developmentActor, type AdministrationActor,
+} from "@/lib/events/administration/server";
 import { artworkStoreAvailable } from "@/lib/events/administration/artwork";
 import "@/app/designs/events.css";
 
@@ -42,15 +49,35 @@ export const metadata: Metadata = {
 
 // Every page in this subtree is rendered per request, never prerendered.
 //
-// Not a performance choice. `administrationAvailable()` reads the environment,
-// and a page prerendered at BUILD time would bake in the answer the build
-// machine gave — which is "unavailable", so the create form would ship as a
-// permanent 404 that no runtime configuration could switch on. Caught by
-// reading the build output, where the form was listed as static.
+// Not a performance choice. Every answer below depends on who is asking, and a
+// page prerendered at BUILD time would bake in the build machine's answer —
+// which is "not configured", so the screens would ship as a permanent 404 no
+// runtime configuration could switch on. Caught last increment by reading the
+// build output, where the create form was listed as static.
 export const dynamic = "force-dynamic";
 
-export default function EventAdministrationLayout({ children }: { children: React.ReactNode }) {
-  if (!administrationAvailable()) notFound();
+const SIGN_IN = "/auth/signin?next=%2Fstaff%2Fevent-administration";
+
+export default async function EventAdministrationLayout({ children }: { children: React.ReactNode }) {
+  if (administrationMode() === "off") notFound();
+
+  // Ask the service who we are. This is the same identity-then-grant check every
+  // privileged request makes, so what the banner says cannot disagree with what
+  // the service will allow.
+  let actor: AdministrationActor;
+  try {
+    ({ actor } = await administrationAccess());
+  } catch (error) {
+    if (error instanceof StaffSessionRequired) redirect(SIGN_IN);
+    if (error instanceof AdministrationError) {
+      if (error.status === 401) redirect(SIGN_IN);
+      if (error.status === 403) return <NoGrant message={error.message} />;
+      if (error.status === 503) return <Unavailable message={error.message} />;
+    }
+    throw error;
+  }
+
+  const development = actor.source === "development";
 
   return (
     <div className="ev-journey ev-admin">
@@ -61,28 +88,84 @@ export default function EventAdministrationLayout({ children }: { children: Reac
         <nav className="ev-header__nav" aria-label="Event administration">
           <Link href="/staff/event-administration">Events</Link>
           <Link href="/staff/event-administration/new">New event</Link>
+          <Link href="/staff/event-administration/access">Access</Link>
         </nav>
       </header>
 
-      <div className="ev-demo-banner" role="note">
-        <FlaskConical size={17} aria-hidden />
-        <div>
-          <strong>Development preview — event administration</strong>
-          Changes here are real writes to the Events booking service and its PostgreSQL
-          database, audited against the development identity <b>{administrationActor()}</b>.
-          That identity is <b>not verified</b>: it is a shared token chosen by this
-          preview&rsquo;s server configuration, not a person signing in. Real staff identity is
-          a separate piece of work, and production administration <b>refuses every request</b>.
-          {artworkStoreAvailable() ? (
-            <> Artwork is stored by a <b>development stand-in</b> on this machine, not in Cloud
-              Storage.</>
-          ) : (
-            <> Artwork upload is switched off on this preview.</>
-          )}
+      {development ? (
+        <div className="ev-demo-banner" role="note">
+          <FlaskConical size={17} aria-hidden />
+          <div>
+            <strong>Development preview — a shared token, not a person</strong>
+            This preview is configured with a shared development token, so every change is
+            attributed to <b>{developmentActor()}</b> and <b>nobody is individually verified</b>.
+            The token cannot be used in production: the service refuses to construct its
+            authorizer there.
+            {artworkStoreAvailable() ? (
+              <> Artwork is stored by a <b>development stand-in</b>, not Cloud Storage.</>
+            ) : null}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="ev-demo-banner ev-demo-banner--verified" role="note">
+          <ShieldCheck size={17} aria-hidden />
+          <div>
+            <strong>Signed in as {actor.ref}</strong>
+            You were verified through Accqui sign-in and you hold an Events administration
+            grant. Every change below is recorded against you individually.
+            {artworkStoreAvailable() ? (
+              <> Artwork is stored by a <b>development stand-in</b> on this machine, not Cloud
+                Storage.</>
+            ) : null}
+          </div>
+        </div>
+      )}
 
       {children}
+    </div>
+  );
+}
+
+/** Signed in, and not an administrator. Said plainly rather than hidden. */
+function NoGrant({ message }: { message: string }) {
+  return (
+    <div className="ev-journey ev-admin">
+      <main className="ev-admin__main">
+        <div className="ev-head">
+          <span>Accqui event administration</span>
+          <h1>You do not have access</h1>
+        </div>
+        <p className="ev-state ev-state--error" data-testid="no-grant">
+          <ShieldAlert size={18} aria-hidden /> {message}
+        </p>
+        <p className="ev-note">
+          Events administration is granted individually. Being an Accqui member, a partner or a
+          TalentOS administrator does not include it. If you should have access, ask whoever runs
+          the events programme to grant it.
+        </p>
+        <p className="ev-note">
+          <Link href="/app/events">Back to events</Link>
+        </p>
+      </main>
+    </div>
+  );
+}
+
+/** The identity authority could not be reached. Never phrased as a refusal. */
+function Unavailable({ message }: { message: string }) {
+  return (
+    <div className="ev-journey ev-admin">
+      <main className="ev-admin__main">
+        <div className="ev-head">
+          <span>Accqui event administration</span>
+          <h1>Not available just now</h1>
+        </div>
+        <p className="ev-state ev-state--error" data-testid="identity-unavailable">{message}</p>
+        <p className="ev-note">
+          This is not a refusal: your sign-in may be perfectly good and unusable only because we
+          could not check it. Try again shortly.
+        </p>
+      </main>
     </div>
   );
 }

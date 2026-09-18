@@ -24,7 +24,7 @@ import { test, expect, type Page } from "@playwright/test";
 const ADMIN = "/staff/event-administration";
 
 test.skip(process.env.EVENTS_E2E_STAFF !== "true",
-  "Needs a booking service with EVENTS_DEV_STAFF_ADMIN; the CI events job sets EVENTS_E2E_STAFF.");
+  "Needs a booking service with EVENTS_STAFF_ADMIN set; the CI events job sets EVENTS_E2E_STAFF.");
 
 /** A title unique to this run, so the suite can run repeatedly against a
  *  database it never resets and still find its own event. */

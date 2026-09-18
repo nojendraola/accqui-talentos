@@ -54,22 +54,19 @@ three-character search would be an enumeration oracle over every ticket sold.
 
 ## Authorization
 
-Unchanged, and deliberately so. Production administration **refuses every
-request** — `createProductionAuthorizer()` throws and names the two missing
-dependencies. The development authorizer cannot be constructed when
-`NODE_ENV=production` at all.
+> **Superseded by PR #69.** This section described the shared-token state. Staff
+> are now individuals: each is verified at the existing authentication boundary
+> and must hold a row in `ticketing.administration_grants`, checked on every
+> request. See `docs/architecture/events-staff-identity.md`. What remains true
+> below: the subtree fails closed, the credential never reaches a browser, and
+> no TalentOS admin, partner or customer is automatically authorized.
 
-The website adds a third, independent refusal. `administrationAvailable()`
-requires all of:
-
-1. the Events preview guard — `NODE_ENV !== "production"` **and**
-   `EVENTS_PREVIEW_ENABLED === "true"`;
-2. `EVENTS_DEV_STAFF_ADMIN === "true"`, exactly that string;
-3. `EVENTS_DEV_STAFF_API_TOKEN`, set and at least 24 characters.
-
-Missing any of them, the whole `/staff/event-administration` subtree returns
-404. Measured against a production build: with the flag absent every page and
-the artwork route answer 404 while the customer preview is unaffected.
+The website fails closed. `administrationMode()` returns "off" — and the whole
+`/staff/event-administration` subtree returns 404 — unless the Events preview
+guard passes (`NODE_ENV !== "production"` **and**
+`EVENTS_PREVIEW_ENABLED === "true"`) **and** `EVENTS_STAFF_ADMIN` names a mode
+exactly. Measured against a production build: with it absent every page and the
+artwork route answer 404, while the customer preview is unaffected.
 
 **The credential never reaches a browser.** It is read from the process
 environment inside `server-only` modules and sent as an `Authorization` header
@@ -177,7 +174,7 @@ Website (all development-only; none has a default that switches anything on):
 
 | Variable | Meaning |
 | --- | --- |
-| `EVENTS_DEV_STAFF_ADMIN` | exactly `"true"` to offer the administration subtree |
+| `EVENTS_STAFF_ADMIN` | exactly `"session"` (individuals) or `"development"` (shared token); anything else is off — see PR #69 |
 | `EVENTS_DEV_STAFF_API_TOKEN` | the service's `EVENTS_DEV_STAFF_TOKEN`, ≥ 24 characters |
 | `EVENTS_DEV_STAFF_ACTOR` | who the banner says the changes are attributed to |
 | `EVENTS_DEV_ARTWORK_DIR` | the development artwork directory; unset switches upload off, administration still works |
@@ -187,9 +184,8 @@ Service: unchanged (`EVENTS_DEV_STAFF_AUTH`, `EVENTS_DEV_STAFF_TOKEN`,
 
 ## Still missing before anything hosted
 
-1. **Real staff identity** — per-person, per-role, revocable. Deferred to its own
-   increment and NOT removed from v1: the production authorizer still names it
-   as the blocking dependency.
+1. ~~**Real staff identity**~~ — built in PR #69: individual sign-in through the
+   existing boundary, plus an explicit Events grant checked on every request.
 2. **Cloud Storage artwork**, replacing the stand-in above.
 3. Event cancellation, refunds and order recovery from this UI — all excluded by
    decision; requests remain manual via ola@accqui.com.
