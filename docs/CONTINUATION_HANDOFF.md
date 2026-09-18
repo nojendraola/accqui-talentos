@@ -318,6 +318,12 @@ admitted while Bob stayed refused; every audit row naming the individual, includ
 attempt to close sales; revocation effective immediately; an unreachable identity authority
 answering **503**, not a refusal. Details: `docs/architecture/events-staff-identity.md`.
 
+**CI on #69** `583d617`, run 35338620221 — both jobs passed. Events service **352/352** with the
+restricted roles (the 35 new identity tests ran, none skipped); staff administration browser suite
+7 passed; journey 43; payments/tickets 12; unit **1,119/1,119**; general Playwright 121 passed.
+The session-path browser spec SKIPS in CI by design — that job runs no identity provider — and is
+covered locally plus by the service suite against a real database.
+
 **SIMULATED:** the identity provider (a local stub — nothing has contacted hosted Supabase or
 Identity Platform). **Migration continuity is still unproved**: a grant is exactly as
 migration-safe as an order, and needs the same missing ID-01 cross-provider link. A staff member
@@ -327,7 +333,7 @@ must already be an Accqui member.
 
 | Worktree | Branch (PR) | HEAD | Uncommitted | CI |
 | --- | --- | --- | --- | --- |
-| `talentos-staff-auth` | `claude/events-staff-identity` (**#69**) | see git | none | pending first run |
+| `talentos-staff-auth` | `claude/events-staff-identity` (**#69**) | `583d617` | none | run 35338620221 — **both jobs passed** |
 | `talentos-staff` | `claude/events-staff-admin` (#68) | `edaf9e5` | none | run 35297489955 — **both jobs passed** |
 | `talentos-journey` | `claude/events-customer-journey` (#67) | `e75227c` | none | run 35290085173 — **both jobs passed** |
 | `talentos-identity` | `claude/events-member-identity` (#65) | `cd732d3` | none | run 35285489531 — both jobs passed |
