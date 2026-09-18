@@ -37,7 +37,12 @@ const nextConfig: NextConfig = {
   // Listing the loopback hosts makes either spelling work, which matters
   // because tooling defaults disagree — Playwright's baseURL, curl scripts and
   // people's bookmarks are not all going to say the same thing.
-  allowedDevOrigins: ["127.0.0.1", "localhost", "[::1]"],
+  //
+  // ACCQUI_DEV_EXTRA_ORIGINS adds hosts for local device testing (for example the
+  // phone gateway's LAN address). Development server only; it has no effect on a
+  // production build.
+  allowedDevOrigins: ["127.0.0.1", "localhost", "[::1]",
+    ...(process.env.ACCQUI_DEV_EXTRA_ORIGINS ?? "").split(",").map((h) => h.trim()).filter(Boolean)],
 
   // Keep paused product areas recoverable in code while exposing only the
   // three approved journeys in the live application. These are temporary
@@ -65,6 +70,23 @@ const nextConfig: NextConfig = {
   // motion/react is the heaviest client dep; this cuts ~30-40 kB from first-load JS.
   experimental: {
     optimizePackageImports: ["motion/react", "@supabase/supabase-js", "lucide-react"],
+
+    // Development server only (no effect on a production build). Next 16 turns
+    // the React debug channel on by default: in `next dev`, React's debug info is
+    // sent over the HMR WebSocket instead of inside the page's RSC payload, and
+    // HYDRATION WAITS FOR IT. For a document served from a cache it is replayed
+    // from sessionStorage keyed by that document's request id; if that entry is
+    // missing, the page calls location.reload().
+    //
+    // Offline there is no WebSocket, so the development scanner (the only place
+    // the offline scanner runs today) never started: measured, an offline reload
+    // that received a fresh document stayed on the server-rendered "starting"
+    // text with no React root (the PR #50 CI failure), and reopening /scanner
+    // offline in a new tab (a phone relaunching the app) reloaded itself hundreds
+    // of times. Neither reached the scanner's fail-closed storage checks.
+    // Keeping debug info inside the payload removes the network dependency.
+    // Regression: tests/e2e/events-scanner-offline-reload-blocker.spec.ts.
+    reactDebugChannel: false,
   },
 
   // Image optimization: allow Supabase storage CDN as an external image source.

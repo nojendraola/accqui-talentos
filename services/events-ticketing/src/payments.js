@@ -749,6 +749,29 @@ export class PaymentsRepository {
   }
 
   /**
+   * Ask the provider about an order's latest payment WITHOUT writing anything.
+   * Used where the caller may not write payment records (the worker, at a
+   * checkout deadline). A reported success is returned, not recorded.
+   */
+  async inspect({ orderId }) {
+    if (!this.provider) {
+      throw new PaymentError("Payments are not configured on this instance", "payments_unavailable", 503);
+    }
+    const { rows } = await this.pool.query(
+      `select p.provider_intent_id, p.status, o.payable_pence
+         from ticketing.payment_intents p join ticketing.orders o on o.id = p.order_id
+        where p.order_id = $1 order by p.created_at desc limit 1`, [orderId]);
+    const intent = rows[0];
+    if (!intent) return { status: "no_payment" };
+    const remote = await this.provider.getPaymentIntent(intent.provider_intent_id);
+    if (remote.status === "succeeded" && intent.status !== "SUCCEEDED") {
+      return { status: remote.amountReceivedPence === intent.payable_pence ? "provider_succeeded_unrecorded" : "escalated",
+        providerStatus: remote.status };
+    }
+    return { status: "in_sync", providerStatus: remote.status, recordedStatus: intent.status };
+  }
+
+  /**
    * DEVELOPMENT ONLY. Drive the simulated provider to an outcome and deliver the
    * webhook it would have sent — SIGNED, and through `handleWebhook`, so nothing
    * about the receiving path is bypassed.

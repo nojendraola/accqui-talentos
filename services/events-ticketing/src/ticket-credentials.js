@@ -96,6 +96,16 @@ export function createTicketSigner(privateKey, { trustDomain = "DEVELOPMENT", ki
       return [CREDENTIAL_VERSION, TRUST_DOMAINS[trustDomain], keyId, ticketId, eventId,
         signature.toString("base64url")].join(".");
     },
+    // Signs the header of an offline scanner pack (src/scanner-pack.js). The
+    // input must already be a pack header: this is not a general-purpose
+    // signing oracle, so it can never be made to sign ticket credential bytes
+    // (which start with "ACQT1|").
+    signPackHeader(input) {
+      if (!Buffer.isBuffer(input) || !input.subarray(0, 6).equals(Buffer.from("ACQP1|"))) {
+        throw new TicketCredentialError("Only scanner pack headers can be signed here", "not_a_pack_header");
+      }
+      return sign("sha256", input, { key, dsaEncoding: "ieee-p1363" }).toString("base64url");
+    },
   });
 }
 

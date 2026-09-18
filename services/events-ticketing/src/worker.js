@@ -55,6 +55,7 @@ import { resolvePaymentProvider, resolveWebhookSecret } from "./stripe.js";
 import { resolveTicketSigner } from "./ticket-credentials.js";
 import { resolveTicketMailer } from "./ticket-mail.js";
 import { TicketsRepository } from "./tickets.js";
+import { ScanningRepository, resolveScanningTiming } from "./scanning.js";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -75,6 +76,13 @@ const tickets = new TicketsRepository(pool, {
   signer: ticketSigner, rewards, mailer: ticketMailer, env: process.env });
 const payments = new PaymentsRepository(pool, {
   provider, webhookSecret: resolveWebhookSecret(process.env), orders, rewards, tickets, env: process.env });
+// Checkout-deadline reconciliation for offline scanning. DEVELOPMENT timing
+// only; null (and therefore inert) in production, where the values are not
+// approved. It asks the provider about open payments and releases nothing.
+const scanningTiming = resolveScanningTiming(process.env);
+// The worker may not write payment records: at the deadline it only inspects
+// the provider and reports what it found.
+const scanning = new ScanningRepository(pool, { signer: ticketSigner, payments, timing: scanningTiming, recordPayments: false });
 
 const log = (fields) => console.log(JSON.stringify({ severity: "INFO", ...fields }));
 
@@ -85,6 +93,7 @@ log({
   rewards: rewards.kind, payments: provider ? provider.kind : "none",
   tickets: ticketSigner ? `${ticketSigner.kind} (${ticketSigner.trustDomain}, ${ticketSigner.keyId})` : "none",
   ticketMail: ticketMailer ? ticketMailer.kind : "none",
+  scanningTiming: scanningTiming ? scanningTiming : "none",
 });
 
 let running = true;
@@ -105,6 +114,9 @@ async function tick() {
         message: "outbox item processed", outboxId: item.id, kind: item.kind,
         outcome: item.outcome, ...(item.error ? { error: item.error } : {}),
       });
+    }
+    for (const pass of await scanning.reconcileDueCheckouts()) {
+      log({ message: "checkout deadline checked with the payment provider", ...pass, results: undefined });
     }
   } catch (error) {
     // A failure HERE is the worker failing, not an item failing — an item's own

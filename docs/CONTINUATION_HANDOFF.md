@@ -1,7 +1,9 @@
 # Events continuation handoff — 18 September 2026, ~03:00 BST
 
-Refreshed from checked state, not from memory. **This copy lives on PR #70's branch**
-(`claude/events-same-day-times`), the newest tip of the Events stack.
+Refreshed from checked state, not from memory. **This copy lives on PR #71's branch**
+(`claude/events-scanner-identity-integration`), an INTEGRATION branch that merges the scanner
+(#50) into the staff-identity stack. It is not the linear tip: #70 remains the tip of the
+administration line, and #50 remains its own line.
 Secrets appear nowhere here. The phone's IP address is deliberately not recorded.
 
 ## 0. STANDING RULE — nothing merges or deploys without the owner's approval
@@ -23,6 +25,11 @@ to hosted configuration, authentication modes or Identity Platform tenants.
 6. accqui-talentos **#68** — staff event administration (base #67)
 7. accqui-talentos **#69** — individual staff authentication and authorization (base #68)
 8. accqui-talentos **#70** — same-day event times, read in the venue's zone (base #69)
+
+**#71 is an integration branch, not a step in that order.** It merges #50 (offline scanner)
+into #70 to prove the two authority systems separate correctly. Whichever of #50 and the
+administration line merges to `main` second will do this merge for real; #71 is the rehearsal and
+the evidence, and its test file is what should travel with that merge.
 
 A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
@@ -181,8 +188,10 @@ for an identity with no membership. Onboarding is untouched where it belongs
 harness gained an external-identity option, separate service keys and
 per-session introspection — all found by driving the real website through it.
 
-**Demonstrated locally, in a browser, with two test users** (Alice and Bob,
-separate subjects, separate members, real local Rewards service and PostgreSQL):
+**Demonstrated locally, in a browser, with two TEST ACCOUNTS in a local identity
+stub** — "Alice" and "Bob" are fixtures in `scratchpad/journey-demo/identity-stub.mjs`,
+not people and not hosted accounts. They have separate subjects and resolve to separate
+members in the real local Rewards service and its PostgreSQL database:
 sign in → browse → apply points → checkout → reserve → pay → settlement →
 My tickets, for each of them. Each saw only their own tickets; each was refused
 the other's order and tickets (404); a signed-out visitor was redirected to
@@ -310,14 +319,18 @@ authorizers still cannot be constructed in production.
 
 **Evidence.** `staff-identity.integration` **35/35**; whole Events service suite **352/352** as
 the restricted roles (317 before); website unit **1,119/1,119**; lint 0 errors; both type-checks;
-production build. Browser with TWO REAL PEOPLE at a local identity provider and the real local
-Rewards service, **6/6**: signed out → sent to sign in; an ordinary customer signed in → refused
-plainly on every page of the subtree; a granted staff member → admitted, named in the banner,
-seeing their own grant. The previous increment's administration suite **7/7**, unchanged, on the
-development path. Driven by hand: both refused before any grant existed; Alice granted and
-admitted while Bob stayed refused; every audit row naming the individual, including Bob's refused
-attempt to close sales; revocation effective immediately; an unreachable identity authority
-answering **503**, not a refusal. Details: `docs/architecture/events-staff-identity.md`.
+production build. Browser with TWO TEST ACCOUNTS IN A LOCAL IDENTITY STUB — "Alice" and "Bob"
+are fixtures, not people, and the stub is not hosted authentication — against the real local
+Rewards service, **6/6**: signed out → sent to sign in; an account with no grant signed in →
+refused plainly on every page of the subtree; the granted account → admitted, named in the
+banner, seeing its own grant. The previous increment's administration suite **7/7**, unchanged,
+on the development path. Driven by hand: both accounts refused before any grant existed; the
+first granted and admitted while the second stayed refused; every audit row naming the
+individual account, including the ungranted one's refused attempt to close sales; revocation
+effective immediately; an unreachable identity authority answering **503**, not a refusal.
+**What this does NOT show:** that a hosted Supabase or Identity Platform token verifies
+anywhere. The ACCOUNTS are simulated; the verification rules, member resolution, grant check and
+audit rows are real. Details: `docs/architecture/events-staff-identity.md`.
 
 **CI on #69** `583d617`, run 35338620221 — both jobs passed. Events service **352/352** with the
 restricted roles (the 35 new identity tests ran, none skipped); staff administration browser suite
@@ -359,11 +372,68 @@ passed. Two tests caught my own wrong expectations — 23:00Z is already the nex
 confirmation, My tickets) still use `formatEventTime` and keep the London assumption. Correct for
 every venue in the catalogue today, and worth its own change rather than a silent sweep.
 
+### Scanner + staff identity, integrated — draft PR #71 (18 September 2026)
+
+Worktree `talentos-integration`, branch `claude/events-scanner-identity-integration`: #70 with
+`claude/events-scanner-app` (#50) merged in. Feature-branch integration only; nothing merges to
+`main`, and neither source branch was rewritten.
+
+**Why.** #69 built administration grants and #50 built per-event door grants on branches that
+could not see each other. Each asserted its own half and said so; neither could assert that
+holding one confers nothing of the other, because neither tree had both tables. This is the
+first tree that does.
+
+**Five conflicts, all resolved without changing behaviour:** `package.json` (keep main's newer
+`eslint-config-next`; `jsqr` moves to `dependencies`, where the scanner had it and where runtime
+code belongs), the regenerated lockfile, `src/index.js` and `src/api.js` (both authorizers and
+both route blocks coexist — `authorization.js` merged cleanly on its own), and the CI workflow
+(both steps kept, administration then scanning). Migrations interleave as
+010, 011, 012, 013 and applied in one pass on a fresh database.
+
+**`authority-separation.integration` 16/16**, over the real HTTP routes with both grant tables
+present:
+- an Events administrator with no door grant is refused on every scanner route for that event —
+  presenting the SAME identity string — and refused outright when presenting an administration
+  session to a door route at all, because the two seams read different headers;
+- a `SCANNER_OPERATOR`, and an `EVENT_MANAGER`, are refused on every administration route
+  including the one that hands OUT door roles, which is itself an administration act;
+- an operator granted event A is refused on every door route for event B, sees only A in their
+  own list, and cannot activate B's device by naming A in the path;
+- revocation blocks the next ONLINE request on both sides, through the real revoke route, and
+  the row survives with the revoking administrator recorded;
+- neither CHECK constraint accepts the other's role values, so the separation is structural
+  rather than careful.
+
+**Offline behaviour unchanged, and not overstated.** Registration, activation, one active device
+per event and controlled handover all still work with administration in the tree. One test exists
+for what it REFUSES to assert: revoking a person's grant stops their online requests on the next
+one, and does **not** reach a phone already holding a downloaded pack — the pack is valid offline
+by design, the device authenticates as itself rather than as a person, and no network call happens
+for it to be refused on. Queuing a revocation until reconnect is the approved operating policy
+(O2); if it cannot wait, the answer is venue operations stopping admission.
+
+**Combined regression result.** Events service **412/412** as the restricted roles (352 + 44 from
+#50, +16 new); website unit **1,184/1,184**; lint 0 errors (21 warnings, the extra one pre-existing
+in a #50 script); both type-checks; production build with `/staff/event-administration`,
+`/staff/events` and `/scanner` all present and no file in common. Browser against one combined
+stack: administration **7/7** and offline scanner **7/7**, the latter including camera and manual
+scans, a two-tab race, controlled handover, both release-blocker regressions and the
+storage-loss path.
+
+**No integration defects were found**, so none were invented: the only changes on this branch are
+the conflict resolutions, the new test file and documentation wording.
+
+**Still development-only on the door side.** This branch gives ADMINISTRATION a real individual
+identity. The event-staff seam is unchanged — a reference from a header behind a flag — and
+`createProductionEventStaffAuthorizer` still refuses every request. Giving door staff individual
+identity is separate work and nothing here should be read as having done it.
+
 ### Branches, commits and CI (checked 18 September 2026, ~03:00)
 
 | Worktree | Branch (PR) | HEAD | Uncommitted | CI |
 | --- | --- | --- | --- | --- |
-| `talentos-times` | `claude/events-same-day-times` (**#70**) | `c308a56` | none | run 35340619164 — **both jobs passed** |
+| `talentos-integration` | `claude/events-scanner-identity-integration` (**#71**, integration) | see git | none | pending first run |
+| `talentos-times` | `claude/events-same-day-times` (#70) | `d7a9e27` | none | run 35340619164 — **both jobs passed** |
 | `talentos-staff-auth` | `claude/events-staff-identity` (#69) | `934b8bd` | none | run 35338620221 — **both jobs passed** |
 | `talentos-staff` | `claude/events-staff-admin` (#68) | `edaf9e5` | none | run 35297489955 — **both jobs passed** |
 | `talentos-journey` | `claude/events-customer-journey` (#67) | `e75227c` | none | run 35290085173 — **both jobs passed** |
@@ -394,7 +464,8 @@ staging static (35) and contract (60) gates.
 **Website: http://127.0.0.1:3200** — the connected customer journey (sign in → events → points →
 checkout → payment → My tickets).
 
-Two test customers exist. Their e-mail addresses are `alice@example.test` and `bob@example.test`; the
+Two test accounts exist in the local identity stub — fixtures, not people, and not hosted
+accounts. Their e-mail addresses are `alice@example.test` and `bob@example.test`; the
 passwords are constants in the demonstration stub, NOT recorded here — read them from
 `scratchpad/journey-demo/identity-stub.mjs` in the session scratchpad. The published demonstration
 event is *Leicester Live: Preview Night*.
@@ -427,8 +498,9 @@ member header rather than the real local Rewards service, so the two are fully i
 PR #69, on database `events_staffauth_demo` with Events on 8150. It runs `EVENTS_STAFF_ADMIN=session`
 with NO shared staff token: every call is made as whoever is signed in. It REUSES the
 customer-journey preview's identity stub (8310) and its real Rewards service (8302) read-only —
-resolving a session is a lookup and writes nothing — so that preview is untouched. Two people:
-**alice@example.test** holds `EVENTS_ADMIN`, **bob@example.test** holds nothing and is refused.
+resolving a session is a lookup and writes nothing — so that preview is untouched. Two TEST
+ACCOUNTS in the stub, not people and not hosted: **alice@example.test** holds `EVENTS_ADMIN`,
+**bob@example.test** holds nothing and is refused.
 A second service on 8152 with database `events_staffauth_dev` runs the DEVELOPMENT path so the
 previous increment's suite can be re-run; both are disposable. Configuration and both people's
 session tokens are in `staffauth-demo/` in the session scratchpad, owner-only.
