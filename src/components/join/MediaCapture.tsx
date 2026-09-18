@@ -16,7 +16,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { createUploadUrl, recordUpload } from "@/app/join/apply/draft-actions";
+import { recordUpload } from "@/app/join/apply/draft-actions";
+import {
+  createRecruitmentUploadAuthorization,
+  observeRecruitmentUpload,
+} from "@/app/join/apply/voice-actions";
 import { UPLOAD_LIMITS } from "@/lib/constants/uploads";
 
 type Tab = "record" | "upload";
@@ -196,18 +200,16 @@ export function MediaCapture(props: {
   async function uploadBlob(blob: Blob, filename: string) {
     setStatus({ phase: "uploading" });
     try {
-      const ext = filename.includes(".")
-        ? filename.slice(filename.lastIndexOf(".") + 1).toLowerCase()
-        : extForMime(blob.type || recordedMimeRef.current);
+      const contentType = (blob.type || recordedMimeRef.current).split(";", 1)[0] ?? "";
 
       // Get a one-time signed upload URL from the server — works for BOTH anon
       // and signed-in applicants (a direct upload to the <applicantId>/ folder
       // is blocked by storage RLS when the user is signed in).
-      const signed = await createUploadUrl({
+      const signed = await createRecruitmentUploadAuthorization({
         applicantId: props.applicantId,
         kind, // "audio" | "video"
-        bucket: limits.bucket,
-        ext,
+        contentType,
+        sizeBytes: blob.size,
       });
       if (!signed.ok) {
         setStatus({ phase: "error", message: "Upload didn't go through. Have another go in a moment?" });
@@ -218,11 +220,23 @@ export function MediaCapture(props: {
       const { error: uploadError } = await supabase.storage
         .from(limits.bucket)
         .uploadToSignedUrl(signed.path, signed.token, blob, {
-          contentType: blob.type || recordedMimeRef.current || undefined,
+          contentType,
         });
 
       if (uploadError) {
         setStatus({ phase: "error", message: "Upload didn't go through. Have another go in a moment?" });
+        return;
+      }
+
+      const observed = await observeRecruitmentUpload({
+        applicantId: props.applicantId,
+        kind,
+        contentType,
+        sizeBytes: blob.size,
+        path: signed.path,
+      });
+      if (!observed.ok) {
+        setStatus({ phase: "error", message: "Uploaded, but we couldn't verify the file. Try again?" });
         return;
       }
 

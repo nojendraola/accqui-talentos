@@ -3,14 +3,14 @@
 // applied for, and any interview that's been arranged.
 //
 // Server Component. Identity is resolved through the provider-neutral browser
-// facade. Service-role reads are then pinned to that verified user id or the
-// profile email loaded for that same id; no request value chooses an applicant.
+// facade. Repository reads are pinned only to that verified user id; email is
+// display data and is never an applicant-authorization fallback.
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
-import { supabaseAdmin } from "@/lib/supabase/admin";
-import type { Database } from "@/lib/supabase/types";
+import { accountPortalReadRepository } from "@/lib/portal";
+import type { ApplicationStatus } from "@/modules/talent/applications/domain/application-status";
 import { NotificationBell } from "@/components/NotificationBell";
 import { HashSessionHandler } from "@/components/portal/HashSessionHandler";
 import { PortalTopBar } from "@/components/portal/PortalTopBar";
@@ -30,8 +30,6 @@ export const metadata: Metadata = buildMetadata({
     "Sign in to view your application status, the role you applied for, and any interview details.",
   path: "/portal",
 });
-
-type ApplicationStatus = Database["public"]["Enums"]["application_status"];
 
 type StatusTone = "received" | "progress" | "good" | "rest";
 
@@ -198,60 +196,11 @@ export default async function PortalPage() {
     redirect("/auth/signin?next=/portal");
   }
   const userId = current.identity.userId;
-  const supabase = supabaseAdmin();
-
-  // ── Fetch the user's role (for admin-link in topbar + admin welcome card).
-  // profiles.role is "admin", "super_admin", or null. Failure is non-fatal —
-  // we just treat them as a normal applicant in that case.
-  const { data: profileRow } = await supabase
-    .from("profiles")
-    .select("role, email")
-    .eq("id", userId)
-    .maybeSingle();
-  const role =
-    profileRow?.role === "admin" || profileRow?.role === "super_admin"
-      ? (profileRow.role as "admin" | "super_admin")
-      : null;
+  const snapshot = await accountPortalReadRepository().getHome({ userId });
+  const role = snapshot.account?.role ?? null;
   const isAdmin = role !== null;
-
-  // ── Signed in: find this applicant's row(s) ────────────────────────────
-  // An anonymous draft submitted before sign-in won't carry user_id, so we
-  // also match on the email the magic link was issued to. These stay as two
-  // exact predicates: this client bypasses RLS, so interpolating an email into
-  // a PostgREST `.or()` expression would turn its filter grammar into an
-  // authorization input.
-  const email = profileRow?.email ?? "";
-  const applicantColumns =
-    "id, full_name, email, role_interests, status, submitted_at, created_at, draft, email_verified_at, updated_at" as const;
-  const [byUserId, byEmail] = await Promise.all([
-    supabase
-      .from("applicants")
-      .select(applicantColumns)
-      .eq("user_id", userId),
-    email
-      ? supabase
-          .from("applicants")
-          .select(applicantColumns)
-          .eq("email", email)
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-  const applicants = Array.from(
-    new Map(
-      [...(byUserId.data ?? []), ...(byEmail.data ?? [])].map((row) => [
-        row.id,
-        row,
-      ]),
-    ).values(),
-  ).sort((left, right) => {
-    const leftSubmitted = left.submitted_at
-      ? Date.parse(left.submitted_at)
-      : Number.NEGATIVE_INFINITY;
-    const rightSubmitted = right.submitted_at
-      ? Date.parse(right.submitted_at)
-      : Number.NEGATIVE_INFINITY;
-    if (leftSubmitted !== rightSubmitted) return rightSubmitted - leftSubmitted;
-    return Date.parse(right.created_at) - Date.parse(left.created_at);
-  });
+  const email = snapshot.account?.email ?? "";
+  const applicants = snapshot.applications;
 
   // The most-recent submitted row drives the existing status/interview/feedback
   // surface. A SAVED draft (draft = true, never submitted) drives the
@@ -271,32 +220,11 @@ export default async function PortalPage() {
   const roles = Array.from(
     new Set(
       (applicants ?? [])
-        .flatMap((a) => a.role_interests ?? [])
+        .flatMap((a) => a.roleInterests ?? [])
         .filter((r): r is string => Boolean(r && r.trim())),
     ),
   );
-
-  // Pull the most recent interview in parallel with nothing else pending.
-  // Previously this was a conditional sequential await after applicants resolved —
-  // now it fires as soon as we have application.id, saving one round-trip stall.
-  let interview:
-    | Pick<
-        Database["public"]["Tables"]["interviews"]["Row"],
-        "id" | "scheduled_at" | "meeting_url" | "duration_minutes"
-      >
-    | null = null;
-
-  // Interviews only ever belong to a SUBMITTED application, so key this on
-  // `submittedApp` — a draft-only applicant skips this round-trip entirely.
-  if (submittedApp) {
-    const { data: interviews } = await supabase
-      .from("interviews")
-      .select("id, scheduled_at, meeting_url, duration_minutes")
-      .eq("applicant_id", submittedApp.id)
-      .order("scheduled_at", { ascending: false, nullsFirst: false })
-      .limit(1);
-    interview = interviews?.[0] ?? null;
-  }
+  const interview = snapshot.latestInterview;
 
   // ── Saved-draft progress (only fetched when there IS a draft) ──────────────
   // Mirrors the aggregation the admin in-progress view does: furthest step
@@ -309,61 +237,29 @@ export default async function PortalPage() {
   let draftCvUploaded = false;
   let draftLastSavedLabel: string | null = null;
 
-  if (draftApp) {
-    const [{ data: answers }, { count: cvCount }] = await Promise.all([
-      supabase
-        .from("candidate_answers")
-        .select("step, updated_at")
-        .eq("applicant_id", draftApp.id),
-      supabase
-        .from("uploads")
-        .select("id", { count: "exact", head: true })
-        .eq("applicant_id", draftApp.id)
-        .eq("kind", "cv"),
-    ]);
-
-    draftAnswersFilled = answers?.length ?? 0;
-    draftCvUploaded = (cvCount ?? 0) > 0;
-
-    let lastAnswerMs = 0;
-    for (const a of answers ?? []) {
-      if (typeof a.step === "number") {
-        draftFurthestStep = Math.max(draftFurthestStep, a.step);
-      }
-      const t = a.updated_at ? Date.parse(a.updated_at) : 0;
-      if (!Number.isNaN(t) && t > lastAnswerMs) lastAnswerMs = t;
-    }
-
-    // lastSaved = the more recent of the draft row's own updated_at and the
-    // latest answer write, so it reflects any kind of edit they made.
-    const draftUpdatedMs = draftApp.updated_at
-      ? Date.parse(draftApp.updated_at)
-      : 0;
-    const lastSavedMs = Math.max(
-      Number.isNaN(draftUpdatedMs) ? 0 : draftUpdatedMs,
-      lastAnswerMs,
-    );
-    draftLastSavedLabel = lastSavedMs
-      ? formatRelativeTime(new Date(lastSavedMs).toISOString())
-      : null;
+  if (draftApp && snapshot.draftProgress?.applicantId === draftApp.id) {
+    draftFurthestStep = snapshot.draftProgress.furthestStep;
+    draftAnswersFilled = snapshot.draftProgress.answersFilled;
+    draftCvUploaded = snapshot.draftProgress.cvUploaded;
+    draftLastSavedLabel = formatRelativeTime(snapshot.draftProgress.lastSavedAt);
   }
 
   // The submitted-status surface is driven STRICTLY by `submittedApp` so a
   // draft-only applicant never sees a misleading "you submitted" status.
   const status = submittedApp ? STATUS_LABELS[submittedApp.status] : null;
-  const submittedOn = formatDate(submittedApp?.submitted_at ?? null);
-  const interviewWhen = formatDateTime(interview?.scheduled_at ?? null);
+  const submittedOn = formatDate(submittedApp?.submittedAt ?? null);
+  const interviewWhen = formatDateTime(interview?.scheduledAt ?? null);
   const interviewBookUrl = interview ? `/book/${interview.id}` : "";
   const interviewIcsUrl = interview ? `/book/${interview.id}/calendar` : "";
-  const interviewGoogleUrl = interview?.scheduled_at
+  const interviewGoogleUrl = interview?.scheduledAt
     ? googleCalendarUrl({
         title: "Accqui interview",
-        startIso: interview.scheduled_at,
-        durationMinutes: interview.duration_minutes ?? 30,
+        startIso: interview.scheduledAt,
+        durationMinutes: interview.durationMinutes ?? 30,
         description:
           "Your Accqui interview. An honest conversation, not an interrogation.",
         location:
-          interview.meeting_url ??
+          interview.meetingUrl ??
           `${getAppBaseUrl()}${getCandidateBookingPath(interview.id)}`,
       })
     : "";
@@ -395,8 +291,8 @@ export default async function PortalPage() {
               Signed in as {email || "your account"}
             </div>
             <h1 className="play-portal__h1">
-              {application?.full_name
-                ? `Hello, ${application.full_name.split(" ")[0]}.`
+              {application?.fullName
+                ? `Hello, ${application.fullName.split(" ")[0]}.`
                 : "Your application."}
             </h1>
           </div>
@@ -437,7 +333,7 @@ export default async function PortalPage() {
               answersFilled={draftAnswersFilled}
               lastSavedLabel={draftLastSavedLabel}
               cvUploaded={draftCvUploaded}
-              emailVerified={Boolean(draftApp.email_verified_at)}
+              emailVerified={Boolean(draftApp.emailVerifiedAt)}
             />
           )}
 
@@ -449,13 +345,13 @@ export default async function PortalPage() {
               <div className="play-portal__empty">
               <h2 className="play-portal__empty-title">
                 {isAdmin
-                  ? "No application linked to this email."
-                  : "We can’t find an application for this email yet."}
+                  ? "No application linked to this account."
+                  : "We can’t find an application linked to this account yet."}
               </h2>
               <p className="play-portal__status-body" style={{ marginBottom: "24px" }}>
                 {isAdmin
                   ? "This is your admin user. You don’t have an applicant record. Use the admin panel above for ops work."
-                  : "If you applied with a different address, sign out and try that one. Otherwise, we’d love to hear from you. It only takes a few minutes."}
+                  : "If you applied before creating this account, write to us so we can securely link it. Otherwise, we’d love to hear from you. It only takes a few minutes."}
               </p>
               {!isAdmin && (
                 <div className="play-portal__actions">
@@ -491,7 +387,7 @@ export default async function PortalPage() {
                 <div className="play-portal__status-meta">
                   <span>
                     {submittedOn ? "Submitted" : "Started"}{" "}
-                    <strong>{submittedOn ?? formatDate(submittedApp.created_at) ?? "—"}</strong>
+                    <strong>{submittedOn ?? formatDate(submittedApp.createdAt) ?? "—"}</strong>
                   </span>
                 </div>
               </div>
@@ -588,15 +484,15 @@ export default async function PortalPage() {
                             (UK time)
                           </span>
                         </div>
-                        {interview.duration_minutes && (
+                        {interview.durationMinutes && (
                           <p className="play-portal__status-body" style={{ fontSize: "13px" }}>
-                            About {interview.duration_minutes} minutes. No need to prepare anything in particular.
+                            About {interview.durationMinutes} minutes. No need to prepare anything in particular.
                           </p>
                         )}
                         <div className="play-portal__actions">
-                          {interview.meeting_url && (
+                          {interview.meetingUrl && (
                             <a
-                              href={interview.meeting_url}
+                              href={interview.meetingUrl}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="play-portal__btn play-portal__btn--primary"

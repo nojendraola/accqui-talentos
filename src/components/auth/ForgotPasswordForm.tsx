@@ -1,13 +1,15 @@
 "use client";
 
-// Forgot-password request form. One field: email. On submit, server action
-// mints a recovery link + emails it via Resend. Success message is
-// enumeration-safe ("if registered, we sent it") so we don't leak which
-// addresses have accounts.
+// Forgot-password request form. Supabase remains the default authority and
+// uses its server action + Resend path. Explicit Identity Platform mode uses
+// the tenant-bound public Web API. Success copy is enumeration-safe in both.
 
 import { useState, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
 import { requestPasswordResetAction } from "@/app/auth/actions";
+import type { BrowserIdentityBootstrap } from "@/lib/auth/browser-identity-types";
+import { passwordResetAuthority } from "@/lib/auth/end-user-auth-flow";
+import { requestIdentityPlatformPasswordReset } from "@/lib/auth/identity-platform-browser";
 
 type Status =
   | { kind: "idle" }
@@ -15,12 +17,31 @@ type Status =
   | { kind: "sent"; email: string; message: string }
   | { kind: "error"; message: string };
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({
+  identity = { mode: "supabase", identityPlatform: null },
+}: {
+  identity?: BrowserIdentityBootstrap;
+}) {
   const params = useSearchParams();
   const initialEmail = params.get("email") || "";
+  const initialError = params.get("error");
 
   const [email, setEmail] = useState(initialEmail);
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [status, setStatus] = useState<Status>(() => {
+    if (initialError === "invalid-reset-link") {
+      return {
+        kind: "error",
+        message: "That reset link is invalid or expired. Request a new one.",
+      };
+    }
+    if (initialError === "reset-unavailable") {
+      return {
+        kind: "error",
+        message: "Password reset is temporarily unavailable. Please try again shortly.",
+      };
+    }
+    return { kind: "idle" };
+  });
   const [, startTransition] = useTransition();
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -30,12 +51,59 @@ export function ForgotPasswordForm() {
 
     startTransition(async () => {
       const cleanEmail = email.trim();
-      const r = await requestPasswordResetAction(cleanEmail);
-      if (!r.ok) {
-        setStatus({ kind: "error", message: r.message });
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail) || cleanEmail.length > 254) {
+        setStatus({ kind: "error", message: "Please enter a valid email address." });
         return;
       }
-      setStatus({ kind: "sent", email: cleanEmail, message: r.message });
+
+      const authority = passwordResetAuthority(identity.mode);
+      if (authority === "blocked") {
+        setStatus({
+          kind: "error",
+          message: "Password reset is temporarily unavailable. Please try again shortly.",
+        });
+        return;
+      }
+
+      if (authority === "identity-platform") {
+        if (!identity.identityPlatform) {
+          setStatus({
+            kind: "error",
+            message: "Password reset is temporarily unavailable. Please try again shortly.",
+          });
+          return;
+        }
+        try {
+          await requestIdentityPlatformPasswordReset(
+            identity.identityPlatform,
+            cleanEmail,
+          );
+        } catch {
+          // Identity Platform may distinguish unknown accounts in its raw
+          // response. The user-facing result must not become an email oracle,
+          // so every completed attempt gets the same generic confirmation.
+        }
+        setStatus({
+          kind: "sent",
+          email: cleanEmail,
+          message: "If that email is registered, a password-reset link is on its way.",
+        });
+        return;
+      }
+
+      try {
+        const r = await requestPasswordResetAction(cleanEmail);
+        if (!r.ok) {
+          setStatus({ kind: "error", message: r.message });
+          return;
+        }
+        setStatus({ kind: "sent", email: cleanEmail, message: r.message });
+      } catch {
+        setStatus({
+          kind: "error",
+          message: "Something went wrong. Please try again.",
+        });
+      }
     });
   }
 
@@ -45,7 +113,7 @@ export function ForgotPasswordForm() {
         <div className="play-auth__success-title">Check your inbox.</div>
         <p className="play-auth__success-body">{status.message}</p>
         <p className="play-auth__success-body" style={{ fontSize: "13px", color: "var(--muted)" }}>
-          We sent it to <strong>{status.email}</strong>. The link is good for an hour.
+          If an account exists, we sent it to <strong>{status.email}</strong>.
         </p>
       </div>
     );

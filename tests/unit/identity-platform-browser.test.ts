@@ -3,9 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import {
   BrowserIdentityError,
   clearIdentityPlatformBrowserSession,
+  confirmIdentityPlatformPasswordReset,
   establishIdentityPlatformBrowserSession,
+  requestIdentityPlatformPasswordReset,
   signInWithIdentityPlatformGoogleCredential,
   signInWithIdentityPlatformPassword,
+  verifyIdentityPlatformPasswordResetCode,
 } from "@/lib/auth/identity-platform-browser";
 import type { IdentityPlatformBrowserPublicConfig } from "@/lib/auth/browser-identity-types";
 
@@ -100,6 +103,76 @@ describe("Identity Platform browser adapter", () => {
       "/api/auth/identity-platform/session",
       expect.objectContaining({ method: "DELETE", credentials: "same-origin" }),
     );
+  });
+
+  it("requests a tenant-bound password reset without a secret credential", async () => {
+    const request = vi.fn<typeof fetch>(async () => jsonResponse({ email: "member@example.com" }));
+    await requestIdentityPlatformPasswordReset(config, "member@example.com", {
+      fetch: request,
+    });
+
+    const [url, init] = request.mock.calls[0];
+    expect(url).toBe(
+      "https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=public%20key",
+    );
+    expect(JSON.parse(String(init?.body))).toEqual({
+      requestType: "PASSWORD_RESET",
+      email: "member@example.com",
+      tenantId: "tenant-1",
+    });
+    expect(JSON.stringify(init)).not.toContain("client-1");
+  });
+
+  it("verifies and consumes only tenant-bound password-reset codes", async () => {
+    const request = vi.fn<typeof fetch>(async () =>
+      jsonResponse({ requestType: "PASSWORD_RESET" }),
+    );
+
+    await verifyIdentityPlatformPasswordResetCode(config, "reset-code", {
+      fetch: request,
+    });
+    await confirmIdentityPlatformPasswordReset(
+      config,
+      "reset-code",
+      "new-password-123",
+      { fetch: request },
+    );
+
+    expect(JSON.parse(String(request.mock.calls[0][1]?.body))).toEqual({
+      oobCode: "reset-code",
+      tenantId: "tenant-1",
+    });
+    expect(JSON.parse(String(request.mock.calls[1][1]?.body))).toEqual({
+      oobCode: "reset-code",
+      tenantId: "tenant-1",
+      newPassword: "new-password-123",
+    });
+  });
+
+  it("rejects a valid response for the wrong email-action type", async () => {
+    const request = vi.fn<typeof fetch>(async () =>
+      jsonResponse({ requestType: "VERIFY_EMAIL" }),
+    );
+    await expect(
+      verifyIdentityPlatformPasswordResetCode(config, "reset-code", {
+        fetch: request,
+      }),
+    ).rejects.toBeInstanceOf(BrowserIdentityError);
+  });
+
+  it("refuses malformed action codes and passwords before making a request", async () => {
+    const request = vi.fn<typeof fetch>();
+    await expect(
+      verifyIdentityPlatformPasswordResetCode(config, "bad code", {
+        fetch: request,
+      }),
+    ).rejects.toBeInstanceOf(BrowserIdentityError);
+    await expect(
+      confirmIdentityPlatformPasswordReset(config, "reset-code", "short", {
+        fetch: request,
+      }),
+    ).rejects.toBeInstanceOf(BrowserIdentityError);
+    expect(request).not.toHaveBeenCalled();
   });
 
   it("returns one generic error for provider, network and malformed-token failures", async () => {

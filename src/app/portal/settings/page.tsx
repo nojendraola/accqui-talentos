@@ -11,7 +11,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { accountPortalReadRepository } from "@/lib/portal";
 import { PortalTopBar } from "@/components/portal/PortalTopBar";
 import { AccountSettingsForm } from "@/components/portal/AccountSettingsForm";
 import { buildMetadata } from "@/lib/seo";
@@ -23,25 +24,17 @@ export const metadata: Metadata = buildMetadata({
 });
 
 export default async function AccountSettingsPage() {
-  const supabase = await supabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
+  const current = await currentBrowserIdentity();
+  if (!current.ok) {
     redirect("/auth/signin?next=/portal/settings");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, full_name, email")
-    .eq("id", user.id)
-    .maybeSingle();
-  const role =
-    profile?.role === "admin" || profile?.role === "super_admin"
-      ? (profile.role as "admin" | "super_admin")
-      : null;
-  const email = profile?.email ?? user.email ?? "";
-  const fullName = profile?.full_name ?? "";
+  const profile = await accountPortalReadRepository().getOwnProfile({
+    userId: current.identity.userId,
+  });
+  const role = profile?.role ?? null;
+  const email = profile?.email ?? "";
+  const fullName = profile?.fullName ?? "";
 
   return (
     <div className="dsgn-play">

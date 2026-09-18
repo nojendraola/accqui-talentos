@@ -18,9 +18,12 @@ import {
   appendFile,
   chmod,
   lstat,
+  mkdtemp,
   mkdir,
   readFile,
-  stat,
+  readdir,
+  rename,
+  rm,
   writeFile,
 } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
@@ -38,20 +41,24 @@ import {
   sha256File,
   sha256Text,
 } from "./production-data-common.mjs";
+import { buildCloudSqlProductionBundle } from "./production-cloudsql-package.mjs";
+import {
+  SQL_TRANSFORM_POLICY_VERSION,
+  transformSupabaseDataDump,
+  transformSupabaseSchemaDump,
+} from "./production-sql-transform.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const REHEARSAL_BUILDER = join(
-  ROOT,
-  "scripts/gcp/build-cloudsql-rehearsal-bundle.mjs",
-);
 const RECONCILIATION_BUILDER = join(
   ROOT,
   "scripts/gcp/build-cloudsql-reconciliation.mjs",
 );
 const ARTIFACT_FILES = Object.freeze({
   schema: "source-schema.sql",
+  deferredSchema: "source-schema-deferred.sql",
   data: "source-data.sql",
   counts: "source-counts.ndjson",
+  transformation: "source-transform-report.json",
   bundle: "production-bundle.sql",
   reconciliation: "production-reconciliation.sql",
   manifest: "production-data-manifest.json",
@@ -185,6 +192,23 @@ async function refuseExistingArtifacts(directory) {
       if (error?.code !== "ENOENT") throw error;
     }
   }
+  if ((await readdir(directory)).some((name) => name.startsWith(".database-package-"))) {
+    throw new Error("stale_private_workspace_present");
+  }
+}
+
+async function requirePrivateRegularFile(path) {
+  if (!path || !isAbsolute(path)) {
+    throw new Error("sealed_projection_input_invalid");
+  }
+  const details = await lstat(path);
+  if (
+    !details.isFile() ||
+    details.isSymbolicLink() ||
+    (details.mode & 0o077) !== 0
+  ) {
+    throw new Error("sealed_projection_input_invalid");
+  }
 }
 
 function databaseEnvironment(databaseUrl, env) {
@@ -207,27 +231,75 @@ function runDatabaseCommand({ runner, command, args, input, env, failureCode }) 
   );
 }
 
-async function buildManifest({ directory, phase, counts, packageId }) {
+function packageComponents({
+  phase,
+  files,
+  identityProjectionSha256,
+  bucketProjectionSha256,
+}) {
+  return {
+    phase,
+    policyVersion: SQL_TRANSFORM_POLICY_VERSION,
+    schema: files.schema.sha256,
+    deferredSchema: files.deferredSchema.sha256,
+    data: files.data.sha256,
+    counts: files.counts.sha256,
+    transformation: files.transformation.sha256,
+    identityProjection: identityProjectionSha256,
+    bucketProjection: bucketProjectionSha256,
+  };
+}
+
+async function sealedFiles(directory) {
   const files = {};
   for (const [kind, name] of Object.entries(ARTIFACT_FILES)) {
     if (kind === "manifest") continue;
     const path = join(directory, name);
-    const details = await stat(path);
+    const details = await lstat(path);
+    if (
+      !details.isFile() ||
+      details.isSymbolicLink() ||
+      (details.mode & 0o077) !== 0
+    ) {
+      throw new Error("production_artifact_unsafe");
+    }
     files[kind] = {
       file: name,
       bytes: details.size,
       sha256: await sha256File(path),
     };
   }
+  return files;
+}
+
+async function buildManifest({
+  directory,
+  phase,
+  counts,
+  identityProjectionSha256,
+  bucketProjectionSha256,
+}) {
+  const files = await sealedFiles(directory);
+  const components = packageComponents({
+    phase,
+    files,
+    identityProjectionSha256,
+    bucketProjectionSha256,
+  });
   return {
-    version: 1,
+    version: 2,
     phase,
     snapshotMode:
       phase === "final-delta-export"
         ? "full-replacement-post-freeze"
         : "full-baseline-rehearsal",
     generatedAt: new Date().toISOString(),
-    packageId,
+    packageId: sha256Text(JSON.stringify(components)),
+    transformPolicyVersion: SQL_TRANSFORM_POLICY_VERSION,
+    sealedInputs: {
+      identityProjectionSha256,
+      bucketProjectionSha256,
+    },
     target: {
       projectId: PRODUCTION_TARGET.projectId,
       instance: PRODUCTION_TARGET.instance,
@@ -292,141 +364,203 @@ export async function exportDatabasePackage({
 
   await preparePrivateDirectory(outputDirectory);
   await refuseExistingArtifacts(outputDirectory);
+  await Promise.all([
+    requirePrivateRegularFile(identitiesPath),
+    requirePrivateRegularFile(bucketsPath),
+  ]);
 
   const sourceEnv = databaseEnvironment(env.ACCQUI_SOURCE_DATABASE_URL, env);
-  const schemaPath = join(outputDirectory, ARTIFACT_FILES.schema);
-  const dataPath = join(outputDirectory, ARTIFACT_FILES.data);
-  const countsPath = join(outputDirectory, ARTIFACT_FILES.counts);
-  const bundlePath = join(outputDirectory, ARTIFACT_FILES.bundle);
-  const reconciliationPath = join(
-    outputDirectory,
-    ARTIFACT_FILES.reconciliation,
-  );
+  const workspace = await mkdtemp(join(outputDirectory, ".database-package-"));
+  await chmod(workspace, 0o700);
+  try {
+    const rawSchemaPath = join(workspace, "raw-schema.sql");
+    const rawDataPath = join(workspace, "raw-data.sql");
+    const schemaPath = join(workspace, ARTIFACT_FILES.schema);
+    const deferredSchemaPath = join(
+      workspace,
+      ARTIFACT_FILES.deferredSchema,
+    );
+    const dataPath = join(workspace, ARTIFACT_FILES.data);
+    const countsPath = join(workspace, ARTIFACT_FILES.counts);
+    const transformationPath = join(
+      workspace,
+      ARTIFACT_FILES.transformation,
+    );
+    const bundlePath = join(workspace, ARTIFACT_FILES.bundle);
+    const reconciliationPath = join(
+      workspace,
+      ARTIFACT_FILES.reconciliation,
+    );
 
-  runDatabaseCommand({
-    runner,
-    command: "pg_dump",
-    args: [
-      "--schema=public",
-      "--schema-only",
-      "--no-owner",
-      "--no-privileges",
-      `--file=${schemaPath}`,
-    ],
-    env: sourceEnv,
-    failureCode: "source_schema_export_failed",
-  });
-  runDatabaseCommand({
-    runner,
-    command: "pg_dump",
-    args: [
-      "--schema=public",
-      "--data-only",
-      "--inserts",
-      "--no-owner",
-      "--no-privileges",
-      `--file=${dataPath}`,
-    ],
-    env: sourceEnv,
-    failureCode: "source_data_export_failed",
-  });
-  await Promise.all([chmod(schemaPath, 0o600), chmod(dataPath, 0o600)]);
-  const countOutput = runDatabaseCommand({
-    runner,
-    command: "psql",
-    args: ["-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1"],
-    input: COUNT_QUERY,
-    env: sourceEnv,
-    failureCode: "source_count_export_failed",
-  });
-  const counts = normalizeCountOutput(countOutput);
-  await writeFile(
-    countsPath,
-    `${counts.map((item) => JSON.stringify(item)).join("\n")}\n`,
-    { mode: 0o600 },
-  );
+    runDatabaseCommand({
+      runner,
+      command: "pg_dump",
+      args: [
+        "--schema=public",
+        "--schema-only",
+        "--no-owner",
+        "--no-privileges",
+        "--quote-all-identifiers",
+        `--file=${rawSchemaPath}`,
+      ],
+      env: sourceEnv,
+      failureCode: "source_schema_export_failed",
+    });
+    runDatabaseCommand({
+      runner,
+      command: "pg_dump",
+      args: [
+        "--schema=public",
+        "--data-only",
+        "--inserts",
+        "--no-owner",
+        "--no-privileges",
+        "--quote-all-identifiers",
+        `--file=${rawDataPath}`,
+      ],
+      env: sourceEnv,
+      failureCode: "source_data_export_failed",
+    });
+    await Promise.all([
+      chmod(rawSchemaPath, 0o600),
+      chmod(rawDataPath, 0o600),
+    ]);
 
-  const packageId = sha256Text(
-    JSON.stringify({
-      phase,
-      schema: await sha256File(schemaPath),
-      data: await sha256File(dataPath),
-      counts: await sha256File(countsPath),
-      identities: await sha256File(identitiesPath),
-      buckets: await sha256File(bucketsPath),
-    }),
-  );
+    const [schemaTransformation, dataTransformation] = await Promise.all([
+      transformSupabaseSchemaDump({
+        inputPath: rawSchemaPath,
+        outputPath: schemaPath,
+        deferredPath: deferredSchemaPath,
+      }),
+      transformSupabaseDataDump({ inputPath: rawDataPath, outputPath: dataPath }),
+    ]);
+    const transformation = {
+      version: 1,
+      policyVersion: SQL_TRANSFORM_POLICY_VERSION,
+      schema: schemaTransformation,
+      data: dataTransformation,
+    };
+    await writeFile(
+      transformationPath,
+      `${JSON.stringify(transformation, null, 2)}\n`,
+      { mode: 0o600 },
+    );
 
-  runDatabaseCommand({
-    runner,
-    command: process.execPath,
-    args: [
-      REHEARSAL_BUILDER,
-      "--schema",
-      schemaPath,
-      "--data",
-      dataPath,
-      "--identities",
-      identitiesPath,
-      "--buckets",
-      bucketsPath,
-      "--output",
-      bundlePath,
-    ],
-    env,
-    failureCode: "production_bundle_build_failed",
-  });
-  await appendProductionImportMetadata(bundlePath, phase, counts, packageId);
-
-  runDatabaseCommand({
-    runner,
-    command: process.execPath,
-    args: [
-      RECONCILIATION_BUILDER,
-      "--counts",
+    const countOutput = runDatabaseCommand({
+      runner,
+      command: "psql",
+      args: ["-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1"],
+      input: COUNT_QUERY,
+      env: sourceEnv,
+      failureCode: "source_count_export_failed",
+    });
+    const counts = normalizeCountOutput(countOutput);
+    await writeFile(
       countsPath,
-      "--database",
-      PRODUCTION_TARGET.database,
-      "--output",
-      reconciliationPath,
-    ],
-    env,
-    failureCode: "production_reconciliation_build_failed",
-  });
+      `${counts.map((item) => JSON.stringify(item)).join("\n")}\n`,
+      { mode: 0o600 },
+    );
 
-  const manifest = await buildManifest({
-    directory: outputDirectory,
-    phase,
-    counts,
-    packageId,
-  });
-  await writeFile(
-    join(outputDirectory, ARTIFACT_FILES.manifest),
-    `${JSON.stringify(manifest, null, 2)}\n`,
-    { mode: 0o600 },
-  );
+    const [identityProjectionSha256, bucketProjectionSha256] = await Promise.all([
+      sha256File(identitiesPath),
+      sha256File(bucketsPath),
+    ]);
 
-  return {
-    ok: true,
-    phase,
-    publicTables: manifest.publicTables,
-    publicRows: manifest.publicRows,
-    filesSealed: Object.keys(manifest.files).length,
-    rowDataPrinted: false,
-  };
+    await buildCloudSqlProductionBundle({
+      schemaPath,
+      deferredSchemaPath,
+      dataPath,
+      identitiesPath,
+      bucketsPath,
+      outputPath: bundlePath,
+    });
+
+    runDatabaseCommand({
+      runner,
+      command: process.execPath,
+      args: [
+        RECONCILIATION_BUILDER,
+        "--counts",
+        countsPath,
+        "--database",
+        PRODUCTION_TARGET.database,
+        "--output",
+        reconciliationPath,
+      ],
+      env,
+      failureCode: "production_reconciliation_build_failed",
+    });
+    await chmod(reconciliationPath, 0o600);
+
+    const preMetadataFiles = await sealedFiles(workspace);
+    const packageId = sha256Text(
+      JSON.stringify(
+        packageComponents({
+          phase,
+          files: preMetadataFiles,
+          identityProjectionSha256,
+          bucketProjectionSha256,
+        }),
+      ),
+    );
+    await appendProductionImportMetadata(bundlePath, phase, counts, packageId);
+
+    const manifest = await buildManifest({
+      directory: workspace,
+      phase,
+      counts,
+      identityProjectionSha256,
+      bucketProjectionSha256,
+    });
+    if (manifest.packageId !== packageId) {
+      throw new Error("production_package_seal_invalid");
+    }
+    const manifestPath = join(workspace, ARTIFACT_FILES.manifest);
+    await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, {
+      mode: 0o600,
+    });
+
+    for (const [kind, name] of Object.entries(ARTIFACT_FILES)) {
+      if (kind === "manifest") continue;
+      await rename(join(workspace, name), join(outputDirectory, name));
+    }
+    await rename(
+      manifestPath,
+      join(outputDirectory, ARTIFACT_FILES.manifest),
+    );
+
+    return {
+      ok: true,
+      phase,
+      publicTables: manifest.publicTables,
+      publicRows: manifest.publicRows,
+      filesSealed: Object.keys(manifest.files).length,
+      rowDataPrinted: false,
+    };
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
 }
 
 export async function verifyPackage(directory, { requireFinal = true } = {}) {
   const manifestPath = join(directory, ARTIFACT_FILES.manifest);
   let manifest;
   try {
+    await requirePrivateRegularFile(manifestPath);
     manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   } catch {
     throw new Error("production_manifest_invalid");
   }
   if (
-    manifest?.version !== 1 ||
+    manifest?.version !== 2 ||
     !/^[a-f0-9]{64}$/.test(manifest?.packageId ?? "") ||
+    manifest?.transformPolicyVersion !== SQL_TRANSFORM_POLICY_VERSION ||
+    !/^[a-f0-9]{64}$/.test(
+      manifest?.sealedInputs?.identityProjectionSha256 ?? "",
+    ) ||
+    !/^[a-f0-9]{64}$/.test(
+      manifest?.sealedInputs?.bucketProjectionSha256 ?? "",
+    ) ||
     manifest?.target?.projectId !== PRODUCTION_TARGET.projectId ||
     manifest?.target?.instance !== PRODUCTION_TARGET.instance ||
     manifest?.target?.database !== PRODUCTION_TARGET.database ||
@@ -442,8 +576,11 @@ export async function verifyPackage(directory, { requireFinal = true } = {}) {
       throw new Error("production_manifest_file_invalid");
     }
     const path = join(directory, sealed.file);
-    const details = await stat(path);
+    const details = await lstat(path);
     if (
+      !details.isFile() ||
+      details.isSymbolicLink() ||
+      (details.mode & 0o077) !== 0 ||
       details.size !== sealed.bytes ||
       (await sha256File(path)) !== sealed.sha256
     ) {
@@ -452,14 +589,92 @@ export async function verifyPackage(directory, { requireFinal = true } = {}) {
   }
   for (const required of [
     "schema",
+    "deferredSchema",
     "data",
     "counts",
+    "transformation",
     "bundle",
     "reconciliation",
   ]) {
     if (!manifest.files?.[required]) {
       throw new Error("production_manifest_file_missing");
     }
+  }
+  if (
+    Object.keys(manifest.files).length !==
+    Object.keys(ARTIFACT_FILES).length - 1
+  ) {
+    throw new Error("production_manifest_file_invalid");
+  }
+  const expectedPackageId = sha256Text(
+    JSON.stringify(
+      packageComponents({
+        phase: manifest.phase,
+        files: manifest.files,
+        identityProjectionSha256:
+          manifest.sealedInputs.identityProjectionSha256,
+        bucketProjectionSha256:
+          manifest.sealedInputs.bucketProjectionSha256,
+      }),
+    ),
+  );
+  if (expectedPackageId !== manifest.packageId) {
+    throw new Error("production_manifest_package_id_mismatch");
+  }
+
+  let counts;
+  try {
+    counts = normalizeCountOutput(
+      await readFile(join(directory, ARTIFACT_FILES.counts), "utf8"),
+    );
+  } catch {
+    throw new Error("production_manifest_counts_invalid");
+  }
+  if (
+    manifest.publicTables !== counts.length ||
+    manifest.publicRows !==
+      counts.reduce((total, item) => total + item.rows, 0)
+  ) {
+    throw new Error("production_manifest_counts_mismatch");
+  }
+
+  let transformation;
+  try {
+    transformation = JSON.parse(
+      await readFile(join(directory, ARTIFACT_FILES.transformation), "utf8"),
+    );
+  } catch {
+    throw new Error("production_transform_report_invalid");
+  }
+  const validDigest = (value) =>
+    Number.isSafeInteger(value?.bytes) &&
+    value.bytes >= 0 &&
+    /^[a-f0-9]{64}$/.test(value?.sha256 ?? "");
+  const validStatementCounts = (value) =>
+    value &&
+    ["kept", "rewritten", "deferred", "stripped"].every(
+      (key) => Number.isSafeInteger(value[key]) && value[key] >= 0,
+    );
+  if (
+    transformation?.version !== 1 ||
+    transformation?.policyVersion !== SQL_TRANSFORM_POLICY_VERSION ||
+    !validDigest(transformation?.schema?.input) ||
+    !validDigest(transformation?.schema?.output) ||
+    !validDigest(transformation?.schema?.deferred) ||
+    !validDigest(transformation?.data?.input) ||
+    !validDigest(transformation?.data?.output) ||
+    !validStatementCounts(transformation?.schema?.statements) ||
+    !validStatementCounts(transformation?.data?.statements) ||
+    transformation?.schema?.output?.sha256 !== manifest.files.schema.sha256 ||
+    transformation?.schema?.output?.bytes !== manifest.files.schema.bytes ||
+    transformation?.schema?.deferred?.sha256 !==
+      manifest.files.deferredSchema.sha256 ||
+    transformation?.schema?.deferred?.bytes !==
+      manifest.files.deferredSchema.bytes ||
+    transformation?.data?.output?.sha256 !== manifest.files.data.sha256 ||
+    transformation?.data?.output?.bytes !== manifest.files.data.bytes
+  ) {
+    throw new Error("production_transform_report_invalid");
   }
   return manifest;
 }

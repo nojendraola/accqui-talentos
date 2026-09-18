@@ -15,6 +15,7 @@ export class BrowserIdentityError extends Error {
 
 interface IdentityToolkitResponse {
   idToken?: unknown;
+  requestType?: unknown;
 }
 
 export interface BrowserIdentityDependencies {
@@ -52,6 +53,18 @@ function verifiedIdToken(value: unknown): string {
   return value;
 }
 
+function verifiedOobCode(value: string): string {
+  if (
+    value.length < 6 ||
+    value.length > 4_096 ||
+    value.trim() !== value ||
+    /[\u0000-\u0020\u007f]/.test(value)
+  ) {
+    throw new BrowserIdentityError();
+  }
+  return value;
+}
+
 async function identityToolkitRequest(
   operation: "signInWithPassword" | "signInWithIdp",
   config: IdentityPlatformBrowserPublicConfig,
@@ -77,6 +90,33 @@ async function identityToolkitRequest(
   const payload = (await jsonOrNull(response)) as IdentityToolkitResponse | null;
   if (!response.ok || !payload) throw new BrowserIdentityError();
   return verifiedIdToken(payload.idToken);
+}
+
+async function identityToolkitActionRequest(
+  operation: "sendOobCode" | "resetPassword",
+  config: IdentityPlatformBrowserPublicConfig,
+  body: Record<string, unknown>,
+  deps: BrowserIdentityDependencies,
+): Promise<IdentityToolkitResponse> {
+  let response: Response;
+  try {
+    response = await requestFetch(deps)(
+      `${IDENTITY_TOOLKIT_ORIGIN}/v1/accounts:${operation}?key=${encodeURIComponent(config.apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        cache: "no-store",
+        referrerPolicy: "no-referrer",
+      },
+    );
+  } catch {
+    throw new BrowserIdentityError();
+  }
+
+  const payload = (await jsonOrNull(response)) as IdentityToolkitResponse | null;
+  if (!response.ok || !payload) throw new BrowserIdentityError();
+  return payload;
 }
 
 export function signInWithIdentityPlatformPassword(
@@ -121,6 +161,70 @@ export function signInWithIdentityPlatformGoogleCredential(
     },
     deps,
   );
+}
+
+export async function requestIdentityPlatformPasswordReset(
+  config: IdentityPlatformBrowserPublicConfig,
+  email: string,
+  deps: BrowserIdentityDependencies = {},
+): Promise<void> {
+  await identityToolkitActionRequest(
+    "sendOobCode",
+    config,
+    {
+      requestType: "PASSWORD_RESET",
+      email,
+      tenantId: config.tenantId,
+    },
+    deps,
+  );
+}
+
+function resetCodeBody(
+  config: IdentityPlatformBrowserPublicConfig,
+  oobCode: string,
+  newPassword?: string,
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    oobCode: verifiedOobCode(oobCode),
+    tenantId: config.tenantId,
+  };
+  if (newPassword !== undefined) {
+    if (newPassword.length < 8 || newPassword.length > 200) {
+      throw new BrowserIdentityError();
+    }
+    body.newPassword = newPassword;
+  }
+  return body;
+}
+
+export async function verifyIdentityPlatformPasswordResetCode(
+  config: IdentityPlatformBrowserPublicConfig,
+  oobCode: string,
+  deps: BrowserIdentityDependencies = {},
+): Promise<void> {
+  const payload = await identityToolkitActionRequest(
+    "resetPassword",
+    config,
+    resetCodeBody(config, oobCode),
+    deps,
+  );
+  if (payload.requestType !== "PASSWORD_RESET") throw new BrowserIdentityError();
+}
+
+export async function confirmIdentityPlatformPasswordReset(
+  config: IdentityPlatformBrowserPublicConfig,
+  oobCode: string,
+  newPassword: string,
+  deps: BrowserIdentityDependencies = {},
+): Promise<void> {
+  const payload = await identityToolkitActionRequest(
+    "resetPassword",
+    config,
+    resetCodeBody(config, oobCode, newPassword),
+    deps,
+  );
+  if (payload.requestType !== "PASSWORD_RESET") throw new BrowserIdentityError();
 }
 
 export async function establishIdentityPlatformBrowserSession(

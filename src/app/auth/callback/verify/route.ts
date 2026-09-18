@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/auth/safe-next";
 import { browserIdentityMode } from "@/lib/auth/browser-identity-mode";
+import { identityPlatformCallbackDecision } from "@/lib/auth/end-user-auth-flow";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -26,10 +27,20 @@ export async function GET(request: Request) {
   // new URL(next, origin). Resolve against the SAME origin we redirect to.
   const next = safeNext(searchParams.get("next"), origin);
 
+  const mode = browserIdentityMode();
+  const callback = identityPlatformCallbackDecision(
+    mode,
+    searchParams.get("mode") ?? undefined,
+    searchParams.get("oobCode") ?? undefined,
+  );
+  if (callback.kind === "redirect") {
+    return NextResponse.redirect(new URL(callback.path, origin));
+  }
+
   // Identity Platform uses the browser adapter plus the same-origin session
   // endpoint and has no Supabase PKCE code to exchange. Refuse stale or forged
   // Supabase callbacks once that final mode is explicitly selected.
-  if (browserIdentityMode() === "identity-platform") {
+  if (mode === "identity-platform") {
     return NextResponse.redirect(new URL("/auth/signin?error=auth", origin));
   }
 

@@ -14,6 +14,7 @@ import {
   transcribeOnServer,
 } from "@/lib/voice/server";
 import { logAudit } from "@/lib/audit";
+import { createRecruitmentUploadStorage } from "@/lib/recruitment/storage";
 
 export const runtime = "nodejs";
 
@@ -118,14 +119,15 @@ export async function POST(request: Request): Promise<Response> {
   let transcript: string;
   let confidence: number | undefined;
   let provider: string;
+  let audioBytes: Buffer;
   try {
-    const buf = await audio.arrayBuffer();
-    const result = await transcribeOnServer(buf, { mimeType: audio.type });
+    audioBytes = Buffer.from(await audio.arrayBuffer());
+    const result = await transcribeOnServer(audioBytes, { mimeType: audio.type });
     transcript = result.transcript;
     confidence = result.confidence;
     provider = result.provider;
-  } catch (err) {
-    console.error("[voice/transcribe] provider failed:", err);
+  } catch {
+    console.error("[voice/transcribe] provider failed");
     await logAudit({
       action: "voice.transcription_failed",
       entityType: "applicant",
@@ -145,31 +147,34 @@ export async function POST(request: Request): Promise<Response> {
   const storageEnabled = process.env.VOICE_AUDIO_STORAGE_ENABLED === "true";
   if (storageEnabled && allowAudioStorage === "true") {
     try {
-      const ext = audio.type.includes("mp4") ? "mp4" : audio.type.includes("wav") ? "wav" : "webm";
-      const path = `${applicantId}/${questionId}-${Date.now()}.${ext}`;
-      const { error: upErr } = await admin.storage
-        .from("candidate-audio")
-        .upload(path, audio, { contentType: audio.type || "audio/webm", upsert: false });
-      if (!upErr) {
-        const { data: row } = await admin
-          .from("candidate_audio_submissions")
-          .insert({
-            applicant_id: applicantId,
-            question_id: questionId,
-            storage_path: path,
-            provider,
-            transcript,
-            consent_given: true,
-            audio_storage_consent_given: true,
-          })
-          .select("id")
-          .single();
-        audioStored = true;
-        audioFileId = row?.id;
-      }
-    } catch (err) {
+      const stored = await createRecruitmentUploadStorage().writeOriginal(
+        {
+          applicantId,
+          kind: "voice",
+          contentType: audio.type || "audio/webm",
+          sizeBytes: audio.size,
+        },
+        audioBytes,
+      );
+      const { data: row, error: insertError } = await admin
+        .from("candidate_audio_submissions")
+        .insert({
+          applicant_id: applicantId,
+          question_id: questionId,
+          storage_path: stored.path,
+          provider,
+          transcript,
+          consent_given: true,
+          audio_storage_consent_given: true,
+        })
+        .select("id")
+        .single();
+      if (insertError || !row) throw new Error("audio metadata insert failed");
+      audioStored = true;
+      audioFileId = row.id;
+    } catch {
       // Non-fatal: the transcript is still returned.
-      console.error("[voice/transcribe] audio storage failed:", err);
+      console.error("[voice/transcribe] audio storage failed");
     }
   }
 

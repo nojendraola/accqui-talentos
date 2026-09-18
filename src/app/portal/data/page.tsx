@@ -1,16 +1,14 @@
 // GDPR self-service page for signed-in applicants.
 //
-// Server Component (Next 15 default). Session is read via the cookie-backed
-// supabaseServer client. We only look at the applicant's own rows — matched
-// by user_id OR email to cover rows created before sign-in (same pattern as
-// the main portal page). The DataRights client component handles the interactive
-// export and deletion actions.
+// Server Component. Identity and reads are provider-neutral; every row is
+// authorized by the exact verified UID. The interactive export and deletion
+// actions remain Supabase-only writes during this migration stage.
 
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { accountPortalReadRepository } from "@/lib/portal";
 import { DataRights } from "@/components/portal/DataRights";
 import { PortalTopBar } from "@/components/portal/PortalTopBar";
 import { buildMetadata } from "@/lib/seo";
@@ -35,10 +33,7 @@ function formatDate(iso: string | null): string | null {
 }
 
 export default async function DataRightsPage() {
-  const supabase = await supabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const current = await currentBrowserIdentity();
 
   // ── Signed out ─────────────────────────────────────────────────────────────
   // Phase 1 audit fix: previously this rendered an inline signed-out card
@@ -46,58 +41,19 @@ export default async function DataRightsPage() {
   // — a 2-hop bounce that loses the original destination). Now we redirect
   // server-side straight to the sign-in page with ?next= preserved, mirroring
   // the pattern in /portal/page.tsx.
-  if (!user) {
+  if (!current.ok) {
     redirect("/auth/signin?next=/portal/data");
   }
 
-  // ── Signed in: read applicant state ──────────────────────────────────────
-  // Use admin client to read across both user_id and email without RLS
-  // getting in the way (the user is already verified above via their session).
-  const email = user.email ?? "";
-  const admin = supabaseAdmin();
-
-  // Role for the topbar's "Admin →" link — without this, an admin's link
-  // silently vanished on sub-pages and reappeared back on /portal.
-  const { data: profileRow } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .maybeSingle();
-  const role =
-    profileRow?.role === "admin" || profileRow?.role === "super_admin"
-      ? (profileRow.role as "admin" | "super_admin")
-      : null;
-
-  const { data: applicants } = await admin
-    .from("applicants")
-    .select("id, full_name, data_deletion_requested_at, data_export_requested_at")
-    .or(email ? `user_id.eq.${user.id},email.eq.${email}` : `user_id.eq.${user.id}`)
-    .order("created_at", { ascending: false });
-
-  // We surface the most recently set dates across all matched rows.
-  let deletionRequestedAt: string | null = null;
-  let exportRequestedAt: string | null = null;
-  let applicantName: string | null = null;
-
-  for (const row of applicants ?? []) {
-    if (!applicantName && row.full_name) applicantName = row.full_name;
-    if (row.data_deletion_requested_at) {
-      if (
-        !deletionRequestedAt ||
-        row.data_deletion_requested_at > deletionRequestedAt
-      ) {
-        deletionRequestedAt = row.data_deletion_requested_at;
-      }
-    }
-    if (row.data_export_requested_at) {
-      if (
-        !exportRequestedAt ||
-        row.data_export_requested_at > exportRequestedAt
-      ) {
-        exportRequestedAt = row.data_export_requested_at;
-      }
-    }
-  }
+  const {
+    account,
+    applicantName,
+    deletionRequestedAt,
+    exportRequestedAt,
+  } = await accountPortalReadRepository().getDataRights({
+    userId: current.identity.userId,
+  });
+  const role = account?.role ?? null;
 
   const firstName = applicantName ? applicantName.split(" ")[0] : null;
 
@@ -116,7 +72,7 @@ export default async function DataRightsPage() {
           {/* Hero */}
           <div className="play-portal__hero">
             <div className="play-portal__greeting">
-              Signed in as {user.email}
+              Signed in as {account?.email ?? "your account"}
             </div>
             <h1 className="play-portal__h1">
               {firstName ? `${firstName}'s data.` : "Your data."}

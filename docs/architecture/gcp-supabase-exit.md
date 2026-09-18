@@ -422,10 +422,12 @@ Rollback is a controlled authority switch, not simultaneous writes.
 The source export, full staging identity import, two staging Cloud SQL
 rehearsals, production platform foundation and full production Storage shadow
 copy are complete. The 261 production objects reconcile exactly by count, byte
-size and checksum. Community, recruitment and property now have default-off,
-read-only Cloud SQL shadow seams; their SQL contracts have not been applied to
-production. Production identity, database and Storage authority remain
-unchanged.
+size and checksum. Community, recruitment, property and applicant-portal reads
+now have default-off Cloud SQL shadow seams; recruitment uploads have a
+Supabase-authoritative GCS observation seam. End-user password, reset, callback
+and registration paths are provider-neutral and remain Supabase-default. Their
+SQL contracts have not been applied to production. Production identity,
+database and Storage authority remain unchanged.
 
 The remaining gates are:
 
@@ -436,10 +438,11 @@ The remaining gates are:
 3. Apply the new community, recruitment and property read contracts to a clean
    shadow database and complete their reconciliation windows. Continue the
    domain-by-domain repository and upload-transport rollout: the current source
-   inventory still finds 205 files directly coupled to Supabase Auth,
+   inventory still finds 207 files directly coupled to Supabase Auth,
    PostgREST, Storage or client configuration. Categories overlap and the count
-   includes isolated Supabase repository adapters, so it is a removal backlog,
-   not an authority claim.
+   includes the newly isolated Supabase repository adapters, so the total can
+   rise while direct page/action coupling falls. It is a removal backlog, not
+   an authority claim. Auth- and database-coupled counts are now 49 and 152.
 4. Select the production maintenance window and session grace period, freeze
    writes, create the final replacement snapshot and reconcile it before any
    authority switch.

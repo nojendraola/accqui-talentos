@@ -16,6 +16,9 @@
 // the immediate redirect fails — keeps them un-stranded.
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { browserIdentityMode } from "@/lib/auth/browser-identity-mode";
+import { identityPlatformCallbackDecision } from "@/lib/auth/end-user-auth-flow";
 
 export const metadata: Metadata = {
   title: "Signing you in…",
@@ -31,6 +34,12 @@ export default async function AuthCallbackPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const params = await searchParams;
+  const callback = identityPlatformCallbackDecision(
+    browserIdentityMode(),
+    params.mode,
+    params.oobCode,
+  );
+  if (callback.kind === "redirect") redirect(callback.path);
 
   // Re-build the query string to pass through to the verify handler.
   const qs = new URLSearchParams();

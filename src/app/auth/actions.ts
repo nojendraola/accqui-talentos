@@ -2,8 +2,10 @@
 
 // Auth server actions for the applicant portal.
 //
-// All auth lives behind these server actions — never call supabase.auth.*
-// from the browser. This guarantees:
+// All Supabase auth lives behind these server actions — never call
+// supabase.auth.* from the browser. The explicitly gated Identity Platform
+// path calls only its public Web API and exchanges short-lived ID tokens for
+// an HttpOnly server cookie. This guarantees:
 //   - service-role / admin endpoints stay server-side
 //   - password handling happens on the server, never echoed to client
 //   - we route all magic-link emails through Resend (not Supabase's default
@@ -38,6 +40,10 @@ import {
   identityPlatformSessionConfig,
 } from "@/lib/auth/identity-platform-config";
 import { verifyIdentityPlatformSession } from "@/lib/auth/identity-platform-session";
+import {
+  passwordResetAuthority,
+  registrationAllowed,
+} from "@/lib/auth/end-user-auth-flow";
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const PASSWORD_MIN = 8;
@@ -206,6 +212,9 @@ export async function sendMagicLinkAction(
   rawEmail: string,
   rawNext?: string,
 ): Promise<ActionResult> {
+  if (browserIdentityMode() !== "supabase") {
+    return { ok: false, message: "Sign-in is temporarily unavailable. Please try again." };
+  }
   const email = validateEmail(rawEmail);
   if (!email) return { ok: false, message: "Please enter a valid email address." };
 
@@ -265,6 +274,10 @@ export async function signInWithPasswordAction(
   rawPassword: string,
   rawNext?: string,
 ): Promise<ActionResult> {
+  const mode = browserIdentityMode();
+  if (!browserIdentityUsesSupabase(mode)) {
+    return { ok: false, message: "Email or password is incorrect." };
+  }
   const email = validateEmail(rawEmail);
   const password = validatePassword(rawPassword);
   if (!email || !password) {
@@ -303,6 +316,12 @@ export async function signUpAction(
   rawFullName: string | undefined,
   rawNext?: string,
 ): Promise<ActionResult> {
+  if (!registrationAllowed(browserIdentityMode())) {
+    return {
+      ok: false,
+      message: "Account creation is temporarily unavailable. Please try again shortly.",
+    };
+  }
   const email = validateEmail(rawEmail);
   const password = validatePassword(rawPassword);
   if (!email) return { ok: false, message: "Please enter a valid email address." };
@@ -391,6 +410,12 @@ export async function signUpAction(
 export async function requestPasswordResetAction(
   rawEmail: string,
 ): Promise<ActionResult> {
+  if (passwordResetAuthority(browserIdentityMode()) !== "supabase") {
+    return {
+      ok: false,
+      message: "Password reset is temporarily unavailable. Please try again shortly.",
+    };
+  }
   const email = validateEmail(rawEmail);
   if (!email) return { ok: false, message: "Please enter a valid email address." };
 
@@ -453,6 +478,12 @@ export async function requestPasswordResetAction(
 export async function updatePasswordAction(
   rawPassword: string,
 ): Promise<ActionResult> {
+  if (passwordResetAuthority(browserIdentityMode()) !== "supabase") {
+    return {
+      ok: false,
+      message: "Password reset is temporarily unavailable. Please request a new link.",
+    };
+  }
   const password = validatePassword(rawPassword);
   if (!password) {
     return {
