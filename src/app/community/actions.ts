@@ -1,11 +1,10 @@
 "use server";
 
-// Community server actions.
-// Member writes (discussions, comments) use supabaseServer() so auth.uid() is
-// set in the session — this is what RLS checks against. Admin writes use
-// supabaseAdmin() after requireAdmin(), defined in admin/community/actions.ts.
+// Community server actions. A verified Supabase session supplies the actor;
+// the provider-neutral repository keeps Supabase as the only write authority.
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase/server";
+import { communityRepository } from "@/lib/community";
 
 type ActionResult<T = undefined> = T extends undefined
   ? { ok: true; error?: never } | { ok: false; error: string }
@@ -44,25 +43,16 @@ export async function createDiscussion(
     return { ok: false, error: "Posts must be 10,000 characters or fewer." };
   }
 
-  const { data, error } = await supabase
-    .from("community_posts")
-    .insert({
-      title: trimmedTitle,
-      body: trimmedBody,
-      kind: "discussion",
-      author_id: user.id,
-      pinned: false,
-    })
-    .select("id")
-    .single();
-
-  if (error) {
-    console.error("createDiscussion error:", error);
+  try {
+    const id = await communityRepository(supabase).createDiscussion(
+      { userId: user.id },
+      { title: trimmedTitle, body: trimmedBody },
+    );
+    revalidatePath("/community");
+    return { ok: true, id };
+  } catch {
     return { ok: false, error: "Something went wrong. Please try again." };
   }
-
-  revalidatePath("/community");
-  return { ok: true, id: data.id };
 }
 
 // ── addComment ──────────────────────────────────────────────────────────────
@@ -91,20 +81,15 @@ export async function addComment(
     return { ok: false, error: "Comments must be 4,000 characters or fewer." };
   }
 
-  const { error } = await supabase
-    .from("community_comments")
-    .insert({
-      post_id: postId,
-      author_id: user.id,
-      body: trimmedBody,
-    });
-
-  if (error) {
-    console.error("addComment error:", error);
+  try {
+    await communityRepository(supabase).addComment(
+      { userId: user.id },
+      { postId, body: trimmedBody },
+    );
+    revalidatePath(`/community/${postId}`);
+    revalidatePath("/community");
+    return { ok: true };
+  } catch {
     return { ok: false, error: "Something went wrong. Please try again." };
   }
-
-  revalidatePath(`/community/${postId}`);
-  revalidatePath("/community");
-  return { ok: true };
 }

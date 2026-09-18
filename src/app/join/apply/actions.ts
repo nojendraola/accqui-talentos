@@ -18,6 +18,7 @@ import { ensurePortalAccess } from "@/lib/auth/portalAccess";
 import { runAiReview } from "@/lib/ai/run-review";
 import { isTalentAiConfigured } from "@/lib/ai/provider";
 import { logAudit } from "@/lib/audit";
+import { publicRecruitmentReadRepository } from "@/lib/recruitment/application-repository";
 
 /** Months from now as an ISO date string (YYYY-MM-DD). */
 function dateMonthsFromNow(months: number): string {
@@ -39,20 +40,18 @@ export async function submitApplication(
     return { ok: false, error: "Invalid application id." };
   }
 
-  const supabase = supabaseAdmin();
-
   try {
     // ---- Load the applicant + all of their answers -------------------
-    const { data: applicant, error: applicantError } = await supabase
-      .from("applicants")
-      .select("id, email, full_name, draft")
-      .eq("id", applicantId)
-      .maybeSingle();
-
-    if (applicantError) throw applicantError;
-    if (!applicant) {
+    // Supabase remains authoritative. In explicitly gated shadow mode the
+    // repository also observes the same bounded snapshot in Cloud SQL, but
+    // that result can never change this submission outcome.
+    const snapshot = await publicRecruitmentReadRepository().getSubmission(
+      applicantId,
+    );
+    if (!snapshot) {
       return { ok: false, error: "We couldn't find that application." };
     }
+    const { applicant, answers } = snapshot;
     // Submitting is a one-way door: a non-draft row is already decided (or
     // in review) and re-promoting it would reset its status to "new" and
     // re-fire side-effects. Reject instead of silently re-submitting.
@@ -61,19 +60,6 @@ export async function submitApplication(
         ok: false,
         error: "This application has already been submitted.",
       };
-    }
-
-    const { data: answerRows, error: answersError } = await supabase
-      .from("candidate_answers")
-      .select("question_key, answer")
-      .eq("applicant_id", applicantId);
-
-    if (answersError) throw answersError;
-
-    // Flatten into a key -> answer map for easy lookup.
-    const answers: Record<string, string> = {};
-    for (const row of answerRows ?? []) {
-      answers[row.question_key] = row.answer ?? "";
     }
 
     // Server-side consent backstop. The wizard gates this client-side, but
@@ -123,6 +109,9 @@ export async function submitApplication(
       gdpr_consent_at: now,
       data_retention_until: dataRetentionUntil,
     };
+
+    // All writes remain on Supabase during the shadow phase.
+    const supabase = supabaseAdmin();
 
     // Compare-and-set on draft=true: under READ COMMITTED two concurrent
     // submits serialize on the row lock and the loser matches zero rows —

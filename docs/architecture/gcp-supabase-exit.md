@@ -421,8 +421,11 @@ Rollback is a controlled authority switch, not simultaneous writes.
 
 The source export, full staging identity import, two staging Cloud SQL
 rehearsals, production platform foundation and full production Storage shadow
-copy are complete. Temporary source database access has been revoked.
-Production identity, database and Storage authority remain unchanged.
+copy are complete. The 261 production objects reconcile exactly by count, byte
+size and checksum. Community, recruitment and property now have default-off,
+read-only Cloud SQL shadow seams; their SQL contracts have not been applied to
+production. Production identity, database and Storage authority remain
+unchanged.
 
 The remaining gates are:
 
@@ -430,9 +433,13 @@ The remaining gates are:
 2. Rebuild a clean production shadow database from the transformed source
    package; the managed rehearsal export restored rows but exposed legacy
    Supabase default-privilege dependencies and is not accepted for authority.
-3. Complete the domain-by-domain repository and upload-transport rollout; the
-   current application still contains direct Supabase Auth, PostgREST and
-   Storage call sites.
+3. Apply the new community, recruitment and property read contracts to a clean
+   shadow database and complete their reconciliation windows. Continue the
+   domain-by-domain repository and upload-transport rollout: the current source
+   inventory still finds 205 files directly coupled to Supabase Auth,
+   PostgREST, Storage or client configuration. Categories overlap and the count
+   includes isolated Supabase repository adapters, so it is a removal backlog,
+   not an authority claim.
 4. Select the production maintenance window and session grace period, freeze
    writes, create the final replacement snapshot and reconcile it before any
    authority switch.

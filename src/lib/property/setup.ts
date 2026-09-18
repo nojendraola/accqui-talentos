@@ -574,7 +574,9 @@ export async function addPropertyRoomsForUser(
     return refuseRooms("NOT_IN_BETA", NOT_IN_BETA_MESSAGE, "NOT_IN_BETA");
   }
 
-  // ONE authority read, two refusals. `canManagePropertyAs()` is exactly
+  // ONE actor-bound repository authority read, two refusals. Supabase remains
+  // the default and sole writer; shadow mode observes this decision only.
+  // `canManagePropertyAs()` is exactly
   // `getPropertyAuthority(...).canManage`, so reading the authority directly
   // asks the same question and keeps the answer to "can this person see this
   // property at all?", which the collapsed helper throws away.
