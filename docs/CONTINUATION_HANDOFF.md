@@ -257,6 +257,11 @@ regression: journey **43/43**, payments/tickets **13 passed 1 skipped** against 
 seed data, lint 0 errors, both type-checks, production build. Details:
 `docs/architecture/events-staff-administration.md`.
 
+**CI on #68** `b6980e6`, run 35297489955 — both jobs passed. Events service **317/317** with the
+restricted roles; the new **Staff event administration, connected mode** step ran the browser suite
+against a real service and database, **7 passed**; journey 43; payments/tickets 12; unit
+**1,117/1,117**; general Playwright **121 passed**.
+
 **Found by testing, not by reading:** React resets an uncontrolled form once its action
 resolves, so a refused submission handed back an EMPTY form — defeating the service's
 "every problem at once" validation. Fixed. And the create page was being prerendered at build
@@ -266,7 +271,7 @@ time, which would have shipped a permanent 404; the subtree is now explicitly dy
 
 | Worktree | Branch (PR) | HEAD | Uncommitted | CI |
 | --- | --- | --- | --- | --- |
-| `talentos-staff` | `claude/events-staff-admin` (**#68**) | see git | none | pending first run |
+| `talentos-staff` | `claude/events-staff-admin` (**#68**) | `b6980e6` | none | run 35297489955 — **both jobs passed** |
 | `talentos-journey` | `claude/events-customer-journey` (#67) | `e75227c` | none | run 35290085173 — **both jobs passed** |
 | `talentos-identity` | `claude/events-member-identity` (#65) | `cd732d3` | none | run 35285489531 — both jobs passed |
 | `talentos-points-service` | `claude/events-points-service-integration` (#61) | `da9eb34` | none | run 35275523410 — both jobs passed |
