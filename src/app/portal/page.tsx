@@ -2,13 +2,14 @@
 // signed-in applicants see the status of their application, the role(s) they
 // applied for, and any interview that's been arranged.
 //
-// Server Component (the default in Next 15). We read the session via the
-// cookie-backed server client and never expose anything but this applicant's
-// own rows — RLS is the real boundary, the email/user_id match is belt-and-braces.
+// Server Component. Identity is resolved through the provider-neutral browser
+// facade. Service-role reads are then pinned to that verified user id or the
+// profile email loaded for that same id; no request value chooses an applicant.
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import { NotificationBell } from "@/components/NotificationBell";
 import { HashSessionHandler } from "@/components/portal/HashSessionHandler";
@@ -186,27 +187,26 @@ function formatRelativeTime(value: string | null): string | null {
 }
 
 export default async function PortalPage() {
-  const supabase = await supabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const current = await currentBrowserIdentity();
 
   // ── Signed out ─────────────────────────────────────────────────────────
   // Centralised at /auth/signin — that page has the full magic-link +
   // password + sign-up surface. ?next=/portal bounces them straight back
   // here once signed in. HashSessionHandler is mounted globally in the
   // root layout, so any stray #access_token in the URL self-heals first.
-  if (!user) {
+  if (!current.ok) {
     redirect("/auth/signin?next=/portal");
   }
+  const userId = current.identity.userId;
+  const supabase = supabaseAdmin();
 
   // ── Fetch the user's role (for admin-link in topbar + admin welcome card).
   // profiles.role is "admin", "super_admin", or null. Failure is non-fatal —
   // we just treat them as a normal applicant in that case.
   const { data: profileRow } = await supabase
     .from("profiles")
-    .select("role")
-    .eq("id", user.id)
+    .select("role, email")
+    .eq("id", userId)
     .maybeSingle();
   const role =
     profileRow?.role === "admin" || profileRow?.role === "super_admin"
@@ -216,20 +216,42 @@ export default async function PortalPage() {
 
   // ── Signed in: find this applicant's row(s) ────────────────────────────
   // An anonymous draft submitted before sign-in won't carry user_id, so we
-  // also match on the email the magic link was issued to. `or` covers both.
-  const email = user.email ?? "";
-  const orFilters = email
-    ? `user_id.eq.${user.id},email.eq.${email}`
-    : `user_id.eq.${user.id}`;
-
-  const { data: applicants } = await supabase
-    .from("applicants")
-    .select(
-      "id, full_name, email, role_interests, status, submitted_at, created_at, draft, email_verified_at, updated_at",
-    )
-    .or(orFilters)
-    .order("submitted_at", { ascending: false, nullsFirst: false })
-    .order("created_at", { ascending: false });
+  // also match on the email the magic link was issued to. These stay as two
+  // exact predicates: this client bypasses RLS, so interpolating an email into
+  // a PostgREST `.or()` expression would turn its filter grammar into an
+  // authorization input.
+  const email = profileRow?.email ?? "";
+  const applicantColumns =
+    "id, full_name, email, role_interests, status, submitted_at, created_at, draft, email_verified_at, updated_at" as const;
+  const [byUserId, byEmail] = await Promise.all([
+    supabase
+      .from("applicants")
+      .select(applicantColumns)
+      .eq("user_id", userId),
+    email
+      ? supabase
+          .from("applicants")
+          .select(applicantColumns)
+          .eq("email", email)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  const applicants = Array.from(
+    new Map(
+      [...(byUserId.data ?? []), ...(byEmail.data ?? [])].map((row) => [
+        row.id,
+        row,
+      ]),
+    ).values(),
+  ).sort((left, right) => {
+    const leftSubmitted = left.submitted_at
+      ? Date.parse(left.submitted_at)
+      : Number.NEGATIVE_INFINITY;
+    const rightSubmitted = right.submitted_at
+      ? Date.parse(right.submitted_at)
+      : Number.NEGATIVE_INFINITY;
+    if (leftSubmitted !== rightSubmitted) return rightSubmitted - leftSubmitted;
+    return Date.parse(right.created_at) - Date.parse(left.created_at);
+  });
 
   // The most-recent submitted row drives the existing status/interview/feedback
   // surface. A SAVED draft (draft = true, never submitted) drives the
@@ -280,7 +302,8 @@ export default async function PortalPage() {
   // Mirrors the aggregation the admin in-progress view does: furthest step
   // (floored at 1, since basics are always saved), how many answers exist, and
   // when the most recent answer landed. Plus whether a CV is on file. Scoped to
-  // THIS applicant's own draft id only — same RLS boundary as everything else.
+  // THIS applicant's own draft id only. That id came from the exact verified
+  // user/profile lookup above and is the boundary for these service-role reads.
   let draftFurthestStep = 1;
   let draftAnswersFilled = 0;
   let draftCvUploaded = false;
@@ -369,7 +392,7 @@ export default async function PortalPage() {
           {/* Hero */}
           <div className="play-portal__hero">
             <div className="play-portal__greeting">
-              Signed in as {user.email}
+              Signed in as {email || "your account"}
             </div>
             <h1 className="play-portal__h1">
               {application?.full_name
