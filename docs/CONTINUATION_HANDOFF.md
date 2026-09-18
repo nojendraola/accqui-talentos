@@ -426,13 +426,41 @@ because this increment deliberately changed its premise: it read "still refuses 
 event-staff request", and now pins what still has to hold — a service with no way to resolve a
 session refuses outright.
 
-**NOT re-demonstrated in a browser on the session path.** The door-identity preview needs the
-local Rewards service, and its demonstration service token had expired. Minting a new one means
-restarting the Rewards process that the customer-journey preview (3200) depends on, so it was not
-done. Door identity is proved by the 26 service tests through the real HTTP routes against a real
-database; the website half is proved by unit tests over mode selection plus the scanner browser
-suite on the development path. The same session-forwarding mechanism was demonstrated in a
-browser for administration in #69.
+**DEMONSTRATED IN A BROWSER (18 September, later).** The gap recorded here earlier is closed. A
+SEPARATE temporary stack was built rather than restarting anything: its own identity stub (8320,
+freshly generated key and fresh subjects), its own Rewards service (8303) on its own database
+`rewards_door_verify` loaded from a schema-only dump, its own Events service (8172) on
+`events_door_verify`, and its own website (3250). No existing preview was restarted or modified,
+and the whole stack was stopped afterwards; its four databases are disposable.
+
+`events-door-identity.spec.ts` — **5/5 through the actual website**, plus the outage case run
+separately with the identity authority genuinely stopped (**1/1**):
+
+| Checked | Result |
+| --- | --- |
+| Signed-out staff sent to sign in | redirect to `/auth/signin?next=/staff/events`, not a refusal |
+| Signing in alone grants no access | named individually, "No event roles are granted to this identity", neither event listed |
+| Event A grant → prepare and activate | phone paired, activated, authority epoch assigned, recorded against the person |
+| Same person on event B | not listed, and the page is a 404 |
+| Administrator with no door grant | administers event A, and the door page is a 404 |
+| Identity-service outage | temporary-error page, "not a refusal", **no `dev:` reference anywhere** |
+
+Revocation was checked at the service after the browser run: scanning 200 → revoke → **403 on the
+very next request**, and 403 on pack preparation. The activated DEVICE stayed `ACTIVE` with its
+authority epoch — revoking a person's grant does not retire their device, and **nothing here
+reaches a phone that is already offline**.
+
+**Two defects in my own test, found by running it:** the first version intercepted browser
+requests to simulate an outage, which proves nothing because identity is resolved SERVER-side — it
+is now driven by the harness actually stopping the service, behind `EVENTS_E2E_IDENTITY_DOWN`. The
+second version did not sign in first, so it was testing the signed-out redirect instead. Both
+fixed. The preparation test also mints a FRESH event each run, because only one device may be
+active per event and retiring one to make room would be changing handover behaviour to suit a test.
+
+**Identity remains LOCALLY SIMULATED.** The provider is a stub signing real-shaped ES256 tokens;
+"Alice" and "Bob" are fixtures in it, not people. The verification rules, member resolution,
+per-event grant checks, audit rows and device credentials are real. **Nothing contacted hosted
+Supabase, Identity Platform or any GCP service.**
 
 **SIMULATED:** the identity provider, in every test here — a stand-in answering the way the real
 service does. Nothing has contacted hosted Supabase or Identity Platform.
