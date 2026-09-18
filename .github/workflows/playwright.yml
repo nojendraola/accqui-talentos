@@ -270,6 +270,11 @@ jobs:
           EVENTS_PREVIEW_ENABLED: "true"
           ACCQUI_REWARDS_DESIGN_PREVIEW: "true"
           EVENTS_API_BASE_URL: "http://127.0.0.1:8100"
+          # The development identity, NAMED. Nobody signs in during these tests,
+          # and the website no longer books as a default development member when
+          # a session is absent: a booking made as somebody nobody chose is a
+          # booking nobody authorised. So this job says who it is.
+          EVENTS_DEV_MEMBER_REF: "dev:ci-customer"
           EVENTS_E2E_TICKETS: "true"
         run: npx playwright test events-payment events-tickets
 
