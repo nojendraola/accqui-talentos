@@ -1,0 +1,26 @@
+{
+  "config": {
+    "rewrites": [
+      {
+        "glob": "**",
+        "run": {
+          "serviceId": "accqui-web-production-candidate",
+          "region": "europe-west2"
+        }
+      }
+    ],
+    "headers": [
+      {
+        "glob": "/_next/static/**",
+        "headers": {
+          "Cache-Control": "public, max-age=31536000, immutable"
+        }
+      }
+    ]
+  },
+  "labels": {
+    "app": "accqui",
+    "environment": "candidate",
+    "source": "gcp-platform-migration"
+  }
+}

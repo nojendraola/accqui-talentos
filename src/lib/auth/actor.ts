@@ -4,6 +4,13 @@
 // in the browser would be a decision made by the party it is meant to gate.
 import "server-only";
 
+import {
+  applicationDefault,
+  getApps,
+  initializeApp,
+  type App,
+} from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 import { createClient } from "@supabase/supabase-js";
 
 // ── WHY NOT `supabaseServer()` ──────────────────────────────────────────────
@@ -85,14 +92,14 @@ export type VerifyOutcome =
   | { verified: false };
 
 export interface ResolveActorDeps {
-  /** Override the Supabase call. Injected by tests; unset in production. */
+  /** Override the identity-authority call. Injected by tests; unset in production. */
   verify?: TokenVerifier;
   /** Clock, in ms. Injected so the EXPIRED/INVALID split is testable. */
   now?: () => number;
 }
 
 /**
- * Thrown when we could not reach Supabase Auth to ask.
+ * Thrown when we could not reach the configured identity authority to ask.
  *
  * ── WHY THIS IS NOT A FAILURE REASON ────────────────────────────────────────
  * "The token is bad" and "we could not check the token" are different facts and
@@ -106,7 +113,7 @@ export interface ResolveActorDeps {
  */
 export class ActorVerificationUnavailableError extends Error {
   constructor(cause: unknown) {
-    super("Supabase Auth could not be reached to verify the bearer token.", {
+    super("The identity authority could not verify the bearer token.", {
       cause,
     });
     this.name = "ActorVerificationUnavailableError";
@@ -114,7 +121,7 @@ export class ActorVerificationUnavailableError extends Error {
 }
 
 /**
- * Resolve the caller's user id from `Authorization: Bearer <supabase_jwt>`.
+ * Resolve the caller's user id from `Authorization: Bearer <jwt>`.
  *
  * Throws {@link ActorVerificationUnavailableError} when Auth is unreachable —
  * see there for why that is not just another failure reason. No thrown message
@@ -124,7 +131,7 @@ export async function resolveActor(
   headers: HeaderReader,
   deps: ResolveActorDeps = {},
 ): Promise<ActorResult> {
-  const { verify = verifyBearerWithSupabase, now = Date.now } = deps;
+  const { verify = verifyBearerWithConfiguredIdentity, now = Date.now } = deps;
 
   // `Headers.get` is case-insensitive per the Fetch spec, so the lowercase name
   // here matches "Authorization" as sent.
@@ -287,6 +294,178 @@ function decodeBase64Url(segment: string): string {
 }
 
 // ── The real verifier ───────────────────────────────────────────────────────
+
+export type BearerIdentityProvider = "supabase" | "identity-platform";
+export type BearerIdentityMode = BearerIdentityProvider | "dual";
+
+interface BearerIssuerConfig {
+  supabaseUrl?: string;
+  identityPlatformProjectId?: string;
+}
+
+/**
+ * Route a token to one authority during the controlled dual-verification
+ * window. The unverified `iss` claim selects which authority gets to inspect
+ * the credential; it never establishes identity. The selected authority still
+ * verifies the signature, audience, issuer, expiry, tenant and user state.
+ *
+ * Unknown issuers fail closed instead of being tried against both systems. A
+ * sequential fallback would turn an outage at the intended authority into a
+ * misleading rejection from the other one, and could also double the auth
+ * traffic during an incident.
+ */
+export function selectBearerIdentityProvider(
+  token: string,
+  config: BearerIssuerConfig,
+): BearerIdentityProvider | null {
+  const issuer = unverifiedStringClaim(token, "iss");
+  if (!issuer) return null;
+
+  const supabaseUrl = config.supabaseUrl?.replace(/\/+$/, "");
+  if (supabaseUrl && issuer === `${supabaseUrl}/auth/v1`) return "supabase";
+
+  const projectId = config.identityPlatformProjectId?.trim();
+  if (
+    projectId &&
+    issuer === `https://securetoken.google.com/${projectId}`
+  ) {
+    return "identity-platform";
+  }
+
+  return null;
+}
+
+function unverifiedStringClaim(token: string, claim: string): string | null {
+  try {
+    const payload = token.split(".")[1];
+    if (!payload) return null;
+    const claims: unknown = JSON.parse(decodeBase64Url(payload));
+    if (typeof claims !== "object" || claims === null) return null;
+    const value = (claims as Record<string, unknown>)[claim];
+    return typeof value === "string" && value !== "" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function bearerIdentityMode(): BearerIdentityMode {
+  const raw = process.env.ACCQUI_BEARER_IDENTITY_MODE?.trim() || "supabase";
+  if (raw === "supabase" || raw === "identity-platform" || raw === "dual") {
+    return raw;
+  }
+  throw new ActorVerificationUnavailableError(
+    new Error("ACCQUI_BEARER_IDENTITY_MODE is invalid"),
+  );
+}
+
+/**
+ * Default-off identity strangler for bearer API traffic.
+ *
+ * `supabase` remains the default, so merely deploying this code cannot move a
+ * caller. `dual` accepts either known issuer without sharing credentials or
+ * falling back between authorities. `identity-platform` is the final state.
+ */
+export async function verifyBearerWithConfiguredIdentity(
+  token: string,
+): Promise<VerifyOutcome> {
+  const mode = bearerIdentityMode();
+  if (mode === "supabase") return verifyBearerWithSupabase(token);
+  if (mode === "identity-platform") {
+    return verifyBearerWithIdentityPlatform(token);
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const identityPlatformProjectId =
+    process.env.ACCQUI_IDENTITY_PLATFORM_PROJECT_ID ??
+    process.env.GOOGLE_CLOUD_PROJECT;
+  if (!supabaseUrl || !identityPlatformProjectId) {
+    throw new ActorVerificationUnavailableError(
+      new Error("Dual identity verification is not fully configured"),
+    );
+  }
+
+  const provider = selectBearerIdentityProvider(token, {
+    supabaseUrl,
+    identityPlatformProjectId,
+  });
+  if (provider === "supabase") return verifyBearerWithSupabase(token);
+  if (provider === "identity-platform") {
+    return verifyBearerWithIdentityPlatform(token);
+  }
+  return { verified: false };
+}
+
+const IDENTITY_PLATFORM_TOKEN_VERDICTS = new Set([
+  "auth/argument-error",
+  "auth/id-token-expired",
+  "auth/id-token-revoked",
+  "auth/invalid-id-token",
+  "auth/mismatching-tenant-id",
+  "auth/missing-issuer",
+  "auth/user-disabled",
+  "auth/user-not-found",
+]);
+
+/** Token/user rejection, as distinct from IAM, quota or service failure. */
+export function isIdentityPlatformTokenVerdict(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" && IDENTITY_PLATFORM_TOKEN_VERDICTS.has(code);
+}
+
+const IDENTITY_PLATFORM_APP_NAME = "accqui-identity-platform";
+
+function identityPlatformApp(projectId: string): App {
+  const existing = getApps().find((app) => app.name === IDENTITY_PLATFORM_APP_NAME);
+  if (existing) {
+    if (existing.options.projectId !== projectId) {
+      throw new Error("Identity Platform app was initialised for another project");
+    }
+    return existing;
+  }
+
+  return initializeApp(
+    { credential: applicationDefault(), projectId },
+    IDENTITY_PLATFORM_APP_NAME,
+  );
+}
+
+/**
+ * Verify a tenant-bound Identity Platform ID token using Cloud Run ADC.
+ * Revocation checking is intentional: a disabled or explicitly signed-out
+ * account is a credential verdict, while IAM/quota/network failures remain a
+ * retryable 503 through ActorVerificationUnavailableError.
+ */
+export async function verifyBearerWithIdentityPlatform(
+  token: string,
+): Promise<VerifyOutcome> {
+  const projectId = (
+    process.env.ACCQUI_IDENTITY_PLATFORM_PROJECT_ID ??
+    process.env.GOOGLE_CLOUD_PROJECT ??
+    ""
+  ).trim();
+  const tenantId = (process.env.ACCQUI_IDENTITY_PLATFORM_TENANT_ID ?? "").trim();
+  if (!projectId || !tenantId) {
+    throw new ActorVerificationUnavailableError(
+      new Error("Identity Platform project or tenant is not configured"),
+    );
+  }
+
+  try {
+    const tenantAuth = getAuth(identityPlatformApp(projectId))
+      .tenantManager()
+      .authForTenant(tenantId);
+    const decoded = await tenantAuth.verifyIdToken(token, true);
+    const userId = decoded.uid;
+    if (typeof userId !== "string" || userId === "") {
+      return { verified: false };
+    }
+    return { verified: true, userId };
+  } catch (error) {
+    if (isIdentityPlatformTokenVerdict(error)) return { verified: false };
+    throw new ActorVerificationUnavailableError(error);
+  }
+}
 
 /**
  * The ONLY statuses on which Auth is telling us something about the TOKEN.

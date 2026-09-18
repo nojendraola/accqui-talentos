@@ -15,6 +15,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { eventsApiBaseUrl } from "./catalogue";
+import { customerAccessToken } from "@/lib/rewards/gateway";
 import { PREVIEW_AVAILABLE_POINTS } from "./preview-fixtures";
 
 export interface ReservationLine {
@@ -60,13 +61,49 @@ export class ReservationRefused extends Error {
   }
 }
 
-/** The development member this preview books as.
+/** Nobody could be identified for this request. */
+export class CustomerSessionRequired extends Error {
+  constructor(message = "Sign in to book tickets.") {
+    super(message);
+    this.name = "CustomerSessionRequired";
+  }
+}
+
+/**
+ * The development member this preview books as.
  *
- *  A single fixed value, so order history and the points balance behave
- *  across a session the way they would for one real person. It is not a login
- *  and nothing here pretends it is. */
-export function developmentMemberRef(): string {
-  return process.env.EVENTS_DEV_MEMBER_REF?.trim() || "dev:preview-customer";
+ * A single fixed value, so order history and the points balance behave across a
+ * session the way they would for one real person. It is NOT a login and nothing
+ * here pretends it is — which is why it must be asked for explicitly
+ * (`EVENTS_DEV_MEMBER_REF`) and is never reached by falling back from a real
+ * session that failed. A header is not authentication; a header that appears
+ * when authentication breaks is worse, because then it is authentication.
+ */
+export function developmentMemberRef(): string | null {
+  const configured = process.env.EVENTS_DEV_MEMBER_REF?.trim();
+  return configured && configured.length > 0 ? configured : null;
+}
+
+/**
+ * How this request proves who the customer is.
+ *
+ * The signed-in customer's own session, obtained through the SAME server-side
+ * interface the Rewards gateway uses — there is one way to establish a customer
+ * here, not two. The Events service verifies it itself with the identity
+ * authority; this only carries it.
+ *
+ * The development reference is a separate, explicitly configured branch. When
+ * neither exists the call does not happen: no anonymous booking, and no quiet
+ * demotion from "signed in" to "some development member".
+ */
+export async function customerHeaders(): Promise<Record<string, string>> {
+  const developmentRef = developmentMemberRef();
+  if (developmentRef) return { "x-accqui-member-ref": developmentRef };
+  try {
+    return { authorization: `Bearer ${await customerAccessToken()}` };
+  } catch {
+    throw new CustomerSessionRequired();
+  }
 }
 
 export function reservationsEnabled(): boolean {
@@ -103,7 +140,7 @@ export async function reserveTickets(input: {
       "content-type": "application/json",
       accept: "application/json",
       "idempotency-key": input.idempotencyKey,
-      "x-accqui-member-ref": developmentMemberRef(),
+      ...(await customerHeaders()),
     },
     body: JSON.stringify({
       eventId: input.eventId,
@@ -158,7 +195,7 @@ export async function memberPointsBalance(): Promise<PointsBalance> {
   if (!base) return { mode: "sample", available: PREVIEW_AVAILABLE_POINTS };
   try {
     const response = await fetch(`${base}/v1/me/points`, {
-      headers: { accept: "application/json", "x-accqui-member-ref": developmentMemberRef() },
+      headers: { accept: "application/json", ...(await customerHeaders()) },
       cache: "no-store",
       signal: AbortSignal.timeout(5_000),
     });
@@ -192,7 +229,7 @@ export async function inProgressOrders(eventId?: string): Promise<readonly Reser
   if (!base) return undefined;
   try {
     const response = await fetch(`${base}/v1/orders`, {
-      headers: { accept: "application/json", "x-accqui-member-ref": developmentMemberRef() },
+      headers: { accept: "application/json", ...(await customerHeaders()) },
       cache: "no-store",
       signal: AbortSignal.timeout(5_000),
     });
@@ -229,7 +266,7 @@ export async function beginPayment(orderId: string): Promise<PaymentSession> {
   }
   const response = await fetch(`${base}/v1/orders/${encodeURIComponent(orderId)}/payment`, {
     method: "POST",
-    headers: { accept: "application/json", "x-accqui-member-ref": developmentMemberRef() },
+    headers: { accept: "application/json", ...(await customerHeaders()) },
     cache: "no-store",
     signal: AbortSignal.timeout(15_000),
   });
@@ -253,7 +290,7 @@ export async function simulatePayment(orderId: string, outcome: string): Promise
       headers: {
         accept: "application/json",
         "content-type": "application/json",
-        "x-accqui-member-ref": developmentMemberRef(),
+        ...(await customerHeaders()),
       },
       body: JSON.stringify({ outcome }),
       cache: "no-store",
@@ -270,7 +307,7 @@ export async function findReservation(orderId: string): Promise<Reservation | un
   const base = eventsApiBaseUrl();
   if (!base) return undefined;
   const response = await fetch(`${base}/v1/orders/${encodeURIComponent(orderId)}`, {
-    headers: { accept: "application/json", "x-accqui-member-ref": developmentMemberRef() },
+    headers: { accept: "application/json", ...(await customerHeaders()) },
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),
   });

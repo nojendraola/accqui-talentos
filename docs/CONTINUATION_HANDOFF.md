@@ -1,7 +1,27 @@
-# Events continuation handoff — 17 September 2026, ~17:30 BST
+# Events continuation handoff — 18 September 2026, ~00:30 BST
 
-Refreshed from checked state, not from memory. It replaces the 15:40 version (git history keeps it). **This copy lives on PR #54's branch** (`claude/events-points-reliability`, stacked on #48), the newest tip of the payments stack.
+Refreshed from checked state, not from memory. **This copy lives on PR #67's branch**
+(`claude/events-customer-journey`), the newest tip of the Events stack.
 Secrets appear nowhere here. The phone's IP address is deliberately not recorded.
+
+## 0. STANDING RULE — nothing merges or deploys without the owner's approval
+
+**No merge to `main` in any repository, and no hosted deployment, until the owner says so in that
+message.** Every branch below is a DRAFT pull request stacked on another branch. Merging the latest
+`main` INTO a feature branch is a different act and is allowed when it is needed for compatibility
+(PR #67 does it, deliberately and recorded). Also forbidden without a fresh, explicit instruction:
+paid provisioning, production migrations, live payments, production financial writes, and any change
+to hosted configuration, authentication modes or Identity Platform tenants.
+
+### PR dependency order (merge, when approved, in this order)
+
+1. accqui-mobile **#7** `claude/events-points-operations` — order-scoped points operations
+2. accqui-mobile **#10** `claude/events-points-service-auth` — service-only mutations, generation fence
+3. accqui-mobile **#11** `claude/events-member-resolution` — member resolution (LOOKUP only)
+4. accqui-talentos **#54** → **#61** → **#65** — points reliability, Rewards service boundary, service-side identity
+5. accqui-talentos **#67** — the website half of the customer journey
+
+A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
 ## 1. Current state and next steps
 
@@ -131,6 +151,138 @@ answered **503 `identity_unavailable`**, not a refusal; two orders on one sessio
 produced exactly one member reference. **Simulated:** signing keys only — nothing
 touched hosted GCP.
 
+### Customer journey connected end to end — draft PR (18 September 2026)
+
+Worktree `talentos-journey`, branch `claude/events-customer-journey`, which
+**merges current `main`** into the Events stack (seven conflicts resolved:
+`package.json` and the lockfile take main's newer versions plus the scanner's
+`uqr`/`jsqr`; the Rewards shell keeps its labelled-sample prop; the partners page
+and `/app` layout keep main's LIVE Rewards view model AND the Events journey
+navigation; the two docs keep both records, with our stale workstream rows
+dropped in favour of main's newer ones).
+
+**What changed.** The website now forwards the signed-in customer's own session
+to Events, reusing the merged Rewards gateway's session step (exported as
+`customerAccessToken`) — there is one way to establish who the customer is, not
+two. The development member reference must now be asked for by name
+(`EVENTS_DEV_MEMBER_REF`); with neither a session nor that variable the client
+does not call at all, so a failed sign-in can never quietly become "some
+development member". The confirmation page no longer draws its sample when a
+NAMED order is refused: somebody else's order is a 404, not a fabricated
+"you're going".
+
+**Rewards side (accqui-mobile PR #11).** Resolution is a LOOKUP: it created a
+member before, through `ensureMember`, and now answers `account_setup_required`
+for an identity with no membership. Onboarding is untouched where it belongs
+(reserving points still brings a first-time member into being). The development
+harness gained an external-identity option, separate service keys and
+per-session introspection — all found by driving the real website through it.
+
+**Demonstrated locally, in a browser, with two test users** (Alice and Bob,
+separate subjects, separate members, real local Rewards service and PostgreSQL):
+sign in → browse → apply points → checkout → reserve → pay → settlement →
+My tickets, for each of them. Each saw only their own tickets; each was refused
+the other's order and tickets (404); a signed-out visitor was redirected to
+sign-in; an expired session was refused (401); with the identity authority
+stopped the service answered **503 `identity_unavailable`** and recovered when it
+returned; and an order paid on a 20-second session was settled to PAID/REDEEMED
+with a ticket by the worker alone, after the customer's session had expired.
+
+**SIMULATED, and not to be reported otherwise:** the identity provider. A local
+stub signs real-shaped ES256 tokens and answers the few Supabase Auth endpoints
+the SSR client and the Rewards verifier use. **Nothing has contacted hosted
+Supabase, Identity Platform or any GCP service, and no hosted configuration or
+data was touched.** Migration continuity remains unproved: both login providers
+resolving to one member needs the cross-provider link nothing merged has.
+
+**Checks:** Events service 304/304 (restricted roles), unit 1,093/1,093, lint 0
+errors, `tsc` for the app and the e2e project, production build with the CI
+environment values. Rewards: 38/38 for the routes and contract, plus the staging
+static gate.
+
+### Branches, commits and CI (checked 18 September 2026, ~00:30)
+
+| Worktree | Branch (PR) | HEAD | Uncommitted | CI |
+| --- | --- | --- | --- | --- |
+| `talentos-journey` | `claude/events-customer-journey` (**#67**) | `0a3c558` | none | run 35290085173 — **both jobs passed** |
+| `talentos-identity` | `claude/events-member-identity` (#65) | `cd732d3` | none | run 35285489531 — both jobs passed |
+| `talentos-points-service` | `claude/events-points-service-integration` (#61) | `da9eb34` | none | run 35275523410 — both jobs passed |
+| `talentos-points` | `claude/events-points-reliability` (#54) | `65b0c10` | none | passed (docs commit) |
+| `mobile-identity` | `claude/events-member-resolution` (**#11**) | `cdce020` | none | CI, Staging gate, Container smoke — all passed |
+| `mobile-service-auth` | `claude/events-points-service-auth` (#10) | `1134d37` | none | all three passed |
+| `talentos-tickets`, `talentos-scanner`, `talentos-scanner-blocker`, `talentos-ci`, `talentos`, `accqui-mobile`, `mobile` | unchanged | — | — | — |
+
+**Test results on the newest tips.** Events service **304/304** as the restricted
+`ticketing_api_local` / `ticketing_worker_local` roles (9 of them the customer-identity suite driven
+through the real HTTP API); website unit **1,093/1,093**; ESLint **0 errors** (20 warnings, identical on
+the base branch); `tsc` for the app and the e2e project; production build with the CI environment
+values; browser suite **114 passed**; Events journey 43; payments/tickets 12 (2 skipped by design).
+Rewards: `event-points.integration` **64/64** and `event-points-service-routes.integration` **23/23** as
+the restricted `accqui_api` role on a fresh schema per suite, `npm test` 477/477, type-check, and the
+staging static (35) and contract (60) gates.
+
+### Local preview — RUNNING, leave it alone unless the owner says otherwise
+
+**Website: http://127.0.0.1:3200** — the connected customer journey (sign in → events → points →
+checkout → payment → My tickets).
+
+Two test customers exist. Their e-mail addresses are `alice@example.test` and `bob@example.test`; the
+passwords are constants in the demonstration stub, NOT recorded here — read them from
+`scratchpad/journey-demo/identity-stub.mjs` in the session scratchpad. The published demonstration
+event is *Leicester Live: Preview Night*.
+
+| Process | Port | Pid (18 Sep 00:30) | What it is |
+| --- | --- | --- | --- |
+| Identity stub | 8310 | 26504 | LOCAL, SIMULATED identity provider |
+| Rewards points service | 8302 | 26517 | the real Rewards code, database `rewards_journey_demo` |
+| Events booking service | 8130 | 26531 | branch `claude/events-customer-journey`, database `events_journey_demo` |
+| Events recovery worker | — | 26533 | service credential only, no customer session |
+| Website (`next dev`) | 3200 | 18788 | the same branch |
+
+Their configuration lives in the session scratchpad (`journey-demo/*.env`, owner-only). Stopping them
+is `kill` on those pids; the two demonstration databases can be dropped afterwards. **None of this is
+the owner's own stack**: the booking stack (8100/3000, worker, Stripe listener, Rewards harness 8200)
+and the scanner stack (8110/3100) are untouched and still running.
+
+### What the preview does NOT prove
+
+- **The identity provider is SIMULATED.** A local stub signs real-shaped ES256 tokens and answers the
+  few Supabase Auth endpoints the website's SSR client and the Rewards verifier use. The token claims,
+  the verification rules and the two separate subjects are real; the provider is not. **Nothing has
+  contacted hosted Supabase, Identity Platform or any GCP service**, and no hosted configuration,
+  tenant or data was touched. A hosted token has never been verified anywhere.
+- **Payments in the preview are SIMULATED.** The preview runs the development provider: the "Simulate
+  succeeded" button emits the signed webhook a real provider would send, so verification, ordering, the
+  amount check and the outbox all run — but no money moves and there is no Stripe key. Stripe TEST mode
+  was proved separately on an isolated stack (success; decline then success on the same intent; cancel
+  then retry; a missed webhook recovered by reconcile exactly once; a duplicate delivery answered
+  `duplicate`; release with no customer session).
+- **Migration continuity is UNPROVED.** A durable member id preserves ownership, but a person keeps
+  their points and tickets across the Identity Platform cutover only if a token from the NEW provider
+  resolves to the SAME member. Nothing merged does that: `members.external_auth_subject` is unique and
+  `member_auth_subject_fingerprints` holds one fingerprint per key version of ONE subject. The
+  cross-provider link is an open ID-01 dependency.
+- Tickets in the preview are signed with a development key and are **not valid for entry**.
+
+### Remaining work (18 September 2026)
+
+**Blocking the customer journey going anywhere hosted**
+1. The cross-provider member link (ID-01, accqui-mobile) — without it the cutover splits accounts.
+2. Hosted verification: a real Supabase/Identity Platform token and a real Google OIDC service token,
+   with `EVENTS_POINTS_SERVICE_ENABLED` and the `events` capability enabled in staging.
+3. Rebasing the Events stack onto `main` (PR #67 merges main in; #54–#65 have not).
+
+**Events v1, still unbuilt**
+4. Staff UI for creating, editing, publishing and allocating events (service API only today).
+5. Real e-mail sending, production signing keys and a sender domain.
+6. Scanner launch requirements: hosted authorization, production-build validation, operating-policy
+   approval, production keys, and the remaining device verification (the "unknown" counter on a phone,
+   Android, other iOS versions, restart/background, sustained offline use).
+7. Two stale Stripe test orders left open (not authorised to cancel).
+
+**Deliberately excluded:** refunds, cancellations and event-cancellation workflows — manual via
+ola@accqui.com — and any staff identity or role model, which has not been designed or approved.
+
 ### Scanner: status in one paragraph
 
 **The scanner is NOT production-ready.** The specific defects investigated on 17 September are resolved and
@@ -252,8 +404,11 @@ removed (tester report); CA key, certificates and QR pages in the Mac Trash
 | `talentos-scanner-blocker` | `claude/events-scanner-offline-reload-blocker` (local only, not pushed) | `87eb179` | investigation; untracked `playwright.blocker-local.config.ts`; has a production `.next` build |
 | `talentos-ci` | `claude/events-ci` (#47) | `208ef5f` | |
 | `talentos-points` | `claude/events-points-reliability` (#54) | see git | points/payment reliability; test DB `events_points_test`; root and service `node_modules` installed |
-| `talentos-points-service` | `claude/events-points-service-integration` (draft PR, base #54) | see git | Events side of the Rewards service boundary; this handoff. Demonstration databases `events_points_demo` (Events) kept |
-| `mobile-service-auth` | accqui-mobile `claude/events-points-service-auth` (PR #10, base #7) | `cae760a` | Rewards migration 016 and the service-only routes; test DBs `rewards_service_test`, `rewards_service_demo` kept |
+| `talentos-points-service` | `claude/events-points-service-integration` (#61, base #54) | `da9eb34` | Events side of the Rewards service boundary. Demonstration database `events_points_demo` kept |
+| `talentos-identity` | `claude/events-member-identity` (#65, base #61) | `cd732d3` | service-side customer identity |
+| `talentos-journey` | `claude/events-customer-journey` (**#67**, base #65) | `0a3c558` | **this handoff**; merges current `main`; the website half. Demonstration database `events_journey_demo` kept |
+| `mobile-service-auth` | accqui-mobile `claude/events-points-service-auth` (PR #10, base #7) | `1134d37` | Rewards migration 016 and the service-only routes; test DBs `rewards_service_test`, `rewards_service_demo` kept |
+| `mobile-identity` | accqui-mobile `claude/events-member-resolution` (**PR #11**, base #10) | `cdce020` | member resolution (lookup only) and the development harness; demonstration DB `rewards_journey_demo` kept |
 | `accqui-mobile` and `mobile` | `dev/local/events-points-setup` (accqui-mobile#7) | unchanged | Rewards dev harness only |
 
 **Draft PR stack** in `nojendraola/accqui-talentos`; nothing merged or deployed. #39 → #41 → #42 → #43 → #44 → #45 → #46 → #47. Then:

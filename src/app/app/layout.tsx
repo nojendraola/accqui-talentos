@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { RewardsShell } from "@/components/rewards/RewardsShell";
 import { memberPointsBalance } from "@/lib/events/reservations";
+import { getRewardsViewModel } from "@/lib/rewards/view-model";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -13,10 +14,10 @@ export const metadata: Metadata = {
 
 export default async function RewardsLayout({ children }: { children: React.ReactNode }) {
   if (process.env.NODE_ENV !== "production" && process.env.ACCQUI_REWARDS_DESIGN_PREVIEW === "true") {
-    // With the Events booking service connected, the header shows the SAME
-    // authoritative available balance as the booking screens, or "—" if it
-    // cannot be read. Only with no service configured does the invented
-    // design-preview figure appear, and then it is labelled "Sample".
+    // DESIGN PREVIEW ONLY (development). With the Events booking service
+    // connected, the header shows the SAME authoritative available balance as
+    // the booking screens, or "—" if it cannot be read. Only with no service
+    // configured does the invented figure appear, and then it says "Sample".
     const points = await memberPointsBalance();
     return (
       <RewardsShell
@@ -33,8 +34,8 @@ export default async function RewardsLayout({ children }: { children: React.Reac
   if (!user) redirect("/auth/signin?next=/app");
   const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle();
   const displayName = profile?.full_name?.trim() || user.email?.split("@")[0] || "Member";
-  // No authoritative Rewards read exists on this branch for signed-in members
-  // (main's WEB-01 view model provides it). Showing nothing is honest; showing
-  // a sample figure to a real member is not.
-  return <RewardsShell displayName={displayName} availablePoints={null}>{children}</RewardsShell>;
+  // A SIGNED-IN member sees the authoritative Rewards balance (WEB-01), or "—"
+  // when it cannot be read. Never a sample figure.
+  const rewards = await getRewardsViewModel();
+  return <RewardsShell displayName={displayName} availablePoints={rewards.mode === "unavailable" ? null : rewards.balance.available}>{children}</RewardsShell>;
 }

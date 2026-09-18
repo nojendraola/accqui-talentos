@@ -6,7 +6,24 @@
 // bill the wrong vendor while looking healthy. So the assertions are about
 // identity and refusal, not about plumbing.
 
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
+
+// This suite verifies provider/model selection, not either vendor's credential
+// discovery. Constructing the real Vertex SDK starts asynchronous ADC lookup on
+// newer Node runtimes, which can reject after an otherwise synchronous test has
+// completed. Keep the unit boundary honest and deterministic.
+vi.mock("@anthropic-ai/sdk", () => ({
+  default: class {
+    messages = {};
+  },
+}));
+
+vi.mock("@anthropic-ai/vertex-sdk", () => ({
+  AnthropicVertex: class {
+    messages = {};
+  },
+}));
+
 import {
   isTalentAiConfigured,
   missingConfig,

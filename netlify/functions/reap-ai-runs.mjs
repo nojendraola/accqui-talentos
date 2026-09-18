@@ -1,4 +1,5 @@
-// Netlify scheduled function: POST the internal AI-run reaper.
+// Legacy Netlify trigger retained for rollback. Google Cloud Scheduler owns
+// the production schedule after the GCP cutover.
 //
 // It recovers runs stuck in RUNNING past the callback TTL, and — crucially —
 // it is what stops a dispatched run whose provider outcome is unknown from ever
@@ -32,11 +33,3 @@ const handler = async () => {
 };
 
 export default handler;
-
-export const config = {
-  // Every 15 minutes. The callback TTL is 900s, so a run that is going to be
-  // stale is stale within one window — and unlike the media reapers this one
-  // gates model SPEND, which is worth checking more often than hourly. Offset
-  // from :00 so it does not contend with the hourly jobs.
-  schedule: "7,22,37,52 * * * *",
-};

@@ -1,6 +1,6 @@
 # Accqui team handoff
 
-Last updated: 12 September 2026
+Last updated: 17 September 2026
 
 This file is the durable starting point for developers and coding agents on any computer. GitHub synchronises code; these checked-in documents synchronise context. A chat transcript is useful history, but it is not the source of truth for architecture, ownership or release state.
 
@@ -15,6 +15,92 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
 
 ## Current state
 
+- GCP web consolidation is implemented on `ola/gcp-platform-migration`. The
+  immutable accepted image is deployed to Cloud Run service
+  `accqui-web-production` in `europe-west2` and exposed through Firebase Hosting
+  at `https://accqui-rewards-production.web.app`. Public-route, signed-out
+  authorization and isolated signed-in portal smoke tests pass. The temporary
+  smoke identity was deleted after verification.
+- Website secrets are stored individually in Secret Manager and exposed only to
+  the dedicated web runtime identity. The four web maintenance jobs exist in
+  Cloud Scheduler with exact-audience OIDC authentication and remain paused
+  while Netlify is authoritative, preventing duplicate work. A safe no-op
+  scheduler invocation returned 200 against production.
+- Production web readiness is monitored every minute from three regions with a
+  critical alert policy. `accqui.com` now resolves to Firebase Hosting and
+  `www.accqui.com` redirects to the apex; Firebase rewrites both to the accepted
+  Cloud Run production service. Public, authorization and isolated same-domain
+  sign-in checks passed after cutover.
+- Netlify deploy `6aab4fad8da2e6e5492d99a2` is retained as rollback but no
+  longer registers the four production schedules. The equivalent GCP OIDC jobs
+  are enabled and all four returned 200 after handover. The existing private
+  property-AI dispatcher remains on GCP project `theta-ember-502723-q0`; its
+  pull secret was reconciled with the new web runtime and minute ticks returned
+  to 200.
+- Supabase Auth, Postgres and Storage still serve the website. They are not to be
+  removed until identity export/linking, schema and object transfer, one-writer
+  reconciliation and rollback all pass. Cloud SQL Rewards remains the only
+  source of truth for balances and financial operations.
+- PR #53 merged the completed data rehearsal evidence into `main`: two exact
+  62-table/13,692-row Cloud SQL rehearsals, 302 imported-but-disabled staging
+  identities and all 261 Storage objects reconciled byte-for-byte. The next
+  branch is `ola/gcp-application-seams`. Its first server-side bearer verifier
+  supports Supabase, exact-issuer dual mode and tenant-bound Identity Platform,
+  while defaulting to Supabase so deployment alone moves no traffic.
+- The isolated staging platform runtime now has a custom role containing only
+  `firebaseauth.users.get`, required for revocation-aware token verification.
+  An impersonated permission check confirmed user update/delete and tenant
+  administration are denied. No production runtime received the role and the
+  imported staging tenant remains disabled.
+- PRs #56–#62 merged the first provider-neutral data seam and staging-only
+  Cloud SQL waitlist runtime. The initial atomic function and the transactional
+  welcome outbox migrations both passed rollback-only SQL acceptance on the
+  isolated rehearsal database. The latest pre-migration backup is
+  `1789681699805`; migration operations
+  `1d44a490-7d7e-4bc3-beb2-40ac0000002d` and
+  `1d2af4a4-11df-467f-a53b-3b5b0000002d` completed successfully. Cloud Build
+  `59e332ca-e8c6-4dec-9708-fbcc821386ac` produced immutable image digest
+  `sha256:5377a2470a99bb73ee0c86bd14e4dba3907f28e9cba606ef0aeb7e2f7b241f65`.
+  Cloud Run execution `accqui-platform-waitlist-welcome-smoke-vx8th` then used
+  the exact staging runtime IAM identity over the private subnet, proved
+  execute-only access and legacy-function revocation, exercised four outcomes,
+  replayed and completed durable transitions and retained zero synthetic rows.
+  The one-off jobs and temporary source/migration-bucket grants were removed.
+  Supabase remains the sole production writer and the Cloud SQL write gate
+  remains off. Next: PII-safe shadow reconciliation preserving waitlist IDs and
+  timestamps, then move the remaining waitlist access paths behind repository
+  contracts before an observation window.
+- Supabase exit discovery and the accepted shadow foundation are recorded in
+  `docs/architecture/gcp-supabase-exit.md`. The read-only production inventory
+  found 302 users, 62 public tables, 81 RLS policies and 261 private objects
+  (about 180 MB). All 296 password identities use bcrypt `$2a$` cost 10; the 31
+  Google identities require provider-subject-preserving import. The separate
+  PostgreSQL 17 staging instance, three private GCS buckets, scoped service
+  accounts and empty tenant-isolated Identity Platform namespace are now
+  provisioned. Bootstrap rerun and configuration checks passed. No Supabase
+  account, row or object was imported, and the Rewards database was not
+  changed. A non-PII collision preflight compared all 302 Supabase accounts
+  with the one project-level Identity Platform account and the empty staging
+  tenant: UID, normalised-email and provider-subject collision counts are all
+  zero. Operator impersonation is scoped directly to the two staging service
+  accounts. The runtime identity passed private object create/read/delete and
+  was denied bucket-IAM administration; the temporary object was removed. The
+  on-demand Cloud SQL backup restored successfully into an isolated clone; the
+  database and both IAM users were verified before the clone was removed. The
+  retained backup can reproduce the test. A temporary Cloud Run Direct VPC job
+  then connected over TLS as the runtime identity and returned
+  `accqui_platform`. Cloud SQL Client and Instance User IAM bindings are
+  conditioned to the staging instance; a bounded Rewards negative test did not
+  establish a session. Both temporary jobs were deleted. Staging foundation
+  acceptance is complete. Next: establish direct source export access and get
+  separate approval for the founder-controlled identity rehearsal.
+
+- Dependency remediation is in PR #24, owned by Codex on
+  `fix/rewards-web-dependency-vulnerabilities` (created before this team's
+  branch naming convention was added). Application, property worker and
+  dispatcher audits are clean; see [verification handoff](REWARDS_WEB_HANDOFF.md)
+  for the passing CI evidence (899 unit tests, six dispatcher tests and 121
+  Playwright tests, one existing skip). Maintainer review is next. Financial boundaries are unchanged.
 - **Continuation handoff (16 September 2026, ~21:40 BST):** [CONTINUATION_HANDOFF.md](CONTINUATION_HANDOFF.md)
   records exact next steps, worktrees, PRs, running services, Stripe status and open issues.
 
@@ -209,15 +295,46 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   `DB_BASELINE.md` and AGENTS.md applied-migration claims as documented, not verified, and
   re-introspect before any migration work. Detail:
   [TalentOS GCP migration](architecture/talentos-gcp-migration.md).
-
 - Responsive renter, public partner, partner portal and Rewards admin interfaces are implemented.
 - Netlify preview, CI build, lint, type checks, 899 unit tests and 114 Playwright tests passed for PR #23.
 - Financial actions remain disabled until staging identity, API and reconciliation checks pass.
-- `supabase/migrations/0040_rewards_partner_access.sql` is written but not applied.
-- The website uses Supabase Auth; the first mobile Rewards API uses Firebase identity. The identity bridge is the next critical integration boundary.
+- Partner-access migrations 0040–0042 are applied to Accqui Product Staging.
+- Partner invitation migrations `20260912235408` (acceptance) and
+  `20260913154605` (administrator provisioning/revocation plus profile-role
+  protection) are applied and registered on Accqui Product Staging. RLS, RPC
+  grants and an authenticated self-promotion rejection were verified live. Both
+  invitation feature flags remain off; no invitation or membership was created.
+- Cloud SQL migration 014 is applied to Rewards staging. API revision
+  `accqui-rewards-api-staging-00017-gzm` serves the immutable reviewed image at
+  100% traffic; health checks return 200 and both invitation endpoints fail closed
+  with their feature-disabled 503 responses.
+- Web deploy `6aa88bd934e74ca896295b51` serves the invitation-admin branch at
+  `https://rewards-supabase-staging--accqui.netlify.app`. Live HTML and client
+  bundle checks contain only the Product Staging Supabase project reference.
+  Protected-route redirects pass and production remains on its unchanged
+  `main` deployment. Both invitation switches remain false.
+- The Supabase renter identity bridge is deployed to staging; existing Firebase mobile identities remain separate unless explicitly linked.
+- Saved places passed live web persistence, cross-account isolation and hosted rollback. Only catalogue personalisation is enabled in staging; financial capabilities remain off. See `docs/architecture/rewards-web-v1.md` for exact revisions and cleanup evidence.
+- Migration credential follow-up resolved: the one-off fixture runner omitted the whitespace trimming already present in the real migrator. A hosted read-only check authenticated successfully and confirmed migration records 1–13. No password reset or secret change was needed.
 - Cloud SQL remains authoritative for points, offers, journeys, rent awards, redemptions and settlement.
+- Partner/admin read-only access update is staging-deployed on `ola/rewards-partner-access`, draft PR #26 stacked on #25. Hosted demo business/financial metrics are removed. Own-assignment browser and deployed RLS checks passed; admin-positive count rendering still needs a live authorised-session check. Operational permissions remain unconnected and financial writes remain off.
 
 ## Start-of-task checklist
+
+Invitation continuation: web PRs #29–#30 and API PRs #3–#4 implement default-off
+acceptance plus super-admin-only readonly provisioning/revocation. The web admin
+diff passed a complete Codex Security review with zero reportable findings. The
+two Supabase migrations and Cloud SQL migration 014 are now applied to staging,
+and both the API and web are deployed with both invitation flags off. The
+two-user/two-business runtime matrix remains pending. Do not enable either
+invitation flag or issue an invitation yet.
+
+Latest partner continuation: `ola/partner-locations` / PR #27 is deployed to web
+staging (source `75b31f0`). Location reads, safe error states and active navigation
+are implemented. Enabled two-session browser acceptance and rollback passed;
+partner location reads are enabled on API `00016-w9p`. Financial operations remain
+off. Do not re-run older one-off fixture scripts without their cleanup and
+credential-handling notes. See Rewards architecture for exact evidence.
 
 1. Read `AGENTS.md`, `CLAUDE.md`, this file, `docs/DECISIONS.md` and `docs/WORKSTREAMS.md`.
 2. Read the architecture document for the area being changed.

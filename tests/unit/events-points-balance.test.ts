@@ -18,6 +18,11 @@ function connected() {
   (process.env as Record<string, unknown>).NODE_ENV = "development";
   process.env.EVENTS_PREVIEW_ENABLED = "true";
   process.env.EVENTS_API_BASE_URL = "http://127.0.0.1:8100";
+  // These tests pin how ANSWERS are interpreted, so they name the development
+  // identity explicitly. That branch now has to be asked for: without it — and
+  // without a signed-in customer — the client refuses to call at all, which is
+  // the point of the change and is covered by its own test below.
+  process.env.EVENTS_DEV_MEMBER_REF = "dev:preview-customer";
 }
 
 function respond(status: number, body: unknown) {
@@ -66,6 +71,31 @@ describe("points balance modes", () => {
     const balance = await memberPointsBalance();
     expect(balance).toEqual({ mode: "unavailable" });
     expect(JSON.stringify(balance)).not.toContain(String(PREVIEW_AVAILABLE_POINTS));
+  });
+});
+
+describe("who the call is made as", () => {
+  it("refuses to call at all with neither a signed-in customer nor a named development member", async () => {
+    // No silent demotion: a booking made "as somebody" when the session failed
+    // would be a booking nobody authorised.
+    connected();
+    delete process.env.EVENTS_DEV_MEMBER_REF;
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    expect(await memberPointsBalance()).toEqual({ mode: "unavailable" });
+    expect(await inProgressOrders("event-1")).toBeUndefined();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("sends the development reference only when it is named", async () => {
+    connected();
+    const fetchSpy = respond(200, { confirmed: 470, available: 70, held: 400 });
+    vi.stubGlobal("fetch", fetchSpy);
+    await memberPointsBalance();
+    const [, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
+    const headers = init.headers as Record<string, string>;
+    expect(headers["x-accqui-member-ref"]).toBe("dev:preview-customer");
+    expect(headers.authorization).toBeUndefined();
   });
 });
 

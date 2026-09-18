@@ -172,4 +172,3 @@ export const rewardsAdminSections = {
     description: "Trace every privileged decision and financial state change.",
   },
 } as const;
-

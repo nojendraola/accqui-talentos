@@ -15,9 +15,11 @@
 import { describe, expect, it } from "vitest";
 import {
   classifyRejectedToken,
+  isIdentityPlatformTokenVerdict,
   isTokenVerdict,
   parseBearerToken,
   resolveActor,
+  selectBearerIdentityProvider,
   type TokenVerifier,
   type VerifyOutcome,
 } from "@/lib/auth/actor";
@@ -404,5 +406,74 @@ describe("isTokenVerdict — an outage must not read as a bad token", () => {
     for (const status of [400, 408, 418, 451, 501, 599]) {
       expect(isTokenVerdict({ status })).toBe(false);
     }
+  });
+});
+
+describe("selectBearerIdentityProvider — dual-authority routing never grants", () => {
+  const config = {
+    supabaseUrl: "https://example.supabase.co/",
+    identityPlatformProjectId: "accqui-rewards-production",
+  };
+
+  it("routes the exact Supabase issuer", () => {
+    expect(
+      selectBearerIdentityProvider(
+        jwt({ iss: "https://example.supabase.co/auth/v1" }),
+        config,
+      ),
+    ).toBe("supabase");
+  });
+
+  it("routes the exact Identity Platform issuer", () => {
+    expect(
+      selectBearerIdentityProvider(
+        jwt({
+          iss: "https://securetoken.google.com/accqui-rewards-production",
+        }),
+        config,
+      ),
+    ).toBe("identity-platform");
+  });
+
+  it("fails closed for lookalike, missing and unreadable issuers", () => {
+    expect(
+      selectBearerIdentityProvider(
+        jwt({ iss: "https://example.supabase.co.evil.test/auth/v1" }),
+        config,
+      ),
+    ).toBeNull();
+    expect(selectBearerIdentityProvider(jwt({}), config)).toBeNull();
+    expect(selectBearerIdentityProvider("aA.bm90LWpzb24.cA", config)).toBeNull();
+  });
+});
+
+describe("isIdentityPlatformTokenVerdict — infrastructure failure remains retryable", () => {
+  it("recognises token, tenant and user rejection codes", () => {
+    for (const code of [
+      "auth/argument-error",
+      "auth/id-token-expired",
+      "auth/id-token-revoked",
+      "auth/invalid-id-token",
+      "auth/mismatching-tenant-id",
+      "auth/missing-issuer",
+      "auth/user-disabled",
+      "auth/user-not-found",
+    ]) {
+      expect(isIdentityPlatformTokenVerdict({ code })).toBe(true);
+    }
+  });
+
+  it("does not turn IAM, quota, tenant configuration or network failures into sign-out", () => {
+    for (const code of [
+      "auth/insufficient-permission",
+      "auth/internal-error",
+      "auth/quota-exceeded",
+      "auth/tenant-not-found",
+      "app/network-error",
+    ]) {
+      expect(isIdentityPlatformTokenVerdict({ code })).toBe(false);
+    }
+    expect(isIdentityPlatformTokenVerdict(new Error("socket closed"))).toBe(false);
+    expect(isIdentityPlatformTokenVerdict(null)).toBe(false);
   });
 });

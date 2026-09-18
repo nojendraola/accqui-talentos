@@ -14,9 +14,9 @@
   publish = ".next"
 
 [build.environment]
-  # Next 15 + React 19 require Node 20+. Pin so we never silently break on
-  # a Netlify image bump.
-  NODE_VERSION = "20"
+  # Next 16 and current Supabase clients require a supported modern runtime.
+  # Pin Node 22 so builds and functions do not fall back when Node 20 retires.
+  NODE_VERSION = "22"
   # Skip Husky install in CI (no .git hooks needed for the build).
   HUSKY = "0"
 
