@@ -18,6 +18,7 @@
 //   - Generic message on rate-limit / API errors
 
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { supabaseServer } from "@/lib/supabase/server";
 import {
   normalizeProfileName,
@@ -26,6 +27,17 @@ import {
 import { sendMagicLink, sendPasswordResetLink } from "@/lib/email/resend";
 import { safeNext } from "@/lib/auth/safe-next";
 import { siteOrigin } from "@/lib/auth/site-origin";
+import {
+  browserIdentityMode,
+  browserIdentityIdsMatch,
+  browserIdentityUsesIdentityPlatform,
+  browserIdentityUsesSupabase,
+} from "@/lib/auth/browser-identity-mode";
+import {
+  identityPlatformCookieNames,
+  identityPlatformSessionConfig,
+} from "@/lib/auth/identity-platform-config";
+import { verifyIdentityPlatformSession } from "@/lib/auth/identity-platform-session";
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const PASSWORD_MIN = 8;
@@ -63,6 +75,40 @@ function getOrigin(): string {
   return siteOrigin();
 }
 
+async function clearIdentityPlatformCookies(): Promise<void> {
+  const names = identityPlatformCookieNames();
+  const cookieStore = await cookies();
+  cookieStore.set(names.session, "", {
+    httpOnly: true,
+    secure: names.secure,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
+  cookieStore.set(names.csrf, "", {
+    httpOnly: false,
+    secure: names.secure,
+    sameSite: "strict",
+    path: "/",
+    maxAge: 0,
+  });
+}
+
+async function dualIdentityMatches(supabaseUserId: string): Promise<boolean> {
+  const mode = browserIdentityMode();
+  if (mode !== "dual") return true;
+  try {
+    const config = identityPlatformSessionConfig();
+    if (!config) return false;
+    const sessionCookie = (await cookies()).get(config.sessionCookieName)?.value;
+    if (!sessionCookie) return false;
+    const identity = await verifyIdentityPlatformSession(sessionCookie, config);
+    return browserIdentityIdsMatch(mode, supabaseUserId, identity.uid);
+  } catch {
+    return false;
+  }
+}
+
 // ─── GOOGLE OAUTH ───────────────────────────────────────────────────────────
 // Start the Google OAuth flow via Supabase. Supabase generates a one-time
 // code (PKCE flow) that Google will return to /auth/callback?code=…&next=…
@@ -88,6 +134,9 @@ function getOrigin(): string {
 export async function signInWithGoogleAction(
   rawNext?: string,
 ): Promise<ActionResult> {
+  if (browserIdentityMode() !== "supabase") {
+    return { ok: false, message: "Couldn't start Google sign-in. Please try again." };
+  }
   const next = safeNext(rawNext, getOrigin());
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.signInWithOAuth({
@@ -102,6 +151,48 @@ export async function signInWithGoogleAction(
     return { ok: false, message: "Couldn't start Google sign-in. Please try again." };
   }
   return { ok: true, message: "Redirecting to Google…", redirectTo: data.url };
+}
+
+/**
+ * Dual-mode bridge: Google Identity Services returns an ID token to the
+ * browser, Identity Platform exchanges it there, and this action establishes
+ * the matching Supabase cookie session during the migration window.
+ */
+export async function signInWithGoogleIdTokenAction(
+  rawIdToken: string,
+  rawNext?: string,
+): Promise<ActionResult> {
+  if (browserIdentityMode() !== "dual") {
+    return { ok: false, message: "Couldn't complete Google sign-in. Please try again." };
+  }
+  const idToken = rawIdToken.trim();
+  if (
+    idToken.length < 20 ||
+    idToken.length > 16_384 ||
+    idToken.split(".").length !== 3
+  ) {
+    return { ok: false, message: "Couldn't complete Google sign-in. Please try again." };
+  }
+
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.auth.signInWithIdToken({
+    provider: "google",
+    token: idToken,
+  });
+  if (error) {
+    console.warn("[auth] dual google session failed:", error.message);
+    return { ok: false, message: "Couldn't complete Google sign-in. Please try again." };
+  }
+  if (!data.user || !(await dualIdentityMatches(data.user.id))) {
+    await supabase.auth.signOut();
+    await clearIdentityPlatformCookies();
+    return { ok: false, message: "Couldn't complete Google sign-in. Please try again." };
+  }
+  return {
+    ok: true,
+    message: "Signed in.",
+    redirectTo: safeNext(rawNext, getOrigin()),
+  };
 }
 
 // ─── MAGIC LINK ─────────────────────────────────────────────────────────────
@@ -187,9 +278,14 @@ export async function signInWithPasswordAction(
   const next = safeNext(rawNext, getOrigin());
   const supabase = await supabaseServer();
 
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
     console.warn("[auth] sign-in failed:", error.message);
+    return { ok: false, message: "Email or password is incorrect." };
+  }
+  if (!data.user || !(await dualIdentityMatches(data.user.id))) {
+    await supabase.auth.signOut();
+    await clearIdentityPlatformCookies();
     return { ok: false, message: "Email or password is incorrect." };
   }
 
@@ -440,7 +536,13 @@ export async function updateOwnProfileNameAction(
 // Server action variant (the /auth/signout POST route still works for forms).
 
 export async function signOutAction(): Promise<void> {
-  const supabase = await supabaseServer();
-  await supabase.auth.signOut();
+  const mode = browserIdentityMode();
+  if (browserIdentityUsesSupabase(mode)) {
+    const supabase = await supabaseServer();
+    await supabase.auth.signOut();
+  }
+  if (browserIdentityUsesIdentityPlatform(mode)) {
+    await clearIdentityPlatformCookies();
+  }
   redirect("/");
 }

@@ -11,12 +11,14 @@
     "test:e2e:ui": "playwright test --ui",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
-    "gcp:cutover:preflight": "node scripts/gcp/production-cutover-preflight.mjs"
+    "gcp:cutover:preflight": "node scripts/gcp/production-cutover-preflight.mjs",
+    "gcp:source-authority:inventory": "node scripts/gcp/source-authority-inventory.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.117.1",
     "@anthropic-ai/vertex-sdk": "^0.19.4",
     "@google-cloud/cloud-sql-connector": "1.10.0",
+    "@google-cloud/storage": "8.1.0",
     "@google/genai": "^2.16.0",
     "@notionhq/client": "^5.22.0",
     "@supabase/ssr": "^0.10.3",

@@ -27,15 +27,61 @@ rollback deployment during the observation window.
 ## Platform data foundations
 
 `bootstrap-platform-staging.sh` remains the accepted idempotent staging
-bootstrap. `bootstrap-platform-production.sh` invokes the same controls with
-separate production service accounts, private buckets and a regional
-PostgreSQL 17 Cloud SQL instance. Neither script imports data, changes Identity
-Platform providers or touches the Rewards database.
+bootstrap. `bootstrap-platform-production.sh` is a separate, production-only
+plan. It does not delegate to the staging script and cannot run unless
+`ACCQUI_PRODUCTION_FOUNDATION_APPROVED` exactly equals
+`I_APPROVE_PRODUCTION_FOUNDATION`. Review the plan before supplying that value;
+the value is an operator acknowledgement, not a substitute for a reviewed
+change window.
 
-Run `npm run gcp:cutover:preflight` before a cutover. The preflight is
-read-only, emits no secret values or user data, and fails non-zero until the
-production database, buckets, Identity Platform tenant and all four Cloud Run
-application seams are ready.
+The production plan creates only:
+
+- `accqui-platform-production`, a PostgreSQL 17 Enterprise instance in
+  `europe-west2`, separate from the Rewards instance/database;
+- database `accqui_platform` and two Cloud IAM database users;
+- `accqui-platform-migrate-prod` and `accqui-platform-runtime-prod` service
+  accounts;
+- three private, uniform-access GCS buckets for recruitment, property evidence
+  and community content.
+
+Cloud SQL is regional, private-IP-only, encrypted in transit, deletion
+protected, storage-auto-growing, backed up with at least 14 retained backups
+and PITR, and uses IAM database authentication. Connector/login IAM is
+conditioned to the exact platform instance. The migration identity gets
+bucket-scoped object administration; runtime gets bucket-scoped object use plus
+logging, metrics and tracing. The script refuses Owner, Editor, Cloud SQL Admin,
+service-account Admin, Storage Admin, Firebase Auth Admin, Secret Manager Admin
+or project-wide Secret Accessor grants. Optional operator impersonation is
+granted only on the two exact service accounts.
+
+The bootstrap imports no data or identities, changes no Identity Platform
+provider, creates no secrets and deploys no service. All four application
+authority variables must be absent or `supabase`; provisioning cannot activate
+Identity Platform, Cloud SQL repositories, GCS object storage or Cloud SQL
+authorisation context.
+
+Run `npm run gcp:cutover:preflight` before any production-foundation review and
+again before cutover. The preflight uses only describe/list/get operations,
+emits aggregate controls with no secret values or user identifiers, and labels
+missing, denied, unavailable and drifted resources separately.
+
+The default `ACCQUI_PREFLIGHT_PHASE=foundation` requires the infrastructure,
+least-privilege IAM, Identity Platform client-signup lock and Google provider to
+be ready while both candidate and production keep all four authority flags off.
+When pointed at a tenant whose ID contains `staging`, it additionally requires
+exactly 302 accounts, 301 disabled and one active. It never prints an account
+identifier.
+
+`ACCQUI_PREFLIGHT_PHASE=activation` is reserved for the accepted maintenance
+window. It requires a non-empty `ACCQUI_CUTOVER_ACCEPTANCE_REF`, all four
+authority flags on both Cloud Run services, and
+`ACCQUI_PLATFORM_WRITES_FROZEN=true`. Do not use activation mode to obtain
+approval; it only verifies an already approved deployment state.
+
+`infra/gcp/cloudbuild-web.yaml` builds and pushes an immutable image only. Its
+four authority substitutions are pinned to `supabase` and are not passed into
+the image. The build fails if a caller attempts to override one with a GCP
+authority value; runtime activation is a separate reviewed deployment step.
 
 ## Cutover order
 

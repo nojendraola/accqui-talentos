@@ -4,6 +4,7 @@ import {
   platformWriteFreezeDecision,
   platformWritesFrozen,
 } from "@/lib/platform/write-freeze";
+import { browserIdentityMode } from "@/lib/auth/browser-identity-mode";
 
 // Refresh Supabase auth cookies on every request so server components
 // always see a valid session. Required by @supabase/ssr.
@@ -32,6 +33,11 @@ export async function proxy(request: NextRequest) {
   }
 
   let response = NextResponse.next({ request });
+
+  // In the final Identity Platform mode there is no Supabase cookie to
+  // refresh. Dual mode intentionally keeps the existing refresh path until
+  // application data access has moved away from Supabase RLS sessions.
+  if (browserIdentityMode() === "identity-platform") return response;
 
   // A fresh clone has no local credentials. Public pages and explicitly
   // development-only design previews must still be inspectable; production
