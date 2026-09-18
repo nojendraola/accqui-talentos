@@ -423,10 +423,16 @@ describe("administration and door authority are separate",
       // the device authenticates as itself rather than as a person, and no
       // network call happens for it to be refused on.
       //
-      // Turning a revocation into an admission change is the queued-until-
-      // reconnect path in the approved operating policy (O2), and if it cannot
-      // wait, the answer is venue operations stopping admission — not a claim
-      // this code cannot keep.
+      // Turning a revocation into an admission change is NOT an approved
+      // policy. `docs/DECISIONS.md` records O1/O2/O3 — which include
+      // "post-pack revocation coordination" — as "Explicit operating-policy
+      // approval remains PENDING", and the document that supersedes those
+      // drafts, `events-scanner-operating-policies.md`, contains no
+      // queued-revocation rule in its CONFIRMED section: §2.5 records only that
+      // the manual admission procedure "will be resolved before live use".
+      //
+      // So what the code does is settled and what staff should do is not. This
+      // test pins the first and must not be read as evidence of the second.
       const administrator = await person({ administers: true });
       const eventId = await publishedEvent(administrator);
       const manager = await person();
@@ -459,11 +465,18 @@ describe("administration and door authority are separate",
 
   /* ── The production door authority still does not exist ───────────────── */
 
-  it("still refuses every production event-staff request", async () => {
-    // This branch gives administration a real identity. It does NOT give the
-    // door one, and nothing here should be read as though it had.
+  it("refuses at the door when there is no way to resolve a session", async () => {
+    // UPDATED BY THE DOOR-IDENTITY INCREMENT, deliberately. This assertion used
+    // to read "still refuses every production event-staff request", because the
+    // production authorizer refused unconditionally and named the identity
+    // bridge as its missing dependency. That dependency now exists and is
+    // consumed, so the blanket refusal is gone on purpose.
+    //
+    // What remains — and what this now pins — is the part that still has to
+    // hold: a service with NO way to establish who is asking refuses outright
+    // rather than shrugging.
     await assert.rejects(
-      createProductionEventStaffAuthorizer().authorize({ "x-accqui-dev-staff-ref": "accqui:x" }),
-      (e) => e instanceof AuthorizationError && /no Events staff authority exists/.test(e.message));
+      createProductionEventStaffAuthorizer().authorize({ authorization: "Bearer anything" }),
+      (e) => e instanceof AuthorizationError && /without a way to resolve/.test(e.message));
   });
 });

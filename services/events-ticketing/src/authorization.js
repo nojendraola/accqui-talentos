@@ -361,21 +361,99 @@ export function resolveMemberAuthorizer(env = process.env, { rewards } = {}) {
 // The second is answered in the database, by `ticketing.event_staff_grants`,
 // on every request (scanning.js). This seam answers only the first.
 //
-// There is NO production event-staff identity: the shared Supabase↔Rewards
-// bridge proves a member, not an Accqui events operator, and this service is
-// not wired to it. So production refuses. Development takes a staff reference
-// from a header behind an explicit flag and labels it unverified — exactly as
-// the development member authorizer does. A grant is still required.
+// The blanket production refusal is GONE. It said "this service is not wired to
+// the Accqui identity bridge", and that stopped being true: administration
+// already resolves a signed-in person through Rewards, and door staff now use
+// the SAME interface — `rewards.resolveMember({ memberToken })`, one call, one
+// answer, the same one customers and administrators get.
+//
+// Nothing else about door authority changed. The grant is still per-event, still
+// `ticketing.event_staff_grants`, still checked live on every request. There is
+// no new identity system, no new role table, and no second verifier: proving who
+// somebody is and deciding they may work a door remain two separate steps, and
+// this seam only ever does the first.
 
 const STAFF_REF = /^[A-Za-z0-9:_@.-]{3,200}$/;
 
+/**
+ * The authorizer for when there is no way to establish who is at the door.
+ *
+ * Reached whenever the service is started without a Rewards adapter that can
+ * resolve a session. "We cannot check who you are" stays an outright refusal
+ * rather than a shrug — but it is no longer the ONLY production answer, because
+ * the dependency it named now exists.
+ */
 export function createProductionEventStaffAuthorizer() {
   return {
     kind: "production",
     async authorize() {
       throw new AuthorizationError(
-        "Event staff identity cannot be verified: no Events staff authority exists and this service "
-        + "is not wired to the Accqui identity bridge.");
+        "Event staff identity cannot be verified: this service was started without a way to "
+        + "resolve a signed-in session.");
+    },
+  };
+}
+
+/**
+ * The real door authorizer: THE SAME member-resolution interface as everybody
+ * else.
+ *
+ * One identity boundary, used three times over: a customer reserving points, an
+ * administrator publishing an event, and now a door manager preparing a pack.
+ * Each is `rewards.resolveMember({ memberToken })`, returning `accqui:<member
+ * id>` — the member, never the provider subject, so a grant survives an
+ * identity-provider change for the same reason an order does.
+ *
+ * ── WHAT THIS DELIBERATELY DOES NOT DO ─────────────────────────────────────
+ * It does not decide anything. `ScanningRepository.requireRole` still reads
+ * `ticketing.event_staff_grants` for THIS event on every request, and a person
+ * with a perfectly good session and no grant is refused exactly as before. No
+ * role table was added, no permission was widened, and holding an
+ * administration grant still confers nothing here.
+ *
+ * ── AND WHAT IT IS NOT ─────────────────────────────────────────────────────
+ * A DEVICE is not a person and never comes through here. A scanner phone
+ * authenticates with its own credential on its own scheme
+ * (`Authorization: Scanner <id>.<secret>`, verified against a stored hash in
+ * scanning.js), because its authority is its enrolment and its authority epoch,
+ * not somebody's session. That separation is what lets a phone keep working
+ * offline, and it is untouched.
+ */
+export function createRewardsEventStaffAuthorizer(rewards) {
+  if (!rewards || typeof rewards.resolveMember !== "function") {
+    throw new Error("A Rewards adapter that can resolve a member session is required");
+  }
+  return {
+    kind: "rewards",
+    async authorize(headers) {
+      const token = bearer(headers.authorization);
+      let resolved;
+      try {
+        resolved = await rewards.resolveMember({ memberToken: token });
+      } catch (error) {
+        if (error?.name === "RewardsUnavailableError") throw new IdentityUnavailableError();
+        if (error?.code === "account_setup_required") {
+          throw new AuthorizationError(
+            "This sign-in has no Accqui membership, so it cannot hold an event role.");
+        }
+        if (error?.code === "account_unavailable" || error?.code === "member_inactive") {
+          throw new AuthorizationError("This account cannot be used at the moment.");
+        }
+        if (error?.code === "customer_session_expired") {
+          throw new AuthenticationError("Your sign-in has expired. Please sign in again.");
+        }
+        if (error?.name === "RewardsRefusedError") throw new AuthenticationError();
+        // An unexpected failure is not permission to proceed.
+        throw new IdentityUnavailableError();
+      }
+      const ref = resolved?.memberRef;
+      if (typeof ref !== "string" || !MEMBER_REF.test(ref) || !ref.startsWith("accqui:")) {
+        throw new IdentityUnavailableError();
+      }
+      // `kind: "EVENT_STAFF"` is what the audit trail records, so a door action
+      // is never confused with an administration one even though the reference
+      // is the same person.
+      return { kind: "EVENT_STAFF", ref, source: "rewards-verified" };
     },
   };
 }
@@ -399,9 +477,21 @@ export function createDevelopmentEventStaffAuthorizer(env = process.env) {
   };
 }
 
-export function resolveEventStaffAuthorizer(env = process.env) {
-  if (env.NODE_ENV !== "production" && env.EVENTS_DEV_EVENT_STAFF_AUTH === "true") {
+/**
+ * Pick a door authorizer.
+ *
+ * `EVENTS_EVENT_STAFF_AUTH=rewards` selects real identity, and it is checked
+ * BEFORE the development flag so a machine configured for real sign-in cannot
+ * silently fall back to a header because somebody left a flag set. In production
+ * the development one cannot be constructed at all, so the only possibilities
+ * there are the real authorizer and the one that refuses.
+ */
+export function resolveEventStaffAuthorizer(env = process.env, { rewards } = {}) {
+  const wantsRewards = env.EVENTS_EVENT_STAFF_AUTH === "rewards";
+  const canResolve = Boolean(rewards && typeof rewards.resolveMember === "function");
+  if (env.NODE_ENV !== "production" && env.EVENTS_DEV_EVENT_STAFF_AUTH === "true" && !wantsRewards) {
     return createDevelopmentEventStaffAuthorizer(env);
   }
+  if (canResolve) return createRewardsEventStaffAuthorizer(rewards);
   return createProductionEventStaffAuthorizer();
 }

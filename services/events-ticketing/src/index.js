@@ -28,7 +28,10 @@ const paymentProvider = resolvePaymentProvider(process.env);
 const webhookSecret = resolveWebhookSecret(process.env);
 const ticketSigner = resolveTicketSigner(process.env);
 const ticketMailer = resolveTicketMailer(process.env);
-const eventStaffAuthorizer = resolveEventStaffAuthorizer(process.env);
+// Door staff are identified at the SAME boundary as customers and
+// administrators: Rewards resolves the signed-in person's own session. Which
+// events they may work is still a per-event grant, checked on every request.
+const eventStaffAuthorizer = resolveEventStaffAuthorizer(process.env, { rewards });
 const scanningTiming = resolveScanningTiming(process.env);
 const port = Number(process.env.PORT ?? 8080);
 // Cloud Run needs 0.0.0.0 (the default). Local development should set

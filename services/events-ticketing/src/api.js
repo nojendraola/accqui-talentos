@@ -655,6 +655,15 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
       // ── Event staff: scanning management ─────────────────────────────────
       // Identity from the event-staff seam; authority from the grants table,
       // checked on every request.
+      // Who this door request is, and nothing else. A READ, with NO event in
+      // it: it deliberately checks no grant, because "who am I signed in as" is
+      // answerable before knowing which event anybody means. Every route that
+      // DOES something still requires a grant for that particular event.
+      if (req.method === "GET" && path === "/v1/event-staff/me") {
+        const actor = await eventStaff(req, null, [], { action: "event_staff.me", requestId });
+        return send(res, 200, { actor: { ref: actor.ref, source: actor.source } }, requestId);
+      }
+
       if (seg[0] === "v1" && seg[1] === "event-staff" && seg[2] === "events") {
         if (req.method === "GET" && seg.length === 3) {
           const actor = await eventStaff(req, null, [], { action: "event_staff.events", requestId });
