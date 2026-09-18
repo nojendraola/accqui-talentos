@@ -423,6 +423,10 @@ storage-loss path.
 **No integration defects were found**, so none were invented: the only changes on this branch are
 the conflict resolutions, the new test file and documentation wording.
 
+**CI on #71** `ffd7dd0`, run 35342659965 — both jobs passed. Events service **412/412** with the
+restricted roles (the 16 separation tests ran, none skipped); staff administration 7; offline
+scanner 7; journey 43; payments/tickets 12; unit **1,184/1,184**; general Playwright 121.
+
 **Still development-only on the door side.** This branch gives ADMINISTRATION a real individual
 identity. The event-staff seam is unchanged — a reference from a header behind a flag — and
 `createProductionEventStaffAuthorizer` still refuses every request. Giving door staff individual
@@ -432,7 +436,7 @@ identity is separate work and nothing here should be read as having done it.
 
 | Worktree | Branch (PR) | HEAD | Uncommitted | CI |
 | --- | --- | --- | --- | --- |
-| `talentos-integration` | `claude/events-scanner-identity-integration` (**#71**, integration) | see git | none | pending first run |
+| `talentos-integration` | `claude/events-scanner-identity-integration` (**#71**, integration) | `ffd7dd0` | none | run 35342659965 — **both jobs passed** |
 | `talentos-times` | `claude/events-same-day-times` (#70) | `d7a9e27` | none | run 35340619164 — **both jobs passed** |
 | `talentos-staff-auth` | `claude/events-staff-identity` (#69) | `934b8bd` | none | run 35338620221 — **both jobs passed** |
 | `talentos-staff` | `claude/events-staff-admin` (#68) | `edaf9e5` | none | run 35297489955 — **both jobs passed** |
