@@ -437,6 +437,8 @@ browser for administration in #69.
 **SIMULATED:** the identity provider, in every test here — a stand-in answering the way the real
 service does. Nothing has contacted hosted Supabase or Identity Platform.
 
+**CI on #72** `c290cf4`, run 35348956745 — both jobs passed.
+
 ### Scanner + staff identity, integrated — draft PR #71 (18 September 2026)
 
 Worktree `talentos-integration`, branch `claude/events-scanner-identity-integration`: #70 with
@@ -509,7 +511,7 @@ identity is separate work and nothing here should be read as having done it.
 
 | Worktree | Branch (PR) | HEAD | Uncommitted | CI |
 | --- | --- | --- | --- | --- |
-| `talentos-door` | `claude/events-door-identity` (**#72**, base #71) | see git | none | pending first run |
+| `talentos-door` | `claude/events-door-identity` (**#72**, base #71) | `c290cf4` | none | run 35348956745 — **both jobs passed** |
 | `talentos-integration` | `claude/events-scanner-identity-integration` (#71, integration) | `c65f588` | none | run 35342659965 — **both jobs passed** |
 | `talentos-times` | `claude/events-same-day-times` (#70) | `d7a9e27` | none | run 35340619164 — **both jobs passed** |
 | `talentos-staff-auth` | `claude/events-staff-identity` (#69) | `934b8bd` | none | run 35338620221 — **both jobs passed** |
