@@ -1,7 +1,5 @@
 import "server-only";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/supabase/types";
 import { communityCloudSqlPlatformRepository } from "@/lib/community/cloud-sql-pool";
 import { CloudSqlCommunityRepository } from "@/lib/community/cloud-sql-repository";
 import {
@@ -13,11 +11,13 @@ import {
   type CommunityShadowObserver,
 } from "@/lib/community/shadow-repository";
 import type { CommunityRepository } from "@/lib/community/types";
+import { supabaseServer } from "@/lib/supabase/server";
 
 type CommunityEnvironment = Readonly<Record<string, string | undefined>>;
 
 export type CommunityRepositoryDependencies = Readonly<{
   environment?: CommunityEnvironment;
+  supabase?: () => Promise<CommunityRepository>;
   cloudSql?: () => CommunityRepository;
   observer?: CommunityShadowObserver;
 }>;
@@ -29,7 +29,7 @@ function normalizedDatabaseUser(value: string | undefined): string {
   return value?.trim().replace(/\.gserviceaccount\.com$/u, "") ?? "";
 }
 
-function assertShadowTarget(environment: CommunityEnvironment): void {
+function target(environment: CommunityEnvironment): "staging" | "production" {
   const deployment = environment.ACCQUI_DEPLOYMENT_ENVIRONMENT?.trim();
   const project = environment.GOOGLE_CLOUD_PROJECT?.trim();
   const instance = environment.ACCQUI_PLATFORM_SQL_INSTANCE?.trim();
@@ -46,42 +46,71 @@ function assertShadowTarget(environment: CommunityEnvironment): void {
     user === `accqui-platform-runtime-stg@${PROJECT}.iam`;
   const production =
     deployment === "production" &&
-    environment.ACCQUI_COMMUNITY_PRODUCTION_SHADOW_READS_APPROVED === "true" &&
     instance === `${PROJECT}:europe-west2:accqui-platform-production` &&
     user === `accqui-platform-runtime-prod@${PROJECT}.iam`;
 
-  if (!staging && !production) {
+  if (staging) return "staging";
+  if (production) return "production";
+  throw new CommunityRepositoryError("COMMUNITY_CLOUDSQL_TARGET_REFUSED");
+}
+
+function assertCloudSqlAuthority(environment: CommunityEnvironment): void {
+  const deployment = target(environment);
+  const productionApproved =
+    deployment === "production" &&
+    environment.ACCQUI_COMMUNITY_PRODUCTION_AUTHORITY_APPROVED === "true";
+  if (
+    environment.ACCQUI_COMMUNITY_CLOUDSQL_WRITES_ENABLED !== "true" ||
+    environment.ACCQUI_BROWSER_IDENTITY_MODE !== "identity-platform" ||
+    (deployment === "production" && !productionApproved)
+  ) {
     throw new CommunityRepositoryError("COMMUNITY_CLOUDSQL_TARGET_REFUSED");
   }
 }
 
+async function supabaseRepository(): Promise<CommunityRepository> {
+  return new SupabaseCommunityRepository(await supabaseServer());
+}
+
 /**
- * Provider selection for Community. Supabase is the only authority and writer.
- * Cloud SQL is reachable solely in explicitly gated read-shadow mode.
+ * Provider selection for Community. Supabase remains the default authority.
+ * Cloud SQL shadowing and authority each require separate, exact fail-closed
+ * gates, and selecting one authority never constructs the other provider.
  */
-export function communityRepository(
-  supabase: SupabaseClient<Database>,
+export async function communityRepository(
   dependencies: CommunityRepositoryDependencies = {},
-): CommunityRepository {
+): Promise<CommunityRepository> {
   const environment = dependencies.environment ?? process.env;
   const mode = environment.ACCQUI_COMMUNITY_REPOSITORY_MODE?.trim() || "supabase";
-  const authoritative = new SupabaseCommunityRepository(supabase);
-
-  if (mode === "supabase") return authoritative;
-  if (mode !== "shadow-read" && mode !== "shadow") {
+  if (!["supabase", "shadow-read", "shadow", "cloud-sql"].includes(mode)) {
     throw new CommunityRepositoryError("COMMUNITY_REPOSITORY_MODE_INVALID");
   }
+  const cloudSql = () =>
+    dependencies.cloudSql?.() ??
+    new CloudSqlCommunityRepository(communityCloudSqlPlatformRepository());
+
+  if (mode === "cloud-sql") {
+    assertCloudSqlAuthority(environment);
+    return cloudSql();
+  }
+
+  if (environment.ACCQUI_COMMUNITY_CLOUDSQL_WRITES_ENABLED === "true") {
+    throw new CommunityRepositoryError("COMMUNITY_SHADOW_GATE_CLOSED");
+  }
+
+  const authoritative = await (dependencies.supabase?.() ?? supabaseRepository());
+
+  if (mode === "supabase") return authoritative;
   if (
     environment.ACCQUI_COMMUNITY_SHADOW_READS_ENABLED !== "true" ||
-    environment.ACCQUI_COMMUNITY_CLOUDSQL_WRITES_ENABLED === "true"
+    environment.ACCQUI_COMMUNITY_CLOUDSQL_WRITES_ENABLED === "true" ||
+    (target(environment) === "production" &&
+      environment.ACCQUI_COMMUNITY_PRODUCTION_SHADOW_READS_APPROVED !== "true")
   ) {
     throw new CommunityRepositoryError("COMMUNITY_SHADOW_GATE_CLOSED");
   }
-  assertShadowTarget(environment);
 
-  const shadow =
-    dependencies.cloudSql?.() ??
-    new CloudSqlCommunityRepository(communityCloudSqlPlatformRepository());
+  const shadow = cloudSql();
   return new ShadowReadCommunityRepository(
     authoritative,
     shadow,

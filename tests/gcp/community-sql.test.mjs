@@ -18,6 +18,18 @@ const runtimeAcceptance = await readFile(
   resolve(sqlDir, "003_community_runtime_acceptance.sql"),
   "utf8",
 );
+const authorityMigration = await readFile(
+  resolve(sqlDir, "004_community_authority_runtime.sql"),
+  "utf8",
+);
+const authorityAcceptance = await readFile(
+  resolve(sqlDir, "005_community_authority_acceptance.sql"),
+  "utf8",
+);
+const writeAcceptance = await readFile(
+  resolve(sqlDir, "006_community_write_acceptance.sql"),
+  "utf8",
+);
 
 test("community migration is exact-target, transactional and read-only", () => {
   assert.match(migration, /current_database\(\) <> 'accqui_platform'/);
@@ -98,4 +110,58 @@ test("runtime acceptance is read-only, actor-bound and rollback-only", () => {
   assert.match(runtimeAcceptance, /SELECT pg_catalog\.count\(\*\) FROM public\.community_posts/);
   assert.match(runtimeAcceptance, /\bROLLBACK;\s*$/);
   assert.doesNotMatch(runtimeAcceptance, /\bCOMMIT\b/i);
+});
+
+test("community authority uses narrow definer functions without table grants", () => {
+  assert.match(authorityMigration, /current_database\(\) <> 'accqui_platform'/);
+  assert.match(authorityMigration, /session_user <> current_user/);
+  assert.match(
+    authorityMigration,
+    /FUNCTION accqui_runtime\.create_community_discussion/,
+  );
+  assert.match(
+    authorityMigration,
+    /FUNCTION accqui_runtime\.add_community_comment/,
+  );
+  assert.match(authorityMigration, /SECURITY DEFINER/g);
+  assert.match(authorityMigration, /SET search_path = ''/g);
+  assert.match(authorityMigration, /actor_id uuid := app_identity\.current_user_id\(\)/g);
+  assert.match(authorityMigration, /GRANT EXECUTE ON FUNCTION/);
+  assert.match(
+    authorityMigration,
+    /REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER/,
+  );
+  assert.doesNotMatch(authorityMigration, /GRANT\s+(?:INSERT|UPDATE|DELETE|ALL)\b/i);
+  assert.match(authorityMigration, /\bCOMMIT;\s*$/);
+});
+
+test("community authority catalog acceptance verifies least privilege", () => {
+  assert.match(authorityAcceptance, /\bBEGIN;/);
+  assert.match(authorityAcceptance, /has_table_privilege/);
+  assert.match(authorityAcceptance, /function_record\.prosecdef/);
+  assert.match(authorityAcceptance, /function_record\.provolatile <> 'v'/);
+  assert.match(authorityAcceptance, /pg_catalog\.aclexplode/);
+  assert.match(authorityAcceptance, /has_function_privilege/);
+  assert.match(authorityAcceptance, /\bROLLBACK;\s*$/);
+  assert.doesNotMatch(authorityAcceptance, /\bCOMMIT\b/i);
+});
+
+test("community write acceptance is staging-only, actor-bound and rollback-only", () => {
+  assert.match(
+    writeAcceptance,
+    /accqui-platform-runtime-stg@accqui-rewards-production\.iam/,
+  );
+  assert.doesNotMatch(
+    writeAcceptance,
+    /accqui-platform-runtime-prod@accqui-rewards-production\.iam/,
+  );
+  assert.match(writeAcceptance, /:'community_acceptance_actor_id'::uuid/);
+  assert.match(writeAcceptance, /app_identity\.current_user_id\(\)/);
+  assert.match(
+    writeAcceptance,
+    /accqui_runtime\.create_community_discussion/,
+  );
+  assert.match(writeAcceptance, /accqui_runtime\.add_community_comment/);
+  assert.match(writeAcceptance, /\bROLLBACK;\s*$/);
+  assert.doesNotMatch(writeAcceptance, /\bCOMMIT\b/i);
 });

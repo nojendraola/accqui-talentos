@@ -3,8 +3,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
 import { CommentForm } from "@/components/community/CommentForm";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
 import { PublicNav } from "@/components/marketing/PublicNav";
 import { buildMetadata } from "@/lib/seo";
 import { communityRepository } from "@/lib/community";
@@ -18,13 +18,10 @@ export async function generateMetadata({
   params: Promise<{ postId: string }>;
 }): Promise<Metadata> {
   const { postId } = await params;
-  const supabase = await supabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const post = user
-    ? await communityRepository(supabase)
-        .getPost({ userId: user.id }, postId)
+  const current = await currentBrowserIdentity();
+  const post = current.ok
+    ? await (await communityRepository())
+        .getPost({ userId: current.identity.userId }, postId)
         .catch(() => null)
     : null;
   const title = post?.title ? `${post.title}: Community` : "Discussion";
@@ -57,14 +54,9 @@ export default async function CommunityPostPage({
   params: Promise<{ postId: string }>;
 }) {
   const { postId } = await params;
-  const supabase = await supabaseServer();
+  const current = await currentBrowserIdentity();
 
-  // Check session — RLS requires authentication
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  if (!current.ok) {
     // Redirect via the signed-out prompt pattern (mirror portal)
     return (
       <div className="dsgn-play">
@@ -93,8 +85,8 @@ export default async function CommunityPostPage({
     );
   }
 
-  const thread = await communityRepository(supabase)
-    .getThread({ userId: user.id }, postId)
+  const thread = await (await communityRepository())
+    .getThread({ userId: current.identity.userId }, postId)
     .catch(() => null);
   if (!thread) notFound();
   const { post, comments } = thread;

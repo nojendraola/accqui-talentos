@@ -17,12 +17,13 @@ this ledger. Those operations retain the checkpoints in the main cutover plan.
 ## Refreshed source baseline
 
 Before the first slice, `node scripts/gcp/source-authority-inventory.mjs`
-scanned 564 source files and reported 209 direct Supabase-coupled files:
+scanned 564 source files and reported 209 direct Supabase-coupled files. After
+the account-shell and Community slices, 205 coupled files remain:
 
 | Category | Files | Removal gate |
 | --- | ---: | --- |
 | Database/PostgREST/RPC | 150 | No live page, route, action or worker calls PostgREST/RPC |
-| Authentication | 46 | Identity Platform sessions serve every web/native identity path |
+| Authentication | 43 | Identity Platform sessions serve every web/native identity path |
 | Storage | 18 | Every object flow uses the authorised GCS object-store boundary |
 | Client/configuration | 39 | No production Supabase client or runtime variable remains |
 | Realtime | 0 | No source migration required |
@@ -62,14 +63,43 @@ display remains `Member`, and no write or production authority behaviour
 changes. The post-slice inventory is 208 coupled files, with the database
 category reduced from 150 to 149.
 
+## Community authority slice
+
+The Community home, discussion page and write actions now resolve their actor
+through `currentBrowserIdentity` and obtain persistence through one async,
+provider-neutral repository selector. The Cloud SQL authority path does not
+construct a Supabase client. It remains unreachable unless all of these agree:
+
+1. the exact staging or production Cloud SQL target and IAM database user;
+2. `ACCQUI_COMMUNITY_REPOSITORY_MODE=cloud-sql`;
+3. `ACCQUI_COMMUNITY_CLOUDSQL_WRITES_ENABLED=true`;
+4. `ACCQUI_BROWSER_IDENTITY_MODE=identity-platform`; and
+5. for production only,
+   `ACCQUI_COMMUNITY_PRODUCTION_AUTHORITY_APPROVED=true`.
+
+The target database contract exposes two actor-bound `SECURITY DEFINER`
+functions for discussion and comment creation. The runtime IAM role receives
+function execution only and retains no direct table-write privileges. The
+functions obtain the author solely from `app_identity.current_user_id()`, use an
+empty search path, validate lengths again in PostgreSQL and run inside the
+existing bounded actor transaction. Installation, catalog acceptance and a
+staging-only rollback write matrix are committed as migrations 004–006.
+
+No Community authority flag has been enabled in any deployed environment. The
+source inventory fell from 208 to 205 coupled files and authentication coupling
+from 46 to 43; database coupling remains 149 because the rollback-period
+Supabase adapter is intentionally retained.
+
 ## Baseline validation
 
 - ESLint: pass with pre-existing warnings only.
 - Banned-language gate: pass.
 - Application TypeScript: pass.
 - E2E TypeScript: pass.
-- Unit suite: 77 files and 1,195 tests pass.
+- Unit suite: 77 files and 1,197 tests pass.
 - First-slice repository test: 13 tests pass.
+- Community repository tests: 13 tests pass.
+- Community SQL contract tests: 9 tests pass.
 - Local production build: the first attempt was interrupted after filesystem
   conflict copies appeared in generated `.next` output; the clean retry also
   stalled in local Turbopack while the exact base commit's GitHub production
