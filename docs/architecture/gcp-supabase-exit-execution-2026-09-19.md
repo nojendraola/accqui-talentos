@@ -76,7 +76,10 @@ construct a Supabase client. It remains unreachable unless all of these agree:
 3. `ACCQUI_COMMUNITY_CLOUDSQL_WRITES_ENABLED=true`;
 4. `ACCQUI_BROWSER_IDENTITY_MODE=identity-platform`; and
 5. for production only,
-   `ACCQUI_COMMUNITY_PRODUCTION_AUTHORITY_APPROVED=true`.
+   `ACCQUI_COMMUNITY_PRODUCTION_AUTHORITY_APPROVED=true`; and
+6. for production only, after database-enforced source write refusal has been
+   tested against every old deployment path,
+   `ACCQUI_COMMUNITY_SUPABASE_WRITE_FREEZE_CONFIRMED=true`.
 
 The target database contract exposes two actor-bound `SECURITY DEFINER`
 functions for discussion and comment creation. The runtime IAM role receives
@@ -90,6 +93,12 @@ No Community authority flag has been enabled in any deployed environment. The
 source inventory fell from 208 to 205 coupled files and authentication coupling
 from 46 to 43; database coupling remains 149 because the rollback-period
 Supabase adapter is intentionally retained.
+
+The production freeze-confirmation variable is an application-side interlock,
+not the freeze itself. Cutover still requires revoking/refusing Community
+writes at the Supabase database boundary and proving old immutable deployments
+cannot insert before any Cloud SQL writer is enabled. This prevents a rolling
+deployment from becoming two simultaneous authorities.
 
 ## Property browser-identity slice
 
@@ -115,9 +124,11 @@ Admin settings and team pages now read the caller's profile through the account
 portal repository after provider-neutral identity verification. The manual AI
 review route delegates authentication and role enforcement to the shared admin
 guard instead of repeating a cookie-authenticated profile query. Admin invite
-landing and acceptance flows now verify the selected browser identity, resolve
-the exact UID's profile email, and retain their case-insensitive email-match
-defence before promoting that same UID.
+landing and acceptance flows now verify the selected browser identity, require
+an email verified by that identity provider, and retain their case-insensitive
+email-match defence before promoting that same UID. Dual mode exposes the email
+only when both verified providers agree; user-editable profile email is never
+an invitation authority signal.
 
 Invite mutation, promotion, audit and AI review persistence remain on the
 Supabase authority. This slice only removes duplicate authentication/profile
@@ -130,10 +141,14 @@ coupled files: 27 auth, 146 database, 18 storage and 39 client/config.
 - Banned-language gate: pass.
 - Application TypeScript: pass.
 - E2E TypeScript: pass.
-- Unit suite: 77 files and 1,200 tests pass.
+- Unit suite: 77 files and 1,202 tests pass.
 - First-slice repository test: 13 tests pass.
 - Community repository tests: 13 tests pass.
 - Community SQL contract tests: 9 tests pass.
+- Security review: the admin-invite profile-email binding finding is fixed and
+  independently re-verified; the Community dual-writer finding is mitigated by
+  the production freeze interlock and retains an explicit operational cutover
+  check because application code cannot itself prove Supabase is read-only.
 - Local production build: the first attempt was interrupted after filesystem
   conflict copies appeared in generated `.next` output; the clean retry also
   stalled in local Turbopack while the exact base commit's GitHub production

@@ -435,6 +435,7 @@ describe("communityRepository selection", () => {
         environment: {
           ...production,
           ACCQUI_COMMUNITY_PRODUCTION_AUTHORITY_APPROVED: "true",
+          ACCQUI_COMMUNITY_SUPABASE_WRITE_FREEZE_CONFIRMED: "true",
         },
         cloudSql,
       }),

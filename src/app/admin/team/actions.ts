@@ -21,7 +21,6 @@ import { createHash, randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { requireSuperAdmin, requireAdmin } from "@/lib/admin/guards";
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
-import { getOwnProfile } from "@/lib/account/profile";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { logAudit } from "@/lib/audit";
 import { sendAdminInvite } from "@/lib/email/resend";
@@ -259,11 +258,10 @@ export async function acceptAdminInviteAction(
       message: "Sign in or create an account first, then click the invite link again.",
     };
   }
-  const ownProfile = await getOwnProfile(current.identity.userId);
-  if (!ownProfile.ok) {
-    return { ok: false, message: "We couldn't verify your account profile." };
+  if (!current.identity.verifiedEmail) {
+    return { ok: false, message: "Verify your sign-in email before accepting." };
   }
-  const userEmail = ownProfile.profile.email.toLowerCase();
+  const userEmail = current.identity.verifiedEmail;
 
   const admin = supabaseAdmin();
   const token_hash = hashToken(token);

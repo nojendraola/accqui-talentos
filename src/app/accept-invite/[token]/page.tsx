@@ -13,7 +13,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createHash } from "node:crypto";
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
-import { getOwnProfile } from "@/lib/account/profile";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { AcceptInviteClient } from "@/components/admin/AcceptInviteClient";
@@ -127,11 +126,8 @@ export default async function AcceptInvitePage({
 
   // Check auth state.
   const current = await currentBrowserIdentity();
-  const ownProfile = current.ok
-    ? await getOwnProfile(current.identity.userId)
-    : null;
-  const signedInEmail = ownProfile?.ok
-    ? ownProfile.profile.email.toLowerCase()
+  const signedInEmail = current.ok
+    ? (current.identity.verifiedEmail ?? null)
     : null;
   const inviteEmail = invite.email.toLowerCase();
 

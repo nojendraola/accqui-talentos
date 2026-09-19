@@ -119,4 +119,22 @@ describe("Identity Platform session verification", () => {
       verifyIdentityPlatformSession("cookie", config, { auth: tenantAuth }),
     ).rejects.toBeInstanceOf(IdentityPlatformSessionRejectedError);
   });
+
+  it("returns an email only when the tenant token marks it verified", async () => {
+    const verified = auth({
+      verifySessionCookie: vi.fn(async () =>
+        decoded({ email: " Founder@Accqui.com ", email_verified: true })),
+    });
+    await expect(
+      verifyIdentityPlatformSession("cookie", config, { auth: verified }),
+    ).resolves.toEqual({ uid: UID, verifiedEmail: "founder@accqui.com" });
+
+    const unverified = auth({
+      verifySessionCookie: vi.fn(async () =>
+        decoded({ email: "founder@accqui.com", email_verified: false })),
+    });
+    await expect(
+      verifyIdentityPlatformSession("cookie", config, { auth: unverified }),
+    ).resolves.toEqual({ uid: UID });
+  });
 });

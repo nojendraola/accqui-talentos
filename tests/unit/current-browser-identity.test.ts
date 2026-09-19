@@ -92,6 +92,42 @@ describe("current browser identity", () => {
     expect(mismatched).toEqual({ ok: false, reason: "identity-mismatch" });
   });
 
+  it("exposes a security-sensitive email only when selected providers agree", async () => {
+    await expect(
+      currentBrowserIdentity({
+        env: testEnv({ ACCQUI_BROWSER_IDENTITY_MODE: "dual" }),
+        readSupabase: async () => ({
+          status: "authenticated",
+          userId: USER_ID,
+          verifiedEmail: "founder@accqui.com",
+        }),
+        readIdentityPlatform: async () => ({
+          status: "authenticated",
+          userId: USER_ID,
+          verifiedEmail: "founder@accqui.com",
+        }),
+      }),
+    ).resolves.toMatchObject({
+      ok: true,
+      identity: { verifiedEmail: "founder@accqui.com" },
+    });
+
+    const mismatch = await currentBrowserIdentity({
+      env: testEnv({ ACCQUI_BROWSER_IDENTITY_MODE: "dual" }),
+      readSupabase: async () => ({
+        status: "authenticated",
+        userId: USER_ID,
+        verifiedEmail: "first@accqui.com",
+      }),
+      readIdentityPlatform: async () => ({
+        status: "authenticated",
+        userId: USER_ID,
+        verifiedEmail: "second@accqui.com",
+      }),
+    });
+    expect(mismatch.ok && mismatch.identity.verifiedEmail).toBeFalsy();
+  });
+
   it("accepts a Supabase-only legacy session only inside the bounded grace window", async () => {
     await expect(
       currentBrowserIdentity({
@@ -202,7 +238,7 @@ describe("current browser identity", () => {
     ]) {
       const source = readFileSync(new URL(path, import.meta.url), "utf8");
       expect(source).toContain("currentBrowserIdentity");
-      expect(source).toContain("getOwnProfile");
+      expect(source).toContain("verifiedEmail");
       expect(source).not.toContain("supabaseServer");
       expect(source).not.toContain(".auth.getUser(");
     }

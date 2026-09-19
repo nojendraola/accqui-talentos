@@ -58,7 +58,8 @@ function assertCloudSqlAuthority(environment: CommunityEnvironment): void {
   const deployment = target(environment);
   const productionApproved =
     deployment === "production" &&
-    environment.ACCQUI_COMMUNITY_PRODUCTION_AUTHORITY_APPROVED === "true";
+    environment.ACCQUI_COMMUNITY_PRODUCTION_AUTHORITY_APPROVED === "true" &&
+    environment.ACCQUI_COMMUNITY_SUPABASE_WRITE_FREEZE_CONFIRMED === "true";
   if (
     environment.ACCQUI_COMMUNITY_CLOUDSQL_WRITES_ENABLED !== "true" ||
     environment.ACCQUI_BROWSER_IDENTITY_MODE !== "identity-platform" ||
