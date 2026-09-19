@@ -183,7 +183,7 @@ async function cleanupFromEnvironment(object: RecordPhotoObject): Promise<void> 
 // ── Best-effort EXIF ────────────────────────────────────────────────────────
 
 /**
- * Pull DateTimeOriginal from the already verified authoritative bytes. JPEG
+ * Pull DateTimeOriginal from the already validated authoritative bytes. JPEG
  * only: that's the common,
  * trivially-extractable case. HEIC and anything else returns null — the UI
  * copes, and created_at remains the receipt timestamp regardless.
