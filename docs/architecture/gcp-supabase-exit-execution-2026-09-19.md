@@ -18,13 +18,13 @@ this ledger. Those operations retain the checkpoints in the main cutover plan.
 
 Before the first slice, `node scripts/gcp/source-authority-inventory.mjs`
 scanned 564 source files and reported 209 direct Supabase-coupled files. After
-the account-shell, Community and property-identity slices, 201 coupled files
+the account-shell, Community, property-identity and admin-identity slices, 198 coupled files
 remain:
 
 | Category | Files | Removal gate |
 | --- | ---: | --- |
-| Database/PostgREST/RPC | 150 | No live page, route, action or worker calls PostgREST/RPC |
-| Authentication | 32 | Identity Platform sessions serve every web/native identity path |
+| Database/PostgREST/RPC | 146 | No live page, route, action or worker calls PostgREST/RPC |
+| Authentication | 27 | Identity Platform sessions serve every web/native identity path |
 | Storage | 18 | Every object flow uses the authorised GCS object-store boundary |
 | Client/configuration | 39 | No production Supabase client or runtime variable remains |
 | Realtime | 0 | No source migration required |
@@ -109,13 +109,28 @@ prevents the eleven surfaces from reintroducing `supabaseServer` or direct
 `auth.getUser` calls. The source inventory is now 201 coupled files, including
 32 auth-coupled files; database and storage counts remain 149 and 18.
 
+## Admin and invitation identity slice
+
+Admin settings and team pages now read the caller's profile through the account
+portal repository after provider-neutral identity verification. The manual AI
+review route delegates authentication and role enforcement to the shared admin
+guard instead of repeating a cookie-authenticated profile query. Admin invite
+landing and acceptance flows now verify the selected browser identity, resolve
+the exact UID's profile email, and retain their case-insensitive email-match
+defence before promoting that same UID.
+
+Invite mutation, promotion, audit and AI review persistence remain on the
+Supabase authority. This slice only removes duplicate authentication/profile
+reads and adds bounded call-site regression tests. The inventory is now 198
+coupled files: 27 auth, 146 database, 18 storage and 39 client/config.
+
 ## Baseline validation
 
 - ESLint: pass with pre-existing warnings only.
 - Banned-language gate: pass.
 - Application TypeScript: pass.
 - E2E TypeScript: pass.
-- Unit suite: 77 files and 1,199 tests pass.
+- Unit suite: 77 files and 1,200 tests pass.
 - First-slice repository test: 13 tests pass.
 - Community repository tests: 13 tests pass.
 - Community SQL contract tests: 9 tests pass.

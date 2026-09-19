@@ -20,7 +20,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { requireSuperAdmin, requireAdmin } from "@/lib/admin/guards";
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { getOwnProfile } from "@/lib/account/profile";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { logAudit } from "@/lib/audit";
 import { sendAdminInvite } from "@/lib/email/resend";
@@ -251,15 +252,18 @@ export async function acceptAdminInviteAction(
   }
 
   // Must be signed in.
-  const supabase = await supabaseServer();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
+  const current = await currentBrowserIdentity();
+  if (!current.ok) {
     return {
       ok: false,
       message: "Sign in or create an account first, then click the invite link again.",
     };
   }
-  const userEmail = user.email?.toLowerCase() ?? "";
+  const ownProfile = await getOwnProfile(current.identity.userId);
+  if (!ownProfile.ok) {
+    return { ok: false, message: "We couldn't verify your account profile." };
+  }
+  const userEmail = ownProfile.profile.email.toLowerCase();
 
   const admin = supabaseAdmin();
   const token_hash = hashToken(token);
@@ -295,7 +299,7 @@ export async function acceptAdminInviteAction(
   const { error: promoteErr } = await admin
     .from("profiles")
     .update({ role: invite.role as "admin" })
-    .eq("id", user.id);
+    .eq("id", current.identity.userId);
   if (promoteErr) {
     console.error("[admin-invite] promote failed:", promoteErr.message);
     return {
@@ -309,7 +313,7 @@ export async function acceptAdminInviteAction(
     .from("admin_invites")
     .update({
       accepted_at: new Date().toISOString(),
-      accepted_by: user.id,
+      accepted_by: current.identity.userId,
     })
     .eq("id", invite.id);
 
@@ -317,7 +321,7 @@ export async function acceptAdminInviteAction(
     action: "admin_invite_accept",
     entityType: "admin_invite",
     entityId: invite.id,
-    actorId: user.id,
+    actorId: current.identity.userId,
     actorEmail: userEmail,
     metadata: { role: invite.role },
   });

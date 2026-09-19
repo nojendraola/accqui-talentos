@@ -12,7 +12,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createHash } from "node:crypto";
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { getOwnProfile } from "@/lib/account/profile";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { AcceptInviteClient } from "@/components/admin/AcceptInviteClient";
@@ -125,13 +126,17 @@ export default async function AcceptInvitePage({
   }
 
   // Check auth state.
-  const supabase = await supabaseServer();
-  const { data: { user } } = await supabase.auth.getUser();
-  const signedInEmail = user?.email?.toLowerCase() ?? null;
+  const current = await currentBrowserIdentity();
+  const ownProfile = current.ok
+    ? await getOwnProfile(current.identity.userId)
+    : null;
+  const signedInEmail = ownProfile?.ok
+    ? ownProfile.profile.email.toLowerCase()
+    : null;
   const inviteEmail = invite.email.toLowerCase();
 
   // Path 3 — signed out.
-  if (!user) {
+  if (!current.ok) {
     // Pre-fill the email on signup/signin so the invitee doesn't have to
     // retype (SignInForm/SignUpForm read ?email= via useSearchParams).
     const next = `/accept-invite/${encodeURIComponent(token)}`;

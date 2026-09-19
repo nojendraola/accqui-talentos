@@ -347,6 +347,8 @@ describe("exact-UID source boundary", () => {
       "../../src/app/portal/feedback/page.tsx",
       "../../src/app/portal/settings/page.tsx",
       "../../src/app/portal/data/page.tsx",
+      "../../src/app/admin/settings/page.tsx",
+      "../../src/app/admin/team/page.tsx",
     ]) {
       const page = readFileSync(new URL(path, import.meta.url), "utf8");
       expect(page).toMatch(/accountPortalReadRepository|getOwnProfile/u);

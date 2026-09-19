@@ -194,6 +194,27 @@ describe("current browser identity", () => {
       expect(source).not.toContain(".auth.getUser(");
     }
   });
+
+  it("keeps admin invite and AI gates behind shared identity boundaries", () => {
+    for (const path of [
+      "../../src/app/accept-invite/[token]/page.tsx",
+      "../../src/app/admin/team/actions.ts",
+    ]) {
+      const source = readFileSync(new URL(path, import.meta.url), "utf8");
+      expect(source).toContain("currentBrowserIdentity");
+      expect(source).toContain("getOwnProfile");
+      expect(source).not.toContain("supabaseServer");
+      expect(source).not.toContain(".auth.getUser(");
+    }
+
+    const aiRoute = readFileSync(
+      new URL("../../src/app/api/ai-review/route.ts", import.meta.url),
+      "utf8",
+    );
+    expect(aiRoute).toContain("authorizeAdmin");
+    expect(aiRoute).not.toContain("supabaseServer");
+    expect(aiRoute).not.toContain(".auth.getUser(");
+  });
 });
 
 describe("dual legacy grace configuration", () => {

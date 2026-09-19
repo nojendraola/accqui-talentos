@@ -9,14 +9,13 @@
 
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { accountPortalReadRepository } from "@/lib/portal";
 import { listTeamAction, listInvitesAction } from "./actions";
 import { TeamPanel } from "@/components/admin/TeamPanel";
 
-// Server-rendered on demand. This page reads Supabase, so prerendering it at
-// build time requires credentials the build environment does not (and should not)
-// have — an admin page baked into static HTML at build time is also the wrong
-// shape regardless of env.
+// Server-rendered on demand. This page reads the selected account repository;
+// an admin page baked into static HTML at build time is the wrong shape.
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
@@ -27,15 +26,12 @@ export const metadata: Metadata = {
 export default async function AdminTeamPage() {
   // Resolve the current user's role to gate the invite/revoke controls.
   // (The actions also re-check on every call; this is purely for UI state.)
-  const supabase = await supabaseServer();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/auth/signin?next=/admin/team");
+  const current = await currentBrowserIdentity();
+  if (!current.ok) redirect("/auth/signin?next=/admin/team");
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .maybeSingle();
+  const profile = await accountPortalReadRepository()
+    .getOwnProfile({ userId: current.identity.userId })
+    .catch(() => null);
   const role = profile?.role;
   if (role !== "admin" && role !== "super_admin") {
     redirect("/portal");
