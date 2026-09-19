@@ -19,17 +19,11 @@
 // becomes a callable action reference, and a re-exported type compiles to an
 // undefined runtime identifier — a 500 on any page that imports it.
 
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserUserId } from "@/lib/auth/current-browser-identity";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getPropertyAuthority } from "@/lib/property/access";
 import { hashPropertyInviteToken } from "@/lib/property/invitations";
 import type { PendingInvite, InviteeView } from "@/lib/property/invites";
-
-async function currentUserId(): Promise<string | null> {
-  const supabase = await supabaseServer();
-  const { data } = await supabase.auth.getUser();
-  return data.user?.id ?? null;
-}
 
 /**
  * Invitations still outstanding on a property, for the person who can manage it.
@@ -40,7 +34,7 @@ async function currentUserId(): Promise<string | null> {
 export async function listPendingInvites(
   propertyId: string,
 ): Promise<PendingInvite[]> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return [];
 
   const authority = await getPropertyAuthority(String(propertyId ?? ""), userId);
@@ -72,7 +66,7 @@ export async function revokePropertyInvitation(
   propertyId: string,
   invitationId: string,
 ): Promise<{ ok: boolean; message?: string }> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return { ok: false, message: "Please sign in first." };
 
   const authority = await getPropertyAuthority(String(propertyId ?? ""), userId);

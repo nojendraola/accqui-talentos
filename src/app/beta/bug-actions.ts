@@ -5,7 +5,7 @@
 // cookie-backed server client and attach reporter_id + email when present.
 // The insert itself goes through supabaseAdmin (service role) so anon users
 // can file reports without requiring an explicit anon INSERT RLS policy.
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 
@@ -49,28 +49,19 @@ export async function submitBugReport(
   const reporterUrl = input.url.trim() || null;
 
   // ── Read optional session ───────────────────────────────────────────────
-  // We try to attach the authenticated user's id and email. If they aren't
-  // signed in (or the session is expired), reporter_id stays null and we fall
-  // back to whatever email they typed into the form.
+  // Attach only an exact server-verified UID. Email is form-provided and is
+  // never used as an identity fallback.
   let reporterId: string | null = null;
-  let resolvedEmail: string | null = null;
 
   try {
-    const supabase = await supabaseServer();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      reporterId = user.id;
-      resolvedEmail = user.email ?? null;
-    }
+    const identity = await currentBrowserIdentity();
+    if (identity.ok) reporterId = identity.identity.userId;
   } catch {
     // Session read failure is non-fatal — we carry on as anon.
   }
 
-  // If no authenticated email, use the form-provided email (may also be null).
-  if (!resolvedEmail) {
-    const formEmail = input.email.trim();
-    resolvedEmail = formEmail || null;
-  }
+  const formEmail = input.email.trim();
+  const resolvedEmail = formEmail || null;
 
   // ── Insert via service role ─────────────────────────────────────────────
   const db = supabaseAdmin();

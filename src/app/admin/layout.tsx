@@ -6,7 +6,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { AdminMobileNav } from "@/components/admin/AdminMobileNav";
 import { NotificationBell } from "@/components/NotificationBell";
@@ -45,23 +46,20 @@ export default async function AdminLayout({
 
   // Paused-template banner — a paused email template skips every send
   // silently, so the fact must be visible on every admin page, not only on
-  // /admin/emails. Read via the user's session (admins have an RLS read
-  // policy on email_template_overrides). Resilient by design: a failed read
-  // renders no banner rather than crashing the whole admin shell — the Email
-  // health page still surfaces the resulting skipped sends.
+  // /admin/emails. The service-role read happens only after the provider-neutral
+  // identity has resolved and that exact id has an admin profile. Resilient by
+  // design: a failed read renders no banner rather than crashing the whole admin
+  // shell — the Email health page still surfaces the resulting skipped sends.
   let pausedTemplateKeys: string[] = [];
   if (!designPreview) {
-    const supabase = await supabaseServer();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) redirect("/");
+    const current = await currentBrowserIdentity();
+    if (!current.ok) redirect("/");
+    const supabase = supabaseAdmin();
 
     const { data: accountProfile } = await supabase
       .from("profiles")
       .select("role, full_name, email")
-      .eq("id", user.id)
+      .eq("id", current.identity.userId)
       .maybeSingle();
 
     if (

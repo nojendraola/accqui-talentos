@@ -15,7 +15,11 @@
 
 import { useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-import { createUploadUrl, recordUpload } from "@/app/join/apply/draft-actions";
+import { recordUpload } from "@/app/join/apply/draft-actions";
+import {
+  createRecruitmentUploadAuthorization,
+  observeRecruitmentUpload,
+} from "@/app/join/apply/voice-actions";
 import {
   UPLOAD_LIMITS,
   CANDIDATE_EXT_TO_MIME,
@@ -111,11 +115,11 @@ export function UploadField(props: {
       //    BOTH anon and signed-in applicants — a direct browser upload to the
       //    <applicantId>/ folder is rejected by storage RLS when the user is
       //    signed in (the folder must match their auth.uid()).
-      const signed = await createUploadUrl({
+      const signed = await createRecruitmentUploadAuthorization({
         applicantId: props.applicantId,
         kind: props.kind,
-        bucket: BUCKET,
-        ext,
+        contentType: resolvedType,
+        sizeBytes: file.size,
       });
       if (!signed.ok) {
         setState({
@@ -165,7 +169,25 @@ export function UploadField(props: {
         if (timeoutId) clearTimeout(timeoutId);
       }
 
-      // 4. Record the upload via a server action (service-role).
+      // 4. Verify the stored object through the server-owned storage seam.
+      //    In explicitly gated shadow mode this also compares GCS metadata,
+      //    but never copies bytes or changes the authoritative result.
+      const observed = await observeRecruitmentUpload({
+        applicantId: props.applicantId,
+        kind: props.kind,
+        contentType: resolvedType,
+        sizeBytes: file.size,
+        path: signed.path,
+      });
+      if (!observed.ok) {
+        setState({
+          phase: "error",
+          message: "Uploaded, but we couldn't verify the file. Try again?",
+        });
+        return;
+      }
+
+      // 5. Record the upload via a server action (service-role).
       const rec = await recordUpload({
         applicantId: props.applicantId,
         kind: props.kind,

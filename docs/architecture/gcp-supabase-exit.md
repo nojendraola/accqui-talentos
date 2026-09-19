@@ -239,15 +239,16 @@ backup/restore and denial tests. No user traffic is routed to it.
 
 ### Phase 2 — identity rehearsal
 
-Status: **all 302 accounts imported into the disabled isolated staging tenant;
-provider activation and sign-in acceptance remain open**.
+Status: **all 302 accounts imported into the isolated staging tenant; Google,
+reset and disabled-account acceptance pass, with the founder existing-password
+check still requiring founder entry**.
 
 The 17 September rehearsal preserved all 302 source UIDs and imported 296 valid
-bcrypt hashes with zero failures. The 31 Google provider subjects are retained
-in the sealed migration export but were not activated because the staging
-tenant has no approved Google OAuth provider configuration. The tenant was
-disabled immediately after the import. No sessions, refresh tokens, recovery
-tokens or confirmation tokens were copied.
+bcrypt hashes with zero failures. All 31 Google provider links are configured
+in the isolated tenant. Google sign-in, password-reset request and an exact
+disabled-account test pass. The tenant contains 302 users: 301 disabled and
+only the founder account active. No sessions, refresh tokens, recovery tokens
+or confirmation tokens were copied.
 
 - run `scripts/gcp/identity-collision-report.mjs` before every import; it reads
   identifiers transiently but emits aggregate counts only;
@@ -293,11 +294,18 @@ reconciliation report.
 
 ### Phase 4 — object rehearsal
 
-Status: **complete for the full source inventory**.
+Status: **complete for the full source inventory in staging and the private
+production data-class buckets**.
 
 All 261 objects totalling 185,232,055 bytes were copied into private staging
 GCS data-class buckets. Every target matched source length and per-object
 SHA-256 metadata; missing and mismatched counts are both zero.
+
+On 18 September the same accepted inventory was copied into the three private
+production data-class buckets. Production contains 252 recruitment objects and
+9 property-evidence objects; community is empty. Count, total bytes and every
+available SHA-256/CRC32C/MD5 checksum match staging, with zero missing,
+unexpected or mismatched objects. GCS is still non-authoritative.
 
 - copy all nine buckets into staging GCS;
 - calculate byte-level SHA-256 during transfer;
@@ -308,8 +316,9 @@ Exit gate: zero unexplained object differences and no public bucket/object.
 
 ### Phase 5 — application strangler rollout
 
-Status: **bearer identity seam implemented, defaulting to Supabase; no traffic
-has moved**.
+Status: **bearer and browser-session identity seams, a Cloud SQL authorisation
+context, provider-neutral repository boundary and the first GCS storage domain
+are implemented; all remain default-off and no traffic has moved**.
 
 The first application seam is deliberately limited to server-side bearer API
 verification. `ACCQUI_BEARER_IDENTITY_MODE` supports `supabase` (the default),
@@ -344,6 +353,24 @@ behind exact staging-only gates. Migration, rollback-only SQL acceptance and a
 real private-IAM Cloud Run smoke passed with zero retained synthetic rows. The
 writer must remain disabled until PII-safe shadow reconciliation passes and a
 durable welcome-email transition prevents duplicate delivery.
+
+The browser seam supports `supabase` (default), `dual` and
+`identity-platform`. Dual sign-in requires the imported Identity Platform UID
+to equal the Supabase UUID, and creates an eight-hour tenant-bound HttpOnly
+server session only after exact-origin, CSRF, revocation and recent-auth checks.
+The final mode must stay off while page/data authorization still depends on
+Supabase sessions.
+
+Property evidence has the first provider-neutral object-store selector with
+Supabase default, shadow comparison and gated GCS modes. GCS originals use
+create-only generation preconditions, derivatives require exact-generation
+replacement and reads are generation-bound. Direct browser upload transport
+still needs migration before GCS can become authoritative.
+
+The application-source inventory currently finds 198 files with direct
+Supabase coupling: 27 auth, 146 database, 18 storage and 39 client/config files
+(categories overlap). This inventory is a migration gate, not a claim that
+those files are all independent work items.
 
 - add the four interfaces above;
 - move domains in the stated order;
@@ -392,20 +419,34 @@ Rollback is a controlled authority switch, not simultaneous writes.
 
 ## Remaining approvals and blockers
 
-The source export, full staging identity import, two Cloud SQL rehearsals and
-full Storage copy are complete. Temporary source database access has been
-revoked. Production identities, rows and Storage authority remain unchanged.
+The source export, full staging identity import, two staging Cloud SQL
+rehearsals, production platform foundation and full production Storage shadow
+copy are complete. The 261 production objects reconcile exactly by count, byte
+size and checksum. Community, recruitment, property and applicant-portal reads
+now have default-off Cloud SQL shadow seams; recruitment uploads have a
+Supabase-authoritative GCS observation seam. End-user password, reset, callback
+and registration paths are provider-neutral and remain Supabase-default. Their
+SQL contracts have not been applied to production. Production identity,
+database and Storage authority remain unchanged.
 
 The remaining gates are:
 
-1. Provide or approve the Google OAuth provider configuration for the isolated
-   staging tenant, then run collision-checked provider linking.
-2. Select founder-controlled accounts and explicitly open a short tenant
-   acceptance window for old-password, Google, reset and linking tests.
-3. Complete the four application seams and the domain-by-domain strangler
-   rollout; the current application still contains Supabase Auth, PostgREST and
-   Storage call sites.
-4. Select the production maintenance window and session grace period.
+1. Complete the founder-entered existing-password acceptance check.
+2. Rebuild a clean production shadow database from the transformed source
+   package; the managed rehearsal export restored rows but exposed legacy
+   Supabase default-privilege dependencies and is not accepted for authority.
+3. Apply the new community, recruitment and property read contracts to a clean
+   shadow database and complete their reconciliation windows. Continue the
+   domain-by-domain repository and upload-transport rollout: the current source
+   inventory still finds 198 files directly coupled to Supabase Auth,
+   PostgREST, Storage or client configuration. Categories overlap and the count
+   includes the newly isolated Supabase repository adapters, so the total can
+   rise while direct page/action coupling falls. It is a removal backlog, not
+   an authority claim. Auth-, database- and storage-coupled counts are now 27,
+   146 and 18 respectively.
+4. Select the production maintenance window and session grace period, freeze
+   writes, create the final replacement snapshot and reconcile it before any
+   authority switch.
 
 Do not route production traffic to the rehearsal database or enable GCP writes
 until these gates pass. Financial operations, banking and automated rent remain

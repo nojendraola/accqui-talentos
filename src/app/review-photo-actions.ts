@@ -18,20 +18,16 @@ import { headers } from "next/headers";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { UPLOAD_LIMITS } from "@/lib/constants/uploads";
 import { clientIpHash } from "@/lib/review/ip";
+import {
+  createRecordPhotoStorage,
+  createReviewPhotoObject,
+  recordPhotoShadowRef,
+  reviewPhotoObjectFromUploadedPath,
+} from "@/lib/record/storage";
 
 const LIMITS = UPLOAD_LIMITS.review;
-const BUCKET = LIMITS.bucket;
-
 // At most this many photo mints from one IP per minute.
 const PER_IP_PER_MIN = 20;
-
-const MIME_EXT: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/heic": "heic",
-  "image/heif": "heif",
-};
 
 export async function createReviewPhotoUpload(input: {
   draftId: string;
@@ -51,7 +47,7 @@ export async function createReviewPhotoUpload(input: {
   if (!(LIMITS.accept as readonly string[]).includes(mime)) {
     return { ok: false, error: `That isn't a photo format we can accept. ${LIMITS.label}.` };
   }
-  if (!Number.isFinite(bytes) || bytes <= 0 || bytes > LIMITS.maxBytes) {
+  if (!Number.isSafeInteger(bytes) || bytes <= 0 || bytes > LIMITS.maxBytes) {
     return { ok: false, error: `That photo is over the limit. ${LIMITS.label}.` };
   }
 
@@ -80,31 +76,97 @@ export async function createReviewPhotoUpload(input: {
     return { ok: false, error: `That's the max of ${LIMITS.maxCount} photos.` };
   }
 
-  // Server chooses the path — the client never supplies it.
-  const ext = MIME_EXT[mime] ?? "jpg";
-  const path = `pending/${draftId}/${crypto.randomUUID()}.${ext}`;
+  const photoId = crypto.randomUUID();
+  let object;
+  try {
+    object = createReviewPhotoObject({
+      draftId,
+      photoId,
+      contentType: mime,
+      sizeBytes: Math.round(bytes),
+    });
+  } catch {
+    return { ok: false, error: `That photo isn't valid. ${LIMITS.label}.` };
+  }
 
   const { data: row, error: rowErr } = await db
     .from("review_photos")
-    .insert({ draft_id: draftId, storage_path: path, mime, bytes: Math.round(bytes), ip_hash: ipHash })
+    .insert({
+      id: photoId,
+      draft_id: draftId,
+      storage_path: object.path,
+      mime: object.contentType,
+      bytes: object.sizeBytes,
+      ip_hash: ipHash,
+    })
     .select("id")
     .single();
   if (rowErr || !row) {
-    console.error("[review-photo] row insert failed:", rowErr?.message);
+    console.error("[review-photo] row insert failed");
     return { ok: false, error: "Couldn't start that upload. Try again." };
   }
 
-  const { data: signed, error: signErr } = await db.storage
-    .from(BUCKET)
-    .createSignedUploadUrl(path);
-  if (signErr || !signed) {
+  try {
+    const signed = await createRecordPhotoStorage().createUploadAuthorization(object);
+    return { ok: true, id: row.id, path: signed.path, token: signed.token };
+  } catch {
     // No object was written; drop the row we just made so it isn't an orphan.
     await db.from("review_photos").delete().eq("id", row.id);
-    console.error("[review-photo] signed url mint failed:", signErr?.message);
+    console.error("[review-photo] upload authorisation failed");
     return { ok: false, error: "Couldn't start that upload. Try again." };
   }
+}
 
-  return { ok: true, id: row.id, path, token: signed.token };
+/** Verify the bytes before the browser treats the photo as attached. */
+export async function completeReviewPhotoUpload(input: {
+  id: string;
+  draftId: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const id = String(input.id ?? "").trim();
+  const draftId = String(input.draftId ?? "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[a-zA-Z0-9-]{8,64}$/.test(draftId)) {
+    return { ok: false, error: "Couldn't verify that photo. Try again." };
+  }
+  const db = supabaseAdmin();
+  const { data: row } = await db
+    .from("review_photos")
+    .select("id, storage_path, mime, bytes")
+    .eq("id", id)
+    .eq("draft_id", draftId)
+    .is("submission_id", null)
+    .maybeSingle();
+  if (!row || !row.mime || !row.bytes) {
+    return { ok: false, error: "Couldn't verify that photo. Try again." };
+  }
+  let object;
+  try {
+    object = reviewPhotoObjectFromUploadedPath({
+      draftId,
+      photoId: row.id,
+      path: row.storage_path,
+      contentType: row.mime,
+      sizeBytes: row.bytes,
+    });
+    const storage = createRecordPhotoStorage();
+    await storage.verifyUploadedObject(object);
+    await storage.observeShadow(object, recordPhotoShadowRef({
+      kind: "REVIEW",
+      scopeId: row.id,
+      photoId: row.id,
+      contentType: object.contentType,
+    }));
+    return { ok: true };
+  } catch {
+    await db.from("review_photos").delete().eq("id", row.id);
+    if (object) {
+      try {
+        await createRecordPhotoStorage().deleteObject(object);
+      } catch {
+        console.error("[review-photo] failed-upload cleanup unavailable");
+      }
+    }
+    return { ok: false, error: "Couldn't verify that photo. Try again." };
+  }
 }
 
 // Real removal for the "×" button and for cleaning up a failed byte-upload.
@@ -123,16 +185,29 @@ export async function deleteReviewPhoto(input: {
   const db = supabaseAdmin();
   const { data: row } = await db
     .from("review_photos")
-    .select("id, storage_path")
+    .select("id, storage_path, mime, bytes")
     .eq("id", id)
     .eq("draft_id", draftId)
     .is("submission_id", null)
     .maybeSingle();
   if (!row) return { ok: false };
 
+  let object;
+  try {
+    if (!row.mime || !row.bytes) return { ok: false };
+    object = reviewPhotoObjectFromUploadedPath({
+      draftId,
+      photoId: row.id,
+      path: row.storage_path,
+      contentType: row.mime,
+      sizeBytes: row.bytes,
+    });
+  } catch {
+    return { ok: false };
+  }
   await db.from("review_photos").delete().eq("id", row.id);
   try {
-    await db.storage.from(BUCKET).remove([row.storage_path]);
+    await createRecordPhotoStorage().deleteObject(object);
   } catch {
     // Best effort — a stray object is preferable to a failed removal for the user.
   }

@@ -1,21 +1,23 @@
 // BETA TESTER programme — public route (Mission brand).
 //
-// Server Component (the Next 15 default). We read the session via the
-// cookie-backed server client. If the visitor is signed in AND already has a
-// beta_testers row for their email, we show their tester status; otherwise we
+// Server Component (the Next 15 default). If the visitor has a verified
+// identity AND already has a beta_testers row for their UID, we show their
+// tester status; otherwise we
 // point them at the waitlist on the home page (/#join) — beta access runs
 // through the waitlist now, so this page no longer opts new people in
 // directly. The bug-report form stays for the existing community.
 //
-// Reads here go through supabaseServer() (the user's own session). The
-// beta_testers table is RLS-protected, so a signed-out visitor sees nothing of
-// it — exactly what we want. The status lookup is a belt-and-braces email match
-// on top of RLS.
+// Reads go through the Supabase-authoritative member repository. Its optional
+// Cloud SQL path is observation-only and always uses this exact verified UID.
 import type { Metadata } from "next";
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import {
+  memberReadRepository,
+  type MemberBetaLevel,
+  type MemberBetaTester,
+} from "@/lib/member";
 import { buildMetadata } from "@/lib/seo";
-import type { Database } from "@/lib/supabase/types";
 import { BugReportForm } from "@/components/beta/BugReportForm";
 import { PublicNav } from "@/components/marketing/PublicNav";
 
@@ -32,12 +34,10 @@ export const metadata: Metadata = buildMetadata({
   path: "/beta",
 });
 
-type BetaLevel = Database["public"]["Enums"]["beta_tester_level"];
-
 // Earned-by-contribution tiers. Order matters: it drives the explainer cards
 // and lets us mark the current tester's level.
 const LEVELS: {
-  level: BetaLevel;
+  level: MemberBetaLevel;
   name: string;
   blurb: string;
   variant: string;
@@ -73,7 +73,7 @@ const LEVELS: {
 ];
 
 // Warm, human read of each level for the signed-in status card.
-const LEVEL_COPY: Record<BetaLevel, string> = {
+const LEVEL_COPY: Record<MemberBetaLevel, string> = {
   bronze: "Bronze tester",
   silver: "Silver tester",
   gold: "Gold tester",
@@ -92,30 +92,22 @@ function formatDate(value: string | null): string | null {
 }
 
 export default async function BetaPage() {
-  const supabase = await supabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  // If signed in, look for this person's tester row by the email on their
-  // session. RLS is the real boundary; the email match keeps it honest.
-  let tester:
-    | Pick<
-        Database["public"]["Tables"]["beta_testers"]["Row"],
-        "level" | "bugs_found" | "feedback_count" | "suggestions" | "joined_at"
-      >
-    | null = null;
-
-  if (user?.email) {
-    const { data } = await supabase
-      .from("beta_testers")
-      .select("level, bugs_found, feedback_count, suggestions, joined_at")
-      .eq("email", user.email)
-      .maybeSingle();
-    tester = data ?? null;
+  const identity = await currentBrowserIdentity();
+  let tester: MemberBetaTester | null = null;
+  if (identity.ok) {
+    try {
+      tester = await memberReadRepository().getBetaTester({
+        userId: identity.identity.userId,
+      });
+    } catch {
+      console.info("[member-read]", {
+        operation: "beta_tester",
+        status: "SOURCE_UNAVAILABLE",
+      });
+    }
   }
 
-  const joinedOn = formatDate(tester?.joined_at ?? null);
+  const joinedOn = formatDate(tester?.joinedAt ?? null);
 
   // Styling note: the directive variants that used to live here as ~15
   // inline style objects (kickerStyle, h1Style, hairlineCardStyle,
@@ -133,7 +125,7 @@ export default async function BetaPage() {
           want); signed-out visitors see the default Sign in → /auth/signin.
           Mirrors the community/page.tsx pattern. */}
       <PublicNav
-        {...(user
+        {...(identity.ok
           ? { signInLabel: "Portal", signInHref: "/portal" }
           : {})}
       />
@@ -225,8 +217,8 @@ export default async function BetaPage() {
               <div className="play-join__paths-grid play-join__paths-grid--stats">
                 {(
                   [
-                    ["Bugs found", tester.bugs_found],
-                    ["Feedback", tester.feedback_count],
+                    ["Bugs found", tester.bugsFound],
+                    ["Feedback", tester.feedbackCount],
                     ["Suggestions", tester.suggestions],
                   ] as [string, number][]
                 ).map(([label, count]) => (

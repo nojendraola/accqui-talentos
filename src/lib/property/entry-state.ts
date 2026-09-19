@@ -43,9 +43,12 @@
 // With it, the same import fails the BUILD.
 import "server-only";
 
-import { supabaseAdmin } from "@/lib/supabase/admin";
 import { isBetaCohortMember } from "@/lib/property/beta-cohort";
-import { LIVE_MOVE_IN_STATUSES } from "@/lib/property/inspection";
+import {
+  propertyRepositoryForActor,
+  type LiveMoveInRecord,
+  type PropertyListRecord,
+} from "@/lib/property/repository";
 
 // A discriminated union rather than a bag of optional fields, so no surface can
 // render "Continue" without an inspection id: the state that has the button is
@@ -94,21 +97,18 @@ export type ResolvedMoveInEntryState = Exclude<MoveInEntryState, { kind: "SIGNED
 export async function resolveMoveInEntryState(
   userId: string,
 ): Promise<ResolvedMoveInEntryState> {
-  const db = supabaseAdmin();
-
-  // Occupancy-first: this is what makes the query incapable of describing a
-  // home the caller does not occupy.
-  const { data: occupancies } = await db
-    .from("property_occupancies")
-    .select("id, property_id, starts_on, properties!inner(id, address_line1, post_town, postcode, status)")
-    .eq("user_id", userId)
-    .eq("status", "ACTIVE")
-    .order("starts_on", { ascending: false });
-
-  const live = (occupancies ?? []).find((o) => {
-    const p = o.properties as unknown as { status: string } | null;
-    return p?.status === "ACTIVE";
-  });
+  const repository = propertyRepositoryForActor(userId);
+  // Occupancy-first in both providers: the repository cannot describe a home
+  // that has no ACTIVE membership for the bound actor.
+  let activeProperties: PropertyListRecord[] = [];
+  try {
+    activeProperties = await repository.listActiveProperties();
+  } catch {
+    // Preserve the existing fail-closed shape. This resolver has no READ_FAILED
+    // member, so a provider failure must not invent a property or inspection.
+    console.error("[property-entry] property list read failed");
+  }
+  const live = activeProperties[0];
 
   // ── THE COHORT GATES CREATING, NOT PARTICIPATING ──────────────────────────
   // Checked HERE rather than at the top, and only for someone with no home.
@@ -133,10 +133,8 @@ export async function resolveMoveInEntryState(
     return { kind: "NO_PROPERTY" };
   }
 
-  const property = live.properties as unknown as {
-    id: string; address_line1: string; post_town: string | null; postcode: string;
-  };
-  const label = [property.address_line1, property.post_town, property.postcode]
+  const property = live.property;
+  const label = [property.addressLine1, property.postTown, property.postcode]
     .filter(Boolean).join(", ");
 
   // Every inspection that is NOT terminal — which is exactly the set 0029's
@@ -147,25 +145,25 @@ export async function resolveMoveInEntryState(
   // still blocking a new one: the hub offered "Start your Move-In Record" and
   // the insert failed on 23505 every time, permanently. Surfacing it is what
   // makes it reachable — and therefore reopenable or cancellable.
-  const { data: inspection } = await db
-    .from("property_inspections")
-    .select("id, status, window_starts_at, window_ends_at")
-    .eq("property_id", property.id)
-    .in("status", [...LIVE_MOVE_IN_STATUSES])
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  let inspection: LiveMoveInRecord | null = null;
+  try {
+    inspection = await repository.getLiveMoveIn(property.id);
+  } catch {
+    console.error("[property-entry] inspection read failed");
+  }
 
   if (!inspection) {
-    const { count } = await db
-      .from("property_rooms")
-      .select("id", { count: "exact", head: true })
-      .eq("property_id", property.id);
+    let roomCount = 0;
+    try {
+      roomCount = await repository.countActiveRooms(property.id);
+    } catch {
+      console.error("[property-entry] room count read failed");
+    }
     return {
       kind: "NO_INSPECTION",
       propertyId: property.id,
       propertyLabel: label,
-      roomCount: count ?? 0,
+      roomCount,
     };
   }
 
@@ -174,7 +172,7 @@ export async function resolveMoveInEntryState(
     propertyId: property.id,
     propertyLabel: label,
     inspectionId: inspection.id,
-    windowEndsAt: inspection.window_ends_at,
+    windowEndsAt: inspection.windowEndsAt,
   };
 }
 

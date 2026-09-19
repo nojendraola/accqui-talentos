@@ -1,4 +1,4 @@
-import { isInterviewCapabilityId } from "../domain/candidate-booking";
+import { canonicalInterviewCapabilityId } from "../domain/candidate-booking";
 
 export interface CandidateBookingPageInterview {
   scheduledAt: string | null;
@@ -22,12 +22,9 @@ export interface CandidateBookingPageData {
 }
 
 export interface CandidateBookingPageRepository {
-  findInterview(
-    interviewId: string,
-  ): Promise<CandidateBookingPageInterview | null>;
-  findApplicant(
-    applicantId: string,
-  ): Promise<CandidateBookingPageApplicant | null>;
+  findBookingPage(
+    interviewCapability: string,
+  ): Promise<CandidateBookingPageData | null>;
 }
 
 /**
@@ -39,11 +36,7 @@ export async function loadCandidateBookingPage(
   interviewId: string,
   repository: CandidateBookingPageRepository,
 ): Promise<CandidateBookingPageData | null> {
-  if (!isInterviewCapabilityId(interviewId)) return null;
-
-  const interview = await repository.findInterview(interviewId);
-  if (!interview) return null;
-
-  const applicant = await repository.findApplicant(interview.applicantId);
-  return { interview, applicant };
+  const capability = canonicalInterviewCapabilityId(interviewId);
+  if (!capability) return null;
+  return repository.findBookingPage(capability);
 }

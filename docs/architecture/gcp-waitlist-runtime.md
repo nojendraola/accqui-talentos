@@ -105,10 +105,36 @@ database after PR #62 merged:
 Application Cloud SQL writes remain disabled. The smoke establishes runtime
 reachability and privilege isolation; it does not make Cloud SQL authoritative.
 
+The PII-safe shadow reconciliation follow-up completed on 18 September 2026:
+
+- backup `1789684977919` was captured before reconciliation migration 005;
+- final migration 005 import operation
+  `479f655a-203b-4df8-b1e5-13ee0000002d` and rollback-only acceptance 006
+  operation `b7d9d008-a08d-4487-8442-4d3a0000002d` both completed;
+- migration 005 removes the legacy `migration_control` definer functions and
+  schema grant, recreates the reconciliation functions with an explicit ACL,
+  and places an `EXCLUSIVE` table barrier around apply-mode upserts;
+- Cloud Build `e9a15bd0-d2d2-41f8-a31f-d3ea4bf79f4e` produced immutable
+  image digest
+  `sha256:8166b587bb36228b40e3e851e337493c330818eed3155ac8d784694460169e50`
+  from commit `fb1e02b9309380cb6610426a18b78de5448442c4`;
+- Cloud Run execution `accqui-platform-waitlist-reconcile-compare-mrczk` used
+  atomic, created-at-bounded Supabase source snapshots and matched all 56 rows:
+  zero missing, target-only, mismatched or duplicate-normalised-email rows and
+  zero field mismatches;
+- the aggregate report explicitly recorded `piiIncluded=false`,
+  `stableRowDigestsIncluded=false`, `productionAuthorityChanged=false` and
+  `result=pass`;
+- compare mode was already exact, so no unnecessary apply-mode write was run;
+- the one-off reconciliation job, source/import bucket grants and migration
+  identity's two temporary Supabase secret grants were removed after evidence
+  capture.
+
+Supabase remains authoritative and the sole live waitlist writer. No deployed
+service or job has either Cloud SQL waitlist-write activation flag.
+
 ## Remaining cutover blockers
 
 - Move review insertion, admin reads/updates/exports, beta-cohort selection and
   GDPR export/deletion behind repository contracts.
-- Add PII-safe row-level reconciliation preserving `waitlist.id` and
-  `created_at` before any shadow replay.
 - Run an observation window with Supabase still authoritative.

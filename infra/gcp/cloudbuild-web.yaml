@@ -1,4 +1,18 @@
 steps:
+  # Cloud Build produces an immutable image only. Authority is selected later
+  # at Cloud Run deployment time after acceptance. These assertions prevent a
+  # build invocation from being mistaken for a data/auth cutover.
+  - id: assert-authority-defaults-off
+    name: gcr.io/cloud-builders/gcloud
+    entrypoint: bash
+    args:
+      - -ceu
+      - |
+        test "${_ACCQUI_BEARER_IDENTITY_MODE}" = "supabase"
+        test "${_ACCQUI_PLATFORM_REPOSITORY_MODE}" = "supabase"
+        test "${_ACCQUI_OBJECT_STORE_MODE}" = "supabase"
+        test "${_ACCQUI_AUTHORISATION_CONTEXT_MODE}" = "supabase"
+
   - id: build-web
     name: gcr.io/cloud-builders/docker
     entrypoint: bash
@@ -32,6 +46,10 @@ substitutions:
   _REPO: accqui-rewards
   _IMAGE_NAME: accqui-web
   _SITE_URL: https://accqui.com
+  _ACCQUI_BEARER_IDENTITY_MODE: supabase
+  _ACCQUI_PLATFORM_REPOSITORY_MODE: supabase
+  _ACCQUI_OBJECT_STORE_MODE: supabase
+  _ACCQUI_AUTHORISATION_CONTEXT_MODE: supabase
 
 availableSecrets:
   secretManager:

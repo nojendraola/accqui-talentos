@@ -12,7 +12,8 @@ import "server-only";
 // right, written once and called by the /v1 route.
 //
 // ── AUTHORITY IS AN OCCUPANCY ROW AND NOTHING ELSE ─────────────────────────
-// `getPropertyAuthority` is the only predicate, and a caller without one is
+// The repository's actor-bound membership predicate is the only authority, and
+// a caller without one is
 // told the property does not exist. That is not politeness: answering 403 for
 // "exists, but not yours" turns this endpoint into an existence oracle for any
 // address in the country, since property ids are the only thing an attacker
@@ -29,21 +30,15 @@ import "server-only";
 // them holds which private room. The caller's own occupancy is the only one
 // described, because it is the only one that is theirs.
 
-import { supabaseAdmin } from "@/lib/supabase/admin";
-import { getPropertyAuthority } from "@/lib/property/access";
-import { isRoomScope, isRoomType } from "@/lib/property/rooms";
+import { propertyRepositoryForActor } from "@/lib/property/repository";
 import type { PropertyRoomView } from "@/lib/property/setup";
 import {
-  isPropertyStatus,
   type OccupancyRole,
   type OccupancySource,
   type OccupancyStatus,
   type PropertyStatus,
 } from "@/lib/property/occupancy";
-import {
-  isSupportedJurisdiction,
-  type PropertyJurisdiction,
-} from "@/lib/property/jurisdiction";
+import type { PropertyJurisdiction } from "@/lib/property/jurisdiction";
 
 /**
  * The home itself.
@@ -125,128 +120,46 @@ export type PropertyDetailOutcome =
  *
  * `userId` is an assertion by the caller that it verified this identity — a
  * bearer token for /v1. Nothing here re-checks it, and nothing here can. The
- * reads below run on the service role, which bypasses RLS, so the authority
- * check IS the boundary.
+ * The selected repository binds that verified actor before it reads. Supabase
+ * still uses the service role behind an explicit authority predicate; Cloud
+ * SQL additionally installs the actor in a bounded transaction and applies
+ * forced row policies.
  */
 export async function getPropertyDetail(
   userId: string,
   propertyId: string,
 ): Promise<PropertyDetailOutcome> {
-  const authority = await getPropertyAuthority(propertyId, userId);
-  // `canRead` already encodes "ACTIVE or ENDED"; the occupancy guard beside it
-  // is not belt-and-braces but the contract — the payload REQUIRES an occupancy,
-  // and a shape with a null there would make every client write a branch for a
-  // state that means "you should not have got this far".
-  if (!authority.canRead || !authority.occupancy) return { ok: false, reason: "NOT_FOUND" };
-
-  const db = supabaseAdmin();
-
-  // Named columns, never `*`. A `select("*")` here would put `normalized_address`
-  // and `created_by` on the wire the moment nobody was looking, and would hand
-  // every future column to clients by default — which is how a coordinate ends
-  // up in a response somebody swore could not contain one.
-  const [{ data: property, error: propertyError }, { data: roomRows, error: roomError }] =
-    await Promise.all([
-      db
-        .from("properties")
-        .select(
-          "id, postcode, address_line1, address_line2, post_town, country_code, jurisdiction, status, uprn, archived_at, created_at",
-        )
-        .eq("id", propertyId)
-        .maybeSingle(),
-      db
-        .from("property_rooms")
-        .select("id, property_id, room_type, display_name, scope, sequence")
-        .eq("property_id", propertyId)
-        // ARCHIVED rooms are out of new workflows, and the contract publishes no
-        // status field to tell them apart — so listing one would present a
-        // retired room as walkable. This is the same set `createInspectionForUser`
-        // counts and snapshots, so what a client sees here is what a Move-In
-        // would actually cover.
-        .eq("status", "ACTIVE")
-        // Walkthrough order is server-assigned; `id` breaks ties so two rooms
-        // sharing a sequence do not swap places between two identical requests.
-        .order("sequence", { ascending: true })
-        .order("id", { ascending: true }),
-    ]);
-
-  if (propertyError || roomError) {
-    console.error(
-      "[property] detail read failed:",
-      propertyError?.message ?? roomError?.message,
-    );
+  let detail;
+  try {
+    detail = await propertyRepositoryForActor(userId).getDetail(propertyId);
+  } catch {
+    // Repository/provider errors are operational facts, not renter-visible
+    // table names, identifiers or driver messages.
+    console.error("[property] detail read failed");
     return { ok: false, reason: "READ_FAILED" };
   }
-  // An occupancy cannot outlive its property (FK, ON DELETE CASCADE), so this
-  // is unreachable — and it is written anyway, because the alternative to
-  // stating it is a `!` that turns a schema surprise into a 500.
-  if (!property) return { ok: false, reason: "NOT_FOUND" };
-
-  // The two enums below are CHECK-constrained in 0027, so a row that fails
-  // these guards cannot exist. They are guards rather than casts because the
-  // contract publishes CLOSED enums: a value outside them does not degrade a
-  // generated client gracefully, it throws while parsing — and the honest
-  // answer to "we cannot classify this home" is a refusal, not a guess.
-  if (!isSupportedJurisdiction(property.jurisdiction) || !isPropertyStatus(property.status)) {
-    console.error("[property] detail read: unclassifiable property row", property.id);
-    return { ok: false, reason: "READ_FAILED" };
-  }
-
-  const occupancy = authority.occupancy;
+  if (!detail) return { ok: false, reason: "NOT_FOUND" };
 
   return {
     ok: true,
     data: {
-      property: {
-        id: property.id,
-        postcode: property.postcode,
-        addressLine1: property.address_line1,
-        addressLine2: property.address_line2,
-        postTown: property.post_town,
-        countryCode: property.country_code,
-        jurisdiction: property.jurisdiction,
-        status: property.status,
-        uprn: property.uprn,
-        archivedAt: property.archived_at,
-        createdAt: property.created_at,
-      },
+      property: detail.property,
       occupancy: {
-        id: occupancy.id,
-        propertyId: occupancy.property_id,
+        id: detail.membership.id,
+        propertyId: detail.membership.propertyId,
         // Narrowed from the row's `text` columns, all three CHECK-constrained
         // in 0027. Unlike the two above these are not worth refusing a whole
         // home over — but they are still not invented: `tenancy_id` is
         // deliberately absent from this projection, because tenancy is lineage
         // and must never look like an access input on a wire contract.
-        role: occupancy.occupancy_role as OccupancyRole,
-        source: occupancy.occupancy_source as OccupancySource,
-        status: occupancy.status as OccupancyStatus,
-        startsOn: occupancy.starts_on,
-        endsOn: occupancy.ends_on,
-        canManage: occupancy.can_manage === true,
+        role: detail.membership.role as OccupancyRole,
+        source: detail.membership.source as OccupancySource,
+        status: detail.membership.status as OccupancyStatus,
+        startsOn: detail.membership.startsOn,
+        endsOn: detail.membership.endsOn,
+        canManage: detail.membership.canManage,
       },
-      rooms: (roomRows ?? []).flatMap((r) => {
-        // FAIL CLOSED, per room. `scope` has no default anywhere in this
-        // codebase — an unclassified room is a refusal, not a guess — so a room
-        // whose scope or type we cannot recognise is OMITTED rather than
-        // published with a plausible value. Casting instead would let a private
-        // room arrive at a client looking shared, which is the exact privacy
-        // bug the no-default rule exists to prevent.
-        if (!isRoomScope(r.scope) || !isRoomType(r.room_type)) {
-          console.error("[property] detail read: unclassifiable room omitted", r.id);
-          return [];
-        }
-        return [
-          {
-            id: r.id,
-            propertyId: r.property_id,
-            roomType: r.room_type,
-            displayName: r.display_name,
-            scope: r.scope,
-            sequence: r.sequence,
-          },
-        ];
-      }),
+      rooms: detail.rooms,
     },
   };
 }

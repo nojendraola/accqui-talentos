@@ -17,7 +17,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/ui/Logo";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { UPLOAD_LIMITS } from "@/lib/constants/uploads";
-import type { Database } from "@/lib/supabase/types";
+import type {
+  MoveInPhotoRead as PhotoRow,
+  MoveInRecordRead as RecordRow,
+  MoveInRoomRead as RoomRow,
+} from "@/lib/record";
 import {
   addRoom,
   createRecord,
@@ -31,10 +35,6 @@ import {
   formatMoment,
   useDebouncedSave,
 } from "./shared";
-
-type RecordRow = Database["public"]["Tables"]["move_in_records"]["Row"];
-type RoomRow = Database["public"]["Tables"]["move_in_rooms"]["Row"];
-type PhotoRow = Database["public"]["Tables"]["move_in_photos"]["Row"];
 
 const SUGGESTED_ROOMS = [
   "Kitchen",

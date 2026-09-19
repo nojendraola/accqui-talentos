@@ -1,11 +1,10 @@
 "use server";
 
-// Community server actions.
-// Member writes (discussions, comments) use supabaseServer() so auth.uid() is
-// set in the session — this is what RLS checks against. Admin writes use
-// supabaseAdmin() after requireAdmin(), defined in admin/community/actions.ts.
+// Community server actions. The selected server-verified identity supplies the
+// actor; the repository selector enforces exactly one write authority.
 import { revalidatePath } from "next/cache";
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { communityRepository } from "@/lib/community";
 
 type ActionResult<T = undefined> = T extends undefined
   ? { ok: true; error?: never } | { ok: false; error: string }
@@ -13,18 +12,14 @@ type ActionResult<T = undefined> = T extends undefined
 
 // ── createDiscussion ────────────────────────────────────────────────────────
 // Inserts a discussion post as the currently signed-in user.
-// RLS: kind='discussion', author_id = auth.uid() — must use session client.
+// Both providers derive author_id from the selected verified identity.
 export async function createDiscussion(
   title: string,
   body: string,
 ): Promise<ActionResult<string>> {
-  const supabase = await supabaseServer();
+  const current = await currentBrowserIdentity();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  if (!current.ok) {
     return { ok: false, error: "You need to be signed in to start a discussion." };
   }
 
@@ -44,41 +39,28 @@ export async function createDiscussion(
     return { ok: false, error: "Posts must be 10,000 characters or fewer." };
   }
 
-  const { data, error } = await supabase
-    .from("community_posts")
-    .insert({
-      title: trimmedTitle,
-      body: trimmedBody,
-      kind: "discussion",
-      author_id: user.id,
-      pinned: false,
-    })
-    .select("id")
-    .single();
-
-  if (error) {
-    console.error("createDiscussion error:", error);
+  try {
+    const id = await (await communityRepository()).createDiscussion(
+      { userId: current.identity.userId },
+      { title: trimmedTitle, body: trimmedBody },
+    );
+    revalidatePath("/community");
+    return { ok: true, id };
+  } catch {
     return { ok: false, error: "Something went wrong. Please try again." };
   }
-
-  revalidatePath("/community");
-  return { ok: true, id: data.id };
 }
 
 // ── addComment ──────────────────────────────────────────────────────────────
 // Inserts a comment on an existing post as the currently signed-in user.
-// RLS: author_id = auth.uid() — must use session client.
+// Both providers derive author_id from the selected verified identity.
 export async function addComment(
   postId: string,
   body: string,
 ): Promise<ActionResult> {
-  const supabase = await supabaseServer();
+  const current = await currentBrowserIdentity();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  if (!current.ok) {
     return { ok: false, error: "You need to be signed in to leave a comment." };
   }
 
@@ -91,20 +73,15 @@ export async function addComment(
     return { ok: false, error: "Comments must be 4,000 characters or fewer." };
   }
 
-  const { error } = await supabase
-    .from("community_comments")
-    .insert({
-      post_id: postId,
-      author_id: user.id,
-      body: trimmedBody,
-    });
-
-  if (error) {
-    console.error("addComment error:", error);
+  try {
+    await (await communityRepository()).addComment(
+      { userId: current.identity.userId },
+      { postId, body: trimmedBody },
+    );
+    revalidatePath(`/community/${postId}`);
+    revalidatePath("/community");
+    return { ok: true };
+  } catch {
     return { ok: false, error: "Something went wrong. Please try again." };
   }
-
-  revalidatePath(`/community/${postId}`);
-  revalidatePath("/community");
-  return { ok: true };
 }

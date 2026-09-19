@@ -1,0 +1,234 @@
+# GCP Supabase exit execution ledger — 19 September 2026
+
+## Governing state
+
+- Integration base: `main` at `393af7d5e8e7ae8045236e4c60f553e47da762fb`.
+- Execution branch: `ola/gcp-supabase-exit-final`.
+- Supabase remains the sole production platform identity, database and object
+  authority.
+- Every GCP production authority and write gate remains absent/default-off.
+- The Rewards Cloud SQL ledger is a separate financial boundary and is not a
+  target of this migration.
+- Banking, automated rent and other financial authority remain disabled.
+
+No production cutover, write freeze or destructive operation is authorised by
+this ledger. Those operations retain the checkpoints in the main cutover plan.
+
+## Refreshed source baseline
+
+Before the first slice, `node scripts/gcp/source-authority-inventory.mjs`
+scanned 564 source files and reported 209 direct Supabase-coupled files. After
+the account-shell, Community, property-identity and admin-identity slices, 198 coupled files
+remain:
+
+| Category | Files | Removal gate |
+| --- | ---: | --- |
+| Database/PostgREST/RPC | 146 | No live page, route, action or worker calls PostgREST/RPC |
+| Authentication | 27 | Identity Platform sessions serve every web/native identity path |
+| Storage | 18 | Every object flow uses the authorised GCS object-store boundary |
+| Client/configuration | 39 | No production Supabase client or runtime variable remains |
+| Realtime | 0 | No source migration required |
+| Edge Functions client | 0 | No source migration required; operational hooks are inventoried separately |
+
+Categories overlap. Adapter files remain in the count until the rollback window
+closes, so the total is a removal backlog rather than an authority percentage.
+
+## Current accepted transfer evidence
+
+| Surface | Accepted evidence | Authority now |
+| --- | --- | --- |
+| Identity | 302 imported UIDs, 296 password hashes, 31 Google links | Supabase |
+| Database | Two rehearsals matched 62 tables and 13,692 rows | Supabase |
+| Objects | 261 objects and 185,232,055 bytes match by count, size and checksum | Supabase |
+| Infrastructure | Private PG17 Cloud SQL, private GCS, isolated Identity Platform and least-privilege IAM | Default-off |
+
+## Execution workstreams
+
+| Order | Workstream | Immediate scope | Exit evidence |
+| ---: | --- | --- | --- |
+| 1 | Account/session reads | Remove page-level Auth/profile bypasses and route all reads through provider-neutral boundaries | Actor-bound source/target parity and no direct page imports |
+| 2 | Member and public content | Profiles, consents, notifications, feedback, waitlist administration | Read observation window; writes still Supabase-only |
+| 3 | Talent and candidate | Applications, interview repositories, candidate files, feedback and calendar workflows | Two-user isolation plus file parity |
+| 4 | Partner/admin | Invitations, memberships, roles, admin reporting and operational writes | Exact-role acceptance and replay-safe writes |
+| 5 | Property/evidence | Occupancy, inspections, records, photos, videos and retention | Temporal access, immutable-original and two-tenant acceptance |
+| 6 | Jobs and hooks | Email outbox, webhooks, reapers, media dispatch and scheduled work | Idempotency/replay matrix on GCP |
+| 7 | Final removal | Supabase middleware, packages, environment variables and adapters | Zero runtime call-site and secret inventory |
+
+## First execution slice
+
+The authenticated Rewards shell previously bypassed the account repository and
+queried `profiles` with `supabaseAdmin`. It now obtains the same bounded name and
+email projection through `getOwnProfile`, which uses the existing
+Supabase-authoritative, Cloud-SQL-shadow account portal repository. The fallback
+display remains `Member`, and no write or production authority behaviour
+changes. The post-slice inventory is 208 coupled files, with the database
+category reduced from 150 to 149.
+
+## Community authority slice
+
+The Community home, discussion page and write actions now resolve their actor
+through `currentBrowserIdentity` and obtain persistence through one async,
+provider-neutral repository selector. The Cloud SQL authority path does not
+construct a Supabase client. It is currently staging-only and remains
+unreachable unless all of these agree:
+
+1. the exact staging or production Cloud SQL target and IAM database user;
+2. `ACCQUI_COMMUNITY_REPOSITORY_MODE=cloud-sql`;
+3. `ACCQUI_COMMUNITY_CLOUDSQL_WRITES_ENABLED=true`;
+4. `ACCQUI_BROWSER_IDENTITY_MODE=identity-platform`; and
+5. `ACCQUI_DEPLOYMENT_ENVIRONMENT=staging`.
+
+The target database contract exposes two actor-bound `SECURITY DEFINER`
+functions for discussion and comment creation. The runtime IAM role receives
+function execution only and retains no direct table-write privileges. The
+functions obtain the author solely from `app_identity.current_user_id()`, use an
+empty search path, validate lengths again in PostgreSQL and run inside the
+existing bounded actor transaction. Installation, catalog acceptance and a
+staging-only rollback write matrix are committed as migrations 004–006.
+
+No Community authority flag has been enabled in any deployed environment. The
+source inventory fell from 208 to 205 coupled files and authentication coupling
+from 46 to 43; database coupling remains 149 because the rollback-period
+Supabase adapter is intentionally retained.
+
+Production Cloud SQL authority is rejected in code even when legacy production
+approval and freeze variables are present. Admin Community announcement, event,
+delete and pin actions still use Supabase directly; production authority cannot
+be selected until those independently callable mutations move behind the same
+provider-neutral repository and receive Cloud SQL acceptance coverage.
+
+The production freeze-confirmation variable is an application-side interlock,
+not the freeze itself. Cutover still requires revoking/refusing Community
+writes at the Supabase database boundary and proving old immutable deployments
+cannot insert before any Cloud SQL writer is enabled. This prevents a rolling
+deployment from becoming two simultaneous authorities.
+
+## Property browser-identity slice
+
+The property web actions already passed a server-verified UID into explicit
+service functions and service-role database boundaries; none required a
+cookie-bound PostgREST client. Their eleven page/action entry points now obtain
+that UID through the same `currentBrowserIdentity` selector used by the portal
+and Community. A minimal `currentBrowserUserId` projection returns only a
+verified UID and collapses signed-out, rejected and unavailable sessions to
+`null`.
+
+This changes no property data provider or write authority. Supabase remains the
+default identity mode and sole property database writer. When Identity Platform
+is later selected, these entry points can verify its tenant-bound session
+without retaining a hidden Supabase cookie dependency. A bounded call-site test
+prevents the eleven surfaces from reintroducing `supabaseServer` or direct
+`auth.getUser` calls. The source inventory is now 201 coupled files, including
+32 auth-coupled files; database and storage counts remain 149 and 18.
+
+## Admin and invitation identity slice
+
+Admin settings and team pages now read the caller's profile through the account
+portal repository after provider-neutral identity verification. The manual AI
+review route delegates authentication and role enforcement to the shared admin
+guard instead of repeating a cookie-authenticated profile query. Admin invite
+landing and acceptance flows now verify the selected browser identity, require
+an email verified by that identity provider, and retain their case-insensitive
+email-match defence before promoting that same UID. Dual mode exposes the email
+only when both verified providers agree; user-editable profile email is never
+an invitation authority signal.
+
+Invite mutation, promotion, audit and AI review persistence remain on the
+Supabase authority. This slice only removes duplicate authentication/profile
+reads and adds bounded call-site regression tests. The inventory is now 198
+coupled files: 27 auth, 146 database, 18 storage and 39 client/config.
+
+## Staging platform foundation and Community acceptance
+
+The previously empty `accqui_platform` database on the private PostgreSQL 17
+instance `accqui-platform-staging` now contains the accepted 17 September
+platform snapshot. A pre-import backup completed as operation
+`5d34a9f0-0af4-4caf-8742-4a480000002d`; the sealed SQL package import completed
+as operation `438cc0e8-c22f-4882-92d3-c87e0000002d`. The accepted package
+reconciles 62 tables, 13,692 rows and 302 password-free identity projection
+rows. This database is a staging acceptance target only and has not become a
+production authority.
+
+The one-time ownership bootstrap completed as operation
+`eec3a8a6-d4f1-44b8-84c0-12380000002d`. Application schemas and objects are
+owned by the non-login `accqui-platform-schema-owner-stg` role; the migration
+identity has inherit-only owner capability, and the runtime identity has no
+owner membership, database CREATE/TEMPORARY capability or implicit object
+authority. The staging Cloud SQL service agent retains its original
+`roles/storage.objectCreator` bucket role and no temporary object-viewer grant.
+
+The final on-demand migration and acceptance jobs are pinned to immutable image
+digest
+`sha256:e631c2a02caed805609acef0f8cc18feacfabd6efc4d201f8b36cf8efdc9fb7a`.
+They use separate migration and runtime service accounts, private VPC egress,
+one task, no retry and exact staging target assertions. Results:
+
+| Check | Evidence | Result |
+| --- | --- | --- |
+| Atomic foundation install | `accqui-community-migrate-staging-9zln8` | All eight install/catalog steps passed; fixture created |
+| Actor-bound write-policy repair | `accqui-community-migrate-staging-lvhqm` | Exact post/comment INSERT policies passed catalog acceptance |
+| Runtime acceptance | `accqui-community-accept-staging-x2qvh` | Read and write acceptance passed; rollback counts exact |
+| Fixture retirement | `accqui-community-migrate-staging-j7ps2` | Exact synthetic identity removed; no dependent rows |
+| Final read-only inspection | `accqui-community-migrate-staging-5lxvx` | Registry, identity helper, profiles and all Community relations present |
+
+The runtime can write only through the two actor-bound definer functions. It
+still has no direct table-write privilege. Forced RLS permits the function
+owner to insert only rows whose author matches the verified transaction-local
+UID; post kind and pin state are constrained at the policy boundary. UUIDs are
+generated before insertion so write functions do not require a broader SELECT
+policy merely to use `RETURNING`. Functional acceptance created a discussion
+and comment inside a transaction, proved same-actor visibility, rolled the
+transaction back and confirmed aggregate counts were unchanged.
+
+Failed staging attempts exposed PostgreSQL 17 and IAM-role edge cases before
+acceptance. Every install attempt used one outer transaction and therefore
+left no partial foundation state. The fixes preserve the intended boundary:
+guarded creation for already-bootstrapped schemas, exact catalog OID lookup for
+IAM role names, step-coded PII-free diagnostics, packaged SQL paths and
+unambiguous rollback verification. No production environment variable,
+database authority, authentication authority, storage authority, rent feature,
+banking feature or financial writer changed.
+
+## Baseline validation
+
+- ESLint: pass with pre-existing warnings only.
+- Banned-language gate: pass.
+- Application TypeScript: pass.
+- E2E TypeScript: pass.
+- Unit suite: 77 files and 1,202 tests pass.
+- First-slice repository test: 13 tests pass.
+- Community repository tests: 13 tests pass.
+- Community SQL, staging runner and ownership contract tests: 24 tests pass.
+- Live staging SQL acceptance: atomic install, catalog isolation, runtime reads,
+  actor-bound writes, rollback parity, fixture cleanup and final inspection all
+  pass under separate migration/runtime identities.
+- Security review: the admin-invite profile-email binding finding is fixed and
+  independently re-verified; the Community dual-writer finding is mitigated by
+  the production freeze interlock and retains an explicit operational cutover
+  check because application code cannot itself prove Supabase is read-only.
+- Local production build: the clean run stalled without additional compiler
+  output in Turbopack and was stopped after a bounded wait. Local Playwright
+  could not start its Next development server because the host repeatedly hit
+  `EMFILE` (file-descriptor exhaustion) before any browser assertion ran.
+  Branch CI remains the authoritative clean-environment build and Playwright
+  gate; these are environment failures, not passing test claims.
+
+## Current checkpoints
+
+1. Founder enters the existing password only in the masked acceptance harness.
+2. An operator provides temporary source database access through a secure local
+   channel for the clean transformed export.
+3. The user approves the exact maintenance-window start.
+4. The user separately approves switching the single production authority.
+5. Supabase deletion remains a final, exact, destructive approval after the
+   rollback window.
+
+## Relevant Supabase changes checked
+
+- The Management API `logs.all` endpoint is removed on 23 September 2026; no
+  repository call site currently uses it.
+- Data API auto-exposure is being tightened. The exit plan does not depend on
+  newly created target tables being exposed through PostgREST.
+- Explicit extension version pinning is deprecated. The transformed Cloud SQL
+  baseline must continue to reject or normalise provider-specific extension
+  statements rather than relying on Supabase extension versions.

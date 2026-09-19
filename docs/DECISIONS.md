@@ -1,6 +1,6 @@
 # Accqui decision register
 
-Last updated: 17 September 2026
+Last updated: 18 September 2026
 
 Accepted decisions are changed through a reviewed pull request that explains the reason, migration and rollback. Do not silently replace them in implementation.
 
@@ -22,6 +22,7 @@ Accepted decisions are changed through a reviewed pull request that explains the
 | ACC-014 | Production financial writes remain behind a kill switch until staging reconciliation, authorization and rollback checks pass. | Accepted |
 | ACC-015 | Apple Wallet and Google Wallet membership passes reflect server-confirmed membership and points state; the pass itself is not a financial ledger. | Accepted |
 | ACC-016 | Accqui-controlled production runtimes consolidate on GCP. Web hosting moves to Cloud Run first; Supabase Auth, Postgres and Storage move through a reversible rolling migration with one authoritative writer at every stage. App stores and GitHub remain external distribution/source systems. | Accepted |
+| ACC-017 | The non-financial platform production boundary is the separate `accqui-platform-production` PostgreSQL instance/database plus three private GCS data-class buckets. Provisioning and data-copy work must keep browser identity, repository, object-store and authorisation authority defaulted to Supabase until acceptance and rollback gates pass. | Accepted |
 
 | ACC-016 | GCP is the destination for TalentOS databases and authentication. Events ticketing uses Cloud SQL PostgreSQL for events, inventory, reservations, orders, payments, tickets, admissions, audit and outbox; Cloud Run for booking, webhook and scanner services; Cloud Storage for assets; Secret Manager and service identities for credentials and signing keys. The Rewards Cloud SQL ledger remains the sole authority for points. No Events table and no second mutable points balance in Supabase. The frontend stays in TalentOS; browsers never receive database access or service credentials. Does not authorize moving existing production data or users; existing domains keep working through a phased transition. | Accepted 14 Sep 2026 |
 
@@ -245,7 +246,6 @@ Accepted decisions are changed through a reviewed pull request that explains the
   Handled manually.
 
 - Final Supabase-to-Rewards identity assertion mechanism and existing Firebase account migration sequence.
-- Final approval for a separate GCP platform Cloud SQL database boundary; it must not share the Rewards ledger database.
 - Identity Platform session-grace duration and the controlled cohort used to prove bcrypt and Google-provider imports.
 - Production maintenance window and the direct Supabase export method; temporary database access currently requires SSL enforcement.
 - Launch gift-card supplier and commercial rates.

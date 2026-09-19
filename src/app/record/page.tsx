@@ -13,7 +13,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
-import { hasMoveInAccess } from "@/lib/record/access";
+import { recordReadRepository } from "@/lib/record";
 import { RecordBuilder } from "@/components/record/RecordBuilder";
 import { Logo } from "@/components/ui/Logo";
 import { buildMetadata } from "@/lib/seo";
@@ -33,48 +33,22 @@ export default async function RecordPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/auth/signin?next=/record");
 
-  const allowed = await hasMoveInAccess(user.id);
-  if (!allowed) return <HoldingScreen />;
-
-  // v1: one record per user. Oldest first in case duplicates ever appear —
-  // the original is the canonical one.
-  const { data: record } = await supabase
-    .from("move_in_records")
-    .select("*")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-
-  const recordId = record?.id;
-  const [roomsRes, photosRes] = recordId
-    ? await Promise.all([
-        supabase
-          .from("move_in_rooms")
-          .select("*")
-          .eq("record_id", recordId)
-          .order("position", { ascending: true })
-          .order("created_at", { ascending: true }),
-        supabase
-          .from("move_in_photos")
-          .select("*")
-          .eq("record_id", recordId)
-          .order("created_at", { ascending: true }),
-      ])
-    : [null, null];
-
-  // A failed load must be loud — rendering an empty builder over a record
-  // that has rooms would look like data loss when nothing has changed.
-  if (record && (roomsRes?.error || photosRes?.error)) {
+  let snapshot;
+  try {
+    snapshot = await recordReadRepository(supabase).getRenterRecord({
+      userId: user.id,
+    });
+  } catch {
     return <LoadFailedScreen />;
   }
+  if (!snapshot.allowed) return <HoldingScreen />;
 
   return (
     <RecordBuilder
       userId={user.id}
-      initialRecord={record ?? null}
-      initialRooms={roomsRes?.data ?? []}
-      initialPhotos={photosRes?.data ?? []}
+      initialRecord={snapshot.record}
+      initialRooms={[...snapshot.rooms]}
+      initialPhotos={[...snapshot.photos]}
     />
   );
 }

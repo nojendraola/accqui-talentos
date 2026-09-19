@@ -16,10 +16,16 @@ type Status =
   | { kind: "needs_confirm"; email: string }
   | { kind: "error"; message: string };
 
-export function SignUpForm() {
+export function SignUpForm({
+  registrationEnabled = true,
+  nextPath,
+}: {
+  registrationEnabled?: boolean;
+  nextPath?: string;
+}) {
   const router = useRouter();
   const params = useSearchParams();
-  const next = params.get("next") || "/portal";
+  const next = nextPath ?? params.get("next") ?? "/portal";
 
   // Prefilled by accept-invite (and anything else that links here with
   // ?email=…) so the invitee doesn't retype it.
@@ -29,6 +35,17 @@ export function SignUpForm() {
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [, startTransition] = useTransition();
   const hasError = status.kind === "error";
+
+  if (!registrationEnabled) {
+    return (
+      <div role="status" className="play-auth__success">
+        <div className="play-auth__success-title">Account creation is temporarily unavailable.</div>
+        <p className="play-auth__success-body">
+          Existing members can still sign in. Please try creating an account later.
+        </p>
+      </div>
+    );
+  }
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

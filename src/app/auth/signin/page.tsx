@@ -8,11 +8,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
-import { supabaseServer } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/auth/safe-next";
 import { siteOrigin } from "@/lib/auth/site-origin";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SignInForm } from "@/components/auth/SignInForm";
+import { browserIdentityBootstrap } from "@/lib/auth/browser-identity-config";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
 
 export const metadata: Metadata = buildMetadata({
   title: "Sign in",
@@ -30,15 +31,20 @@ export default async function SignInPage({
   // calls; the local prefix check it replaced passed "/\evil.com" into
   // redirect() below.
   const nextPath = safeNext(next, siteOrigin());
+  const identity = browserIdentityBootstrap();
 
-  // Bypass if already signed in — UNLESS the page that sent them here was told
-  // by a downstream service that the session it holds is not usable. Without
-  // that exception the two disagree in a loop: the destination redirects here
-  // because the session was refused, and this page redirects straight back
-  // because a cookie exists. The customer sees flicker and never a form.
-  const supabase = await supabaseServer();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (user && reauth !== "1") redirect(nextPath);
+  // Main's provider-neutral resolver, kept: in dual mode it redirects only for
+  // exact UID equality (or the explicit, bounded legacy grace), never for a
+  // one-sided or mismatched session.
+  //
+  // The `reauth` exception is kept too, and is about a different failure. A
+  // destination can be told by a DOWNSTREAM service that the session it holds
+  // is not usable; without the exception the two disagree in a loop — the
+  // destination redirects here because the session was refused, and this page
+  // redirects straight back because the identity looks fine from here. The
+  // customer sees flicker and never a form.
+  const currentIdentity = await currentBrowserIdentity();
+  if (currentIdentity.ok && reauth !== "1") redirect(nextPath);
 
   const signupHref = `/auth/signup${nextPath !== "/portal" ? `?next=${encodeURIComponent(nextPath)}` : ""}`;
 
@@ -63,7 +69,7 @@ export default async function SignInPage({
       }
     >
       <Suspense fallback={<div style={{ minHeight: 280 }} aria-hidden />}>
-        <SignInForm />
+        <SignInForm identity={identity} nextPath={nextPath} />
       </Suspense>
     </AuthShell>
   );
