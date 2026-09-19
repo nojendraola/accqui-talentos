@@ -228,8 +228,6 @@ $preflight$;
 
 REVOKE "accqui-platform-schema-owner-stg" FROM
   "accqui-platform-runtime-stg@accqui-rewards-production.iam";
-GRANT "accqui-platform-schema-owner-stg" TO postgres
-  WITH INHERIT FALSE, SET TRUE;
 GRANT "accqui-platform-schema-owner-stg" TO
   "accqui-platform-migrate-stg@accqui-rewards-production.iam"
   WITH INHERIT TRUE, SET FALSE, ADMIN FALSE;
@@ -477,8 +475,6 @@ REVOKE CREATE, TEMPORARY ON DATABASE accqui_platform FROM
 GRANT CONNECT ON DATABASE accqui_platform TO
   "accqui-platform-migrate-stg@accqui-rewards-production.iam",
   "accqui-platform-runtime-stg@accqui-rewards-production.iam";
-
-REVOKE "accqui-platform-schema-owner-stg" FROM postgres;
 
 DO $acceptance$
 DECLARE
