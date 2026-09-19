@@ -551,6 +551,69 @@ and that client bypasses RLS by design, so nothing that would otherwise apply is
 the identity provider is simulated; payments are simulated; tickets are development-signed
 and not valid for entry.
 
+### Leg B COMPLETE — one email sent, and it went the whole way (20 September 2026)
+
+**The authorisation is SPENT.** One message, for order `6bf3ed73-0a6e-4170-8aec-76a6f290def3`
+only, and unlike the 19 September send it went through the entire path: the order, its stored
+`order_delivery_contacts` row, the worker's own `deliver()`, the internal route, the
+suppression check, and Resend.
+
+| Record | Value |
+| --- | --- |
+| `ticket_deliveries.status` | **`ACCEPTED`** |
+| `adapter` | `website` |
+| `provider_message_id` | `01a0bbf0-8110-771c-a3f6-bb75a4810a29` |
+| `first_attempt_at` | 19 Sep 23:58:35 — stamped on the FIRST attempt, the one the route refused |
+| `accepted_at` | 20 Sep 00:11:36 |
+| `delivered_at` | **NULL**, and it always will be — there is no webhook |
+| `last_error` | none (the earlier 503 was cleared by success) |
+| `email_sends` | exactly **one** row: `events-tickets`, `ola@accqui.com`, `sent`, `resend_id` **identical** to `provider_message_id`, `events_order` / that order |
+
+**It cannot send again, and that was proved with the key still live.** Asked directly,
+`deliver()` answered `already_delivered` with **mailerCalls: 0**. The outbox item was still
+queued (the send went through a scoped script, not a drain), so that was drained too: outcome
+`done`, **mailerCalls: 0**, no second `email_sends` row. The guard sits in `deliver()` before
+any HTTP call, which is why the live credential made no difference.
+
+**Sending is off again.** The website was restarted from its own env: no `RESEND_API_KEY`
+anywhere in its process tree, no `EVENTS_MAIL_ENABLED`, and the internal route answers 503.
+
+### A REAL DEFECT the owner found by following the link
+
+The emailed **My tickets** link opened and showed **"We could not load this page"** instead of
+the tickets.
+
+**Diagnosed, not guessed.** `/app/events/tickets` answers **500 when there is no usable
+session** — verified both signed out entirely (`curl` with no cookies) and with an
+unverifiable session. `customerHeaders()` raises `CustomerSessionRequired` and the page does
+not catch it. The staff routes redirect to sign-in in the same situation; this one does not.
+**That is the one link a ticket email exists to carry**, so a customer opening it on another
+device, or after their session lapses, meets a generic error instead of a sign-in prompt.
+Recorded in `DECISIONS.md`; **not fixed here**, it deserves its own increment.
+
+What triggered it in this run was a harness artefact on top of that defect: the identity stub
+regenerates its ES256 key on every start, and it was restarted (to add CORS) after the
+original sign-in, so the browser held a token signed with a retired key. The first website
+process had cached the old JWKS and kept working — which is why both bookings succeeded — and
+the restart for the send fetched the new JWKS, at which point the token stopped verifying.
+**After a fresh sign-in the page renders correctly**, showing order `6BF3ED73` with both
+tickets (`DDA93-75EDB`, `014DE-0E78D`) and order `EEF5DCE5`. The product did the safe thing
+throughout: it refused rather than falling back to a development member or showing anybody
+else's tickets.
+
+### Simulation limits that still stand
+
+- **The email itself was real.** The provider, the sending domain, the transport and the
+  delivery are not simulated, and neither are the Events records or the `email_sends` row.
+- **The identity provider is a local stub.** `ola@accqui.com` here is a fixture in it, not a
+  hosted account, and its signing key does not survive a restart.
+- **The Supabase data API is a local stub, not PostgREST, and enforces no RLS.** Acceptable
+  only because all three email tables are service-role-only and that client bypasses RLS by
+  design; no policy that would otherwise apply is skipped. Policies remain untested here.
+- **Payments are simulated** — the development provider's signed webhook, no money.
+- **Tickets are signed with a development key and are not valid for entry.**
+- **`DELIVERED` is still never set**, and no delivery webhook exists.
+
 **The stack stays up** until the owner has read the authorised message and followed its My
 tickets link.
 

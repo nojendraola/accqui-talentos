@@ -91,6 +91,24 @@ Accepted decisions are changed through a reviewed pull request that explains the
   details in the message are hand-written constants; no such order exists, and the My tickets
   link is the production URL, which has no order to show. An end-to-end delivery test is a
   separate, still-unapproved send.
+- Events ticket email **end-to-end delivery test: PERFORMED 20 September 2026**, one message,
+  for order `6bf3ed73-0a6e-4170-8aec-76a6f290def3` only. It went the whole way this time:
+  a real local order, its stored delivery contact, the worker's own code, the internal route,
+  the suppression check and Resend. Provider message id
+  `01a0bbf0-8110-771c-a3f6-bb75a4810a29`; `ticket_deliveries` `ACCEPTED` with `accepted_at`
+  set, `delivered_at` NULL (there is no webhook, so `DELIVERED` is still never claimed);
+  exactly one `email_sends` row, `sent`, carrying the SAME id and `events_order` /
+  that order id. **The authorisation is SPENT.** Asked to deliver again — twice, directly and
+  through the still-queued outbox item, with the provider key live — it answered
+  `already_delivered`, made **zero** mailer calls and produced no second log row.
+  Sending was disabled again immediately afterwards and the key removed from the process.
+- **Ticket-link defect, found by the owner following the emailed link (20 September 2026).**
+  `/app/events/tickets` answers **500 "We could not load this page"** when there is no usable
+  session — both signed out entirely and with a session that cannot be verified. It does not
+  send the customer to sign in. This is the one link a ticket email exists to carry, so the
+  first thing a customer does with it on a new device or an expired session is hit a generic
+  error. `CustomerSessionRequired` is raised in `customerHeaders()` and is not caught by the
+  page. **Not fixed here** — recorded for its own increment.
 - Ticket email Reply-To: **ola@accqui.com**, decided 19 September 2026. The `events-tickets`
   body tells the reader to email `ola@accqui.com` about a booking, refund or cancellation, so
   a reply must land there. Every other template keeps the `hello@accqui.com` default. This is
