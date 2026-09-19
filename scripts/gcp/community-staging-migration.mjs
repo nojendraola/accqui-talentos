@@ -25,6 +25,7 @@ const EXPECTED = Object.freeze({
 const PHASES = new Set([
   "inspect-prerequisites",
   "install-and-create-fixture",
+  "repair-community-write-policies",
   "accept-runtime",
   "cleanup-fixture",
 ]);
@@ -429,6 +430,18 @@ async function acceptRuntime(client, boundary) {
   };
 }
 
+async function repairCommunityWritePolicies(client) {
+  const steps = await Promise.all([
+    ["community/004_community_authority_runtime.sql", "COMMIT;"],
+    ["community/005_community_authority_acceptance.sql", "ROLLBACK;"],
+  ].map(async ([name, terminal]) => ({
+    sql: await readFile(join(sqlDirectory, name), "utf8"),
+    terminal,
+  })));
+  await applyAtomicMigrationSteps(client, steps);
+  return { communityWritePoliciesRepaired: true };
+}
+
 async function cleanupFixture(client, boundary) {
   const fixtureEmail = `community-acceptance-${boundary.actorId}@invalid.accqui.test`;
   const dependentRows = await client.query(
@@ -473,6 +486,8 @@ export async function main(environment = process.env) {
         ? await inspectPrerequisites(client)
         : boundary.phase === "install-and-create-fixture"
           ? await installAndCreateFixture(client, boundary)
+          : boundary.phase === "repair-community-write-policies"
+            ? await repairCommunityWritePolicies(client)
           : boundary.phase === "accept-runtime"
             ? await acceptRuntime(client, boundary)
             : await cleanupFixture(client, boundary);

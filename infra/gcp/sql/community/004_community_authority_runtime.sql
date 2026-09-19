@@ -126,6 +126,7 @@ FROM PUBLIC;
 
 DO $runtime_grants$
 DECLARE
+  migration_role text := current_user;
   runtime_role text := CASE current_user
     WHEN 'accqui-platform-migrate-stg@accqui-rewards-production.iam' THEN
       'accqui-platform-runtime-stg@accqui-rewards-production.iam'
@@ -133,6 +134,27 @@ DECLARE
       'accqui-platform-runtime-prod@accqui-rewards-production.iam'
   END;
 BEGIN
+  DROP POLICY IF EXISTS "accqui cloud authority inserts community_posts"
+    ON public.community_posts;
+  EXECUTE pg_catalog.format(
+    'CREATE POLICY %I ON public.community_posts FOR INSERT TO %I '
+    || 'WITH CHECK ('
+    || 'author_id = app_identity.current_user_id() '
+    || 'AND kind = ''discussion''::public.community_post_kind '
+    || 'AND pinned IS FALSE)',
+    'accqui cloud authority inserts community_posts',
+    migration_role
+  );
+
+  DROP POLICY IF EXISTS "accqui cloud authority inserts community_comments"
+    ON public.community_comments;
+  EXECUTE pg_catalog.format(
+    'CREATE POLICY %I ON public.community_comments FOR INSERT TO %I '
+    || 'WITH CHECK (author_id = app_identity.current_user_id())',
+    'accqui cloud authority inserts community_comments',
+    migration_role
+  );
+
   EXECUTE pg_catalog.format(
     'REVOKE ALL ON FUNCTION '
     || 'accqui_runtime.create_community_discussion(text, text) FROM %I',

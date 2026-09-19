@@ -15,6 +15,8 @@ DECLARE
       'accqui-platform-runtime-prod@accqui-rewards-production.iam'
   END;
   runtime_role_oid oid;
+  migration_role_oid oid;
+  write_policy_count integer;
   function_name text;
   function_oid oid;
   function_record pg_catalog.pg_proc%ROWTYPE;
@@ -33,6 +35,41 @@ BEGIN
   SELECT roles.oid INTO STRICT runtime_role_oid
   FROM pg_catalog.pg_roles AS roles
   WHERE roles.rolname = runtime_role;
+
+  SELECT roles.oid INTO STRICT migration_role_oid
+  FROM pg_catalog.pg_roles AS roles
+  WHERE roles.rolname = current_user;
+
+  SELECT pg_catalog.count(*) INTO write_policy_count
+  FROM pg_catalog.pg_policy AS policy
+  INNER JOIN pg_catalog.pg_class AS relation
+    ON relation.oid = policy.polrelid
+  INNER JOIN pg_catalog.pg_namespace AS namespace
+    ON namespace.oid = relation.relnamespace
+  INNER JOIN pg_catalog.pg_depend AS dependency
+    ON dependency.classid = 'pg_catalog.pg_policy'::pg_catalog.regclass
+    AND dependency.objid = policy.oid
+    AND dependency.refclassid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+  INNER JOIN pg_catalog.pg_proc AS helper
+    ON helper.oid = dependency.refobjid
+  INNER JOIN pg_catalog.pg_namespace AS helper_namespace
+    ON helper_namespace.oid = helper.pronamespace
+  WHERE namespace.nspname = 'public'
+    AND relation.relname IN ('community_posts', 'community_comments')
+    AND policy.polname IN (
+      'accqui cloud authority inserts community_posts',
+      'accqui cloud authority inserts community_comments'
+    )
+    AND policy.polcmd = 'a'
+    AND policy.polwithcheck IS NOT NULL
+    AND migration_role_oid = ANY(policy.polroles)
+    AND runtime_role_oid <> ALL(policy.polroles)
+    AND helper_namespace.nspname = 'app_identity'
+    AND helper.proname = 'current_user_id';
+
+  IF write_policy_count <> 2 THEN
+    RAISE EXCEPTION 'community authority write policies are incomplete';
+  END IF;
 
   IF pg_catalog.has_table_privilege(
     runtime_role,

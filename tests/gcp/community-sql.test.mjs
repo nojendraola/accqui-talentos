@@ -132,6 +132,19 @@ test("community authority uses narrow definer functions without table grants", (
     /REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER/,
   );
   assert.doesNotMatch(authorityMigration, /GRANT\s+(?:INSERT|UPDATE|DELETE|ALL)\b/i);
+  assert.match(
+    authorityMigration,
+    /CREATE POLICY %I ON public\.community_posts FOR INSERT TO %I/,
+  );
+  assert.match(
+    authorityMigration,
+    /author_id = app_identity\.current_user_id\(\)/,
+  );
+  assert.match(authorityMigration, /AND pinned IS FALSE/);
+  assert.match(
+    authorityMigration,
+    /CREATE POLICY %I ON public\.community_comments FOR INSERT TO %I/,
+  );
   assert.match(authorityMigration, /\bCOMMIT;\s*$/);
 });
 
@@ -142,6 +155,8 @@ test("community authority catalog acceptance verifies least privilege", () => {
   assert.match(authorityAcceptance, /function_record\.provolatile <> 'v'/);
   assert.match(authorityAcceptance, /pg_catalog\.aclexplode/);
   assert.match(authorityAcceptance, /has_function_privilege/);
+  assert.match(authorityAcceptance, /write_policy_count <> 2/);
+  assert.match(authorityAcceptance, /runtime_role_oid <> ALL\(policy\.polroles\)/);
   assert.match(authorityAcceptance, /\bROLLBACK;\s*$/);
   assert.doesNotMatch(authorityAcceptance, /\bCOMMIT\b/i);
 });

@@ -41,6 +41,14 @@ test("keeps prerequisite inspection on the migration identity", () => {
   );
 });
 
+test("allows only the isolated write-policy repair phase", () => {
+  const repair = assertBoundary({
+    ...base,
+    ACCQUI_COMMUNITY_STAGING_PHASE: "repair-community-write-policies",
+  });
+  assert.equal(repair.phase, "repair-community-write-policies");
+});
+
 test("requires the runtime IAM database user for runtime acceptance", () => {
   const runtime = assertBoundary({
     ...base,
