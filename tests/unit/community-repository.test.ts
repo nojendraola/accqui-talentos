@@ -8,12 +8,20 @@ import type {
 import {
   CloudSqlCommunityRepository,
   COMMUNITY_ADD_COMMENT_SQL,
+  COMMUNITY_ADMIN_CONTEXT_SQL,
+  COMMUNITY_ADMIN_ANNOUNCEMENTS_SQL,
+  COMMUNITY_ADMIN_EVENTS_SQL,
   COMMUNITY_ANNOUNCEMENTS_SQL,
   COMMUNITY_COMMENTS_SQL,
+  COMMUNITY_CREATE_ANNOUNCEMENT_SQL,
   COMMUNITY_CREATE_DISCUSSION_SQL,
+  COMMUNITY_CREATE_EVENT_SQL,
+  COMMUNITY_DELETE_EVENT_SQL,
+  COMMUNITY_DELETE_POST_SQL,
   COMMUNITY_DISCUSSIONS_SQL,
   COMMUNITY_EVENTS_SQL,
   COMMUNITY_POST_SQL,
+  COMMUNITY_SET_PINNED_SQL,
 } from "@/lib/community/cloud-sql-repository";
 import {
   CommunityRepositoryError,
@@ -59,6 +67,12 @@ function fakeCommunityRepository(
   overrides: Partial<CommunityRepository> = {},
 ): CommunityRepository {
   return {
+    async getAdminContext() {
+      return { email: "founder@accqui.test", role: "super_admin" };
+    },
+    async listAdminOverview() {
+      return { announcements: [], events: [] };
+    },
     async listOverview() {
       return overview;
     },
@@ -72,6 +86,21 @@ function fakeCommunityRepository(
       return postId;
     },
     async addComment() {},
+    async createAnnouncement() {
+      return postId;
+    },
+    async createEvent() {
+      return postId;
+    },
+    async deletePost() {
+      return true;
+    },
+    async deleteEvent() {
+      return true;
+    },
+    async setPinned() {
+      return true;
+    },
     ...overrides,
   };
 }
@@ -230,6 +259,171 @@ describe("CloudSqlCommunityRepository", () => {
     expect(COMMUNITY_ADD_COMMENT_SQL).not.toContain(postId);
   });
 
+  it("routes every admin mutation through actor-bound database functions", async () => {
+    const calls: Array<{ text: string; values: readonly unknown[] }> = [];
+    const eventId = "44444444-4444-4444-8444-444444444444";
+    const repository = new CloudSqlCommunityRepository({
+      async withActor(identity, operation) {
+        expect(identity).toEqual(actor);
+        return operation({
+          actorId: actor.userId as PlatformRepositorySession["actorId"],
+          async query<Row>(text: string, values: readonly unknown[]) {
+            calls.push({ text, values });
+            if (text === COMMUNITY_ADMIN_CONTEXT_SQL) {
+              return {
+                rows: [{
+                  email: "founder@accqui.test",
+                  role: "super_admin",
+                } as Row],
+              };
+            }
+            if (text === COMMUNITY_CREATE_ANNOUNCEMENT_SQL) {
+              return { rows: [{ id: postId } as Row] };
+            }
+            if (text === COMMUNITY_CREATE_EVENT_SQL) {
+              return { rows: [{ id: eventId } as Row] };
+            }
+            return { rows: [{ changed: true } as Row] };
+          },
+        });
+      },
+    });
+
+    await expect(repository.getAdminContext(actor)).resolves.toEqual({
+      email: "founder@accqui.test",
+      role: "super_admin",
+    });
+    await expect(repository.createAnnouncement(actor, {
+      title: "News",
+      body: "Update",
+      pinned: true,
+    })).resolves.toBe(postId);
+    await expect(repository.createEvent(actor, {
+      title: "Meet-up",
+      description: "Details",
+      startsAt: createdAt,
+      location: "London",
+      url: "https://accqui.com/events/meet-up",
+    })).resolves.toBe(eventId);
+    await expect(repository.setPinned(actor, postId, false)).resolves.toBe(true);
+    await expect(repository.deletePost(actor, postId)).resolves.toBe(true);
+    await expect(repository.deleteEvent(actor, eventId)).resolves.toBe(true);
+
+    expect(calls).toEqual([
+      { text: COMMUNITY_ADMIN_CONTEXT_SQL, values: [] },
+      {
+        text: COMMUNITY_CREATE_ANNOUNCEMENT_SQL,
+        values: ["News", "Update", true],
+      },
+      {
+        text: COMMUNITY_CREATE_EVENT_SQL,
+        values: [
+          "Meet-up",
+          "Details",
+          createdAt,
+          "London",
+          "https://accqui.com/events/meet-up",
+        ],
+      },
+      { text: COMMUNITY_SET_PINNED_SQL, values: [postId, false] },
+      { text: COMMUNITY_DELETE_POST_SQL, values: [postId] },
+      { text: COMMUNITY_DELETE_EVENT_SQL, values: [eventId] },
+    ]);
+  });
+
+  it("authorizes and maps the bounded admin overview in one actor transaction", async () => {
+    const calls: Array<{ text: string; values: readonly unknown[] }> = [];
+    const eventId = "44444444-4444-4444-8444-444444444444";
+    const repository = new CloudSqlCommunityRepository({
+      async withActor(identity, operation) {
+        expect(identity).toEqual(actor);
+        return operation({
+          actorId: actor.userId as PlatformRepositorySession["actorId"],
+          async query<Row>(text: string, values: readonly unknown[]) {
+            calls.push({ text, values });
+            if (text === COMMUNITY_ADMIN_CONTEXT_SQL) {
+              return {
+                rows: [{
+                  email: "founder@accqui.test",
+                  role: "super_admin",
+                } as Row],
+              };
+            }
+            if (text === COMMUNITY_ADMIN_ANNOUNCEMENTS_SQL) {
+              return {
+                rows: [{
+                  id: postId,
+                  title: "Announcement",
+                  body: "Update",
+                  kind: "announcement",
+                  pinned: true,
+                  created_at: createdAt,
+                  author_id: actor.userId,
+                } as Row],
+              };
+            }
+            return {
+              rows: [{
+                id: eventId,
+                title: "Meet-up",
+                description: null,
+                starts_at: createdAt,
+                location: "London",
+                url: null,
+              } as Row],
+            };
+          },
+        });
+      },
+    });
+
+    await expect(repository.listAdminOverview(actor)).resolves.toEqual({
+      announcements: [{
+        id: postId,
+        title: "Announcement",
+        body: "Update",
+        kind: "announcement",
+        pinned: true,
+        createdAt,
+        authorId: actor.userId,
+        authorName: null,
+      }],
+      events: [{
+        id: eventId,
+        title: "Meet-up",
+        description: null,
+        startsAt: createdAt,
+        location: "London",
+        url: null,
+      }],
+    });
+    expect(calls).toEqual([
+      { text: COMMUNITY_ADMIN_CONTEXT_SQL, values: [] },
+      { text: COMMUNITY_ADMIN_ANNOUNCEMENTS_SQL, values: [] },
+      { text: COMMUNITY_ADMIN_EVENTS_SQL, values: [] },
+    ]);
+  });
+
+  it("refuses admin overview reads before querying domain rows", async () => {
+    const calls: string[] = [];
+    const repository = new CloudSqlCommunityRepository({
+      async withActor(_identity, operation) {
+        return operation({
+          actorId: actor.userId as PlatformRepositorySession["actorId"],
+          async query<Row>(text: string) {
+            calls.push(text);
+            return { rows: [] as Row[] };
+          },
+        });
+      },
+    });
+
+    await expect(repository.listAdminOverview(actor)).rejects.toMatchObject({
+      code: "COMMUNITY_ADMIN_REQUIRED",
+    });
+    expect(calls).toEqual([COMMUNITY_ADMIN_CONTEXT_SQL]);
+  });
+
   it("rejects non-canonical post identifiers before querying", async () => {
     const repository = new CloudSqlCommunityRepository({
       async withActor() {
@@ -239,6 +433,71 @@ describe("CloudSqlCommunityRepository", () => {
     await expect(repository.getPost(actor, "not-a-uuid")).rejects.toMatchObject({
       code: "COMMUNITY_POST_ID_INVALID",
     });
+  });
+});
+
+describe("SupabaseCommunityRepository", () => {
+  it("reauthorizes with the session client before using privileged admin writes", async () => {
+    const sessionTables: string[] = [];
+    const privilegedTables: string[] = [];
+    const sessionDb = {
+      from(table: string) {
+        sessionTables.push(table);
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  async maybeSingle() {
+                    return {
+                      data: {
+                        email: "founder@accqui.test",
+                        role: "super_admin",
+                      },
+                      error: null,
+                    };
+                  },
+                };
+              },
+            };
+          },
+        };
+      },
+    } as unknown as SupabaseClient<Database>;
+    const adminDb = {
+      from(table: string) {
+        privilegedTables.push(table);
+        if (table === "audit_logs") {
+          return {
+            async insert() {
+              return { error: null };
+            },
+          };
+        }
+        return {
+          insert() {
+            return {
+              select() {
+                return {
+                  async single() {
+                    return { data: { id: postId }, error: null };
+                  },
+                };
+              },
+            };
+          },
+        };
+      },
+    } as unknown as SupabaseClient<Database>;
+    const repository = new SupabaseCommunityRepository(sessionDb, adminDb);
+
+    await expect(repository.createAnnouncement(actor, {
+      title: "News",
+      body: "Update",
+      pinned: true,
+    })).resolves.toBe(postId);
+    expect(sessionTables).toEqual(["profiles"]);
+    expect(privilegedTables).toEqual(["community_posts", "audit_logs"]);
   });
 });
 
@@ -315,7 +574,8 @@ describe("communityRepository selection", () => {
     await expect(
       communityRepository({
         environment: {},
-        supabase: async () => new SupabaseCommunityRepository(fakeSupabase()),
+        supabase: async () =>
+          new SupabaseCommunityRepository(fakeSupabase(), fakeSupabase()),
       }),
     ).resolves.toBeInstanceOf(SupabaseCommunityRepository);
   });

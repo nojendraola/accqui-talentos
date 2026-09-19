@@ -11,6 +11,7 @@ import {
 } from "../../scripts/gcp/community-staging-migration.mjs";
 
 const actorId = randomUUID();
+const nonAdminActorId = randomUUID();
 const base = Object.freeze({
   GOOGLE_CLOUD_PROJECT: "accqui-rewards-production",
   ACCQUI_PLATFORM_SQL_INSTANCE:
@@ -68,6 +69,74 @@ test("requires the runtime IAM database user for runtime acceptance", () => {
     (error) =>
       error instanceof CommunityStagingMigrationError &&
       error.code === "BOUNDARY_SQL_USER_MISMATCH",
+  );
+});
+
+test("accepts the isolated Community admin staging phases only with two actors", () => {
+  const adminBase = {
+    ...base,
+    ACCQUI_COMMUNITY_STAGING_MIGRATION_APPROVED:
+      "I_APPROVE_COMMUNITY_STAGING_007_009",
+    ACCQUI_COMMUNITY_STAGING_NON_ADMIN_ACTOR_ID: nonAdminActorId,
+  };
+  const install = assertBoundary({
+    ...adminBase,
+    ACCQUI_COMMUNITY_STAGING_PHASE: "install-community-admin-authority",
+  });
+  assert.equal(install.nonAdminActorId, nonAdminActorId);
+
+  const runtime = assertBoundary({
+    ...adminBase,
+    ACCQUI_COMMUNITY_STAGING_PHASE: "accept-community-admin-runtime",
+    ACCQUI_PLATFORM_SQL_USER:
+      "accqui-platform-runtime-stg@accqui-rewards-production.iam",
+  });
+  assert.equal(
+    runtime.sqlUser,
+    "accqui-platform-runtime-stg@accqui-rewards-production.iam",
+  );
+
+  assert.throws(
+    () => assertBoundary({
+      ...adminBase,
+      ACCQUI_COMMUNITY_STAGING_PHASE: "accept-community-admin-runtime",
+    }),
+    (error) =>
+      error instanceof CommunityStagingMigrationError &&
+      error.code === "BOUNDARY_SQL_USER_MISMATCH",
+  );
+  assert.throws(
+    () => assertBoundary({
+      ...adminBase,
+      ACCQUI_COMMUNITY_STAGING_PHASE: "cleanup-community-admin-fixtures",
+      ACCQUI_COMMUNITY_STAGING_NON_ADMIN_ACTOR_ID: actorId,
+    }),
+    (error) =>
+      error instanceof CommunityStagingMigrationError &&
+      error.code === "NON_ADMIN_ACTOR_ID_INVALID",
+  );
+});
+
+test("separates the Community admin approval from earlier authority phases", () => {
+  assert.throws(
+    () => assertBoundary({
+      ...base,
+      ACCQUI_COMMUNITY_STAGING_PHASE: "install-community-admin-authority",
+      ACCQUI_COMMUNITY_STAGING_NON_ADMIN_ACTOR_ID: nonAdminActorId,
+    }),
+    (error) =>
+      error instanceof CommunityStagingMigrationError &&
+      error.code === "BOUNDARY_APPROVAL_MISMATCH",
+  );
+  assert.throws(
+    () => assertBoundary({
+      ...base,
+      ACCQUI_COMMUNITY_STAGING_MIGRATION_APPROVED:
+        "I_APPROVE_COMMUNITY_STAGING_007_009",
+    }),
+    (error) =>
+      error instanceof CommunityStagingMigrationError &&
+      error.code === "BOUNDARY_APPROVAL_MISMATCH",
   );
 });
 
@@ -155,13 +224,33 @@ test("packages runtime acceptance from the community SQL directory", () => {
   );
   assert.match(
     runner,
+    /resolve\(scriptDirectory, "\.\.\/\.\.\/infra\/gcp\/sql"\)/u,
+  );
+  assert.match(
+    runner,
     /readSql\("community\/003_community_runtime_acceptance\.sql"\)/u,
   );
   assert.match(
     runner,
     /readSql\("community\/006_community_write_acceptance\.sql"/u,
   );
+  assert.match(
+    runner,
+    /readSql\("community\/009_community_admin_runtime_acceptance\.sql"/u,
+  );
+  assert.match(runner, /install-community-admin-authority/u);
+  assert.match(runner, /cleanup-community-admin-fixtures/u);
   assert.match(runner, /RUNTIME_STEP_\$\{step\}_\$\{databaseCode\}/u);
+
+  const dockerfile = readFileSync(
+    new URL(
+      "../../infra/gcp/community-staging-migration.Dockerfile",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assert.match(dockerfile, /\.\/infra\/gcp\/sql\/community/u);
+  assert.doesNotMatch(dockerfile, /\.\/scripts\/gcp\/sql\/community/u);
 });
 
 test("rolls acceptance-only mutations back to savepoints inside the bundle", () => {

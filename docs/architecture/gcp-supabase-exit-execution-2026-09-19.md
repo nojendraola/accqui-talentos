@@ -18,12 +18,13 @@ this ledger. Those operations retain the checkpoints in the main cutover plan.
 
 Before the first slice, `node scripts/gcp/source-authority-inventory.mjs`
 scanned 564 source files and reported 209 direct Supabase-coupled files. After
-the account-shell, Community, property-identity and admin-identity slices, 198 coupled files
+the account-shell, Community, property-identity, admin-identity and Community
+administration slices, 196 coupled files
 remain:
 
 | Category | Files | Removal gate |
 | --- | ---: | --- |
-| Database/PostgREST/RPC | 146 | No live page, route, action or worker calls PostgREST/RPC |
+| Database/PostgREST/RPC | 144 | No live page, route, action or worker calls PostgREST/RPC |
 | Authentication | 27 | Identity Platform sessions serve every web/native identity path |
 | Storage | 18 | Every object flow uses the authorised GCS object-store boundary |
 | Client/configuration | 39 | No production Supabase client or runtime variable remains |
@@ -92,10 +93,10 @@ from 46 to 43; database coupling remains 149 because the rollback-period
 Supabase adapter is intentionally retained.
 
 Production Cloud SQL authority is rejected in code even when legacy production
-approval and freeze variables are present. Admin Community announcement, event,
-delete and pin actions still use Supabase directly; production authority cannot
-be selected until those independently callable mutations move behind the same
-provider-neutral repository and receive Cloud SQL acceptance coverage.
+approval and freeze variables are present. The Community page and its member
+and admin actions now share the provider-neutral repository. The outer admin
+layout still uses Supabase for the wider admin shell, so a Community route under
+that layout is not yet independently operable with Supabase unavailable.
 
 The production freeze-confirmation variable is an application-side interlock,
 not the freeze itself. Cutover still requires revoking/refusing Community
@@ -137,6 +138,40 @@ Invite mutation, promotion, audit and AI review persistence remain on the
 Supabase authority. This slice only removes duplicate authentication/profile
 reads and adds bounded call-site regression tests. The inventory is now 198
 coupled files: 27 auth, 146 database, 18 storage and 39 client/config.
+
+## Community administration authority slice
+
+The `/admin/community` page and its five independently callable mutations no
+longer import a Supabase client or admin guard directly. They obtain a verified
+browser UID through `currentBrowserIdentity`, authorize that actor through the
+selected Community repository and validate all untrusted strings, dates, URLs,
+booleans and identifiers before persistence. The Supabase adapter remains the
+default rollback-period authority and repeats the admin-role check inside every
+mutation. Shadow mode observes only reads and forwards every write solely to
+Supabase.
+
+The Cloud SQL adapter routes announcement creation, event creation, post/event
+deletion and announcement pinning through six exact functions in the private
+`accqui_runtime` schema. Each function derives the actor from the
+transaction-local verified UID, resolves `admin` or `super_admin` from the
+database, uses an empty search path and writes its audit row in the same
+transaction as the business change. The runtime IAM role receives only exact
+function execution; direct Community and audit-table mutations are revoked.
+
+Migrations 007–009 provide the administration authority contract, migration
+identity catalog acceptance and runtime-identity functional acceptance. The
+staging runner requires separate isolated admin and non-admin UUIDs, a new
+phase-specific approval phrase and the exact migration/runtime IAM identity.
+Fixture creation plus migration/catalog acceptance is atomic; runtime
+acceptance rolls back all writes; cleanup matches both UUID and invalid-domain
+email and refuses to remove fixtures with dependent rows. No actor UUID, email,
+row data or provider error is emitted in logs.
+
+The source inventory is now 196 directly coupled files: 27 authentication, 144
+database, 18 storage and 39 client/configuration. Categories overlap. The
+Supabase Community adapter remains intentionally present for default authority
+and rollback, so this is a call-site reduction rather than a package-removal
+claim.
 
 ## Staging platform foundation and Community acceptance
 
@@ -195,10 +230,10 @@ banking feature or financial writer changed.
 - Banned-language gate: pass.
 - Application TypeScript: pass.
 - E2E TypeScript: pass.
-- Unit suite: 77 files and 1,202 tests pass.
+- Unit suite: 77 files and 1,205 tests pass.
 - First-slice repository test: 13 tests pass.
-- Community repository tests: 13 tests pass.
-- Community SQL, staging runner and ownership contract tests: 24 tests pass.
+- Community repository tests: 16 tests pass.
+- Community SQL and staging runner contract tests: 31 tests pass.
 - Live staging SQL acceptance: atomic install, catalog isolation, runtime reads,
   actor-bound writes, rollback parity, fixture cleanup and final inspection all
   pass under separate migration/runtime identities.

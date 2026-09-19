@@ -1,14 +1,36 @@
 "use server";
 
-// Admin community server actions.
-// requireAdmin() re-verifies the session on every call — layout gating alone
-// is not sufficient since server actions are independently callable endpoints.
-// All writes use supabaseAdmin() after that check.
+// Admin community server actions. Every exported function is independently
+// callable, so each one resolves a verified browser identity and asks the
+// selected provider-neutral Community repository to re-authorize the actor.
 import { revalidatePath } from "next/cache";
-import { supabaseAdmin } from "@/lib/supabase/admin";
-import { requireAdmin } from "@/lib/admin/guards";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { communityRepository } from "@/lib/community";
+import type { CommunityActor, CommunityRepository } from "@/lib/community";
 
-// requireAdmin is imported from @/lib/admin/guards (single source of truth).
+async function authorizedRepository(): Promise<{
+  actor: CommunityActor;
+  repository: CommunityRepository;
+}> {
+  const identity = await currentBrowserIdentity();
+  if (!identity.ok) throw new Error("Not authenticated.");
+  const actor = { userId: identity.identity.userId };
+  const repository = await communityRepository();
+  if (!(await repository.getAdminContext(actor))) {
+    throw new Error("Admin access required.");
+  }
+  return { actor, repository };
+}
+
+function refreshCommunity(): void {
+  revalidatePath("/community");
+  revalidatePath("/admin/community");
+}
+
+function optionalText(value: string | undefined): string | null {
+  const normalized = value?.trim() || "";
+  return normalized || null;
+}
 
 // ── postAnnouncement ────────────────────────────────────────────────────────
 export async function postAnnouncement(
@@ -16,8 +38,9 @@ export async function postAnnouncement(
   body: string,
   pinned: boolean,
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
-  const admin = await requireAdmin();
-
+  if (typeof title !== "string" || typeof body !== "string") {
+    return { ok: false, error: "Invalid announcement." };
+  }
   const trimmedTitle = title.trim();
   const trimmedBody = body.trim();
 
@@ -30,39 +53,29 @@ export async function postAnnouncement(
   if (!trimmedBody || trimmedBody.length < 1) {
     return { ok: false, error: "A body is required." };
   }
-
-  const db = supabaseAdmin();
-
-  const { data, error } = await db
-    .from("community_posts")
-    .insert({
-      title: trimmedTitle,
-      body: trimmedBody,
-      kind: "announcement",
-      author_id: admin.userId,
-      pinned,
-    })
-    .select("id")
-    .single();
-
-  if (error) {
-    console.error("postAnnouncement error:", error);
-    return { ok: false, error: "Something went wrong. Please try again." };
+  if (trimmedBody.length > 10_000) {
+    return { ok: false, error: "Body must be 10,000 characters or fewer." };
+  }
+  if (typeof pinned !== "boolean") {
+    return { ok: false, error: "Invalid pinned state." };
   }
 
-  // Audit log — best effort
-  await db.from("audit_logs").insert({
-    action: "community.announcement.create",
-    entity_type: "community_post",
-    entity_id: data.id,
-    actor_id: admin.userId,
-    actor_email: admin.email,
-    after: { title: trimmedTitle, pinned },
-  });
-
-  revalidatePath("/community");
-  revalidatePath("/admin/community");
-  return { ok: true, id: data.id };
+  try {
+    const { actor, repository } = await authorizedRepository();
+    const id = await repository.createAnnouncement(actor, {
+      title: trimmedTitle,
+      body: trimmedBody,
+      pinned,
+    });
+    refreshCommunity();
+    return { ok: true, id };
+  } catch {
+    console.error("[community-admin]", {
+      operation: "create_announcement",
+      status: "failed",
+    });
+    return { ok: false, error: "Something went wrong. Please try again." };
+  }
 }
 
 // ── createEvent ─────────────────────────────────────────────────────────────
@@ -73,8 +86,16 @@ export async function createEvent(fields: {
   location?: string;
   url?: string;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
-  const admin = await requireAdmin();
-
+  if (
+    !fields ||
+    typeof fields.title !== "string" ||
+    (fields.description !== undefined && typeof fields.description !== "string") ||
+    (fields.starts_at !== undefined && typeof fields.starts_at !== "string") ||
+    (fields.location !== undefined && typeof fields.location !== "string") ||
+    (fields.url !== undefined && typeof fields.url !== "string")
+  ) {
+    return { ok: false, error: "Invalid event details." };
+  }
   const trimmedTitle = fields.title.trim();
   if (!trimmedTitle || trimmedTitle.length < 1) {
     return { ok: false, error: "A title is required." };
@@ -84,45 +105,48 @@ export async function createEvent(fields: {
   }
 
   // Validate starts_at if provided
+  let startsAt: string | null = null;
   if (fields.starts_at) {
     const d = new Date(fields.starts_at);
     if (Number.isNaN(d.getTime())) {
       return { ok: false, error: "Please enter a valid date and time." };
     }
+    startsAt = d.toISOString();
+    if (startsAt < "2000-01-01T00:00:00.000Z" || startsAt >= "2200-01-01T00:00:00.000Z") {
+      return { ok: false, error: "Please enter a date between 2000 and 2199." };
+    }
+  }
+  const description = optionalText(fields.description);
+  const location = optionalText(fields.location);
+  const url = optionalText(fields.url);
+  if (description && description.length > 10_000) {
+    return { ok: false, error: "Description must be 10,000 characters or fewer." };
+  }
+  if (location && location.length > 300) {
+    return { ok: false, error: "Location must be 300 characters or fewer." };
+  }
+  if (url && (url.length > 2_048 || !/^https?:\/\/\S+$/iu.test(url))) {
+    return { ok: false, error: "Please enter a valid http or https URL." };
   }
 
-  const db = supabaseAdmin();
-
-  const { data, error } = await db
-    .from("community_events")
-    .insert({
+  try {
+    const { actor, repository } = await authorizedRepository();
+    const id = await repository.createEvent(actor, {
       title: trimmedTitle,
-      description: fields.description?.trim() || null,
-      starts_at: fields.starts_at || null,
-      location: fields.location?.trim() || null,
-      url: fields.url?.trim() || null,
-    })
-    .select("id")
-    .single();
-
-  if (error) {
-    console.error("createEvent error:", error);
+      description,
+      startsAt,
+      location,
+      url,
+    });
+    refreshCommunity();
+    return { ok: true, id };
+  } catch {
+    console.error("[community-admin]", {
+      operation: "create_event",
+      status: "failed",
+    });
     return { ok: false, error: "Something went wrong. Please try again." };
   }
-
-  // Audit log — best effort
-  await db.from("audit_logs").insert({
-    action: "community.event.create",
-    entity_type: "community_event",
-    entity_id: data.id,
-    actor_id: admin.userId,
-    actor_email: admin.email,
-    after: { title: trimmedTitle, starts_at: fields.starts_at },
-  });
-
-  revalidatePath("/community");
-  revalidatePath("/admin/community");
-  return { ok: true, id: data.id };
 }
 
 // ── deletePost ──────────────────────────────────────────────────────────────
@@ -132,78 +156,46 @@ export async function createEvent(fields: {
 export async function deletePost(
   id: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const admin = await requireAdmin();
-
-  const db = supabaseAdmin();
-
-  // Read before for the audit trail
-  const { data: existing } = await db
-    .from("community_posts")
-    .select("title, kind")
-    .eq("id", id)
-    .maybeSingle();
-
-  const { error } = await db
-    .from("community_posts")
-    .delete()
-    .eq("id", id);
-
-  if (error) {
-    console.error("deletePost error:", error);
+  if (typeof id !== "string") {
+    return { ok: false, error: "Invalid post." };
+  }
+  try {
+    const { actor, repository } = await authorizedRepository();
+    if (!(await repository.deletePost(actor, id))) {
+      return { ok: false, error: "That post could not be found." };
+    }
+    refreshCommunity();
+    return { ok: true };
+  } catch {
+    console.error("[community-admin]", {
+      operation: "delete_post",
+      status: "failed",
+    });
     return { ok: false, error: "Something went wrong. Please try again." };
   }
-
-  // Audit log — best effort
-  await db.from("audit_logs").insert({
-    action: "community.post.delete",
-    entity_type: "community_post",
-    entity_id: id,
-    actor_id: admin.userId,
-    actor_email: admin.email,
-    before: existing ?? null,
-  });
-
-  revalidatePath("/community");
-  revalidatePath("/admin/community");
-  return { ok: true };
 }
 
 // ── deleteEvent ─────────────────────────────────────────────────────────────
 export async function deleteEvent(
   id: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const admin = await requireAdmin();
-
-  const db = supabaseAdmin();
-
-  const { data: existing } = await db
-    .from("community_events")
-    .select("title")
-    .eq("id", id)
-    .maybeSingle();
-
-  const { error } = await db
-    .from("community_events")
-    .delete()
-    .eq("id", id);
-
-  if (error) {
-    console.error("deleteEvent error:", error);
+  if (typeof id !== "string") {
+    return { ok: false, error: "Invalid event." };
+  }
+  try {
+    const { actor, repository } = await authorizedRepository();
+    if (!(await repository.deleteEvent(actor, id))) {
+      return { ok: false, error: "That event could not be found." };
+    }
+    refreshCommunity();
+    return { ok: true };
+  } catch {
+    console.error("[community-admin]", {
+      operation: "delete_event",
+      status: "failed",
+    });
     return { ok: false, error: "Something went wrong. Please try again." };
   }
-
-  await db.from("audit_logs").insert({
-    action: "community.event.delete",
-    entity_type: "community_event",
-    entity_id: id,
-    actor_id: admin.userId,
-    actor_email: admin.email,
-    before: existing ?? null,
-  });
-
-  revalidatePath("/community");
-  revalidatePath("/admin/community");
-  return { ok: true };
 }
 
 // ── setPinned ───────────────────────────────────────────────────────────────
@@ -212,30 +204,21 @@ export async function setPinned(
   id: string,
   pinned: boolean,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const admin = await requireAdmin();
-
-  const db = supabaseAdmin();
-
-  const { error } = await db
-    .from("community_posts")
-    .update({ pinned })
-    .eq("id", id);
-
-  if (error) {
-    console.error("setPinned error:", error);
+  if (typeof id !== "string" || typeof pinned !== "boolean") {
+    return { ok: false, error: "Invalid pinned state." };
+  }
+  try {
+    const { actor, repository } = await authorizedRepository();
+    if (!(await repository.setPinned(actor, id, pinned))) {
+      return { ok: false, error: "That announcement could not be found." };
+    }
+    refreshCommunity();
+    return { ok: true };
+  } catch {
+    console.error("[community-admin]", {
+      operation: "set_pinned",
+      status: "failed",
+    });
     return { ok: false, error: "Something went wrong. Please try again." };
   }
-
-  await db.from("audit_logs").insert({
-    action: pinned ? "community.post.pin" : "community.post.unpin",
-    entity_type: "community_post",
-    entity_id: id,
-    actor_id: admin.userId,
-    actor_email: admin.email,
-    after: { pinned },
-  });
-
-  revalidatePath("/community");
-  revalidatePath("/admin/community");
-  return { ok: true };
 }

@@ -11,6 +11,7 @@ import {
   type CommunityShadowObserver,
 } from "@/lib/community/shadow-repository";
 import type { CommunityRepository } from "@/lib/community/types";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
 
 type CommunityEnvironment = Readonly<Record<string, string | undefined>>;
@@ -66,7 +67,10 @@ function assertCloudSqlAuthority(environment: CommunityEnvironment): void {
 }
 
 async function supabaseRepository(): Promise<CommunityRepository> {
-  return new SupabaseCommunityRepository(await supabaseServer());
+  return new SupabaseCommunityRepository(
+    await supabaseServer(),
+    supabaseAdmin(),
+  );
 }
 
 /**

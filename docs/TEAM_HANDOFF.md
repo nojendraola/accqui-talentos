@@ -1,6 +1,6 @@
 # Accqui team handoff
 
-Last updated: 18 September 2026
+Last updated: 19 September 2026
 
 This file is the durable starting point for developers and coding agents on any computer. GitHub synchronises code; these checked-in documents synchronise context. A chat transcript is useful history, but it is not the source of truth for architecture, ownership or release state.
 
@@ -120,6 +120,15 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   obtain approved direct source database access, build a clean transformed
   production shadow, apply the contracts there, and run row-level reconciliation
   before scheduling any production write freeze or authority switch.
+- The current `ola/gcp-community-admin-authority` branch moves
+  `/admin/community` reads and all announcement/event/delete/pin actions behind
+  the existing provider-neutral Community repository. Cloud SQL administration
+  is staging-only, exact-UID and exact-role authorized, audit-atomic and
+  execute-only for runtime IAM; production Cloud SQL authority is still
+  rejected in code. Local gates pass 1,205 unit tests plus 31 Community SQL and
+  runner checks. Migrations 007–009 and their isolated admin/non-admin staging
+  acceptance must pass before review. The outer `/admin` layout remains a
+  separate Supabase dependency and is the next admin-shell seam.
 
 - Dependency remediation is in PR #24, owned by Codex on
   `fix/rewards-web-dependency-vulnerabilities` (created before this team's
