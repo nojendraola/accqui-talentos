@@ -69,17 +69,14 @@ category reduced from 150 to 149.
 The Community home, discussion page and write actions now resolve their actor
 through `currentBrowserIdentity` and obtain persistence through one async,
 provider-neutral repository selector. The Cloud SQL authority path does not
-construct a Supabase client. It remains unreachable unless all of these agree:
+construct a Supabase client. It is currently staging-only and remains
+unreachable unless all of these agree:
 
 1. the exact staging or production Cloud SQL target and IAM database user;
 2. `ACCQUI_COMMUNITY_REPOSITORY_MODE=cloud-sql`;
 3. `ACCQUI_COMMUNITY_CLOUDSQL_WRITES_ENABLED=true`;
 4. `ACCQUI_BROWSER_IDENTITY_MODE=identity-platform`; and
-5. for production only,
-   `ACCQUI_COMMUNITY_PRODUCTION_AUTHORITY_APPROVED=true`; and
-6. for production only, after database-enforced source write refusal has been
-   tested against every old deployment path,
-   `ACCQUI_COMMUNITY_SUPABASE_WRITE_FREEZE_CONFIRMED=true`.
+5. `ACCQUI_DEPLOYMENT_ENVIRONMENT=staging`.
 
 The target database contract exposes two actor-bound `SECURITY DEFINER`
 functions for discussion and comment creation. The runtime IAM role receives
@@ -93,6 +90,12 @@ No Community authority flag has been enabled in any deployed environment. The
 source inventory fell from 208 to 205 coupled files and authentication coupling
 from 46 to 43; database coupling remains 149 because the rollback-period
 Supabase adapter is intentionally retained.
+
+Production Cloud SQL authority is rejected in code even when legacy production
+approval and freeze variables are present. Admin Community announcement, event,
+delete and pin actions still use Supabase directly; production authority cannot
+be selected until those independently callable mutations move behind the same
+provider-neutral repository and receive Cloud SQL acceptance coverage.
 
 The production freeze-confirmation variable is an application-side interlock,
 not the freeze itself. Cutover still requires revoking/refusing Community

@@ -403,7 +403,7 @@ describe("communityRepository selection", () => {
     );
   });
 
-  it("requires explicit Identity Platform and production authority gates", async () => {
+  it("requires Identity Platform and refuses production authority", async () => {
     const cloudSql = () => fakeCommunityRepository();
     await expect(
       communityRepository({
@@ -439,7 +439,7 @@ describe("communityRepository selection", () => {
         },
         cloudSql,
       }),
-    ).resolves.toBeDefined();
+    ).rejects.toMatchObject({ code: "COMMUNITY_CLOUDSQL_TARGET_REFUSED" });
   });
 });
 
