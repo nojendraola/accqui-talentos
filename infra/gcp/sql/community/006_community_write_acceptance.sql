@@ -45,27 +45,27 @@ SELECT pg_catalog.set_config(
 
 DO $verify$
 DECLARE
-  actor_id uuid := app_identity.current_user_id();
-  post_id uuid := pg_catalog.current_setting(
+  acceptance_actor_id uuid := app_identity.current_user_id();
+  acceptance_post_id uuid := pg_catalog.current_setting(
     'app.community_acceptance_post_id'
   )::uuid;
-  comment_id uuid := pg_catalog.current_setting(
+  acceptance_comment_id uuid := pg_catalog.current_setting(
     'app.community_acceptance_comment_id'
   )::uuid;
 BEGIN
   IF NOT EXISTS (
     SELECT 1
     FROM public.community_posts AS post
-    WHERE post.id = post_id
-      AND post.author_id = actor_id
+    WHERE post.id = acceptance_post_id
+      AND post.author_id = acceptance_actor_id
       AND post.kind = 'discussion'::public.community_post_kind
       AND post.pinned IS FALSE
   ) OR NOT EXISTS (
     SELECT 1
     FROM public.community_comments AS comment
-    WHERE comment.id = comment_id
-      AND comment.post_id = post_id
-      AND comment.author_id = actor_id
+    WHERE comment.id = acceptance_comment_id
+      AND comment.post_id = acceptance_post_id
+      AND comment.author_id = acceptance_actor_id
   ) THEN
     RAISE EXCEPTION 'community authority functional acceptance failed';
   END IF;

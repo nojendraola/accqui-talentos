@@ -174,6 +174,9 @@ test("community write acceptance is staging-only, actor-bound and rollback-only"
   );
   assert.match(writeAcceptance, /:'community_acceptance_actor_id'::uuid/);
   assert.match(writeAcceptance, /app_identity\.current_user_id\(\)/);
+  assert.match(writeAcceptance, /acceptance_post_id uuid/);
+  assert.match(writeAcceptance, /post\.id = acceptance_post_id/);
+  assert.doesNotMatch(writeAcceptance, /WHERE post\.id = post_id/);
   assert.match(
     writeAcceptance,
     /accqui_runtime\.create_community_discussion/,
