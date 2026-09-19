@@ -19,13 +19,15 @@ import { supabaseServer } from "@/lib/supabase/server";
 const DUAL_LEGACY_GRACE_MAX_MS = 30 * 24 * 60 * 60 * 1000;
 
 type ProviderIdentity =
-  | { status: "authenticated"; userId: string }
+  | { status: "authenticated"; userId: string; verifiedEmail?: string }
   | { status: "absent" }
   | { status: "rejected" }
   | { status: "unavailable" };
 
 export type CurrentBrowserIdentity = {
   userId: string;
+  /** Email asserted and verified by the selected authentication provider. */
+  verifiedEmail?: string;
   mode: BrowserIdentityMode;
   assurance:
     | "supabase"
@@ -102,7 +104,14 @@ async function readCurrentSupabaseIdentity(): Promise<ProviderIdentity> {
       data: { user },
       error,
     } = await (await supabaseServer()).auth.getUser();
-    if (user?.id) return { status: "authenticated", userId: user.id };
+    if (user?.id) {
+      const email = user.email?.trim().toLowerCase();
+      return {
+        status: "authenticated",
+        userId: user.id,
+        ...(user.email_confirmed_at && email ? { verifiedEmail: email } : {}),
+      };
+    }
     if (!error) return { status: "absent" };
 
     const status = typeof error.status === "number" ? error.status : 0;
@@ -128,7 +137,13 @@ async function readCurrentIdentityPlatformIdentity(
 
     const identity = await verifyIdentityPlatformSession(sessionCookie, config);
     return identity.uid
-      ? { status: "authenticated", userId: identity.uid }
+      ? {
+          status: "authenticated",
+          userId: identity.uid,
+          ...(identity.verifiedEmail
+            ? { verifiedEmail: identity.verifiedEmail }
+            : {}),
+        }
       : { status: "rejected" };
   } catch (error) {
     if (error instanceof IdentityPlatformSessionRejectedError) {
@@ -173,6 +188,9 @@ export async function currentBrowserIdentity(
           ok: true,
           identity: {
             userId: identity.userId,
+            ...(identity.verifiedEmail
+              ? { verifiedEmail: identity.verifiedEmail }
+              : {}),
             mode,
             assurance: "supabase",
           },
@@ -187,6 +205,9 @@ export async function currentBrowserIdentity(
           ok: true,
           identity: {
             userId: identity.userId,
+            ...(identity.verifiedEmail
+              ? { verifiedEmail: identity.verifiedEmail }
+              : {}),
             mode,
             assurance: "identity-platform",
           },
@@ -217,6 +238,11 @@ export async function currentBrowserIdentity(
       ok: true,
       identity: {
         userId: supabaseIdentity.userId,
+        ...(supabaseIdentity.verifiedEmail &&
+        identityPlatformIdentity.verifiedEmail &&
+        supabaseIdentity.verifiedEmail === identityPlatformIdentity.verifiedEmail
+          ? { verifiedEmail: supabaseIdentity.verifiedEmail }
+          : {}),
         mode,
         assurance: "dual",
       },
@@ -232,6 +258,9 @@ export async function currentBrowserIdentity(
       ok: true,
       identity: {
         userId: supabaseIdentity.userId,
+        ...(supabaseIdentity.verifiedEmail
+          ? { verifiedEmail: supabaseIdentity.verifiedEmail }
+          : {}),
         mode,
         assurance: "dual-legacy-grace",
       },
@@ -245,4 +274,16 @@ export async function currentBrowserIdentity(
     return { ok: false, reason: "verification-rejected" };
   }
   return { ok: false, reason: "signed-out" };
+}
+
+/**
+ * Minimal fail-closed identity projection for server actions that need only a
+ * verified UID. Provider errors, rejected sessions and signed-out requests are
+ * deliberately indistinguishable to callers.
+ */
+export async function currentBrowserUserId(
+  deps: CurrentBrowserIdentityDependencies = {},
+): Promise<string | null> {
+  const current = await currentBrowserIdentity(deps);
+  return current.ok ? current.identity.userId : null;
 }

@@ -51,6 +51,7 @@ export interface IdentityPlatformSessionDeps {
 
 export interface IdentityPlatformSessionIdentity {
   uid: string;
+  verifiedEmail?: string;
 }
 
 function isCredentialVerdict(error: unknown): boolean {
@@ -68,7 +69,13 @@ function verifiedIdentity(
   if (!uid || tokenTenant !== tenantId) {
     throw new IdentityPlatformSessionRejectedError();
   }
-  return { uid };
+  const email = decoded.email?.trim().toLowerCase();
+  return {
+    uid,
+    ...(decoded.email_verified === true && email
+      ? { verifiedEmail: email }
+      : {}),
+  };
 }
 
 function tenantAuth(

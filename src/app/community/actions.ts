@@ -1,9 +1,9 @@
 "use server";
 
-// Community server actions. A verified Supabase session supplies the actor;
-// the provider-neutral repository keeps Supabase as the only write authority.
+// Community server actions. The selected server-verified identity supplies the
+// actor; the repository selector enforces exactly one write authority.
 import { revalidatePath } from "next/cache";
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
 import { communityRepository } from "@/lib/community";
 
 type ActionResult<T = undefined> = T extends undefined
@@ -12,18 +12,14 @@ type ActionResult<T = undefined> = T extends undefined
 
 // ── createDiscussion ────────────────────────────────────────────────────────
 // Inserts a discussion post as the currently signed-in user.
-// RLS: kind='discussion', author_id = auth.uid() — must use session client.
+// Both providers derive author_id from the selected verified identity.
 export async function createDiscussion(
   title: string,
   body: string,
 ): Promise<ActionResult<string>> {
-  const supabase = await supabaseServer();
+  const current = await currentBrowserIdentity();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  if (!current.ok) {
     return { ok: false, error: "You need to be signed in to start a discussion." };
   }
 
@@ -44,8 +40,8 @@ export async function createDiscussion(
   }
 
   try {
-    const id = await communityRepository(supabase).createDiscussion(
-      { userId: user.id },
+    const id = await (await communityRepository()).createDiscussion(
+      { userId: current.identity.userId },
       { title: trimmedTitle, body: trimmedBody },
     );
     revalidatePath("/community");
@@ -57,18 +53,14 @@ export async function createDiscussion(
 
 // ── addComment ──────────────────────────────────────────────────────────────
 // Inserts a comment on an existing post as the currently signed-in user.
-// RLS: author_id = auth.uid() — must use session client.
+// Both providers derive author_id from the selected verified identity.
 export async function addComment(
   postId: string,
   body: string,
 ): Promise<ActionResult> {
-  const supabase = await supabaseServer();
+  const current = await currentBrowserIdentity();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  if (!current.ok) {
     return { ok: false, error: "You need to be signed in to leave a comment." };
   }
 
@@ -82,8 +74,8 @@ export async function addComment(
   }
 
   try {
-    await communityRepository(supabase).addComment(
-      { userId: user.id },
+    await (await communityRepository()).addComment(
+      { userId: current.identity.userId },
       { postId, body: trimmedBody },
     );
     revalidatePath(`/community/${postId}`);

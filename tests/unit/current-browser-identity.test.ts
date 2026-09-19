@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 import {
   currentBrowserIdentity,
+  currentBrowserUserId,
   dualLegacyGraceActive,
 } from "@/lib/auth/current-browser-identity";
 
@@ -90,6 +92,42 @@ describe("current browser identity", () => {
     expect(mismatched).toEqual({ ok: false, reason: "identity-mismatch" });
   });
 
+  it("exposes a security-sensitive email only when selected providers agree", async () => {
+    await expect(
+      currentBrowserIdentity({
+        env: testEnv({ ACCQUI_BROWSER_IDENTITY_MODE: "dual" }),
+        readSupabase: async () => ({
+          status: "authenticated",
+          userId: USER_ID,
+          verifiedEmail: "founder@accqui.com",
+        }),
+        readIdentityPlatform: async () => ({
+          status: "authenticated",
+          userId: USER_ID,
+          verifiedEmail: "founder@accqui.com",
+        }),
+      }),
+    ).resolves.toMatchObject({
+      ok: true,
+      identity: { verifiedEmail: "founder@accqui.com" },
+    });
+
+    const mismatch = await currentBrowserIdentity({
+      env: testEnv({ ACCQUI_BROWSER_IDENTITY_MODE: "dual" }),
+      readSupabase: async () => ({
+        status: "authenticated",
+        userId: USER_ID,
+        verifiedEmail: "first@accqui.com",
+      }),
+      readIdentityPlatform: async () => ({
+        status: "authenticated",
+        userId: USER_ID,
+        verifiedEmail: "second@accqui.com",
+      }),
+    });
+    expect(mismatch.ok && mismatch.identity.verifiedEmail).toBeFalsy();
+  });
+
   it("accepts a Supabase-only legacy session only inside the bounded grace window", async () => {
     await expect(
       currentBrowserIdentity({
@@ -146,6 +184,72 @@ describe("current browser identity", () => {
         }),
       }),
     ).resolves.toEqual({ ok: false, reason: "signed-out" });
+  });
+
+  it("projects only the verified UID and collapses every failure to null", async () => {
+    await expect(
+      currentBrowserUserId({
+        env: testEnv({ ACCQUI_BROWSER_IDENTITY_MODE: "identity-platform" }),
+        readIdentityPlatform: async () => ({
+          status: "authenticated",
+          userId: USER_ID,
+        }),
+      }),
+    ).resolves.toBe(USER_ID);
+
+    for (const status of ["absent", "rejected", "unavailable"] as const) {
+      await expect(
+        currentBrowserUserId({
+          env: testEnv({ ACCQUI_BROWSER_IDENTITY_MODE: "identity-platform" }),
+          readIdentityPlatform: async () => ({ status }),
+        }),
+      ).resolves.toBeNull();
+    }
+  });
+
+  it("keeps property cookie surfaces behind the shared verifier", () => {
+    for (const path of [
+      "entry-actions.ts",
+      "inspection-actions.ts",
+      "finding-actions.ts",
+      "media-actions.ts",
+      "property-ai-actions.ts",
+      "video-actions.ts",
+      "capture-actions.ts",
+      "invite-actions.ts",
+      "property-actions.ts",
+      "[propertyId]/move-in/[inspectionId]/page.tsx",
+      "join/[token]/page.tsx",
+    ]) {
+      const source = readFileSync(
+        new URL(`../../src/app/property/${path}`, import.meta.url),
+        "utf8",
+      );
+      expect(source).toContain("currentBrowserUserId");
+      expect(source).not.toContain("supabaseServer");
+      expect(source).not.toContain(".auth.getUser(");
+    }
+  });
+
+  it("keeps admin invite and AI gates behind shared identity boundaries", () => {
+    for (const path of [
+      "../../src/app/accept-invite/[token]/page.tsx",
+      "../../src/app/admin/team/actions.ts",
+    ]) {
+      const source = readFileSync(new URL(path, import.meta.url), "utf8");
+      expect(source).toContain("currentBrowserIdentity");
+      expect(source).toContain("verifiedEmail");
+      expect(source).not.toContain("supabaseServer");
+      expect(source).not.toContain(".auth.getUser(");
+    }
+
+    const aiRoute = readFileSync(
+      new URL("../../src/app/api/ai-review/route.ts", import.meta.url),
+      "utf8",
+    );
+    expect(aiRoute).toContain("authorizeAdmin");
+    expect(aiRoute).not.toContain("supabaseServer");
+    expect(aiRoute).not.toContain(".auth.getUser(");
   });
 });
 

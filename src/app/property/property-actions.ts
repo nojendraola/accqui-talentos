@@ -19,12 +19,12 @@
 // `createProperty` and `addPropertyRooms` are two-line actions over
 // `src/lib/property/setup.ts`, which takes the caller's id as a PARAMETER. The
 // native /v1 routes call the same functions with a verified bearer actor —
-// they must never reach `supabaseServer()`, because a cookie would authenticate
+// they must never reach browser-cookie identity, because a cookie would authenticate
 // exactly the cross-origin requests we have to refuse (`src/lib/auth/actor.ts`).
 // What remains in each action here is identity plus the projection back to
 // `ActionResult`; the decisions are all in the module.
 
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserUserId } from "@/lib/auth/current-browser-identity";
 import { logAudit } from "@/lib/audit";
 import { isIsoDate } from "@/lib/property/occupancy";
 import type { RoomDraft } from "@/lib/property/rooms";
@@ -69,12 +69,6 @@ function fail(message: string, code?: string): ActionResult<never> {
   return { ok: false, message, code };
 }
 
-async function currentUserId(): Promise<string | null> {
-  const supabase = await supabaseServer();
-  const { data } = await supabase.auth.getUser();
-  return data.user?.id ?? null;
-}
-
 // ── Property creation ───────────────────────────────────────────────────────
 
 /**
@@ -94,7 +88,7 @@ async function currentUserId(): Promise<string | null> {
 export async function createProperty(
   input: CreatePropertyInput,
 ): Promise<ActionResult<CreatePropertyData>> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return fail("Please sign in first.");
 
   const outcome = await createPropertyForUser(userId, input);
@@ -117,7 +111,7 @@ export async function addPropertyRooms(
   drafts: RoomDraft[],
   options?: { assignPrivateToSelf?: boolean },
 ): Promise<ActionResult<{ created: number; assigned: number }>> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return fail("Please sign in first.");
 
   const outcome = await addPropertyRoomsForUser(userId, propertyId, drafts, options);
@@ -141,7 +135,7 @@ export async function assignPrivateRoom(
   occupancyId: string,
   startsOn?: string,
 ): Promise<ActionResult<{ assignmentId: string }>> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return fail("Please sign in first.");
   if (!(await betaCohortAllows(userId))) return fail(NOT_IN_BETA_MESSAGE, "NOT_IN_BETA");
   if (!(await canManagePropertyAs(propertyId, userId))) {
@@ -211,7 +205,7 @@ export async function createTenancy(
   propertyId: string,
   input: { startsOn?: string; endsOn?: string; tenancyType?: string; reference?: string },
 ): Promise<ActionResult<{ tenancyId: string }>> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return fail("Please sign in first.");
   if (!(await canManagePropertyAs(propertyId, userId))) {
     return fail("You don't have permission to configure this property.");
@@ -257,7 +251,7 @@ export interface InviteOccupantInput {
 export async function inviteOccupant(
   input: InviteOccupantInput,
 ): Promise<ActionResult<{ invitationId: string; token: string }>> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return fail("Please sign in first.");
 
   const propertyId = String(input?.propertyId ?? "");
@@ -335,7 +329,7 @@ export async function inviteOccupant(
 export async function acceptPropertyInvitation(
   tokenPlaintext: string,
 ): Promise<ActionResult<{ propertyId: string; occupancyId: string }>> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return fail("Please sign in to accept this invitation.");
 
   if (!tokenPlaintext || tokenPlaintext.length < 32) {

@@ -20,7 +20,7 @@
 // never returned to the caller, never logged, and never placed in an audit
 // payload. Property coordinates are read service-role-side and never leave here.
 
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserUserId } from "@/lib/auth/current-browser-identity";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { logAudit } from "@/lib/audit";
 import type { Database } from "@/lib/supabase/types";
@@ -225,12 +225,6 @@ function toOutcomeKind(result: ProximityResult): ProximityOutcome["kind"] {
   }
 }
 
-async function currentUserId(): Promise<string | null> {
-  const supabase = await supabaseServer();
-  const { data } = await supabase.auth.getUser();
-  return data.user?.id ?? null;
-}
-
 /**
  * THE GATE.
  *
@@ -245,7 +239,7 @@ export async function verifyPropertyProximity(
     return { kind: "FEATURE_DISABLED", message: "Move-In capture isn't available yet." };
   }
 
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) {
     return { kind: "NOT_ELIGIBLE", message: "Please sign in first." };
   }
@@ -522,7 +516,7 @@ export async function recordLocationPermissionDenied(
   inspectionId: string,
 ): Promise<{ ok: boolean }> {
   if (!isCaptureEnabled()) return { ok: false };
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return { ok: false };
 
   const resolved = await resolveCaptureContext(String(inspectionId ?? ""), userId);
@@ -555,7 +549,7 @@ export async function getActiveCaptureSession(
   inspectionId: string,
 ): Promise<CaptureSessionView | null> {
   if (!isCaptureEnabled()) return null;
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return null;
 
   const resolved = await resolveCaptureContext(String(inspectionId ?? ""), userId);
@@ -602,7 +596,7 @@ export async function getActiveCaptureSession(
 export async function closeCaptureSession(
   inspectionId: string,
 ): Promise<{ ok: boolean }> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return { ok: false };
   const resolved = await resolveCaptureContext(String(inspectionId ?? ""), userId);
   if ("deny" in resolved) return { ok: false };

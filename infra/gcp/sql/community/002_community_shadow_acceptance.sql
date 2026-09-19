@@ -16,6 +16,7 @@ DECLARE
     ELSE
       'accqui-platform-runtime-prod@accqui-rewards-production.iam'
   END;
+  runtime_role_oid oid;
   relation_name text;
   policy_count integer;
   display_function oid := pg_catalog.to_regprocedure(
@@ -33,6 +34,10 @@ BEGIN
     RAISE EXCEPTION 'community acceptance target mismatch'
       USING ERRCODE = '42501';
   END IF;
+
+  SELECT roles.oid INTO STRICT runtime_role_oid
+  FROM pg_catalog.pg_roles AS roles
+  WHERE roles.rolname = runtime_role;
 
   FOREACH relation_name IN ARRAY ARRAY[
     'community_posts',
@@ -87,7 +92,7 @@ BEGIN
     AND helper_namespace.nspname = 'app_identity'
     AND helper.proname = 'current_user_id'
     AND policy.polcmd = 'r'
-    AND runtime_role::regrole = ANY(policy.polroles);
+    AND runtime_role_oid = ANY(policy.polroles);
 
   IF policy_count <> 3 THEN
     RAISE EXCEPTION 'community runtime identity policies are incomplete';
@@ -140,7 +145,7 @@ BEGIN
     WHERE privilege.privilege_type = 'EXECUTE'
       AND privilege.grantee NOT IN (
         function_record.proowner,
-        runtime_role::regrole::oid
+        runtime_role_oid
       )
   ) THEN
     RAISE EXCEPTION 'community display-name execution boundary is wider than approved';

@@ -3,8 +3,8 @@
 // Signed-in members see: Announcements, Discussions, and Upcoming Events.
 import type { Metadata } from "next";
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase/server";
 import { NewDiscussionForm } from "@/components/community/NewDiscussionForm";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
 import { PublicNav } from "@/components/marketing/PublicNav";
 import { buildMetadata } from "@/lib/seo";
 import { communityRepository } from "@/lib/community";
@@ -70,13 +70,10 @@ function PinIcon() {
 }
 
 export default async function CommunityPage() {
-  const supabase = await supabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const current = await currentBrowserIdentity();
 
   // ── Signed out ─────────────────────────────────────────────────────────
-  if (!user) {
+  if (!current.ok) {
     return (
       <div className="dsgn-play">
         <a href="#main" className="play-skip">Skip to content</a>
@@ -120,8 +117,8 @@ export default async function CommunityPage() {
   }
 
   const { announcements, discussions, events } =
-    await communityRepository(supabase).listOverview(
-      { userId: user.id },
+    await (await communityRepository()).listOverview(
+      { userId: current.identity.userId },
       new Date().toISOString(),
     );
 

@@ -7,7 +7,17 @@
 
 BEGIN;
 
-CREATE SCHEMA IF NOT EXISTS app_identity;
+-- The platform restore and ownership bootstrap provide this schema. Avoid an
+-- unconditional database-level CREATE privilege check when it already exists;
+-- an unbootstrapped environment still fails closed if the migration identity
+-- cannot create the missing schema.
+DO $identity_schema$
+BEGIN
+  IF pg_catalog.to_regnamespace('app_identity') IS NULL THEN
+    EXECUTE 'CREATE SCHEMA app_identity';
+  END IF;
+END
+$identity_schema$;
 REVOKE ALL ON SCHEMA app_identity FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION app_identity.current_user_id()

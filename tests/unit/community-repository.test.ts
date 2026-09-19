@@ -7,8 +7,10 @@ import type {
 } from "@/lib/platform/platform-repository";
 import {
   CloudSqlCommunityRepository,
+  COMMUNITY_ADD_COMMENT_SQL,
   COMMUNITY_ANNOUNCEMENTS_SQL,
   COMMUNITY_COMMENTS_SQL,
+  COMMUNITY_CREATE_DISCUSSION_SQL,
   COMMUNITY_DISCUSSIONS_SQL,
   COMMUNITY_EVENTS_SQL,
   COMMUNITY_POST_SQL,
@@ -188,18 +190,44 @@ describe("CloudSqlCommunityRepository", () => {
     expect(COMMUNITY_COMMENTS_SQL).not.toContain(postId);
   });
 
-  it("has no Cloud SQL write path", async () => {
+  it("parameterizes writes inside the verified actor transaction", async () => {
+    const calls: Array<{ text: string; values: readonly unknown[] }> = [];
+    const commentId = "33333333-3333-4333-8333-333333333333";
     const repository = new CloudSqlCommunityRepository({
-      async withActor() {
-        throw new Error("must not connect");
+      async withActor(identity, operation) {
+        expect(identity).toEqual(actor);
+        return operation({
+          actorId: actor.userId as PlatformRepositorySession["actorId"],
+          async query<Row>(text: string, values: readonly unknown[]) {
+            calls.push({ text, values });
+            return {
+              rows: [{
+                id: text === COMMUNITY_CREATE_DISCUSSION_SQL ? postId : commentId,
+              } as Row],
+            };
+          },
+        });
       },
     });
+
     await expect(
       repository.createDiscussion(actor, { title: "Title", body: "Body" }),
-    ).rejects.toMatchObject({ code: "COMMUNITY_CLOUDSQL_WRITES_DISABLED" });
+    ).resolves.toBe(postId);
     await expect(
       repository.addComment(actor, { postId, body: "Reply" }),
-    ).rejects.toMatchObject({ code: "COMMUNITY_CLOUDSQL_WRITES_DISABLED" });
+    ).resolves.toBeUndefined();
+    expect(calls).toEqual([
+      {
+        text: COMMUNITY_CREATE_DISCUSSION_SQL,
+        values: ["Title", "Body"],
+      },
+      {
+        text: COMMUNITY_ADD_COMMENT_SQL,
+        values: [postId, "Reply"],
+      },
+    ]);
+    expect(COMMUNITY_CREATE_DISCUSSION_SQL).not.toContain("Title");
+    expect(COMMUNITY_ADD_COMMENT_SQL).not.toContain(postId);
   });
 
   it("rejects non-canonical post identifiers before querying", async () => {
@@ -283,22 +311,26 @@ describe("communityRepository selection", () => {
       "accqui-platform-runtime-stg@accqui-rewards-production.iam.gserviceaccount.com",
   };
 
-  it("uses Supabase by default", () => {
-    expect(
-      communityRepository(fakeSupabase(), { environment: {} }),
-    ).toBeInstanceOf(SupabaseCommunityRepository);
+  it("uses Supabase by default", async () => {
+    await expect(
+      communityRepository({
+        environment: {},
+        supabase: async () => new SupabaseCommunityRepository(fakeSupabase()),
+      }),
+    ).resolves.toBeInstanceOf(SupabaseCommunityRepository);
   });
 
-  it("constructs shadow mode only for the exact staging target", () => {
-    expect(
-      communityRepository(fakeSupabase(), {
+  it("constructs shadow mode only for the exact staging target", async () => {
+    await expect(
+      communityRepository({
         environment: staging,
+        supabase: async () => fakeCommunityRepository(),
         cloudSql: () => fakeCommunityRepository(),
       }),
-    ).toBeInstanceOf(ShadowReadCommunityRepository);
+    ).resolves.toBeInstanceOf(ShadowReadCommunityRepository);
   });
 
-  it("requires an extra production approval and exact production identity", () => {
+  it("requires an extra production shadow approval and exact identity", async () => {
     const production = {
       ...staging,
       ACCQUI_DEPLOYMENT_ENVIRONMENT: "production",
@@ -307,46 +339,107 @@ describe("communityRepository selection", () => {
       ACCQUI_PLATFORM_SQL_USER:
         "accqui-platform-runtime-prod@accqui-rewards-production.iam",
     };
-    expect(() =>
-      communityRepository(fakeSupabase(), {
+    await expect(
+      communityRepository({
         environment: production,
+        supabase: async () => fakeCommunityRepository(),
         cloudSql: () => fakeCommunityRepository(),
       }),
-    ).toThrowError(
-      expect.objectContaining({ code: "COMMUNITY_CLOUDSQL_TARGET_REFUSED" }),
+    ).rejects.toThrowError(
+      expect.objectContaining({ code: "COMMUNITY_SHADOW_GATE_CLOSED" }),
     );
-    expect(
-      communityRepository(fakeSupabase(), {
+    await expect(
+      communityRepository({
         environment: {
           ...production,
           ACCQUI_COMMUNITY_PRODUCTION_SHADOW_READS_APPROVED: "true",
         },
+        supabase: async () => fakeCommunityRepository(),
         cloudSql: () => fakeCommunityRepository(),
       }),
-    ).toBeInstanceOf(ShadowReadCommunityRepository);
+    ).resolves.toBeInstanceOf(ShadowReadCommunityRepository);
   });
 
-  it("fails closed for a write flag, closed gate, or unknown mode", () => {
+  it("selects Cloud SQL authority without constructing Supabase", async () => {
+    const supabase = vi.fn(async () => fakeCommunityRepository());
+    const cloudSql = fakeCommunityRepository();
+    await expect(
+      communityRepository({
+        environment: {
+          ...staging,
+          ACCQUI_COMMUNITY_REPOSITORY_MODE: "cloud-sql",
+          ACCQUI_COMMUNITY_CLOUDSQL_WRITES_ENABLED: "true",
+          ACCQUI_BROWSER_IDENTITY_MODE: "identity-platform",
+        },
+        supabase,
+        cloudSql: () => cloudSql,
+      }),
+    ).resolves.toBe(cloudSql);
+    expect(supabase).not.toHaveBeenCalled();
+  });
+
+  it("fails closed for a write flag, closed gate, or unknown mode", async () => {
     for (const environment of [
       { ...staging, ACCQUI_COMMUNITY_CLOUDSQL_WRITES_ENABLED: "true" },
       { ...staging, ACCQUI_COMMUNITY_SHADOW_READS_ENABLED: "false" },
     ]) {
-      expect(() =>
-        communityRepository(fakeSupabase(), {
+      await expect(
+        communityRepository({
           environment,
+          supabase: async () => fakeCommunityRepository(),
           cloudSql: () => fakeCommunityRepository(),
         }),
-      ).toThrowError(
+      ).rejects.toThrowError(
         expect.objectContaining({ code: "COMMUNITY_SHADOW_GATE_CLOSED" }),
       );
     }
-    expect(() =>
-      communityRepository(fakeSupabase(), {
-        environment: { ACCQUI_COMMUNITY_REPOSITORY_MODE: "cloud-sql" },
+    await expect(
+      communityRepository({
+        environment: { ACCQUI_COMMUNITY_REPOSITORY_MODE: "dual-write" },
+        supabase: async () => fakeCommunityRepository(),
       }),
-    ).toThrowError(
+    ).rejects.toThrowError(
       expect.objectContaining({ code: "COMMUNITY_REPOSITORY_MODE_INVALID" }),
     );
+  });
+
+  it("requires Identity Platform and refuses production authority", async () => {
+    const cloudSql = () => fakeCommunityRepository();
+    await expect(
+      communityRepository({
+        environment: {
+          ...staging,
+          ACCQUI_COMMUNITY_REPOSITORY_MODE: "cloud-sql",
+          ACCQUI_COMMUNITY_CLOUDSQL_WRITES_ENABLED: "true",
+        },
+        cloudSql,
+      }),
+    ).rejects.toMatchObject({ code: "COMMUNITY_CLOUDSQL_TARGET_REFUSED" });
+
+    const production = {
+      ...staging,
+      ACCQUI_DEPLOYMENT_ENVIRONMENT: "production",
+      ACCQUI_PLATFORM_SQL_INSTANCE:
+        "accqui-rewards-production:europe-west2:accqui-platform-production",
+      ACCQUI_PLATFORM_SQL_USER:
+        "accqui-platform-runtime-prod@accqui-rewards-production.iam",
+      ACCQUI_COMMUNITY_REPOSITORY_MODE: "cloud-sql",
+      ACCQUI_COMMUNITY_CLOUDSQL_WRITES_ENABLED: "true",
+      ACCQUI_BROWSER_IDENTITY_MODE: "identity-platform",
+    };
+    await expect(
+      communityRepository({ environment: production, cloudSql }),
+    ).rejects.toMatchObject({ code: "COMMUNITY_CLOUDSQL_TARGET_REFUSED" });
+    await expect(
+      communityRepository({
+        environment: {
+          ...production,
+          ACCQUI_COMMUNITY_PRODUCTION_AUTHORITY_APPROVED: "true",
+          ACCQUI_COMMUNITY_SUPABASE_WRITE_FREEZE_CONFIRMED: "true",
+        },
+        cloudSql,
+      }),
+    ).rejects.toMatchObject({ code: "COMMUNITY_CLOUDSQL_TARGET_REFUSED" });
   });
 });
 

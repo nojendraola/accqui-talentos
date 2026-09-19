@@ -89,6 +89,20 @@ WHERE comment.post_id = $1::uuid
 ORDER BY comment.created_at ASC, comment.id ASC;
 `;
 
+export const COMMUNITY_CREATE_DISCUSSION_SQL = `
+SELECT accqui_runtime.create_community_discussion(
+  $1::text,
+  $2::text
+)::text AS id;
+`;
+
+export const COMMUNITY_ADD_COMMENT_SQL = `
+SELECT accqui_runtime.add_community_comment(
+  $1::uuid,
+  $2::text
+)::text AS id;
+`;
+
 type PostRow = QueryResultRow & {
   id: string;
   title: string;
@@ -115,6 +129,10 @@ type CommentRow = QueryResultRow & {
   created_at: Date | string;
   author_id: string | null;
   author_name: string | null;
+};
+
+type IdRow = QueryResultRow & {
+  id: string;
 };
 
 function iso(value: Date | string): string {
@@ -241,17 +259,43 @@ export class CloudSqlCommunityRepository implements CommunityRepository {
     actor: CommunityActor,
     command: CreateDiscussionCommand,
   ): Promise<string> {
-    void actor;
-    void command;
-    throw new CommunityRepositoryError("COMMUNITY_CLOUDSQL_WRITES_DISABLED");
+    try {
+      return await this.platform.withActor(actor, async (session) => {
+        const { rows } = await session.query<IdRow>(
+          COMMUNITY_CREATE_DISCUSSION_SQL,
+          [command.title, command.body],
+        );
+        const id = rows[0]?.id;
+        if (rows.length !== 1 || !id) {
+          throw new CommunityRepositoryError("COMMUNITY_CLOUDSQL_WRITE_FAILED");
+        }
+        return requireCommunityUuid(id);
+      });
+    } catch (error) {
+      if (error instanceof CommunityRepositoryError) throw error;
+      throw new CommunityRepositoryError("COMMUNITY_CLOUDSQL_WRITE_FAILED", error);
+    }
   }
 
   async addComment(
     actor: CommunityActor,
     command: AddCommentCommand,
   ): Promise<void> {
-    void actor;
-    void command;
-    throw new CommunityRepositoryError("COMMUNITY_CLOUDSQL_WRITES_DISABLED");
+    const postId = requireCommunityUuid(command.postId);
+    try {
+      await this.platform.withActor(actor, async (session) => {
+        const { rows } = await session.query<IdRow>(COMMUNITY_ADD_COMMENT_SQL, [
+          postId,
+          command.body,
+        ]);
+        if (rows.length !== 1 || !rows[0]?.id) {
+          throw new CommunityRepositoryError("COMMUNITY_CLOUDSQL_WRITE_FAILED");
+        }
+        requireCommunityUuid(rows[0].id);
+      });
+    } catch (error) {
+      if (error instanceof CommunityRepositoryError) throw error;
+      throw new CommunityRepositoryError("COMMUNITY_CLOUDSQL_WRITE_FAILED", error);
+    }
   }
 }

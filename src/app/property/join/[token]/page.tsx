@@ -14,14 +14,13 @@
 // identical, so the page is not an oracle.
 
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { peekInvitation } from "@/app/property/invite-actions";
 import { AcceptInvitation } from "@/components/property/AcceptInvitation";
 import { formatInviteExpiry } from "@/lib/property/invites";
 import { PlayShell } from "@/components/ui/play/PlayShell";
 import { PlayLinkButton } from "@/components/ui/play/PlayButton";
 import { PublicNav } from "@/components/marketing/PublicNav";
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserUserId } from "@/lib/auth/current-browser-identity";
 import { buildMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -41,13 +40,12 @@ export default async function JoinPage({
   const { token } = await params;
 
   const invite = await peekInvitation(token);
-  const supabase = await supabaseServer();
-  const { data: { user } } = await supabase.auth.getUser();
+  const userId = await currentBrowserUserId();
 
   return (
     <PlayShell>
       <PublicNav
-        {...(user ? { signInLabel: "Portal", signInHref: "/portal" } : {})}
+        {...(userId ? { signInLabel: "Portal", signInHref: "/portal" } : {})}
       />
       <div className="mi-hub">
         <header className="mi-hub__head">
@@ -64,7 +62,7 @@ export default async function JoinPage({
               one.
             </p>
           </section>
-        ) : !user ? (
+        ) : !userId ? (
           <section className="mi-card" aria-labelledby="mi-signin">
             <h2 id="mi-signin" className="mi-card__h2">Sign in to accept</h2>
             <p className="mi-card__body">
