@@ -100,19 +100,27 @@ test("keeps installation and catalog acceptance in one atomic transaction", () =
   assert.ok(combined.indexOf("SELECT 'accept'") < combined.lastIndexOf("COMMIT;"));
 });
 
-test("does not require database CREATE when the runtime schema exists", () => {
-  const sql = readFileSync(
-    new URL(
-      "../../infra/gcp/sql/001_platform_waitlist_runtime.sql",
-      import.meta.url,
-    ),
-    "utf8",
-  );
-  assert.match(
-    sql,
-    /IF pg_catalog\.to_regnamespace\('accqui_runtime'\) IS NULL THEN/u,
-  );
-  assert.doesNotMatch(sql, /CREATE SCHEMA IF NOT EXISTS accqui_runtime/u);
+test("does not require database CREATE for restored platform schemas", () => {
+  for (const [path, schema] of [
+    ["001_platform_waitlist_runtime.sql", "accqui_runtime"],
+    ["007_platform_authorisation_context.sql", "app_identity"],
+  ]) {
+    const sql = readFileSync(
+      new URL(`../../infra/gcp/sql/${path}`, import.meta.url),
+      "utf8",
+    );
+    assert.match(
+      sql,
+      new RegExp(
+        `IF pg_catalog\\.to_regnamespace\\('${schema}'\\) IS NULL THEN`,
+        "u",
+      ),
+    );
+    assert.doesNotMatch(
+      sql,
+      new RegExp(`CREATE SCHEMA IF NOT EXISTS ${schema}`, "u"),
+    );
+  }
 });
 
 test("rolls acceptance-only mutations back to savepoints inside the bundle", () => {
