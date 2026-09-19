@@ -148,6 +148,42 @@ export function prepareAtomicMigrationSql(steps) {
   return `BEGIN;\n${bodies.join("\n")}\nCOMMIT;\n`;
 }
 
+async function applyAtomicMigrationSteps(client, steps) {
+  await client.query("BEGIN");
+  try {
+    let acceptanceIndex = 0;
+    for (const [index, { sql, terminal }] of steps.entries()) {
+      if (terminal !== "COMMIT;" && terminal !== "ROLLBACK;") {
+        throw new CommunityStagingMigrationError("SQL_TERMINAL_INVALID");
+      }
+      const body = unwrapTransaction(prepareSql(sql), terminal);
+      const savepoint = terminal === "ROLLBACK;"
+        ? `accqui_acceptance_${++acceptanceIndex}`
+        : null;
+      try {
+        if (savepoint) await client.query(`SAVEPOINT ${savepoint}`);
+        await client.query(body);
+        if (savepoint) {
+          await client.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+          await client.query(`RELEASE SAVEPOINT ${savepoint}`);
+        }
+      } catch (error) {
+        const databaseCode = typeof error === "object" && error && "code" in error
+          ? String(error.code)
+          : "UNEXPECTED";
+        throw new CommunityStagingMigrationError(
+          `FOUNDATION_STEP_${index + 1}_${databaseCode}`,
+          error,
+        );
+      }
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  }
+}
+
 async function readSql(name, variables) {
   const sql = await readFile(join(sqlDirectory, name), "utf8");
   return prepareSql(sql, variables);
@@ -280,7 +316,7 @@ async function installAndCreateFixture(client, boundary) {
       terminal,
     })),
   );
-  await client.query(prepareAtomicMigrationSql(migrationSql));
+  await applyAtomicMigrationSteps(client, migrationSql);
 
   const fixtureEmail = `community-acceptance-${boundary.actorId}@invalid.accqui.test`;
   await client.query("BEGIN");
