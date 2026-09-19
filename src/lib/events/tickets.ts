@@ -11,7 +11,11 @@
 
 import "server-only";
 import { eventsApiBaseUrl } from "./catalogue";
-import { customerHeaders } from "./reservations";
+import {
+  CustomerIdentityUnavailable,
+  CustomerSessionRequired,
+  customerHeaders,
+} from "./reservations";
 
 export interface IssuedTicket {
   readonly id: string;
@@ -56,12 +60,46 @@ async function get(path: string): Promise<Response | undefined> {
   });
 }
 
+/**
+ * The booking service's own verdict on the session we just sent it.
+ *
+ * `customerHeaders()` can only say whether a token could be BUILT. Whether it
+ * is still good is the service's answer, and it distinguishes the two cases
+ * that matter: 401 (this session is not usable) and 503 `identity_unavailable`
+ * (the service could not reach the identity authority, so nobody knows).
+ *
+ * This mirrors the service's own vocabulary rather than inventing one:
+ * `authorization.js` already separates `AuthenticationError` (401) from
+ * `IdentityUnavailableError` (503) for exactly this reason — "collapsing them
+ * signs every customer out for somebody else's outage".
+ *
+ * Found by testing rather than by reading: a token this process could still
+ * verify against a cached key set was refused by the service, and the page
+ * showed a generic "something went wrong" instead of sending the customer to
+ * sign in. A local check passing is not the same as the session working.
+ */
+async function raiseForSession(response: Response): Promise<never> {
+  if (response.status === 401) throw new CustomerSessionRequired();
+  if (response.status === 503) {
+    // `code`, as the service serialises it (api.js: `code: error?.code`).
+    const code = await response
+      .clone()
+      .json()
+      .then((body: { code?: unknown }) => body?.code)
+      .catch(() => undefined);
+    if (code === "identity_unavailable") throw new CustomerIdentityUnavailable();
+  }
+  // Anything else stays unexplained: it reaches the journey's error boundary,
+  // which shows a digest and no detail.
+  throw new Error(`The booking service returned ${response.status} for My tickets`);
+}
+
 /** The member's issued orders, or undefined when no booking service is
  *  configured (the page then shows its sample instead, and says so). */
 export async function myIssuedTickets(): Promise<readonly IssuedOrder[] | undefined> {
   const response = await get("/v1/me/tickets");
   if (!response) return undefined;
-  if (!response.ok) throw new Error(`The booking service returned ${response.status} for My tickets`);
+  if (!response.ok) await raiseForSession(response);
   const body = (await response.json()) as { items?: IssuedOrder[] };
   return Array.isArray(body.items) ? body.items : [];
 }

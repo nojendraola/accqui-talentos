@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { supabaseServer } from "@/lib/supabase/server";
 import { favouriteInput, favouriteState } from "./favourites";
 import { type ConfirmedVisitCheckIn, visitCheckInInput } from "./visits";
@@ -120,10 +121,43 @@ function apiOrigin(): string {
  */
 export const customerAccessToken = (): Promise<string> => rewardsAccessToken();
 
+/**
+ * Could not ask, as opposed to asked and was refused.
+ *
+ * `getClaims()` verifies a token against the identity authority's keys, so it
+ * fails BOTH when the token is bad and when the authority cannot be reached.
+ * Collapsing those into one answer is what sends a signed-in customer to a
+ * sign-in page during an outage, where signing in cannot work either — the
+ * loop this distinction exists to prevent.
+ *
+ * supabase-js labels a transport failure `AuthRetryableFetchError`; anything
+ * else is a real answer about the session.
+ */
+function isUnreachable(error: unknown): boolean {
+  return isAuthRetryableFetchError(error);
+}
+
 const rewardsAccessToken = cache(async (): Promise<string> => {
   const supabase = await supabaseServer();
-  const [{ data: claimsData, error: claimsError }, { data: sessionData, error: sessionError }] =
-    await Promise.all([supabase.auth.getClaims(), supabase.auth.getSession()]);
+  // settled, not all: a THROW from either call is itself a possible outage,
+  // and Promise.all would surface it as a rejection we could not classify.
+  const [claims, session_] = await Promise.allSettled([
+    supabase.auth.getClaims(),
+    supabase.auth.getSession(),
+  ]);
+  for (const outcome of [claims, session_]) {
+    if (outcome.status === "rejected" && isUnreachable(outcome.reason)) {
+      throw new RewardsGatewayError("The identity authority could not be reached", 503);
+    }
+  }
+  if (claims.status === "rejected" || session_.status === "rejected") {
+    throw new RewardsGatewayError("Rewards authentication is unavailable", 401);
+  }
+  const { data: claimsData, error: claimsError } = claims.value;
+  const { data: sessionData, error: sessionError } = session_.value;
+  if (isUnreachable(claimsError) || isUnreachable(sessionError)) {
+    throw new RewardsGatewayError("The identity authority could not be reached", 503);
+  }
   const subject = claimsData?.claims?.sub;
   const session = sessionData.session;
   if (claimsError || sessionError || typeof subject !== "string" || !session?.access_token) {

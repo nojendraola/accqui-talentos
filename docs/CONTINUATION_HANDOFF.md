@@ -578,6 +578,67 @@ any HTTP call, which is why the live credential made no difference.
 **Sending is off again.** The website was restarted from its own env: no `RESEND_API_KEY`
 anywhere in its process tree, no `EVENTS_MAIL_ENABLED`, and the internal route answers 503.
 
+### FIXED — draft PR, branch `claude/events-tickets-session` (base #73)
+
+**Opening My tickets without a usable session now leads to sign-in, and back.**
+`/app/events/tickets` redirects to `/auth/signin?reauth=1&next=%2Fapp%2Fevents%2Ftickets`
+through the existing `safeNext` gate, which is pinned by unit tests against
+`//evil.test`, `/\evil.test`, `/app/events/../..//evil.test`, an absolute foreign URL
+and `javascript:` — all of which fall back to `/portal`.
+
+**Three defects, not one, and two were only found by running it.**
+
+1. The page never caught `CustomerSessionRequired`, so being signed out rendered the
+   journey's generic error card.
+2. **`customerHeaders()` can only say whether a token could be BUILT.** A token this
+   process still verified against a cached key set was refused by the booking service,
+   and the page showed "something went wrong" instead of a sign-in. `myIssuedTickets`
+   now reads the service's own verdict: **401 → sign in, 503 `identity_unavailable` →
+   unavailable**, anything else → the sanitized boundary. This mirrors
+   `authorization.js`, which already separates `AuthenticationError` from
+   `IdentityUnavailableError` for exactly this reason.
+3. **A redirect loop.** The sign-in page bypasses itself when a cookie exists, so it sent
+   the customer straight back to the page that had just refused them — flicker, never a
+   form. `reauth=1` suppresses that bypass, and only that.
+
+**An outage is deliberately a different answer.** `CustomerIdentityUnavailable` renders
+"We could not check your sign-in just now" with a retry and **no redirect** — sending
+someone to sign in during an outage asks them to do the one thing that also cannot work.
+The distinction is made at both ends: `isAuthRetryableFetchError` locally (a transport
+failure, not an answer about the session) and the service's 503 remotely.
+
+**The banner no longer invents a provider.** An unreadable balance used to fall through
+to "development adapter" — a failure to ask becoming a claim about the answer, most
+misleading exactly when a reader is diagnosing. Three states now: the real Rewards
+service, a development adapter, or **unknown**.
+
+**Never a fallback.** No development identity, no sample tickets, on any of these paths.
+
+**Browser regression, `tests/e2e/events-tickets-session.spec.ts` — 5/5** against the
+running stack and the real email-test order B:
+
+| Checked | Result |
+| --- | --- |
+| Signed out → sign-in carrying `next=/app/events/tickets` → back to the tickets, real QR codes | passes |
+| A session that is no longer usable → a FORM, not a loop → fresh sign-in → tickets | passes |
+| Identity authority genuinely stopped → retryable unavailable state, no redirect | passes |
+| A second account sees none of order B (`{"items":[]}`, 404 by direct id) and no sample | passes |
+| An authentication failure never relabels the Rewards provider | passes |
+
+The outage case replays a signed-in state captured while the stack was up: an empty
+context is the "not signed in" case, which correctly redirects and would have hidden the
+behaviour under test. Found by running it.
+
+**The identity stub's signing key is now persisted** (`STUB_KEY_FILE`). It used to
+regenerate on every start, silently invalidating tokens already in a browser and
+surfacing much later as "your session is broken" — which is what cost the first
+walkthrough.
+
+**Checks:** website unit **1,207/1,207**, Events service **470/470** as the restricted
+roles, `mail-local` **7/7**, lint 0 errors, `tsc` clean. Order B is untouched — still
+`ACCEPTED` with `01a0bbf0-…` and exactly one `email_sends` row. **No email was sent, no
+Resend key is present, and the internal route is still 503.**
+
 ### A REAL DEFECT the owner found by following the link
 
 The emailed **My tickets** link opened and showed **"We could not load this page"** instead of
