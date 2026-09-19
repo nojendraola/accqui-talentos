@@ -521,7 +521,11 @@ BEGIN
       INNER JOIN pg_catalog.pg_roles AS member_role
         ON member_role.oid = membership.member
       WHERE granted_role.rolname = schema_owner
-        AND member_role.rolname IN ('postgres', 'cloudsqladmin')
+        AND member_role.rolname IN (
+          'postgres',
+          'cloudsqladmin',
+          'cloudsqlsuperuser'
+        )
     ) <> 1
   THEN
     RAISE EXCEPTION 'staging bootstrap administrator edge mismatch';
