@@ -126,6 +126,8 @@ test("community authority uses narrow definer functions without table grants", (
   assert.match(authorityMigration, /SECURITY DEFINER/g);
   assert.match(authorityMigration, /SET search_path = ''/g);
   assert.match(authorityMigration, /actor_id uuid := app_identity\.current_user_id\(\)/g);
+  assert.match(authorityMigration, /uuid := pg_catalog\.gen_random_uuid\(\)/g);
+  assert.doesNotMatch(authorityMigration, /RETURNING id INTO STRICT/);
   assert.match(authorityMigration, /GRANT EXECUTE ON FUNCTION/);
   assert.match(
     authorityMigration,

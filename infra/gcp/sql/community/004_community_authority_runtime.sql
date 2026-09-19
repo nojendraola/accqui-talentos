@@ -58,7 +58,7 @@ SET search_path = ''
 AS $function$
 DECLARE
   actor_id uuid := app_identity.current_user_id();
-  discussion_id uuid;
+  discussion_id uuid := pg_catalog.gen_random_uuid();
 BEGIN
   IF discussion_title IS NULL
     OR pg_catalog.char_length(pg_catalog.btrim(discussion_title)) NOT BETWEEN 1 AND 200
@@ -70,6 +70,7 @@ BEGIN
   END IF;
 
   INSERT INTO public.community_posts (
+    id,
     author_id,
     kind,
     title,
@@ -77,13 +78,13 @@ BEGIN
     pinned
   )
   VALUES (
+    discussion_id,
     actor_id,
     'discussion'::public.community_post_kind,
     discussion_title,
     discussion_body,
     false
-  )
-  RETURNING id INTO STRICT discussion_id;
+  );
 
   RETURN discussion_id;
 END
@@ -101,7 +102,7 @@ SET search_path = ''
 AS $function$
 DECLARE
   actor_id uuid := app_identity.current_user_id();
-  comment_id uuid;
+  comment_id uuid := pg_catalog.gen_random_uuid();
 BEGIN
   IF target_post_id IS NULL
     OR comment_body IS NULL
@@ -111,9 +112,8 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  INSERT INTO public.community_comments (post_id, author_id, body)
-  VALUES (target_post_id, actor_id, comment_body)
-  RETURNING id INTO STRICT comment_id;
+  INSERT INTO public.community_comments (id, post_id, author_id, body)
+  VALUES (comment_id, target_post_id, actor_id, comment_body);
 
   RETURN comment_id;
 END
