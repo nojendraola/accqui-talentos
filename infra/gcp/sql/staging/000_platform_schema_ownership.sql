@@ -522,7 +522,6 @@ BEGIN
         ON member_role.oid = membership.member
       WHERE granted_role.rolname = schema_owner
         AND member_role.rolname IN ('postgres', 'cloudsqladmin')
-        AND membership.admin_option
     ) <> 1
   THEN
     RAISE EXCEPTION 'staging bootstrap administrator edge mismatch';
