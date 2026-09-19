@@ -58,6 +58,10 @@ BEGIN
   ) <> 3 THEN
     RAISE EXCEPTION 'staging database role is missing';
   END IF;
+
+  IF pg_catalog.pg_has_role(runtime_role, migration_role, 'MEMBER') THEN
+    RAISE EXCEPTION 'staging runtime inherits migration authority';
+  END IF;
 END
 $boundary$;
 
@@ -79,6 +83,10 @@ BEGIN
     RAISE EXCEPTION 'staging restored schema set is incomplete';
   END IF;
 
+  IF pg_catalog.to_regnamespace('accqui_runtime') IS NOT NULL THEN
+    RAISE EXCEPTION 'staging runtime schema already exists';
+  END IF;
+
   IF EXISTS (
     SELECT 1
     FROM pg_catalog.pg_namespace AS namespace
@@ -95,6 +103,58 @@ BEGIN
     )
   ) THEN
     RAISE EXCEPTION 'staging application schema belongs to an extension';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_depend AS dependency
+    INNER JOIN pg_catalog.pg_class AS class
+      ON dependency.classid = 'pg_catalog.pg_class'::pg_catalog.regclass
+      AND dependency.objid = class.oid
+    INNER JOIN pg_catalog.pg_namespace AS namespace
+      ON namespace.oid = class.relnamespace
+    WHERE dependency.deptype = 'e'
+      AND namespace.nspname IN (
+        'public',
+        'app_identity',
+        'auth',
+        'storage',
+        'migration_control'
+      )
+  ) OR EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_depend AS dependency
+    INNER JOIN pg_catalog.pg_proc AS procedure
+      ON dependency.classid = 'pg_catalog.pg_proc'::pg_catalog.regclass
+      AND dependency.objid = procedure.oid
+    INNER JOIN pg_catalog.pg_namespace AS namespace
+      ON namespace.oid = procedure.pronamespace
+    WHERE dependency.deptype = 'e'
+      AND namespace.nspname IN (
+        'public',
+        'app_identity',
+        'auth',
+        'storage',
+        'migration_control'
+      )
+  ) OR EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_depend AS dependency
+    INNER JOIN pg_catalog.pg_type AS type
+      ON dependency.classid = 'pg_catalog.pg_type'::pg_catalog.regclass
+      AND dependency.objid = type.oid
+    INNER JOIN pg_catalog.pg_namespace AS namespace
+      ON namespace.oid = type.typnamespace
+    WHERE dependency.deptype = 'e'
+      AND namespace.nspname IN (
+        'public',
+        'app_identity',
+        'auth',
+        'storage',
+        'migration_control'
+      )
+  ) THEN
+    RAISE EXCEPTION 'staging extension member exists in an application schema';
   END IF;
 
   allowed_owner := 'accqui-platform-schema-owner-stg';
@@ -168,16 +228,37 @@ $preflight$;
 
 REVOKE "accqui-platform-schema-owner-stg" FROM
   "accqui-platform-runtime-stg@accqui-rewards-production.iam";
-REVOKE "accqui-platform-migrate-stg@accqui-rewards-production.iam" FROM
-  "accqui-platform-runtime-stg@accqui-rewards-production.iam";
+GRANT "accqui-platform-schema-owner-stg" TO postgres
+  WITH INHERIT FALSE, SET TRUE;
 GRANT "accqui-platform-schema-owner-stg" TO
   "accqui-platform-migrate-stg@accqui-rewards-production.iam"
   WITH INHERIT TRUE, SET FALSE, ADMIN FALSE;
 
-CREATE SCHEMA IF NOT EXISTS accqui_runtime
-  AUTHORIZATION "accqui-platform-schema-owner-stg";
+CREATE SCHEMA IF NOT EXISTS accqui_runtime;
 
-DO $transfer_schemas$
+DO $owner_schema_capability$
+DECLARE
+  schema_name text;
+BEGIN
+  FOREACH schema_name IN ARRAY ARRAY[
+    'public',
+    'app_identity',
+    'auth',
+    'storage',
+    'migration_control',
+    'accqui_runtime'
+  ]
+  LOOP
+    EXECUTE pg_catalog.format(
+      'GRANT USAGE, CREATE ON SCHEMA %I TO %I',
+      schema_name,
+      'accqui-platform-schema-owner-stg'
+    );
+  END LOOP;
+END
+$owner_schema_capability$;
+
+DO $revoke_runtime$
 DECLARE
   schema_name text;
 BEGIN
@@ -194,13 +275,28 @@ BEGIN
     )
   LOOP
     EXECUTE pg_catalog.format(
-      'ALTER SCHEMA %I OWNER TO %I',
+      'REVOKE ALL ON SCHEMA %I FROM PUBLIC, %I',
       schema_name,
-      'accqui-platform-schema-owner-stg'
+      'accqui-platform-runtime-stg@accqui-rewards-production.iam'
+    );
+    EXECUTE pg_catalog.format(
+      'REVOKE ALL ON ALL TABLES IN SCHEMA %I FROM PUBLIC, %I',
+      schema_name,
+      'accqui-platform-runtime-stg@accqui-rewards-production.iam'
+    );
+    EXECUTE pg_catalog.format(
+      'REVOKE ALL ON ALL SEQUENCES IN SCHEMA %I FROM PUBLIC, %I',
+      schema_name,
+      'accqui-platform-runtime-stg@accqui-rewards-production.iam'
+    );
+    EXECUTE pg_catalog.format(
+      'REVOKE ALL ON ALL ROUTINES IN SCHEMA %I FROM PUBLIC, %I',
+      schema_name,
+      'accqui-platform-runtime-stg@accqui-rewards-production.iam'
     );
   END LOOP;
 END
-$transfer_schemas$;
+$revoke_runtime$;
 
 DO $transfer_relations$
 DECLARE
@@ -349,15 +445,7 @@ BEGIN
 END
 $transfer_types$;
 
-REVOKE ALL ON DATABASE accqui_platform FROM PUBLIC;
-REVOKE CREATE, TEMPORARY ON DATABASE accqui_platform FROM
-  "accqui-platform-migrate-stg@accqui-rewards-production.iam",
-  "accqui-platform-runtime-stg@accqui-rewards-production.iam";
-GRANT CONNECT ON DATABASE accqui_platform TO
-  "accqui-platform-migrate-stg@accqui-rewards-production.iam",
-  "accqui-platform-runtime-stg@accqui-rewards-production.iam";
-
-DO $revoke_runtime$
+DO $transfer_schemas$
 DECLARE
   schema_name text;
 BEGIN
@@ -374,68 +462,24 @@ BEGIN
     )
   LOOP
     EXECUTE pg_catalog.format(
-      'REVOKE ALL ON SCHEMA %I FROM PUBLIC, %I',
+      'ALTER SCHEMA %I OWNER TO %I',
       schema_name,
-      'accqui-platform-runtime-stg@accqui-rewards-production.iam'
-    );
-    EXECUTE pg_catalog.format(
-      'REVOKE ALL ON ALL TABLES IN SCHEMA %I FROM PUBLIC, %I',
-      schema_name,
-      'accqui-platform-runtime-stg@accqui-rewards-production.iam'
-    );
-    EXECUTE pg_catalog.format(
-      'REVOKE ALL ON ALL SEQUENCES IN SCHEMA %I FROM PUBLIC, %I',
-      schema_name,
-      'accqui-platform-runtime-stg@accqui-rewards-production.iam'
-    );
-    EXECUTE pg_catalog.format(
-      'REVOKE ALL ON ALL ROUTINES IN SCHEMA %I FROM PUBLIC, %I',
-      schema_name,
-      'accqui-platform-runtime-stg@accqui-rewards-production.iam'
+      'accqui-platform-schema-owner-stg'
     );
   END LOOP;
 END
-$revoke_runtime$;
+$transfer_schemas$;
 
-DO $default_privileges$
-DECLARE
-  owner_role text;
-  schema_name text;
-  object_kind text;
-BEGIN
-  FOREACH owner_role IN ARRAY ARRAY[
-    'accqui-platform-schema-owner-stg',
-    'accqui-platform-migrate-stg@accqui-rewards-production.iam'
-  ]
-  LOOP
-    FOREACH schema_name IN ARRAY ARRAY[
-      'public',
-      'app_identity',
-      'auth',
-      'storage',
-      'migration_control',
-      'accqui_runtime'
-    ]
-    LOOP
-      FOREACH object_kind IN ARRAY ARRAY[
-        'TABLES',
-        'SEQUENCES',
-        'ROUTINES',
-        'TYPES'
-      ]
-      LOOP
-        EXECUTE pg_catalog.format(
-          'ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA %I '
-          || 'REVOKE ALL ON %s FROM PUBLIC',
-          owner_role,
-          schema_name,
-          object_kind
-        );
-      END LOOP;
-    END LOOP;
-  END LOOP;
-END
-$default_privileges$;
+REVOKE ALL ON DATABASE accqui_platform FROM PUBLIC;
+REVOKE CREATE, TEMPORARY ON DATABASE accqui_platform FROM
+  "accqui-platform-migrate-stg@accqui-rewards-production.iam",
+  "accqui-platform-runtime-stg@accqui-rewards-production.iam";
+GRANT CONNECT ON DATABASE accqui_platform TO
+  "accqui-platform-migrate-stg@accqui-rewards-production.iam",
+  "accqui-platform-runtime-stg@accqui-rewards-production.iam";
+
+REVOKE "accqui-platform-schema-owner-stg" FROM postgres
+  GRANTED BY postgres;
 
 DO $acceptance$
 DECLARE
@@ -449,7 +493,11 @@ BEGIN
     OR pg_catalog.pg_has_role(migration_role, schema_owner, 'SET')
     OR pg_catalog.pg_has_role(runtime_role, schema_owner, 'MEMBER')
     OR pg_catalog.pg_has_role(runtime_role, migration_role, 'MEMBER')
-    OR (
+  THEN
+    RAISE EXCEPTION 'staging ownership capability mismatch';
+  END IF;
+
+  IF (
       SELECT pg_catalog.count(*)
       FROM pg_catalog.pg_auth_members AS membership
       INNER JOIN pg_catalog.pg_roles AS granted_role
@@ -462,14 +510,58 @@ BEGIN
         AND NOT membership.set_option
         AND NOT membership.admin_option
     ) <> 1
-    OR (
+  THEN
+    RAISE EXCEPTION 'staging ownership edge mismatch';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_auth_members AS membership
+    INNER JOIN pg_catalog.pg_roles AS granted_role
+      ON granted_role.oid = membership.roleid
+    INNER JOIN pg_catalog.pg_roles AS member_role
+      ON member_role.oid = membership.member
+    WHERE granted_role.rolname = schema_owner
+      AND member_role.rolname <> migration_role
+      AND (
+        membership.inherit_option
+        OR membership.set_option
+        OR NOT membership.admin_option
+      )
+  )
+  THEN
+    RAISE EXCEPTION 'staging ownership administrator capability mismatch';
+  END IF;
+
+  IF (
+      SELECT pg_catalog.count(*)
+      FROM pg_catalog.pg_auth_members AS membership
+      INNER JOIN pg_catalog.pg_roles AS granted_role
+        ON granted_role.oid = membership.roleid
+      INNER JOIN pg_catalog.pg_roles AS member_role
+        ON member_role.oid = membership.member
+      WHERE granted_role.rolname = schema_owner
+        AND member_role.rolname = 'postgres'
+        AND NOT membership.inherit_option
+        AND NOT membership.set_option
+        AND membership.admin_option
+    ) <> 1
+  THEN
+    RAISE EXCEPTION 'staging bootstrap administrator edge mismatch';
+  END IF;
+
+  IF (
       SELECT pg_catalog.count(*)
       FROM pg_catalog.pg_auth_members AS membership
       INNER JOIN pg_catalog.pg_roles AS granted_role
         ON granted_role.oid = membership.roleid
       WHERE granted_role.rolname = schema_owner
-    ) <> 1
-    OR EXISTS (
+    ) <> 2
+  THEN
+    RAISE EXCEPTION 'staging ownership membership allowlist mismatch';
+  END IF;
+
+  IF EXISTS (
       SELECT 1
       FROM pg_catalog.pg_auth_members AS membership
       INNER JOIN pg_catalog.pg_roles AS member_role
@@ -477,7 +569,7 @@ BEGIN
       WHERE member_role.rolname = schema_owner
     )
   THEN
-    RAISE EXCEPTION 'staging ownership membership mismatch';
+    RAISE EXCEPTION 'staging owner inherits another role';
   END IF;
 
   IF NOT EXISTS (
@@ -618,12 +710,15 @@ BEGIN
       'migration_control',
       'accqui_runtime'
     )
-      AND class.relkind IN ('r', 'p', 'v', 'm', 'f')
-      AND pg_catalog.has_table_privilege(
-        runtime_role,
-        class.oid,
-        'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'
-      )
+      AND CASE
+        WHEN class.relkind IN ('r', 'p', 'v', 'm', 'f') THEN
+          pg_catalog.has_table_privilege(
+            runtime_role,
+            class.oid,
+            'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'
+          )
+        ELSE false
+      END
   ) OR EXISTS (
     SELECT 1
     FROM pg_catalog.pg_proc AS procedure
@@ -640,6 +735,32 @@ BEGIN
       AND pg_catalog.has_function_privilege(runtime_role, procedure.oid, 'EXECUTE')
   ) THEN
     RAISE EXCEPTION 'staging runtime retained application object privileges';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_class AS class
+    INNER JOIN pg_catalog.pg_namespace AS namespace
+      ON namespace.oid = class.relnamespace
+    WHERE namespace.nspname IN (
+      'public',
+      'app_identity',
+      'auth',
+      'storage',
+      'migration_control',
+      'accqui_runtime'
+    )
+      AND CASE
+        WHEN class.relkind = 'S' THEN
+          pg_catalog.has_sequence_privilege(
+            runtime_role,
+            class.oid,
+            'USAGE,SELECT,UPDATE'
+          )
+        ELSE false
+      END
+  ) THEN
+    RAISE EXCEPTION 'staging runtime retained sequence privileges';
   END IF;
 
   IF EXISTS (
@@ -661,23 +782,6 @@ BEGIN
       'migration_control',
       'accqui_runtime'
     )
-      AND privilege.grantee = 0
-  ) OR EXISTS (
-    SELECT 1
-    FROM pg_catalog.pg_default_acl AS defaults
-    INNER JOIN pg_catalog.pg_roles AS owner ON owner.oid = defaults.defaclrole
-    INNER JOIN pg_catalog.pg_namespace AS namespace
-      ON namespace.oid = defaults.defaclnamespace
-    CROSS JOIN LATERAL pg_catalog.aclexplode(defaults.defaclacl) AS privilege
-    WHERE owner.rolname IN (schema_owner, migration_role)
-      AND namespace.nspname IN (
-        'public',
-        'app_identity',
-        'auth',
-        'storage',
-        'migration_control',
-        'accqui_runtime'
-      )
       AND privilege.grantee = 0
   ) THEN
     RAISE EXCEPTION 'staging PUBLIC routine privilege remains';

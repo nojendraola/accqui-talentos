@@ -31,7 +31,7 @@ const PHASES = new Set([
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const sqlDirectory = join(scriptDirectory, "sql", "community");
+const sqlDirectory = join(scriptDirectory, "sql");
 
 export class CommunityStagingMigrationError extends Error {
   constructor(code, cause) {
@@ -122,15 +122,30 @@ function unwrapTransaction(sql, terminalStatement) {
 }
 
 export function prepareAtomicInstallSql(runtimeSql, acceptanceSql) {
-  const runtimeBody = unwrapTransaction(
-    prepareSql(runtimeSql),
-    "COMMIT;",
-  );
-  const acceptanceBody = unwrapTransaction(
-    prepareSql(acceptanceSql),
-    "ROLLBACK;",
-  );
-  return `BEGIN;\n${runtimeBody}\n${acceptanceBody}\nCOMMIT;\n`;
+  return prepareAtomicMigrationSql([
+    { sql: runtimeSql, terminal: "COMMIT;" },
+    { sql: acceptanceSql, terminal: "ROLLBACK;" },
+  ]);
+}
+
+export function prepareAtomicMigrationSql(steps) {
+  let acceptanceIndex = 0;
+  const bodies = steps.map(({ sql, terminal }) => {
+    if (terminal !== "COMMIT;" && terminal !== "ROLLBACK;") {
+      throw new CommunityStagingMigrationError("SQL_TERMINAL_INVALID");
+    }
+    const body = unwrapTransaction(prepareSql(sql), terminal);
+    if (terminal === "COMMIT;") return body;
+    acceptanceIndex += 1;
+    const savepoint = `accqui_acceptance_${acceptanceIndex}`;
+    return [
+      `SAVEPOINT ${savepoint};`,
+      body,
+      `ROLLBACK TO SAVEPOINT ${savepoint};`,
+      `RELEASE SAVEPOINT ${savepoint};`,
+    ].join("\n");
+  });
+  return `BEGIN;\n${bodies.join("\n")}\nCOMMIT;\n`;
 }
 
 async function readSql(name, variables) {
@@ -229,27 +244,43 @@ async function inspectPrerequisites(client) {
 
 async function installAndCreateFixture(client, boundary) {
   const prerequisite = await client.query(`
-    SELECT EXISTS (
-      SELECT 1
-      FROM accqui_runtime.schema_migrations
-      WHERE migration_key = 'community/001_community_shadow_runtime'
-    ) AS installed
+    SELECT
+      pg_catalog.to_regnamespace('accqui_runtime') IS NOT NULL
+        AS runtime_schema,
+      pg_catalog.to_regclass('accqui_runtime.schema_migrations') IS NULL
+        AS migration_registry_absent,
+      pg_catalog.to_regclass('app_identity.users') IS NOT NULL
+        AS identity_users,
+      pg_catalog.to_regclass('public.waitlist') IS NOT NULL AS waitlist,
+      pg_catalog.to_regclass('public.profiles') IS NOT NULL AS profiles,
+      pg_catalog.to_regclass('public.community_posts') IS NOT NULL
+        AS community_posts,
+      pg_catalog.to_regclass('public.community_comments') IS NOT NULL
+        AS community_comments,
+      pg_catalog.to_regclass('public.community_events') IS NOT NULL
+        AS community_events
   `);
-  if (prerequisite.rows[0]?.installed !== true) {
-    throw new CommunityStagingMigrationError("COMMUNITY_READ_RUNTIME_MISSING");
+  if (Object.values(prerequisite.rows[0] ?? {}).some((value) => value !== true)) {
+    throw new CommunityStagingMigrationError("FOUNDATION_PREREQUISITE_MISMATCH");
   }
 
-  const [runtimeSql, acceptanceSql] = await Promise.all([
-    readFile(
-      join(sqlDirectory, "004_community_authority_runtime.sql"),
-      "utf8",
-    ),
-    readFile(
-      join(sqlDirectory, "005_community_authority_acceptance.sql"),
-      "utf8",
-    ),
-  ]);
-  await client.query(prepareAtomicInstallSql(runtimeSql, acceptanceSql));
+  const migrationSteps = [
+    ["platform/001_platform_waitlist_runtime.sql", "COMMIT;"],
+    ["platform/002_platform_waitlist_acceptance.sql", "ROLLBACK;"],
+    ["platform/007_platform_authorisation_context.sql", "COMMIT;"],
+    ["staging/001_migration_default_privileges.sql", "COMMIT;"],
+    ["community/001_community_shadow_runtime.sql", "COMMIT;"],
+    ["community/002_community_shadow_acceptance.sql", "ROLLBACK;"],
+    ["community/004_community_authority_runtime.sql", "COMMIT;"],
+    ["community/005_community_authority_acceptance.sql", "ROLLBACK;"],
+  ];
+  const migrationSql = await Promise.all(
+    migrationSteps.map(async ([name, terminal]) => ({
+      sql: await readFile(join(sqlDirectory, name), "utf8"),
+      terminal,
+    })),
+  );
+  await client.query(prepareAtomicMigrationSql(migrationSql));
 
   const fixtureEmail = `community-acceptance-${boundary.actorId}@invalid.accqui.test`;
   await client.query("BEGIN");
@@ -280,9 +311,15 @@ async function installAndCreateFixture(client, boundary) {
   const installed = await client.query(`
     SELECT pg_catalog.count(*)::int AS count
     FROM accqui_runtime.schema_migrations
-    WHERE migration_key = 'community/004_community_authority_runtime'
+    WHERE migration_key IN (
+      '001_platform_waitlist_runtime',
+      '007_platform_authorisation_context',
+      'staging/001_migration_default_privileges',
+      'community/001_community_shadow_runtime',
+      'community/004_community_authority_runtime'
+    )
   `);
-  if (installed.rows[0]?.count !== 1) {
+  if (installed.rows[0]?.count !== 5) {
     throw new CommunityStagingMigrationError("MIGRATION_NOT_RECORDED");
   }
   return { migrationInstalled: true, fixtureCreated: true };

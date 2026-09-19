@@ -5,6 +5,7 @@ import {
   CommunityStagingMigrationError,
   assertBoundary,
   prepareAtomicInstallSql,
+  prepareAtomicMigrationSql,
   prepareSql,
 } from "../../scripts/gcp/community-staging-migration.mjs";
 
@@ -96,4 +97,18 @@ test("keeps installation and catalog acceptance in one atomic transaction", () =
   assert.equal((combined.match(/^ROLLBACK;$/gmu) ?? []).length, 0);
   assert.ok(combined.indexOf("SELECT 'install'") < combined.indexOf("SELECT 'accept'"));
   assert.ok(combined.indexOf("SELECT 'accept'") < combined.lastIndexOf("COMMIT;"));
+});
+
+test("rolls acceptance-only mutations back to savepoints inside the bundle", () => {
+  const combined = prepareAtomicMigrationSql([
+    { sql: "BEGIN;\nSELECT 'install';\nCOMMIT;", terminal: "COMMIT;" },
+    { sql: "BEGIN;\nSELECT 'fixture';\nROLLBACK;", terminal: "ROLLBACK;" },
+    { sql: "BEGIN;\nSELECT 'next';\nCOMMIT;", terminal: "COMMIT;" },
+  ]);
+  assert.equal((combined.match(/^BEGIN;$/gmu) ?? []).length, 1);
+  assert.equal((combined.match(/^COMMIT;$/gmu) ?? []).length, 1);
+  assert.match(combined, /SAVEPOINT accqui_acceptance_1;/u);
+  assert.match(combined, /ROLLBACK TO SAVEPOINT accqui_acceptance_1;/u);
+  assert.match(combined, /RELEASE SAVEPOINT accqui_acceptance_1;/u);
+  assert.ok(combined.indexOf("SELECT 'fixture'") < combined.indexOf("SELECT 'next'"));
 });
