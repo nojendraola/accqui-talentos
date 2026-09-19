@@ -19,10 +19,18 @@
 // the shared registry, so a ticket email gets the same branding, legal footer
 // and admin-editable copy as every other Accqui email.
 //
-// ── SUPPRESSION IS NEVER BYPASSED ──────────────────────────────────────────
+// ── SUPPRESSION IS NEVER BYPASSED, AND NEVER ASSUMED ──────────────────────
 // An address that has bounced or complained stays suppressed. The caller is
 // told so explicitly and records it; nothing here overrides the provider's
 // list, and there is no flag to.
+//
+// And if the list cannot be READ, this route sends nothing. `isSuppressed`
+// fails open, which is correct for the campaign paths because they also filter
+// suppressed addresses in their eligibility query — a second line of defence
+// this route does not have. Here the lookup is the only check, so a failed read
+// answering "not suppressed" would send to a bounced or complaining address on
+// the first attempt. `unavailable` is answered 503, the caller treats a refusal
+// as definitely-not-sent, and the delivery retries with backoff.
 //
 // Disabled by default: without both the token and EVENTS_MAIL_ENABLED="true"
 // this answers 503 and sends nothing.
@@ -30,7 +38,7 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { sendTemplateWithResult } from "@/lib/email/resend";
-import { isSuppressed } from "@/lib/email/suppression";
+import { suppressionStatus } from "@/lib/email/suppression";
 
 // Uses node:crypto and the provider SDK.
 export const runtime = "nodejs";
@@ -89,16 +97,29 @@ export async function POST(request: Request) {
     );
   }
 
-  // The provider's suppression list wins. A previous bounce or complaint means
-  // this address does not get mail, and a ticket email is not an exception —
+  // The suppression list wins. A previous bounce or complaint means this
+  // address does not get mail, and a ticket email is not an exception —
   // continuing to send to a dead or complaining address is how a sending
   // domain's reputation is lost for everybody.
-  //
-  // `isSuppressed` fails OPEN by design (suppression.ts), so a database problem
-  // does not silently block a legitimate send; the provider still applies its
-  // own list underneath.
-  if (await isSuppressed(to)) {
+  const suppression = await suppressionStatus(to);
+  if (suppression === "suppressed") {
     return NextResponse.json({ outcome: "suppressed" }, { status: 200 });
+  }
+  if (suppression === "unavailable") {
+    // We do not know, so we do not send. 503 rather than 502: this is a
+    // temporary inability to decide, not a failed send. The Events mailer
+    // reads any non-OK response as definitely-not-sent, so the delivery stays
+    // recoverable — it retries with backoff and, if it never clears, abandons
+    // into the attention queue for a person. Nothing is recorded as sent,
+    // nothing is recorded as failed, and no message goes out on a guess.
+    return NextResponse.json(
+      {
+        outcome: "unavailable",
+        message:
+          "The suppression list could not be read, so delivery is deferred rather than risking a send to a suppressed address.",
+      },
+      { status: 503 },
+    );
   }
 
   const result = await sendTemplateWithResult(
