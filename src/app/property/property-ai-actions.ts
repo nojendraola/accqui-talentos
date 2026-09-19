@@ -15,7 +15,7 @@
 // Same shape as the photo and video paths, where the actions are wrappers over
 // `video-service.ts`.
 
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserUserId } from "@/lib/auth/current-browser-identity";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getRoomAiViewCore } from "@/lib/property/ai-room-view-service";
 import { isAiBetaVisible } from "@/lib/property/ai-beta";
@@ -39,12 +39,6 @@ import {
 // imports from this file. Consumers import these types from the service modules
 // directly. Caught by the dev preview page rendering a ReferenceError.
 
-async function currentUserId(): Promise<string | null> {
-  const supabase = await supabaseServer();
-  const { data } = await supabase.auth.getUser();
-  return data.user?.id ?? null;
-}
-
 const notSignedIn = {
   ok: false as const,
   code: "NOT_ELIGIBLE" as AiRejection,
@@ -60,7 +54,7 @@ export async function requestRoomAnalysis(
   inspectionId: string,
   inspectionRoomId: string,
 ): Promise<RequestAnalysisResult> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return notSignedIn;
 
   // ── RATE LIMIT BEFORE ANY WORK ──
@@ -98,14 +92,14 @@ export async function requestRoomAnalysis(
  * `true` here buys nothing a forged request could exploit.
  */
 export async function isAiVisible(): Promise<boolean> {
-  return isAiBetaVisible(await currentUserId());
+  return isAiBetaVisible(await currentBrowserUserId());
 }
 
 export async function getRoomAiView(
   inspectionId: string,
   inspectionRoomId: string,
 ): Promise<RoomAiView | null> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return null;
   return getRoomAiViewCore(userId, inspectionId, inspectionRoomId);
 }
@@ -114,7 +108,7 @@ export async function listRoomAiObservations(
   inspectionId: string,
   inspectionRoomId: string,
 ): Promise<{ ok: true; observations: AiObservationView[] } | { ok: false; code: AiRejection }> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return { ok: false, code: "NOT_ELIGIBLE" };
   return listRoomAiObservationsCore(userId, inspectionId, inspectionRoomId);
 }
@@ -125,7 +119,7 @@ export async function acceptAiObservation(input: {
   approvedCategory?: string;
   idempotencyKey: string;
 }): Promise<AcceptResult> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return notSignedIn;
   return acceptAiObservationCore(userId, input);
 }
@@ -133,7 +127,7 @@ export async function acceptAiObservation(input: {
 export async function rejectAiObservation(
   observationId: string,
 ): Promise<{ ok: true; alreadyReviewed: boolean } | { ok: false; code: AiRejection; message: string }> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return notSignedIn;
   return rejectAiObservationCore(userId, observationId);
 }

@@ -24,7 +24,7 @@
 // overwrite anything else.
 
 import { createHash } from "node:crypto";
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserUserId } from "@/lib/auth/current-browser-identity";
 import { logAudit } from "@/lib/audit";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
@@ -127,12 +127,6 @@ export type FinalizeRejection =
 
 // ── Caller identity ────────────────────────────────────────────────────────
 
-async function currentUserId(): Promise<string | null> {
-  const supabase = await supabaseServer();
-  const { data } = await supabase.auth.getUser();
-  return data.user?.id ?? null;
-}
-
 // ── 1. AUTHORISE ───────────────────────────────────────────────────────────
 
 export async function requestPhotoUploadAuthorization(input: {
@@ -148,7 +142,7 @@ export async function requestPhotoUploadAuthorization(input: {
     return { ok: false, code: "FEATURE_DISABLED", message: "Move-In capture isn't available yet." };
   }
 
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) {
     return { ok: false, code: "NOT_ELIGIBLE", message: "Please sign in first." };
   }
@@ -343,7 +337,7 @@ async function mintUploadToken(path: string): Promise<string | null> {
 // ── 2. FINALISE — the evidence commit point ────────────────────────────────
 
 export async function finalizePropertyPhoto(mediaId: string): Promise<FinalizeResult> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) {
     return { ok: false, code: "NOT_ELIGIBLE", message: "Please sign in first." };
   }
@@ -599,7 +593,7 @@ async function generateDerivatives(row: PropertyMediaRow, bytes: Buffer): Promis
 // ── 3. READ ────────────────────────────────────────────────────────────────
 
 export async function getPropertyPhoto(mediaId: string): Promise<PropertyPhotoView | null> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId || !isUuid(mediaId)) return null;
 
   const db = supabaseAdmin();

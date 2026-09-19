@@ -367,8 +367,8 @@ create-only generation preconditions, derivatives require exact-generation
 replacement and reads are generation-bound. Direct browser upload transport
 still needs migration before GCS can become authoritative.
 
-The application-source inventory currently finds 205 files with direct
-Supabase coupling: 43 auth, 149 database, 18 storage and 39 client/config files
+The application-source inventory currently finds 201 files with direct
+Supabase coupling: 32 auth, 149 database, 18 storage and 39 client/config files
 (categories overlap). This inventory is a migration gate, not a claim that
 those files are all independent work items.
 
@@ -438,11 +438,11 @@ The remaining gates are:
 3. Apply the new community, recruitment and property read contracts to a clean
    shadow database and complete their reconciliation windows. Continue the
    domain-by-domain repository and upload-transport rollout: the current source
-   inventory still finds 205 files directly coupled to Supabase Auth,
+   inventory still finds 201 files directly coupled to Supabase Auth,
    PostgREST, Storage or client configuration. Categories overlap and the count
    includes the newly isolated Supabase repository adapters, so the total can
    rise while direct page/action coupling falls. It is a removal backlog, not
-   an authority claim. Auth-, database- and storage-coupled counts are now 43,
+   an authority claim. Auth-, database- and storage-coupled counts are now 32,
    149 and 18 respectively.
 4. Select the production maintenance window and session grace period, freeze
    writes, create the final replacement snapshot and reconcile it before any

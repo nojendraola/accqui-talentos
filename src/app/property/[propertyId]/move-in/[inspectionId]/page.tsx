@@ -15,7 +15,7 @@
 
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserUserId } from "@/lib/auth/current-browser-identity";
 import { getInspectionView } from "@/app/property/inspection-actions";
 import { isAiBetaVisible } from "@/lib/property/ai-beta";
 import { getActiveCaptureSession } from "@/app/property/capture-actions";
@@ -40,11 +40,8 @@ export default async function MoveInInspectionPage({
 }) {
   const { propertyId, inspectionId } = await params;
 
-  const supabase = await supabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
+  const userId = await currentBrowserUserId();
+  if (!userId) {
     redirect(
       `/auth/signin?next=/property/${propertyId}/move-in/${inspectionId}`,
     );
@@ -64,7 +61,7 @@ export default async function MoveInInspectionPage({
   // AI is gated on BOTH the global flag and beta membership. Resolved here for
   // rendering only — every AI server action re-checks its own authority, so a
   // `true` never substitutes for one.
-  const aiVisible = await isAiBetaVisible(user.id);
+  const aiVisible = await isAiBetaVisible(userId);
 
   return (
     <PlayShell>

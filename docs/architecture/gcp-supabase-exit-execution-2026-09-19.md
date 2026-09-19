@@ -18,12 +18,13 @@ this ledger. Those operations retain the checkpoints in the main cutover plan.
 
 Before the first slice, `node scripts/gcp/source-authority-inventory.mjs`
 scanned 564 source files and reported 209 direct Supabase-coupled files. After
-the account-shell and Community slices, 205 coupled files remain:
+the account-shell, Community and property-identity slices, 201 coupled files
+remain:
 
 | Category | Files | Removal gate |
 | --- | ---: | --- |
 | Database/PostgREST/RPC | 150 | No live page, route, action or worker calls PostgREST/RPC |
-| Authentication | 43 | Identity Platform sessions serve every web/native identity path |
+| Authentication | 32 | Identity Platform sessions serve every web/native identity path |
 | Storage | 18 | Every object flow uses the authorised GCS object-store boundary |
 | Client/configuration | 39 | No production Supabase client or runtime variable remains |
 | Realtime | 0 | No source migration required |
@@ -90,13 +91,31 @@ source inventory fell from 208 to 205 coupled files and authentication coupling
 from 46 to 43; database coupling remains 149 because the rollback-period
 Supabase adapter is intentionally retained.
 
+## Property browser-identity slice
+
+The property web actions already passed a server-verified UID into explicit
+service functions and service-role database boundaries; none required a
+cookie-bound PostgREST client. Their eleven page/action entry points now obtain
+that UID through the same `currentBrowserIdentity` selector used by the portal
+and Community. A minimal `currentBrowserUserId` projection returns only a
+verified UID and collapses signed-out, rejected and unavailable sessions to
+`null`.
+
+This changes no property data provider or write authority. Supabase remains the
+default identity mode and sole property database writer. When Identity Platform
+is later selected, these entry points can verify its tenant-bound session
+without retaining a hidden Supabase cookie dependency. A bounded call-site test
+prevents the eleven surfaces from reintroducing `supabaseServer` or direct
+`auth.getUser` calls. The source inventory is now 201 coupled files, including
+32 auth-coupled files; database and storage counts remain 149 and 18.
+
 ## Baseline validation
 
 - ESLint: pass with pre-existing warnings only.
 - Banned-language gate: pass.
 - Application TypeScript: pass.
 - E2E TypeScript: pass.
-- Unit suite: 77 files and 1,197 tests pass.
+- Unit suite: 77 files and 1,199 tests pass.
 - First-slice repository test: 13 tests pass.
 - Community repository tests: 13 tests pass.
 - Community SQL contract tests: 9 tests pass.

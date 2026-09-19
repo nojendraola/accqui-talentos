@@ -20,18 +20,12 @@
 // the types live in that plain module and are imported, never re-exported from
 // here — a re-exported type compiles to an undefined runtime identifier.
 
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserUserId } from "@/lib/auth/current-browser-identity";
 import { resolveMoveInEntryState } from "@/lib/property/entry-state";
 import type { MoveInEntryState } from "@/lib/property/entry-state";
 
-async function currentUserId(): Promise<string | null> {
-  const supabase = await supabaseServer();
-  const { data } = await supabase.auth.getUser();
-  return data.user?.id ?? null;
-}
-
 export async function getMoveInEntryState(): Promise<MoveInEntryState> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   // The only branch that belongs to the cookie surface: a page anyone can load
   // may have no session at all, and the hub renders that state rather than
   // erroring. Everything past this point is identity-agnostic.

@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 import {
   currentBrowserIdentity,
+  currentBrowserUserId,
   dualLegacyGraceActive,
 } from "@/lib/auth/current-browser-identity";
 
@@ -146,6 +148,51 @@ describe("current browser identity", () => {
         }),
       }),
     ).resolves.toEqual({ ok: false, reason: "signed-out" });
+  });
+
+  it("projects only the verified UID and collapses every failure to null", async () => {
+    await expect(
+      currentBrowserUserId({
+        env: testEnv({ ACCQUI_BROWSER_IDENTITY_MODE: "identity-platform" }),
+        readIdentityPlatform: async () => ({
+          status: "authenticated",
+          userId: USER_ID,
+        }),
+      }),
+    ).resolves.toBe(USER_ID);
+
+    for (const status of ["absent", "rejected", "unavailable"] as const) {
+      await expect(
+        currentBrowserUserId({
+          env: testEnv({ ACCQUI_BROWSER_IDENTITY_MODE: "identity-platform" }),
+          readIdentityPlatform: async () => ({ status }),
+        }),
+      ).resolves.toBeNull();
+    }
+  });
+
+  it("keeps property cookie surfaces behind the shared verifier", () => {
+    for (const path of [
+      "entry-actions.ts",
+      "inspection-actions.ts",
+      "finding-actions.ts",
+      "media-actions.ts",
+      "property-ai-actions.ts",
+      "video-actions.ts",
+      "capture-actions.ts",
+      "invite-actions.ts",
+      "property-actions.ts",
+      "[propertyId]/move-in/[inspectionId]/page.tsx",
+      "join/[token]/page.tsx",
+    ]) {
+      const source = readFileSync(
+        new URL(`../../src/app/property/${path}`, import.meta.url),
+        "utf8",
+      );
+      expect(source).toContain("currentBrowserUserId");
+      expect(source).not.toContain("supabaseServer");
+      expect(source).not.toContain(".auth.getUser(");
+    }
   });
 });
 

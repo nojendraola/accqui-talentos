@@ -246,3 +246,15 @@ export async function currentBrowserIdentity(
   }
   return { ok: false, reason: "signed-out" };
 }
+
+/**
+ * Minimal fail-closed identity projection for server actions that need only a
+ * verified UID. Provider errors, rejected sessions and signed-out requests are
+ * deliberately indistinguishable to callers.
+ */
+export async function currentBrowserUserId(
+  deps: CurrentBrowserIdentityDependencies = {},
+): Promise<string | null> {
+  const current = await currentBrowserIdentity(deps);
+  return current.ok ? current.identity.userId : null;
+}

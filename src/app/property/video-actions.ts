@@ -11,7 +11,7 @@
 // authorisation path with an explicit `userId` instead of reimplementing it, and
 // a security path that exists twice is a security path that drifts.
 
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserUserId } from "@/lib/auth/current-browser-identity";
 import {
   authorizeVideoUpload,
   finalizeVideo,
@@ -29,12 +29,6 @@ export type {
   VideoUploadResult,
 } from "@/lib/property/video-service";
 
-async function currentUserId(): Promise<string | null> {
-  const supabase = await supabaseServer();
-  const { data } = await supabase.auth.getUser();
-  return data.user?.id ?? null;
-}
-
 export async function requestPropertyVideoUpload(input: {
   inspectionId: string;
   inspectionRoomId: string;
@@ -43,19 +37,19 @@ export async function requestPropertyVideoUpload(input: {
   recordingMimeType: string;
   clientCapturedAt?: string;
 }): Promise<VideoUploadResult> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return { ok: false, code: "NOT_ELIGIBLE", message: "Please sign in first." };
   return authorizeVideoUpload(userId, input);
 }
 
 export async function finalizePropertyVideo(mediaId: string): Promise<VideoFinalizeResult> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return { ok: false, code: "NOT_ELIGIBLE", message: "Please sign in first." };
   return finalizeVideo(userId, mediaId);
 }
 
 export async function getPropertyVideo(mediaId: string): Promise<PropertyVideoView | null> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return null;
   return readVideo(userId, mediaId);
 }

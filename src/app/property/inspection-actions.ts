@@ -16,7 +16,7 @@
 // identity is never sufficient. Access is a function of an occupancy PERIOD
 // overlapping the inspection WINDOW.
 
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserUserId } from "@/lib/auth/current-browser-identity";
 import { logAudit } from "@/lib/audit";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
@@ -67,12 +67,6 @@ export type ActionResult<T = undefined> =
 
 function fail(message: string, code?: string): ActionResult<never> {
   return { ok: false, message, code };
-}
-
-async function currentUserId(): Promise<string | null> {
-  const supabase = await supabaseServer();
-  const { data } = await supabase.auth.getUser();
-  return data.user?.id ?? null;
 }
 
 /** timestamptz -> ISO calendar date, for period arithmetic. */
@@ -220,7 +214,7 @@ async function loadRoomAssignments(
 export async function createPropertyInspection(
   propertyId: string,
 ): Promise<ActionResult<CreateInspectionData>> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return fail("Please sign in first.");
 
   const outcome = await createInspectionForUser(propertyId, userId);
@@ -242,7 +236,7 @@ export async function addInspectionParticipant(
   inspectionId: string,
   occupancyId: string,
 ): Promise<ActionResult<{ participantId: string }>> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return fail("Please sign in first.");
 
   const ctx = await resolveInspectionContext(String(inspectionId ?? ""), userId);
@@ -305,7 +299,7 @@ export async function revokeInspectionParticipant(
   inspectionId: string,
   participantId: string,
 ): Promise<ActionResult> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return fail("Please sign in first.");
 
   const ctx = await resolveInspectionContext(String(inspectionId ?? ""), userId);
@@ -349,7 +343,7 @@ export async function claimInspectionRoom(
   inspectionId: string,
   inspectionRoomId: string,
 ): Promise<ActionResult<{ claimExpiresAt: string }>> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return fail("Please sign in first.");
 
   const ctx = await resolveInspectionContext(String(inspectionId ?? ""), userId);
@@ -436,7 +430,7 @@ export async function heartbeatInspectionRoom(
   inspectionId: string,
   inspectionRoomId: string,
 ): Promise<ActionResult<{ claimExpiresAt: string }>> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return fail("Please sign in first.");
 
   const ctx = await resolveInspectionContext(String(inspectionId ?? ""), userId);
@@ -464,7 +458,7 @@ export async function releaseInspectionRoom(
   inspectionId: string,
   inspectionRoomId: string,
 ): Promise<ActionResult> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return fail("Please sign in first.");
 
   const ctx = await resolveInspectionContext(String(inspectionId ?? ""), userId);
@@ -504,7 +498,7 @@ export async function setInspectionRoomStatus(
   status: InspectionRoomStatus,
   skipReason?: string,
 ): Promise<ActionResult> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return fail("Please sign in first.");
 
   const ctx = await resolveInspectionContext(String(inspectionId ?? ""), userId);
@@ -607,7 +601,7 @@ export async function acceptSkippedRoom(
   inspectionId: string,
   inspectionRoomId: string,
 ): Promise<ActionResult> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return fail("Please sign in first.");
 
   const ctx = await resolveInspectionContext(String(inspectionId ?? ""), userId);
@@ -670,7 +664,10 @@ export async function beginInspectionWork(
 ): Promise<ActionResult<{ status: InspectionStatus }>> {
   // DRAFT needs two hops, READY needs one, IN_PROGRESS is already there.
   for (const step of ["READY", "IN_PROGRESS"] as const) {
-    const ctx = await resolveInspectionContext(String(inspectionId ?? ""), await currentUserId() ?? "");
+    const ctx = await resolveInspectionContext(
+      String(inspectionId ?? ""),
+      (await currentBrowserUserId()) ?? "",
+    );
     if (!ctx) return fail("We couldn't find that move-in.");
     const from = ctx.ref.status;
     if (from === "IN_PROGRESS") return { ok: true, data: { status: from } };
@@ -680,7 +677,10 @@ export async function beginInspectionWork(
     if (!res.ok) return res;
   }
 
-  const final = await resolveInspectionContext(String(inspectionId ?? ""), await currentUserId() ?? "");
+  const final = await resolveInspectionContext(
+    String(inspectionId ?? ""),
+    (await currentBrowserUserId()) ?? "",
+  );
   if (!final) return fail("We couldn't find that move-in.");
   if (final.ref.status !== "IN_PROGRESS") {
     return fail("We couldn't open this move-in for work.", "NOT_OPENED");
@@ -692,7 +692,7 @@ export async function transitionInspection(
   inspectionId: string,
   to: InspectionStatus,
 ): Promise<ActionResult<{ status: InspectionStatus }>> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return fail("Please sign in first.");
 
   const ctx = await resolveInspectionContext(String(inspectionId ?? ""), userId);
@@ -805,7 +805,7 @@ export interface InspectionView {
 export async function getInspectionView(
   inspectionId: string,
 ): Promise<InspectionView | null> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return null;
 
   const ctx = await resolveInspectionContext(String(inspectionId ?? ""), userId);
