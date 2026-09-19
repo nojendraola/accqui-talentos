@@ -381,17 +381,41 @@ async function readRuntimeCounts(client, actorId) {
   }
 }
 
+async function runRuntimeAcceptanceStep(step, operation) {
+  try {
+    return await operation();
+  } catch (error) {
+    const databaseCode = typeof error === "object" && error && "code" in error
+      ? String(error.code)
+      : "UNEXPECTED";
+    throw new CommunityStagingMigrationError(
+      `RUNTIME_STEP_${step}_${databaseCode}`,
+      error,
+    );
+  }
+}
+
 async function acceptRuntime(client, boundary) {
-  const before = await readRuntimeCounts(client, boundary.actorId);
-  await client.query(
-    await readSql("community/003_community_runtime_acceptance.sql"),
+  const before = await runRuntimeAcceptanceStep(
+    1,
+    () => readRuntimeCounts(client, boundary.actorId),
   );
-  await client.query(
-    await readSql("community/006_community_write_acceptance.sql", {
-      community_acceptance_actor_id: boundary.actorId,
-    }),
+  await runRuntimeAcceptanceStep(2, async () => {
+    await client.query(
+      await readSql("community/003_community_runtime_acceptance.sql"),
+    );
+  });
+  await runRuntimeAcceptanceStep(3, async () => {
+    await client.query(
+      await readSql("community/006_community_write_acceptance.sql", {
+        community_acceptance_actor_id: boundary.actorId,
+      }),
+    );
+  });
+  const after = await runRuntimeAcceptanceStep(
+    4,
+    () => readRuntimeCounts(client, boundary.actorId),
   );
-  const after = await readRuntimeCounts(client, boundary.actorId);
   if (
     before?.posts !== after?.posts ||
     before?.comments !== after?.comments

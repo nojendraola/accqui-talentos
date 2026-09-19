@@ -153,6 +153,7 @@ test("packages runtime acceptance from the community SQL directory", () => {
     runner,
     /readSql\("community\/006_community_write_acceptance\.sql"/u,
   );
+  assert.match(runner, /RUNTIME_STEP_\$\{step\}_\$\{databaseCode\}/u);
 });
 
 test("rolls acceptance-only mutations back to savepoints inside the bundle", () => {
