@@ -33,6 +33,7 @@
 
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { sendOtpCode } from "@/lib/email/resend";
+import { normalizeRecruitmentEmail } from "@/lib/recruitment/application-repository";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 /** Generate a strong 16-char temp password the applicant can use to sign in
@@ -48,7 +49,6 @@ function genTempPassword(): string {
     .join("");
 }
 
-const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const CODE_TTL_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
 const MAX_ATTEMPTS = 5;
@@ -62,9 +62,7 @@ export interface OtpResult {
 }
 
 function validateEmail(raw: unknown): string | null {
-  const e = String(raw ?? "").trim().toLowerCase();
-  if (!e || !EMAIL_RE.test(e) || e.length > 254) return null;
-  return e;
+  return normalizeRecruitmentEmail(raw);
 }
 
 function hashCode(code: string): string {

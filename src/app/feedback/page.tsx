@@ -7,7 +7,11 @@
 // (dsgn-play scope, community.css + play-base.css + forms.css).
 import type { Metadata } from "next";
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import {
+  memberReadRepository,
+  type MemberFeatureRequest as FeatureRequest,
+} from "@/lib/member";
 import { SubmitForm } from "@/components/feedback/SubmitForm";
 import { VoteButton } from "@/components/feedback/VoteButton";
 import { PublicNav } from "@/components/marketing/PublicNav";
@@ -27,15 +31,6 @@ export const metadata: Metadata = buildMetadata({
 // Reads can vary with the session and we want votes to feel live, so opt out
 // of static caching for this route.
 export const dynamic = "force-dynamic";
-
-type FeatureRequest = {
-  id: string;
-  title: string;
-  description: string | null;
-  votes: number;
-  status: string;
-  created_at: string;
-};
 
 // `status` is free text in the schema. These are the values we drive the UI
 // from; anything unrecognised falls back to the "new" treatment so the board
@@ -82,20 +77,18 @@ function RequestCard({ request }: { request: FeatureRequest }) {
 }
 
 export default async function FeedbackPage() {
-  const supabase = await supabaseServer();
-
-  // Highest-voted first, then newest. The public anon select policy covers this.
-  const { data, error } = await supabase
-    .from("feature_requests")
-    .select("id, title, description, votes, status, created_at")
-    .order("votes", { ascending: false })
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    console.error("feedback page read error:", error);
+  const identity = await currentBrowserIdentity();
+  let requests: readonly FeatureRequest[] = [];
+  try {
+    requests = await memberReadRepository().listFeatureRequests(
+      identity.ok ? { userId: identity.identity.userId } : undefined,
+    );
+  } catch {
+    console.info("[member-read]", {
+      operation: "feature_requests",
+      status: "SOURCE_UNAVAILABLE",
+    });
   }
-
-  const requests: FeatureRequest[] = data ?? [];
 
   // Group sensibly: celebrate what's shipped, show what's planned distinctly,
   // and gather everything still open (new + considering) under one heading so

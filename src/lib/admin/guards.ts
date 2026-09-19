@@ -5,7 +5,8 @@
 //
 // Do NOT import this from a client component — it reads the user session.
 
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export type AdminRole = "admin" | "super_admin";
 
@@ -25,22 +26,20 @@ async function resolve(): Promise<{
   role: string;
   email: string;
 }> {
-  const supabase = await supabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { userId: null, role: "", email: "" };
+  const current = await currentBrowserIdentity();
+  if (!current.ok) return { userId: null, role: "", email: "" };
+  const userId = current.identity.userId;
 
-  const { data: profile } = await supabase
+  const { data: profile } = await supabaseAdmin()
     .from("profiles")
     .select("role, email")
-    .eq("id", user.id)
+    .eq("id", userId)
     .maybeSingle();
 
   return {
-    userId: user.id,
+    userId,
     role: profile?.role ?? "",
-    email: profile?.email ?? user.email ?? "",
+    email: profile?.email ?? "",
   };
 }
 

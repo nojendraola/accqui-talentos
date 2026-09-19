@@ -108,6 +108,18 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   establish a session. Both temporary jobs were deleted. Staging foundation
   acceptance is complete. Next: establish direct source export access and get
   separate approval for the founder-controlled identity rehearsal.
+- PR #66 advances the production cutover without changing authority. The
+  isolated production foundation passes least-privilege preflight and all 261
+  private objects (185,232,055 bytes) match the Supabase baseline by checksum.
+  Provider-neutral browser guards are implemented behind Supabase-default,
+  exact-UID dual and Identity Platform modes. Community, recruitment and
+  property now expose read-only Cloud SQL shadow adapters with explicit target
+  gates and rollback-only SQL acceptance; Supabase remains the sole writer.
+  The full local suite passes 1,110 unit tests, 44 GCP contract tests, strict
+  TypeScript and scoped lint. None of the new domain SQL has been applied. Next:
+  obtain approved direct source database access, build a clean transformed
+  production shadow, apply the contracts there, and run row-level reconciliation
+  before scheduling any production write freeze or authority switch.
 
 - Dependency remediation is in PR #24, owned by Codex on
   `fix/rewards-web-dependency-vulnerabilities` (created before this team's

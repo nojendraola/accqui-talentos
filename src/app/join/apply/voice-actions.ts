@@ -12,6 +12,14 @@
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
+import { publicRecruitmentReadRepository } from "@/lib/recruitment/application-repository";
+import {
+  RecruitmentStorageError,
+  createRecruitmentUploadStorage,
+  recruitmentObjectFromUploadedPath,
+  validateRecruitmentUpload,
+  type RecruitmentUploadInput,
+} from "@/lib/recruitment/storage";
 
 type CandidateAnswerInsert =
   Database["public"]["Tables"]["candidate_answers"]["Insert"];
@@ -28,6 +36,48 @@ export interface VoiceAnswerMeta {
   transcriptConfidence?: number | null;
   voiceConsentGiven?: boolean;
   audioStorageConsentGiven?: boolean;
+}
+
+export async function createRecruitmentUploadAuthorization(
+  input: RecruitmentUploadInput,
+): Promise<
+  | { ok: true; provider: "SUPABASE"; path: string; token: string }
+  | { ok: false; error: string }
+> {
+  try {
+    const validated = validateRecruitmentUpload(input);
+    const app = await publicRecruitmentReadRepository().getDraftGuard(validated.applicantId);
+    if (!app) return { ok: false, error: "Draft not found." };
+    if (!app.draft) {
+      return { ok: false, error: "This application has already been submitted." };
+    }
+    const authorization = await createRecruitmentUploadStorage()
+      .createUploadAuthorization(validated);
+    return { ok: true, ...authorization };
+  } catch {
+    return { ok: false, error: "Couldn't prepare the upload. Please try again." };
+  }
+}
+
+/**
+ * Best-effort, read-only parity observation after Supabase accepted an upload.
+ * It never copies bytes, changes the upload result or makes GCS a fallback.
+ */
+export async function observeRecruitmentUpload(
+  input: RecruitmentUploadInput & { path: string },
+): Promise<{ ok: boolean }> {
+  try {
+    const object = recruitmentObjectFromUploadedPath(input);
+    const app = await publicRecruitmentReadRepository().getDraftGuard(object.applicantId);
+    if (!app?.draft) return { ok: false };
+    await createRecruitmentUploadStorage().observeUploadedObject(input);
+    return { ok: true };
+  } catch (error) {
+    if (!(error instanceof RecruitmentStorageError)) {
+      console.error("[recruitment-storage] upload observation failed");
+    }
+    return { ok: false };
+  }
 }
 
 export async function saveVoiceAnswerMeta(
@@ -85,8 +135,8 @@ export async function saveVoiceAnswerMeta(
     if (error) throw error;
 
     return { ok: true };
-  } catch (err) {
-    console.error("saveVoiceAnswerMeta error:", err);
+  } catch {
+    console.error("[voice-answer] save failed");
     return { ok: false, error: "Couldn't save voice details." };
   }
 }

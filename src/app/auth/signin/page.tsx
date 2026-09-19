@@ -8,11 +8,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
-import { supabaseServer } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/auth/safe-next";
 import { siteOrigin } from "@/lib/auth/site-origin";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SignInForm } from "@/components/auth/SignInForm";
+import { browserIdentityBootstrap } from "@/lib/auth/browser-identity-config";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
 
 export const metadata: Metadata = buildMetadata({
   title: "Sign in",
@@ -30,11 +31,13 @@ export default async function SignInPage({
   // calls; the local prefix check it replaced passed "/\evil.com" into
   // redirect() below.
   const nextPath = safeNext(next, siteOrigin());
+  const identity = browserIdentityBootstrap();
 
-  // Bypass if already signed in.
-  const supabase = await supabaseServer();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (user) redirect(nextPath);
+  // Use the same provider-neutral resolver as protected application guards.
+  // In dual mode this redirects only for exact UID equality (or the explicit,
+  // bounded legacy grace), never for a one-sided or mismatched session.
+  const currentIdentity = await currentBrowserIdentity();
+  if (currentIdentity.ok) redirect(nextPath);
 
   const signupHref = `/auth/signup${nextPath !== "/portal" ? `?next=${encodeURIComponent(nextPath)}` : ""}`;
 
@@ -59,7 +62,7 @@ export default async function SignInPage({
       }
     >
       <Suspense fallback={<div style={{ minHeight: 280 }} aria-hidden />}>
-        <SignInForm />
+        <SignInForm identity={identity} nextPath={nextPath} />
       </Suspense>
     </AuthShell>
   );

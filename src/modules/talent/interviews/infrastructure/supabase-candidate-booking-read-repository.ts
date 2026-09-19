@@ -8,7 +8,7 @@ export function createSupabaseCandidateBookingReadRepository(): CandidateBooking
   const database = () => (client ??= supabaseAdmin());
 
   return {
-    async findInterview(interviewId) {
+    async findBookingPage(interviewId) {
       const { data } = await database()
         .from("interviews")
         .select(
@@ -18,8 +18,7 @@ export function createSupabaseCandidateBookingReadRepository(): CandidateBooking
         .maybeSingle();
 
       if (!data) return null;
-
-      return {
+      const interview = {
         scheduledAt: data.scheduled_at,
         meetingUrl: data.meeting_url,
         durationMinutes: data.duration_minutes,
@@ -29,20 +28,20 @@ export function createSupabaseCandidateBookingReadRepository(): CandidateBooking
         transcriptConsent: data.interview_transcript_consent,
         feedbackProcessingConsent: data.feedback_processing_consent,
       };
-    },
-
-    async findApplicant(applicantId) {
-      const { data } = await database()
+      const { data: applicant } = await database()
         .from("applicants")
         .select("full_name, role_interests")
-        .eq("id", applicantId)
+        .eq("id", data.applicant_id)
         .maybeSingle();
 
-      if (!data) return null;
-
       return {
-        fullName: data.full_name,
-        roleInterests: data.role_interests,
+        interview,
+        applicant: applicant
+          ? {
+              fullName: applicant.full_name,
+              roleInterests: applicant.role_interests,
+            }
+          : null,
       };
     },
   };

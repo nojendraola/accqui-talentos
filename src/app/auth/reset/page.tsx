@@ -8,6 +8,7 @@ import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
+import { browserIdentityBootstrap } from "@/lib/auth/browser-identity-config";
 
 export const metadata: Metadata = buildMetadata({
   title: "Set new password",
@@ -15,7 +16,16 @@ export const metadata: Metadata = buildMetadata({
   path: "/auth/reset",
 });
 
-export default function ResetPasswordPage() {
+export default async function ResetPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    mode?: string | string[];
+    oobCode?: string | string[];
+  }>;
+}) {
+  const { mode, oobCode } = await searchParams;
+  const identity = browserIdentityBootstrap();
   return (
     <AuthShell
       title={<>Pick a new password.</>}
@@ -29,7 +39,11 @@ export default function ResetPasswordPage() {
         </>
       }
     >
-      <ResetPasswordForm />
+      <ResetPasswordForm
+        identity={identity}
+        actionMode={typeof mode === "string" ? mode : undefined}
+        oobCode={typeof oobCode === "string" ? oobCode : undefined}
+      />
     </AuthShell>
   );
 }

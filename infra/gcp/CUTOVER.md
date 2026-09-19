@@ -1,6 +1,6 @@
 # GCP production cutover runbook
 
-Last updated: 16 September 2026
+Last updated: 18 September 2026
 
 ## Accepted GCP state
 
@@ -69,6 +69,77 @@ or Storage can be retired, all of the following must pass:
 4. Object copy with counts and checksums plus retained evidence lifecycle.
 5. One authoritative writer, dual-read comparison and reconciliation reports.
 6. Session transition, rollback and user-support procedure.
+
+## Production platform foundation gate
+
+Production platform infrastructure is distinct from the accepted staging
+rehearsal and from the Rewards ledger. Before any provisioning command is run,
+review `bootstrap-platform-production.sh` and confirm its exact targets:
+
+- Cloud SQL instance `accqui-platform-production`, database
+  `accqui_platform`, private IP, regional HA, encrypted-only connections,
+  backups/PITR and deletion protection;
+- migration and runtime service accounts ending in `-prod`, with Cloud SQL
+  connector/login roles conditioned to that one instance;
+- three production data-class buckets with uniform access, public-access
+  prevention, 14-day soft delete and bucket-scoped object roles;
+- no Owner, Editor, Admin-class, project-wide Secret Accessor or project-wide
+  Storage permissions for either platform identity.
+
+The bootstrap is mutating and must not be used as a diagnostic command. It
+requires the exact acknowledgement
+`ACCQUI_PRODUCTION_FOUNDATION_APPROVED=I_APPROVE_PRODUCTION_FOUNDATION` and
+refuses any non-Supabase authority setting. It does not import users, restore a
+database, copy objects, configure Identity Platform or deploy the app.
+
+The read-only aggregate preflight is the diagnostic command:
+
+```bash
+ACCQUI_IDENTITY_PLATFORM_TENANT_ID=Accqui-Staging-fwi9x \
+  ACCQUI_PREFLIGHT_PHASE=foundation \
+  npm run gcp:cutover:preflight
+```
+
+Foundation mode must pass before provisioning is considered accepted. Missing
+resources are expected before the first approved run and are reported under
+`missingResources`; access failures and configuration drift are different
+statuses. With the staging tenant above, the identity gate requires:
+
+- authentication enabled and Google configured;
+- password sign-in available for imported accounts;
+- anonymous sign-up disabled and client signup locked;
+- exactly 302 aggregate accounts, 301 disabled and one active.
+
+The preflight prints no email, UID, provider subject, token, secret value or
+object/database row content. Any unreadable control fails closed.
+
+## Authority activation gate
+
+Cloud Build must leave these runtime authorities at their Supabase defaults:
+
+- `ACCQUI_BEARER_IDENTITY_MODE`;
+- `ACCQUI_PLATFORM_REPOSITORY_MODE`;
+- `ACCQUI_OBJECT_STORE_MODE`;
+- `ACCQUI_AUTHORISATION_CONTEXT_MODE`.
+
+Do not set their GCP target values during foundation provisioning, image build,
+data copy or shadow comparison. After the maintenance window is approved,
+freeze platform writes first, deploy the accepted immutable digest with the
+four reviewed target values, and run activation preflight with the approval
+record identifier:
+
+```bash
+ACCQUI_PREFLIGHT_PHASE=activation \
+  ACCQUI_CUTOVER_ACCEPTANCE_REF='<reviewed-change-record>' \
+  ACCQUI_IDENTITY_PLATFORM_TENANT_ID='<accepted-tenant>' \
+  npm run gcp:cutover:preflight
+```
+
+Activation mode passes only when both candidate and production expose all four
+target authorities and `ACCQUI_PLATFORM_WRITES_FROZEN=true`. A passing preflight
+does not itself unfreeze writes. Unfreezing is the final separately reviewed
+step after public, password, Google, portal, admin, partner, upload, evidence,
+webhook, scheduler and Rewards read acceptance.
 
 Rewards balances and financial operations remain in the existing Cloud SQL
 Rewards service throughout this migration. AI, banking and rent automation do

@@ -2,28 +2,46 @@
 
 set -euo pipefail
 
-# Idempotent shadow foundation for the Supabase exit rehearsal.
-# This script deliberately creates no production data, imports no identities,
-# changes no Firebase sign-in configuration and never touches the Rewards SQL
-# instance. Run it only with a reviewed GCP identity. Set ACCQUI_GCP_OPERATOR to
-# an explicit user: or serviceAccount: principal only when that operator needs
-# tenant-scoped acceptance-test impersonation of the two staging identities.
+# Idempotent platform foundation for the Supabase exit. It defaults to the
+# accepted staging topology. Set ACCQUI_PLATFORM_ENVIRONMENT=production only
+# for an approved production-foundation run; that creates separate production
+# service accounts, buckets and a regional Cloud SQL instance. This script
+# imports no data or identities, changes no sign-in configuration and never
+# touches the Rewards SQL instance.
 
 gcp_project="${ACCQUI_GCP_PROJECT:-accqui-rewards-production}"
 gcp_region="${ACCQUI_GCP_REGION:-europe-west2}"
 gcp_network="${ACCQUI_GCP_NETWORK:-accqui-rewards-production}"
+platform_environment="${ACCQUI_PLATFORM_ENVIRONMENT:-staging}"
 
-sql_instance="accqui-platform-staging"
+if [[ "$platform_environment" != "staging" && "$platform_environment" != "production" ]]; then
+  printf 'ACCQUI_PLATFORM_ENVIRONMENT must be staging or production.\n' >&2
+  exit 1
+fi
+
+if [[ "$platform_environment" == "production" ]]; then
+  environment_suffix="prod"
+  availability_type="regional"
+  retained_backups="14"
+  display_environment="Production"
+else
+  environment_suffix="stg"
+  availability_type="zonal"
+  retained_backups="7"
+  display_environment="Staging"
+fi
+
+sql_instance="accqui-platform-${platform_environment}"
 sql_database="accqui_platform"
-migration_sa_id="accqui-platform-migrate-stg"
-runtime_sa_id="accqui-platform-runtime-stg"
+migration_sa_id="accqui-platform-migrate-${environment_suffix}"
+runtime_sa_id="accqui-platform-runtime-${environment_suffix}"
 migration_sa="${migration_sa_id}@${gcp_project}.iam.gserviceaccount.com"
 runtime_sa="${runtime_sa_id}@${gcp_project}.iam.gserviceaccount.com"
 operator_member="${ACCQUI_GCP_OPERATOR:-}"
 
-recruitment_bucket="gs://accqui-platform-staging-recruitment-351995872901"
-property_bucket="gs://accqui-platform-staging-property-351995872901"
-community_bucket="gs://accqui-platform-staging-community-351995872901"
+recruitment_bucket="gs://accqui-platform-${platform_environment}-recruitment-351995872901"
+property_bucket="gs://accqui-platform-${platform_environment}-property-351995872901"
+community_bucket="gs://accqui-platform-${platform_environment}-community-351995872901"
 
 require_command() {
   command -v "$1" >/dev/null 2>&1 || {
@@ -81,7 +99,7 @@ ensure_project_conditional_role() {
   gcloud projects add-iam-policy-binding "$gcp_project" \
     --member="$member" \
     --role="$role" \
-    --condition="expression=${expression},title=${title},description=Access only to the Accqui platform staging SQL instance" \
+    --condition="expression=${expression},title=${title},description=Access only to the Accqui platform ${platform_environment} SQL instance" \
     --quiet >/dev/null
 }
 
@@ -125,7 +143,7 @@ ensure_bucket() {
     --uniform-bucket-level-access \
     --public-access-prevention \
     --soft-delete-duration=7d \
-    --update-labels="environment=staging,system=accqui-platform,data_class=${data_class}" \
+    --update-labels="environment=${platform_environment},system=accqui-platform,data_class=${data_class}" \
     >/dev/null
 
   gcloud storage buckets add-iam-policy-binding "$bucket" \
@@ -181,8 +199,8 @@ gcloud services enable \
   --project="$gcp_project" \
   --quiet
 
-ensure_service_account "$migration_sa_id" "Accqui Platform Migrator Staging"
-ensure_service_account "$runtime_sa_id" "Accqui Platform Runtime Staging"
+ensure_service_account "$migration_sa_id" "Accqui Platform Migrator ${display_environment}"
+ensure_service_account "$runtime_sa_id" "Accqui Platform Runtime ${display_environment}"
 
 if [[ -n "$operator_member" ]]; then
   if [[ "$operator_member" != user:* && "$operator_member" != serviceAccount:* ]]; then
@@ -198,7 +216,7 @@ if [[ -n "$operator_member" ]]; then
   done
 fi
 
-sql_condition_title="accqui-platform-staging-only"
+sql_condition_title="accqui-platform-${platform_environment}-only"
 sql_condition="resource.name == 'projects/${gcp_project}/instances/${sql_instance}' && resource.service == 'sqladmin.googleapis.com'"
 
 for service_account in "$migration_sa" "$runtime_sa"; do
@@ -237,7 +255,7 @@ if ! gcloud sql instances describe "$sql_instance" \
     --database-version=POSTGRES_17 \
     --edition=enterprise \
     --tier=db-custom-1-3840 \
-    --availability-type=zonal \
+    --availability-type="$availability_type" \
     --network="projects/${gcp_project}/global/networks/${gcp_network}" \
     --no-assign-ip \
     --ssl-mode=ENCRYPTED_ONLY \
@@ -246,7 +264,7 @@ if ! gcloud sql instances describe "$sql_instance" \
     --storage-auto-increase \
     --backup-start-time=03:00 \
     --enable-point-in-time-recovery \
-    --retained-backups-count=7 \
+    --retained-backups-count="$retained_backups" \
     --database-flags=cloudsql.iam_authentication=on \
     --deletion-protection
 fi
@@ -263,7 +281,7 @@ fi
 ensure_sql_iam_user "$migration_sa"
 ensure_sql_iam_user "$runtime_sa"
 
-printf 'Accqui platform staging foundation is present.\n'
+printf 'Accqui platform %s foundation is present.\n' "$platform_environment"
 printf 'Project: %s\n' "$gcp_project"
 printf 'Cloud SQL: %s / %s\n' "$sql_instance" "$sql_database"
 printf 'Migration identity: %s\n' "$migration_sa"

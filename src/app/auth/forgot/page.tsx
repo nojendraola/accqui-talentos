@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
+import { browserIdentityBootstrap } from "@/lib/auth/browser-identity-config";
 
 export const metadata: Metadata = buildMetadata({
   title: "Reset password",
@@ -14,6 +15,7 @@ export const metadata: Metadata = buildMetadata({
 });
 
 export default function ForgotPasswordPage() {
+  const identity = browserIdentityBootstrap();
   return (
     <AuthShell
       title={<>Reset your password.</>}
@@ -28,7 +30,7 @@ export default function ForgotPasswordPage() {
       }
     >
       <Suspense fallback={<div style={{ minHeight: 220 }} aria-hidden />}>
-        <ForgotPasswordForm />
+        <ForgotPasswordForm identity={identity} />
       </Suspense>
     </AuthShell>
   );

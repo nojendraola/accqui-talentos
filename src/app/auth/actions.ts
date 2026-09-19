@@ -2,8 +2,10 @@
 
 // Auth server actions for the applicant portal.
 //
-// All auth lives behind these server actions — never call supabase.auth.*
-// from the browser. This guarantees:
+// All Supabase auth lives behind these server actions — never call
+// supabase.auth.* from the browser. The explicitly gated Identity Platform
+// path calls only its public Web API and exchanges short-lived ID tokens for
+// an HttpOnly server cookie. This guarantees:
 //   - service-role / admin endpoints stay server-side
 //   - password handling happens on the server, never echoed to client
 //   - we route all magic-link emails through Resend (not Supabase's default
@@ -18,6 +20,7 @@
 //   - Generic message on rate-limit / API errors
 
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { supabaseServer } from "@/lib/supabase/server";
 import {
   normalizeProfileName,
@@ -26,6 +29,21 @@ import {
 import { sendMagicLink, sendPasswordResetLink } from "@/lib/email/resend";
 import { safeNext } from "@/lib/auth/safe-next";
 import { siteOrigin } from "@/lib/auth/site-origin";
+import {
+  browserIdentityMode,
+  browserIdentityIdsMatch,
+  browserIdentityUsesIdentityPlatform,
+  browserIdentityUsesSupabase,
+} from "@/lib/auth/browser-identity-mode";
+import {
+  identityPlatformCookieNames,
+  identityPlatformSessionConfig,
+} from "@/lib/auth/identity-platform-config";
+import { verifyIdentityPlatformSession } from "@/lib/auth/identity-platform-session";
+import {
+  passwordResetAuthority,
+  registrationAllowed,
+} from "@/lib/auth/end-user-auth-flow";
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const PASSWORD_MIN = 8;
@@ -63,6 +81,40 @@ function getOrigin(): string {
   return siteOrigin();
 }
 
+async function clearIdentityPlatformCookies(): Promise<void> {
+  const names = identityPlatformCookieNames();
+  const cookieStore = await cookies();
+  cookieStore.set(names.session, "", {
+    httpOnly: true,
+    secure: names.secure,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
+  cookieStore.set(names.csrf, "", {
+    httpOnly: false,
+    secure: names.secure,
+    sameSite: "strict",
+    path: "/",
+    maxAge: 0,
+  });
+}
+
+async function dualIdentityMatches(supabaseUserId: string): Promise<boolean> {
+  const mode = browserIdentityMode();
+  if (mode !== "dual") return true;
+  try {
+    const config = identityPlatformSessionConfig();
+    if (!config) return false;
+    const sessionCookie = (await cookies()).get(config.sessionCookieName)?.value;
+    if (!sessionCookie) return false;
+    const identity = await verifyIdentityPlatformSession(sessionCookie, config);
+    return browserIdentityIdsMatch(mode, supabaseUserId, identity.uid);
+  } catch {
+    return false;
+  }
+}
+
 // ─── GOOGLE OAUTH ───────────────────────────────────────────────────────────
 // Start the Google OAuth flow via Supabase. Supabase generates a one-time
 // code (PKCE flow) that Google will return to /auth/callback?code=…&next=…
@@ -88,6 +140,9 @@ function getOrigin(): string {
 export async function signInWithGoogleAction(
   rawNext?: string,
 ): Promise<ActionResult> {
+  if (browserIdentityMode() !== "supabase") {
+    return { ok: false, message: "Couldn't start Google sign-in. Please try again." };
+  }
   const next = safeNext(rawNext, getOrigin());
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.signInWithOAuth({
@@ -104,6 +159,48 @@ export async function signInWithGoogleAction(
   return { ok: true, message: "Redirecting to Google…", redirectTo: data.url };
 }
 
+/**
+ * Dual-mode bridge: Google Identity Services returns an ID token to the
+ * browser, Identity Platform exchanges it there, and this action establishes
+ * the matching Supabase cookie session during the migration window.
+ */
+export async function signInWithGoogleIdTokenAction(
+  rawIdToken: string,
+  rawNext?: string,
+): Promise<ActionResult> {
+  if (browserIdentityMode() !== "dual") {
+    return { ok: false, message: "Couldn't complete Google sign-in. Please try again." };
+  }
+  const idToken = rawIdToken.trim();
+  if (
+    idToken.length < 20 ||
+    idToken.length > 16_384 ||
+    idToken.split(".").length !== 3
+  ) {
+    return { ok: false, message: "Couldn't complete Google sign-in. Please try again." };
+  }
+
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.auth.signInWithIdToken({
+    provider: "google",
+    token: idToken,
+  });
+  if (error) {
+    console.warn("[auth] dual google session failed:", error.message);
+    return { ok: false, message: "Couldn't complete Google sign-in. Please try again." };
+  }
+  if (!data.user || !(await dualIdentityMatches(data.user.id))) {
+    await supabase.auth.signOut();
+    await clearIdentityPlatformCookies();
+    return { ok: false, message: "Couldn't complete Google sign-in. Please try again." };
+  }
+  return {
+    ok: true,
+    message: "Signed in.",
+    redirectTo: safeNext(rawNext, getOrigin()),
+  };
+}
+
 // ─── MAGIC LINK ─────────────────────────────────────────────────────────────
 // (Magic-link UI was removed from SignInForm. This action is retained for
 // other flows that mint Supabase action links — signup confirmation, password
@@ -115,6 +212,9 @@ export async function sendMagicLinkAction(
   rawEmail: string,
   rawNext?: string,
 ): Promise<ActionResult> {
+  if (browserIdentityMode() !== "supabase") {
+    return { ok: false, message: "Sign-in is temporarily unavailable. Please try again." };
+  }
   const email = validateEmail(rawEmail);
   if (!email) return { ok: false, message: "Please enter a valid email address." };
 
@@ -174,6 +274,10 @@ export async function signInWithPasswordAction(
   rawPassword: string,
   rawNext?: string,
 ): Promise<ActionResult> {
+  const mode = browserIdentityMode();
+  if (!browserIdentityUsesSupabase(mode)) {
+    return { ok: false, message: "Email or password is incorrect." };
+  }
   const email = validateEmail(rawEmail);
   const password = validatePassword(rawPassword);
   if (!email || !password) {
@@ -187,9 +291,14 @@ export async function signInWithPasswordAction(
   const next = safeNext(rawNext, getOrigin());
   const supabase = await supabaseServer();
 
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
     console.warn("[auth] sign-in failed:", error.message);
+    return { ok: false, message: "Email or password is incorrect." };
+  }
+  if (!data.user || !(await dualIdentityMatches(data.user.id))) {
+    await supabase.auth.signOut();
+    await clearIdentityPlatformCookies();
     return { ok: false, message: "Email or password is incorrect." };
   }
 
@@ -207,6 +316,12 @@ export async function signUpAction(
   rawFullName: string | undefined,
   rawNext?: string,
 ): Promise<ActionResult> {
+  if (!registrationAllowed(browserIdentityMode())) {
+    return {
+      ok: false,
+      message: "Account creation is temporarily unavailable. Please try again shortly.",
+    };
+  }
   const email = validateEmail(rawEmail);
   const password = validatePassword(rawPassword);
   if (!email) return { ok: false, message: "Please enter a valid email address." };
@@ -295,6 +410,12 @@ export async function signUpAction(
 export async function requestPasswordResetAction(
   rawEmail: string,
 ): Promise<ActionResult> {
+  if (passwordResetAuthority(browserIdentityMode()) !== "supabase") {
+    return {
+      ok: false,
+      message: "Password reset is temporarily unavailable. Please try again shortly.",
+    };
+  }
   const email = validateEmail(rawEmail);
   if (!email) return { ok: false, message: "Please enter a valid email address." };
 
@@ -357,6 +478,12 @@ export async function requestPasswordResetAction(
 export async function updatePasswordAction(
   rawPassword: string,
 ): Promise<ActionResult> {
+  if (passwordResetAuthority(browserIdentityMode()) !== "supabase") {
+    return {
+      ok: false,
+      message: "Password reset is temporarily unavailable. Please request a new link.",
+    };
+  }
   const password = validatePassword(rawPassword);
   if (!password) {
     return {
@@ -440,7 +567,13 @@ export async function updateOwnProfileNameAction(
 // Server action variant (the /auth/signout POST route still works for forms).
 
 export async function signOutAction(): Promise<void> {
-  const supabase = await supabaseServer();
-  await supabase.auth.signOut();
+  const mode = browserIdentityMode();
+  if (browserIdentityUsesSupabase(mode)) {
+    const supabase = await supabaseServer();
+    await supabase.auth.signOut();
+  }
+  if (browserIdentityUsesIdentityPlatform(mode)) {
+    await clearIdentityPlatformCookies();
+  }
   redirect("/");
 }

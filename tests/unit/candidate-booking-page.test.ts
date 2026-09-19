@@ -20,17 +20,22 @@ const interview: CandidateBookingPageInterview = {
 
 function repository(options: {
   interview?: CandidateBookingPageInterview | null;
-  applicant?: Awaited<ReturnType<CandidateBookingPageRepository["findApplicant"]>>;
+  applicant?: { fullName: string; roleInterests: string[] } | null;
 } = {}): CandidateBookingPageRepository {
   return {
-    findInterview: vi.fn(async () =>
-      options.interview === undefined ? interview : options.interview,
-    ),
-    findApplicant: vi.fn(async () =>
-      options.applicant === undefined
-        ? { fullName: "Ada Lovelace", roleInterests: ["engineering"] }
-        : options.applicant,
-    ),
+    findBookingPage: vi.fn(async () => {
+      const selected = options.interview === undefined
+        ? interview
+        : options.interview;
+      if (!selected) return null;
+      return {
+        interview: selected,
+        applicant:
+          options.applicant === undefined
+            ? { fullName: "Ada Lovelace", roleInterests: ["engineering"] }
+            : options.applicant,
+      };
+    }),
   };
 }
 
@@ -39,16 +44,14 @@ describe("loadCandidateBookingPage", () => {
     const repo = repository();
 
     await expect(loadCandidateBookingPage("not-a-uuid", repo)).resolves.toBeNull();
-    expect(repo.findInterview).not.toHaveBeenCalled();
-    expect(repo.findApplicant).not.toHaveBeenCalled();
+    expect(repo.findBookingPage).not.toHaveBeenCalled();
   });
 
-  it("returns not found without looking up an applicant when the interview is absent", async () => {
+  it("returns not found when the interview capability has no row", async () => {
     const repo = repository({ interview: null });
 
     await expect(loadCandidateBookingPage(interviewId, repo)).resolves.toBeNull();
-    expect(repo.findInterview).toHaveBeenCalledWith(interviewId);
-    expect(repo.findApplicant).not.toHaveBeenCalled();
+    expect(repo.findBookingPage).toHaveBeenCalledWith(interviewId);
   });
 
   it("loads the applicant identified by the minimal interview read model", async () => {
@@ -61,7 +64,7 @@ describe("loadCandidateBookingPage", () => {
         roleInterests: ["engineering"],
       },
     });
-    expect(repo.findApplicant).toHaveBeenCalledWith("applicant-1");
+    expect(repo.findBookingPage).toHaveBeenCalledWith(interviewId);
   });
 
   it("preserves a valid interview when its applicant record is unavailable", async () => {

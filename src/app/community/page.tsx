@@ -7,6 +7,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { NewDiscussionForm } from "@/components/community/NewDiscussionForm";
 import { PublicNav } from "@/components/marketing/PublicNav";
 import { buildMetadata } from "@/lib/seo";
+import { communityRepository } from "@/lib/community";
 
 // Phase 6 audit fix: title was "Community — Accqui TalentOS" which the
 // root template appended " · Accqui TalentOS" to, producing
@@ -118,34 +119,11 @@ export default async function CommunityPage() {
     );
   }
 
-  // ── Fetch community data — RLS allows authenticated reads ──────────────
-  const now = new Date().toISOString();
-
-  const [announcementsRes, discussionsRes, eventsRes] = await Promise.all([
-    supabase
-      .from("community_posts")
-      .select("id, title, body, pinned, created_at, author_id")
-      .eq("kind", "announcement")
-      .order("pinned", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(10),
-    supabase
-      .from("community_posts")
-      .select("id, title, body, created_at, author_id")
-      .eq("kind", "discussion")
-      .order("created_at", { ascending: false })
-      .limit(20),
-    supabase
-      .from("community_events")
-      .select("id, title, description, starts_at, location, url")
-      .gte("starts_at", now)
-      .order("starts_at", { ascending: true })
-      .limit(5),
-  ]);
-
-  const announcements = announcementsRes.data ?? [];
-  const discussions = discussionsRes.data ?? [];
-  const events = eventsRes.data ?? [];
+  const { announcements, discussions, events } =
+    await communityRepository(supabase).listOverview(
+      { userId: user.id },
+      new Date().toISOString(),
+    );
 
   return (
     <div className="dsgn-play">
@@ -189,8 +167,8 @@ export default async function CommunityPage() {
                   <li key={post.id} className="play-thread__item">
                     <div className="play-thread__item-main">
                       <div className="play-thread__item-meta">
-                        <time dateTime={post.created_at ?? undefined}>
-                          {formatDate(post.created_at)}
+                        <time dateTime={post.createdAt}>
+                          {formatDate(post.createdAt)}
                         </time>
                         {post.pinned && (
                           <span className="play-status play-status--open">Pinned</span>
@@ -226,8 +204,8 @@ export default async function CommunityPage() {
                   <li key={post.id} className="play-thread__item">
                     <div className="play-thread__item-main">
                       <div className="play-thread__item-meta">
-                        <time dateTime={post.created_at ?? undefined}>
-                          {formatDate(post.created_at)}
+                        <time dateTime={post.createdAt}>
+                          {formatDate(post.createdAt)}
                         </time>
                         <span className="play-status play-status--open">Discussion</span>
                       </div>
@@ -270,9 +248,9 @@ export default async function CommunityPage() {
                   <li key={event.id} className="play-thread__item">
                     <div className="play-thread__item-main">
                       <div className="play-thread__item-meta">
-                        {event.starts_at && (
-                          <time dateTime={event.starts_at}>
-                            {formatEventDate(event.starts_at)}
+                        {event.startsAt && (
+                          <time dateTime={event.startsAt}>
+                            {formatEventDate(event.startsAt)}
                           </time>
                         )}
                         <span className="play-status play-status--planned">Event</span>

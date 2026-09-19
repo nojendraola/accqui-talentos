@@ -7,6 +7,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { CommentForm } from "@/components/community/CommentForm";
 import { PublicNav } from "@/components/marketing/PublicNav";
 import { buildMetadata } from "@/lib/seo";
+import { communityRepository } from "@/lib/community";
 
 export const dynamic = "force-dynamic";
 
@@ -18,14 +19,17 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { postId } = await params;
   const supabase = await supabaseServer();
-  const { data } = await supabase
-    .from("community_posts")
-    .select("title, body")
-    .eq("id", postId)
-    .maybeSingle();
-  const title = data?.title ? `${data.title}: Community` : "Discussion";
-  const description = data?.body
-    ? data.body.slice(0, 160).replace(/\s+/g, " ").trim()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const post = user
+    ? await communityRepository(supabase)
+        .getPost({ userId: user.id }, postId)
+        .catch(() => null)
+    : null;
+  const title = post?.title ? `${post.title}: Community` : "Discussion";
+  const description = post?.body
+    ? post.body.slice(0, 160).replace(/\s+/g, " ").trim()
     : "An Accqui community discussion.";
   return buildMetadata({
     title,
@@ -89,56 +93,11 @@ export default async function CommunityPostPage({
     );
   }
 
-  // Fetch the post — RLS allows authenticated reads
-  const { data: post, error: postError } = await supabase
-    .from("community_posts")
-    .select("id, title, body, kind, pinned, created_at, author_id")
-    .eq("id", postId)
-    .maybeSingle();
-
-  if (postError) {
-    console.error("community post read error:", postError);
-  }
-
-  if (!post) notFound();
-
-  // Fetch the post author's display name from profiles
-  let authorName: string | null = null;
-  if (post.author_id) {
-    const { data: authorProfile } = await supabase
-      .from("profiles")
-      .select("full_name, email")
-      .eq("id", post.author_id)
-      .maybeSingle();
-    authorName = authorProfile?.full_name?.trim() || authorProfile?.email || null;
-  }
-
-  // Fetch comments with author profiles. Supabase doesn't support a direct
-  // foreign-key join on auth.users → profiles here, so we fetch profiles
-  // in a second query keyed by author_id.
-  const { data: rawComments } = await supabase
-    .from("community_comments")
-    .select("id, body, created_at, author_id")
-    .eq("post_id", postId)
-    .order("created_at", { ascending: true });
-
-  const comments = rawComments ?? [];
-
-  // Resolve commenter names in one query
-  const authorIds = Array.from(
-    new Set(comments.map((c) => c.author_id).filter((id): id is string => Boolean(id))),
-  );
-
-  const profilesByAuthorId = new Map<string, string>();
-  if (authorIds.length > 0) {
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select("id, full_name, email")
-      .in("id", authorIds);
-    for (const p of profiles ?? []) {
-      profilesByAuthorId.set(p.id, p.full_name?.trim() || p.email || "Member");
-    }
-  }
+  const thread = await communityRepository(supabase)
+    .getThread({ userId: user.id }, postId)
+    .catch(() => null);
+  if (!thread) notFound();
+  const { post, comments } = thread;
 
   const isAnnouncement = post.kind === "announcement";
 
@@ -159,8 +118,8 @@ export default async function CommunityPostPage({
           {/* Post */}
           <article className="play-thread__post">
             <div className="play-thread__post-meta">
-              {authorName && <strong>{authorName}</strong>}
-              <time dateTime={post.created_at ?? undefined}>{formatDate(post.created_at)}</time>
+              {post.authorName && <strong>{post.authorName}</strong>}
+              <time dateTime={post.createdAt}>{formatDate(post.createdAt)}</time>
               {isAnnouncement && (
                 <span className="play-status play-status--open">
                   Announcement{post.pinned ? " · Pinned" : ""}
@@ -190,15 +149,12 @@ export default async function CommunityPostPage({
             </p>
 
             {comments.map((comment) => {
-              const name = comment.author_id
-                ? (profilesByAuthorId.get(comment.author_id) ?? "Member")
-                : "Member";
               return (
                 <div key={comment.id} className="play-comment">
                   <div className="play-comment__meta">
-                    <span className="play-comment__author">{name}</span>
-                    <time dateTime={comment.created_at ?? undefined}>
-                      {formatDate(comment.created_at)}
+                    <span className="play-comment__author">{comment.authorName}</span>
+                    <time dateTime={comment.createdAt}>
+                      {formatDate(comment.createdAt)}
                     </time>
                   </div>
                   <p className="play-comment__body">{comment.body}</p>
