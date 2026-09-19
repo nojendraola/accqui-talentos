@@ -1,0 +1,96 @@
+# GCP Supabase exit execution ledger — 19 September 2026
+
+## Governing state
+
+- Integration base: `main` at `393af7d5e8e7ae8045236e4c60f553e47da762fb`.
+- Execution branch: `ola/gcp-supabase-exit-final`.
+- Supabase remains the sole production platform identity, database and object
+  authority.
+- Every GCP production authority and write gate remains absent/default-off.
+- The Rewards Cloud SQL ledger is a separate financial boundary and is not a
+  target of this migration.
+- Banking, automated rent and other financial authority remain disabled.
+
+No production cutover, write freeze or destructive operation is authorised by
+this ledger. Those operations retain the checkpoints in the main cutover plan.
+
+## Refreshed source baseline
+
+Before the first slice, `node scripts/gcp/source-authority-inventory.mjs`
+scanned 564 source files and reported 209 direct Supabase-coupled files:
+
+| Category | Files | Removal gate |
+| --- | ---: | --- |
+| Database/PostgREST/RPC | 150 | No live page, route, action or worker calls PostgREST/RPC |
+| Authentication | 46 | Identity Platform sessions serve every web/native identity path |
+| Storage | 18 | Every object flow uses the authorised GCS object-store boundary |
+| Client/configuration | 39 | No production Supabase client or runtime variable remains |
+| Realtime | 0 | No source migration required |
+| Edge Functions client | 0 | No source migration required; operational hooks are inventoried separately |
+
+Categories overlap. Adapter files remain in the count until the rollback window
+closes, so the total is a removal backlog rather than an authority percentage.
+
+## Current accepted transfer evidence
+
+| Surface | Accepted evidence | Authority now |
+| --- | --- | --- |
+| Identity | 302 imported UIDs, 296 password hashes, 31 Google links | Supabase |
+| Database | Two rehearsals matched 62 tables and 13,692 rows | Supabase |
+| Objects | 261 objects and 185,232,055 bytes match by count, size and checksum | Supabase |
+| Infrastructure | Private PG17 Cloud SQL, private GCS, isolated Identity Platform and least-privilege IAM | Default-off |
+
+## Execution workstreams
+
+| Order | Workstream | Immediate scope | Exit evidence |
+| ---: | --- | --- | --- |
+| 1 | Account/session reads | Remove page-level Auth/profile bypasses and route all reads through provider-neutral boundaries | Actor-bound source/target parity and no direct page imports |
+| 2 | Member and public content | Profiles, consents, notifications, feedback, waitlist administration | Read observation window; writes still Supabase-only |
+| 3 | Talent and candidate | Applications, interview repositories, candidate files, feedback and calendar workflows | Two-user isolation plus file parity |
+| 4 | Partner/admin | Invitations, memberships, roles, admin reporting and operational writes | Exact-role acceptance and replay-safe writes |
+| 5 | Property/evidence | Occupancy, inspections, records, photos, videos and retention | Temporal access, immutable-original and two-tenant acceptance |
+| 6 | Jobs and hooks | Email outbox, webhooks, reapers, media dispatch and scheduled work | Idempotency/replay matrix on GCP |
+| 7 | Final removal | Supabase middleware, packages, environment variables and adapters | Zero runtime call-site and secret inventory |
+
+## First execution slice
+
+The authenticated Rewards shell previously bypassed the account repository and
+queried `profiles` with `supabaseAdmin`. It now obtains the same bounded name and
+email projection through `getOwnProfile`, which uses the existing
+Supabase-authoritative, Cloud-SQL-shadow account portal repository. The fallback
+display remains `Member`, and no write or production authority behaviour
+changes. The post-slice inventory is 208 coupled files, with the database
+category reduced from 150 to 149.
+
+## Baseline validation
+
+- ESLint: pass with pre-existing warnings only.
+- Banned-language gate: pass.
+- Application TypeScript: pass.
+- E2E TypeScript: pass.
+- Unit suite: 77 files and 1,195 tests pass.
+- First-slice repository test: 13 tests pass.
+- Local production build: the first attempt was interrupted after filesystem
+  conflict copies appeared in generated `.next` output; the clean retry also
+  stalled in local Turbopack while the exact base commit's GitHub production
+  build had already passed. Branch CI remains the authoritative clean-run gate.
+
+## Current checkpoints
+
+1. Founder enters the existing password only in the masked acceptance harness.
+2. An operator provides temporary source database access through a secure local
+   channel for the clean transformed export.
+3. The user approves the exact maintenance-window start.
+4. The user separately approves switching the single production authority.
+5. Supabase deletion remains a final, exact, destructive approval after the
+   rollback window.
+
+## Relevant Supabase changes checked
+
+- The Management API `logs.all` endpoint is removed on 23 September 2026; no
+  repository call site currently uses it.
+- Data API auto-exposure is being tightened. The exit plan does not depend on
+  newly created target tables being exposed through PostgREST.
+- Explicit extension version pinning is deprecated. The transformed Cloud SQL
+  baseline must continue to reject or normalise provider-specific extension
+  statements rather than relying on Supabase extension versions.

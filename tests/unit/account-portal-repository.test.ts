@@ -342,13 +342,14 @@ describe("exact-UID source boundary", () => {
 
   it("keeps the selected portal pages behind the repository", () => {
     for (const path of [
+      "../../src/app/app/layout.tsx",
       "../../src/app/portal/page.tsx",
       "../../src/app/portal/feedback/page.tsx",
       "../../src/app/portal/settings/page.tsx",
       "../../src/app/portal/data/page.tsx",
     ]) {
       const page = readFileSync(new URL(path, import.meta.url), "utf8");
-      expect(page).toContain("accountPortalReadRepository");
+      expect(page).toMatch(/accountPortalReadRepository|getOwnProfile/u);
       expect(page).not.toContain("@/lib/supabase/");
     }
   });
