@@ -75,6 +75,26 @@ Accepted decisions are changed through a reviewed pull request that explains the
 - Events ticket email test send: **AUTHORISED 19 September 2026**, exactly once, to
   `ola@accqui.com` only, with the `[TEST]` subject prefix retained. Not authority to send to
   anybody else and not authority to enable general sending.
+  **PERFORMED 19 September 2026, and it arrived.** One message, from
+  `Accqui <hello@mail.accqui.com>`, to `ola@accqui.com`, subject
+  `[TEST] Your tickets for Leicester Jazz Nights: Opening Set`, delivered to the inbox (not
+  spam), reported by the product owner with a screenshot. The Accqui lockup, the ticket
+  panel, the references, the My tickets button and the `ola@accqui.com` support line all
+  rendered. **The authorisation is now SPENT**; the script must not be run again without a
+  fresh decision.
+  **What this proves, exactly: RENDERING AND TRANSPORT.** That Resend accepts mail from the
+  verified subdomain, that SPF/DKIM/DMARC align in practice, that the message reaches an
+  inbox, and that the template renders in a real client. **It proves nothing about ticket
+  delivery**: the send was made by `scripts/send-one-ticket-test-email.mjs`, which enters the
+  path at the provider call and skips the worker, the order, `order_delivery_contacts`, the
+  `ticket_deliveries` records, the internal route, suppression and the idempotency key. The
+  details in the message are hand-written constants; no such order exists, and the My tickets
+  link is the production URL, which has no order to show. An end-to-end delivery test is a
+  separate, still-unapproved send.
+- Ticket email Reply-To: **ola@accqui.com**, decided 19 September 2026. The `events-tickets`
+  body tells the reader to email `ola@accqui.com` about a booking, refund or cancellation, so
+  a reply must land there. Every other template keeps the `hello@accqui.com` default. This is
+  a per-template override in the registry, not a change of default.
 - Events Figma design: **APPROVED 14 September 2026** by the Accqui product owner,
   recorded in `docs/design/events-ticketing-v1-figma.json`. The approved design includes
   Accqui's official logo assets and route-scoped `My tickets` visibility. Visual design

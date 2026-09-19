@@ -462,12 +462,44 @@ corrected. **A trap worth knowing:** `RESEND_FROM_EMAIL` defaults in code to `he
 the APEX domain, which is not what was verified — so it must be set explicitly to an address on
 `mail.accqui.com`.
 
-**One test send AUTHORISED** (19 Sep), to `ola@accqui.com` only, `[TEST]` retained. It has **NOT
-been performed**: no `RESEND_API_KEY` exists anywhere on this machine, and asking for one to be
-pasted would be the wrong way to get it. `scripts/send-one-ticket-test-email.mjs` is the act
-written down — one message, one address refused-by-construction for any other, the `[TEST]` prefix
-and the absence of any ticket credential both re-checked before sending, and a refusal if the
-from-address is not on the verified subdomain. Run it with the key in the shell environment.
+**One test send AUTHORISED and PERFORMED (19 Sep) — it arrived.** One message, from
+`Accqui <hello@mail.accqui.com>` to `ola@accqui.com`, subject `[TEST] Your tickets for
+Leicester Jazz Nights: Opening Set`, landed in the INBOX, not spam. Confirmed by the product
+owner with a screenshot: the Accqui lockup, the ticket panel (when/where/2 tickets/two
+references), the My tickets button, the "ticket codes are not in this email" line and the
+`ola@accqui.com` support line all rendered; `reply-to` showed `ola@accqui.com`. **The
+authorisation is SPENT** — `scripts/send-one-ticket-test-email.mjs` must not be run again
+without a fresh decision.
+
+**RECORD IT AS RENDERING AND TRANSPORT EVIDENCE ONLY.** The script enters the path at the
+provider call:
+
+```
+worker -> tickets.deliver() -> POST /api/internal/events-ticket-delivery
+       -> sendTemplateWithResult -> sendCore -> Resend
+                                                ^ the script starts here
+```
+
+So it proves the verified sending domain is accepted, that SPF/DKIM/DMARC align, that the
+message reaches an inbox and that the template renders in a real client — and **nothing
+about the delivery system**. Unexercised: the worker, a real order, `order_delivery_contacts`,
+the `ticket_deliveries` states, `first_attempt_at`, the recorded provider message id, the
+internal route and its token, suppression, admin overrides, `email_sends`, and the
+`events-ticket:<orderId>` idempotency key. The message's details are hand-written constants;
+no such order exists and the My tickets link is the production URL, which has no order to
+show — **following it verifies no ticket access.** An end-to-end delivery test is separate
+work and needs its own approval before any further external email.
+
+**Reply-To corrected, smallest possible override.** The body says "email ola@accqui.com" for a
+booking, refund or cancellation, but `sendCore` hard-coded `replyTo: "hello@accqui.com"` for
+every template — a reply would have gone to a mailbox the message never named. `EmailTemplate`
+now has an optional `replyTo`, `events-tickets` sets `ola@accqui.com`, and the default is
+unchanged for the other 21 templates. Four tests in `tests/unit/email-reply-to.test.ts` assert
+BOTH directions, that exactly one template overrides (so the default cannot drift), and that
+any override names a monitored `accqui.com` mailbox — a Reply-To on the send-only subdomain
+would bounce. Reverting the one-line fix makes the ticket test fail, checked. Website unit
+**1,196/1,196**, lint 0 errors, `tsc` clean.
+
 General ticket sending remains off (`EVENTS_MAIL_ENABLED`, `EVENTS_MAIL_TRANSPORT`).
 
 ### Door staff become individuals — draft PR #72 (18 September 2026)

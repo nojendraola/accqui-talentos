@@ -1,7 +1,9 @@
 # Ticket email
 
 The Events booking service can now have a ticket email sent. **Real sending is
-off by default** and no external email has been sent from this work.
+off by default.** Exactly one authorised test message has been sent externally
+(19 September 2026, to `ola@accqui.com`); it proves rendering and transport only
+— see "What has actually been sent" below.
 
 ## Why this needed a decision first
 
@@ -103,7 +105,12 @@ It carries the event, when and where, the ticket count, the short **references**
 an order reference, and a link to My tickets. It deliberately does **not** carry
 QR credentials: a credential is a bearer capability, so an email containing them
 would *be* the tickets. Support and refund/cancellation requests go to
-`ola@accqui.com`, with no eligibility or timeline promised.
+`ola@accqui.com`, with no eligibility or timeline promised — and **Reply-To is
+`ola@accqui.com` too**, so hitting Reply reaches the address the body names.
+That is a per-template override (`EmailTemplate.replyTo`); the other templates
+keep the `hello@accqui.com` default. The from address is a send-only subdomain,
+so a Reply-To must always be a monitored `accqui.com` mailbox — asserted by
+test, in both directions.
 
 ## States, and what each one claims
 
@@ -183,11 +190,33 @@ email is never lost entitlement.
 | `EVENTS_CONTACT_ASSERTION_TOKEN` | website **and** Events | proves a reserve came from our own server before an address is believed |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | website | **existing**, unchanged, and not read by Events |
 
+## What has actually been sent
+
+**One message, once.** From `Accqui <hello@mail.accqui.com>` to `ola@accqui.com`,
+subject `[TEST] Your tickets for Leicester Jazz Nights: Opening Set`, delivered
+to the inbox rather than spam, confirmed by screenshot. The sending domain
+`mail.accqui.com` is Verified (`DECISIONS.md`, 19 September 2026).
+
+**It was NOT a delivery test.** It came from
+`scripts/send-one-ticket-test-email.mjs`, which renders the template and calls
+the provider directly, entering the diagram above at the last arrow. The worker,
+the order, `order_delivery_contacts`, the `ticket_deliveries` states,
+`first_attempt_at`, the recorded message id, the internal route and its token,
+suppression, admin overrides, `email_sends` and the idempotency key were all
+skipped. Its variables are constants — no such order exists, and its My tickets
+link is the production URL, so **following it proves no ticket access**.
+
+A genuine end-to-end test needs a local order, the worker and the delivery
+records, and a further external send is not authorised.
+
+**A trap worth keeping:** `RESEND_FROM_EMAIL` defaults in code to
+`hello@accqui.com`, the APEX domain, which is not what was verified. Only
+`restart-london-invite` pins `fromEmail` to the subdomain; `events-tickets` does
+not, so the variable must be set explicitly wherever this runs.
+
 ## What is NOT done
 
-- **No external email has been sent.** Tested against the development capture
-  and a provider stub only.
-- **The sender domain is not confirmed** — see `DECISIONS.md`. No claim is made
-  here about what production sends from.
+- **General sending is off.** Everything but the single authorised message above
+  was tested against the development capture and a provider stub.
 - **No delivery webhook**, so `DELIVERED` is never reached.
 - **No DNS, hosted configuration, provisioning or deployment.**

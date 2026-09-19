@@ -107,6 +107,10 @@ export interface EmailTemplate {
   fromName?: string;
   /** Optional sender address override (defaults to RESEND_FROM_EMAIL). */
   fromEmail?: string;
+  /** Optional Reply-To override. Defaults to hello@accqui.com, the monitored
+   *  general mailbox. Set this only when the template's own copy directs the
+   *  reader somewhere else, so a reply reaches the address the message named. */
+  replyTo?: string;
   /** Documented variables this template uses. */
   variables: TemplateVariable[];
   /** Render the email from the given variables. */
@@ -1246,6 +1250,10 @@ const eventsTickets: EmailTemplate = {
     "Sent by the Events booking service's delivery worker after tickets are issued for a paid order. "
     + "No customer session is involved; the recipient was verified at checkout.",
   criticality: "best-effort",
+  // The body tells the reader to email ola@accqui.com about this booking, or a
+  // refund or cancellation. Replies must land there rather than in the general
+  // mailbox, so someone hitting Reply reaches the address the message named.
+  replyTo: "ola@accqui.com",
   variables: [
     { name: "eventTitle", description: "The event's title.", sample: "Leicester Jazz Nights: Opening Set" },
     { name: "eventWhen", description: "When it starts, already formatted.", sample: "Fri, 20 Nov 2026 19:00:00 GMT" },

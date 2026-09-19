@@ -156,13 +156,16 @@ async function sendCore(
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
       }
     : undefined;
-  // Template copy invites replies ("write to hello@accqui.com") but the from
-  // address may be a send-only subdomain (e.g. mail.accqui.com) — route
-  // replies to the monitored mailbox so they never bounce.
+  // The from address may be a send-only subdomain (e.g. mail.accqui.com), so
+  // replies are routed to a monitored mailbox and never bounce. Which mailbox
+  // is the template's to choose: most invite replies to hello@accqui.com and
+  // take the default, while a template whose copy names a different address
+  // (events-tickets says "email ola@accqui.com") sets `replyTo` so a reply
+  // reaches the address the reader was actually given.
   const payload = {
     from,
     to,
-    replyTo: "hello@accqui.com",
+    replyTo: tpl?.replyTo || "hello@accqui.com",
     subject: rendered.subject,
     text: rendered.text,
     html: rendered.html,

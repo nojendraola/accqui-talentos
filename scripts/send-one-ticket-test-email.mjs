@@ -10,6 +10,29 @@
 // It is NOT a way to enable ticket email. It sends one message, to one address,
 // and refuses every other address by construction.
 //
+// ── WHAT THIS TESTS, AND WHAT IT CANNOT ────────────────────────────────────
+// This is an EMAIL RENDERING AND TRANSPORT TEST. It proves only the things a
+// real send can prove: that Resend accepts a message from the verified sending
+// domain, that SPF/DKIM/DMARC align in practice, that the message reaches a
+// mailbox rather than a spam folder, and that the template renders in a real
+// mail client.
+//
+// It is NOT a test of ticket delivery. It enters the production path at the
+// LAST step and skips every layer above it:
+//
+//   worker -> tickets.deliver() -> POST /api/internal/events-ticket-delivery
+//          -> sendTemplateWithResult -> sendCore -> Resend
+//                                                   ^ this script starts here
+//
+// So none of the following runs: the delivery worker, the order and its
+// `order_delivery_contacts` row, the `ticket_deliveries` state machine,
+// `first_attempt_at`, the recorded provider message id, the internal route and
+// its token, the suppression check, the admin template overrides, the
+// `email_sends` log, or the `events-ticket:<orderId>` idempotency key.
+//
+// The variables below are HAND-WRITTEN CONSTANTS. No order, event or ticket in
+// this message exists in any database.
+//
 // ── IT NEVER SEES A SECRET IT SHOULD NOT ───────────────────────────────────
 // `RESEND_API_KEY` is read from the environment you run it in. It is never
 // printed, never written to a file, and never passed on a command line where a
@@ -74,6 +97,11 @@ const vars = {
   venueName: "The Cookie",
   ticketCount: 2,
   ticketReferences: ["C1AE9-ADE1C", "FFA0A-37E58"],
+  // PRODUCTION URL, and deliberately so: the point is to see the real link
+  // render and be clickable in a mail client. Following it verifies NOTHING
+  // about these tickets — they are constants in this file, they exist in no
+  // database, and production My tickets has no order to show. Local test
+  // tickets live on a local stack this link does not reach.
   myTicketsUrl: "https://accqui.com/app/events/tickets",
   orderReference: "test-send-19-september-2026",
   supportEmail: "ola@accqui.com",
@@ -90,11 +118,16 @@ if (/ACQT1/.test(rendered.html) || /ACQT1/.test(rendered.text)) {
   process.exit(2);
 }
 
+console.log("EMAIL RENDERING AND TRANSPORT TEST — not a test of ticket delivery.");
+console.log("The worker, the order, the delivery states and the internal route are");
+console.log("all skipped; the details below are constants, not a real booking. The");
+console.log("My tickets link is the production URL and has no order to show.");
+console.log();
 console.log("About to send ONE message:");
 console.log(`  from     ${from}`);
 console.log(`  to       ${AUTHORISED_RECIPIENT}`);
 console.log(`  subject  ${rendered.subject}`);
-console.log(`  reply-to hello@accqui.com`);
+console.log(`  reply-to ola@accqui.com`);
 console.log();
 
 if (dryRun) {
@@ -107,7 +140,10 @@ const resend = new Resend(apiKey);
 const { data, error } = await resend.emails.send({
   from,
   to: AUTHORISED_RECIPIENT,
-  replyTo: "hello@accqui.com",
+  // Support and refund/cancellation requests go to ola@accqui.com, which is
+  // what the template body tells the reader. A reply-to pointing anywhere
+  // else would send an answer to a mailbox the message never named.
+  replyTo: "ola@accqui.com",
   subject: rendered.subject,
   text: rendered.text,
   html: rendered.html,
