@@ -28,6 +28,17 @@ test("accepts only the exact staging migration boundary", () => {
   assert.equal(boundary.phase, "install-and-create-fixture");
 });
 
+test("keeps prerequisite inspection on the migration identity", () => {
+  const inspection = assertBoundary({
+    ...base,
+    ACCQUI_COMMUNITY_STAGING_PHASE: "inspect-prerequisites",
+  });
+  assert.equal(
+    inspection.sqlUser,
+    "accqui-platform-migrate-stg@accqui-rewards-production.iam",
+  );
+});
+
 test("requires the runtime IAM database user for runtime acceptance", () => {
   const runtime = assertBoundary({
     ...base,

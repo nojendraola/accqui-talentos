@@ -23,6 +23,7 @@ const EXPECTED = Object.freeze({
 });
 
 const PHASES = new Set([
+  "inspect-prerequisites",
   "install-and-create-fixture",
   "accept-runtime",
   "cleanup-fixture",
@@ -181,6 +182,51 @@ async function assertDatabaseIdentity(client, boundary) {
   }
 }
 
+async function inspectPrerequisites(client) {
+  const result = await client.query(`
+    SELECT
+      pg_catalog.to_regclass('accqui_runtime.schema_migrations') IS NOT NULL
+        AS migration_registry,
+      pg_catalog.to_regprocedure('app_identity.current_user_id()') IS NOT NULL
+        AS identity_helper,
+      pg_catalog.to_regclass('app_identity.users') IS NOT NULL
+        AS identity_users,
+      pg_catalog.to_regclass('public.profiles') IS NOT NULL AS profiles,
+      pg_catalog.to_regclass('public.community_posts') IS NOT NULL
+        AS community_posts,
+      pg_catalog.to_regclass('public.community_comments') IS NOT NULL
+        AS community_comments,
+      pg_catalog.to_regclass('public.community_events') IS NOT NULL
+        AS community_events
+  `);
+  const evidence = result.rows[0];
+  let baseRuntimeInstalled = false;
+  let communityReadRuntimeInstalled = false;
+  if (evidence?.migration_registry === true) {
+    const migrations = await client.query(`
+      SELECT migration_key
+      FROM accqui_runtime.schema_migrations
+      WHERE migration_key IN (
+        '001_platform_waitlist_runtime',
+        '007_platform_authorisation_context',
+        'community/001_community_shadow_runtime'
+      )
+    `);
+    const installed = new Set(migrations.rows.map((row) => row.migration_key));
+    baseRuntimeInstalled =
+      installed.has('001_platform_waitlist_runtime') &&
+      installed.has('007_platform_authorisation_context');
+    communityReadRuntimeInstalled = installed.has(
+      'community/001_community_shadow_runtime',
+    );
+  }
+  return {
+    ...evidence,
+    baseRuntimeInstalled,
+    communityReadRuntimeInstalled,
+  };
+}
+
 async function installAndCreateFixture(client, boundary) {
   const prerequisite = await client.query(`
     SELECT EXISTS (
@@ -324,11 +370,13 @@ export async function main(environment = process.env) {
     const client = await target.pool.connect();
     try {
       await assertDatabaseIdentity(client, boundary);
-      const evidence = boundary.phase === "install-and-create-fixture"
-        ? await installAndCreateFixture(client, boundary)
-        : boundary.phase === "accept-runtime"
-          ? await acceptRuntime(client, boundary)
-          : await cleanupFixture(client, boundary);
+      const evidence = boundary.phase === "inspect-prerequisites"
+        ? await inspectPrerequisites(client)
+        : boundary.phase === "install-and-create-fixture"
+          ? await installAndCreateFixture(client, boundary)
+          : boundary.phase === "accept-runtime"
+            ? await acceptRuntime(client, boundary)
+            : await cleanupFixture(client, boundary);
       process.stdout.write(`${JSON.stringify({
         ok: true,
         phase: boundary.phase,
