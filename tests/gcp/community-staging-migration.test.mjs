@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import {
+  CommunityStagingMigrationError,
+  assertBoundary,
+  prepareAtomicInstallSql,
+  prepareSql,
+} from "../../scripts/gcp/community-staging-migration.mjs";
+
+const actorId = randomUUID();
+const base = Object.freeze({
+  GOOGLE_CLOUD_PROJECT: "accqui-rewards-production",
+  ACCQUI_PLATFORM_SQL_INSTANCE:
+    "accqui-rewards-production:europe-west2:accqui-platform-staging",
+  ACCQUI_PLATFORM_SQL_DATABASE: "accqui_platform",
+  ACCQUI_PLATFORM_SQL_USER:
+    "accqui-platform-migrate-stg@accqui-rewards-production.iam",
+  ACCQUI_COMMUNITY_STAGING_MIGRATION_APPROVED:
+    "I_APPROVE_COMMUNITY_STAGING_004_006",
+  ACCQUI_COMMUNITY_STAGING_ACTOR_ID: actorId,
+  ACCQUI_COMMUNITY_STAGING_PHASE: "install-and-create-fixture",
+});
+
+test("accepts only the exact staging migration boundary", () => {
+  const boundary = assertBoundary(base);
+  assert.equal(boundary.database, "accqui_platform");
+  assert.equal(boundary.phase, "install-and-create-fixture");
+});
+
+test("requires the runtime IAM database user for runtime acceptance", () => {
+  const runtime = assertBoundary({
+    ...base,
+    ACCQUI_COMMUNITY_STAGING_PHASE: "accept-runtime",
+    ACCQUI_PLATFORM_SQL_USER:
+      "accqui-platform-runtime-stg@accqui-rewards-production.iam",
+  });
+  assert.equal(
+    runtime.sqlUser,
+    "accqui-platform-runtime-stg@accqui-rewards-production.iam",
+  );
+  assert.throws(
+    () => assertBoundary({
+      ...base,
+      ACCQUI_COMMUNITY_STAGING_PHASE: "accept-runtime",
+    }),
+    (error) =>
+      error instanceof CommunityStagingMigrationError &&
+      error.code === "BOUNDARY_SQL_USER_MISMATCH",
+  );
+});
+
+test("refuses production and unapproved targets", () => {
+  for (const mutation of [
+    { ACCQUI_PLATFORM_SQL_DATABASE: "accqui_platform_production" },
+    { ACCQUI_COMMUNITY_STAGING_MIGRATION_APPROVED: "true" },
+    { ACCQUI_COMMUNITY_STAGING_ACTOR_ID: "11111111-1111-1111-1111-111111111111" },
+  ]) {
+    assert.throws(() => assertBoundary({ ...base, ...mutation }));
+  }
+});
+
+test("strips psql directives and substitutes only validated UUID variables", () => {
+  const prepared = prepareSql(
+    "\\set ON_ERROR_STOP on\nSELECT :'actor'::uuid;\n",
+    { actor: actorId },
+  );
+  assert.doesNotMatch(prepared, /\\set/u);
+  assert.match(prepared, new RegExp(actorId, "u"));
+  assert.throws(
+    () => prepareSql("SELECT :'actor';", { actor: "not-a-uuid" }),
+    (error) =>
+      error instanceof CommunityStagingMigrationError &&
+      error.code === "SQL_VARIABLE_INVALID",
+  );
+});
+
+test("keeps installation and catalog acceptance in one atomic transaction", () => {
+  const combined = prepareAtomicInstallSql(
+    "\\set ON_ERROR_STOP on\nBEGIN;\nSELECT 'install';\nCOMMIT;\n",
+    "\\set ON_ERROR_STOP on\nBEGIN;\nSELECT 'accept';\nROLLBACK;\n",
+  );
+  assert.equal((combined.match(/^BEGIN;$/gmu) ?? []).length, 1);
+  assert.equal((combined.match(/^COMMIT;$/gmu) ?? []).length, 1);
+  assert.equal((combined.match(/^ROLLBACK;$/gmu) ?? []).length, 0);
+  assert.ok(combined.indexOf("SELECT 'install'") < combined.indexOf("SELECT 'accept'"));
+  assert.ok(combined.indexOf("SELECT 'accept'") < combined.lastIndexOf("COMMIT;"));
+});

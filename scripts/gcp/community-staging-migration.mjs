@@ -1,0 +1,360 @@
+#!/usr/bin/env node
+
+import { readFile } from "node:fs/promises";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { dirname, join } from "node:path";
+import {
+  AuthTypes,
+  Connector,
+  IpAddressTypes,
+} from "@google-cloud/cloud-sql-connector";
+import pg from "pg";
+
+const EXPECTED = Object.freeze({
+  project: "accqui-rewards-production",
+  instance:
+    "accqui-rewards-production:europe-west2:accqui-platform-staging",
+  database: "accqui_platform",
+  migrationUser:
+    "accqui-platform-migrate-stg@accqui-rewards-production.iam",
+  runtimeUser:
+    "accqui-platform-runtime-stg@accqui-rewards-production.iam",
+  approval: "I_APPROVE_COMMUNITY_STAGING_004_006",
+});
+
+const PHASES = new Set([
+  "install-and-create-fixture",
+  "accept-runtime",
+  "cleanup-fixture",
+]);
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+const scriptDirectory = dirname(fileURLToPath(import.meta.url));
+const sqlDirectory = join(scriptDirectory, "sql", "community");
+
+export class CommunityStagingMigrationError extends Error {
+  constructor(code, cause) {
+    super("Community staging migration failed.", { cause });
+    this.name = "CommunityStagingMigrationError";
+    this.code = code;
+  }
+}
+
+function required(environment, name) {
+  const value = environment[name]?.trim();
+  if (!value) throw new CommunityStagingMigrationError(`MISSING_${name}`);
+  return value;
+}
+
+export function assertBoundary(environment) {
+  const phase = required(environment, "ACCQUI_COMMUNITY_STAGING_PHASE");
+  const actorId = required(environment, "ACCQUI_COMMUNITY_STAGING_ACTOR_ID");
+  const values = {
+    project: required(environment, "GOOGLE_CLOUD_PROJECT"),
+    instance: required(environment, "ACCQUI_PLATFORM_SQL_INSTANCE"),
+    database: required(environment, "ACCQUI_PLATFORM_SQL_DATABASE"),
+    sqlUser: required(environment, "ACCQUI_PLATFORM_SQL_USER").replace(
+      /\.gserviceaccount\.com$/u,
+      "",
+    ),
+    approval: required(
+      environment,
+      "ACCQUI_COMMUNITY_STAGING_MIGRATION_APPROVED",
+    ),
+  };
+
+  if (!PHASES.has(phase)) {
+    throw new CommunityStagingMigrationError("PHASE_INVALID");
+  }
+  if (!UUID_PATTERN.test(actorId)) {
+    throw new CommunityStagingMigrationError("ACTOR_ID_INVALID");
+  }
+  for (const key of ["project", "instance", "database", "approval"]) {
+    if (values[key] !== EXPECTED[key]) {
+      throw new CommunityStagingMigrationError(
+        `BOUNDARY_${key.toUpperCase()}_MISMATCH`,
+      );
+    }
+  }
+
+  const expectedUser = phase === "accept-runtime"
+    ? EXPECTED.runtimeUser
+    : EXPECTED.migrationUser;
+  if (values.sqlUser !== expectedUser) {
+    throw new CommunityStagingMigrationError("BOUNDARY_SQL_USER_MISMATCH");
+  }
+  return { phase, actorId, ...values };
+}
+
+export function prepareSql(sql, variables = {}) {
+  let prepared = sql
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("\\"))
+    .join("\n");
+  for (const [name, value] of Object.entries(variables)) {
+    if (!UUID_PATTERN.test(value)) {
+      throw new CommunityStagingMigrationError("SQL_VARIABLE_INVALID");
+    }
+    prepared = prepared.replaceAll(`:'${name}'`, `'${value}'`);
+  }
+  if (/^\s*\\/mu.test(prepared) || /:'[a-z_][a-z0-9_]*'/iu.test(prepared)) {
+    throw new CommunityStagingMigrationError("PSQL_META_COMMAND_REMAINS");
+  }
+  return prepared;
+}
+
+function unwrapTransaction(sql, terminalStatement) {
+  const lines = sql.split("\n");
+  const beginIndexes = lines
+    .map((line, index) => line.trim() === "BEGIN;" ? index : -1)
+    .filter((index) => index >= 0);
+  const terminalIndexes = lines
+    .map((line, index) => line.trim() === terminalStatement ? index : -1)
+    .filter((index) => index >= 0);
+  if (beginIndexes.length !== 1 || terminalIndexes.length !== 1) {
+    throw new CommunityStagingMigrationError("SQL_TRANSACTION_SHAPE_INVALID");
+  }
+  return lines
+    .filter((_, index) =>
+      index !== beginIndexes[0] && index !== terminalIndexes[0])
+    .join("\n");
+}
+
+export function prepareAtomicInstallSql(runtimeSql, acceptanceSql) {
+  const runtimeBody = unwrapTransaction(
+    prepareSql(runtimeSql),
+    "COMMIT;",
+  );
+  const acceptanceBody = unwrapTransaction(
+    prepareSql(acceptanceSql),
+    "ROLLBACK;",
+  );
+  return `BEGIN;\n${runtimeBody}\n${acceptanceBody}\nCOMMIT;\n`;
+}
+
+async function readSql(name, variables) {
+  const sql = await readFile(join(sqlDirectory, name), "utf8");
+  return prepareSql(sql, variables);
+}
+
+async function connect(boundary) {
+  const connector = new Connector();
+  try {
+    const options = await connector.getOptions({
+      instanceConnectionName: boundary.instance,
+      ipType: IpAddressTypes.PRIVATE,
+      authType: AuthTypes.IAM,
+    });
+    const pool = new pg.Pool({
+      ...options,
+      user: boundary.sqlUser,
+      database: boundary.database,
+      max: 1,
+      connectionTimeoutMillis: 15_000,
+      idleTimeoutMillis: 10_000,
+      query_timeout: 35_000,
+      statement_timeout: 30_000,
+      lock_timeout: 2_000,
+      application_name: `accqui-community-${boundary.phase}`,
+    });
+    return { connector, pool };
+  } catch (error) {
+    connector.close();
+    throw error;
+  }
+}
+
+async function assertDatabaseIdentity(client, boundary) {
+  const result = await client.query(`
+    SELECT
+      pg_catalog.current_database() AS database,
+      session_user AS session_user,
+      current_user AS current_user
+  `);
+  const identity = result.rows[0];
+  if (
+    identity?.database !== EXPECTED.database ||
+    identity?.session_user !== boundary.sqlUser ||
+    identity?.current_user !== boundary.sqlUser
+  ) {
+    throw new CommunityStagingMigrationError("DATABASE_IDENTITY_MISMATCH");
+  }
+}
+
+async function installAndCreateFixture(client, boundary) {
+  const prerequisite = await client.query(`
+    SELECT EXISTS (
+      SELECT 1
+      FROM accqui_runtime.schema_migrations
+      WHERE migration_key = 'community/001_community_shadow_runtime'
+    ) AS installed
+  `);
+  if (prerequisite.rows[0]?.installed !== true) {
+    throw new CommunityStagingMigrationError("COMMUNITY_READ_RUNTIME_MISSING");
+  }
+
+  const [runtimeSql, acceptanceSql] = await Promise.all([
+    readFile(
+      join(sqlDirectory, "004_community_authority_runtime.sql"),
+      "utf8",
+    ),
+    readFile(
+      join(sqlDirectory, "005_community_authority_acceptance.sql"),
+      "utf8",
+    ),
+  ]);
+  await client.query(prepareAtomicInstallSql(runtimeSql, acceptanceSql));
+
+  const fixtureEmail = `community-acceptance-${boundary.actorId}@invalid.accqui.test`;
+  await client.query("BEGIN");
+  try {
+    const fixture = await client.query(
+      `
+        INSERT INTO app_identity.users (
+          id,
+          email,
+          status,
+          created_at,
+          updated_at
+        )
+        VALUES ($1::uuid, $2::text, 'DISABLED', now(), now())
+        RETURNING id
+      `,
+      [boundary.actorId, fixtureEmail],
+    );
+    if (fixture.rowCount !== 1) {
+      throw new CommunityStagingMigrationError("FIXTURE_CREATE_FAILED");
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  }
+
+  const installed = await client.query(`
+    SELECT pg_catalog.count(*)::int AS count
+    FROM accqui_runtime.schema_migrations
+    WHERE migration_key = 'community/004_community_authority_runtime'
+  `);
+  if (installed.rows[0]?.count !== 1) {
+    throw new CommunityStagingMigrationError("MIGRATION_NOT_RECORDED");
+  }
+  return { migrationInstalled: true, fixtureCreated: true };
+}
+
+async function readRuntimeCounts(client, actorId) {
+  await client.query("BEGIN READ ONLY");
+  try {
+    await client.query(
+      "SELECT pg_catalog.set_config('app.current_user_id', $1::text, true)",
+      [actorId],
+    );
+    const counts = await client.query(`
+      SELECT
+        (SELECT pg_catalog.count(*)::int FROM public.community_posts) AS posts,
+        (SELECT pg_catalog.count(*)::int FROM public.community_comments) AS comments
+    `);
+    await client.query("ROLLBACK");
+    return counts.rows[0];
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  }
+}
+
+async function acceptRuntime(client, boundary) {
+  const before = await readRuntimeCounts(client, boundary.actorId);
+  await client.query(await readSql("003_community_runtime_acceptance.sql"));
+  await client.query(
+    await readSql("006_community_write_acceptance.sql", {
+      community_acceptance_actor_id: boundary.actorId,
+    }),
+  );
+  const after = await readRuntimeCounts(client, boundary.actorId);
+  if (
+    before?.posts !== after?.posts ||
+    before?.comments !== after?.comments
+  ) {
+    throw new CommunityStagingMigrationError("ROLLBACK_COUNT_MISMATCH");
+  }
+  return {
+    runtimeReadAcceptance: true,
+    runtimeWriteAcceptance: true,
+    rollbackExact: true,
+  };
+}
+
+async function cleanupFixture(client, boundary) {
+  const fixtureEmail = `community-acceptance-${boundary.actorId}@invalid.accqui.test`;
+  const dependentRows = await client.query(
+    `
+      SELECT
+        (SELECT pg_catalog.count(*)::int
+         FROM public.community_posts WHERE author_id = $1::uuid) AS posts,
+        (SELECT pg_catalog.count(*)::int
+         FROM public.community_comments WHERE author_id = $1::uuid) AS comments
+    `,
+    [boundary.actorId],
+  );
+  if (
+    dependentRows.rows[0]?.posts !== 0 ||
+    dependentRows.rows[0]?.comments !== 0
+  ) {
+    throw new CommunityStagingMigrationError("FIXTURE_HAS_DEPENDENCIES");
+  }
+  const deleted = await client.query(
+    `
+      DELETE FROM app_identity.users
+      WHERE id = $1::uuid
+        AND email = $2::text
+        AND status = 'DISABLED'
+    `,
+    [boundary.actorId, fixtureEmail],
+  );
+  if (deleted.rowCount !== 1) {
+    throw new CommunityStagingMigrationError("FIXTURE_CLEANUP_MISMATCH");
+  }
+  return { fixtureRetired: true };
+}
+
+export async function main(environment = process.env) {
+  const boundary = assertBoundary(environment);
+  const target = await connect(boundary);
+  try {
+    const client = await target.pool.connect();
+    try {
+      await assertDatabaseIdentity(client, boundary);
+      const evidence = boundary.phase === "install-and-create-fixture"
+        ? await installAndCreateFixture(client, boundary)
+        : boundary.phase === "accept-runtime"
+          ? await acceptRuntime(client, boundary)
+          : await cleanupFixture(client, boundary);
+      process.stdout.write(`${JSON.stringify({
+        ok: true,
+        phase: boundary.phase,
+        target: "accqui-platform-staging/accqui_platform",
+        productionAuthorityChanged: false,
+        piiIncluded: false,
+        ...evidence,
+      })}\n`);
+    } finally {
+      client.release();
+    }
+  } finally {
+    await target.pool.end().catch(() => undefined);
+    target.connector.close();
+  }
+}
+
+const invokedPath = process.argv[1] ? pathToFileURL(process.argv[1]).href : "";
+if (import.meta.url === invokedPath) {
+  main().catch((error) => {
+    const code = error instanceof CommunityStagingMigrationError
+      ? error.code
+      : typeof error === "object" && error && "code" in error
+        ? String(error.code)
+        : "UNEXPECTED";
+    process.stderr.write(`${JSON.stringify({ ok: false, code })}\n`);
+    process.exitCode = 1;
+  });
+}
