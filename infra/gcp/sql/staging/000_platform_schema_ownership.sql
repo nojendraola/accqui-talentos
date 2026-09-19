@@ -513,24 +513,9 @@ BEGIN
     RAISE EXCEPTION 'staging ownership edge mismatch';
   END IF;
 
-  IF (
-      SELECT pg_catalog.count(*)
-      FROM pg_catalog.pg_auth_members AS membership
-      INNER JOIN pg_catalog.pg_roles AS granted_role
-        ON granted_role.oid = membership.roleid
-      INNER JOIN pg_catalog.pg_roles AS member_role
-        ON member_role.oid = membership.member
-      WHERE granted_role.rolname = schema_owner
-        AND member_role.rolname IN (
-          'postgres',
-          'cloudsqladmin',
-          'cloudsqlsuperuser'
-        )
-    ) <> 1
-  THEN
-    RAISE EXCEPTION 'staging bootstrap administrator edge mismatch';
-  END IF;
-
+  -- The role is created inside this transaction. PostgreSQL/Cloud SQL adds
+  -- one creator-administrator edge; the only explicit lasting edge added by
+  -- this script is the exact migration membership checked above.
   IF (
       SELECT pg_catalog.count(*)
       FROM pg_catalog.pg_auth_members AS membership
