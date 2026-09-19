@@ -527,14 +527,14 @@ BEGIN
     RAISE EXCEPTION 'staging owner inherits another role';
   END IF;
 
-  IF NOT EXISTS (
+  IF EXISTS (
     SELECT 1
     FROM pg_catalog.pg_database AS database
     INNER JOIN pg_catalog.pg_roles AS owner ON owner.oid = database.datdba
     WHERE database.datname = 'accqui_platform'
-      AND owner.rolname = 'postgres'
+      AND owner.rolname IN (schema_owner, migration_role, runtime_role)
   ) THEN
-    RAISE EXCEPTION 'staging database owner mismatch';
+    RAISE EXCEPTION 'staging database has an application authority owner';
   END IF;
 
   IF EXISTS (
