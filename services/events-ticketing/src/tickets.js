@@ -24,7 +24,7 @@
 //    forbidden, so an order id is not an oracle.
 
 import { randomUUID } from "node:crypto";
-import { renderTicketEmail } from "./ticket-mail.js";
+import { MailAttemptError, renderTicketEmail, ticketEmailVars } from "./ticket-mail.js";
 import { verifyCredential } from "./ticket-credentials.js";
 
 export class TicketError extends Error {
@@ -38,6 +38,27 @@ export class TicketError extends Error {
 
 /** A short, human-readable reference for support and the door. Derived from
  *  the ticket id, so it is not a second identifier that could disagree. */
+/** Delivery states that mean "do not send this again". UNKNOWN is here too:
+ *  the outcome is unresolved, and resending is precisely what must not happen
+ *  automatically. It is settled by a person, not by a retry. */
+const SETTLED_DELIVERY = new Set([
+  "CAPTURED", "ACCEPTED", "DELIVERED", "SUPPRESSED", "UNKNOWN",
+]);
+
+/**
+ * How long a provider is assumed to recognise a repeat of the same message.
+ *
+ * CONFIGURATION, NOT A CLAIM. It must be set to the provider's own documented
+ * idempotency window; the default is deliberately short so that an unset
+ * deployment escalates early rather than silently assuming a long window it
+ * was never promised.
+ */
+function idempotencyWindowSeconds(env) {
+  const raw = env?.EVENTS_MAIL_IDEMPOTENCY_WINDOW_SECONDS;
+  if (typeof raw !== "string" || !/^\d{1,7}$/.test(raw.trim())) return 0;
+  return Number(raw.trim());
+}
+
 export function ticketReference(ticketId) {
   return ticketId.replace(/-/g, "").slice(0, 10).toUpperCase().replace(/(.{5})/, "$1-");
 }
@@ -388,44 +409,145 @@ export class TicketsRepository {
    */
   async deliver({ orderId }) {
     const { rows } = await this.pool.query(`
-      select d.id, d.status, o.member_ref
-        from ticketing.ticket_deliveries d join ticketing.orders o on o.id = d.order_id
+      select d.id, d.status, d.first_attempt_at, o.member_ref, c.email as contact_email
+        from ticketing.ticket_deliveries d
+        join ticketing.orders o on o.id = d.order_id
+        left join ticketing.order_delivery_contacts c on c.order_id = d.order_id
        where d.order_id = $1`, [orderId]);
     const delivery = rows[0];
     if (!delivery) throw new TicketError("No delivery exists for this order", "delivery_not_found", 404);
-    if (delivery.status === "CAPTURED") return { status: "already_delivered" };
+    // Every state that means "this message is not being sent again".
+    if (SETTLED_DELIVERY.has(delivery.status)) return { status: "already_delivered" };
 
     try {
       if (!this.mailer) {
         throw new TicketError("No email adapter is configured. A real email provider is not integrated.",
           "mailer_unavailable", 503);
       }
+      // NO SESSION IS INVOLVED. The recipient was verified and written at
+      // checkout; this runs in a worker, possibly hours later, and reads it.
+      if (!delivery.contact_email) {
+        throw new TicketError(
+          "No delivery contact was recorded for this order, so there is nowhere to send the tickets. "
+          + "The tickets themselves are issued and readable in My tickets.",
+          "no_delivery_contact", 422);
+      }
       const view = await this.getForOrder(orderId, delivery.member_ref);
       if (view.tickets.length === 0) throw new TicketError("No issued tickets to deliver", "not_issued");
       const base = (this.env.EVENTS_WEBSITE_BASE_URL ?? "http://localhost:3000").replace(/\/+$/, "");
-      const message = renderTicketEmail({
+      const facts = {
         order: { id: orderId }, event: view.event, tickets: view.tickets,
         myTicketsUrl: `${base}/app/events/tickets`,
-      });
-      const sent = await this.mailer.send({
-        orderId, deliveryId: delivery.id, to: `${delivery.member_ref} (development member; no address on file)`,
-        ...message,
-      });
+      };
+      // Both: `vars` for the website's template registry, the local render for
+      // the development capture, which has no templates.
+      const message = renderTicketEmail(facts);
+      const vars = ticketEmailVars(facts);
+      // Stamped BEFORE the call, so a crash between here and the provider still
+      // leaves evidence that a message may have gone out. Only on the first
+      // attempt: the question is how long ago the earliest possibly-accepted
+      // message was sent.
       await this.pool.query(`
         update ticketing.ticket_deliveries
-           set status = 'CAPTURED', adapter = $2, captured_ref = $3, attempts = attempts + 1,
-               last_error = null, updated_at = now()
-         where id = $1 and status <> 'CAPTURED'
-      `, [delivery.id, this.mailer.kind, String(sent?.ref ?? "captured").slice(0, 500)]);
-      return { status: "delivered", adapter: this.mailer.kind };
+           set first_attempt_at = coalesce(first_attempt_at, now())
+         where id = $1`, [delivery.id]);
+
+      const sent = await this.mailer.send({
+        orderId, deliveryId: delivery.id, to: delivery.contact_email,
+        // STABLE across every retry of this order, so a provider that supports
+        // idempotency can recognise a repeat of the same message. What that
+        // guarantees is bounded by the provider; see the note on
+        // `recordOutcome` below.
+        idempotencyKey: `events-ticket:${orderId}`,
+        vars,
+        ...message,
+      });
+      return await this.#recordOutcome(delivery.id, sent);
     } catch (error) {
+      const certainty = error instanceof MailAttemptError ? error.certainty : "not-sent";
+      const message = String(error.message).slice(0, 1000);
+
+      // ── An outcome nobody can state ───────────────────────────────────────
+      // The provider may have accepted the message and the answer was lost. A
+      // retry is safe only while the provider still recognises the repeat;
+      // past that it would be a second email sent on a guess.
+      //
+      // So past the window this STOPS. It does not resend, and it does not
+      // record FAILED — which would claim the customer got nothing, when they
+      // may well have got their tickets. It records UNKNOWN, with the reason,
+      // and the attention queue puts it in front of a person.
+      if (certainty === "unknown") {
+        const window = idempotencyWindowSeconds(this.env);
+        const firstAttempt = delivery.first_attempt_at
+          ? new Date(delivery.first_attempt_at).getTime()
+          : Date.now();
+        const beyondWindow = Date.now() - firstAttempt >= window * 1000;
+        if (beyondWindow) {
+          await this.pool.query(`
+            update ticketing.ticket_deliveries
+               set status = 'UNKNOWN', attempts = attempts + 1, adapter = $3,
+                   last_error = $2, updated_at = now()
+             where id = $1 and status = 'PENDING'`,
+          [delivery.id, `Outcome unresolved and past the provider idempotency window: ${message}`,
+            this.mailer?.kind ?? null]);
+          // Returned, not thrown: the outbox must stop retrying this.
+          return { status: "unknown", adapter: this.mailer?.kind ?? null };
+        }
+      }
+
       await this.pool.query(`
         update ticketing.ticket_deliveries
            set attempts = attempts + 1, last_error = $2, adapter = $3, updated_at = now()
-         where id = $1 and status <> 'CAPTURED'
-      `, [delivery.id, String(error.message).slice(0, 1000), this.mailer?.kind ?? null]);
+         where id = $1 and status <> ALL ($4)
+      `, [delivery.id, message, this.mailer?.kind ?? null, [...SETTLED_DELIVERY]]);
       throw error;
     }
+  }
+
+  /**
+   * Record what actually happened, in the adapter's own words.
+   *
+   * Three different claims, never collapsed into one:
+   *   CAPTURED    a file was written. NOTHING was sent to anybody.
+   *   ACCEPTED    a provider took the message and returned an id. Acceptance
+   *               is not arrival — it is the provider agreeing to try.
+   *   SUPPRESSED  the provider refused to send to this address because it has
+   *               bounced or complained before. Not an error, and never
+   *               bypassed: see the note in the website route.
+   *
+   * DELIVERED is reachable in the schema and is NOT set here, because this
+   * service never hears from the provider again. It would be set by a delivery
+   * webhook, which is not built; claiming it on acceptance would be the exact
+   * overstatement the status vocabulary exists to prevent.
+   */
+  async #recordOutcome(deliveryId, sent) {
+    const outcome = sent?.outcome ?? "captured";
+    const adapter = this.mailer.kind;
+    if (outcome === "suppressed") {
+      await this.pool.query(`
+        update ticketing.ticket_deliveries
+           set status = 'SUPPRESSED', adapter = $2, attempts = attempts + 1,
+               last_error = $3, updated_at = now()
+         where id = $1 and status = 'PENDING'`,
+      [deliveryId, adapter, "The provider suppresses this address (previous bounce or complaint)."]);
+      return { status: "suppressed", adapter };
+    }
+    if (outcome === "accepted") {
+      await this.pool.query(`
+        update ticketing.ticket_deliveries
+           set status = 'ACCEPTED', adapter = $2, provider_message_id = $3,
+               accepted_at = now(), attempts = attempts + 1, last_error = null, updated_at = now()
+         where id = $1 and status = 'PENDING'`,
+      [deliveryId, adapter, String(sent.providerMessageId).slice(0, 200)]);
+      return { status: "accepted", adapter, providerMessageId: sent.providerMessageId };
+    }
+    await this.pool.query(`
+      update ticketing.ticket_deliveries
+         set status = 'CAPTURED', adapter = $2, captured_ref = $3, attempts = attempts + 1,
+             last_error = null, updated_at = now()
+       where id = $1 and status = 'PENDING'`,
+    [deliveryId, adapter, String(sent?.ref ?? "captured").slice(0, 500)]);
+    return { status: "delivered", adapter };
   }
 
   /** Delivery gave up. Recorded as FAILED; the tickets are untouched. */

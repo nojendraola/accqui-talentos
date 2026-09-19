@@ -37,6 +37,82 @@ Accepted decisions are changed through a reviewed pull request that explains the
 - Events O1/O2/O3: sales/finality freeze before pack preparation, post-pack revocation
   coordination, and handover requiring old-device surrender. Explicit operating-policy
   approval remains PENDING. The Figma design approval below did not cover these.
+- Events ticket delivery contact: **APPROVED 18 September 2026** by the Accqui product owner.
+  A narrow, named exception to the "never an email" rule on orders: the verified checkout
+  recipient is stored in the Events database, in a dedicated `ticketing.order_delivery_contacts`
+  record, one address per order. It was unavoidable — delivery is a background job with no
+  customer session, `accqui.members` has no email column, and `external_auth_subject` is a
+  one-way fingerprint, so no route to an address existed. Rewards is unchanged. This is NOT a
+  member registry, a reversible identity mapping or an account-link database, and it does not
+  authorise any other personal data in Events. Conditions recorded with the approval: the
+  address comes from the server-verified account session and never from a browser field; it is
+  written in the same transaction as its order; it is write-once, so a later account change
+  never silently redirects tickets already bought; it is readable only by the worker that sends
+  and writable only by the API that takes the booking; it never appears in QR payloads, offline
+  packs, ordinary logs or audit payloads; and it is deleted with its order. Implementation:
+  migrations 014/015 and `architecture/events-ticket-email.md`.
+- Events delivery-contact retention: **PENDING.** `ON DELETE CASCADE` prevents orphans; it does
+  not define how long the address is kept while the order is preserved — and orders are financial
+  history that must be kept. The published retention notice (`/privacy`) names rejected
+  applicants, waitlisted applicants, contributors, research data, audit logs and Rewards records;
+  **a ticket delivery contact falls under none of them**, and the nearest precedent (Rewards
+  ledger and voucher records) is itself recorded there as awaiting confirmation. No period is
+  invented here. What the schema guarantees meanwhile: nothing holds a foreign key to a contact,
+  so a future policy can delete or anonymise the address **without touching the order, its
+  amounts or its payment record** — proved by test. Until a period is approved, contacts persist
+  with their orders.
+- Events ticket email sender domain: **CONFIRMED 19 September 2026** by the Accqui product
+  owner, who reports Resend → Domains showing **`mail.accqui.com` as Verified**. This resolves a
+  contradiction in the repository: `DEPLOY.md` still listed `onboarding@resend.dev` "until
+  accqui.com is verified" while the admin screen claimed `mail.accqui.com` was verified. The
+  admin screen was right; `DEPLOY.md` was stale and is corrected.
+  **The sending address must be on that subdomain.** `RESEND_FROM_EMAIL` has a code default of
+  `hello@accqui.com` — the apex, which is NOT what was verified — so leaving it unset would send
+  from an unverified domain. It must be set explicitly, e.g. `Accqui <hello@mail.accqui.com>`.
+  Replies already route to the monitored `hello@accqui.com` mailbox.
+  Note what is confirmed: the DOMAIN. Nothing here enables general ticket email, which stays
+  behind `EVENTS_MAIL_ENABLED` and `EVENTS_MAIL_TRANSPORT`.
+- Events ticket email test send: **AUTHORISED 19 September 2026**, exactly once, to
+  `ola@accqui.com` only, with the `[TEST]` subject prefix retained. Not authority to send to
+  anybody else and not authority to enable general sending.
+  **PERFORMED 19 September 2026, and it arrived.** One message, from
+  `Accqui <hello@mail.accqui.com>`, to `ola@accqui.com`, subject
+  `[TEST] Your tickets for Leicester Jazz Nights: Opening Set`, delivered to the inbox (not
+  spam), reported by the product owner with a screenshot. The Accqui lockup, the ticket
+  panel, the references, the My tickets button and the `ola@accqui.com` support line all
+  rendered. **The authorisation is now SPENT**; the script must not be run again without a
+  fresh decision.
+  **What this proves, exactly: RENDERING AND TRANSPORT.** That Resend accepts mail from the
+  verified subdomain, that SPF/DKIM/DMARC align in practice, that the message reaches an
+  inbox, and that the template renders in a real client. **It proves nothing about ticket
+  delivery**: the send was made by `scripts/send-one-ticket-test-email.mjs`, which enters the
+  path at the provider call and skips the worker, the order, `order_delivery_contacts`, the
+  `ticket_deliveries` records, the internal route, suppression and the idempotency key. The
+  details in the message are hand-written constants; no such order exists, and the My tickets
+  link is the production URL, which has no order to show. An end-to-end delivery test is a
+  separate, still-unapproved send.
+- Events ticket email **end-to-end delivery test: PERFORMED 20 September 2026**, one message,
+  for order `6bf3ed73-0a6e-4170-8aec-76a6f290def3` only. It went the whole way this time:
+  a real local order, its stored delivery contact, the worker's own code, the internal route,
+  the suppression check and Resend. Provider message id
+  `01a0bbf0-8110-771c-a3f6-bb75a4810a29`; `ticket_deliveries` `ACCEPTED` with `accepted_at`
+  set, `delivered_at` NULL (there is no webhook, so `DELIVERED` is still never claimed);
+  exactly one `email_sends` row, `sent`, carrying the SAME id and `events_order` /
+  that order id. **The authorisation is SPENT.** Asked to deliver again — twice, directly and
+  through the still-queued outbox item, with the provider key live — it answered
+  `already_delivered`, made **zero** mailer calls and produced no second log row.
+  Sending was disabled again immediately afterwards and the key removed from the process.
+- **Ticket-link defect, found by the owner following the emailed link (20 September 2026).**
+  `/app/events/tickets` answers **500 "We could not load this page"** when there is no usable
+  session — both signed out entirely and with a session that cannot be verified. It does not
+  send the customer to sign in. This is the one link a ticket email exists to carry, so the
+  first thing a customer does with it on a new device or an expired session is hit a generic
+  error. `CustomerSessionRequired` is raised in `customerHeaders()` and is not caught by the
+  page. **Not fixed here** — recorded for its own increment.
+- Ticket email Reply-To: **ola@accqui.com**, decided 19 September 2026. The `events-tickets`
+  body tells the reader to email `ola@accqui.com` about a booking, refund or cancellation, so
+  a reply must land there. Every other template keeps the `hello@accqui.com` default. This is
+  a per-template override in the registry, not a change of default.
 - Events Figma design: **APPROVED 14 September 2026** by the Accqui product owner,
   recorded in `docs/design/events-ticketing-v1-figma.json`. The approved design includes
   Accqui's official logo assets and route-scoped `My tickets` visibility. Visual design

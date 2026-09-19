@@ -13,6 +13,7 @@
 // `development-unverified`, because a header is not authentication.
 
 import "server-only";
+import { supabaseServer } from "@/lib/supabase/server";
 import { randomUUID } from "node:crypto";
 import { eventsApiBaseUrl } from "./catalogue";
 import { customerAccessToken } from "@/lib/rewards/gateway";
@@ -120,6 +121,43 @@ export function newIdempotencyKey(): string {
   return `checkout-${randomUUID()}`;
 }
 
+/** The shared secret the booking service checks before believing an address we
+ *  assert. Server-only, never rendered, and absent simply means no ticket email
+ *  — never a failed booking. */
+function contactAssertion(): string | null {
+  const token = process.env.EVENTS_CONTACT_ASSERTION_TOKEN?.trim();
+  return token && token.length >= 24 ? token : null;
+}
+
+/**
+ * The signed-in account's address, as the identity provider verified it.
+ *
+ * `getClaims()` is the verified read — the same one the Rewards gateway
+ * cross-checks its subject against. An unverified address is treated as absent
+ * rather than used: a ticket email sent to an address nobody proved belongs to
+ * the buyer is worse than no ticket email, because the tickets themselves are
+ * safe in My tickets either way.
+ *
+ * Returns null on any doubt. Never throws: a failure to read an address must
+ * not fail a booking.
+ */
+async function verifiedAccountEmail(): Promise<string | null> {
+  try {
+    const supabase = await supabaseServer();
+    const { data, error } = await supabase.auth.getClaims();
+    if (error) return null;
+    const claims = data?.claims as { email?: unknown; email_verified?: unknown } | undefined;
+    const email = typeof claims?.email === "string" ? claims.email.trim() : "";
+    if (!email || email.length > 320 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+    // Where the provider tells us, honour it. Absent is not treated as false:
+    // some providers omit the claim for accounts they only ever confirm.
+    if (claims?.email_verified === false) return null;
+    return email;
+  } catch {
+    return null;
+  }
+}
+
 export async function reserveTickets(input: {
   eventId: string;
   quantity: number;
@@ -140,6 +178,11 @@ export async function reserveTickets(input: {
       "content-type": "application/json",
       accept: "application/json",
       "idempotency-key": input.idempotencyKey,
+      // Proves this reserve came from OUR SERVER, not from somebody holding a
+      // customer token. Without it the booking service drops `deliveryEmail`,
+      // because a verified customer proves who is asking and not that the
+      // address they supplied is theirs.
+      ...(contactAssertion() ? { "x-accqui-contact-assertion": contactAssertion() as string } : {}),
       ...(await customerHeaders()),
     },
     body: JSON.stringify({
@@ -147,6 +190,13 @@ export async function reserveTickets(input: {
       quantity: input.quantity,
       requestedPoints: input.requestedPoints,
       pricingVersion: input.pricingVersion,
+      // Where to send the tickets, read SERVER-SIDE from the signed-in session.
+      // There is deliberately no browser field for this and none may be added:
+      // an address a visitor could type is an address anybody could type, and
+      // the tickets would go there. Absent (no session, or an account with no
+      // address) is allowed — the booking still succeeds and the tickets are
+      // still owned; only the email is undeliverable, visibly.
+      deliveryEmail: await verifiedAccountEmail(),
     }),
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),

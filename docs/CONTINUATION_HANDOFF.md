@@ -1,7 +1,7 @@
 # Events continuation handoff — 18 September 2026, ~03:00 BST
 
-Refreshed from checked state, not from memory. **This copy lives on PR #72's branch**
-(`claude/events-door-identity`), which builds on the #71 integration branch. #71 merges the
+Refreshed from checked state, not from memory. **This copy lives on PR #73's branch**
+(`claude/events-ticket-email`), which builds on #72 (`claude/events-door-identity`), which builds on the #71 integration branch. #71 merges the
 scanner (#50) into the staff-identity stack; #72 gives door staff individual identity on top of
 it. Neither is the linear tip of the administration line — that is still #70 — and #50 remains
 its own line.
@@ -29,6 +29,7 @@ to hosted configuration, authentication modes or Identity Platform tenants.
 
 9. accqui-talentos **#72** — individual identity for event staff and scanner preparation
    (base #71)
+10. accqui-talentos **#73** — ticket email (base #72)
 
 **#71 and #72 sit off the linear order, and depend on #50.**
 
@@ -384,6 +385,238 @@ passed. Two tests caught my own wrong expectations — 23:00Z is already the nex
 confirmation, My tickets) still use `formatEventTime` and keep the London assumption. Correct for
 every venue in the catalogue today, and worth its own change rather than a silent sweep.
 
+### Ticket email — draft PR #73 (18 September 2026)
+
+Worktree `talentos-email`, branch `claude/events-ticket-email`, based on #72. **No external email
+has been sent**, real sending is off by default, and nothing was provisioned or deployed.
+
+**An approved boundary change, recorded.** Delivery is a background job with no customer session,
+`accqui.members` has no email column, and `external_auth_subject` is a one-way fingerprint — so
+there was no route to an address at all. The product owner approved storing the verified checkout
+recipient in the Events database (`DECISIONS.md`, 18 Sep). Migration **014** adds
+`ticketing.order_delivery_contacts`: one address per order, written in the SAME transaction as the
+order, **write-once** (a trigger refuses UPDATE, so a later account change cannot redirect tickets
+already bought), `insert` for the API which cannot read it back, `select` for the worker which
+cannot write it, not granted to the analytics role, and `on delete cascade` as the whole retention
+mechanism. Rewards is unchanged.
+
+**Sent through the existing website integration.** The Events service holds no provider credential
+and no SDK, and keeps its single `pg` dependency: it posts facts to one narrow website route,
+which renders the new `events-tickets` template from the shared registry and sends through the
+existing Resend choke point — so a ticket email gets the Accqui lockup, the legal footer,
+admin-editable copy and an `email_sends` row like every other Accqui email. The route uses
+**`EVENTS_MAIL_INTERNAL_TOKEN`, not `CRON_SECRET`** (that credential also drains the outbox and
+reaps media), compared in constant time, 405 on anything but POST, 503 unless explicitly enabled.
+
+**States claim only what is true.** `CAPTURED` (a file; nothing sent), `ACCEPTED` (provider took
+it, id recorded), `SUPPRESSED`, `FAILED`. `DELIVERED` exists in the schema and is **never set** —
+there is no delivery webhook, and claiming it on acceptance would be the overstatement the
+vocabulary exists to prevent. `SENT` stays absent.
+
+**Idempotency, stated precisely:** the provider key `events-ticket:<orderId>` covers the lost
+response within the provider's own window (hours, not for ever); local state covers everything
+after, because an `ACCEPTED` delivery is never sent again. Neither is claimed as a guarantee
+alone. **Suppression is never bypassed** and there is no flag to add one. A failure retries,
+abandons into the attention queue, and never touches ticket ownership.
+
+**Evidence.** `ticket-delivery` **21/21** (transport selection with no silent fallback, the
+website mailer's credential and stable key, acceptance/suppression/refusal outcomes, an OK
+response claiming nothing treated as retryable, no QR credential in either form, the contact's
+one-per-order/write-once/shape/source constraints, cascade deletion, and the restricted-role
+privileges proved by running as those roles). Whole service suite **459/459** as the restricted
+roles (438 before). Website unit **1,192/1,192**, lint 0 errors, both type-checks.
+
+**Two existing tests were given a recipient** rather than loosened: a delivery test without one
+now correctly refuses, which is the new behaviour working.
+
+**THREE POINTS VERIFIED AGAINST THE IMPLEMENTATION (19 September), one a real defect.**
+
+1. **The recipient's provenance — DEFECT FOUND AND FIXED.** The address was accepted from any
+   `rewards-verified` caller. That proves WHO is asking; a customer holds their own valid session,
+   so with curl they could have had their tickets emailed anywhere. It is now accepted only with
+   `EVENTS_CONTACT_ASSERTION_TOKEN`, proving the caller is our own server, which read it from the
+   session's verified claims. A test attempts the attack and asserts nothing is stored; the
+   booking still succeeds either way.
+2. **Retention — recorded as PENDING, not invented.** `ON DELETE CASCADE` prevents orphans and is
+   not a retention policy. The published `/privacy` categories cover none of this, and the
+   nearest precedent (Rewards ledger records) is itself awaiting confirmation. No period was
+   invented and no financial history is deleted. What the schema now guarantees, proved by test:
+   nothing holds a foreign key to a contact, so a future policy can erase the address while the
+   order, its amounts and its payment record survive, and a settled delivery stays settled.
+3. **The lost response — migration 015 adds `UNKNOWN`.** `first_attempt_at` is stamped BEFORE the
+   provider call. A failure we READ is certain and retries as before. An unresolved one retries
+   only while inside the provider window; past it the delivery **stops** at `UNKNOWN` with its
+   reason — never resent, and never recorded `FAILED`, which would claim the customer got nothing
+   when they may have their tickets. It surfaces in the existing attention queue as
+   `unresolvedDeliveries`, and there is deliberately no resend button.
+   `EVENTS_MAIL_IDEMPOTENCY_WINDOW_SECONDS` is configuration, not a claim, and defaults to **0**
+   so an unset deployment escalates rather than assuming a window nobody promised.
+
+Service suite now **470/470** as the restricted roles; `ticket-delivery` **32/32**.
+
+**SIMULATED:** the email provider, in every automated test — nothing in CI or the suites sends.
+
+**Sender domain CONFIRMED 19 September 2026:** the product owner reports Resend → Domains showing
+**`mail.accqui.com` as Verified**. The admin screen was right and `DEPLOY.md` was stale; it is
+corrected. **A trap worth knowing:** `RESEND_FROM_EMAIL` defaults in code to `hello@accqui.com` —
+the APEX domain, which is not what was verified — so it must be set explicitly to an address on
+`mail.accqui.com`.
+
+**One test send AUTHORISED and PERFORMED (19 Sep) — it arrived.** One message, from
+`Accqui <hello@mail.accqui.com>` to `ola@accqui.com`, subject `[TEST] Your tickets for
+Leicester Jazz Nights: Opening Set`, landed in the INBOX, not spam. Confirmed by the product
+owner with a screenshot: the Accqui lockup, the ticket panel (when/where/2 tickets/two
+references), the My tickets button, the "ticket codes are not in this email" line and the
+`ola@accqui.com` support line all rendered; `reply-to` showed `ola@accqui.com`. **The
+authorisation is SPENT** — `scripts/send-one-ticket-test-email.mjs` must not be run again
+without a fresh decision.
+
+**RECORD IT AS RENDERING AND TRANSPORT EVIDENCE ONLY.** The script enters the path at the
+provider call:
+
+```
+worker -> tickets.deliver() -> POST /api/internal/events-ticket-delivery
+       -> sendTemplateWithResult -> sendCore -> Resend
+                                                ^ the script starts here
+```
+
+So it proves the verified sending domain is accepted, that SPF/DKIM/DMARC align, that the
+message reaches an inbox and that the template renders in a real client — and **nothing
+about the delivery system**. Unexercised: the worker, a real order, `order_delivery_contacts`,
+the `ticket_deliveries` states, `first_attempt_at`, the recorded provider message id, the
+internal route and its token, suppression, admin overrides, `email_sends`, and the
+`events-ticket:<orderId>` idempotency key. The message's details are hand-written constants;
+no such order exists and the My tickets link is the production URL, which has no order to
+show — **following it verifies no ticket access.** An end-to-end delivery test is separate
+work and needs its own approval before any further external email.
+
+**Reply-To corrected, smallest possible override.** The body says "email ola@accqui.com" for a
+booking, refund or cancellation, but `sendCore` hard-coded `replyTo: "hello@accqui.com"` for
+every template — a reply would have gone to a mailbox the message never named. `EmailTemplate`
+now has an optional `replyTo`, `events-tickets` sets `ola@accqui.com`, and the default is
+unchanged for the other 21 templates. Four tests in `tests/unit/email-reply-to.test.ts` assert
+BOTH directions, that exactly one template overrides (so the default cannot drift), and that
+any override names a monitored `accqui.com` mailbox — a Reply-To on the send-only subdomain
+would bounce. Reverting the one-line fix makes the ticket test fail, checked. Website unit
+**1,196/1,196**, lint 0 errors, `tsc` clean.
+
+General ticket sending remains off (`EVENTS_MAIL_ENABLED`, `EVENTS_MAIL_TRANSPORT`).
+
+### Leg A COMPLETE — the isolated delivery stack is RUNNING (19–20 September)
+
+A fifth preview, built for this and **touching none of the other seven**. Ports and
+databases are its own; both databases are disposable.
+
+| Process | Port | Database |
+| --- | --- | --- |
+| Identity stub (SIMULATED provider, one account: `ola@accqui.com`) | 8330 | — |
+| Local Supabase data stub (`scripts/local-supabase-data-stub.mjs`) | 8340 | `accqui_email_local` |
+| Rewards service (real code, external identity) | 8304 | `rewards_maildeliver_verify` |
+| Events booking service | 8180 | `events_maildeliver_verify` (migrations 001–015) |
+| Website (`next dev`) | 3240 | — |
+
+**Use `http://localhost:3240`, not `127.0.0.1:3240`.** Cookies are per HOST, so the
+other previews' stale sessions on `127.0.0.1` collide; `localhost` is a clean jar.
+`EVENTS_WEBSITE_BASE_URL` is set to the same host so the emailed link lands signed in.
+
+**Order A `eef5dce5-…` — CAPTURED.** Bought and paid in the browser; 1 ticket; contact
+`ola@accqui.com` / `website-account-verified` written in the order's own transaction;
+delivery `CAPTURED` by `development-capture` with a file on disk carrying the `[TEST] `
+subject and **no `ACQT1` credential**. Asked to deliver a second time through its own
+code it answered `already_delivered` with **mailerCalls: 0** and wrote no second file.
+
+**Order B `6bf3ed73-…` — genuinely PENDING.** Paid, 2 tickets, contact recorded,
+`ticket_deliveries.status = PENDING`, `provider_message_id` NULL, `accepted_at` NULL,
+outbox `DELIVER_TICKETS` PENDING with `attempts=1` and `last_error` = *the website mail
+endpoint refused (503): Ticket delivery is not enabled*. Nothing was reset by hand: the
+Events service is already on `EVENTS_MAIL_TRANSPORT=website`, and the website route is
+503 because `EVENTS_MAIL_ENABLED` is unset. The delivery is genuinely owed.
+
+**Nothing can deliver it by accident.** The outbox is drained INLINE, per order, by the
+API after a webhook — there is no background drain — and the seven workers belonging to
+the other previews are each on their own database (none on `events_maildeliver_verify`)
+and none carries the website mail transport. No worker runs for this stack.
+
+**No Resend key exists in the sending process.** `sendCore` reads `RESEND_API_KEY` in the
+WEBSITE process; that process and its one child hold none, and the worktree has no
+`.env.local`, `.env`, `.env.development` or `.env.production`. The owner's separate
+Terminal export does **not** reach it — a different shell is a different environment.
+
+**Suppression and email logging run locally through the real client.** 7/7 in
+`tests/mail-local/`, and the live stack reaches the same store through the identity
+origin. `email_sends` is at a deliberate **0-row baseline**, so after the authorised send
+there will be exactly one row and no ambiguity about which. **Simulation limits, recorded:
+the stub is not PostgREST and enforces no RLS** (all three tables are service-role-only
+and that client bypasses RLS by design, so nothing that would otherwise apply is skipped);
+the identity provider is simulated; payments are simulated; tickets are development-signed
+and not valid for entry.
+
+### Leg B COMPLETE — one email sent, and it went the whole way (20 September 2026)
+
+**The authorisation is SPENT.** One message, for order `6bf3ed73-0a6e-4170-8aec-76a6f290def3`
+only, and unlike the 19 September send it went through the entire path: the order, its stored
+`order_delivery_contacts` row, the worker's own `deliver()`, the internal route, the
+suppression check, and Resend.
+
+| Record | Value |
+| --- | --- |
+| `ticket_deliveries.status` | **`ACCEPTED`** |
+| `adapter` | `website` |
+| `provider_message_id` | `01a0bbf0-8110-771c-a3f6-bb75a4810a29` |
+| `first_attempt_at` | 19 Sep 23:58:35 — stamped on the FIRST attempt, the one the route refused |
+| `accepted_at` | 20 Sep 00:11:36 |
+| `delivered_at` | **NULL**, and it always will be — there is no webhook |
+| `last_error` | none (the earlier 503 was cleared by success) |
+| `email_sends` | exactly **one** row: `events-tickets`, `ola@accqui.com`, `sent`, `resend_id` **identical** to `provider_message_id`, `events_order` / that order |
+
+**It cannot send again, and that was proved with the key still live.** Asked directly,
+`deliver()` answered `already_delivered` with **mailerCalls: 0**. The outbox item was still
+queued (the send went through a scoped script, not a drain), so that was drained too: outcome
+`done`, **mailerCalls: 0**, no second `email_sends` row. The guard sits in `deliver()` before
+any HTTP call, which is why the live credential made no difference.
+
+**Sending is off again.** The website was restarted from its own env: no `RESEND_API_KEY`
+anywhere in its process tree, no `EVENTS_MAIL_ENABLED`, and the internal route answers 503.
+
+### A REAL DEFECT the owner found by following the link
+
+The emailed **My tickets** link opened and showed **"We could not load this page"** instead of
+the tickets.
+
+**Diagnosed, not guessed.** `/app/events/tickets` answers **500 when there is no usable
+session** — verified both signed out entirely (`curl` with no cookies) and with an
+unverifiable session. `customerHeaders()` raises `CustomerSessionRequired` and the page does
+not catch it. The staff routes redirect to sign-in in the same situation; this one does not.
+**That is the one link a ticket email exists to carry**, so a customer opening it on another
+device, or after their session lapses, meets a generic error instead of a sign-in prompt.
+Recorded in `DECISIONS.md`; **not fixed here**, it deserves its own increment.
+
+What triggered it in this run was a harness artefact on top of that defect: the identity stub
+regenerates its ES256 key on every start, and it was restarted (to add CORS) after the
+original sign-in, so the browser held a token signed with a retired key. The first website
+process had cached the old JWKS and kept working — which is why both bookings succeeded — and
+the restart for the send fetched the new JWKS, at which point the token stopped verifying.
+**After a fresh sign-in the page renders correctly**, showing order `6BF3ED73` with both
+tickets (`DDA93-75EDB`, `014DE-0E78D`) and order `EEF5DCE5`. The product did the safe thing
+throughout: it refused rather than falling back to a development member or showing anybody
+else's tickets.
+
+### Simulation limits that still stand
+
+- **The email itself was real.** The provider, the sending domain, the transport and the
+  delivery are not simulated, and neither are the Events records or the `email_sends` row.
+- **The identity provider is a local stub.** `ola@accqui.com` here is a fixture in it, not a
+  hosted account, and its signing key does not survive a restart.
+- **The Supabase data API is a local stub, not PostgREST, and enforces no RLS.** Acceptable
+  only because all three email tables are service-role-only and that client bypasses RLS by
+  design; no policy that would otherwise apply is skipped. Policies remain untested here.
+- **Payments are simulated** — the development provider's signed webhook, no money.
+- **Tickets are signed with a development key and are not valid for entry.**
+- **`DELIVERED` is still never set**, and no delivery webhook exists.
+
+**The stack stays up** until the owner has read the authorised message and followed its My
+tickets link.
+
 ### Door staff become individuals — draft PR #72 (18 September 2026)
 
 Worktree `talentos-door`, branch `claude/events-door-identity`, **based on #71** (which is where
@@ -539,7 +772,8 @@ identity is separate work and nothing here should be read as having done it.
 
 | Worktree | Branch (PR) | HEAD | Uncommitted | CI |
 | --- | --- | --- | --- | --- |
-| `talentos-door` | `claude/events-door-identity` (**#72**, base #71) | `c290cf4` | none | run 35348956745 — **both jobs passed** |
+| `talentos-email` | `claude/events-ticket-email` (**#73**, base #72) | see git | none | pending first run |
+| `talentos-door` | `claude/events-door-identity` (#72, base #71) | `4d7692e` | none | run 35348956745 — **both jobs passed** |
 | `talentos-integration` | `claude/events-scanner-identity-integration` (#71, integration) | `c65f588` | none | run 35342659965 — **both jobs passed** |
 | `talentos-times` | `claude/events-same-day-times` (#70) | `d7a9e27` | none | run 35340619164 — **both jobs passed** |
 | `talentos-staff-auth` | `claude/events-staff-identity` (#69) | `934b8bd` | none | run 35338620221 — **both jobs passed** |

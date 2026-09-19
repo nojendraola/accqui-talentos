@@ -111,6 +111,55 @@ function sendError(res, error, requestId) {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+/**
+ * The address tickets will be sent to, or null.
+ *
+ * ── WHY A VERIFIED ACTOR IS NOT ENOUGH ─────────────────────────────────────
+ * An earlier version of this accepted any address from a `rewards-verified`
+ * caller. That was wrong, and a test now demonstrates it: a customer holds
+ * their OWN perfectly good session, so their actor really is verified — which
+ * proves who is asking, and says nothing about whether the address they typed
+ * belongs to them. With curl they could have had their tickets emailed
+ * anywhere.
+ *
+ * So the address is accepted only on an ASSERTION FROM THE WEBSITE, which read
+ * it server-side from the signed-in session's verified claims. The shared
+ * secret proves the caller is our own server rather than a person holding a
+ * customer token; it is the same trust model as every other service-to-service
+ * credential here, and it is what the recorded `source` actually means.
+ *
+ * ── WHAT THIS DOES AND DOES NOT PROVE ──────────────────────────────────────
+ * It proves the address came from the website's verified read. It does not
+ * independently re-verify the address inside this service — that would need a
+ * second identity verifier, which the architecture deliberately does not have.
+ * If the secret leaks, the assertion is forgeable; that is true of every
+ * service credential in this system and is why it is configuration, not code.
+ *
+ * Without the assertion the address is DROPPED, not refused. An address is not
+ * a condition of buying a ticket: the booking succeeds, the tickets are owned,
+ * and delivery is honestly undeliverable rather than quietly sent somewhere
+ * nobody verified.
+ */
+function deliveryContact(value, actor, headers, env) {
+  if (typeof value !== "string") return null;
+  const email = value.trim();
+  if (email.length < 3 || email.length > 320) return null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+  // The caller must be a verified individual...
+  if (actor?.source !== "rewards-verified") return null;
+  // ...AND must be the website, asserting what it read from that session.
+  const expected = env?.EVENTS_CONTACT_ASSERTION_TOKEN;
+  if (typeof expected !== "string" || expected.length < 24) return null;
+  const presented = headers?.["x-accqui-contact-assertion"];
+  if (typeof presented !== "string" || presented.length !== expected.length) return null;
+  let diff = 0;
+  for (let i = 0; i < presented.length; i += 1) {
+    diff |= presented.charCodeAt(i) ^ expected.charCodeAt(i);
+  }
+  if (diff !== 0) return null;
+  return email;
+}
+
 export function createApp({ pool, authorizer, memberAuthorizer, rewards, paymentProvider,
   webhookSecret, ticketSigner = null, ticketMailer = null, eventStaffAuthorizer = null, scanningTiming = null,
   env = process.env }) {
@@ -334,6 +383,16 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
             pricingVersion: body.pricingVersion,
             idempotencyKey,
             requestId,
+            // Where to send the tickets. The WEBSITE verified this server-side
+            // from the signed-in session before calling; there is no browser
+            // field for it and none may be added.
+            //
+            // It is accepted ONLY on the verified-identity path. A caller
+            // identified by a development header has not had anything verified,
+            // so an address from that path is refused rather than stored —
+            // otherwise the one field the whole delivery rests on would be the
+            // one field anybody could assert.
+            deliveryEmail: deliveryContact(body.deliveryEmail, actor, req.headers, env),
           });
           // A replay is 200, a new reservation 201: a caller that retried after
           // a lost response can tell which happened without guessing.
