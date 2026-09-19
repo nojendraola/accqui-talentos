@@ -502,6 +502,58 @@ would bounce. Reverting the one-line fix makes the ticket test fail, checked. We
 
 General ticket sending remains off (`EVENTS_MAIL_ENABLED`, `EVENTS_MAIL_TRANSPORT`).
 
+### Leg A COMPLETE — the isolated delivery stack is RUNNING (19–20 September)
+
+A fifth preview, built for this and **touching none of the other seven**. Ports and
+databases are its own; both databases are disposable.
+
+| Process | Port | Database |
+| --- | --- | --- |
+| Identity stub (SIMULATED provider, one account: `ola@accqui.com`) | 8330 | — |
+| Local Supabase data stub (`scripts/local-supabase-data-stub.mjs`) | 8340 | `accqui_email_local` |
+| Rewards service (real code, external identity) | 8304 | `rewards_maildeliver_verify` |
+| Events booking service | 8180 | `events_maildeliver_verify` (migrations 001–015) |
+| Website (`next dev`) | 3240 | — |
+
+**Use `http://localhost:3240`, not `127.0.0.1:3240`.** Cookies are per HOST, so the
+other previews' stale sessions on `127.0.0.1` collide; `localhost` is a clean jar.
+`EVENTS_WEBSITE_BASE_URL` is set to the same host so the emailed link lands signed in.
+
+**Order A `eef5dce5-…` — CAPTURED.** Bought and paid in the browser; 1 ticket; contact
+`ola@accqui.com` / `website-account-verified` written in the order's own transaction;
+delivery `CAPTURED` by `development-capture` with a file on disk carrying the `[TEST] `
+subject and **no `ACQT1` credential**. Asked to deliver a second time through its own
+code it answered `already_delivered` with **mailerCalls: 0** and wrote no second file.
+
+**Order B `6bf3ed73-…` — genuinely PENDING.** Paid, 2 tickets, contact recorded,
+`ticket_deliveries.status = PENDING`, `provider_message_id` NULL, `accepted_at` NULL,
+outbox `DELIVER_TICKETS` PENDING with `attempts=1` and `last_error` = *the website mail
+endpoint refused (503): Ticket delivery is not enabled*. Nothing was reset by hand: the
+Events service is already on `EVENTS_MAIL_TRANSPORT=website`, and the website route is
+503 because `EVENTS_MAIL_ENABLED` is unset. The delivery is genuinely owed.
+
+**Nothing can deliver it by accident.** The outbox is drained INLINE, per order, by the
+API after a webhook — there is no background drain — and the seven workers belonging to
+the other previews are each on their own database (none on `events_maildeliver_verify`)
+and none carries the website mail transport. No worker runs for this stack.
+
+**No Resend key exists in the sending process.** `sendCore` reads `RESEND_API_KEY` in the
+WEBSITE process; that process and its one child hold none, and the worktree has no
+`.env.local`, `.env`, `.env.development` or `.env.production`. The owner's separate
+Terminal export does **not** reach it — a different shell is a different environment.
+
+**Suppression and email logging run locally through the real client.** 7/7 in
+`tests/mail-local/`, and the live stack reaches the same store through the identity
+origin. `email_sends` is at a deliberate **0-row baseline**, so after the authorised send
+there will be exactly one row and no ambiguity about which. **Simulation limits, recorded:
+the stub is not PostgREST and enforces no RLS** (all three tables are service-role-only
+and that client bypasses RLS by design, so nothing that would otherwise apply is skipped);
+the identity provider is simulated; payments are simulated; tickets are development-signed
+and not valid for entry.
+
+**The stack stays up** until the owner has read the authorised message and followed its My
+tickets link.
+
 ### Door staff become individuals — draft PR #72 (18 September 2026)
 
 Worktree `talentos-door`, branch `claude/events-door-identity`, **based on #71** (which is where
