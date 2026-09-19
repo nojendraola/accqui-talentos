@@ -14,6 +14,7 @@ DECLARE
     ELSE
       'accqui-platform-runtime-prod@accqui-rewards-production.iam'
   END;
+  runtime_role_oid oid;
   function_name text;
   function_oid oid;
   function_record pg_catalog.pg_proc%ROWTYPE;
@@ -28,6 +29,10 @@ BEGIN
     RAISE EXCEPTION 'community authority acceptance target mismatch'
       USING ERRCODE = '42501';
   END IF;
+
+  SELECT roles.oid INTO STRICT runtime_role_oid
+  FROM pg_catalog.pg_roles AS roles
+  WHERE roles.rolname = runtime_role;
 
   IF pg_catalog.has_table_privilege(
     runtime_role,
@@ -83,7 +88,7 @@ BEGIN
         WHERE privilege.privilege_type = 'EXECUTE'
           AND privilege.grantee NOT IN (
             function_record.proowner,
-            runtime_role::regrole::oid
+            runtime_role_oid
           )
       )
     THEN

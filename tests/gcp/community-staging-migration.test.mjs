@@ -123,6 +123,20 @@ test("does not require database CREATE for restored platform schemas", () => {
   }
 });
 
+test("resolves IAM database roles by exact catalog OID", () => {
+  for (const path of [
+    "community/002_community_shadow_acceptance.sql",
+    "community/005_community_authority_acceptance.sql",
+  ]) {
+    const sql = readFileSync(
+      new URL(`../../infra/gcp/sql/${path}`, import.meta.url),
+      "utf8",
+    );
+    assert.match(sql, /WHERE roles\.rolname = runtime_role/u);
+    assert.doesNotMatch(sql, /runtime_role::regrole/u);
+  }
+});
+
 test("rolls acceptance-only mutations back to savepoints inside the bundle", () => {
   const combined = prepareAtomicMigrationSql([
     { sql: "BEGIN;\nSELECT 'install';\nCOMMIT;", terminal: "COMMIT;" },
