@@ -137,6 +137,24 @@ test("resolves IAM database roles by exact catalog OID", () => {
   }
 });
 
+test("packages runtime acceptance from the community SQL directory", () => {
+  const runner = readFileSync(
+    new URL(
+      "../../scripts/gcp/community-staging-migration.mjs",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assert.match(
+    runner,
+    /readSql\("community\/003_community_runtime_acceptance\.sql"\)/u,
+  );
+  assert.match(
+    runner,
+    /readSql\("community\/006_community_write_acceptance\.sql"/u,
+  );
+});
+
 test("rolls acceptance-only mutations back to savepoints inside the bundle", () => {
   const combined = prepareAtomicMigrationSql([
     { sql: "BEGIN;\nSELECT 'install';\nCOMMIT;", terminal: "COMMIT;" },

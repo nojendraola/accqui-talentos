@@ -383,9 +383,11 @@ async function readRuntimeCounts(client, actorId) {
 
 async function acceptRuntime(client, boundary) {
   const before = await readRuntimeCounts(client, boundary.actorId);
-  await client.query(await readSql("003_community_runtime_acceptance.sql"));
   await client.query(
-    await readSql("006_community_write_acceptance.sql", {
+    await readSql("community/003_community_runtime_acceptance.sql"),
+  );
+  await client.query(
+    await readSql("community/006_community_write_acceptance.sql", {
       community_acceptance_actor_id: boundary.actorId,
     }),
   );
