@@ -478,19 +478,8 @@ GRANT CONNECT ON DATABASE accqui_platform TO
   "accqui-platform-migrate-stg@accqui-rewards-production.iam",
   "accqui-platform-runtime-stg@accqui-rewards-production.iam";
 
-DO $retire_bootstrap_membership$
-BEGIN
-  IF EXISTS (
-    SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'cloudsqladmin'
-  ) THEN
-    EXECUTE 'REVOKE "accqui-platform-schema-owner-stg" FROM postgres '
-      || 'GRANTED BY cloudsqladmin';
-  ELSE
-    EXECUTE 'REVOKE "accqui-platform-schema-owner-stg" FROM postgres '
-      || 'GRANTED BY postgres';
-  END IF;
-END
-$retire_bootstrap_membership$;
+GRANT "accqui-platform-schema-owner-stg" TO postgres
+  WITH INHERIT FALSE, SET FALSE;
 
 DO $acceptance$
 DECLARE
@@ -502,6 +491,8 @@ DECLARE
 BEGIN
   IF NOT pg_catalog.pg_has_role(migration_role, schema_owner, 'USAGE')
     OR pg_catalog.pg_has_role(migration_role, schema_owner, 'SET')
+    OR pg_catalog.pg_has_role('postgres', schema_owner, 'USAGE')
+    OR pg_catalog.pg_has_role('postgres', schema_owner, 'SET')
     OR pg_catalog.pg_has_role(runtime_role, schema_owner, 'MEMBER')
     OR pg_catalog.pg_has_role(runtime_role, migration_role, 'MEMBER')
   THEN
@@ -534,7 +525,7 @@ BEGIN
       INNER JOIN pg_catalog.pg_roles AS granted_role
         ON granted_role.oid = membership.roleid
       WHERE granted_role.rolname = schema_owner
-    ) <> 2
+    ) <> 3
   THEN
     RAISE EXCEPTION 'staging ownership membership allowlist mismatch';
   END IF;
