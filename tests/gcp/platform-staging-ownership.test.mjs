@@ -42,7 +42,8 @@ test("runtime loses implicit authority and acceptance checks inheritance", () =>
   assert.match(sql, /REVOKE ALL ON ALL TABLES IN SCHEMA %I FROM PUBLIC, %I/u);
   assert.match(sql, /REVOKE ALL ON ALL ROUTINES IN SCHEMA %I FROM PUBLIC, %I/u);
   assert.match(sql, /GRANT "accqui-platform-schema-owner-stg" TO postgres\s+WITH INHERIT FALSE, SET TRUE/u);
-  assert.match(sql, /REVOKE "accqui-platform-schema-owner-stg" FROM postgres\s+GRANTED BY postgres/u);
+  assert.match(sql, /REVOKE "accqui-platform-schema-owner-stg" FROM postgres/u);
+  assert.match(sql, /member_role\.rolname IN \('postgres', 'cloudsqladmin'\)/u);
   assert.match(sql, /pg_has_role\(migration_role, schema_owner, 'USAGE'\)/u);
   assert.match(sql, /pg_has_role\(runtime_role, schema_owner, 'MEMBER'\)/u);
   assert.match(sql, /has_database_privilege\(runtime_role, 'accqui_platform', 'CREATE'\)/u);

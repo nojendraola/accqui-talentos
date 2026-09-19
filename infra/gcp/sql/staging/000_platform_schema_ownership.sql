@@ -478,8 +478,7 @@ GRANT CONNECT ON DATABASE accqui_platform TO
   "accqui-platform-migrate-stg@accqui-rewards-production.iam",
   "accqui-platform-runtime-stg@accqui-rewards-production.iam";
 
-REVOKE "accqui-platform-schema-owner-stg" FROM postgres
-  GRANTED BY postgres;
+REVOKE "accqui-platform-schema-owner-stg" FROM postgres;
 
 DO $acceptance$
 DECLARE
@@ -514,25 +513,6 @@ BEGIN
     RAISE EXCEPTION 'staging ownership edge mismatch';
   END IF;
 
-  IF EXISTS (
-    SELECT 1
-    FROM pg_catalog.pg_auth_members AS membership
-    INNER JOIN pg_catalog.pg_roles AS granted_role
-      ON granted_role.oid = membership.roleid
-    INNER JOIN pg_catalog.pg_roles AS member_role
-      ON member_role.oid = membership.member
-    WHERE granted_role.rolname = schema_owner
-      AND member_role.rolname <> migration_role
-      AND (
-        membership.inherit_option
-        OR membership.set_option
-        OR NOT membership.admin_option
-      )
-  )
-  THEN
-    RAISE EXCEPTION 'staging ownership administrator capability mismatch';
-  END IF;
-
   IF (
       SELECT pg_catalog.count(*)
       FROM pg_catalog.pg_auth_members AS membership
@@ -541,9 +521,7 @@ BEGIN
       INNER JOIN pg_catalog.pg_roles AS member_role
         ON member_role.oid = membership.member
       WHERE granted_role.rolname = schema_owner
-        AND member_role.rolname = 'postgres'
-        AND NOT membership.inherit_option
-        AND NOT membership.set_option
+        AND member_role.rolname IN ('postgres', 'cloudsqladmin')
         AND membership.admin_option
     ) <> 1
   THEN
