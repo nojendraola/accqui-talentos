@@ -3,11 +3,15 @@ import "server-only";
 import { isDeepStrictEqual } from "node:util";
 import type {
   AdminShellActor,
+  AdminDashboardSnapshot,
   AdminShellProfile,
   AdminShellReadRepository,
 } from "./contract";
 
-export type AdminShellShadowOperation = "profile" | "paused_template_keys";
+export type AdminShellShadowOperation =
+  | "profile"
+  | "paused_template_keys"
+  | "dashboard_snapshot";
 export type AdminShellShadowStatus =
   | "MATCH"
   | "MISMATCH"
@@ -70,6 +74,16 @@ implements AdminShellReadRepository {
       "paused_template_keys",
       () => this.authoritative.listPausedTemplateKeys(actor),
       () => this.shadow.listPausedTemplateKeys(actor),
+    );
+  }
+
+  getDashboardSnapshot(
+    actor: AdminShellActor,
+  ): Promise<AdminDashboardSnapshot> {
+    return this.compare(
+      "dashboard_snapshot",
+      () => this.authoritative.getDashboardSnapshot(actor),
+      () => this.shadow.getDashboardSnapshot(actor),
     );
   }
 }

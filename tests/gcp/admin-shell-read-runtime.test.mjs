@@ -18,6 +18,18 @@ const runtimeAcceptanceUrl = new URL(
   "../../infra/gcp/sql/admin-shell/003_admin_shell_runtime_acceptance.sql",
   import.meta.url,
 );
+const dashboardRuntimeUrl = new URL(
+  "../../infra/gcp/sql/admin-shell/004_admin_dashboard_read_authority.sql",
+  import.meta.url,
+);
+const dashboardAcceptanceUrl = new URL(
+  "../../infra/gcp/sql/admin-shell/005_admin_dashboard_read_acceptance.sql",
+  import.meta.url,
+);
+const dashboardRuntimeAcceptanceUrl = new URL(
+  "../../infra/gcp/sql/admin-shell/006_admin_dashboard_runtime_acceptance.sql",
+  import.meta.url,
+);
 const runnerUrl = new URL(
   "../../scripts/gcp/community-staging-migration.mjs",
   import.meta.url,
@@ -128,4 +140,45 @@ test("staging migration image packages the admin shell SQL", async () => {
     dockerfile,
     /COPY --chown=accqui:accqui infra\/gcp\/sql\/admin-shell \.\/infra\/gcp\/sql\/admin-shell/gu,
   );
+});
+
+test("admin dashboard runtime is actor-bound, indexed and execute-only", async () => {
+  const runtime = await readFile(dashboardRuntimeUrl, "utf8");
+  const acceptance = await readFile(dashboardAcceptanceUrl, "utf8");
+  assert.match(runtime, /SECURITY DEFINER/gu);
+  assert.match(runtime, /SET search_path = ''/gu);
+  assert.match(runtime, /app_identity\.current_user_id\(\)/gu);
+  assert.match(runtime, /applicant\.draft IS FALSE/gu);
+  assert.match(runtime, /LIMIT 10/gu);
+  assert.match(runtime, /REVOKE ALL ON FUNCTION[\s\S]+FROM PUBLIC/gu);
+  assert.match(runtime, /GRANT EXECUTE ON FUNCTION[\s\S]+runtime_role/gu);
+  assert.doesNotMatch(runtime, /migrate-prod|runtime-prod/gu);
+  assert.match(acceptance, /applicants_status_submitted_idx/gu);
+  assert.match(acceptance, /applicants_submitted_idx/gu);
+  assert.match(acceptance, /pg_catalog\.aclexplode/gu);
+  assert.match(acceptance, /ROLLBACK;/gu);
+});
+
+test("dashboard runtime acceptance proves admin data and non-admin refusal", async () => {
+  const sql = await readFile(dashboardRuntimeAcceptanceUrl, "utf8");
+  const prepared = prepareSql(sql, {
+    admin_dashboard_acceptance_actor_id: adminActorId,
+    admin_dashboard_non_admin_actor_id: nonAdminActorId,
+  });
+  assert.match(prepared, /BEGIN READ ONLY;/gu);
+  assert.match(prepared, /admin_dashboard_stats\(\)/gu);
+  assert.match(prepared, /admin_dashboard_recent_applications\(\)/gu);
+  assert.match(prepared, /stats_refused := true/gu);
+  assert.match(prepared, /recent_refused := true/gu);
+  assert.match(prepared, /ROLLBACK;/gu);
+});
+
+test("runner isolates dashboard install, acceptance and fixture cleanup", async () => {
+  const source = await readFile(runnerUrl, "utf8");
+  assert.match(source, /install-admin-dashboard-authority/gu);
+  assert.match(source, /accept-admin-dashboard-runtime/gu);
+  assert.match(source, /cleanup-admin-dashboard-fixtures/gu);
+  assert.match(source, /I_APPROVE_ADMIN_DASHBOARD_STAGING_004_006/gu);
+  assert.match(source, /ADMIN_DASHBOARD_FIXTURE_COLLISION/gu);
+  assert.match(source, /ADMIN_DASHBOARD_FIXTURE_CLEANUP_MISMATCH/gu);
 });

@@ -1,5 +1,7 @@
 import "server-only";
 
+import type { ApplicationStatus } from "@/modules/talent/applications/domain/application-status";
+
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const NIL_UUID = "00000000-0000-0000-0000-000000000000";
@@ -18,6 +20,28 @@ export type AdminShellProfile = Readonly<{
   email: string;
 }>;
 
+export type AdminDashboardStats = Readonly<{
+  total: number;
+  new: number;
+  shortlisted: number;
+  interview: number;
+  accepted: number;
+}>;
+
+export type AdminDashboardApplication = Readonly<{
+  id: string;
+  fullName: string;
+  email: string;
+  roleInterests: readonly string[];
+  status: ApplicationStatus;
+  submittedAt: string | null;
+}>;
+
+export type AdminDashboardSnapshot = Readonly<{
+  stats: AdminDashboardStats;
+  recentApplications: readonly AdminDashboardApplication[];
+}>;
+
 export interface AdminShellReadRepository {
   /** Returns null for a valid identity that does not hold an admin role. */
   getAdminProfile(actor: AdminShellActor): Promise<AdminShellProfile | null>;
@@ -27,6 +51,9 @@ export interface AdminShellReadRepository {
    * actor still holds an admin role.
    */
   listPausedTemplateKeys(actor: AdminShellActor): Promise<readonly string[]>;
+
+  /** Returns the global pipeline overview only for a currently verified admin. */
+  getDashboardSnapshot(actor: AdminShellActor): Promise<AdminDashboardSnapshot>;
 }
 
 export type AdminShellRepositoryErrorCode =
