@@ -120,215 +120,207 @@ operating-policy approval; the delivery-contact retention decision; general
 email sending; live payments; and the Supabase→GCP database authority cutover,
 which the cutover status records as not ready.
 
-## 4. Corrections applied after review (20 September)
+## 4. Second pass: what inspection found, and what it changed
 
-Five things in the first draft were wrong or unsupported. They are corrected in
-place below; this section says what changed so the diff is not the only record.
+The first two drafts proposed building a staging environment. **One already
+exists**, and reading both repositories properly found it. Facts below are
+marked **[CONFIRMED]** where a repository record states them, **[ESTIMATE]**
+where I have calculated them, and **[UNKNOWN]** where nothing records them and I
+will not guess.
 
-1. **Stripe ingress** was unspecified — §5.1.
-2. **"Named accounts get `run.invoker`"** does not make a site openable in a
-   browser. A private Cloud Run URL needs an `Authorization` header a browser
-   never sends — §5.2.
-3. **The Rewards verifier does not check the Identity Platform tenant.** A real
-   isolation gap, found by reading it. It must be closed before provisioning —
-   §5.3.
-4. **`roles/cloudsql.client` is instance-level, not database-scoped.** Database
-   isolation has to come from PostgreSQL roles and grants — §5.4.
-5. **£40 is an alert threshold, not a cap**, and Cloud SQL is not zero-marginal
-   — §6.
+### 4.1 There is already an isolated Rewards staging environment
 
-## 5. The staging setup, corrected
+**[CONFIRMED — `accqui-mobile/docs/cto/STAGING_DEPLOYMENT_RECORD.md`, last
+verified 12 September 2026]**
 
-Region `europe-west2` throughout.
+| | |
+| --- | --- |
+| Google Cloud project | **`accqui-rewards-staging`** — "isolated from the existing property/media workloads" |
+| Region | `europe-west2` |
+| Cloud SQL instance / database | `accqui-rewards-staging` / `accqui` |
+| API service (deployed, live) | `accqui-rewards-api-staging`, at a `*.run.app` URL |
+| Worker service (deployed) | `accqui-rewards-worker-staging` |
+| Migration job pattern | `accqui-rewards-migrate-staging` |
+| **Identity Platform project** | **`accqui-rewards-staging`** — its own, not the platform's |
+| Budget | **a £50/month staging budget alert already exists**, at 50/80/100% |
+| Verified | `/health/ready` 200 against real Cloud SQL; database privilege verification **100 passed, 0 failed**; the API's PostgreSQL login cannot create databases or roles; the runtime reaches only Cloud SQL and its own secrets |
 
-### 5.1 Stripe reaches one path, and nothing else is exposed
+**This supersedes the proposal to add databases to `accqui-platform-staging`.**
+That instance belongs to the platform migration rehearsal; Events has no reason
+to share it when an isolated Rewards staging project already exists, in the same
+region, with the same shape.
 
-Signature verification is **already implemented and already mandatory**:
-`handleWebhook` refuses unless a signing secret is configured, then verifies an
-HMAC-SHA256 over the **raw bytes** with a constant-time compare and a timestamp
-tolerance. `resolveWebhookSecret` returns null in production without
-`STRIPE_WEBHOOK_SECRET`, and the route then rejects every delivery. Nothing new
-is needed in code; `STRIPE_WEBHOOK_SECRET` must be set from the Stripe endpoint's
-own secret.
+### 4.2 Clarification 1 — the 302 imported accounts
 
-**Ingress, so the rest of the API is not published:**
+**[CONFIRMED]** The 302 imported-but-disabled identities are **staging platform**
+identities, in the **talentos** platform environment's Identity Platform tenant
+(`TEAM_HANDOFF.md`: "302 imported-but-disabled staging identities"; "the imported
+staging tenant remains disabled").
 
-- `accqui-events-api-stg` runs with ingress **`internal-and-cloud-load-balancing`**.
-  It is not reachable from the public internet directly.
-- One external HTTPS load balancer with a serverless NEG. Its **URL map routes
-  exactly one path**, `/v1/payments/webhook`, to that service. Every other path
-  has no rule and is answered by the LB's default backend, not by the booking
-  API. `/v1/orders`, `/v1/staff/*`, `/v1/scanner/*` and the rest are unreachable
-  from outside.
-- **Cloud Armor** on that backend allows only Stripe's published webhook egress
-  ranges and denies the rest, so the signature check is the second gate rather
-  than the only one.
+**`accqui-rewards-staging` is a different Google Cloud project with its own
+Identity Platform.** So the guarantee you asked for is available in the strongest
+form: **not a tenant setting, a project boundary.**
 
-The website reaches the Events API privately, service-to-service, not through
-the load balancer.
+- The two synthetic test accounts are created in **`accqui-rewards-staging`**.
+- **The platform staging tenant is never enabled, never configured, never
+  referenced.** Nothing in this plan touches the project the 302 live in.
+- Their continued exclusion does not depend on anyone remembering to leave a
+  toggle off.
 
-### 5.2 How you actually open the staging site
+With PR accqui-mobile#12, `IDENTITY_PLATFORM_TENANT_ID` stays unset, which is now
+an *enforced* project-level mode in that project — a tenanted token from anywhere
+is refused rather than accepted.
 
-**A private Cloud Run URL does not open in a browser.** With
-`--no-allow-unauthenticated` the request needs `Authorization: Bearer <identity
-token>`, which no browser sends; `gcloud run services proxy` works on a laptop
-and is useless on a phone. The first draft was wrong to imply otherwise.
+**[CONFIRMED]** The website verifier on `main` is already tenant-aware
+(`src/lib/auth/actor.ts`: "verifies the signature, audience, issuer, expiry,
+**tenant** and user state", and it handles `auth/mismatching-tenant-id`). The
+Rewards backend was the one lagging; #12 brings it into line.
 
-**Proposal: Identity-Aware Proxy in front of the same load balancer**, on a
-hostname such as `events-stg.accqui.com` with a Google-managed certificate.
+### 4.3 Clarification 3 — reuse, and no load balancer
 
-- You open `https://events-stg.accqui.com` in Safari or Chrome, on laptop or
-  phone, and get a normal **Google sign-in** page. That is **IAP**, using your
-  Google identity and `roles/iap.httpsResourceAccessor` granted to named
-  accounts only.
-- Passing IAP puts you on the site. **It gives you no application identity.**
-- You then sign in **again**, to the application, with one of the two new
-  Identity Platform test accounts — that is the customer/staff login, and an
-  Events administration grant is a further, separate check.
+**[CONFIRMED]** The existing staging convention is a **public `*.run.app` URL
+with application-level authentication**, verified in that record: *"A protected
+points request without a Firebase bearer token returns 401."* A 401 is the
+application answering; an IAM-private service would never have been reached.
 
-Two gates, deliberately: Google IAM decides who may reach the deployment;
-Identity Platform and the Events grants decide who you are inside it. Neither
-implies the other.
+So the load balancer, Cloud Armor and IAP in the previous draft are **not the
+house pattern and are not needed**. Removing them removes the single largest
+cost line and most of the complexity.
 
-The website service itself stays `--no-allow-unauthenticated`, invokable only by
-the load balancer's service agent, so the run.app URL remains closed.
+**Two options, and I recommend the first:**
 
-### 5.3 The Rewards verifier does NOT check the tenant — fix required first
+| | **R — reuse the existing pattern (recommended)** | **H — hardened** |
+| --- | --- | --- |
+| Website | public `*.run.app`, application login + `EVENTS_PREVIEW_ENABLED` | behind IAP on an HTTPS load balancer |
+| Events API | public `*.run.app`; every route already requires a customer session, a staff session, a scanner credential or a valid Stripe signature | private, LB publishes only the webhook path |
+| Browser and phone | a `*.run.app` URL opens normally in any browser | Google sign-in first, then the app login |
+| Extra cost | **£0** | **+£15–20/month** |
+| Trade-off | the surface is reachable by anyone who learns the URL; protection is the application, proved by the 470-test suite | network-level restriction as well |
 
-`createIdentityPlatformVerifier(projectId)`
-(`backend/src/runtime/auth.ts`) verifies the signature against Google's
-securetoken JWKS, `aud === projectId`, `iss === https://securetoken.google.com/<projectId>`,
-a non-empty `sub` and a sane `auth_time`.
+For synthetic accounts and synthetic data, R is proportionate and matches what is
+already running and verified. H remains available as an upgrade and needs no code
+change.
 
-**It never reads `firebase.tenant`.** Identity Platform tenanted tokens carry the
-same `iss` and `aud` as the project, and identify their tenant only in that
-claim. So this verifier accepts:
+### 4.4 Clarification 2 — how each caller is permitted, under R
 
-- a token from the **staging tenant** — which is what we want, and answers the
-  question asked: yes, it would accept them; **and**
-- a token from **any other tenant in the same project**, including the
-  production tenant; **and**
-- a **project-level, non-tenanted** user.
+A missing URL-map rule is not the mechanism here, because there is no URL map.
+The mechanism is Cloud Run IAM plus per-route authorization:
 
-The staging tenant lives in the same project as production identity, so this is
-an isolation gap, not a theoretical one. **It must be closed before provisioning.**
+| Service | `run.invoker` | What actually protects it |
+| --- | --- | --- |
+| `accqui-web-events-stg` | `allUsers` | The application: `EVENTS_PREVIEW_ENABLED` gates the whole Events subtree, and every page behind it requires an Identity Platform session. Staff pages additionally require an Events grant. |
+| `accqui-events-api-stg` | `allUsers` — **required**, because Stripe must reach the webhook from outside | Per-route: `/v1/orders*` and `/v1/me/*` need a verified customer session; `/v1/staff/*` needs a session **and** an `administration_grants` row; `/v1/event-staff/*` and `/v1/scanner/*` need a per-event grant or a device credential; `/v1/payments/webhook` needs a valid Stripe signature over the raw bytes. **There is no unauthenticated route that returns data.** |
+| `accqui-events-worker-stg` | **Cloud Scheduler SA only**, never `allUsers` | IAM. It has no ingress from the internet. |
+| `accqui-rewards-events-stg` | the Events API's SA only | IAM, plus its own Google OIDC verification of the caller |
 
-**Smallest change** — an optional tenant id on the verifier, fail-closed in both
-directions:
+**Stripe specifically:** signature verification is **[CONFIRMED] already
+implemented and already mandatory** — HMAC-SHA256 over the raw bytes, constant-time
+compare, timestamp tolerance, and `resolveWebhookSecret` returns null without
+`STRIPE_WEBHOOK_SECRET` so the route refuses every delivery. Public reachability
+is what lets Stripe deliver; the signature is what makes delivery meaningful.
+Under option H this becomes an LB path rule as well.
 
-```ts
-// createIdentityPlatformVerifier(projectId, tenantId?)
-const tenant = (payload.firebase as { tenant?: unknown } | undefined)?.tenant;
-if (tenantId) {
-  if (tenant !== tenantId) throw new Error('Invalid token tenant');
-} else if (typeof tenant === 'string') {
-  throw new Error('Unexpected tenanted token');
-}
+### 4.5 Clarification 4 — Cloud SQL capacity: I cannot read it, and here is exactly what I need
+
+**[CONFIRMED]** The Rewards staging instance is `accqui-rewards-staging` /
+database `accqui`, `europe-west2`, and its API login cannot create databases or
+roles.
+
+**[UNKNOWN]** Machine tier, vCPU/memory, storage size and headroom,
+`max_connections`, whether automatic storage increase is enabled, and current
+utilisation. **No repository in either checkout records any of these.**
+
+**[CONFIRMED] `gcloud` is not installed on this machine** (`gcloud`, `gsutil` and
+`bq` are all absent), so I could not run the read-only commands you authorised.
+Rather than guess, here is exactly what would answer it — all read-only:
+
+```bash
+gcloud sql instances describe accqui-rewards-staging   --project accqui-rewards-staging   --format="yaml(settings.tier,settings.dataDiskSizeGb,settings.storageAutoResize,
+                 settings.databaseFlags,settings.ipConfiguration,state)"
+
+gcloud sql databases list --instance accqui-rewards-staging   --project accqui-rewards-staging
+
+gcloud monitoring time-series list   --project accqui-rewards-staging   --filter='metric.type="cloudsql.googleapis.com/database/postgresql/num_backends"'
 ```
 
-Roughly eight lines plus tests: a matching tenant accepted, a different tenant
-refused, a non-tenanted token refused when a tenant is configured, and a
-tenanted token refused when one is not. **Not applied** — identified, as asked,
-because it touches a verifier on production identity paths and deserves its own
-review.
+**Access needed:** `roles/cloudsql.viewer` and `roles/monitoring.viewer` on
+`accqui-rewards-staging`, for whichever identity runs them — plus `gcloud`
+installed here if you want me to run them. Either grant that and I will read the
+numbers, or paste the output of the three commands and I will read them from
+that. **I am not asking you to guess anything; I am asking for output.**
 
-Only the **two new isolated test accounts** are used. None of the 302 imported
-accounts is enabled, and tier B stays out of scope.
+**Why it matters:** adding an `events_stg` database to a shared instance consumes
+connections and storage from the same pool as `accqui`. The Events API and worker
+each cap at five connections, so the ask is small — but "small relative to what"
+is the number I do not have.
 
-### 5.4 Cloud SQL: what the instance is, and how isolation actually works
+### 4.6 Database isolation is PostgreSQL's job — unchanged
 
-**What is recorded in this repository:** the instance is
-**`accqui-platform-staging`**, PostgreSQL 17, reached over **private IP** with
-**automatic IAM database authentication** through
-`@google-cloud/cloud-sql-connector` using Cloud Run ADC; **no database password
-is accepted**. Its current occupant is the platform rehearsal database
-`accqui_platform_rehearsal_20260917`. It is explicitly **not** the Rewards
-ledger.
-
-**What is NOT recorded here, and must be confirmed before provisioning:** the
-machine tier, current storage size and headroom, connection limit, and whether
-automatic storage increase is on. Adding two databases to a shared instance
-without those numbers is how a rehearsal database runs out of connections.
-
-**Correction:** `roles/cloudsql.client` and `roles/cloudsql.instanceUser` are
-**instance-level**. They authorise connecting to the *instance*; they cannot
-scope a principal to one database. The first draft said otherwise and was wrong.
-
-**Database isolation is PostgreSQL's job:**
+`roles/cloudsql.client` and `roles/cloudsql.instanceUser` are **instance-level**
+and cannot scope a principal to one database. Isolation is:
 
 ```sql
 REVOKE CONNECT ON DATABASE events_stg FROM PUBLIC;
 GRANT  CONNECT ON DATABASE events_stg TO "events-api-stg@…iam";
--- and the same, in reverse, for every other database on the instance:
-REVOKE CONNECT ON DATABASE accqui_platform_rehearsal_20260917
-  FROM "events-api-stg@…iam", "events-worker-stg@…iam";
+REVOKE CONNECT ON DATABASE accqui FROM "events-api-stg@…iam", "events-worker-stg@…iam";
 ```
 
-plus no `CREATEDB`, no `CREATEROLE`, no `BYPASSRLS`, and inside the database the
-existing restricted `ticketing_api` / `ticketing_worker` roles the migrations
-already create. This is the same pattern the waitlist runtime uses.
+plus no `CREATEDB`, no `CREATEROLE`, no `BYPASSRLS`, and the restricted
+`ticketing_api` / `ticketing_worker` roles the Events migrations already create.
+**[CONFIRMED]** this matches the existing Rewards staging posture, whose API
+login already cannot create databases or roles.
 
-**Explicit shared-instance changes**, named because they are shared:
-two new databases; two new IAM database principals; instance-level
-`cloudsql.client` + `cloudsql.instanceUser` for two new service accounts; and
-`REVOKE CONNECT` statements on the existing rehearsal database so those
-principals cannot reach it.
+**The Rewards ledger question is answered:** the Events test system connects to
+**`accqui-rewards-staging` / `accqui`**, the isolated staging ledger — never to
+production. `EVENTS_POINTS_SERVICE_ENABLED` and the `events` capability would be
+enabled **on the staging Rewards service only**.
 
-**The Rewards ledger instance is owned by `accqui-mobile`** and its identity is
-not recorded in this repository. It must be confirmed by that owner; do **not**
-assume it shares `accqui-platform-staging`. If a separate staging ledger
-instance is needed, that is additional cost not estimated below.
+## 5. Everything else, unchanged
 
-### 5.5 Everything else, unchanged from the first draft
+Artwork bucket `accqui-events-artwork-stg` in `accqui-rewards-staging` (PAP
+enforced, UBLA enabled, versioned, 30-day noncurrent lifecycle);
+`objectCreator` + `objectViewer` on that bucket only;
+`serviceAccountTokenCreator` on the website SA for v4 signing; **no
+service-account key**. A staging-only ticket signing key in Secret Manager.
+Email through the existing Resend integration with `[TEST] ` retained and
+`RESEND_FROM_EMAIL` set explicitly to `mail.accqui.com`. Stripe **test mode**.
+**No delivery webhook** — provider acceptance is the claim.
 
-Artwork bucket `accqui-events-artwork-stg` (PAP enforced, UBLA enabled,
-versioned, 30-day noncurrent lifecycle), `objectCreator` + `objectViewer` on
-that bucket only, `serviceAccountTokenCreator` on the website SA for v4
-signing, no service-account key. A **staging-only** ticket signing key in Secret
-Manager. Email through the existing Resend integration with `[TEST] ` retained
-and `RESEND_FROM_EMAIL` set explicitly to `mail.accqui.com`. **No delivery
-webhook** — provider acceptance is the claim.
+## 6. Cost — revised down, and what a budget does
 
-## 6. Cost, and what a budget does and does not do
+**[CONFIRMED]** A Google Cloud budget **notifies and stops nothing**. There is no
+hard spending cap. **[CONFIRMED]** a £50/month alert already exists on
+`accqui-rewards-staging` at 50/80/100%.
 
-**£40 is an alert threshold, not a cap.** A Google Cloud budget **sends
-notifications and stops nothing**. There is no spending hard stop unless
-billing is detached from the project, which breaks everything on it. The first
-draft implied otherwise and was wrong.
+**[ESTIMATE]** Incremental monthly cost of adding Events to that project:
 
-Estimated incremental monthly cost:
-
-| Item | Estimate | Note |
+| Item | Estimate | Basis |
 | --- | --- | --- |
-| **HTTPS load balancer + IAP** | **~£15–20** | Now required, for §5.1 and §5.2. Charged hourly whether used or not — the one item that does not scale to zero. |
-| Cloud Run, 4 services | ~£4–12 | Scale-to-zero; the worker's minute tick dominates. `--max-instances=2` each. |
-| **Cloud SQL** | **~£1–5, NOT zero** | The instance exists, but two databases add storage and connections. If storage auto-increase is on, growth is **permanent** — disk never shrinks. A tier bump, if headroom is short, is £20+ and is not in this figure. |
-| Cloud Build | ~£0–3 | Per-build minutes for the candidate images; a handful of builds. |
-| Logging + monitoring | ~£0–5 | Ingestion beyond the free 50 GiB. Verbose request logging on four services is the usual surprise. |
-| Network egress | ~£1–3 | Staging traffic and artwork reads. |
-| GCS storage + ops | < £1 | Under 1 GB. |
-| Secret Manager, Identity Platform | < £1 | 6 secrets, 2 accounts. |
-| **Total** | **~£22–45/month** | |
+| Cloud Run, 3 new services | £4–12 | Scale-to-zero; the worker's tick dominates; `--max-instances=2` each |
+| Cloud SQL | £1–4, **not zero** | One more database on an existing instance: storage and connections. **[UNKNOWN]** whether headroom exists — §4.5. A tier bump, if needed, is £20+ and is **not** in this figure |
+| Cloud Build | £0–3 | A handful of image builds |
+| Logging + monitoring | £0–5 | Ingestion beyond the free 50 GiB |
+| GCS storage, operations, egress | £1–3 | Under 1 GB, staging traffic |
+| Secret Manager, Identity Platform | < £1 | 6 secrets, 2 accounts |
+| **Load balancer / IAP** | **£0** | **Removed** — option R reuses the existing public-with-app-auth pattern |
+| **Total** | **£6–28/month** | |
 
-**Recommendation: a £60/month budget with alerts at 50%, 90% and 100%**, which
-sits above the realistic top of that range so a normal month is quiet. £40 would
-alert on an ordinary month now that the load balancer is in.
+**Recommendation: raise the existing `accqui-rewards-staging` alert from £50 to
+£75/month**, keeping 50/80/100%. That covers the current Rewards staging spend
+plus this, and needs no new budget object. It remains an **alert**.
 
-**The stop procedure is manual, and it is the only reliable one:**
+**Manual stop, the only reliable one:**
 
-1. `gcloud run services delete` the four services — compute stops immediately.
-2. Delete the forwarding rule and the load balancer — this is the recurring
-   charge, and deleting the services does not stop it.
-3. Drop the two databases; revoke the instance-level grants.
-4. Delete the bucket and its contents.
-5. Destroy the six secrets; delete the three service accounts.
-6. Delete the Stripe test webhook endpoint; disable sign-in on the tenant and
-   delete the two test accounts.
+1. `gcloud run services delete` the three new services — compute stops at once.
+2. Drop `events_stg`; revoke the instance grants.
+3. Delete the artwork bucket and contents.
+4. Destroy the new secrets; delete the new service accounts.
+5. Delete the Stripe test webhook; delete the two test accounts.
 
-Steps 1 and 2 stop essentially all recurring spend and take a few minutes. The
-rest is cleanup.
+With no load balancer there is no hourly charge to forget about, which was the
+previous draft's main cleanup trap.
 
-## 7. Flags, and how access stays restricted
+## 7. Flags, and the three gates
 
 | Flag | Value | Scope |
 | --- | --- | --- |
@@ -337,39 +329,38 @@ rest is cleanup.
 | `EVENTS_ARTWORK_STORE` | `gcs` | staging web only |
 | `EVENTS_MAIL_ENABLED` | `true` | staging web only |
 | `EVENTS_MAIL_TRANSPORT` | `website` | staging Events + worker |
-| `EVENTS_MAIL_ENVIRONMENT_LABEL` | **unset**, so `[TEST] ` is kept | staging web |
+| `EVENTS_MAIL_ENVIRONMENT_LABEL` | **unset**, `[TEST] ` kept | staging web |
 | `EVENTS_POINTS_SERVICE_ENABLED` | `true` | staging Rewards only |
+| `IDENTITY_PLATFORM_TENANT_ID` | **unset** = enforced project-level (PR #12) | staging Rewards |
 | `STRIPE_WEBHOOK_SECRET` | from the staging endpoint | staging Events + worker |
 | `EVENTS_DEV_*`, `EVENTS_ALLOW_LIVE_STRIPE_KEY` | **unset everywhere** | — |
 
-Three independent gates: **IAP** (who reaches the deployment), **Identity
-Platform** (who you are in the application), **Events grants** (what you may
-administer). The Cloud Run services stay private; the load balancer publishes
-one webhook path and the IAP-protected website, and nothing else.
+Three gates: the **project boundary** (the 302 are in a different project),
+the **application login** (two synthetic accounts), and **Events grants** (what
+you may administer).
 
-## 8. Hosted tests to run
+## 8. Hosted tests
 
-As before — sign-in; book and pay in Stripe test mode; one ticket email with
-`[TEST] `, `ACCEPTED` plus a provider id, a matching `email_sends` row and a
-second run answering `already_delivered`; the email's My tickets link including
-the signed-out path; cross-account isolation; staff administration granted and
-refused; artwork upload, customer display, public-read refusal and failed
-replacement; scanner preparation and cross-event refusal; and an identity outage
-showing the retryable state with no sign-in loop.
+As listed before — sign-in; book and pay in Stripe test mode; one `[TEST] `
+ticket email reaching `ACCEPTED` with a provider id and a matching `email_sends`
+row, plus a second run answering `already_delivered`; the email's My tickets link
+including the signed-out path; cross-account isolation; staff administration
+granted and refused; artwork upload, customer display, public-read refusal and
+failed replacement; scanner preparation and cross-event refusal; an identity
+outage showing the retryable state with no sign-in loop.
 
-Two added by these corrections:
+Added by this pass:
 
-10. **Stripe reaches only its path.** A request to `/v1/orders` on the public
-    hostname is refused by the load balancer; a webhook with a bad signature is
-    refused by the service.
-11. **A token from another tenant is refused** by the Rewards verifier, once
-    §5.3 lands.
+10. **A bad Stripe signature is refused** by the service, and an unauthenticated
+    request to `/v1/orders` and `/v1/staff/events` returns 401/403 — the
+    protection under option R, demonstrated rather than assumed.
+11. **A tenanted token is refused** by the Rewards verifier (PR #12).
 
 ## 9. Rollback
 
-Deletion in reverse dependency order, as §6's stop procedure. No migration in
-this plan is destructive and none runs against an existing database. Nothing
-touches Supabase, production services, production IAM or the imported accounts.
+§6's stop procedure, in reverse dependency order. No migration is destructive and
+none runs against an existing database. Nothing touches production, the platform
+staging tenant, or the 302 accounts.
 
 ## 10. Still pending — and NOT blocking this staging window
 
@@ -418,31 +409,33 @@ Neither has been cancelled. The second is the one worth deciding about: it holds
 September, so a release would return both. **Say the word and I will release
 them; I will not do it unattended.**
 
-## 12. Approval request
+## 12. Approval request — final
 
-**One isolated staging environment for the Events candidate**, in `europe-west2`:
+**Add Events to the existing `accqui-rewards-staging` project**, `europe-west2`.
+Nothing new is built where something already runs.
 
 | | |
 | --- | --- |
-| **Create** | 1 GCS bucket; 3 service accounts; 2 databases on `accqui-platform-staging`; 4 private Cloud Run services; 1 external HTTPS load balancer with IAP and Cloud Armor; 6 Secret Manager secrets; 2 new Identity Platform test accounts; 1 Stripe **test-mode** webhook endpoint |
-| **Change** | Instance-level `cloudsql.client` + `cloudsql.instanceUser` for 2 new SAs, with `REVOKE CONNECT` on the existing rehearsal database; `iap.httpsResourceAccessor` for named humans; `objectCreator`/`objectViewer` on the new bucket only; `serviceAccountTokenCreator` on the web SA for its own v4 signing; enable sign-in on the existing staging tenant |
-| **Cost** | ~**£22–45/month**, the load balancer being the part that does not scale to zero. Recommended budget **£60/month** with 50/90/100% alerts — an **alert**, not a cap |
-| **Access** | IAP (Google sign-in, named accounts) → application login (2 test accounts) → Events grants. Three separate gates |
-| **Stop** | Delete the services and the forwarding rule; the rest is cleanup |
+| **Create** | 3 Cloud Run services (`accqui-web-events-stg`, `accqui-events-api-stg`, `accqui-events-worker-stg`); 3 service accounts; 1 database `events_stg` on the existing `accqui-rewards-staging` instance; 1 GCS bucket `accqui-events-artwork-stg`; ~6 Secret Manager secrets; **2 synthetic Identity Platform accounts in `accqui-rewards-staging`**; 1 Stripe **test-mode** webhook endpoint |
+| **Change** | Instance-level `cloudsql.client`/`cloudsql.instanceUser` for the 2 new SAs, with `REVOKE CONNECT` on `accqui` so they cannot reach the staging ledger database; `objectCreator`/`objectViewer` on the new bucket only; `serviceAccountTokenCreator` on the web SA for its own v4 signing; `EVENTS_POINTS_SERVICE_ENABLED` + the `events` capability on the **staging** Rewards service; raise the existing budget **alert** £50 → £75 |
+| **Not touched** | The platform staging tenant and its **302 imported accounts — a different Google Cloud project**; production anything; `accqui-platform-staging`; the production Rewards ledger |
+| **Cost** | **£6–28/month [ESTIMATE]** incremental. No load balancer, no IAP, no hourly charge |
+| **Access** | Public `*.run.app` with application authentication — the existing verified convention. Opens normally in a browser and on a phone. Option H (IAP + LB, +£15–20) available and needs no code change |
+| **Stop** | Delete 3 services, drop 1 database, delete 1 bucket and the secrets |
 
-**Not included, and not asked for:** any production service, production IAM, any
-of the 302 imported accounts, a service-account key, an organisation-policy
-change, a live Stripe key, general email sending, a merge to `main`.
+**Excluded by construction, not by configuration:** the 302 live in another
+project. No tenant is enabled, no toggle protects them, and nothing in this plan
+names that project.
 
-**Two things must happen before provisioning, and one is code:**
+**One thing I still cannot supply, and will not invent:** the instance's tier,
+storage headroom and connection capacity — §4.5. `gcloud` is not installed here.
+Either grant `roles/cloudsql.viewer` + `roles/monitoring.viewer` on
+`accqui-rewards-staging` and install `gcloud`, or paste the output of the three
+read-only commands in §4.5. I will read the numbers and confirm headroom before
+anything is created.
 
-1. **§5.3 — the tenant check in the Rewards verifier.** Without it, staging
-   tokens and production-tenant tokens are indistinguishable to Rewards. Say the
-   word and I will write it as its own reviewed commit.
-2. **§5.4 — confirm `accqui-platform-staging`'s tier, storage headroom and
-   connection limit**, and confirm with `accqui-mobile` which instance the
-   Rewards ledger uses. Neither number is in this repository, and I will not
-   guess them.
+**Already done and awaiting your review:** accqui-mobile **#12**, the tenant
+enforcement, on its own branch with 7 tests and no hosted change.
 
-Reply with the go-ahead for the table above and an answer on those two, and I
-will provision exactly that and nothing else.
+Reply with the go-ahead for the table above plus those numbers, and I will
+provision exactly that and nothing else.

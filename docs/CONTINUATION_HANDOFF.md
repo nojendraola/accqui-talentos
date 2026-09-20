@@ -578,6 +578,54 @@ any HTTP call, which is why the live credential made no difference.
 **Sending is off again.** The website was restarted from its own env: no `RESEND_API_KEY`
 anywhere in its process tree, no `EVENTS_MAIL_ENABLED`, and the internal route answers 503.
 
+### STAGING: AN ISOLATED ENVIRONMENT ALREADY EXISTS (20 September 2026)
+
+Reading **both** repositories properly found what two drafts had proposed building.
+`accqui-mobile/docs/cto/STAGING_DEPLOYMENT_RECORD.md` records a live, verified, isolated
+staging project: **`accqui-rewards-staging`**, `europe-west2`, its own Cloud SQL instance
+and `accqui` database, `accqui-rewards-api-staging` and `-worker-staging` deployed, a
+migration-job pattern, **its own Identity Platform project**, and **a £50/month budget
+alert already in place**. `/health/ready` 200 against real Cloud SQL; database privilege
+verification 100 passed; the API login cannot create databases or roles.
+
+**Three consequences.**
+
+1. **The 302 imported accounts are excluded by a PROJECT BOUNDARY, not a toggle.** They are
+   platform staging identities in the talentos environment's tenant. `accqui-rewards-staging`
+   is a different Google Cloud project with its own Identity Platform, so the two synthetic
+   test accounts are created there and the platform tenant is never enabled, configured or
+   referenced.
+2. **No load balancer and no IAP.** The existing verified convention is a public `*.run.app`
+   with application authentication — proved in that record: "a protected points request
+   without a Firebase bearer token returns 401", which only the application can answer.
+   That removes the largest cost line. Cloud Run IAM: `allUsers` on the website and the
+   Events API (Stripe must reach the webhook), **Cloud Scheduler only** on the worker, the
+   Events SA only on Rewards. Every Events route already requires a session, a grant, a
+   device credential or a valid Stripe signature. Hardened IAP+LB stays available at
+   +£15–20 and needs no code change.
+3. **Cost revised to £6–28/month**, with the recommendation to raise the existing alert
+   £50 → £75 rather than create a budget. A budget still stops nothing.
+
+**Cloud SQL capacity is still UNKNOWN and is not guessed.** `gcloud`, `gsutil` and `bq` are
+**not installed on this machine**, so the authorised read-only commands could not be run.
+The exact three commands and the exact roles needed (`cloudsql.viewer`, `monitoring.viewer`
+on `accqui-rewards-staging`) are written out in §4.5 of the plan.
+
+**Tenant enforcement shipped as accqui-mobile PR #12**, `c85562e`, isolated branch
+`claude/rewards-identity-tenant-check`. `createIdentityPlatformVerifier` never read
+`firebase.tenant`, and tenanted tokens share the issuer and audience of project-level ones,
+so it accepted every population in the project at once. Now: no tenant configured =
+enforced project-level, a tenanted token is refused; a tenant configured = only that
+tenant, and an untenanted token is refused. Tightening project-level mode was checked, not
+assumed — Supabase is still the production identity authority and the only tenant is
+disabled. **The website verifier on `main` was already tenant-aware** (`actor.ts` verifies
+"signature, audience, issuer, expiry, tenant and user state"); the Rewards backend was the
+one lagging. Seven tests; removing the guard fails five. Backend **231/231**, root
+**477/477**, `tsc` clean, staging static checks **35 passed**.
+
+**Candidate pointer moved after checks passed:** `candidate/events-staging-rewards` →
+`c85562e`, still containing #7, #10, #11 and `main`.
+
 ### STAGING PLAN CORRECTED, AND A VERIFIER GAP FOUND (20 September 2026)
 
 Five corrections to the first draft, in `docs/architecture/events-staging-candidate.md`:
