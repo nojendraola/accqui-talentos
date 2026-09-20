@@ -135,6 +135,23 @@ describe("payment provider selection", () => {
     assert.equal(resolveWebhookSecret({ NODE_ENV: "production", EVENTS_DEV_PAYMENTS: "true" }), null);
   });
 
+  it("a HOSTED deployment with no Stripe key takes no payments, even with the dev flag set", () => {
+    // The hosted staging shape: the container pins NODE_ENV=production and
+    // STRIPE_SECRET_KEY is absent until test credentials are configured.
+    // Selecting the simulator here would be the worst available outcome — the
+    // service would issue tickets for payments that never happened, and a
+    // staging run would look like a successful purchase journey.
+    //
+    // The dev flag is set on purpose: copying a local env file into a hosted
+    // deployment is exactly how this would happen by accident.
+    const hosted = { NODE_ENV: "production", EVENTS_DEV_PAYMENTS: "true" };
+    assert.equal(resolvePaymentProvider(hosted), null, "no payment provider");
+    assert.equal(resolveWebhookSecret(hosted), null, "and no webhook secret");
+    // Both halves matter. A provider with no secret would take payments whose
+    // webhooks it could not verify; a secret with no provider would verify
+    // deliveries for payments nothing could have taken.
+  });
+
   it("enables card only, and not automatic payment methods", () => {
     // Delayed-notification methods (Bacs, SEPA, Pay by Bank, bank transfers)
     // can take 5-14 business days to reach a definitive outcome. A hold is never
