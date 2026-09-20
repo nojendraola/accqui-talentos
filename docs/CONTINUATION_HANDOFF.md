@@ -578,6 +578,52 @@ any HTTP call, which is why the live credential made no difference.
 **Sending is off again.** The website was restarted from its own env: no `RESEND_API_KEY`
 anywhere in its process tree, no `EVENTS_MAIL_ENABLED`, and the internal route answers 503.
 
+### ROUTE AUDIT AND IAM CORRECTIONS — NOT READY TO PROVISION (20 September 2026)
+
+**`gcloud` is genuinely absent, and so is any credential.** Searched beyond PATH: no binary
+under `$HOME`, `/opt` or `/usr/local`, no Homebrew cask or formula, **no `~/.config/gcloud`
+at all**, and Docker's daemon is not running. So read-only inspection failed for want of a
+client AND a credential, not a role. Minimal install/login steps are written down in §4.7
+and deliberately not run.
+
+**Two corrections that were mine, not the reviewer's to catch:**
+
+1. **The proposed `run.invoker` grant on Rewards would have broken existing clients.**
+   Rewards authenticates callers in the APPLICATION — `createGoogleOidcInvokerVerifier`
+   checks Google issuance, its own URL as audience, and an allowlist of caller emails —
+   which is why the deployed staging API answers **401** rather than being refused at the
+   edge. The mobile app sends a Firebase token to a publicly reachable service and would
+   have been cut off. **The Rewards IAM policy is now not touched at all.**
+2. **The worker was an afterthought in my plan and is first-class in the design.**
+   `config.ts` reads `EVENTS_POINTS_API_SERVICE_ACCOUNT` **and**
+   `EVENTS_POINTS_WORKER_SERVICE_ACCOUNT` separately and refuses to boot with neither.
+   Both are **configuration** on the staging Rewards service; neither is a grant.
+
+**Two credentials coexist, documented in `rewards-adapter.js`:** `Authorization` carries the
+calling service's Google OIDC token from the Cloud Run metadata server (no key anywhere);
+`X-Accqui-Member-Authorization` carries the customer's session, on `reserve` alone. Everything
+after checkout runs on the service identity, "because a payment does not stop mattering when
+an access token expires an hour after checkout".
+
+**Every externally reachable route audited, not asserted.** Orders and `/v1/me/*` resolve the
+member per route (the repository filters `member_ref` in the WHERE clause, so a mismatch is a
+404); staff routes verify identity then read the grant live; scanner routes resolve the device
+once before any body runs; the webhook verifies a Stripe signature over raw bytes.
+**Deliberately open and returning only public data:** health (`{status}` only), the published
+catalogue (through the `published_events` view, so drafts cannot leak), and public ticket
+verification keys (labelled DEVELOPMENT). **The preview flag is a kill switch layered on top,
+never the mechanism** — the staff layout calls the same identity-then-grant check the service
+enforces.
+
+**Cost figure corrected: £6–28/month is INCREMENTAL.** What `accqui-rewards-staging` already
+spends is unrecorded, so the total is **UNKNOWN** and the existing £50 alert should be read,
+not raised blind.
+
+**NOT ASKING TO PROVISION YET.** Two reads outstanding: Cloud SQL tier/headroom/connections,
+and current staging spend. **CI has no evidence on either candidate** — GitHub Actions is
+blocked account-wide on billing; `571489d` and `c85562e` must be re-run and reported before
+either is described as green.
+
 ### STAGING: AN ISOLATED ENVIRONMENT ALREADY EXISTS (20 September 2026)
 
 Reading **both** repositories properly found what two drafts had proposed building.
