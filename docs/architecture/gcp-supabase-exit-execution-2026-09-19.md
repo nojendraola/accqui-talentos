@@ -268,6 +268,47 @@ Supabase remains the sole production authority, PR #75 remains unmerged, draft
 PR #78 is stacked on it, and no production authentication, database, storage,
 financial, rent or banking authority changed.
 
+## Admin-dashboard read authority — staging accepted
+
+The stacked `ola/gcp-admin-dashboard-authority` branch extends the accepted
+admin-shell repository to cover the `/admin` overview. Five non-draft pipeline
+counts and the ten newest submitted applicants now share one provider-neutral
+snapshot contract. Supabase remains the default source. The Cloud SQL adapter
+uses the verified UID in one transaction-local authorisation context and calls
+two staging-owned `SECURITY DEFINER` routines that independently require the
+current profile role to be `admin` or `super_admin`.
+
+Local evidence:
+
+- 78 unit files and 1,219 tests pass;
+- 111 GCP SQL, migration, reconciliation and boundary contracts pass;
+- application and E2E TypeScript pass;
+- ESLint passes with 17 pre-existing warnings and no errors;
+- the source-authority inventory reports 195 coupled files: 27 auth, 142
+  database, 18 storage and 40 client/configuration;
+- the complete security diff scan reports zero findings.
+
+Cloud Build `449361ff-701f-46a7-a8bb-203497304958` built exact commit `3a5b929`
+and published immutable digest
+`sha256:0cf34f74e89abca3a236c91695ddc7c21a8389ffea6a704f0994588017732a59`.
+The accepted staging sequence is:
+
+| Check | Evidence | Result |
+| --- | --- | --- |
+| Atomic install and catalog acceptance | `accqui-community-migrate-staging-f2zxp` | Both dashboard routines installed under the exact staging migration identity; two disabled identities plus one submitted and one draft applicant fixture created |
+| Runtime admin/non-admin acceptance | `accqui-community-accept-staging-pp5ww` | Admin aggregates and latest submitted row passed; draft exclusion, non-admin refusal and rollback parity passed under runtime IAM |
+| Exact fixture retirement | `accqui-community-migrate-staging-82w2c` | Both applicants, profiles and disabled identity projections were removed with exact tuple and row-count checks |
+| Parked migration inspection | `accqui-community-migrate-staging-ngjxq` | Non-mutating prerequisite inspection passed on the accepted digest |
+| Parked runtime inspection | `accqui-community-accept-staging-fvp9v` | Non-mutating least-privilege runtime inspection passed on the accepted digest |
+
+Both jobs are pinned to the accepted digest and parked at
+`inspect-prerequisites` / `inspect-runtime-prerequisites`. The retired
+non-admin fixture variable is absent. Temporary source-bucket object-viewer and
+repository-scoped Artifact Registry writer grants were removed and their
+absence rechecked. Draft PR #79 is stacked on #78. Supabase remains the sole
+production authority; no production authentication, database, storage,
+financial, rent or banking authority changed.
+
 ## Staging platform foundation and Community acceptance
 
 The previously empty `accqui_platform` database on the private PostgreSQL 17
