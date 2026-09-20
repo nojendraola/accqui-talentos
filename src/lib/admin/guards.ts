@@ -5,8 +5,8 @@
 //
 // Do NOT import this from a client component — it reads the user session.
 
+import { adminShellReadRepository } from "@/lib/admin/shell";
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
-import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export type AdminRole = "admin" | "super_admin";
 
@@ -19,7 +19,7 @@ export interface AdminContext {
 // Discriminated result so route handlers can return the right HTTP status.
 export type AdminAuth =
   | { ok: true; ctx: AdminContext }
-  | { ok: false; status: 401 | 403; error: string };
+  | { ok: false; status: 401 | 403 | 503; error: string };
 
 async function resolve(): Promise<{
   userId: string | null;
@@ -30,11 +30,7 @@ async function resolve(): Promise<{
   if (!current.ok) return { userId: null, role: "", email: "" };
   const userId = current.identity.userId;
 
-  const { data: profile } = await supabaseAdmin()
-    .from("profiles")
-    .select("role, email")
-    .eq("id", userId)
-    .maybeSingle();
+  const profile = await adminShellReadRepository().getAdminProfile({ userId });
 
   return {
     userId,
@@ -45,7 +41,16 @@ async function resolve(): Promise<{
 
 /** Allow `admin` OR `super_admin`. Use for generate/edit/transcript/scorecard/decision. */
 export async function authorizeAdmin(): Promise<AdminAuth> {
-  const r = await resolve();
+  let r: Awaited<ReturnType<typeof resolve>>;
+  try {
+    r = await resolve();
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      error: "Admin verification is temporarily unavailable.",
+    };
+  }
   if (!r.userId) return { ok: false, status: 401, error: "Not authenticated." };
   if (r.role !== "admin" && r.role !== "super_admin") {
     return { ok: false, status: 403, error: "Admin access required." };
@@ -58,7 +63,16 @@ export async function authorizeAdmin(): Promise<AdminAuth> {
 
 /** Allow `super_admin` ONLY (Founder / Super Admin). Use for feedback approve + send. */
 export async function authorizeSuperAdmin(): Promise<AdminAuth> {
-  const r = await resolve();
+  let r: Awaited<ReturnType<typeof resolve>>;
+  try {
+    r = await resolve();
+  } catch {
+    return {
+      ok: false,
+      status: 503,
+      error: "Admin verification is temporarily unavailable.",
+    };
+  }
   if (!r.userId) return { ok: false, status: 401, error: "Not authenticated." };
   if (r.role !== "super_admin") {
     return {

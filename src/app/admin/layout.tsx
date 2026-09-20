@@ -6,16 +6,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { adminShellReadRepository } from "@/lib/admin/shell";
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
-import { supabaseAdmin } from "@/lib/supabase/admin";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { AdminMobileNav } from "@/components/admin/AdminMobileNav";
 import { NotificationBell } from "@/components/NotificationBell";
 
-// Server-rendered on demand. This page reads Supabase, so prerendering it at
-// build time requires credentials the build environment does not (and should not)
-// have — an admin page baked into static HTML at build time is also the wrong
-// shape regardless of env.
+// Server-rendered on demand. This page reads an authenticated server-side data
+// provider, so prerendering it at build time would require credentials the build
+// environment does not (and should not) have. An admin page baked into static
+// HTML at build time is also the wrong shape regardless of provider.
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
@@ -46,7 +46,7 @@ export default async function AdminLayout({
 
   // Paused-template banner — a paused email template skips every send
   // silently, so the fact must be visible on every admin page, not only on
-  // /admin/emails. The service-role read happens only after the provider-neutral
+  // /admin/emails. The privileged read happens only after the provider-neutral
   // identity has resolved and that exact id has an admin profile. Resilient by
   // design: a failed read renders no banner rather than crashing the whole admin
   // shell — the Email health page still surfaces the resulting skipped sends.
@@ -54,41 +54,26 @@ export default async function AdminLayout({
   if (!designPreview) {
     const current = await currentBrowserIdentity();
     if (!current.ok) redirect("/");
-    const supabase = supabaseAdmin();
-
-    const { data: accountProfile } = await supabase
-      .from("profiles")
-      .select("role, full_name, email")
-      .eq("id", current.identity.userId)
-      .maybeSingle();
-
-    if (
-      !accountProfile ||
-      (accountProfile.role !== "admin" &&
-        accountProfile.role !== "super_admin")
-    ) {
-      redirect("/");
-    }
+    const actor = { userId: current.identity.userId };
+    const repository = adminShellReadRepository();
+    const accountProfile = await repository.getAdminProfile(actor);
+    if (!accountProfile) redirect("/");
 
     profile = {
       role: accountProfile.role,
-      full_name: accountProfile.full_name,
+      full_name: accountProfile.fullName,
       email: accountProfile.email,
     };
 
     try {
-      const { data: pausedRows, error: pausedError } = await supabase
-        .from("email_template_overrides")
-        .select("template_key")
-        .eq("disabled", true)
-        .order("template_key", { ascending: true });
-      if (pausedError) {
-        console.error("admin/layout paused-templates read error:", pausedError);
-      } else {
-        pausedTemplateKeys = (pausedRows ?? []).map((r) => r.template_key);
-      }
-    } catch (err) {
-      console.error("admin/layout paused-templates read threw:", err);
+      pausedTemplateKeys = [
+        ...(await repository.listPausedTemplateKeys(actor)),
+      ];
+    } catch {
+      console.error("[admin-shell-read]", {
+        operation: "paused_template_keys",
+        status: "failed",
+      });
     }
   }
 

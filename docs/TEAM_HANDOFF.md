@@ -134,6 +134,20 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   review; do not merge or enable production authority without separate
   approval. The outer `/admin` layout remains a separate Supabase dependency
   and is the next admin-shell seam.
+- The stacked `ola/gcp-admin-shell-authority` branch now moves that outer
+  `/admin` layout and the shared admin guards behind a provider-neutral,
+  exact-UID read contract. Supabase remains the default. Cloud SQL authority is
+  refused outside the exact staging target, requires Identity Platform, and
+  uses two actor-bound `SECURITY DEFINER` reads with no direct runtime access to
+  global email-template state. The SQL installer is intrinsically staging-only
+  and rejects the wrong database, session identity or current identity. Local
+  validation passes 1,218 unit tests, 107 GCP contracts, strict application and
+  E2E TypeScript, lint with 17 pre-existing warnings, and a complete 23-path
+  security diff review with no reportable findings. The source inventory is
+  196 coupled files: 27 authentication, 143 database, 18 storage and 40
+  client/configuration. Live staging installation, runtime admin/non-admin
+  acceptance and exact fixture retirement are still pending; production
+  authority and PR #75 remain unchanged.
 
 - Dependency remediation is in PR #24, owned by Codex on
   `fix/rewards-web-dependency-vulnerabilities` (created before this team's

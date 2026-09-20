@@ -21,6 +21,7 @@ const EXPECTED = Object.freeze({
     "accqui-platform-runtime-stg@accqui-rewards-production.iam",
   authorityApproval: "I_APPROVE_COMMUNITY_STAGING_004_006",
   adminApproval: "I_APPROVE_COMMUNITY_STAGING_007_009",
+  adminShellApproval: "I_APPROVE_ADMIN_SHELL_STAGING_001_003",
 });
 
 const PHASES = new Set([
@@ -33,16 +34,25 @@ const PHASES = new Set([
   "install-community-admin-authority",
   "accept-community-admin-runtime",
   "cleanup-community-admin-fixtures",
+  "install-admin-shell-authority",
+  "accept-admin-shell-runtime",
+  "cleanup-admin-shell-fixtures",
 ]);
 const ADMIN_PHASES = new Set([
   "install-community-admin-authority",
   "accept-community-admin-runtime",
   "cleanup-community-admin-fixtures",
 ]);
+const ADMIN_SHELL_PHASES = new Set([
+  "install-admin-shell-authority",
+  "accept-admin-shell-runtime",
+  "cleanup-admin-shell-fixtures",
+]);
 const RUNTIME_PHASES = new Set([
   "inspect-runtime-prerequisites",
   "accept-runtime",
   "accept-community-admin-runtime",
+  "accept-admin-shell-runtime",
 ]);
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -66,7 +76,7 @@ function required(environment, name) {
 export function assertBoundary(environment) {
   const phase = required(environment, "ACCQUI_COMMUNITY_STAGING_PHASE");
   const actorId = required(environment, "ACCQUI_COMMUNITY_STAGING_ACTOR_ID");
-  const nonAdminActorId = ADMIN_PHASES.has(phase)
+  const nonAdminActorId = ADMIN_PHASES.has(phase) || ADMIN_SHELL_PHASES.has(phase)
     ? required(
       environment,
       "ACCQUI_COMMUNITY_STAGING_NON_ADMIN_ACTOR_ID",
@@ -105,9 +115,11 @@ export function assertBoundary(environment) {
       );
     }
   }
-  const expectedApproval = ADMIN_PHASES.has(phase)
-    ? EXPECTED.adminApproval
-    : EXPECTED.authorityApproval;
+  const expectedApproval = ADMIN_SHELL_PHASES.has(phase)
+    ? EXPECTED.adminShellApproval
+    : ADMIN_PHASES.has(phase)
+      ? EXPECTED.adminApproval
+      : EXPECTED.authorityApproval;
   if (values.approval !== expectedApproval) {
     throw new CommunityStagingMigrationError("BOUNDARY_APPROVAL_MISMATCH");
   }
@@ -757,6 +769,233 @@ async function cleanupCommunityAdminFixtures(client, boundary) {
   return { isolatedAdminFixturesRetired: true };
 }
 
+function adminShellFixtureEmails(boundary) {
+  return {
+    admin: `admin-shell-acceptance-${boundary.actorId}@invalid.accqui.test`,
+    nonAdmin:
+      `admin-shell-member-${boundary.nonAdminActorId}@invalid.accqui.test`,
+  };
+}
+
+const ADMIN_SHELL_TEMPLATE_KEY = "__accqui_admin_shell_acceptance__";
+
+async function installAdminShellAuthority(client, boundary) {
+  const emails = adminShellFixtureEmails(boundary);
+  const prerequisite = await client.query(`
+    SELECT
+      pg_catalog.to_regclass('accqui_runtime.schema_migrations') IS NOT NULL
+        AS migration_registry,
+      pg_catalog.to_regprocedure('app_identity.current_user_id()') IS NOT NULL
+        AS identity_helper,
+      pg_catalog.to_regclass('app_identity.users') IS NOT NULL
+        AS identity_users,
+      pg_catalog.to_regclass('public.profiles') IS NOT NULL AS profiles,
+      pg_catalog.to_regclass('public.email_template_overrides') IS NOT NULL
+        AS email_template_overrides,
+      pg_catalog.to_regprocedure(
+        'accqui_runtime.admin_shell_profile()'
+      ) IS NULL AS admin_shell_absent
+  `);
+  if (Object.values(prerequisite.rows[0] ?? {}).some((value) => value !== true)) {
+    throw new CommunityStagingMigrationError(
+      "ADMIN_SHELL_FOUNDATION_PREREQUISITE_MISMATCH",
+    );
+  }
+
+  const collision = await client.query(
+    `
+      SELECT
+        (SELECT pg_catalog.count(*)::int
+         FROM app_identity.users
+         WHERE id = ANY($1::uuid[]) OR email = ANY($2::text[])) AS users,
+        (SELECT pg_catalog.count(*)::int
+         FROM public.profiles
+         WHERE id = ANY($1::uuid[]) OR email = ANY($2::text[])) AS profiles,
+        (SELECT pg_catalog.count(*)::int
+         FROM public.email_template_overrides
+         WHERE template_key = $3::text) AS templates
+    `,
+    [
+      [boundary.actorId, boundary.nonAdminActorId],
+      [emails.admin, emails.nonAdmin],
+      ADMIN_SHELL_TEMPLATE_KEY,
+    ],
+  );
+  if (Object.values(collision.rows[0] ?? {}).some((value) => value !== 0)) {
+    throw new CommunityStagingMigrationError("ADMIN_SHELL_FIXTURE_COLLISION");
+  }
+
+  const steps = await Promise.all([
+    ["admin-shell/001_admin_shell_read_authority.sql", "COMMIT;"],
+    ["admin-shell/002_admin_shell_read_acceptance.sql", "ROLLBACK;"],
+  ].map(async ([name, terminal]) => ({
+    sql: await readFile(join(sqlDirectory, name), "utf8"),
+    terminal,
+  })));
+
+  await client.query("BEGIN");
+  try {
+    const users = await client.query(
+      `
+        INSERT INTO app_identity.users (
+          id,
+          email,
+          status,
+          created_at,
+          updated_at
+        )
+        VALUES
+          ($1::uuid, $2::text, 'DISABLED', now(), now()),
+          ($3::uuid, $4::text, 'DISABLED', now(), now())
+        RETURNING id
+      `,
+      [
+        boundary.actorId,
+        emails.admin,
+        boundary.nonAdminActorId,
+        emails.nonAdmin,
+      ],
+    );
+    const profiles = await client.query(
+      `
+        INSERT INTO public.profiles (id, email, full_name, role)
+        VALUES
+          ($1::uuid, $2::text, 'Admin Shell Acceptance',
+            'super_admin'::public.user_role),
+          ($3::uuid, $4::text, 'Admin Shell Member',
+            'applicant'::public.user_role)
+        RETURNING id
+      `,
+      [
+        boundary.actorId,
+        emails.admin,
+        boundary.nonAdminActorId,
+        emails.nonAdmin,
+      ],
+    );
+    const template = await client.query(
+      `
+        INSERT INTO public.email_template_overrides (
+          template_key,
+          disabled
+        )
+        VALUES ($1::text, true)
+        RETURNING template_key
+      `,
+      [ADMIN_SHELL_TEMPLATE_KEY],
+    );
+    if (
+      users.rowCount !== 2 ||
+      profiles.rowCount !== 2 ||
+      template.rowCount !== 1
+    ) {
+      throw new CommunityStagingMigrationError(
+        "ADMIN_SHELL_FIXTURE_CREATE_FAILED",
+      );
+    }
+    await applyMigrationStepsWithinTransaction(client, steps);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  }
+
+  const installed = await client.query(`
+    SELECT pg_catalog.count(*)::int AS count
+    FROM accqui_runtime.schema_migrations
+    WHERE migration_key = 'admin-shell/001_admin_shell_read_authority'
+  `);
+  if (installed.rows[0]?.count !== 1) {
+    throw new CommunityStagingMigrationError(
+      "ADMIN_SHELL_MIGRATION_NOT_RECORDED",
+    );
+  }
+  return {
+    adminShellAuthorityInstalled: true,
+    isolatedAdminShellFixturesCreated: true,
+  };
+}
+
+async function acceptAdminShellRuntime(client, boundary) {
+  await runRuntimeAcceptanceStep(1, async () => {
+    await client.query(
+      await readSql("admin-shell/003_admin_shell_runtime_acceptance.sql", {
+        admin_shell_acceptance_actor_id: boundary.actorId,
+        admin_shell_non_admin_actor_id: boundary.nonAdminActorId,
+      }),
+    );
+  });
+  return {
+    adminShellRuntimeAcceptance: true,
+    nonAdminRefusalAccepted: true,
+    rollbackExact: true,
+  };
+}
+
+async function cleanupAdminShellFixtures(client, boundary) {
+  const emails = adminShellFixtureEmails(boundary);
+  await client.query("BEGIN");
+  try {
+    await client.query(
+      "SELECT pg_catalog.set_config('app.current_user_id', $1::text, true)",
+      [boundary.actorId],
+    );
+    const template = await client.query(
+      `
+        DELETE FROM public.email_template_overrides
+        WHERE template_key = $1::text
+          AND disabled IS TRUE
+      `,
+      [ADMIN_SHELL_TEMPLATE_KEY],
+    );
+    const profiles = await client.query(
+      `
+        DELETE FROM public.profiles
+        WHERE (id, email) IN (
+          ($1::uuid, $2::text),
+          ($3::uuid, $4::text)
+        )
+      `,
+      [
+        boundary.actorId,
+        emails.admin,
+        boundary.nonAdminActorId,
+        emails.nonAdmin,
+      ],
+    );
+    const users = await client.query(
+      `
+        DELETE FROM app_identity.users
+        WHERE status = 'DISABLED'
+          AND (id, email) IN (
+            ($1::uuid, $2::text),
+            ($3::uuid, $4::text)
+          )
+      `,
+      [
+        boundary.actorId,
+        emails.admin,
+        boundary.nonAdminActorId,
+        emails.nonAdmin,
+      ],
+    );
+    if (
+      template.rowCount !== 1 ||
+      profiles.rowCount !== 2 ||
+      users.rowCount !== 2
+    ) {
+      throw new CommunityStagingMigrationError(
+        "ADMIN_SHELL_FIXTURE_CLEANUP_MISMATCH",
+      );
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  }
+  return { isolatedAdminShellFixturesRetired: true };
+}
+
 async function cleanupFixture(client, boundary) {
   const fixtureEmail = `community-acceptance-${boundary.actorId}@invalid.accqui.test`;
   const dependentRows = await client.query(
@@ -811,9 +1050,15 @@ export async function main(environment = process.env) {
                 ? await cleanupFixture(client, boundary)
                 : boundary.phase === "install-community-admin-authority"
                   ? await installCommunityAdminAuthority(client, boundary)
-                  : boundary.phase === "accept-community-admin-runtime"
-                    ? await acceptCommunityAdminRuntime(client, boundary)
-                    : await cleanupCommunityAdminFixtures(client, boundary);
+                : boundary.phase === "accept-community-admin-runtime"
+                  ? await acceptCommunityAdminRuntime(client, boundary)
+                  : boundary.phase === "cleanup-community-admin-fixtures"
+                    ? await cleanupCommunityAdminFixtures(client, boundary)
+                    : boundary.phase === "install-admin-shell-authority"
+                      ? await installAdminShellAuthority(client, boundary)
+                      : boundary.phase === "accept-admin-shell-runtime"
+                        ? await acceptAdminShellRuntime(client, boundary)
+                        : await cleanupAdminShellFixtures(client, boundary);
       process.stdout.write(`${JSON.stringify({
         ok: true,
         phase: boundary.phase,

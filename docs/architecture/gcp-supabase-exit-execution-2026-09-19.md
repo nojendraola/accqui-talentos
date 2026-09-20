@@ -204,6 +204,51 @@ application rows. Supabase remains the production Community authority and no
 production flag, database, identity, storage, financial, rent or banking
 authority changed.
 
+## Outer admin-shell read authority slice
+
+The stacked `ola/gcp-admin-shell-authority` branch removes direct Supabase
+imports from the outer `/admin` layout and shared `authorizeAdmin` /
+`authorizeSuperAdmin` guards. Both now resolve a server-verified browser UID
+and delegate profile authorization to one provider-neutral repository. The
+layout obtains paused email-template keys through the same boundary only after
+the exact actor has an `admin` or `super_admin` profile.
+
+Supabase remains the default and rollback-period authority. Shadow mode always
+returns the Supabase result and emits only operation, provider and match status.
+Cloud SQL authority is allowed only for the exact staging project, instance,
+database and runtime IAM user, with its explicit authority flag and
+Identity Platform browser mode. Production Cloud SQL authority remains refused.
+
+Cloud SQL exposes two fixed, actor-bound `SECURITY DEFINER` functions with an
+empty search path. The profile function returns only the transaction actor and
+only for an administrative role. The paused-template function repeats that
+role check before reading global operational state. Public execution and direct
+runtime access to `email_template_overrides` are revoked; catalog acceptance
+also rejects unexpected execute grantees and runtime grant options. The
+installer itself now accepts only the exact staging migration identity and
+`accqui_platform` database, so staging-only behavior does not depend solely on
+the runner.
+
+The existing Community staging runner has three separate admin-shell phases:
+atomic fixture creation plus installation/catalog acceptance, read-only
+runtime admin/non-admin acceptance, and exact disabled-fixture retirement. It
+uses a dedicated approval literal and separate migration/runtime IAM database
+identities. No actor UUID, email, row data or provider diagnostic is emitted.
+
+Local evidence before live staging execution:
+
+- 78 unit files and 1,218 tests pass;
+- 107 GCP SQL, migration, reconciliation and boundary contracts pass;
+- application and E2E TypeScript pass;
+- ESLint passes with 17 pre-existing warnings and no errors;
+- the source-authority inventory reports 196 coupled files: 27 auth, 143
+  database, 18 storage and 40 client/configuration;
+- the immutable 23-path security diff scan reports zero findings.
+
+No SQL from this slice has yet been applied to staging. Supabase remains the
+sole production authority, PR #75 remains unmerged, and no authentication,
+storage, financial, rent or banking authority changed.
+
 ## Staging platform foundation and Community acceptance
 
 The previously empty `accqui_platform` database on the private PostgreSQL 17
