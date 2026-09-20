@@ -69,7 +69,7 @@ function assertCloudSqlAuthority(environment: CommunityEnvironment): void {
 async function supabaseRepository(): Promise<CommunityRepository> {
   return new SupabaseCommunityRepository(
     await supabaseServer(),
-    supabaseAdmin(),
+    supabaseAdmin,
   );
 }
 

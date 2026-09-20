@@ -99,7 +99,7 @@ export class SupabaseCommunityRepository implements CommunityRepository {
     // requireAdmin() succeeds, preserving the legacy RLS-bypass boundary for
     // moderation tables that intentionally have no admin write policies.
     private readonly db: SupabaseClient<Database>,
-    private readonly adminDb: SupabaseClient<Database>,
+    private readonly createAdminDb: () => SupabaseClient<Database>,
   ) {}
 
   async getAdminContext(
@@ -351,7 +351,8 @@ export class SupabaseCommunityRepository implements CommunityRepository {
     command: CreateAnnouncementCommand,
   ): Promise<string> {
     const { userId, context } = await this.requireAdmin(actor);
-    const { data, error } = await this.adminDb
+    const adminDb = this.createAdminDb();
+    const { data, error } = await adminDb
       .from("community_posts")
       .insert({
         title: command.title,
@@ -365,7 +366,7 @@ export class SupabaseCommunityRepository implements CommunityRepository {
     if (error || !data?.id) {
       throw new CommunityRepositoryError("COMMUNITY_SUPABASE_WRITE_FAILED");
     }
-    await this.adminDb.from("audit_logs").insert({
+    await adminDb.from("audit_logs").insert({
       action: "community.announcement.create",
       entity_type: "community_post",
       entity_id: data.id,
@@ -381,7 +382,8 @@ export class SupabaseCommunityRepository implements CommunityRepository {
     command: CreateEventCommand,
   ): Promise<string> {
     const { userId, context } = await this.requireAdmin(actor);
-    const { data, error } = await this.adminDb
+    const adminDb = this.createAdminDb();
+    const { data, error } = await adminDb
       .from("community_events")
       .insert({
         title: command.title,
@@ -395,7 +397,7 @@ export class SupabaseCommunityRepository implements CommunityRepository {
     if (error || !data?.id) {
       throw new CommunityRepositoryError("COMMUNITY_SUPABASE_WRITE_FAILED");
     }
-    await this.adminDb.from("audit_logs").insert({
+    await adminDb.from("audit_logs").insert({
       action: "community.event.create",
       entity_type: "community_event",
       entity_id: data.id,
@@ -409,7 +411,8 @@ export class SupabaseCommunityRepository implements CommunityRepository {
   async deletePost(actor: CommunityActor, postId: string): Promise<boolean> {
     const id = requireCommunityUuid(postId);
     const { userId, context } = await this.requireAdmin(actor);
-    const existing = await this.adminDb
+    const adminDb = this.createAdminDb();
+    const existing = await adminDb
       .from("community_posts")
       .select("title, kind")
       .eq("id", id)
@@ -418,7 +421,7 @@ export class SupabaseCommunityRepository implements CommunityRepository {
       throw new CommunityRepositoryError("COMMUNITY_SUPABASE_WRITE_FAILED");
     }
     if (!existing.data) return false;
-    const deleted = await this.adminDb
+    const deleted = await adminDb
       .from("community_posts")
       .delete()
       .eq("id", id)
@@ -427,7 +430,7 @@ export class SupabaseCommunityRepository implements CommunityRepository {
     if (deleted.error || !deleted.data) {
       throw new CommunityRepositoryError("COMMUNITY_SUPABASE_WRITE_FAILED");
     }
-    await this.adminDb.from("audit_logs").insert({
+    await adminDb.from("audit_logs").insert({
       action: "community.post.delete",
       entity_type: "community_post",
       entity_id: id,
@@ -441,7 +444,8 @@ export class SupabaseCommunityRepository implements CommunityRepository {
   async deleteEvent(actor: CommunityActor, eventId: string): Promise<boolean> {
     const id = requireCommunityUuid(eventId);
     const { userId, context } = await this.requireAdmin(actor);
-    const existing = await this.adminDb
+    const adminDb = this.createAdminDb();
+    const existing = await adminDb
       .from("community_events")
       .select("title")
       .eq("id", id)
@@ -450,7 +454,7 @@ export class SupabaseCommunityRepository implements CommunityRepository {
       throw new CommunityRepositoryError("COMMUNITY_SUPABASE_WRITE_FAILED");
     }
     if (!existing.data) return false;
-    const deleted = await this.adminDb
+    const deleted = await adminDb
       .from("community_events")
       .delete()
       .eq("id", id)
@@ -459,7 +463,7 @@ export class SupabaseCommunityRepository implements CommunityRepository {
     if (deleted.error || !deleted.data) {
       throw new CommunityRepositoryError("COMMUNITY_SUPABASE_WRITE_FAILED");
     }
-    await this.adminDb.from("audit_logs").insert({
+    await adminDb.from("audit_logs").insert({
       action: "community.event.delete",
       entity_type: "community_event",
       entity_id: id,
@@ -477,7 +481,8 @@ export class SupabaseCommunityRepository implements CommunityRepository {
   ): Promise<boolean> {
     const id = requireCommunityUuid(postId);
     const { userId, context } = await this.requireAdmin(actor);
-    const result = await this.adminDb
+    const adminDb = this.createAdminDb();
+    const result = await adminDb
       .from("community_posts")
       .update({ pinned })
       .eq("id", id)
@@ -488,7 +493,7 @@ export class SupabaseCommunityRepository implements CommunityRepository {
       throw new CommunityRepositoryError("COMMUNITY_SUPABASE_WRITE_FAILED");
     }
     if (!result.data) return false;
-    await this.adminDb.from("audit_logs").insert({
+    await adminDb.from("audit_logs").insert({
       action: pinned ? "community.post.pin" : "community.post.unpin",
       entity_type: "community_post",
       entity_id: id,

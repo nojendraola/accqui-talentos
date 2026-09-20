@@ -489,7 +489,11 @@ describe("SupabaseCommunityRepository", () => {
         };
       },
     } as unknown as SupabaseClient<Database>;
-    const repository = new SupabaseCommunityRepository(sessionDb, adminDb);
+    const createAdminDb = vi.fn(() => adminDb);
+    const repository = new SupabaseCommunityRepository(
+      sessionDb,
+      createAdminDb,
+    );
 
     await expect(repository.createAnnouncement(actor, {
       title: "News",
@@ -497,7 +501,36 @@ describe("SupabaseCommunityRepository", () => {
       pinned: true,
     })).resolves.toBe(postId);
     expect(sessionTables).toEqual(["profiles"]);
+    expect(createAdminDb).toHaveBeenCalledOnce();
     expect(privilegedTables).toEqual(["community_posts", "audit_logs"]);
+  });
+
+  it("does not construct the privileged client for session-bound reads", async () => {
+    const sessionDb = {
+      from() {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  async maybeSingle() {
+                    return { data: null, error: null };
+                  },
+                };
+              },
+            };
+          },
+        };
+      },
+    } as unknown as SupabaseClient<Database>;
+    const createAdminDb = vi.fn(() => fakeSupabase());
+    const repository = new SupabaseCommunityRepository(
+      sessionDb,
+      createAdminDb,
+    );
+
+    await expect(repository.getAdminContext(actor)).resolves.toBeNull();
+    expect(createAdminDb).not.toHaveBeenCalled();
   });
 });
 
@@ -575,7 +608,7 @@ describe("communityRepository selection", () => {
       communityRepository({
         environment: {},
         supabase: async () =>
-          new SupabaseCommunityRepository(fakeSupabase(), fakeSupabase()),
+          new SupabaseCommunityRepository(fakeSupabase(), fakeSupabase),
       }),
     ).resolves.toBeInstanceOf(SupabaseCommunityRepository);
   });
