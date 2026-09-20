@@ -578,6 +578,46 @@ any HTTP call, which is why the live credential made no difference.
 **Sending is off again.** The website was restarted from its own env: no `RESEND_API_KEY`
 anywhere in its process tree, no `EVENTS_MAIL_ENABLED`, and the internal route answers 503.
 
+### CI HISTORY RECONCILED — the candidate's green run is real and still stands
+
+GitHub Actions began failing account-wide on billing between **00:48 and 11:26 on
+20 September**; those jobs never start (3–5s) and the annotation reads *"The job was not
+started because recent account payments have failed or your spending limit needs to be
+increased."* That is **not** a test result, and none of it lands on the code.
+
+| Commit | Contents | CI | Reading |
+| --- | --- | --- | --- |
+| **`571489d`** | **CODE** — the artwork feature, 8 files | **success**, run 35477739563, 20 Sep 00:03Z | **The website candidate. Genuine historical evidence, and still valid: every commit after it is documentation only, so the code CI ran against is exactly the code proposed.** |
+| `3bdee98` | docs only | success, 00:19Z | |
+| `1cbc29d` | docs only | success, 00:48Z | last run before billing failed |
+| `38278d2`, `150a100`, `58f3c4a` | docs only | failure, 11:26–11:36Z | **billing, never started** — says nothing about any code |
+
+**Rewards is different and weaker, and must not be described the same way.**
+
+| Commit | Contents | CI |
+| --- | --- | --- |
+| `7cb5b83` | the firebase-admin bump | CI, Staging gate, Container smoke — **all success**, 00:46Z |
+| **`c85562e`** | **CODE** — the tenant fix. **The candidate.** | **all three failed on billing at 11:21Z — NO CI EVIDENCE AT ALL** |
+
+So: the website candidate has a real green run; **the Rewards candidate has none**, only
+local evidence (backend 231/231, root 477/477, `tsc` clean, 35 static checks, and a mutation
+check where removing the guard fails 5 of 7). Its *parent* is green. **Neither candidate may
+be called "green" as a pair until CI re-runs on `571489d` and `c85562e` after billing is
+fixed.**
+
+### gcloud INSTALLED, isolated configuration ready, sign-in pending
+
+`brew install --cask google-cloud-sdk` → **Google Cloud SDK 585.0.0** at
+`/opt/homebrew/share/google-cloud-sdk/bin` (also linked at `/opt/homebrew/bin/gcloud`).
+
+**Isolation verified, not assumed:** configuration `accqui-events-readonly` created with
+`--no-activate` and given `project = accqui-rewards-staging`. `gcloud config configurations
+list` shows `default` still `IS_ACTIVE` with **no account and no project**, and there is
+**no `application_default_credentials.json`** — ADC was deliberately not configured.
+
+Inspection is blocked only on the owner running `gcloud auth login` against that
+configuration; no credential exists yet.
+
 ### ROUTE AUDIT AND IAM CORRECTIONS — NOT READY TO PROVISION (20 September 2026)
 
 **`gcloud` is genuinely absent, and so is any credential.** Searched beyond PATH: no binary
