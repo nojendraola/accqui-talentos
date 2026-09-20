@@ -3,6 +3,8 @@ import "server-only";
 import { isDeepStrictEqual } from "node:util";
 import type {
   AdminShellActor,
+  AdminApplicationsPage,
+  AdminApplicationsQuery,
   AdminDashboardSnapshot,
   AdminShellProfile,
   AdminShellReadRepository,
@@ -11,7 +13,8 @@ import type {
 export type AdminShellShadowOperation =
   | "profile"
   | "paused_template_keys"
-  | "dashboard_snapshot";
+  | "dashboard_snapshot"
+  | "applications_page";
 export type AdminShellShadowStatus =
   | "MATCH"
   | "MISMATCH"
@@ -84,6 +87,17 @@ implements AdminShellReadRepository {
       "dashboard_snapshot",
       () => this.authoritative.getDashboardSnapshot(actor),
       () => this.shadow.getDashboardSnapshot(actor),
+    );
+  }
+
+  listApplications(
+    actor: AdminShellActor,
+    query: AdminApplicationsQuery,
+  ): Promise<AdminApplicationsPage> {
+    return this.compare(
+      "applications_page",
+      () => this.authoritative.listApplications(actor, query),
+      () => this.shadow.listApplications(actor, query),
     );
   }
 }

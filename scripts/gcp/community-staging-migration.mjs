@@ -23,6 +23,7 @@ const EXPECTED = Object.freeze({
   adminApproval: "I_APPROVE_COMMUNITY_STAGING_007_009",
   adminShellApproval: "I_APPROVE_ADMIN_SHELL_STAGING_001_003",
   adminDashboardApproval: "I_APPROVE_ADMIN_DASHBOARD_STAGING_004_006",
+  adminApplicationsApproval: "I_APPROVE_ADMIN_APPLICATIONS_STAGING_007_009",
 });
 
 const PHASES = new Set([
@@ -41,6 +42,9 @@ const PHASES = new Set([
   "install-admin-dashboard-authority",
   "accept-admin-dashboard-runtime",
   "cleanup-admin-dashboard-fixtures",
+  "install-admin-applications-authority",
+  "accept-admin-applications-runtime",
+  "cleanup-admin-applications-fixtures",
 ]);
 const ADMIN_PHASES = new Set([
   "install-community-admin-authority",
@@ -57,12 +61,18 @@ const ADMIN_DASHBOARD_PHASES = new Set([
   "accept-admin-dashboard-runtime",
   "cleanup-admin-dashboard-fixtures",
 ]);
+const ADMIN_APPLICATIONS_PHASES = new Set([
+  "install-admin-applications-authority",
+  "accept-admin-applications-runtime",
+  "cleanup-admin-applications-fixtures",
+]);
 const RUNTIME_PHASES = new Set([
   "inspect-runtime-prerequisites",
   "accept-runtime",
   "accept-community-admin-runtime",
   "accept-admin-shell-runtime",
   "accept-admin-dashboard-runtime",
+  "accept-admin-applications-runtime",
 ]);
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -87,11 +97,18 @@ export function assertBoundary(environment) {
   const phase = required(environment, "ACCQUI_COMMUNITY_STAGING_PHASE");
   const actorId = required(environment, "ACCQUI_COMMUNITY_STAGING_ACTOR_ID");
   const nonAdminActorId = ADMIN_PHASES.has(phase) ||
-      ADMIN_SHELL_PHASES.has(phase) || ADMIN_DASHBOARD_PHASES.has(phase)
+      ADMIN_SHELL_PHASES.has(phase) || ADMIN_DASHBOARD_PHASES.has(phase) ||
+      ADMIN_APPLICATIONS_PHASES.has(phase)
     ? required(
       environment,
       "ACCQUI_COMMUNITY_STAGING_NON_ADMIN_ACTOR_ID",
     )
+    : null;
+  const fixtureIdA = ADMIN_APPLICATIONS_PHASES.has(phase)
+    ? required(environment, "ACCQUI_COMMUNITY_STAGING_FIXTURE_ID_A")
+    : null;
+  const fixtureIdB = ADMIN_APPLICATIONS_PHASES.has(phase)
+    ? required(environment, "ACCQUI_COMMUNITY_STAGING_FIXTURE_ID_B")
     : null;
   const values = {
     project: required(environment, "GOOGLE_CLOUD_PROJECT"),
@@ -119,6 +136,16 @@ export function assertBoundary(environment) {
   ) {
     throw new CommunityStagingMigrationError("NON_ADMIN_ACTOR_ID_INVALID");
   }
+  if (
+    fixtureIdA !== null &&
+    (
+      !UUID_PATTERN.test(fixtureIdA) ||
+      !UUID_PATTERN.test(fixtureIdB) ||
+      new Set([actorId, nonAdminActorId, fixtureIdA, fixtureIdB]).size !== 4
+    )
+  ) {
+    throw new CommunityStagingMigrationError("FIXTURE_IDS_INVALID");
+  }
   for (const key of ["project", "instance", "database"]) {
     if (values[key] !== EXPECTED[key]) {
       throw new CommunityStagingMigrationError(
@@ -126,8 +153,10 @@ export function assertBoundary(environment) {
       );
     }
   }
-  const expectedApproval = ADMIN_DASHBOARD_PHASES.has(phase)
-    ? EXPECTED.adminDashboardApproval
+  const expectedApproval = ADMIN_APPLICATIONS_PHASES.has(phase)
+    ? EXPECTED.adminApplicationsApproval
+    : ADMIN_DASHBOARD_PHASES.has(phase)
+      ? EXPECTED.adminDashboardApproval
     : ADMIN_SHELL_PHASES.has(phase)
       ? EXPECTED.adminShellApproval
     : ADMIN_PHASES.has(phase)
@@ -143,7 +172,14 @@ export function assertBoundary(environment) {
   if (values.sqlUser !== expectedUser) {
     throw new CommunityStagingMigrationError("BOUNDARY_SQL_USER_MISMATCH");
   }
-  return { phase, actorId, nonAdminActorId, ...values };
+  return {
+    phase,
+    actorId,
+    nonAdminActorId,
+    fixtureIdA,
+    fixtureIdB,
+    ...values,
+  };
 }
 
 export function prepareSql(sql, variables = {}) {
@@ -1261,6 +1297,307 @@ async function cleanupAdminDashboardFixtures(client, boundary) {
   return { isolatedAdminDashboardFixturesRetired: true };
 }
 
+function adminApplicationsFixtureEmails(boundary) {
+  return {
+    admin: `admin-applications-${boundary.actorId}@invalid.accqui.test`,
+    nonAdmin:
+      `admin-applications-member-${boundary.nonAdminActorId}@invalid.accqui.test`,
+    scored: `admin-applications-scored-${boundary.fixtureIdA}@invalid.accqui.test`,
+    unscored:
+      `admin-applications-unscored-${boundary.fixtureIdB}@invalid.accqui.test`,
+    draft:
+      `admin-applications-draft-${boundary.nonAdminActorId}@invalid.accqui.test`,
+  };
+}
+
+async function installAdminApplicationsAuthority(client, boundary) {
+  const emails = adminApplicationsFixtureEmails(boundary);
+  const prerequisite = await client.query(`
+    SELECT
+      pg_catalog.to_regclass('accqui_runtime.schema_migrations') IS NOT NULL
+        AS migration_registry,
+      pg_catalog.to_regprocedure('app_identity.current_user_id()') IS NOT NULL
+        AS identity_helper,
+      pg_catalog.to_regclass('app_identity.users') IS NOT NULL
+        AS identity_users,
+      pg_catalog.to_regclass('public.profiles') IS NOT NULL AS profiles,
+      pg_catalog.to_regclass('public.applicants') IS NOT NULL AS applicants,
+      pg_catalog.to_regclass('public.candidate_scores') IS NOT NULL AS scores,
+      pg_catalog.to_regprocedure(
+        'accqui_runtime.admin_dashboard_stats()'
+      ) IS NOT NULL AS admin_dashboard_installed,
+      pg_catalog.to_regprocedure(
+        'accqui_runtime.admin_applications_count(text,text)'
+      ) IS NULL AS admin_applications_absent
+  `);
+  if (Object.values(prerequisite.rows[0] ?? {}).some((value) => value !== true)) {
+    throw new CommunityStagingMigrationError(
+      "ADMIN_APPLICATIONS_FOUNDATION_PREREQUISITE_MISMATCH",
+    );
+  }
+
+  const actorIds = [boundary.actorId, boundary.nonAdminActorId];
+  const applicantIds = [
+    boundary.fixtureIdA,
+    boundary.fixtureIdB,
+    boundary.nonAdminActorId,
+  ];
+  const collision = await client.query(
+    `
+      SELECT
+        (SELECT pg_catalog.count(*)::int
+         FROM app_identity.users
+         WHERE id = ANY($1::uuid[]) OR email = ANY($2::text[])) AS users,
+        (SELECT pg_catalog.count(*)::int
+         FROM public.profiles
+         WHERE id = ANY($1::uuid[]) OR email = ANY($2::text[])) AS profiles,
+        (SELECT pg_catalog.count(*)::int
+         FROM public.applicants
+         WHERE id = ANY($3::uuid[]) OR email = ANY($4::text[])) AS applicants,
+        (SELECT pg_catalog.count(*)::int
+         FROM public.candidate_scores
+         WHERE applicant_id = ANY($3::uuid[])) AS scores
+    `,
+    [
+      actorIds,
+      [emails.admin, emails.nonAdmin],
+      applicantIds,
+      [emails.scored, emails.unscored, emails.draft],
+    ],
+  );
+  if (Object.values(collision.rows[0] ?? {}).some((value) => value !== 0)) {
+    throw new CommunityStagingMigrationError(
+      "ADMIN_APPLICATIONS_FIXTURE_COLLISION",
+    );
+  }
+
+  const steps = await Promise.all([
+    ["admin-shell/007_admin_applications_read_authority.sql", "COMMIT;"],
+    ["admin-shell/008_admin_applications_read_acceptance.sql", "ROLLBACK;"],
+  ].map(async ([name, terminal]) => ({
+    sql: await readFile(join(sqlDirectory, name), "utf8"),
+    terminal,
+  })));
+
+  await client.query("BEGIN");
+  try {
+    const users = await client.query(
+      `
+        INSERT INTO app_identity.users (
+          id,
+          email,
+          status,
+          created_at,
+          updated_at
+        )
+        VALUES
+          ($1::uuid, $2::text, 'DISABLED', now(), now()),
+          ($3::uuid, $4::text, 'DISABLED', now(), now())
+        RETURNING id
+      `,
+      [
+        boundary.actorId,
+        emails.admin,
+        boundary.nonAdminActorId,
+        emails.nonAdmin,
+      ],
+    );
+    const profiles = await client.query(
+      `
+        INSERT INTO public.profiles (id, email, full_name, role)
+        VALUES
+          ($1::uuid, $2::text, 'Admin Applications Acceptance',
+            'super_admin'::public.user_role),
+          ($3::uuid, $4::text, 'Admin Applications Member',
+            'applicant'::public.user_role)
+        RETURNING id
+      `,
+      [
+        boundary.actorId,
+        emails.admin,
+        boundary.nonAdminActorId,
+        emails.nonAdmin,
+      ],
+    );
+    const applicants = await client.query(
+      `
+        INSERT INTO public.applicants (
+          id,
+          email,
+          full_name,
+          status,
+          draft,
+          submitted_at
+        )
+        VALUES
+          ($1::uuid, $2::text, 'Applications %_literal Scored',
+            'accepted'::public.application_status, false,
+            '9999-12-29 00:00:00+00'::timestamptz),
+          ($3::uuid, $4::text, 'Applications Newest Unscored',
+            'accepted'::public.application_status, false,
+            '9999-12-30 00:00:00+00'::timestamptz),
+          ($5::uuid, $6::text, 'Applications %_literal Draft',
+            'accepted'::public.application_status, true,
+            '9999-12-31 00:00:00+00'::timestamptz)
+        RETURNING id
+      `,
+      [
+        boundary.fixtureIdA,
+        emails.scored,
+        boundary.fixtureIdB,
+        emails.unscored,
+        boundary.nonAdminActorId,
+        emails.draft,
+      ],
+    );
+    const scores = await client.query(
+      `
+        INSERT INTO public.candidate_scores (
+          applicant_id,
+          ownership,
+          execution,
+          communication,
+          curiosity,
+          mission_alignment,
+          creativity,
+          reliability
+        )
+        VALUES ($1::uuid, 20, 20, 15, 15, 10, 10, 10)
+        RETURNING applicant_id
+      `,
+      [boundary.fixtureIdA],
+    );
+    if (
+      users.rowCount !== 2 ||
+      profiles.rowCount !== 2 ||
+      applicants.rowCount !== 3 ||
+      scores.rowCount !== 1
+    ) {
+      throw new CommunityStagingMigrationError(
+        "ADMIN_APPLICATIONS_FIXTURE_CREATE_FAILED",
+      );
+    }
+    await applyMigrationStepsWithinTransaction(client, steps);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  }
+
+  const installed = await client.query(`
+    SELECT pg_catalog.count(*)::int AS count
+    FROM accqui_runtime.schema_migrations
+    WHERE migration_key = 'admin-shell/007_admin_applications_read_authority'
+  `);
+  if (installed.rows[0]?.count !== 1) {
+    throw new CommunityStagingMigrationError(
+      "ADMIN_APPLICATIONS_MIGRATION_NOT_RECORDED",
+    );
+  }
+  return {
+    adminApplicationsAuthorityInstalled: true,
+    isolatedAdminApplicationsFixturesCreated: true,
+  };
+}
+
+async function acceptAdminApplicationsRuntime(client, boundary) {
+  await runRuntimeAcceptanceStep(1, async () => {
+    await client.query(
+      await readSql("admin-shell/009_admin_applications_runtime_acceptance.sql", {
+        admin_applications_acceptance_actor_id: boundary.actorId,
+        admin_applications_non_admin_actor_id: boundary.nonAdminActorId,
+        admin_applications_scored_id: boundary.fixtureIdA,
+        admin_applications_unscored_id: boundary.fixtureIdB,
+      }),
+    );
+  });
+  return {
+    adminApplicationsRuntimeAcceptance: true,
+    literalSearchAccepted: true,
+    scoreAndSubmittedSortAccepted: true,
+    nonAdminRefusalAccepted: true,
+    rollbackExact: true,
+  };
+}
+
+async function cleanupAdminApplicationsFixtures(client, boundary) {
+  const emails = adminApplicationsFixtureEmails(boundary);
+  await client.query("BEGIN");
+  try {
+    const scores = await client.query(
+      `
+        DELETE FROM public.candidate_scores
+        WHERE applicant_id = $1::uuid
+      `,
+      [boundary.fixtureIdA],
+    );
+    const applicants = await client.query(
+      `
+        DELETE FROM public.applicants
+        WHERE (id, email, draft) IN (
+          ($1::uuid, $2::text, false),
+          ($3::uuid, $4::text, false),
+          ($5::uuid, $6::text, true)
+        )
+      `,
+      [
+        boundary.fixtureIdA,
+        emails.scored,
+        boundary.fixtureIdB,
+        emails.unscored,
+        boundary.nonAdminActorId,
+        emails.draft,
+      ],
+    );
+    const profiles = await client.query(
+      `
+        DELETE FROM public.profiles
+        WHERE (id, email) IN (
+          ($1::uuid, $2::text),
+          ($3::uuid, $4::text)
+        )
+      `,
+      [
+        boundary.actorId,
+        emails.admin,
+        boundary.nonAdminActorId,
+        emails.nonAdmin,
+      ],
+    );
+    const users = await client.query(
+      `
+        DELETE FROM app_identity.users
+        WHERE status = 'DISABLED'
+          AND (id, email) IN (
+            ($1::uuid, $2::text),
+            ($3::uuid, $4::text)
+          )
+      `,
+      [
+        boundary.actorId,
+        emails.admin,
+        boundary.nonAdminActorId,
+        emails.nonAdmin,
+      ],
+    );
+    if (
+      scores.rowCount !== 1 ||
+      applicants.rowCount !== 3 ||
+      profiles.rowCount !== 2 ||
+      users.rowCount !== 2
+    ) {
+      throw new CommunityStagingMigrationError(
+        "ADMIN_APPLICATIONS_FIXTURE_CLEANUP_MISMATCH",
+      );
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  }
+  return { isolatedAdminApplicationsFixturesRetired: true };
+}
+
 async function cleanupFixture(client, boundary) {
   const fixtureEmail = `community-acceptance-${boundary.actorId}@invalid.accqui.test`;
   const dependentRows = await client.query(
@@ -1329,7 +1666,24 @@ export async function main(environment = process.env) {
                           ? await installAdminDashboardAuthority(client, boundary)
                           : boundary.phase === "accept-admin-dashboard-runtime"
                             ? await acceptAdminDashboardRuntime(client, boundary)
-                            : await cleanupAdminDashboardFixtures(client, boundary);
+                            : boundary.phase === "cleanup-admin-dashboard-fixtures"
+                              ? await cleanupAdminDashboardFixtures(client, boundary)
+                              : boundary.phase ===
+                                  "install-admin-applications-authority"
+                                ? await installAdminApplicationsAuthority(
+                                  client,
+                                  boundary,
+                                )
+                                : boundary.phase ===
+                                    "accept-admin-applications-runtime"
+                                  ? await acceptAdminApplicationsRuntime(
+                                    client,
+                                    boundary,
+                                  )
+                                  : await cleanupAdminApplicationsFixtures(
+                                    client,
+                                    boundary,
+                                  );
       process.stdout.write(`${JSON.stringify({
         ok: true,
         phase: boundary.phase,

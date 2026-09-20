@@ -30,6 +30,18 @@ const dashboardRuntimeAcceptanceUrl = new URL(
   "../../infra/gcp/sql/admin-shell/006_admin_dashboard_runtime_acceptance.sql",
   import.meta.url,
 );
+const applicationsRuntimeUrl = new URL(
+  "../../infra/gcp/sql/admin-shell/007_admin_applications_read_authority.sql",
+  import.meta.url,
+);
+const applicationsAcceptanceUrl = new URL(
+  "../../infra/gcp/sql/admin-shell/008_admin_applications_read_acceptance.sql",
+  import.meta.url,
+);
+const applicationsRuntimeAcceptanceUrl = new URL(
+  "../../infra/gcp/sql/admin-shell/009_admin_applications_runtime_acceptance.sql",
+  import.meta.url,
+);
 const runnerUrl = new URL(
   "../../scripts/gcp/community-staging-migration.mjs",
   import.meta.url,
@@ -41,6 +53,8 @@ const dockerfileUrl = new URL(
 
 const adminActorId = "11111111-1111-4111-8111-111111111111";
 const nonAdminActorId = "22222222-2222-4222-8222-222222222222";
+const scoredApplicantId = "33333333-3333-4333-8333-333333333333";
+const unscoredApplicantId = "44444444-4444-4444-8444-444444444444";
 const base = {
   ACCQUI_COMMUNITY_STAGING_PHASE: "install-admin-shell-authority",
   ACCQUI_COMMUNITY_STAGING_ACTOR_ID: adminActorId,
@@ -181,4 +195,73 @@ test("runner isolates dashboard install, acceptance and fixture cleanup", async 
   assert.match(source, /I_APPROVE_ADMIN_DASHBOARD_STAGING_004_006/gu);
   assert.match(source, /ADMIN_DASHBOARD_FIXTURE_COLLISION/gu);
   assert.match(source, /ADMIN_DASHBOARD_FIXTURE_CLEANUP_MISMATCH/gu);
+});
+
+test("admin applications runtime validates literal search, sort and paging", async () => {
+  const runtime = await readFile(applicationsRuntimeUrl, "utf8");
+  const acceptance = await readFile(applicationsAcceptanceUrl, "utf8");
+  assert.match(runtime, /SECURITY DEFINER/gu);
+  assert.match(runtime, /SET search_path = ''/gu);
+  assert.match(runtime, /app_identity\.current_user_id\(\)/gu);
+  assert.match(runtime, /applicant\.draft IS FALSE/gu);
+  assert.match(runtime, /ILIKE search_pattern ESCAPE/gu);
+  assert.match(runtime, /p_sort NOT IN \('submitted', 'score'\)/gu);
+  assert.match(runtime, /p_limit > 50/gu);
+  assert.match(runtime, /LIMIT CASE WHEN p_sort = 'score' THEN 2000/gu);
+  assert.match(runtime, /REVOKE ALL ON FUNCTION[\s\S]+FROM PUBLIC/gu);
+  assert.match(runtime, /GRANT EXECUTE ON FUNCTION[\s\S]+runtime_role/gu);
+  assert.match(acceptance, /applicants_status_submitted_idx/gu);
+  assert.match(acceptance, /applicants_email_idx/gu);
+  assert.match(acceptance, /candidate_scores_applicant_uniq/gu);
+  assert.match(acceptance, /pg_catalog\.aclexplode/gu);
+  assert.match(acceptance, /ROLLBACK;/gu);
+});
+
+test("applications acceptance proves admin filters and non-admin refusal", async () => {
+  const sql = await readFile(applicationsRuntimeAcceptanceUrl, "utf8");
+  const prepared = prepareSql(sql, {
+    admin_applications_acceptance_actor_id: adminActorId,
+    admin_applications_non_admin_actor_id: nonAdminActorId,
+    admin_applications_scored_id: scoredApplicantId,
+    admin_applications_unscored_id: unscoredApplicantId,
+  });
+  assert.match(prepared, /BEGIN READ ONLY;/gu);
+  assert.match(prepared, /admin_applications_count\('%_literal', NULL\)/gu);
+  assert.match(prepared, /'score'/gu);
+  assert.match(prepared, /'submitted'/gu);
+  assert.match(prepared, /invalid_refused := true/gu);
+  assert.match(prepared, /count_refused := true/gu);
+  assert.match(prepared, /page_refused := true/gu);
+  assert.match(prepared, /ROLLBACK;/gu);
+});
+
+test("runner isolates applications install, acceptance and exact cleanup", async () => {
+  const source = await readFile(runnerUrl, "utf8");
+  const applicationsBase = {
+    ...base,
+    ACCQUI_COMMUNITY_STAGING_PHASE: "install-admin-applications-authority",
+    ACCQUI_COMMUNITY_STAGING_MIGRATION_APPROVED:
+      "I_APPROVE_ADMIN_APPLICATIONS_STAGING_007_009",
+    ACCQUI_COMMUNITY_STAGING_FIXTURE_ID_A: scoredApplicantId,
+    ACCQUI_COMMUNITY_STAGING_FIXTURE_ID_B: unscoredApplicantId,
+  };
+  assert.equal(
+    assertBoundary(applicationsBase).fixtureIdA,
+    scoredApplicantId,
+  );
+  assert.equal(assertBoundary({
+    ...applicationsBase,
+    ACCQUI_COMMUNITY_STAGING_PHASE: "accept-admin-applications-runtime",
+    ACCQUI_PLATFORM_SQL_USER:
+      "accqui-platform-runtime-stg@accqui-rewards-production.iam",
+  }).phase, "accept-admin-applications-runtime");
+  assert.throws(() => assertBoundary({
+    ...applicationsBase,
+    ACCQUI_COMMUNITY_STAGING_FIXTURE_ID_B: scoredApplicantId,
+  }), /Community staging migration failed/u);
+  assert.match(source, /install-admin-applications-authority/gu);
+  assert.match(source, /accept-admin-applications-runtime/gu);
+  assert.match(source, /cleanup-admin-applications-fixtures/gu);
+  assert.match(source, /ADMIN_APPLICATIONS_FIXTURE_COLLISION/gu);
+  assert.match(source, /ADMIN_APPLICATIONS_FIXTURE_CLEANUP_MISMATCH/gu);
 });

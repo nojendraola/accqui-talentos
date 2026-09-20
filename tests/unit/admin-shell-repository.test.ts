@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import {
+  ADMIN_APPLICATIONS_COUNT_SQL,
+  ADMIN_APPLICATIONS_PAGE_SQL,
   ADMIN_DASHBOARD_RECENT_SQL,
   ADMIN_DASHBOARD_STATS_SQL,
   ADMIN_SHELL_PAUSED_TEMPLATE_KEYS_SQL,
@@ -52,6 +54,13 @@ const dashboard = {
     submittedAt: "2026-09-20T10:00:00.000Z",
   }],
 };
+const applicationsPage = {
+  total: 1,
+  applications: [{
+    ...dashboard.recentApplications[0],
+    score: 100,
+  }],
+};
 
 function repository(
   overrides: Partial<AdminShellReadRepository> = {},
@@ -60,6 +69,7 @@ function repository(
     async getAdminProfile() { return profile; },
     async listPausedTemplateKeys() { return ["application-received"]; },
     async getDashboardSnapshot() { return dashboard; },
+    async listApplications() { return applicationsPage; },
     ...overrides,
   };
 }
@@ -195,6 +205,20 @@ describe("CloudSqlAdminShellReadRepository", () => {
           submitted_at: new Date("2026-09-20T10:00:00.000Z"),
         }];
       }
+      if (text === ADMIN_APPLICATIONS_COUNT_SQL) {
+        return [{ total_count: 1 }];
+      }
+      if (text === ADMIN_APPLICATIONS_PAGE_SQL) {
+        return [{
+          id: "33333333-3333-4333-8333-333333333333",
+          full_name: "Candidate",
+          email: "candidate@example.test",
+          role_interests: ["engineering"],
+          status: "accepted",
+          submitted_at: new Date("2026-09-20T10:00:00.000Z"),
+          total_score: 100,
+        }];
+      }
       throw new Error("unexpected query");
     }, identities));
 
@@ -204,12 +228,30 @@ describe("CloudSqlAdminShellReadRepository", () => {
       "two",
     ]);
     await expect(repo.getDashboardSnapshot(actor)).resolves.toEqual(dashboard);
+    await expect(repo.listApplications(actor, {
+      status: "accepted",
+      search: "candidate",
+      sort: "score",
+      offset: 0,
+      limit: 50,
+    })).resolves.toEqual(applicationsPage);
     expect(identities).toEqual([
       { userId: actor.userId },
       { userId: actor.userId },
       { userId: actor.userId },
+      { userId: actor.userId },
     ]);
-    expect(calls.every((call) => call.values.length === 0)).toBe(true);
+    expect(calls.slice(0, 4).every((call) => call.values.length === 0)).toBe(
+      true,
+    );
+    expect(calls[4]?.values).toEqual(["candidate", "accepted"]);
+    expect(calls[5]?.values).toEqual([
+      "candidate",
+      "accepted",
+      "score",
+      50,
+      0,
+    ]);
   });
 
   it("rejects a mismatched target UID and an invalid actor", async () => {
@@ -227,6 +269,17 @@ describe("CloudSqlAdminShellReadRepository", () => {
     await expect(repo.getAdminProfile({ userId: "not-a-uuid" })).rejects
       .toMatchObject({ code: "ADMIN_SHELL_ACTOR_INVALID" });
     expect(identities).toHaveLength(1);
+  });
+
+  it("rejects invalid paging before issuing a target query", async () => {
+    const identities: unknown[] = [];
+    const repo = new CloudSqlAdminShellReadRepository(platform(() => [], identities));
+    await expect(repo.listApplications(actor, {
+      sort: "submitted",
+      offset: -1,
+      limit: 50,
+    })).rejects.toMatchObject({ code: "ADMIN_SHELL_QUERY_INVALID" });
+    expect(identities).toHaveLength(0);
   });
 });
 
@@ -290,6 +343,34 @@ describe("ShadowAdminShellReadRepository", () => {
     }]);
     expect(JSON.stringify(events)).not.toContain("candidate@example.test");
   });
+
+  it("compares application pages without exposing query or applicant data", async () => {
+    const events: AdminShellShadowEvent[] = [];
+    const repo = new ShadowAdminShellReadRepository(
+      repository(),
+      repository({
+        async listApplications() {
+          return { total: 0, applications: [] };
+        },
+      }),
+      (event) => events.push(event),
+    );
+    await expect(repo.listApplications(actor, {
+      search: "private@example.test",
+      sort: "submitted",
+      offset: 0,
+      limit: 50,
+    })).resolves.toEqual(applicationsPage);
+    expect(events).toEqual([{
+      domain: "ADMIN_SHELL_READS",
+      operation: "applications_page",
+      status: "MISMATCH",
+      authoritativeProvider: "SUPABASE",
+      shadowProvider: "CLOUD_SQL",
+    }]);
+    expect(JSON.stringify(events)).not.toContain("private@example.test");
+    expect(JSON.stringify(events)).not.toContain("candidate@example.test");
+  });
 });
 
 describe("admin shell source boundary", () => {
@@ -298,6 +379,7 @@ describe("admin shell source boundary", () => {
       "../../src/app/admin/layout.tsx",
       "../../src/lib/admin/guards.ts",
       "../../src/app/admin/page.tsx",
+      "../../src/app/admin/applications/page.tsx",
     ]) {
       const source = readFileSync(new URL(path, import.meta.url), "utf8");
       expect(source).toContain("adminShellReadRepository");

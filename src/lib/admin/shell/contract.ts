@@ -1,6 +1,9 @@
 import "server-only";
 
-import type { ApplicationStatus } from "@/modules/talent/applications/domain/application-status";
+import {
+  isApplicationStatus,
+  type ApplicationStatus,
+} from "@/modules/talent/applications/domain/application-status";
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -42,6 +45,25 @@ export type AdminDashboardSnapshot = Readonly<{
   recentApplications: readonly AdminDashboardApplication[];
 }>;
 
+export type AdminApplicationsSort = "submitted" | "score";
+
+export type AdminApplicationsQuery = Readonly<{
+  status?: ApplicationStatus;
+  search?: string;
+  sort: AdminApplicationsSort;
+  offset: number;
+  limit: number;
+}>;
+
+export type AdminApplicationsRow = AdminDashboardApplication & Readonly<{
+  score: number | null;
+}>;
+
+export type AdminApplicationsPage = Readonly<{
+  total: number;
+  applications: readonly AdminApplicationsRow[];
+}>;
+
 export interface AdminShellReadRepository {
   /** Returns null for a valid identity that does not hold an admin role. */
   getAdminProfile(actor: AdminShellActor): Promise<AdminShellProfile | null>;
@@ -54,10 +76,17 @@ export interface AdminShellReadRepository {
 
   /** Returns the global pipeline overview only for a currently verified admin. */
   getDashboardSnapshot(actor: AdminShellActor): Promise<AdminDashboardSnapshot>;
+
+  /** Returns one filtered pipeline page only for a currently verified admin. */
+  listApplications(
+    actor: AdminShellActor,
+    query: AdminApplicationsQuery,
+  ): Promise<AdminApplicationsPage>;
 }
 
 export type AdminShellRepositoryErrorCode =
   | "ADMIN_SHELL_ACTOR_INVALID"
+  | "ADMIN_SHELL_QUERY_INVALID"
   | "ADMIN_SHELL_ACCESS_REFUSED"
   | "ADMIN_SHELL_SOURCE_READ_FAILED"
   | "ADMIN_SHELL_TARGET_READ_FAILED"
@@ -86,4 +115,30 @@ export function canonicalAdminShellActorId(actor: AdminShellActor): string {
 
 export function adminShellRole(value: unknown): AdminShellRole | null {
   return value === "admin" || value === "super_admin" ? value : null;
+}
+
+export function canonicalAdminApplicationsQuery(
+  query: AdminApplicationsQuery,
+): AdminApplicationsQuery {
+  const search = query.search?.trim();
+  if (
+    (query.status !== undefined && !isApplicationStatus(query.status)) ||
+    (query.sort !== "submitted" && query.sort !== "score") ||
+    !Number.isInteger(query.offset) ||
+    query.offset < 0 ||
+    query.offset > 2_000_000 ||
+    !Number.isInteger(query.limit) ||
+    query.limit < 1 ||
+    query.limit > 50 ||
+    (search !== undefined && search.length > 200)
+  ) {
+    throw new AdminShellRepositoryError("ADMIN_SHELL_QUERY_INVALID");
+  }
+  return {
+    status: query.status,
+    search: search || undefined,
+    sort: query.sort,
+    offset: query.offset,
+    limit: query.limit,
+  };
 }
