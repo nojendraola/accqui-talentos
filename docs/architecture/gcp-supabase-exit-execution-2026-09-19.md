@@ -204,6 +204,70 @@ application rows. Supabase remains the production Community authority and no
 production flag, database, identity, storage, financial, rent or banking
 authority changed.
 
+## Outer admin-shell read authority slice
+
+The stacked `ola/gcp-admin-shell-authority` branch removes direct Supabase
+imports from the outer `/admin` layout and shared `authorizeAdmin` /
+`authorizeSuperAdmin` guards. Both now resolve a server-verified browser UID
+and delegate profile authorization to one provider-neutral repository. The
+layout obtains paused email-template keys through the same boundary only after
+the exact actor has an `admin` or `super_admin` profile.
+
+Supabase remains the default and rollback-period authority. Shadow mode always
+returns the Supabase result and emits only operation, provider and match status.
+Cloud SQL authority is allowed only for the exact staging project, instance,
+database and runtime IAM user, with its explicit authority flag and
+Identity Platform browser mode. Production Cloud SQL authority remains refused.
+
+Cloud SQL exposes two fixed, actor-bound `SECURITY DEFINER` functions with an
+empty search path. The profile function returns only the transaction actor and
+only for an administrative role. The paused-template function repeats that
+role check before reading global operational state. Public execution and direct
+runtime access to `email_template_overrides` are revoked; catalog acceptance
+also rejects unexpected execute grantees and runtime grant options. The
+installer itself now accepts only the exact staging migration identity and
+`accqui_platform` database, so staging-only behavior does not depend solely on
+the runner.
+
+The existing Community staging runner has three separate admin-shell phases:
+atomic fixture creation plus installation/catalog acceptance, read-only
+runtime admin/non-admin acceptance, and exact disabled-fixture retirement. It
+uses a dedicated approval literal and separate migration/runtime IAM database
+identities. No actor UUID, email, row data or provider diagnostic is emitted.
+
+Local evidence:
+
+- 78 unit files and 1,218 tests pass;
+- 108 GCP SQL, migration, reconciliation and boundary contracts pass;
+- application and E2E TypeScript pass;
+- ESLint passes with 17 pre-existing warnings and no errors;
+- the source-authority inventory reports 196 coupled files: 27 auth, 143
+  database, 18 storage and 40 client/configuration;
+- the immutable 23-path security diff scan reports zero findings.
+
+Cloud Build `6dc45e78-16dc-4e06-b783-a83da24bd08b` built exact branch commit
+`b1b0ec1` and published immutable digest
+`sha256:d76ddf45179cefa6db5635c2c659548d8b07d81465362eea5caa8a523d9691e1`.
+The accepted staging sequence is:
+
+| Check | Evidence | Result |
+| --- | --- | --- |
+| Atomic install and catalog acceptance | `accqui-community-migrate-staging-4vz7t` | Both functions installed under the exact staging migration identity; two disabled collision-checked fixtures and one synthetic template key created |
+| Runtime admin/non-admin acceptance | `accqui-community-accept-staging-vk6pz` | Admin profile/template reads and non-admin refusal passed under the runtime identity in a read-only rollback transaction |
+| Exact fixture retirement | `accqui-community-migrate-staging-5zctn` | One template key, two profiles and two disabled identity projections removed with exact row counts |
+
+Both jobs remain pinned to the accepted digest and are parked at
+`inspect-prerequisites` / `inspect-runtime-prerequisites`. The retired
+non-admin fixture environment variable is absent. The temporary Cloud Build
+source-bucket `objectViewer` and repository-scoped Artifact Registry writer
+grants were removed and their absence rechecked. Cloud Build emitted a
+non-blocking advisory that its compute service account cannot write Cloud
+Logging; no broader logging role was added for this one-off build.
+
+Supabase remains the sole production authority, PR #75 remains unmerged, draft
+PR #78 is stacked on it, and no production authentication, database, storage,
+financial, rent or banking authority changed.
+
 ## Staging platform foundation and Community acceptance
 
 The previously empty `accqui_platform` database on the private PostgreSQL 17
