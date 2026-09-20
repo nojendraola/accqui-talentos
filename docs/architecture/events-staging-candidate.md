@@ -1043,3 +1043,84 @@ disturbed.
 PUBLIC grants turned out to be empty, while its cost became a real risk to a managed service.
 B-safe is written out above and remains available on request.
 
+## 14. Decisions and the workflow investigation — 20 September
+
+### 14.1 Isolation: A-verified, approved
+
+`accqui`'s permissions and every Google-managed role are **left exactly as they are**. No
+`REVOKE`, no `GRANT`, no membership change on that database.
+
+Isolation for the new database only:
+
+```sql
+REVOKE CONNECT ON DATABASE events_stg FROM PUBLIC;
+GRANT  CONNECT ON DATABASE events_stg TO events_api, events_worker;
+```
+
+**This is NOT connection-level isolation from `accqui`, and must not be described as such.**
+The Events logins will be able to open a connection to `accqui` through PUBLIC, exactly as
+every other role does. What is established — and will be re-verified with the real
+credentials during execution — is that once connected they hold **no USAGE on the `accqui`
+schema** and **no privilege on any table**, so no ledger row is readable or writable.
+
+**Catalog metadata remains visible.** Any connected role can read `pg_catalog` and
+`information_schema`: database names, schema names, table and column names, role names.
+That is metadata, not data, and it is a deliberate acceptance rather than an oversight.
+
+### 14.2 The queued workflows — root cause found, not assumed
+
+Not runner capacity. Read from the API:
+
+| Run | State |
+| --- | --- |
+| CI `…988` | `run_attempt: 3`, **2 jobs**, success |
+| Container smoke `…983` | **`run_attempt: 1`, `jobs: 0`** |
+| Staging gate `…996` | **`run_attempt: 1`, `jobs: 0`** |
+
+Both stuck runs were created **during the billing block** and **never materialised a single
+job**. `POST /runs/{id}/rerun` returns `{}` for them but cannot advance a run that has no
+jobs to re-run — which is why they sat at attempt 1 while CI reached attempt 3. There is no
+pending deployment, environment approval or concurrency group involved
+(`pending_deployments: 0` on both).
+
+**A fresh run was needed, without moving the pinned candidate `c85562e`:**
+
+- **Staging gate** declares `workflow_dispatch`, so it was dispatched directly against
+  `claude/rewards-identity-tenant-check`. → **success**.
+- **Container smoke** has no dispatch trigger — only `push` with a `paths` filter. A first
+  push to a brand-new branch produced **no diff base**, so the `backend/**` filter never
+  evaluated and it did not fire. Pushing the parent `7cb5b83` to the temporary branch first
+  and then `c85562e` gave the push a real diff, which matched the filter and started the
+  workflow **on the identical commit**.
+
+No check was bypassed, skipped or marked green by hand, and the candidate SHA is unchanged.
+`claude/rewards-tenant-ci-rerun` is a scratch branch holding the same commit and is deleted
+once the run reports.
+
+### 14.3 Execution verification, with the real Events credentials
+
+To be run after the database and logins exist, as `events_api` and `events_worker`:
+
+```sql
+-- 1. Intended operations in its own database
+SELECT count(*) FROM ticketing.events;            -- expect: works
+INSERT INTO ticketing.audit_events (...) ...;     -- expect: works for the API role
+
+-- 2. Ledger data in accqui: unreadable and unwritable
+\c accqui
+SELECT count(*) FROM accqui.event_points_holds;   -- expect: permission denied for schema accqui
+UPDATE accqui.members SET ...;                    -- expect: permission denied
+
+-- 3. No bypass by membership or by a PUBLIC-executable privileged function
+SELECT r.rolname FROM pg_auth_members m
+  JOIN pg_roles r ON r.oid = m.roleid
+ WHERE m.member = 'events_api'::regrole;          -- expect: zero rows
+SELECT n.nspname, p.proname, p.prosecdef
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+ WHERE p.prosecdef                                 -- SECURITY DEFINER
+   AND has_function_privilege('public', p.oid, 'EXECUTE')
+   AND n.nspname = 'accqui';                       -- expect: zero rows, or each one reviewed
+```
+
+Point 3 matters because a `SECURITY DEFINER` function owned by a privileged role and
+executable by PUBLIC would hand exactly the access the schema grants withhold.
