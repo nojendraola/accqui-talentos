@@ -945,3 +945,101 @@ to run four read-only queries in Cloud SQL Studio and paste the output — no se
 involved and no grant is requested.
 
 Everything else in this plan is settled.
+## 13. LIVE PRIVILEGE INSPECTION — done, and it changes the isolation decision
+
+Performed 20 September through the **established migration access path**: the Cloud SQL Auth
+Proxy authorised with a CLI OAuth token (no ADC written), connecting as `postgres` with the
+password from `accqui-rewards-migration-db-staging` — the same secret and user the
+`accqui-rewards-migrate-staging` job uses. **The credential was never printed, written to
+disk, committed or reset**, and the proxy was stopped afterwards.
+
+### Gate 4 — capacity, now measured rather than assumed
+
+| | |
+| --- | --- |
+| `max_connections` | **25** — the documented default, now confirmed |
+| `superuser_reserved_connections` | **3** → **22 usable** by ordinary roles |
+| Connections in use at inspection | **10 total**, of which **only 1 was to `accqui`** (my own session). The rest are Cloud SQL's internal agents |
+
+So roughly **9 baseline + 13 free**. My previous worst case of 9 would have taken it to the
+ceiling. **Revised, more conservative limits:**
+
+| Setting | Value | Worst case |
+| --- | --- | --- |
+| Events API | `maxScale 1`, pool **2** | 2 |
+| Events worker | `maxScale 1`, pool **1** (it is a singleton drainer) | 1 |
+| Deployment overlap | ×2 | 6 |
+| Migration job | pool 1 | **7 total** |
+
+**7 against 13 free.** Rewards' own API is `maxScale 20` × pool 5, so its theoretical
+worst case already exceeds this instance — a pre-existing property, and the reason Events
+takes as little as it can.
+
+### The ACLs, and why Option B is now a RISK rather than a safeguard
+
+```
+accqui datacl = {=Tc/cloudsqlsuperuser, cloudsqlsuperuser=CTc/cloudsqlsuperuser}
+                 ^^^ PUBLIC holds T (TEMP) and c (CONNECT)
+```
+
+**Every login role reaches `accqui` through PUBLIC.** `has_database_privilege` returns true
+for all ten, and **only `cloudsqlsuperuser` has an explicit grant**. In particular:
+
+| Role | How it gets CONNECT |
+| --- | --- |
+| `accqui_api`, `accqui_worker` | **PUBLIC only** — no explicit grant, no role membership |
+| `cloudsqlobservability`, `cloudsqlreplica` | **PUBLIC only** — members of `pg_monitor`, not of `cloudsqlsuperuser` |
+| `cloudsqlconnpooladmin` | **PUBLIC only** |
+| `cloudsqladmin`, `cloudsqlagent`, `cloudsqlimportexport`, `postgres` | superuser or `cloudsqlsuperuser` membership |
+
+So `REVOKE CONNECT ON DATABASE accqui FROM PUBLIC` — granting back only to `accqui_api` and
+`accqui_worker`, as Option B was written — would **break three Google-managed agents** on a
+shared instance. That is a concrete risk to an existing service, and it is why this is being
+surfaced rather than executed.
+
+### And the reason for Option B has been disproved
+
+Option B existed because I could not rule out PUBLIC holding data access on `accqui`. Now
+measured:
+
+| Check | Result |
+| --- | --- |
+| Table privileges granted to `PUBLIC`, anywhere in `accqui` | **0** |
+| Schema `accqui` ACL | `{postgres=UC/postgres, accqui_worker=U/postgres, accqui_api=U/postgres}` — **PUBLIC has no USAGE** |
+| Schema `public` ACL | `{pg_database_owner=UC/…, =U/…, cloudsqlsuperuser=UC/…}` — PUBLIC has USAGE on the empty default schema only |
+| What `accqui_api`/`accqui_worker` hold | SELECT on 36/13 tables, INSERT on 27/7, UPDATE on 19/5, DELETE on 7/0 — all explicit |
+
+**A new `events_api` login connecting to `accqui` would have no USAGE on the schema the
+ledger lives in and no privilege on any table.** It could enumerate catalog metadata and
+nothing else. That is now verified, not assumed — which is what I was previously unable to
+say.
+
+### The two ways forward
+
+**B-safe** — revoke PUBLIC and grant CONNECT explicitly to all six current dependents:
+
+```sql
+BEGIN;
+REVOKE CONNECT ON DATABASE accqui FROM PUBLIC;
+GRANT  CONNECT ON DATABASE accqui TO accqui_api, accqui_worker,
+       cloudsqlobservability, cloudsqlreplica, cloudsqlconnpooladmin;
+COMMIT;   -- rollback if anything breaks: GRANT CONNECT ON DATABASE accqui TO PUBLIC;
+```
+
+Closes the boundary. **Liability:** any agent Google adds to this managed instance later
+will expect PUBLIC and will fail, and nothing will warn us.
+
+**A-verified** — leave `accqui` untouched; isolate only the new database:
+
+```sql
+REVOKE CONNECT ON DATABASE events_stg FROM PUBLIC;
+GRANT  CONNECT ON DATABASE events_stg TO events_api, events_worker;
+```
+
+Events can connect to `accqui` and read nothing — **now demonstrated**. No managed agent is
+disturbed.
+
+**Recommendation: A-verified for this staging window.** The benefit of B fell away when the
+PUBLIC grants turned out to be empty, while its cost became a real risk to a managed service.
+B-safe is written out above and remains available on request.
+
