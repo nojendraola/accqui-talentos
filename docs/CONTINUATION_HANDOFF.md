@@ -578,6 +578,55 @@ any HTTP call, which is why the live credential made no difference.
 **Sending is off again.** The website was restarted from its own env: no `RESEND_API_KEY`
 anywhere in its process tree, no `EVENTS_MAIL_ENABLED`, and the internal route answers 503.
 
+### STAGING PLAN CORRECTED, AND A VERIFIER GAP FOUND (20 September 2026)
+
+Five corrections to the first draft, in `docs/architecture/events-staging-candidate.md`:
+
+1. **Stripe ingress specified.** Signature verification already exists and is already
+   mandatory (HMAC over raw bytes, constant-time, timestamp tolerance; the route refuses
+   every delivery without `STRIPE_WEBHOOK_SECRET`). The Events service runs
+   `internal-and-cloud-load-balancing`, and the load balancer's URL map publishes **only**
+   `/v1/payments/webhook`, with Cloud Armor limiting it to Stripe's ranges. The booking API
+   is not exposed.
+2. **A private Cloud Run URL does not open in a browser** — it needs an `Authorization`
+   header a browser never sends, so "named accounts get run.invoker" was wrong as a
+   browsing story. Corrected to **IAP on an external HTTPS load balancer** at
+   `events-stg.accqui.com`: Google sign-in in any browser or phone decides who reaches the
+   deployment; the application's own Identity Platform login and the Events grants are
+   separate gates and confer nothing on each other.
+3. **REAL GAP FOUND — `createIdentityPlatformVerifier` never reads `firebase.tenant`.**
+   Tenanted Identity Platform tokens carry the same `iss` and `aud` as the project, so the
+   verifier accepts tokens from **any tenant in the project, including production**, and
+   from project-level users. The staging tenant is in that project. **Must be fixed before
+   provisioning**; the smallest change (~8 lines, fail-closed both ways, plus tests) is
+   written out in §5.3 and deliberately **not applied** — it touches production identity
+   paths and wants its own review.
+4. **`roles/cloudsql.client` is instance-level, not database-scoped.** Isolation is
+   PostgreSQL's job: per-service IAM DB users, `REVOKE CONNECT ... FROM PUBLIC`, explicit
+   `GRANT CONNECT` only on the owning database, plus `REVOKE CONNECT` on the existing
+   rehearsal database. The instance is **`accqui-platform-staging`** (PG17, private IP, IAM
+   DB auth, no passwords) and currently holds `accqui_platform_rehearsal_20260917`. Its
+   tier, storage headroom and connection limit are **not recorded here** and must be
+   confirmed; the Rewards ledger instance is owned by accqui-mobile and must be confirmed
+   by that owner.
+5. **£40 was described as a cap; it is an alert.** A budget stops nothing. Cloud SQL is
+   **not** zero-marginal, and auto storage increase is permanent. With the load balancer
+   added — which does not scale to zero — the estimate is **~£22–45/month**, recommended
+   budget **£60** with 50/90/100% alerts. The only reliable stop is manual: delete the
+   services **and the forwarding rule**.
+
+**Rewards dependency update applied** in its own commit `7cb5b83`:
+`firebase-admin` 14.3.0 → 14.4.0, clearing four of six moderate advisories
+(`@google-cloud/storage`, `retry-request`, `teeny-request`, `uuid`). Two remain — `gaxios`
+and `uuid` nested under `@google-cloud/storage`'s own pinned range — and are **not**
+forceable without a breaking change, so they wait for upstream. Backend **477/477**, `tsc`
+clean, staging static checks **35 passed**, audit 6 → 2. **Candidate pointer moved:**
+`candidate/events-staging-rewards` → `7cb5b83`, still containing #7, #10 and `main`.
+
+**Retention and scanner operating policies remain pending and do NOT block this staging
+window** — synthetic accounts, synthetic data. The two stale Stripe orders are left
+untouched.
+
 ### INTEGRATED STAGING CANDIDATE — named, not built (20 September 2026)
 
 Ancestry was inspected, and **no integration work was needed**.
