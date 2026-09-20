@@ -173,6 +173,37 @@ Supabase Community adapter remains intentionally present for default authority
 and rollback, so this is a call-site reduction rather than a package-removal
 claim.
 
+Staging acceptance completed on 20 September. Cloud Build
+`1d6758ff-22ee-4b12-9748-f1f8e366dac7` built exact branch commit `602c906` as
+digest
+`sha256:eba51c89407399c4f51410cf754576912349b51b9f00ca12874b80f208d3f9d9`.
+The accepted execution sequence is:
+
+| Check | Evidence | Result |
+| --- | --- | --- |
+| Admin authority install and catalog acceptance | `accqui-community-migrate-staging-vclxd` | Migration 007 installed atomically; two disabled collision-checked fixtures created |
+| Runtime admin/non-admin acceptance | `accqui-community-accept-staging-b98tc` | Full function contract, role refusal, direct-write refusal, audit attribution and rollback parity passed |
+| Exact fixture retirement | `accqui-community-migrate-staging-vvpvk` | Both profiles and disabled identity projections removed; dependent-row count was zero |
+| Runtime least-privilege idle preflight | `accqui-community-accept-staging-gqfsv` | Required functions present and direct Community/audit table writes denied |
+| Final migration-side inspection | `accqui-community-migrate-staging-7llfv` | Registry, identity helper and Community relations present |
+
+The first fixture-retirement attempt, execution
+`accqui-community-migrate-staging-rklcl`, failed closed with PostgreSQL code
+`28000` because forced RLS correctly rejected an identity-free dependency
+query. It deleted nothing. Cleanup was changed to install only the exact
+disabled admin fixture as a transaction-local actor, retaining RLS enforcement
+without granting a bypass role or broader table access. The corrected cleanup
+then passed. A compatibility execution of the old `accept-runtime` idle phase
+also failed without writes because its historic fixture no longer exists; that
+stale configuration was replaced by the read-only runtime preflight above.
+
+Both staging jobs now use the final immutable digest. The migration job is
+parked at `inspect-prerequisites`; the runtime job is parked at
+`inspect-runtime-prerequisites`. Neither idle phase creates fixtures or mutates
+application rows. Supabase remains the production Community authority and no
+production flag, database, identity, storage, financial, rent or banking
+authority changed.
+
 ## Staging platform foundation and Community acceptance
 
 The previously empty `accqui_platform` database on the private PostgreSQL 17
@@ -194,7 +225,7 @@ authority. The staging Cloud SQL service agent retains its original
 
 The final on-demand migration and acceptance jobs are pinned to immutable image
 digest
-`sha256:e631c2a02caed805609acef0f8cc18feacfabd6efc4d201f8b36cf8efdc9fb7a`.
+`sha256:eba51c89407399c4f51410cf754576912349b51b9f00ca12874b80f208d3f9d9`.
 They use separate migration and runtime service accounts, private VPC egress,
 one task, no retry and exact staging target assertions. Results:
 
@@ -230,10 +261,10 @@ banking feature or financial writer changed.
 - Banned-language gate: pass.
 - Application TypeScript: pass.
 - E2E TypeScript: pass.
-- Unit suite: 77 files and 1,205 tests pass.
+- Unit suite: 77 files and 1,207 tests pass.
 - First-slice repository test: 13 tests pass.
-- Community repository tests: 16 tests pass.
-- Community SQL and staging runner contract tests: 31 tests pass.
+- Community repository tests: 18 tests pass.
+- Community SQL and staging runner contract tests: 32 tests pass.
 - Live staging SQL acceptance: atomic install, catalog isolation, runtime reads,
   actor-bound writes, rollback parity, fixture cleanup and final inspection all
   pass under separate migration/runtime identities.
