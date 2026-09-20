@@ -275,6 +275,127 @@ login already cannot create databases or roles.
 production. `EVENTS_POINTS_SERVICE_ENABLED` and the `events` capability would be
 enabled **on the staging Rewards service only**.
 
+### 4.7 Third pass — tooling, and five corrections that change the IAM ask
+
+**gcloud is genuinely absent, and so is any credential. [CONFIRMED]**
+Searched beyond `PATH`: no binary at `/usr/local/bin`, `/opt/homebrew/bin`,
+`~/google-cloud-sdk`, any Homebrew Caskroom, or anywhere under `$HOME`, `/opt`
+or `/usr/local`; `brew list` shows no `google-cloud-sdk` cask or formula; and
+**there is no `~/.config/gcloud` directory at all**, so there is no ADC file, no
+credential store and no configuration. Docker is installed but its daemon is not
+running, so a containerised `gcloud` is not available either. The repositories'
+own tooling (`scripts/gcp/*.mjs`) uses Node SDKs that authenticate through ADC —
+which does not exist here.
+
+**So read-only inspection could not be performed, for want of both a client and
+a credential — not for want of an IAM role.** Minimal steps, kept separate and
+not performed:
+
+```bash
+brew install --cask google-cloud-sdk     # ~1 GB, installs the CLI only
+gcloud auth login                        # browser sign-in as you
+gcloud config set project accqui-rewards-staging
+```
+
+`gcloud auth login` alone is enough for the three read-only commands in §4.5 if
+your own account already holds viewer access; no service account, no key and no
+new grant is implied by installing the client.
+
+#### Correction A — £6–28 is INCREMENTAL, not the total
+
+**[ESTIMATE]** £6–28/month is the **additional** cost of adding Events to
+`accqui-rewards-staging`. It does **not** include what that project already
+spends on `accqui-rewards-api-staging`, `-worker-staging` and the Cloud SQL
+instance, which is **[UNKNOWN]** — the £50 alert exists but no actual figure is
+recorded. **Total staging spend after this change is therefore unknown**, and
+that is the reason the alert should be read rather than raised blind. The three
+commands in §4.5 plus a billing report would settle it.
+
+#### Correction B — the Rewards IAM policy is NOT touched, and must not be
+
+**[CONFIRMED]** The Rewards service authenticates callers at the **application**
+layer, not through Cloud Run IAM. `createGoogleOidcInvokerVerifier` checks that
+the token was issued by Google, that its audience is this service's own URL, and
+that the caller's `email` is on an allowlist (`InternalAuthConfig.allowedServiceAccounts`).
+That is why the deployed staging API answers **401** to an unauthenticated
+request rather than being refused at the network edge.
+
+The previous draft proposed granting `run.invoker` on Rewards to the Events
+API's service account. **That was wrong twice over**: it would have replaced a
+working posture with an IAM one, and existing clients — the mobile app among them
+— send a Firebase token to a publicly reachable service and would have been cut
+off.
+
+**So: no IAM binding is added to, removed from, or replaced on the Rewards
+service. Its policy is untouched and existing clients keep working.**
+
+#### Correction C — both the API AND the worker, and it is configuration
+
+**[CONFIRMED]** The Rewards backend already models exactly this. `config.ts`
+reads **two** separate values:
+
+| Variable | Caller |
+| --- | --- |
+| `EVENTS_POINTS_API_SERVICE_ACCOUNT` | the Events **API** |
+| `EVENTS_POINTS_WORKER_SERVICE_ACCOUNT` | the Events **worker** |
+
+and refuses to boot if `EVENTS_POINTS_SERVICE_ENABLED` is set with neither —
+*"Enabling without naming a caller would leave routes that verify a credential
+and then permit nobody; say so at boot rather than at 03:00."*
+
+The worker is not an afterthought in that design, and it was one in mine. Both
+service accounts are named as **configuration on the staging Rewards service**;
+neither becomes an IAM grant.
+
+#### Correction D — how the two authentications coexist
+
+**[CONFIRMED]**, and documented in `rewards-adapter.js`: *"TWO CREDENTIALS, AND
+THEY ARE NOT INTERCHANGEABLE."*
+
+| Header | Carries | Used for |
+| --- | --- | --- |
+| `Authorization: Bearer …` | **This service's** Google OIDC token, for the Rewards audience, fetched per call from the Cloud Run metadata server and never stored | every hold mutation — attach, clear, settle, release, recovery |
+| `X-Accqui-Member-Authorization: Bearer …` | **The customer's own** session | `reserve` only — spending someone's points needs that person |
+
+Everything after checkout runs on the service identity alone, deliberately,
+*"because a payment does not stop mattering when an access token expires an hour
+after checkout."* Before Rewards migration 016 one member credential was
+forwarded for everything, which let a customer move their own hold and left the
+worker unable to act at all.
+
+**No service-account key exists or is needed** — the OIDC token comes from the
+metadata server, which is the keyless convention this platform already uses.
+
+#### Correction E — every externally reachable route, audited
+
+A preview flag is a kill switch, not access control, and the audit does not rely
+on one. **[CONFIRMED]** by reading every route in `services/events-ticketing/src/api.js`:
+
+| Route group | Guard |
+| --- | --- |
+| `/v1/orders*` (11 routes) | `member(req, …)` on **every** route; the repository filters `member_ref` in the WHERE clause, so a mismatched id is a 404, not a leak |
+| `/v1/me/points`, `/v1/me/tickets` | `member(req, …)` |
+| `/v1/staff/*` (20 routes) | `staff(req, …)` — verified identity **then** a live `administration_grants` read |
+| `/v1/event-staff/*` (10 routes) | `eventStaff(…)` — per-event grant |
+| `/v1/scanner/*` (6 routes) | `scannerDevice(req)` resolved **once at the top of the block**, before any route body |
+| `/v1/payments/webhook` | Stripe signature over the raw bytes; unverified deliveries are refused and never acknowledged |
+
+**Deliberately unauthenticated, and each returns only public data:**
+
+| Route | Why it is safe |
+| --- | --- |
+| `/health/live`, `/health/ready` | Return `{status}` only. `ready` performs `select 1` and reports reachable/unavailable — no schema, no counts, no detail |
+| `/v1/events`, `/v1/events/:id` | The published catalogue — public information. Reads the `published_events` **view**, so a draft cannot leak through this path |
+| `/v1/ticket-verification-keys` | **Public** verification keys, which is what verification keys are for. Labelled `DEVELOPMENT` with an explicit warning that production verifiers must not trust the domain |
+
+**No route returns member, order, ticket, staff or scanner data without a
+credential.** On the website side, the staff subtree calls `administrationAccess()`
+— the same identity-then-grant check the service enforces — so *"what the banner
+says cannot disagree with what the service will allow"*; `administrationMode() === "off"`
+is an additional kill switch layered on top, never the mechanism. The Events
+customer journey is gated by an Identity Platform session, with
+`EVENTS_PREVIEW_ENABLED` likewise additional.
+
 ## 5. Everything else, unchanged
 
 Artwork bucket `accqui-events-artwork-stg` in `accqui-rewards-staging` (PAP
@@ -409,33 +530,44 @@ Neither has been cancelled. The second is the one worth deciding about: it holds
 September, so a release would return both. **Say the word and I will release
 them; I will not do it unattended.**
 
-## 12. Approval request — final
+## 12. Approval request — final, pending two reads
 
-**Add Events to the existing `accqui-rewards-staging` project**, `europe-west2`.
-Nothing new is built where something already runs.
+**NOT YET ASKING TO PROVISION.** Two things must be read first, and neither is a
+judgement call I can make for you.
+
+### Still outstanding
+
+1. **Cloud SQL capacity.** `gcloud` is absent and there is no credential on this
+   machine — §4.7. Install steps are there, separately; the three read-only
+   commands are in §4.5. I will read tier, storage headroom and `num_backends`
+   from their output before anything is created.
+2. **Current staging spend.** £6–28/month is **incremental only**; what
+   `accqui-rewards-staging` already costs is unrecorded, so the total is unknown
+   and the existing £50 alert should be read, not raised blind.
+
+### What the plan would then be
 
 | | |
 | --- | --- |
-| **Create** | 3 Cloud Run services (`accqui-web-events-stg`, `accqui-events-api-stg`, `accqui-events-worker-stg`); 3 service accounts; 1 database `events_stg` on the existing `accqui-rewards-staging` instance; 1 GCS bucket `accqui-events-artwork-stg`; ~6 Secret Manager secrets; **2 synthetic Identity Platform accounts in `accqui-rewards-staging`**; 1 Stripe **test-mode** webhook endpoint |
-| **Change** | Instance-level `cloudsql.client`/`cloudsql.instanceUser` for the 2 new SAs, with `REVOKE CONNECT` on `accqui` so they cannot reach the staging ledger database; `objectCreator`/`objectViewer` on the new bucket only; `serviceAccountTokenCreator` on the web SA for its own v4 signing; `EVENTS_POINTS_SERVICE_ENABLED` + the `events` capability on the **staging** Rewards service; raise the existing budget **alert** £50 → £75 |
-| **Not touched** | The platform staging tenant and its **302 imported accounts — a different Google Cloud project**; production anything; `accqui-platform-staging`; the production Rewards ledger |
-| **Cost** | **£6–28/month [ESTIMATE]** incremental. No load balancer, no IAP, no hourly charge |
-| **Access** | Public `*.run.app` with application authentication — the existing verified convention. Opens normally in a browser and on a phone. Option H (IAP + LB, +£15–20) available and needs no code change |
-| **Stop** | Delete 3 services, drop 1 database, delete 1 bucket and the secrets |
+| **Create** | 3 Cloud Run services (`accqui-web-events-stg`, `accqui-events-api-stg`, `accqui-events-worker-stg`); 3 service accounts; database `events_stg` on the existing instance; bucket `accqui-events-artwork-stg`; ~6 Secret Manager secrets; **2 synthetic Identity Platform accounts in `accqui-rewards-staging`**; 1 Stripe **test-mode** webhook |
+| **IAM added** | `cloudsql.client` + `cloudsql.instanceUser` for the 2 new SAs (instance-level — see §4.6); `objectCreator` + `objectViewer` on the new bucket only; `serviceAccountTokenCreator` on the web SA over **itself** |
+| **IAM NOT touched** | **The Rewards service's policy — not replaced, not added to, not removed from.** Existing clients, the mobile app included, keep working. Service identity is verified at the application layer, not by Cloud Run IAM |
+| **Configuration on staging Rewards** | `EVENTS_POINTS_SERVICE_ENABLED`, **and both** `EVENTS_POINTS_API_SERVICE_ACCOUNT` **and** `EVENTS_POINTS_WORKER_SERVICE_ACCOUNT` — the service refuses to boot with one and not the other |
+| **Database isolation** | `REVOKE CONNECT ON DATABASE accqui` from both new principals, so the Events test system cannot reach the staging ledger database at all; `GRANT CONNECT` on `events_stg` only |
+| **Untouched** | Production anything; `accqui-platform-staging`; the platform staging tenant and its **302 imported accounts — a different Google Cloud project**; the production Rewards ledger; existing budgets |
+| **Cost** | **[ESTIMATE]** £6–28/month **incremental**. Total **[UNKNOWN]** until the billing read |
 
-**Excluded by construction, not by configuration:** the 302 live in another
-project. No tenant is enabled, no toggle protects them, and nothing in this plan
-names that project.
+**Authentication, stated once:** `Authorization` carries the calling service's
+Google OIDC token from the metadata server — no key anywhere.
+`X-Accqui-Member-Authorization` carries the customer's session, on `reserve`
+alone. Every route on every externally reachable surface requires one of:
+a member session, a staff grant, a per-event grant, a device credential, or a
+Stripe signature — except health, the published catalogue and public
+verification keys, which return nothing private (§4.7 Correction E).
 
-**One thing I still cannot supply, and will not invent:** the instance's tier,
-storage headroom and connection capacity — §4.5. `gcloud` is not installed here.
-Either grant `roles/cloudsql.viewer` + `roles/monitoring.viewer` on
-`accqui-rewards-staging` and install `gcloud`, or paste the output of the three
-read-only commands in §4.5. I will read the numbers and confirm headroom before
-anything is created.
+**CI:** both candidate commits currently have **no CI evidence** — GitHub Actions
+is blocked account-wide on billing. Once you have cleared that, I will rerun CI
+on `571489d` and `c85562e` and report the result **before** calling either green.
 
-**Already done and awaiting your review:** accqui-mobile **#12**, the tenant
-enforcement, on its own branch with 7 tests and no hosted change.
-
-Reply with the go-ahead for the table above plus those numbers, and I will
-provision exactly that and nothing else.
+Reply with the two reads and I will bring back a provisioning request with real
+numbers in it.
