@@ -22,6 +22,10 @@ const runnerUrl = new URL(
   "../../scripts/gcp/community-staging-migration.mjs",
   import.meta.url,
 );
+const dockerfileUrl = new URL(
+  "../../infra/gcp/community-staging-migration.Dockerfile",
+  import.meta.url,
+);
 
 const adminActorId = "11111111-1111-4111-8111-111111111111";
 const nonAdminActorId = "22222222-2222-4222-8222-222222222222";
@@ -116,4 +120,12 @@ test("runner installs, accepts and exactly retires isolated shell fixtures", asy
   assert.match(source, /status = 'DISABLED'/gu);
   assert.match(source, /productionAuthorityChanged: false/gu);
   assert.match(source, /piiIncluded: false/gu);
+});
+
+test("staging migration image packages the admin shell SQL", async () => {
+  const dockerfile = await readFile(dockerfileUrl, "utf8");
+  assert.match(
+    dockerfile,
+    /COPY --chown=accqui:accqui infra\/gcp\/sql\/admin-shell \.\/infra\/gcp\/sql\/admin-shell/gu,
+  );
 });

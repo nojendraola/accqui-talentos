@@ -238,7 +238,7 @@ identities. No actor UUID, email, row data or provider diagnostic is emitted.
 Local evidence before live staging execution:
 
 - 78 unit files and 1,218 tests pass;
-- 107 GCP SQL, migration, reconciliation and boundary contracts pass;
+- 108 GCP SQL, migration, reconciliation and boundary contracts pass;
 - application and E2E TypeScript pass;
 - ESLint passes with 17 pre-existing warnings and no errors;
 - the source-authority inventory reports 196 coupled files: 27 auth, 143

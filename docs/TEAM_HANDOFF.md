@@ -141,7 +141,7 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   uses two actor-bound `SECURITY DEFINER` reads with no direct runtime access to
   global email-template state. The SQL installer is intrinsically staging-only
   and rejects the wrong database, session identity or current identity. Local
-  validation passes 1,218 unit tests, 107 GCP contracts, strict application and
+  validation passes 1,218 unit tests, 108 GCP contracts, strict application and
   E2E TypeScript, lint with 17 pre-existing warnings, and a complete 23-path
   security diff review with no reportable findings. The source inventory is
   196 coupled files: 27 authentication, 143 database, 18 storage and 40
