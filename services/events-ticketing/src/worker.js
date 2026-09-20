@@ -129,6 +129,33 @@ async function tick() {
   }
 }
 
+// ── ONE PASS, OR A LOOP ─────────────────────────────────────────────────────
+// `setInterval` assumes a process that stays awake. A Cloud Run SERVICE does
+// not: it has no CPU outside a request, and at minScale 0 it is not running at
+// all — so the loop below would never fire and the queue would silently stop
+// being a recovery mechanism, which is the exact failure this file's header
+// warns about. The same trap is already recorded against the media processor:
+// background work needs CPU always allocated, or it is frozen.
+//
+// So the hosted worker runs as a Cloud Run JOB. `EVENTS_WORKER_ONCE` makes it
+// perform ONE pass and exit, which is what a job execution and its scheduler
+// expect. Nothing else changes — same `tick()`, same lease, same idempotency.
+// A pass that ends early strands nothing, because a claim is held by
+// `next_attempt_at` in the database, not by this process being alive.
+//
+// Unset (the default) it keeps the interval loop, which is what local use and
+// the existing tests expect.
+if (process.env.EVENTS_WORKER_ONCE === "true") {
+  log({ message: "events-ticketing worker: single pass" });
+  try {
+    await tick();
+  } finally {
+    await pool.end().catch(() => {});
+  }
+  log({ message: "events-ticketing worker: pass complete" });
+  process.exit(0);
+}
+
 const timer = setInterval(tick, intervalMs);
 void tick();
 
