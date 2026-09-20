@@ -48,6 +48,115 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
 ## 1. Current state and next steps
 
+### Staging BLOCKER found and FIXED — partner-invitation activation race (20 September 2026)
+
+**Status: the blocker is resolved. The candidate moved.** Rewards candidate is now
+**`dc46107`** (`claude/partner-invitation-activation-race`, draft PR
+nojendraola/accqui-mobile#13), replacing `c85562e`. The approved staging scope, A-verified
+isolation and the revised limits are unchanged — only the SHA.
+
+#### What stopped provisioning
+
+Gate 1 said every required check had passed on `c85562e` at least once. It had — but not
+consistently. The **Staging gate passed on one branch and failed on another for the identical
+SHA**, in `partner-invitation-activation-contract`:
+
+```
+not ok 1 - converges concurrent retries, audits once, revokes immediately and never changes the ledger
+  error: 'Partner invitation could not be activated'
+```
+
+First failure in that suite's history. `c85562e` touches only the Identity Platform verifier, its
+config, composition and a new test — nothing near partner invitations. But the failing feature is
+the one **migration 014** introduces, which the approved plan applies to staging.
+
+#### Diagnosis: a real activation race, not flakiness
+
+Ruled out first: same runner image, same `postgres:16-alpine`, workflow env is literal (no
+secrets, nothing branch-dependent); each suite gets a freshly reset schema and the test seeds
+random UUIDs, so cross-suite interference is structurally impossible.
+
+In `activatePartnerInvitation`, two identical concurrent activations:
+
+1. Each transaction reads the activation its own authority already holds, to converge on it. It
+   matches no row yet — and matching no row, `FOR UPDATE OF staff` **takes no lock**.
+2. The winner commits in that gap.
+3. The loser reaches the reuse guard one statement later. Under READ COMMITTED that statement gets
+   a **fresh snapshot**, sees the activation the convergence read could not, and refuses an
+   activation that had just succeeded for this very authority.
+
+The guard cannot tell a concurrent identical retry from a replay under a stale authority — both
+look like "an activation exists".
+
+**Customer-visible, not only a flaky test.** Two concurrent submits to
+`POST /v1/web/partner-invitations/activate` both verify while the staff row is still `invited`,
+then both enter the repository, and one gets a spurious failure.
+
+#### The fix
+
+Re-read the full authority tuple before refusing: converge when the activation is ours, refuse
+otherwise. The re-read predicate is **byte-identical** (whitespace-normalised diff) to the one the
+convergence read already used, so the authorization contract is unchanged — a different subject,
+partner or role, or staff since revoked, still fails closed, and the existing wrong-role and
+revoked-replay assertions still pass. No sleeps, no skips, no weakened assertions, no ledger or
+authorization change.
+
+#### Evidence
+
+| | before | after |
+| --- | --- | --- |
+| Forced interleaving (second transaction held at a barrier after its convergence read) | fails **every** time | converges **every** time |
+| Unforced test, local | **2 / 20** failed | **0 / 60** failed |
+| Both new regression tests against the **unfixed** implementation | **fail** | pass |
+
+The last row is the one that matters: the regression tests demonstrably catch the defect rather
+than passing alongside it. Two tests were added — a no-database unit test encoding the
+interleaving directly, and a deterministic PostgreSQL test that forces it with a real barrier (the
+held transaction signals when it has parked; no timers) and asserts the activation still audits
+exactly once. The pre-existing racy test is kept as written; it is how this was found.
+
+Local: all 16 database suites pass under the gate's own per-suite isolation; `npm run typecheck`
+(app, core, features, backend) clean — `tsconfig.backend.json` covers the new test file;
+`staging-gate-contract-checks` 60/60; `staging-static-checks` 35/35.
+
+Note: `npm --prefix backend test` runs every suite against ONE shared schema and fails 4–5 suites
+with a varying set — on the unfixed baseline too. That is pre-existing cross-suite interference
+and is not how CI runs it. The gate resets the schema per suite; use that loop to judge.
+
+#### The queued workflows on `c85562e` — root cause was not runner capacity
+
+`Container smoke` 35507608983 and `Staging gate` 35507608996 were both `run_attempt: 1` with
+**`jobs: 0`** and `pending_deployments: 0`, while `CI` 35507608988 reached `run_attempt: 3` with 2
+jobs. Both were created during the billing block and never materialised a job, so
+`POST /runs/{id}/rerun` returns `{}` but cannot advance them. No approval gate, no concurrency
+group. Resolved without bypassing anything: `staging-gate.yml` declares `workflow_dispatch`, so it
+was dispatched on the real branch; `container-smoke.yml` has only `push` with a `paths` filter, and
+a **first push to a brand-new branch gives the filter no diff base**, so it never fires — pushing
+the parent commit first, then the candidate, creates a real diff. That parent-first push is how
+`dc46107` got all three checks to fire.
+
+#### Preserved evidence (off-repo, session scratchpad)
+
+`FAILING-35539189798-staging-gate.log`, `PASSING-35539137829-staging-gate.log` and
+`controlled-race.mjs` (the deterministic harness). The deterministic reproduction is now also
+encoded in the repository as a test, which is the durable form.
+
+#### Required checks on the new candidate `dc46107` — all green
+
+| Workflow | Run | Result |
+| --- | --- | --- |
+| CI | 35540593480 | success |
+| Staging gate | 35540593386 | success |
+| Container smoke | 35540593397 | success |
+
+All three fired and completed on the exact candidate SHA, in one push, with jobs materialised —
+not a rerun of a stuck run.
+
+#### Next action
+
+Proceed with the already-approved isolated Events staging deployment on candidate `dc46107`. Nothing else about the approved scope
+changed. Still outstanding: delete the temporary branch `claude/rewards-tenant-ci-rerun`.
+
 ### Current increment: payment/points reliability — draft PR #54
 
 `claude/events-points-reliability` (worktree `talentos-points`), stacked on #48. `attachPaymentAttempt`,
