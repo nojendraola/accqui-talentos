@@ -156,6 +156,29 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   are absent. Production authority and PR #75 remain unchanged. Draft PR #78
   contains this stacked slice.
 
+- The stacked `ola/gcp-admin-dashboard-authority` branch / draft PR #79 now
+  moves the `/admin` overview counts and ten most recent submitted applicants
+  behind the same provider-neutral admin-shell contract. Both providers repeat
+  the current exact-UID admin check; Cloud SQL runs both projections inside one
+  actor-bound transaction and exposes them only through two staging-owned,
+  execute-only `SECURITY DEFINER` routines. Draft applicants are excluded.
+  Local validation passes 1,219 unit tests, 111 GCP contracts, strict
+  application and E2E TypeScript, lint with 17 pre-existing warnings, and a
+  complete security diff review with no reportable findings. Direct Supabase
+  coupling is now 195 files: 27 authentication, 142 database, 18 storage and
+  40 client/configuration. Cloud Build
+  `449361ff-701f-46a7-a8bb-203497304958` published commit `3a5b929` as immutable
+  digest
+  `sha256:0cf34f74e89abca3a236c91695ddc7c21a8389ffea6a704f0994588017732a59`.
+  Staging installation (`accqui-community-migrate-staging-f2zxp`), read-only
+  admin/non-admin acceptance (`accqui-community-accept-staging-pp5ww`) and exact
+  retirement of both identities and applicant rows
+  (`accqui-community-migrate-staging-82w2c`) passed. Both jobs then passed their
+  parked inspection executions (`accqui-community-migrate-staging-ngjxq` and
+  `accqui-community-accept-staging-fvp9v`). The temporary non-admin variable and
+  both temporary build IAM grants are absent. Supabase remains the sole
+  production authority; PRs #75 and #78 remain unchanged and unmerged.
+
 - Dependency remediation is in PR #24, owned by Codex on
   `fix/rewards-web-dependency-vulnerabilities` (created before this team's
   branch naming convention was added). Application, property worker and

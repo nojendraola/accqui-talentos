@@ -1,4 +1,7 @@
 export type {
+  AdminDashboardApplication,
+  AdminDashboardSnapshot,
+  AdminDashboardStats,
   AdminShellActor,
   AdminShellProfile,
   AdminShellReadRepository,

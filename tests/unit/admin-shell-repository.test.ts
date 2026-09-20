@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import {
+  ADMIN_DASHBOARD_RECENT_SQL,
+  ADMIN_DASHBOARD_STATS_SQL,
   ADMIN_SHELL_PAUSED_TEMPLATE_KEYS_SQL,
   ADMIN_SHELL_PROFILE_SQL,
   CloudSqlAdminShellReadRepository,
@@ -33,6 +35,23 @@ const profile: AdminShellProfile = {
   fullName: "Founder",
   email: "founder@example.test",
 };
+const dashboard = {
+  stats: {
+    total: 5,
+    new: 1,
+    shortlisted: 1,
+    interview: 2,
+    accepted: 1,
+  },
+  recentApplications: [{
+    id: "33333333-3333-4333-8333-333333333333",
+    fullName: "Candidate",
+    email: "candidate@example.test",
+    roleInterests: ["engineering"],
+    status: "accepted" as const,
+    submittedAt: "2026-09-20T10:00:00.000Z",
+  }],
+};
 
 function repository(
   overrides: Partial<AdminShellReadRepository> = {},
@@ -40,6 +59,7 @@ function repository(
   return {
     async getAdminProfile() { return profile; },
     async listPausedTemplateKeys() { return ["application-received"]; },
+    async getDashboardSnapshot() { return dashboard; },
     ...overrides,
   };
 }
@@ -156,6 +176,25 @@ describe("CloudSqlAdminShellReadRepository", () => {
       if (text === ADMIN_SHELL_PAUSED_TEMPLATE_KEYS_SQL) {
         return [{ template_key: "one" }, { template_key: "two" }];
       }
+      if (text === ADMIN_DASHBOARD_STATS_SQL) {
+        return [{
+          total_count: 5,
+          new_count: 1,
+          shortlisted_count: 1,
+          interview_count: 2,
+          accepted_count: 1,
+        }];
+      }
+      if (text === ADMIN_DASHBOARD_RECENT_SQL) {
+        return [{
+          id: "33333333-3333-4333-8333-333333333333",
+          full_name: "Candidate",
+          email: "candidate@example.test",
+          role_interests: ["engineering"],
+          status: "accepted",
+          submitted_at: new Date("2026-09-20T10:00:00.000Z"),
+        }];
+      }
       throw new Error("unexpected query");
     }, identities));
 
@@ -164,7 +203,9 @@ describe("CloudSqlAdminShellReadRepository", () => {
       "one",
       "two",
     ]);
+    await expect(repo.getDashboardSnapshot(actor)).resolves.toEqual(dashboard);
     expect(identities).toEqual([
+      { userId: actor.userId },
       { userId: actor.userId },
       { userId: actor.userId },
     ]);
@@ -227,6 +268,28 @@ describe("ShadowAdminShellReadRepository", () => {
     expect(events[0]?.status).toBe("SHADOW_UNAVAILABLE");
     expect(JSON.stringify(events)).not.toContain("private target detail");
   });
+
+  it("compares dashboard snapshots without exposing applicant data", async () => {
+    const events: AdminShellShadowEvent[] = [];
+    const repo = new ShadowAdminShellReadRepository(
+      repository(),
+      repository({
+        async getDashboardSnapshot() {
+          return { ...dashboard, recentApplications: [] };
+        },
+      }),
+      (event) => events.push(event),
+    );
+    await expect(repo.getDashboardSnapshot(actor)).resolves.toEqual(dashboard);
+    expect(events).toEqual([{
+      domain: "ADMIN_SHELL_READS",
+      operation: "dashboard_snapshot",
+      status: "MISMATCH",
+      authoritativeProvider: "SUPABASE",
+      shadowProvider: "CLOUD_SQL",
+    }]);
+    expect(JSON.stringify(events)).not.toContain("candidate@example.test");
+  });
 });
 
 describe("admin shell source boundary", () => {
@@ -234,6 +297,7 @@ describe("admin shell source boundary", () => {
     for (const path of [
       "../../src/app/admin/layout.tsx",
       "../../src/lib/admin/guards.ts",
+      "../../src/app/admin/page.tsx",
     ]) {
       const source = readFileSync(new URL(path, import.meta.url), "utf8");
       expect(source).toContain("adminShellReadRepository");

@@ -1,10 +1,13 @@
 // Admin dashboard overview — Server Component.
 // Summary stat cards by status + the latest 10 submitted applications.
-// Reads via supabaseServer() so RLS admin-read policies (is_admin()) are the
-// guard; the layout has already verified the caller is an admin.
+// Reads through the provider-neutral admin boundary. The repository repeats
+// the actor-bound admin check so this page never relies on layout nesting as
+// its only authorization control.
 import Link from "next/link";
 import type { Metadata } from "next";
-import { supabaseServer } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { adminShellReadRepository } from "@/lib/admin/shell";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
 import { ROLE_LABELS } from "@/lib/constants/roles";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import type { ApplicationStatus } from "@/lib/admin/status";
@@ -16,28 +19,6 @@ import type { ApplicationStatus } from "@/lib/admin/status";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Dashboard" };
-
-// Treat draft=false rows as real applications throughout the dashboard.
-async function getStats(supabase: Awaited<ReturnType<typeof supabaseServer>>) {
-  const base = () => supabase.from("applicants").select("*", { count: "exact", head: true }).eq("draft", false);
-
-  const [total, fresh, shortlisted, interview, accepted] = await Promise.all([
-    base(),
-    base().eq("status", "new"),
-    base().eq("status", "shortlisted"),
-    // "Interview" groups the interview-stage statuses.
-    base().in("status", ["interview_invited", "interview_booked", "interview_complete"]),
-    base().eq("status", "accepted"),
-  ]);
-
-  return {
-    total: total.count ?? 0,
-    new: fresh.count ?? 0,
-    shortlisted: shortlisted.count ?? 0,
-    interview: interview.count ?? 0,
-    accepted: accepted.count ?? 0,
-  };
-}
 
 function roleSummary(roleInterests: string[] | null): string {
   const ids = (roleInterests ?? []).filter(Boolean);
@@ -52,19 +33,12 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", {
 });
 
 export default async function AdminDashboardPage() {
-  const supabase = await supabaseServer();
-
-  const [stats, recent] = await Promise.all([
-    getStats(supabase),
-    supabase
-      .from("applicants")
-      .select("id, full_name, email, role_interests, status, submitted_at")
-      .eq("draft", false)
-      .order("submitted_at", { ascending: false, nullsFirst: false })
-      .limit(10),
-  ]);
-
-  const recentRows = recent.data ?? [];
+  const identity = await currentBrowserIdentity();
+  if (!identity.ok) redirect("/");
+  const { stats, recentApplications: recentRows } =
+    await adminShellReadRepository().getDashboardSnapshot({
+      userId: identity.identity.userId,
+    });
 
   // Every stat links to the surface where the admin can act on it. "In
   // interview" groups three statuses the single-status ?status= filter can't
@@ -150,17 +124,17 @@ export default async function AdminDashboardPage() {
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-[var(--brand-ink-admin)]">
-                      {row.full_name || row.email}
+                      {row.fullName || row.email}
                     </p>
                     <p className="truncate text-xs text-[var(--brand-gray-admin)]">
-                      {roleSummary(row.role_interests)}
+                      {roleSummary([...row.roleInterests])}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-4">
                     <StatusBadge status={row.status as ApplicationStatus} />
                     <span className="hidden w-24 text-right text-xs text-[var(--brand-gray-admin)] sm:inline">
-                      {row.submitted_at
-                        ? dateFmt.format(new Date(row.submitted_at))
+                      {row.submittedAt
+                        ? dateFmt.format(new Date(row.submittedAt))
                         : "—"}
                     </span>
                   </div>
