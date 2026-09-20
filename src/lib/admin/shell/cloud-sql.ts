@@ -5,8 +5,11 @@ import { isApplicationStatus } from "@/modules/talent/applications/domain/applic
 import type { PlatformRepository } from "@/lib/platform/platform-repository";
 import {
   adminShellRole,
+  canonicalAdminApplicationsQuery,
   canonicalAdminShellActorId,
   AdminShellRepositoryError,
+  type AdminApplicationsPage,
+  type AdminApplicationsQuery,
   type AdminShellActor,
   type AdminDashboardApplication,
   type AdminDashboardSnapshot,
@@ -50,6 +53,29 @@ SELECT
 FROM accqui_runtime.admin_dashboard_recent_applications() AS applicant;
 `;
 
+export const ADMIN_APPLICATIONS_COUNT_SQL = `
+SELECT accqui_runtime.admin_applications_count($1::text, $2::text)::integer
+  AS total_count;
+`;
+
+export const ADMIN_APPLICATIONS_PAGE_SQL = `
+SELECT
+  applicant.id::text,
+  applicant.full_name,
+  applicant.email,
+  applicant.role_interests,
+  applicant.status,
+  applicant.submitted_at,
+  applicant.total_score
+FROM accqui_runtime.admin_applications_page(
+  $1::text,
+  $2::text,
+  $3::text,
+  $4::integer,
+  $5::integer
+) AS applicant;
+`;
+
 type ProfileRow = QueryResultRow & {
   user_id: string;
   role: string;
@@ -72,6 +98,10 @@ type DashboardApplicationRow = QueryResultRow & {
   role_interests: string[] | null;
   status: string;
   submitted_at: Date | string | null;
+};
+type ApplicationsCountRow = QueryResultRow & { total_count: number };
+type ApplicationsPageRow = DashboardApplicationRow & {
+  total_score: number | null;
 };
 
 function dashboardApplication(
@@ -212,6 +242,57 @@ implements AdminShellReadRepository {
             accepted: stats.accepted_count,
           },
           recentApplications: recentResult.rows.map(dashboardApplication),
+        };
+      });
+    } catch (error) {
+      throw targetError(error);
+    }
+  }
+
+  async listApplications(
+    actor: AdminShellActor,
+    unsafeQuery: AdminApplicationsQuery,
+  ): Promise<AdminApplicationsPage> {
+    const userId = canonicalAdminShellActorId(actor);
+    const query = canonicalAdminApplicationsQuery(unsafeQuery);
+    try {
+      return await this.platform.withActor({ userId }, async (session) => {
+        const [countResult, pageResult] = await Promise.all([
+          session.query<ApplicationsCountRow>(ADMIN_APPLICATIONS_COUNT_SQL, [
+            query.search ?? null,
+            query.status ?? null,
+          ]),
+          session.query<ApplicationsPageRow>(ADMIN_APPLICATIONS_PAGE_SQL, [
+            query.search ?? null,
+            query.status ?? null,
+            query.sort,
+            query.limit,
+            query.offset,
+          ]),
+        ]);
+        const total = countResult.rows[0]?.total_count;
+        if (
+          countResult.rows.length !== 1 ||
+          !Number.isInteger(total) ||
+          total < 0 ||
+          pageResult.rows.length > query.limit ||
+          pageResult.rows.some((row) =>
+            row.total_score !== null &&
+            (!Number.isInteger(row.total_score) ||
+              row.total_score < 0 ||
+              row.total_score > 100)
+          )
+        ) {
+          throw new AdminShellRepositoryError(
+            "ADMIN_SHELL_TARGET_RESPONSE_INVALID",
+          );
+        }
+        return {
+          total,
+          applications: pageResult.rows.map((row) => ({
+            ...dashboardApplication(row),
+            score: row.total_score,
+          })),
         };
       });
     } catch (error) {

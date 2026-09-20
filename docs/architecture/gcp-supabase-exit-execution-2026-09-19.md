@@ -268,6 +268,55 @@ Supabase remains the sole production authority, PR #75 remains unmerged, draft
 PR #78 is stacked on it, and no production authentication, database, storage,
 financial, rent or banking authority changed.
 
+## Admin-applications list authority — staging accepted
+
+The stacked `ola/gcp-admin-applications-authority` branch and draft PR #80 move
+the `/admin/applications` search, status filtering, score/submission ordering,
+pagination and visible scores behind the accepted admin-shell repository.
+Supabase remains the default production source and now uses the request-scoped
+server client so the existing `is_admin()` RLS policy is enforced on every
+interactive read. The Cloud SQL path uses two parameterised, staging-owned
+`SECURITY DEFINER` routines inside one verified-actor transaction. Both
+routines independently require the current actor to be `admin` or
+`super_admin`; mandatory sort and paging inputs reject null and out-of-range
+values, and literal wildcard search is escaped at both provider boundaries.
+
+Local and CI evidence:
+
+- 78 unit files and 1,221 tests pass;
+- 114 GCP SQL, migration and boundary contracts pass;
+- application and E2E TypeScript pass;
+- ESLint passes with 17 pre-existing warnings and no errors;
+- the source-authority inventory reports 194 coupled files: 27 auth, 141
+  database, 18 storage and 40 client/configuration;
+- final Codex Security scan `afe468bc-6063-49b7-8f4e-01944f43aa95` reports zero
+  findings after replacing a service-role source read with request-scoped RLS,
+  constraining score reads to the selected applicant IDs and adding explicit
+  database null refusal;
+- GitHub Actions run `35541049411` passed lint, trust gate, TypeScript, unit
+  tests, production build and Playwright.
+
+Cloud Build `7615bb12-7fe8-432a-bb75-3dbdf04ec240` built exact final commit
+`08bf292` and published immutable digest
+`sha256:bc335c8167a503625fa16b34ee869d6c8b19af9a6a9c876ffbd6ad2ac945d51e`.
+The accepted staging sequence is:
+
+| Check | Evidence | Result |
+| --- | --- | --- |
+| Atomic install and catalog acceptance | `accqui-community-migrate-staging-blg7t` | Count/page routines installed under the exact migration identity; owner, empty search path, ACL and supporting-index checks passed; isolated disabled identities, profiles, applicants and score fixture created |
+| Read-only runtime matrix | `accqui-community-accept-staging-wxpp6` | Literal `%_` search, accepted-status count, score order, submitted order, invalid/null paging refusal, non-admin refusal and rollback parity passed under runtime IAM |
+| Exact fixture retirement | `accqui-community-migrate-staging-clht8` | One score, three applicants, two profiles and two disabled identity projections were removed with exact row-count checks |
+| Parked migration inspection | `accqui-community-migrate-staging-q64sp` | Non-mutating prerequisite inspection passed on the accepted digest |
+| Parked runtime inspection | `accqui-community-accept-staging-9jbsx` | Non-mutating runtime prerequisite inspection passed on the accepted digest |
+
+Both jobs remain pinned to the accepted digest and are parked at
+`inspect-prerequisites` / `inspect-runtime-prerequisites`. All non-admin and
+fixture environment variables are absent. The temporary source-bucket
+`objectViewer` and repository-scoped Artifact Registry writer grants were
+removed and their absence rechecked. Production authority, database writes,
+authentication, storage, financial, rent and banking capabilities did not
+change.
+
 ## Admin-dashboard read authority — staging accepted
 
 The stacked `ola/gcp-admin-dashboard-authority` branch extends the accepted

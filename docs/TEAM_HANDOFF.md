@@ -179,6 +179,27 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   both temporary build IAM grants are absent. Supabase remains the sole
   production authority; PRs #75 and #78 remain unchanged and unmerged.
 
+- The stacked `ola/gcp-admin-applications-authority` branch / draft PR #80 now
+  moves `/admin/applications` search, status filtering, score/submission sort,
+  pagination and score display behind the provider-neutral admin-shell
+  repository. Supabase remains the default and uses the request-scoped server
+  client so existing admin RLS is evaluated on each read. Cloud SQL uses two
+  actor-bound staging-only `SECURITY DEFINER` routines with literal wildcard
+  escaping, validated status/sort/paging and explicit null refusal. Local
+  validation passes 1,221 unit tests, 114 GCP contracts, both TypeScript suites
+  and lint with 17 pre-existing warnings; CI run `35541049411` passed build and
+  Playwright. Final security scan
+  `afe468bc-6063-49b7-8f4e-01944f43aa95` reports no findings. Cloud Build
+  `7615bb12-7fe8-432a-bb75-3dbdf04ec240` published commit `08bf292` as digest
+  `sha256:bc335c8167a503625fa16b34ee869d6c8b19af9a6a9c876ffbd6ad2ac945d51e`.
+  Install (`accqui-community-migrate-staging-blg7t`), read-only runtime
+  acceptance (`accqui-community-accept-staging-wxpp6`), exact cleanup
+  (`accqui-community-migrate-staging-clht8`) and both parked inspections
+  (`accqui-community-migrate-staging-q64sp`,
+  `accqui-community-accept-staging-9jbsx`) passed. Fixture variables and both
+  temporary build IAM grants are absent. Supabase remains the sole production
+  authority and no financial, rent or banking capability changed.
+
 - Dependency remediation is in PR #24, owned by Codex on
   `fix/rewards-web-dependency-vulnerabilities` (created before this team's
   branch naming convention was added). Application, property worker and

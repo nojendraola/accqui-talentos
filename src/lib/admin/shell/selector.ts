@@ -1,8 +1,6 @@
 import "server-only";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/supabase/types";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { supabaseServer } from "@/lib/supabase/server";
 import { CloudSqlAdminShellReadRepository } from "./cloud-sql";
 import {
   AdminShellRepositoryError,
@@ -68,9 +66,7 @@ function target(environment: AdminShellEnvironment): "staging" | "production" {
 function runtimeFactories(): AdminShellFactories {
   return {
     supabase: () =>
-      new SupabaseAdminShellReadRepository(
-        supabaseAdmin() as SupabaseClient<Database>,
-      ),
+      new SupabaseAdminShellReadRepository(supabaseServer),
     cloudSql: () =>
       new CloudSqlAdminShellReadRepository(adminShellPlatformRepository()),
   };

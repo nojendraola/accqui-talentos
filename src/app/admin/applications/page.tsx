@@ -13,8 +13,11 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
 import { authorizeAdmin } from "@/lib/admin/guards";
+import {
+  adminShellReadRepository,
+  type AdminApplicationsRow,
+} from "@/lib/admin/shell";
 import { ROLE_LABELS } from "@/lib/constants/roles";
 import {
   ApplicantsTable,
@@ -26,7 +29,6 @@ import {
   isApplicationStatus,
   type ApplicationStatus,
 } from "@/lib/admin/status";
-import type { Database } from "@/lib/supabase/types";
 
 export const metadata: Metadata = { title: "Applications" };
 
@@ -35,17 +37,7 @@ export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 50;
 
-// Safety cap for the in-memory score sort (and its scores lookup): far above
-// the ~500-application scale this page is built for, far below anything that
-// would strain a server render. Revisit before the pipeline outgrows it.
-const SCORE_SORT_FETCH_CAP = 2000;
-
 type SortKey = "submitted" | "score";
-
-type ApplicantListRow = Pick<
-  Database["public"]["Tables"]["applicants"]["Row"],
-  "id" | "full_name" | "email" | "role_interests" | "status" | "submitted_at"
->;
 
 const dateFmt = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -61,15 +53,6 @@ function roleSummary(roleInterests: string[] | null): string {
 
 function firstParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
-}
-
-// Escape LIKE wildcards (% _ \) so user input matches literally, then
-// double-quote the pattern so PostgREST's or() parser treats commas, parens
-// and quotes in the term as data. Inside a quoted value, `\"` and `\\` are
-// the parser's own escapes — hence the second pass.
-function ilikeOrPattern(term: string): string {
-  const like = term.replace(/[\\%_]/g, (m) => `\\${m}`);
-  return `"%${like.replace(/(["\\])/g, "\\$1")}%"`;
 }
 
 type ListContext = {
@@ -115,98 +98,18 @@ export default async function ApplicationsPage({
   const page = Number.isFinite(pageParam) && pageParam >= 1 ? pageParam : 1;
   const from = (page - 1) * PAGE_SIZE;
 
-  const supabase = await supabaseServer();
-
-  // Shared filter + canonical order (submitted DESC NULLS LAST, id ASC as a
-  // stable tie-break so pagination never duplicates or drops rows).
-  const buildQuery = () => {
-    let query = supabase
-      .from("applicants")
-      .select("id, full_name, email, role_interests, status, submitted_at", {
-        count: "exact",
-      })
-      .eq("draft", false);
-    if (activeStatus) query = query.eq("status", activeStatus);
-    if (q) {
-      const pattern = ilikeOrPattern(q);
-      query = query.or(`full_name.ilike.${pattern},email.ilike.${pattern}`);
-    }
-    return query
-      .order("submitted_at", { ascending: false, nullsFirst: false })
-      .order("id", { ascending: true });
-  };
-
-  let pageRows: ApplicantListRow[] = [];
+  let pageRows: readonly AdminApplicationsRow[] = [];
   let total = 0;
   let readFailed = false;
-  const scoreByApplicant = new Map<string, number | null>();
-
-  if (sort === "score") {
-    // Score sort: candidate_scores has one row per applicant (0016), but the
-    // schema's PostgREST relationship metadata still reports to-many, so
-    // ordering the parent by the embedded column isn't dependable. At this
-    // scale we fetch the matching rows + all scores and sort in memory.
-    const [rowsRes, scoresRes] = await Promise.all([
-      buildQuery().limit(SCORE_SORT_FETCH_CAP),
-      supabase
-        .from("candidate_scores")
-        .select("applicant_id, total_score")
-        .limit(SCORE_SORT_FETCH_CAP),
-    ]);
-    if (rowsRes.error || scoresRes.error) {
-      console.error(
-        "admin/applications read error:",
-        rowsRes.error ?? scoresRes.error,
-      );
-      readFailed = true;
-    } else {
-      for (const s of scoresRes.data ?? []) {
-        scoreByApplicant.set(s.applicant_id, s.total_score);
-      }
-      const all = [...(rowsRes.data ?? [])];
-      all.sort((a, b) => {
-        // Highest score first; unscored applicants sink below 0-scored ones.
-        const sa = scoreByApplicant.get(a.id) ?? -1;
-        const sb = scoreByApplicant.get(b.id) ?? -1;
-        if (sa !== sb) return sb - sa;
-        // Tie-break mirrors the canonical order: newest submission, then id.
-        const ta = a.submitted_at ?? "";
-        const tb = b.submitted_at ?? "";
-        if (ta !== tb) return ta < tb ? 1 : -1;
-        return a.id < b.id ? -1 : 1;
-      });
-      total = rowsRes.count ?? all.length;
-      pageRows = all.slice(from, from + PAGE_SIZE);
-    }
-  } else {
-    const rowsRes = await buildQuery().range(from, from + PAGE_SIZE - 1);
-    if (rowsRes.error) {
-      console.error("admin/applications read error:", rowsRes.error);
-      readFailed = true;
-    } else {
-      pageRows = rowsRes.data ?? [];
-      total = rowsRes.count ?? pageRows.length;
-      // Resolve AI scores for the visible rows in one query.
-      if (pageRows.length > 0) {
-        const scoresRes = await supabase
-          .from("candidate_scores")
-          .select("applicant_id, total_score")
-          .in(
-            "applicant_id",
-            pageRows.map((r) => r.id),
-          );
-        if (scoresRes.error) {
-          // A missing score column would silently misrepresent candidates —
-          // treat it as a page-level failure rather than rendering dashes.
-          console.error("admin/applications scores read error:", scoresRes.error);
-          readFailed = true;
-        } else {
-          for (const s of scoresRes.data ?? []) {
-            scoreByApplicant.set(s.applicant_id, s.total_score);
-          }
-        }
-      }
-    }
+  try {
+    const result = await adminShellReadRepository().listApplications(
+      { userId: auth.ctx.userId },
+      { status: activeStatus, search: q, sort, offset: from, limit: PAGE_SIZE },
+    );
+    pageRows = result.applications;
+    total = result.total;
+  } catch {
+    readFailed = true;
   }
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -215,13 +118,13 @@ export default async function ApplicationsPage({
 
   const tableRows: ApplicantRow[] = pageRows.map((row) => ({
     id: row.id,
-    fullName: row.full_name || "Unnamed",
+    fullName: row.fullName || "Unnamed",
     email: row.email,
-    roles: roleSummary(row.role_interests),
-    status: row.status as ApplicationStatus,
-    score: scoreByApplicant.get(row.id) ?? null,
-    submitted: row.submitted_at
-      ? dateFmt.format(new Date(row.submitted_at))
+    roles: roleSummary([...row.roleInterests]),
+    status: row.status,
+    score: row.score,
+    submitted: row.submittedAt
+      ? dateFmt.format(new Date(row.submittedAt))
       : null,
     href: `/admin/applications/${row.id}${detailSuffixQs ? `?${detailSuffixQs}` : ""}`,
   }));
@@ -326,8 +229,8 @@ export default async function ApplicationsPage({
         >
           <strong>Couldn&apos;t load applications.</strong> The database read
           failed, so this page can&apos;t show the pipeline right now. Reload
-          to retry. If this persists, check Supabase before assuming the list
-          is empty.
+          to retry. If this persists, check the configured data service before
+          assuming the list is empty.
         </div>
       ) : total === 0 ? (
         <section className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
