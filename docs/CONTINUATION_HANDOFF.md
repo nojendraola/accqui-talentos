@@ -578,6 +578,62 @@ any HTTP call, which is why the live credential made no difference.
 **Sending is off again.** The website was restarted from its own env: no `RESEND_API_KEY`
 anywhere in its process tree, no `EVENTS_MAIL_ENABLED`, and the internal route answers 503.
 
+### INTEGRATED STAGING CANDIDATE — named, not built (20 September 2026)
+
+Ancestry was inspected, and **no integration work was needed**.
+`claude/events-artwork-storage` (#77, `571489d`) already contains every website branch
+including #50 — which reached it through #71 — and current `main`. On accqui-mobile,
+`claude/events-member-resolution` (#11, `cdce020`) already contains #7, #10 and its `main`.
+`git merge-base --is-ancestor` returned CONTAINED for all of them.
+
+So the candidates are pointers to existing commits. Nothing merged, nothing rebased, no
+shared branch rewritten, nothing duplicated:
+
+| Candidate | Repo | Commit |
+| --- | --- | --- |
+| `candidate/events-staging-website` | accqui-talentos | `571489d` |
+| `candidate/events-staging-rewards` | accqui-mobile | `cdce020` |
+
+**Checks:** CI on #77 **success** (run 35477739563); website unit **1,461/1,461**; Events
+service **470/470** as restricted roles; Rewards backend **477/477**; lint 0 errors; `tsc`
+clean; production build passes; Events migrations **001–015 applied in one pass** on an
+empty database. **Dependency audit:** website 0, Events service 0, Rewards **backend 6
+moderate** all via `firebase-admin` (a non-breaking bump to 14.4.0 clears them, not done
+here), accqui-mobile root 14 moderate but **not in the staging path** — the backend has its
+own manifest and imports none of them. No open defects against the candidate.
+
+**The Netlify→Google blocker does not apply.** Inspected before declaring anything missing:
+the website **already runs on Cloud Run** (`accqui-web-production`, `europe-west2`, via
+Firebase Hosting, secrets in Secret Manager scoped to a dedicated runtime identity). The
+workload that needs Google credentials is therefore a Cloud Run service with native ADC —
+no key to create, no policy to weaken. Also already provisioned and reusable: private PG17
+Cloud SQL with separate migration/runtime identities, three private data-class buckets
+(artwork's is a fourth of the same shape), and an isolated Identity Platform tenant with
+302 imported accounts, 301 disabled, currently disabled.
+
+**Three tiers kept apart** in `docs/architecture/events-staging-candidate.md`: isolated test
+accounts (the whole plan); existing-account migration continuity (**blocked on ID-01** — no
+imported account may be enabled, or one human becomes two members); production launch only.
+
+**The plan is written and NOT executed**: one bucket, three service accounts, two databases
+on the existing instance, four private Cloud Run services, six secrets, two new test
+accounts, one Stripe test webhook — `europe-west2`, ~$10–20/month, recommended **£40/month
+budget**. Access by IAM, not obscurity. Rollback is deletion in reverse order; nothing
+touches production or Supabase.
+
+**Deliberately not built: a delivery webhook.** Provider acceptance is the claim —
+`ACCEPTED` with a message id, `DELIVERED` never set.
+
+**The two stale Stripe test orders, inspected read-only and not touched:**
+`events_ticketing_dev / 6ecf4bbe…`, £12.00, `REQUIRES_PAYMENT`, **no** points hold, 1 seat;
+and `events_points_demo / 72889eab…`, £10.00, `REQUIRES_PAYMENT`, **400 points still
+`held`** (hold `b5f1441c…` in `rewards_service_demo`, expired 17 Sep) and 1 of only 10
+seats. The other four open orders in `events_ticketing_dev` are development-provider, not
+Stripe. Releasing them needs specific approval.
+
+**Still pending, with options offered and nothing assumed:** delivery-contact retention, and
+the scanner operating policies including post-pack revocation.
+
 ### Event artwork in Cloud Storage — draft PR, `claude/events-artwork-storage`
 
 Worktree `talentos-artwork`, **based on the session-fix branch with current `main`
