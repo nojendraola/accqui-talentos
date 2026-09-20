@@ -57,6 +57,7 @@ DECLARE
   score_first uuid;
   submitted_first uuid;
   invalid_refused boolean := false;
+  null_paging_refused boolean := false;
 BEGIN
   SELECT accqui_runtime.admin_applications_count('%_literal', NULL)
     INTO STRICT literal_count;
@@ -98,11 +99,25 @@ BEGIN
       invalid_refused := true;
   END;
 
+  BEGIN
+    PERFORM accqui_runtime.admin_applications_page(
+      NULL,
+      NULL,
+      NULL,
+      NULL,
+      NULL
+    );
+  EXCEPTION
+    WHEN invalid_parameter_value THEN
+      null_paging_refused := true;
+  END;
+
   IF literal_count <> 1
     OR accepted_count < 2
     OR score_first <> scored_id
     OR submitted_first <> unscored_id
     OR NOT invalid_refused
+    OR NOT null_paging_refused
   THEN
     RAISE EXCEPTION 'admin applications runtime acceptance mismatch'
       USING ERRCODE = '55000';

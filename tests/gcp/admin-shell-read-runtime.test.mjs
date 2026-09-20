@@ -206,6 +206,9 @@ test("admin applications runtime validates literal search, sort and paging", asy
   assert.match(runtime, /applicant\.draft IS FALSE/gu);
   assert.match(runtime, /ILIKE search_pattern ESCAPE/gu);
   assert.match(runtime, /p_sort NOT IN \('submitted', 'score'\)/gu);
+  assert.match(runtime, /p_sort IS NULL/gu);
+  assert.match(runtime, /p_limit IS NULL/gu);
+  assert.match(runtime, /p_offset IS NULL/gu);
   assert.match(runtime, /p_limit > 50/gu);
   assert.match(runtime, /LIMIT CASE WHEN p_sort = 'score' THEN 2000/gu);
   assert.match(runtime, /REVOKE ALL ON FUNCTION[\s\S]+FROM PUBLIC/gu);
@@ -230,6 +233,7 @@ test("applications acceptance proves admin filters and non-admin refusal", async
   assert.match(prepared, /'score'/gu);
   assert.match(prepared, /'submitted'/gu);
   assert.match(prepared, /invalid_refused := true/gu);
+  assert.match(prepared, /null_paging_refused := true/gu);
   assert.match(prepared, /count_refused := true/gu);
   assert.match(prepared, /page_refused := true/gu);
   assert.match(prepared, /ROLLBACK;/gu);

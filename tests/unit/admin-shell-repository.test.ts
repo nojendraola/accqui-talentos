@@ -392,8 +392,15 @@ describe("admin shell source boundary", () => {
       new URL("../../src/lib/admin/shell/supabase.ts", import.meta.url),
       "utf8",
     );
+    const selector = readFileSync(
+      new URL("../../src/lib/admin/shell/selector.ts", import.meta.url),
+      "utf8",
+    );
     expect(source).toContain('.eq("id", userId)');
     expect(source).toContain("await this.getAdminProfile(actor)");
     expect(source).not.toContain('.eq("email"');
+    expect(selector).toContain("supabaseServer");
+    expect(selector).not.toContain("supabaseAdmin");
+    expect(source).toContain('.in("applicant_id", rows.map((row) => row.id))');
   });
 });

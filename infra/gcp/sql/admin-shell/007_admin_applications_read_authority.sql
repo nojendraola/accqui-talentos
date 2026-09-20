@@ -136,9 +136,12 @@ BEGIN
   END IF;
 
   IF pg_catalog.length(p_search) > 200
+    OR p_sort IS NULL
     OR p_sort NOT IN ('submitted', 'score')
+    OR p_limit IS NULL
     OR p_limit < 1
     OR p_limit > 50
+    OR p_offset IS NULL
     OR p_offset < 0
     OR p_offset > 2000000
     OR (

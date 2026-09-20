@@ -20,6 +20,10 @@ const PROFILE_COLUMNS = "id,role,full_name,email" as const;
 const DASHBOARD_COLUMNS =
   "id,full_name,email,role_interests,status,submitted_at" as const;
 const SCORE_SORT_FETCH_CAP = 2000;
+type SupabaseDatabase = SupabaseClient<Database>;
+type SupabaseDatabaseProvider =
+  | SupabaseDatabase
+  | (() => Promise<SupabaseDatabase>);
 
 function ilikeOrPattern(term: string): string {
   const like = term.replace(/[\\%_]/g, (match) => `\\${match}`);
@@ -43,14 +47,21 @@ function sourceError(cause: unknown): AdminShellRepositoryError {
 
 export class SupabaseAdminShellReadRepository
 implements AdminShellReadRepository {
-  constructor(private readonly db: SupabaseClient<Database>) {}
+  constructor(private readonly provider: SupabaseDatabaseProvider) {}
+
+  private database(): Promise<SupabaseDatabase> {
+    return typeof this.provider === "function"
+      ? this.provider()
+      : Promise.resolve(this.provider);
+  }
 
   async getAdminProfile(
     actor: AdminShellActor,
   ): Promise<AdminShellProfile | null> {
     const userId = canonicalAdminShellActorId(actor);
     try {
-      const { data, error } = await this.db
+      const db = await this.database();
+      const { data, error } = await db
         .from("profiles")
         .select(PROFILE_COLUMNS)
         .eq("id", userId)
@@ -78,7 +89,8 @@ implements AdminShellReadRepository {
     }
 
     try {
-      const { data, error } = await this.db
+      const db = await this.database();
+      const { data, error } = await db
         .from("email_template_overrides")
         .select("template_key")
         .eq("disabled", true)
@@ -98,7 +110,8 @@ implements AdminShellReadRepository {
       throw new AdminShellRepositoryError("ADMIN_SHELL_ACCESS_REFUSED");
     }
 
-    const base = () => this.db
+    const db = await this.database();
+    const base = () => db
       .from("applicants")
       .select("*", { count: "exact", head: true })
       .eq("draft", false);
@@ -114,7 +127,7 @@ implements AdminShellReadRepository {
             "interview_complete",
           ]),
           base().eq("status", "accepted"),
-          this.db
+          db
             .from("applicants")
             .select(DASHBOARD_COLUMNS)
             .eq("draft", false)
@@ -172,8 +185,9 @@ implements AdminShellReadRepository {
       throw new AdminShellRepositoryError("ADMIN_SHELL_ACCESS_REFUSED");
     }
     const query = canonicalAdminApplicationsQuery(unsafeQuery);
+    const db = await this.database();
     const buildQuery = () => {
-      let request = this.db
+      let request = db
         .from("applicants")
         .select(DASHBOARD_COLUMNS, { count: "exact" })
         .eq("draft", false);
@@ -192,19 +206,19 @@ implements AdminShellReadRepository {
     try {
       const scoreByApplicant = new Map<string, number | null>();
       if (query.sort === "score") {
-        const [rowsResult, scoresResult] = await Promise.all([
-          buildQuery().limit(SCORE_SORT_FETCH_CAP),
-          this.db
+        const rowsResult = await buildQuery().limit(SCORE_SORT_FETCH_CAP);
+        if (rowsResult.error) throw rowsResult.error;
+        const rows = [...(rowsResult.data ?? [])];
+        if (rows.length > 0) {
+          const scoresResult = await db
             .from("candidate_scores")
             .select("applicant_id,total_score")
-            .limit(SCORE_SORT_FETCH_CAP),
-        ]);
-        if (rowsResult.error) throw rowsResult.error;
-        if (scoresResult.error) throw scoresResult.error;
-        for (const score of scoresResult.data ?? []) {
-          scoreByApplicant.set(score.applicant_id, score.total_score);
+            .in("applicant_id", rows.map((row) => row.id));
+          if (scoresResult.error) throw scoresResult.error;
+          for (const score of scoresResult.data ?? []) {
+            scoreByApplicant.set(score.applicant_id, score.total_score);
+          }
         }
-        const rows = [...(rowsResult.data ?? [])];
         rows.sort((left, right) => {
           const leftScore = scoreByApplicant.get(left.id) ?? -1;
           const rightScore = scoreByApplicant.get(right.id) ?? -1;
@@ -232,7 +246,7 @@ implements AdminShellReadRepository {
       if (rowsResult.error) throw rowsResult.error;
       const rows = rowsResult.data ?? [];
       if (rows.length > 0) {
-        const scoresResult = await this.db
+        const scoresResult = await db
           .from("candidate_scores")
           .select("applicant_id,total_score")
           .in("applicant_id", rows.map((row) => row.id));
