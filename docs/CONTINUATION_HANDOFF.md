@@ -48,6 +48,103 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
 ## 1. Current state and next steps
 
+### Credential exposure, contained — and a privilege default that defeated the isolation (20–21 September 2026)
+
+Two security items from the staging deployment. Both are closed. **No secret value appears
+here, and none should be added.**
+
+#### 1. The staging `postgres` password was exposed, and has been rotated
+
+During the deployment I read `accqui-rewards-migration-db-staging` through a redaction filter
+written for a DSN. The secret is a **bare password**, so the filter matched nothing and the
+value was printed into the session transcript. My error: the redaction was never verified
+against the data's actual shape, and the value was not needed at all.
+
+It is the `PGPASSWORD` for **`postgres`** — the instance superuser — used by the
+`accqui-rewards-migrate-staging` job against `accqui`.
+
+| Containment step | Outcome |
+| --- | --- |
+| Consumers enumerated | **Exactly one** Cloud Run job. No service and no scheduler reference it; the two Rewards schedulers call API endpoints, and the API/worker connect as `accqui_api` |
+| Execution during transition | Nothing to pause and nothing faked: the job has **no scheduler**, every execution is manual, and all historical executions were `Completed`. None was invoked during the window |
+| Rotation | `openssl rand`, written to a `0600` scratch file, applied via **`--prompt-for-password` on stdin** — never argv, chat, logs or a committed file. The stdin mechanism was proved on a disposable login first. File shredded |
+| Consumer updated | Job repointed to the **explicit version 2**, verified in the job config |
+| Verified | Version 2 authenticates as `postgres` over the Cloud SQL Auth Proxy with `SELECT 1`. **No migration was run to test authentication** — the migration script has no dry-run mode |
+| Exposed version | **Disabled**, not deleted, so it cannot be used but remains auditable. No rollback to it |
+
+Service-account access to version 2 was confirmed **by policy**: `secretAccessor` is bound at
+the secret level with no per-version bindings, so it covers v2 exactly as it covered v1.
+Impersonating the job's identity would have needed `serviceAccountTokenCreator`, which
+`roles/owner` does not include — granting it merely to test would have been widening IAM, so
+it was not done.
+
+**What could not be established:** whether anyone read the secret. **Data Access audit logs
+are not configured on this project**, so `AccessSecretVersion` calls were never recorded. That
+is absent logging, not evidence of no access. Enabling Data Access logs for Secret Manager is
+a reasonable follow-up and is **not** part of the approved scope.
+
+**The exposure is not undone by rotation.** Rotating and disabling v1 is what makes the value
+useless; deleting a message would not. If the transcript is stored or synced, it still
+contains a now-dead staging password.
+
+#### 2. Cloud SQL granted the new Events logins `cloudsqlsuperuser` by default
+
+`gcloud sql users create` silently grants **`cloudsqlsuperuser`**, plus `CREATEDB` and
+`CREATEROLE`, to built-in users. Both new Events logins had it. **`cloudsqlsuperuser` owns the
+`accqui` database.** Measured before the correction:
+
+```
+inherits=true   accqui CONNECT=true   accqui CREATE=true
+member_of_dbowner=true   accqui schema USAGE=false
+```
+
+The ledger was never readable — the schema ACL held, exactly as A-verified predicted. But the
+logins could **create objects inside the Rewards database, and as members of its owner role,
+alter or drop that database.** Far outside intended operations.
+
+The A-verified analysis assumed the new logins would be plain roles. It did not anticipate the
+provider default. **This is the finding the "role memberships do not bypass the restriction"
+check existed to catch, and it caught it.**
+
+Corrected on the **two new logins only** — `REVOKE cloudsqlsuperuser`, `NOCREATEDB
+NOCREATEROLE`. `cloudsqlsuperuser` itself, `accqui`'s permissions and every Google-managed
+role are untouched.
+
+**Any future Cloud SQL login must have this checked at creation.** The privilege is not
+visible in `gcloud sql users list`.
+
+#### Post-correction verification, with the real Events credentials
+
+| Check | Result |
+| --- | --- |
+| `SELECT` / `INSERT` in `events_stg` as `events_api` | works |
+| `CREATE TABLE` / `DROP TABLE` as a runtime role | refused |
+| Ledger read and write in `accqui` | denied — "permission denied for schema accqui" |
+| Role memberships | `events_api → ticketing_api`, `events_worker → ticketing_worker`, nothing else |
+| PUBLIC-executable `SECURITY DEFINER` functions in `accqui` | **zero** |
+| `accqui` database ACL | byte-identical to the pre-work value |
+| `accqui` schema ACL | unchanged |
+
+Still **not** connection-level isolation: the Events logins retain `CONNECT` on `accqui`
+through PUBLIC, and catalog metadata stays visible. What stops them is no schema USAGE and no
+table privilege.
+
+#### Administrative authority actually used
+
+Migrations and grants ran as **`postgres` through the Cloud SQL Auth Proxy** — the same
+identity the approved migrate job uses. The `ticketing_*` roles are `NOLOGIN` by design
+("a deployment attaches credentials separately"), so the Cloud SQL logins were given
+**membership in the runtime roles only**. No migration or DDL privilege was granted to a
+runtime user to avoid the approved mechanism.
+
+#### Stale references
+
+`docs/cto/SUPABASE_REWARDS_IDENTITY.md` and `docs/architecture/rewards-web-v1.md` each mention
+`accqui-rewards-migration-db-staging:1` when describing a past authentication failure. **Version
+1 is now disabled**; those passages describe history and should be read that way. They contain
+the secret's name only — no value — and need no redaction, only the note that the live version
+is now 2.
+
 ### Staging BLOCKER found and FIXED — partner-invitation activation race (20 September 2026)
 
 **Status: the blocker is resolved. The candidate moved.** Rewards candidate is now

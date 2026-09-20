@@ -212,7 +212,10 @@ The development-only design preview is guarded by `NODE_ENV !== "production"`; i
   were closed/hidden, locations made inactive, test favourites removed and Rewards
   test member records closed with required timestamps. The signed-in real-user
   discovery page was rechecked: zero points and no published partners.
-- Resolved diagnostic: the one-off fixture runner passed trailing whitespace from
+- Resolved diagnostic (HISTORICAL — version 1 of that secret is now **disabled**;
+  the live version is **2**, rotated 20 September 2026 after the value was exposed
+  in a session transcript, see `CONTINUATION_HANDOFF.md`): the one-off fixture
+  runner passed trailing whitespace from
   `accqui-rewards-migration-db-staging:1` as part of the postgres password. The real
   migration runner already trims it. A read-only hosted check
   (`accqui-verify-migration-auth-20260912-4j9cs`) authenticated successfully as
