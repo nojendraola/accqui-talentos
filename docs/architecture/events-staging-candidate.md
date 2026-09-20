@@ -530,44 +530,113 @@ Neither has been cancelled. The second is the one worth deciding about: it holds
 September, so a release would return both. **Say the word and I will release
 them; I will not do it unattended.**
 
-## 12. Approval request — final, pending two reads
+## 11b. READ-ONLY INSPECTION PERFORMED — 20 September 2026
 
-**NOT YET ASKING TO PROVISION.** Two things must be read first, and neither is a
-judgement call I can make for you.
+Signed in as `ola@accqui.com` in the isolated configuration `accqui-events-readonly`;
+`default` restored as active afterwards, still with no account and no project, and **no
+application-default credentials were written**.
 
-### Still outstanding
+### [CONFIRMED — read from the live project]
 
-1. **Cloud SQL capacity.** `gcloud` is absent and there is no credential on this
-   machine — §4.7. Install steps are there, separately; the three read-only
-   commands are in §4.5. I will read tier, storage headroom and `num_backends`
-   from their output before anything is created.
-2. **Current staging spend.** £6–28/month is **incremental only**; what
-   `accqui-rewards-staging` already costs is unrecorded, so the total is unknown
-   and the existing £50 alert should be read, not raised blind.
+| Resource | Finding |
+| --- | --- |
+| Cloud SQL instance | `accqui-rewards-staging`, `europe-west2`, **RUNNABLE** |
+| **Engine** | **PostgreSQL 16** — *not* 17. The PG17 reference in `gcp-waitlist-runtime.md` is a different instance (`accqui-platform-staging`) |
+| **Tier** | **`db-f1-micro`** — shared-core, ~0.6 GB RAM |
+| Storage | **10 GB PD_SSD**, `storageAutoResize: true`, **limit `0` = unlimited** |
+| Availability | `ZONAL` (no HA). Backups **on**, PITR **on**, deletion protection **on** |
+| **Network** | **`ipv4Enabled: true` (public IP)** and **`requireSsl: false`** — *not* the private-IP/IAM-auth posture recorded for the other instance |
+| **Database users** | `accqui_api`, `accqui_worker`, `postgres` — **all `BUILT_IN`**, i.e. password auth. **No IAM database authentication on this instance** |
+| Databases | `postgres`, `accqui`. **Two.** No rehearsal database here |
+| `databaseFlags` | **none set** |
+| **Live connections** | **0–2 current, max 2 over six hours.** Two series, latest `0` and `2` |
+| Cloud Run | `accqui-rewards-api-staging` and `accqui-rewards-worker-staging`, `europe-west2` |
+| API shape | **1 vCPU, 512 MiB, `minScale: 1`** — it does **not** scale to zero — `maxScale: 20`, Cloud SQL attached |
+| **Invoker** | **`run.googleapis.com/invoker-iam-disabled = true`**, ingress `all`. Verified live: `/health/live` answers **200 unauthenticated**; the worker answers 404 (reached the app, no such route) |
+| Service IAM | one binding only: `run.invoker` → `accqui-rw-schedule-staging@…`. No `allUsers` anywhere, at service or project level |
+| Buckets | **one**: `accqui-rewards-staging_cloudbuild`, located **US**. No artwork-shaped bucket exists |
+| Billing | account `0178F2-D1D1E4-E8580F`, enabled |
+| **Budget** | **"Accqui Rewards Staging £50"**, GBP 50, monthly, project `872601241637`, thresholds **50 / 80 / 100 %** on `CURRENT_SPEND` |
+| Identity Platform | `identitytoolkit.googleapis.com` **enabled** |
 
-### What the plan would then be
+### Access restrictions found — reported, not worked around
+
+1. **Identity Platform tenants could not be listed.** The REST call returned
+   `PERMISSION_DENIED`, and the message is about a **quota project for ADC**, not a missing
+   role. Resolving it means configuring application-default credentials, which is outside
+   what was approved. **So whether this project contains tenants, and how many users, is
+   [UNVERIFIED].** `gcloud` has no `identity-platform` command group to do it with user
+   credentials.
+2. **Month-to-date spend could not be read.** `gcloud beta` is not installed, and — checked —
+   **there is no BigQuery dataset in the project**, so no billing export exists to query.
+   Current spend is only available from the Cloud Billing **Reports** page in the console.
+   This is a missing export, not a missing permission.
+
+### What the numbers change
+
+**The capacity question is answered, and the answer is "tight but fine".**
+`db-f1-micro` has a Cloud SQL default `max_connections` of **25**
+*[DOCUMENTED DEFAULT — no flag is set on this instance, but the value itself was not read]*.
+Measured usage is **0–2**. The Events API and worker cap at **five connections each**, so
+the worst case is **~12 of 25**. That fits, with room — but on a shared-core instance it is
+worth saying plainly that this is a 25-connection box, not a large one.
+
+**Three documented claims were wrong and are corrected here:** the engine is 16 not 17, the
+instance is **public-IP with SSL not required** rather than private-IP, and it uses
+**built-in password users, not IAM database authentication**. Those all came from
+`gcp-waitlist-runtime.md`, which describes `accqui-platform-staging`. Reusing this instance
+means accepting *its* posture, not the other one's.
+
+**`invoker-iam-disabled = true` settles the IAM question empirically.** The Rewards service
+authenticates in the application and Cloud Run performs no invoker check at all. Adding
+`run.invoker` bindings would be meaningless, and switching the service to IAM-enforced would
+break every existing client. **Its configuration is not to be touched.**
+
+**`minScale: 1` means the project already has an always-on service**, which is the main
+reason its current spend is not near zero — and the reason the £50 alert exists.
+
+## 12. Approval request — concrete, on verified numbers
+
+Everything in the **Create** and **Change** rows is now sized against facts read from the
+project, except the two figures marked.
 
 | | |
 | --- | --- |
-| **Create** | 3 Cloud Run services (`accqui-web-events-stg`, `accqui-events-api-stg`, `accqui-events-worker-stg`); 3 service accounts; database `events_stg` on the existing instance; bucket `accqui-events-artwork-stg`; ~6 Secret Manager secrets; **2 synthetic Identity Platform accounts in `accqui-rewards-staging`**; 1 Stripe **test-mode** webhook |
-| **IAM added** | `cloudsql.client` + `cloudsql.instanceUser` for the 2 new SAs (instance-level — see §4.6); `objectCreator` + `objectViewer` on the new bucket only; `serviceAccountTokenCreator` on the web SA over **itself** |
-| **IAM NOT touched** | **The Rewards service's policy — not replaced, not added to, not removed from.** Existing clients, the mobile app included, keep working. Service identity is verified at the application layer, not by Cloud Run IAM |
-| **Configuration on staging Rewards** | `EVENTS_POINTS_SERVICE_ENABLED`, **and both** `EVENTS_POINTS_API_SERVICE_ACCOUNT` **and** `EVENTS_POINTS_WORKER_SERVICE_ACCOUNT` — the service refuses to boot with one and not the other |
-| **Database isolation** | `REVOKE CONNECT ON DATABASE accqui` from both new principals, so the Events test system cannot reach the staging ledger database at all; `GRANT CONNECT` on `events_stg` only |
-| **Untouched** | Production anything; `accqui-platform-staging`; the platform staging tenant and its **302 imported accounts — a different Google Cloud project**; the production Rewards ledger; existing budgets |
-| **Cost** | **[ESTIMATE]** £6–28/month **incremental**. Total **[UNKNOWN]** until the billing read |
+| **Create** | 3 Cloud Run services (`accqui-web-events-stg`, `accqui-events-api-stg`, `accqui-events-worker-stg`) — **all `minScale: 0`**, `maxScale: 2`, 1 vCPU / 512 MiB; 3 service accounts; database **`events_stg`** on `accqui-rewards-staging`; bucket **`accqui-events-artwork-stg`** in **`europe-west2`** (the only existing bucket is in **US**, so artwork gets a correctly-located one); ~6 Secret Manager secrets; **2 synthetic Identity Platform accounts**; 1 Stripe **test-mode** webhook |
+| **Database users** | Two **built-in** users, `events_api` and `events_worker`, matching this instance's actual posture (`accqui_api` / `accqui_worker` are built-in; there is **no IAM database auth here**). Passwords in Secret Manager. **No `cloudsql.instanceUser` grant is required or requested** |
+| **IAM added** | `roles/cloudsql.client` for the 2 new service accounts; `objectCreator` + `objectViewer` on the new bucket **only**; `serviceAccountTokenCreator` on the web SA over **itself** (v4 signing) |
+| **IAM NOT touched** | **The Rewards services.** `invoker-iam-disabled = true` was read from the live service — Cloud Run performs no invoker check, so a binding would be meaningless and enforcing IAM would break every existing client, the mobile app included |
+| **Configuration on staging Rewards** | `EVENTS_POINTS_SERVICE_ENABLED`, **and both** `EVENTS_POINTS_API_SERVICE_ACCOUNT` **and** `EVENTS_POINTS_WORKER_SERVICE_ACCOUNT` — it refuses to boot with neither |
+| **Database isolation** | `REVOKE CONNECT ON DATABASE accqui FROM events_api, events_worker;` `GRANT CONNECT ON DATABASE events_stg` to them only. No `CREATEDB`, no `CREATEROLE` — the same posture the existing `accqui_api` login has |
+| **Connections** | Worst case **~12 of 25** *[the 25 is the `db-f1-micro` documented default; no flag is set, and the value was not read]*. Measured live usage is **0–2**. Both Events pools cap at 5 |
+| **Untouched** | Production; `accqui-platform-staging`; the platform tenant and its **302 accounts**; the `accqui` database; the existing budget; the Rewards services' configuration |
+| **Cost** | **[ESTIMATE]** £4–15/month **incremental** — lower than before because all three new services scale to **zero**, unlike the existing API at `minScale: 1`. Storage < 1 GB on a disk that auto-resizes with **no limit**. **[UNKNOWN]** current spend — no billing export exists; read it from the Reports page |
+| **Budget** | **No change requested.** The existing **£50 / 50-80-100 %** alert covers this. If the Reports page shows the project already near £40, raise it then — on a number, not a guess |
 
-**Authentication, stated once:** `Authorization` carries the calling service's
-Google OIDC token from the metadata server — no key anywhere.
-`X-Accqui-Member-Authorization` carries the customer's session, on `reserve`
-alone. Every route on every externally reachable surface requires one of:
-a member session, a staff grant, a per-event grant, a device credential, or a
-Stripe signature — except health, the published catalogue and public
-verification keys, which return nothing private (§4.7 Correction E).
+### Two things to know before saying yes
 
-**CI:** both candidate commits currently have **no CI evidence** — GitHub Actions
-is blocked account-wide on billing. Once you have cleared that, I will rerun CI
-on `571489d` and `c85562e` and report the result **before** calling either green.
+1. **`storageAutoResizeLimit` is `0` — unlimited.** Disk can grow without bound and **never
+   shrinks**. On a £50-alerted staging project that is the one runaway worth naming. Events
+   adds well under 1 GB, so it is not a reason to decline; it is a reason to keep the alert.
+2. **This instance is public-IP with `requireSsl: false`.** That is its existing posture, not
+   something this plan introduces — but reusing it means accepting it. Tightening it is a
+   separate decision affecting the Rewards service too, and is **not** proposed here.
 
-Reply with the two reads and I will bring back a provisioning request with real
-numbers in it.
+### Still not verified, and not guessed
+
+- **Identity Platform tenants/users in this project** — the API needs an ADC quota project,
+  which was outside what was approved. The synthetic-account plan assumes this project holds
+  no imported accounts; the documentation says the 302 are in the **platform** environment,
+  and that remains **documentary, not API-confirmed**.
+- **Month-to-date spend** — no billing export; Reports page only.
+
+### CI
+
+`571489d` (website) has a **real** successful run, 35477739563, and every commit since is
+documentation, so it still covers the proposed code. **`c85562e` (Rewards) has no CI
+evidence at all** — its jobs failed on billing without starting. Neither will be called green
+as a pair until both re-run.
+
+**Reply "provision" and I will create exactly the Create/Change rows above and nothing
+else** — or tell me to wait on the Reports figure first, which is the one number I could not
+read.
