@@ -74,6 +74,7 @@ export function createGcsObjectStoreFromEnv(
     RECRUITMENT: requiredEnv(env, "ACCQUI_GCS_RECRUITMENT_BUCKET"),
     PROPERTY_EVIDENCE: requiredEnv(env, "ACCQUI_GCS_PROPERTY_EVIDENCE_BUCKET"),
     COMMUNITY_CONTENT: requiredEnv(env, "ACCQUI_GCS_COMMUNITY_CONTENT_BUCKET"),
+    EVENTS_ARTWORK: requiredEnv(env, "ACCQUI_GCS_EVENTS_ARTWORK_BUCKET"),
   };
   return new GcsObjectStore({ buckets });
 }

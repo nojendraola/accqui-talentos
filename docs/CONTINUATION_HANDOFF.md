@@ -578,6 +578,50 @@ any HTTP call, which is why the live credential made no difference.
 **Sending is off again.** The website was restarted from its own env: no `RESEND_API_KEY`
 anywhere in its process tree, no `EVENTS_MAIL_ENABLED`, and the internal route answers 503.
 
+### Event artwork in Cloud Storage — draft PR, `claude/events-artwork-storage`
+
+Worktree `talentos-artwork`, **based on the session-fix branch with current `main`
+merged in**. The merge is the prerequisite, not a cleanup: `src/lib/storage` (main's
+object store, from #74) did not exist in the Events stack, and artwork should not invent
+a second way to put bytes in a bucket. Two conflicts, both resolved keeping main's
+provider-neutral identity reads and this stack's additions on top.
+
+**Artwork is a new data class on the existing contract**, with its own bucket — the only
+one of the four whose bytes are shown to the public, and a class boundary is what stops a
+poster read path resolving into tenancy evidence. The bucket map became `Partial` (a
+made-up bucket name is worse than an absent one) and the constructor's data-class loop is
+derived from `OBJECT_DATA_CLASSES` rather than hand-written — it had already drifted, and
+the compiler then found every map that needed updating.
+
+**A failed upload cannot break existing artwork.** Every upload writes a NEW object under
+a fresh UUID at generation-match 0, so it can only create; the row moves afterwards in the
+event's own `expectedVersion`-guarded PATCH. Validation failure, upload failure and PATCH
+failure all leave the old artwork displayed. No in-place overwrite path exists.
+
+**`EVENTS_ARTWORK_STORE` names the adapter exactly** (`gcs` / `development`), no trimming,
+no case folding, no default, no fallback; the development adapter cannot be constructed in
+production. Staff and customer experience unchanged: same form, same `<img>`, same
+same-origin `/api/events-artwork/...` URL — which under GCS mints a short-lived,
+generation-pinned signed URL per request, so no page or row ever holds one.
+
+**Evidence: `tests/unit/events-artwork-storage.test.ts` 10/10 against a FAKE object store.**
+Adapter selection and every near-miss spelling, the production refusal, server-chosen keys,
+a fresh object id per upload, a failed write recorded nowhere, bytes not matching their
+declared type, unsupported/empty/oversize files, a non-UUID event id, and which object
+names the read path accepts including traversal and another data class.
+**NOT proved: anything about Google Cloud Storage** — no bucket exists, no IAM binding was
+made, no credential is in this codebase, no real signed URL or CORS has been exercised.
+
+**Checks on the merged tree:** unit **1,461/1,461**, lint 0 errors, `tsc` clean.
+
+**The hosted staging request is written down and NOT executed**:
+`docs/architecture/events-artwork-storage.md` — proposed bucket
+`accqui-events-artwork-stg` in `europe-west2` with public-access prevention enforced and
+uniform access enabled (the code refuses a bucket without either), `objectCreator` +
+`objectViewer` on that bucket only, `serviceAccountTokenCreator` on itself for v4 signing,
+**no service-account key** (the org policy stays as it is), and ~**$12/month** dominated by
+egress, with the assumptions stated. Nothing has been created and no spend incurred.
+
 ### FIXED — draft PR, branch `claude/events-tickets-session` (base #73)
 
 **Opening My tickets without a usable session now leads to sign-in, and back.**
