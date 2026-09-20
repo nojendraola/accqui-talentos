@@ -629,29 +629,40 @@ async function acceptCommunityAdminRuntime(client, boundary) {
 
 async function cleanupCommunityAdminFixtures(client, boundary) {
   const emails = communityAdminFixtureEmails(boundary);
-  const dependentRows = await client.query(
-    `
-      SELECT
-        (SELECT pg_catalog.count(*)::int
-         FROM public.community_posts
-         WHERE author_id = ANY($1::uuid[])) AS posts,
-        (SELECT pg_catalog.count(*)::int
-         FROM public.community_comments
-         WHERE author_id = ANY($1::uuid[])) AS comments,
-        (SELECT pg_catalog.count(*)::int
-         FROM public.audit_logs
-         WHERE actor_id = ANY($1::uuid[])) AS audits
-    `,
-    [[boundary.actorId, boundary.nonAdminActorId]],
-  );
-  if (Object.values(dependentRows.rows[0] ?? {}).some((value) => value !== 0)) {
-    throw new CommunityStagingMigrationError(
-      "ADMIN_FIXTURE_HAS_DEPENDENCIES",
-    );
-  }
-
   await client.query("BEGIN");
   try {
+    // Community tables use forced RLS and reject identity-free access, even
+    // from the migration role. Install the exact disabled admin fixture as a
+    // transaction-local actor so cleanup remains policy-checked and the
+    // pooled connection clears the context automatically on COMMIT/ROLLBACK.
+    await client.query(
+      "SELECT pg_catalog.set_config('app.current_user_id', $1::text, true)",
+      [boundary.actorId],
+    );
+    const dependentRows = await client.query(
+      `
+        SELECT
+          (SELECT pg_catalog.count(*)::int
+           FROM public.community_posts
+           WHERE author_id = ANY($1::uuid[])) AS posts,
+          (SELECT pg_catalog.count(*)::int
+           FROM public.community_comments
+           WHERE author_id = ANY($1::uuid[])) AS comments,
+          (SELECT pg_catalog.count(*)::int
+           FROM public.audit_logs
+           WHERE actor_id = ANY($1::uuid[])) AS audits
+      `,
+      [[boundary.actorId, boundary.nonAdminActorId]],
+    );
+    if (
+      Object.values(dependentRows.rows[0] ?? {})
+        .some((value) => value !== 0)
+    ) {
+      throw new CommunityStagingMigrationError(
+        "ADMIN_FIXTURE_HAS_DEPENDENCIES",
+      );
+    }
+
     const profiles = await client.query(
       `
         DELETE FROM public.profiles

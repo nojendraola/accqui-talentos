@@ -241,6 +241,10 @@ test("packages runtime acceptance from the community SQL directory", () => {
   assert.match(runner, /install-community-admin-authority/u);
   assert.match(runner, /cleanup-community-admin-fixtures/u);
   assert.match(runner, /RUNTIME_STEP_\$\{step\}_\$\{databaseCode\}/u);
+  assert.match(
+    runner,
+    /async function cleanupCommunityAdminFixtures[\s\S]*?await client\.query\("BEGIN"\);[\s\S]*?set_config\('app\.current_user_id', \$1::text, true\)[\s\S]*?ADMIN_FIXTURE_HAS_DEPENDENCIES/u,
+  );
 
   const dockerfile = readFileSync(
     new URL(
