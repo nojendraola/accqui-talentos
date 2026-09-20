@@ -42,6 +42,25 @@ test("keeps prerequisite inspection on the migration identity", () => {
   );
 });
 
+test("keeps runtime prerequisite inspection on the runtime identity", () => {
+  const inspection = assertBoundary({
+    ...base,
+    ACCQUI_COMMUNITY_STAGING_PHASE: "inspect-runtime-prerequisites",
+    ACCQUI_PLATFORM_SQL_USER:
+      "accqui-platform-runtime-stg@accqui-rewards-production.iam",
+  });
+  assert.equal(inspection.phase, "inspect-runtime-prerequisites");
+  assert.throws(
+    () => assertBoundary({
+      ...base,
+      ACCQUI_COMMUNITY_STAGING_PHASE: "inspect-runtime-prerequisites",
+    }),
+    (error) =>
+      error instanceof CommunityStagingMigrationError &&
+      error.code === "BOUNDARY_SQL_USER_MISMATCH",
+  );
+});
+
 test("allows only the isolated write-policy repair phase", () => {
   const repair = assertBoundary({
     ...base,
@@ -240,6 +259,8 @@ test("packages runtime acceptance from the community SQL directory", () => {
   );
   assert.match(runner, /install-community-admin-authority/u);
   assert.match(runner, /cleanup-community-admin-fixtures/u);
+  assert.match(runner, /inspect-runtime-prerequisites/u);
+  assert.match(runner, /runtimePrerequisitesAccepted: true/u);
   assert.match(runner, /RUNTIME_STEP_\$\{step\}_\$\{databaseCode\}/u);
   assert.match(
     runner,

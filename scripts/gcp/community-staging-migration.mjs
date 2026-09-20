@@ -25,6 +25,7 @@ const EXPECTED = Object.freeze({
 
 const PHASES = new Set([
   "inspect-prerequisites",
+  "inspect-runtime-prerequisites",
   "install-and-create-fixture",
   "repair-community-write-policies",
   "accept-runtime",
@@ -39,6 +40,7 @@ const ADMIN_PHASES = new Set([
   "cleanup-community-admin-fixtures",
 ]);
 const RUNTIME_PHASES = new Set([
+  "inspect-runtime-prerequisites",
   "accept-runtime",
   "accept-community-admin-runtime",
 ]);
@@ -312,6 +314,54 @@ async function inspectPrerequisites(client) {
     baseRuntimeInstalled,
     communityReadRuntimeInstalled,
   };
+}
+
+async function inspectRuntimePrerequisites(client) {
+  const result = await client.query(`
+    SELECT
+      pg_catalog.to_regprocedure('app_identity.current_user_id()') IS NOT NULL
+        AS identity_helper,
+      pg_catalog.to_regprocedure(
+        'accqui_runtime.community_admin_context()'
+      ) IS NOT NULL AS admin_context,
+      pg_catalog.to_regprocedure(
+        'accqui_runtime.create_community_announcement(text,text,boolean)'
+      ) IS NOT NULL AS create_announcement,
+      pg_catalog.to_regprocedure(
+        'accqui_runtime.create_community_event(text,text,timestamptz,text,text)'
+      ) IS NOT NULL AS create_event,
+      pg_catalog.to_regprocedure(
+        'accqui_runtime.delete_community_post(uuid)'
+      ) IS NOT NULL AS delete_post,
+      pg_catalog.to_regprocedure(
+        'accqui_runtime.delete_community_event(uuid)'
+      ) IS NOT NULL AS delete_event,
+      pg_catalog.to_regprocedure(
+        'accqui_runtime.set_community_post_pinned(uuid,boolean)'
+      ) IS NOT NULL AS set_pinned,
+      NOT pg_catalog.has_table_privilege(
+        current_user,
+        'public.community_posts',
+        'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'
+      ) AS posts_direct_writes_denied,
+      NOT pg_catalog.has_table_privilege(
+        current_user,
+        'public.community_events',
+        'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'
+      ) AS events_direct_writes_denied,
+      NOT pg_catalog.has_table_privilege(
+        current_user,
+        'public.audit_logs',
+        'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'
+      ) AS audit_direct_writes_denied
+  `);
+  const evidence = result.rows[0] ?? {};
+  if (Object.values(evidence).some((value) => value !== true)) {
+    throw new CommunityStagingMigrationError(
+      "RUNTIME_PREREQUISITE_MISMATCH",
+    );
+  }
+  return { runtimePrerequisitesAccepted: true };
 }
 
 async function installAndCreateFixture(client, boundary) {
@@ -749,6 +799,8 @@ export async function main(environment = process.env) {
       await assertDatabaseIdentity(client, boundary);
       const evidence = boundary.phase === "inspect-prerequisites"
         ? await inspectPrerequisites(client)
+        : boundary.phase === "inspect-runtime-prerequisites"
+          ? await inspectRuntimePrerequisites(client)
         : boundary.phase === "install-and-create-fixture"
           ? await installAndCreateFixture(client, boundary)
           : boundary.phase === "repair-community-write-policies"
