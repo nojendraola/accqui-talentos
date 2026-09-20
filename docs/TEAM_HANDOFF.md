@@ -145,9 +145,16 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   E2E TypeScript, lint with 17 pre-existing warnings, and a complete 23-path
   security diff review with no reportable findings. The source inventory is
   196 coupled files: 27 authentication, 143 database, 18 storage and 40
-  client/configuration. Live staging installation, runtime admin/non-admin
-  acceptance and exact fixture retirement are still pending; production
-  authority and PR #75 remain unchanged.
+  client/configuration. Cloud Build `6dc45e78-16dc-4e06-b783-a83da24bd08b`
+  published digest
+  `sha256:d76ddf45179cefa6db5635c2c659548d8b07d81465362eea5caa8a523d9691e1`.
+  Staging installation (`accqui-community-migrate-staging-4vz7t`), read-only
+  admin/non-admin runtime acceptance (`accqui-community-accept-staging-vk6pz`)
+  and exact fixture retirement (`accqui-community-migrate-staging-5zctn`) all
+  passed. Both jobs are parked on the accepted digest in non-mutating inspect
+  phases, the retired non-admin variable and both temporary build IAM grants
+  are absent. Production authority and PR #75 remain unchanged. Draft PR #78
+  contains this stacked slice.
 
 - Dependency remediation is in PR #24, owned by Codex on
   `fix/rewards-web-dependency-vulnerabilities` (created before this team's
