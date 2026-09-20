@@ -753,71 +753,195 @@ Adding two takes it to seven, and **the five existing accounts are not to be tou
 `gcloud` has no `identity-platform` command group, which is why the REST call is the
 mechanism. No ADC was configured and none is needed.
 
-## 12. Execution plan — corrected, awaiting two inputs
+## 11d. Live privilege inspection — BLOCKED, and exactly why
 
-### Create
+**No credential-free path to the live grants exists.** Checked, not assumed:
+
+| Path | Result |
+| --- | --- |
+| `gcloud sql` query/execute/studio command | **does not exist** — no such command group |
+| Cloud SQL Admin API `databases/accqui` | returns `charset, collation, etag, instance, kind, name, project, selfLink` — **no ACLs** |
+| Cloud SQL Admin API `users` | returns exactly three logins: `accqui_api`, `accqui_worker`, `postgres`, all `BUILT_IN`. **No IAM database users exist** |
+
+Database ACLs live in `pg_database.datacl`, which is only readable **from inside a
+PostgreSQL session**. The three logins are password-authenticated and I hold no password.
+
+### What I retract until that inspection happens
+
+The local PostgreSQL 16.15 experiment proves the **mechanism** — that `REVOKE … FROM <user>`
+is a no-op while PUBLIC holds CONNECT, and that a default database grants a connected role
+no table access. **It proves nothing about `accqui`'s actual grants.**
+
+So, explicitly withdrawn: **Option A is not "zero risk", and I cannot claim the Events users
+would be unable to read Rewards data under it.** If `accqui` has ever been granted
+`SELECT … TO PUBLIC`, or PUBLIC holds `USAGE` on its schema with table grants attached, a
+connected Events user would read exactly as much as those grants allow. That is a question
+about `accqui`, and it is unanswered.
+
+**Option B is therefore the preferred design** — deny CONNECT at the database boundary so
+the question stops mattering — and it **cannot be prepared safely without the real ACLs**,
+because revoking from PUBLIC breaks every client that currently depends on PUBLIC rather
+than on a named grant.
+
+### The exact requirement, with no secret in it
+
+Someone holding a database credential — through **Cloud SQL Studio** in the console, or the
+Cloud SQL Auth Proxy with a password they already have — runs these **read-only** queries
+against `accqui` and pastes the output. The output contains role names and ACL strings; it
+contains **no passwords and no customer data**.
+
+```sql
+-- 1. Database-level ACLs. The whole Option B question.
+SELECT datname, datacl FROM pg_database ORDER BY datname;
+
+-- 2. Every role, its attributes and its memberships.
+SELECT r.rolname, r.rolcanlogin, r.rolsuper, r.rolcreatedb, r.rolcreaterole,
+       ARRAY(SELECT b.rolname FROM pg_auth_members m
+             JOIN pg_roles b ON b.oid = m.roleid WHERE m.member = r.oid) AS member_of
+FROM pg_roles r WHERE r.rolname NOT LIKE 'pg\_%' ORDER BY r.rolname;
+
+-- 3. Known clients: who is actually connecting, and as what.
+SELECT usename, application_name, client_addr, count(*)
+FROM pg_stat_activity WHERE datname = 'accqui' GROUP BY 1,2,3 ORDER BY 4 DESC;
+
+-- 4. Schema ACLs, and any table privileges held by PUBLIC.
+SELECT nspname, nspacl FROM pg_namespace WHERE nspname NOT LIKE 'pg\_%';
+SELECT table_schema, table_name, privilege_type
+FROM information_schema.role_table_grants WHERE grantee = 'PUBLIC' LIMIT 50;
+```
+
+**I am not asking for a credential, and not asking for a grant.** Query 3 matters as much as
+query 1: *"preserve every legitimate current client"* cannot be satisfied by assuming the
+clients are `accqui_api` and `accqui_worker`. The migration job, any operational session and
+anything else that connects will show up there, and each needs an explicit `GRANT CONNECT`
+before PUBLIC is revoked.
+
+**Option B, to be finalised once that output exists:**
+
+```sql
+BEGIN;
+REVOKE CONNECT ON DATABASE accqui FROM PUBLIC;
+GRANT  CONNECT ON DATABASE accqui TO accqui_api, accqui_worker /*, + every client query 3 reveals */;
+COMMIT;
+-- rollback, if a client was missed: GRANT CONNECT ON DATABASE accqui TO PUBLIC;
+```
+
+Existing sessions are unaffected by a CONNECT revoke — it applies to **new** connections —
+so the failure mode is a later reconnect, not an instant outage. That is also why it should
+be applied when someone is watching.
+
+## 12. Execution plan — final
+
+### 12.1 Create
 
 | Resource | Detail |
 | --- | --- |
-| Cloud Run ×3 | `accqui-web-events-stg`, `accqui-events-api-stg`, `accqui-events-worker-stg`. **`minScale: 0`, `maxScale: 1`**, 1 vCPU / 512 MiB. Each with `--add-cloudsql-instances accqui-rewards-staging:europe-west2:accqui-rewards-staging` (Unix socket, §11c.3) |
+| Cloud Run ×3 | `accqui-web-events-stg`, `accqui-events-api-stg`, `accqui-events-worker-stg`. **`minScale: 0`, `maxScale: 1`**, 1 vCPU / 512 MiB. Each with `--add-cloudsql-instances accqui-rewards-staging:europe-west2:accqui-rewards-staging` |
 | Service accounts ×3 | one per service |
 | Database | **`events_stg`** on the existing instance |
-| Database users ×2 | **built-in** `events_api`, `events_worker` — matching this instance's actual posture; passwords in Secret Manager. **Pool size 2 each** (§11c.2) |
+| Database logins ×2 | built-in `events_api`, `events_worker`; passwords generated into Secret Manager, never printed |
 | Bucket | `accqui-events-artwork-stg`, **`europe-west2`**, PAP enforced, UBLA enabled, versioned, 30-day noncurrent lifecycle |
-| Secrets | ~6 in Secret Manager, each exposed only to the service that needs it |
-| Identity Platform | **2 synthetic accounts** in `accqui-rewards-staging` (which holds **5** today, and none of the 302) |
+| Secrets | ~6, each exposed only to the service that needs it |
+| Identity Platform | **2 synthetic accounts.** The project holds **5** today; those five are not read, modified or deleted, and the total becomes 7 |
 | Stripe | 1 **test-mode** webhook endpoint |
 
-### Change
+### 12.2 Connectivity — managed encrypted socket, no public path
 
-| Change | Detail |
+`--add-cloudsql-instances` mounts a Unix socket at `/cloudsql/<connection-name>`. Cloud Run
+terminates the connection inside Google's network; the public IP is not used, and
+`requireSsl: false` is irrelevant because **no TCP connection is made**. The existing Rewards
+API already carries this annotation.
+
+`DATABASE_URL=postgresql://events_api@/events_stg?host=/cloudsql/<connection-name>` — `pg`
+speaks the socket directly, so the Events service keeps its **single runtime dependency** and
+`@google-cloud/cloud-sql-connector` is not added. **No change to `requireSsl`, no authorised
+networks, no public database path.**
+
+### 12.3 Capacity — conservative, with the uncertainty named
+
+| Setting | Value |
 | --- | --- |
-| Grants (new DB only) | `REVOKE CONNECT ON DATABASE events_stg FROM PUBLIC;` then `GRANT CONNECT … TO events_api, events_worker;` — **Option A: `accqui` is not touched** |
-| IAM added | `roles/cloudsql.client` ×2 SAs; `objectCreator` + `objectViewer` on the new bucket only; `serviceAccountTokenCreator` on the web SA over itself |
-| **Rewards deploy** | **Required, not optional.** Deploy `c85562e`; apply migrations **014, 015, 016** via `accqui-rewards-migrate-staging`. The live image (`686ed09`) has no Events code and migrations only to 013 |
-| Rewards configuration | `EVENTS_POINTS_SERVICE_ENABLED`, **and both** `EVENTS_POINTS_API_SERVICE_ACCOUNT` and `EVENTS_POINTS_WORKER_SERVICE_ACCOUNT` |
-| **Not changed** | The Rewards services' IAM (`invoker-iam-disabled = true` — a binding would be meaningless); `requireSsl`; authorised networks; the `accqui` database; the platform project and its 302 accounts; the 5 existing Identity Platform accounts; **the budget** |
+| `maxScale`, Events API and worker | **1** each |
+| Connection pool, each service | **2** |
+| Migration job pool | **1** |
+| Worst case incl. deployment overlap | **(2 + 2) × 2 + 1 = 9** |
 
-### Rollback
+**[UNCERTAIN]** `max_connections` was **not read**; `db-f1-micro`'s documented default is 25
+on ~0.6 GB RAM. Both are ceilings to stay well under, not capacity to fill. Measured Rewards
+usage is **0–2**, but its API is `maxScale: 20` with a pool of 5, so its own theoretical
+worst case exceeds the instance limit. **That is a pre-existing property of this instance,
+not something this plan introduces** — and it is why Events is sized at 9, not 20.
 
-Redeploy `accqui-rewards-api-staging-00003-c2k` / `-worker-staging-00003-7g4`; flags off
-first, image second. Migrations 014–016 are additive and the previous image runs against
-them unchanged. Then delete the three new services, drop `events_stg`, delete the bucket,
-destroy the secrets, delete the three service accounts and the two synthetic identities.
+**Raising `max_connections` is not proposed:** on 0.6 GB it trades connection errors for OOM
+on a shared instance. If 9 proves tight, a separate micro instance (**[ESTIMATE]** ~£8–10/month)
+is the answer, not a larger flag.
 
-### Cost
+### 12.4 Rewards: deploy the candidate, and the 014–016 review
 
-**Total staging spending is UNKNOWN.** No billing export exists in the project, so
-month-to-date spend cannot be read from the CLI; it is only on the Billing → Reports page.
+**[CONFIRMED]** The live image is source commit `686ed09` (12 September): migrations to
+**013**, **no Events points code**. A flag change alone enables nothing.
 
-**[ESTIMATE]** the *incremental* cost of the rows above is **£4–15/month**, on the reasoning
-that all three new services scale to zero and add under 1 GB of storage. That estimate says
-nothing about the project's existing spend, which includes an always-on service
-(`minScale: 1`) and is the larger number.
+| Migration | What it does | Touches existing data? |
+| --- | --- | --- |
+| **014** `partner_invitation_activation` | **Unrelated to Events.** Creates `accqui.partner_access_activations` + 2 indexes, and `ALTER TABLE accqui.partner_staff ADD COLUMN invitation_id uuid` (nullable) with a unique index on it | **Yes — one existing table.** Additive only: a nullable column, **zero** `INSERT`/`UPDATE`/`DELETE`, no backfill. The unique index tolerates many NULLs |
+| **015** `event_points_holds` | Creates `event_points_holds`, `event_points_hold_events`, indexes, an append-only trigger | No — new tables only |
+| **016** `event_points_service_fencing` | Adds `source_generation`, `settlement_ref`, a coherence constraint, and replaces the transition function — all on tables **015** created | No — Events-only |
 
-**The budget is unchanged at £50 and no change is requested. A budget is a notification
-threshold: it does not cover, cap or limit anything, and spending continues past it.** The
-one unbounded item on this instance is `storageAutoResizeLimit: 0` — disk grows without
-limit and never shrinks.
+**Compatibility:** 014 is the only one reaching an existing table, and it adds a nullable
+column the deployed image never reads. **So the live image keeps running correctly after
+014–016 are applied**, which is what makes an image-only rollback safe.
 
-### Two inputs before provisioning
+Applied through the existing `accqui-rewards-migrate-staging` job — checksum-recorded and
+proved idempotent on rerun.
 
-1. **The Billing → Reports month-to-date figure** for `accqui-rewards-staging`.
-2. **A decision on §11c.1 Option A or B.** A is proposed and risks nothing; B additionally
-   closes `accqui` and must not be run without first reading `pg_database.datacl` and the
-   role list on the live instance, which needs a database credential I do not have.
+### 12.5 Rollback — drain first, so nothing is stranded
 
-### CI status
+**Turning flags off with work in flight strands it.** An Events order holding points leaves a
+Rewards hold in `held` that nothing will settle or release; a PAID order with tickets
+unissued stops progressing. So the sequence is a **drain**, not a switch:
 
-**GitHub Actions is still blocked.** The re-run of the Rewards candidate was accepted and
-failed again at **20:53Z** with the same annotation: *"The job was not started because recent
-account payments have failed or your spending limit needs to be increased."*
+1. **Stop new work:** `maxScale: 0` on `accqui-web-events-stg`. Leave the Events API and
+   worker running.
+2. **Let outstanding work finish** — the worker settles, issues, delivers and releases
+   expired reservations by itself.
+3. **Verify drained** — all three must be zero:
 
-| Candidate | CI |
-| --- | --- |
-| `571489d` (website) | **success**, run 35477739563 — real, and every later commit is documentation, so it still covers the proposed code |
-| `c85562e` (Rewards) | **no CI evidence.** Two attempts, both blocked before starting. Local only: backend 231/231, root 477/477, `tsc` clean, 35 static checks, mutation check fails 5 of 7 without the guard |
+```sql
+SELECT count(*) FROM ticketing.orders WHERE status IN ('RESERVED','PENDING_PAYMENT');
+SELECT count(*) FROM ticketing.outbox WHERE status <> 'DONE';
+SELECT count(*) FROM accqui.event_points_holds WHERE status = 'held';
+```
 
-Neither will be called green as a pair until both actually run.
+   Anything non-zero is settled or released deliberately — never by deleting rows.
 
-**No resource, grant, deployment, configuration or merge has been made.**
+4. **Then** unset `EVENTS_POINTS_SERVICE_ENABLED` and the two service-account variables.
+5. **Then** redeploy `accqui-rewards-api-staging-00003-c2k` and `-worker-staging-00003-7g4`.
+   Migrations stay applied and are harmless to that image (§12.4).
+6. **Cleanup:** delete the three Events services, drop `events_stg`, delete the bucket and
+   contents, destroy the six secrets, delete the three service accounts, delete the **two**
+   synthetic identities (**the five existing are untouched**), delete the Stripe test webhook.
+
+A Stripe test-mode payment stranded mid-flight costs nothing real, but it would leave a hold
+against a synthetic member — the state the drain exists to avoid.
+
+### 12.6 Cost
+
+**Owner-supplied evidence, 1–19 September:** usage **£9.56**, savings **−£9.56**, net
+**£0.00**. Month-to-date, **not a full-month forecast**, and the net is zero only because of
+the savings line, which can change.
+
+**[ESTIMATE]** incremental for §12.1: **£4–15/month** — all three services scale to zero and
+storage stays under 1 GB. **The total remains an estimate; no complete month has been read.**
+
+**The £50 budget is unchanged and no change is requested. It is a notification threshold: it
+does not cover, cap or limit spending, and spending continues past it.** The one unbounded
+item is `storageAutoResizeLimit: 0` — disk grows without limit and never shrinks.
+
+### 12.7 The single remaining blocker
+
+**The live `accqui` privilege inspection (§11d).** Option B cannot be written without it, and
+Option A cannot be called safe without it either. It needs someone with a database credential
+to run four read-only queries in Cloud SQL Studio and paste the output — no secret is
+involved and no grant is requested.
+
+Everything else in this plan is settled.
