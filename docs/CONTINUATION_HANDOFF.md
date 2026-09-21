@@ -48,6 +48,83 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
 ## 1. Current state and next steps
 
+### Events staging is DEPLOYED — URL, what works, what does not (21 September 2026)
+
+**https://accqui-web-events-stg-iri6v57qwq-nw.a.run.app**
+
+Public via the staging project's established `run.googleapis.com/invoker-iam-disabled`
+annotation, the same mechanism the Rewards staging API uses. **No `allUsers` IAM binding was
+added** — `constraints/iam.allowedPolicyMemberDomains` forbids it and the policy was not
+touched. Access is **application login only**; no Google sign-in is involved.
+
+#### Test accounts
+
+`events-staging-customer-1@staging.accqui.test` and `-2@`, in Supabase project
+`jikothqjmoefpmqukeup`. Passwords in Secret Manager, never printed:
+
+```bash
+gcloud secrets versions access latest --secret=events-staging-customer-1-password --project=accqui-rewards-staging
+```
+
+User **1** additionally holds `EVENTS_ADMIN` in `ticketing.administration_grants`. User **2**
+is a plain customer, deliberately, so cross-role denial is testable.
+
+`.test` is a reserved TLD: these addresses can never receive mail.
+
+#### Deployed versions
+
+| Component | Source | Digest |
+| --- | --- | --- |
+| Website | `571489d` | `aef30f23…` |
+| Events API / worker | `288f222` → **`9969b87`** | `ae0e2245…` (image predates 9969b87; that commit is test-only) |
+| Rewards API / worker | `dc46107` | `34f572e7…` |
+
+Migrations: `events_stg` Events **001–015**; `accqui` Rewards **1–16**, grant checks 108/108,
+applied by the migrate job on the candidate image pinned to **secret version 2**.
+
+#### The worker does not run as a service
+
+The Events worker is a `setInterval` loop with no HTTP listener. As a Cloud Run service it
+cannot start, and at `minScale 0` it would never drain — silently, which is the failure its own
+header warns about. It runs as a **Cloud Run job** with `EVENTS_WORKER_ONCE`: one pass, then
+exit.
+
+**Overlap is structurally impossible**, and this needed a fix: the task timeout was **300s,
+equal to the 5-minute schedule**, so a slow pass could still be running when the next fired.
+Timeout is now **240s**. Measured pass duration is **18–22s**, `parallelism: 1`, `taskCount: 1`,
+`PG_POOL_MAX=1`.
+
+Automatic executions confirmed at 23:45:02, 23:50:02 and 23:55:02, all succeeded — not just
+manual triggers.
+
+**Connection budget:** `max_connections` 25, `superuser_reserved` 3 → 22 usable; 5 in use at
+rest. Events draws at most **3** (API `maxScale 1` × pool 2, plus worker 1).
+
+**Cadence effect on fulfilment: none on the happy path.** The outbox is drained INLINE per
+order after a webhook (`payments.js:832`, `drainOutbox({ orderId })`). The 5-minute worker is
+**recovery only**, so its cadence bounds recovery latency (≤ 5 min + ~22s), not ticket issuance.
+
+#### Test count reconciled
+
+Earlier suite **470** + 3 worker tests + 1 payments test = **474 tests, 474 pass, 0 skipped**.
+
+The **422** figure reported earlier was an **incomplete run**: `TEST_API_DATABASE_URL` and
+`TEST_WORKER_DATABASE_URL` were unset, so the restricted-role suites skipped silently — 52
+tests, reported as "2 skipped" because whole suites skip as one. CI sets all three URLs and
+runs the full 474. **A run without those two variables must not be quoted as the suite total.**
+
+#### Payments are OFF, and fail closed
+
+No Stripe credential is configured, so the service takes no payments: the deployed webhook
+answers **`503 webhook_not_configured`**. The container pins `NODE_ENV=production`, so the
+development simulator cannot be selected even if `EVENTS_DEV_PAYMENTS=true` were set — now
+asserted directly by test.
+
+**No usable sandbox key was found.** Checked: `~/.config/stripe/config.toml` (exists, holds
+only device metadata — no API key), the macOS Keychain (no Stripe item), the documented
+`local/env/events.env` (never created), and every `sk_test_` match on disk (all `.example`
+files and test fixtures). The Stripe CLI binary is not installed.
+
 ### Credential exposure, contained — and a privilege default that defeated the isolation (20–21 September 2026)
 
 Two security items from the staging deployment. Both are closed. **No secret value appears
