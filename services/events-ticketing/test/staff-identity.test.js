@@ -40,7 +40,12 @@ function rewardsStub(sessions = new Map()) {
     async resolveMember({ memberToken }) {
       const answer = sessions.get(memberToken);
       if (!answer) {
-        throw Object.assign(new Error("Not a valid session"), { name: "RewardsRefusedError" });
+        // The real contract: a missing token is refused by the adapter as
+        // `customer_session_required`; an unknown one by Rewards as 401
+        // `customer_session_invalid`. A refusal with no code is 503, not 401.
+        throw Object.assign(new Error("Not a valid session"), {
+          name: "RewardsRefusedError", code: memberToken ? "customer_session_invalid" : "customer_session_required",
+        });
       }
       if (answer.throws) throw answer.throws;
       return { memberRef: answer.memberRef };

@@ -55,7 +55,16 @@ describe("administration and door authority are separate",
     kind: "stub",
     async resolveMember({ memberToken }) {
       const answer = sessions.get(memberToken);
-      if (!answer) throw Object.assign(new Error("no"), { name: "RewardsRefusedError" });
+      // What the real contract says, not a bare refusal: the adapter refuses a
+      // missing token itself as `customer_session_required`, and Rewards answers
+      // an unknown one with 401 `customer_session_invalid`. A refusal with no code
+      // is not a verdict on the session and is (correctly) 503, not 401.
+      if (!answer) {
+        throw Object.assign(new Error("no"), {
+          name: "RewardsRefusedError",
+          code: memberToken ? "customer_session_invalid" : "customer_session_required",
+        });
+      }
       return { memberRef: answer };
     },
   };

@@ -369,7 +369,7 @@ describe("who may say where the tickets go",
       kind: "stub",
       async resolveMember({ memberToken }) {
         const ref = sessions.get(memberToken);
-        if (!ref) throw Object.assign(new Error("no"), { name: "RewardsRefusedError" });
+        if (!ref) throw Object.assign(new Error("no"), { name: "RewardsRefusedError", code: memberToken ? "customer_session_invalid" : "customer_session_required" });
         return { memberRef: ref };
       },
       async balance() { return { spendable: 0, held: 0, source: "stub" }; },
