@@ -15,12 +15,62 @@ const prebindInput = prebindAuthority.extend({
 const revokeInput = revokeAuthority.extend({ reason: z.string().trim().min(3).max(1000) });
 const prebindAck = prebindAuthority.extend({ status: z.literal("prebound"), staffId: z.uuid() });
 const revokeAck = revokeAuthority.extend({ status: z.literal("revoked"), staffId: z.uuid() });
+const businessInput = z.object({
+  partnerId: z.uuid(), locationId: z.uuid(),
+  legalName: z.string().trim().min(1).max(200), displayName: z.string().trim().min(1).max(200),
+  category: z.string().trim().min(1).max(120), description: z.string().trim().min(20).max(1000),
+  tags: z.array(z.string().trim().min(1).max(40)).min(1).max(20),
+  brandTint: z.string().regex(/^#[0-9a-f]{6}$/i),
+  locationName: z.string().trim().min(1).max(200), address: z.string().trim().min(1).max(500),
+  postcode: z.string().trim().min(2).max(12), latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+});
+const businessAck = z.object({
+  status: z.literal("provisioned"), partnerId: z.uuid(), locationId: z.uuid(),
+});
 type ExactAuthority = z.infer<typeof revokeAuthority>;
 type AdminAck = z.infer<typeof prebindAck> | z.infer<typeof revokeAck>;
 
 export type PartnerAdminApiResult =
   | { state: "prebound" | "revoked" }
   | { state: "forbidden" | "disabled" | "conflict" | "unavailable" };
+
+export type PartnerBusinessApiResult =
+  | { state: "provisioned"; partnerId: string; locationId: string }
+  | { state: "forbidden" | "disabled" | "conflict" | "unavailable" };
+
+export async function provisionRewardsPartnerBusiness(
+  body: z.input<typeof businessInput>, accessToken: string, idempotencyKey: string,
+  fetcher: typeof fetch = fetch,
+): Promise<PartnerBusinessApiResult> {
+  const parsed = businessInput.safeParse(body);
+  if (!parsed.success || !accessToken || idempotencyKey.length < 16) return { state: "forbidden" };
+  try {
+    const base = process.env.REWARDS_API_BASE_URL;
+    if (!base) return { state: "unavailable" };
+    const url = new URL("/v1/web/admin/partners/provision", base);
+    if (url.protocol !== "https:" || url.username || url.password) return { state: "unavailable" };
+    const response = await fetcher(url, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${accessToken}`, "content-type": "application/json",
+        "idempotency-key": idempotencyKey,
+      },
+      body: JSON.stringify(parsed.data), cache: "no-store", redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.status === 401 || response.status === 403) return { state: "forbidden" };
+    if (response.status === 409) return { state: "conflict" };
+    if (response.status === 503) return { state: "disabled" };
+    if (!response.ok) return { state: "unavailable" };
+    const result = businessAck.safeParse(await response.json());
+    if (!result.success || result.data.partnerId !== parsed.data.partnerId ||
+        result.data.locationId !== parsed.data.locationId) return { state: "unavailable" };
+    return { state: "provisioned", partnerId: result.data.partnerId, locationId: result.data.locationId };
+  } catch {
+    return { state: "unavailable" };
+  }
+}
 
 async function postExact(input: {
   path: string;

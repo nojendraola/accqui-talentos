@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireSuperAdmin } from "@/lib/admin/guards";
 import {
   prebindRewardsPartnerInvitation,
+  provisionRewardsPartnerBusiness,
   revokeRewardsPartnerInvitation,
 } from "@/lib/rewards/partner-invitation-admin-api";
 import { mintPartnerInvitationToken } from "@/lib/rewards/partner-invitation-token";
@@ -17,7 +18,25 @@ export type PartnerInvitationAdminState = {
   code: string;
   message: string;
   invitationUrl?: string;
+  partnerId?: string;
+  locationId?: string;
 };
+
+const businessInput = z.object({
+  legalName: z.string().trim().min(1).max(200),
+  displayName: z.string().trim().min(1).max(200),
+  category: z.string().trim().min(1).max(120),
+  description: z.string().trim().min(20).max(1000),
+  tags: z.string().trim().min(1).max(900).transform((value) =>
+    [...new Set(value.split(",").map((tag) => tag.trim()).filter(Boolean))]),
+  brandTint: z.string().regex(/^#[0-9a-f]{6}$/i),
+  locationName: z.string().trim().min(1).max(200),
+  address: z.string().trim().min(1).max(500),
+  postcode: z.string().trim().min(2).max(12),
+  latitude: z.coerce.number().min(-90).max(90),
+  longitude: z.coerce.number().min(-180).max(180),
+}).refine((value) => value.tags.length >= 1 && value.tags.length <= 20 &&
+  value.tags.every((tag) => tag.length <= 40), { message: "Invalid discovery tags", path: ["tags"] });
 
 const provisionInput = z.object({
   userId: z.uuid(),
@@ -65,6 +84,48 @@ function invitationOrigin(): string | null {
     }
   } catch {}
   return null;
+}
+
+export async function provisionPartnerBusiness(
+  _previous: PartnerInvitationAdminState,
+  formData: FormData,
+): Promise<PartnerInvitationAdminState> {
+  if (process.env.REWARDS_PARTNER_PROVISIONING_ENABLED !== "true") {
+    return failed("Business creation is currently disabled.", "disabled");
+  }
+  const parsed = businessInput.safeParse({
+    legalName: formData.get("legalName"), displayName: formData.get("businessDisplayName"),
+    category: formData.get("category"), description: formData.get("description"),
+    tags: formData.get("tags"), brandTint: formData.get("brandTint"),
+    locationName: formData.get("locationName"), address: formData.get("address"),
+    postcode: formData.get("postcode"), latitude: formData.get("latitude"),
+    longitude: formData.get("longitude"),
+  });
+  if (!parsed.success) return failed("Check the business, location and discovery details.", "invalid");
+  let session;
+  try { session = await verifiedAdminSession(); } catch { return failed("Super-admin access is required.", "forbidden"); }
+  if (!await rateLimit(session.actor.userId, "partner-business-provision", 20)) {
+    return failed("Too many business changes. Wait before trying again.", "rate_limited");
+  }
+  const partnerId = randomUUID();
+  const locationId = randomUUID();
+  const result = await provisionRewardsPartnerBusiness({
+    partnerId, locationId, ...parsed.data,
+  }, session.accessToken, randomUUID());
+  if (result.state !== "provisioned") {
+    return failed(
+      result.state === "disabled" ? "Rewards business creation is disabled." :
+        result.state === "conflict" ? "That business already exists. Review the catalogue before retrying." :
+          "The private business could not be created. Nothing was published.",
+      result.state,
+    );
+  }
+  revalidatePath("/admin/rewards/partners");
+  return {
+    ok: true, code: "provisioned",
+    message: "Private business created. Its profile and location are hidden until separately published. Use the business UUID below to create access.",
+    partnerId: result.partnerId, locationId: result.locationId,
+  };
 }
 
 export async function provisionPartnerInvitation(
