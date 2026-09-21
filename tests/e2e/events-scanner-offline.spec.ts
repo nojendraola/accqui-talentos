@@ -110,7 +110,9 @@ async function seedEvent() {
 
 /** Staff: close sales. */
 async function closeSales(staff: Page, eventId: string) {
-  await staff.goto(`/staff/events/${eventId}`);
+  const response = await staff.goto(`/staff/events/${eventId}`);
+  expect(response?.status(), "the staff scanning page must exist on the server under test "
+    + "(a 404 means EVENTS_EVENT_STAFF_AUTH is not configured there: a stale web server from another step?)").not.toBe(404);
   await dismissCookies(staff);
   await staff.getByRole("button", { name: "Close sales" }).click();
   await expect(staff.getByText(/^Sales closed: /)).toBeVisible();

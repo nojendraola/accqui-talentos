@@ -63,7 +63,12 @@ export async function seedEvent() {
 
 /** Staff: close sales. */
 export async function closeSales(staff: Page, eventId: string) {
-  await staff.goto(`/staff/events/${eventId}`);
+  const response = await staff.goto(`/staff/events/${eventId}`);
+  // A 404 here means the web server under test does not have scanner staff
+  // sign-in configured: in CI, a server left over from a step with a different
+  // environment. Say so, instead of timing out looking for a button.
+  expect(response?.status(), "the staff scanning page must exist on the server under test "
+    + "(a 404 means EVENTS_EVENT_STAFF_AUTH is not configured there: a stale web server from another step?)").not.toBe(404);
   await dismissCookies(staff);
   await staff.getByRole("button", { name: "Close sales" }).click();
   await expect(staff.getByText(/^Sales closed: /)).toBeVisible();
