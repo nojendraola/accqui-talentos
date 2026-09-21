@@ -5,7 +5,7 @@ const authority = z.object({
   invitationId: z.uuid(),
   partnerId: z.uuid(),
   userId: z.uuid(),
-  role: z.literal("readonly"),
+  role: z.enum(["owner", "manager", "readonly"]),
 });
 const prebindInput = authority.extend({
   email: z.email().max(320),

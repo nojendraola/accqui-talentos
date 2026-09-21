@@ -6,6 +6,7 @@ import {
 } from "@/lib/rewards/partner-invitation-admin-api";
 
 const migration = readFileSync(new URL("../../supabase/migrations/20260913154605_rewards_partner_invitation_admin.sql", import.meta.url), "utf8");
+const roleMigration = readFileSync(new URL("../../supabase/migrations/20260921173245_partner_editor_provisioning_roles.sql", import.meta.url), "utf8");
 const action = readFileSync(new URL("../../src/app/admin/rewards/partners/actions.ts", import.meta.url), "utf8");
 const invitationId = "00000000-0000-4000-8000-000000000001";
 const partnerId = "00000000-0000-4000-8000-000000000002";
@@ -31,6 +32,18 @@ describe("partner invitation admin migration", () => {
     expect(migration).toMatch(/status not in \('pending', 'failed'\)/i);
     expect(migration).toMatch(/set token_hash = p_token_hash[\s\S]*v_state := 'reissued'/i);
     expect(migration).not.toMatch(/jsonb_build_object\([^)]*token_hash/i);
+  });
+
+  it("extends provisioning only to owner, manager and readonly while preserving service-role-only RPCs", () => {
+    expect(roleMigration).toMatch(/p_role not in \('owner', 'manager', 'readonly'\)/i);
+    expect(roleMigration).not.toMatch(/p_role not in \([^)]*'staff'/i);
+    expect(roleMigration).toMatch(/auth\.users[\s\S]*email_confirmed_at is not null/i);
+    expect(roleMigration).toMatch(/status not in \('pending', 'failed'\)/i);
+    expect(roleMigration).not.toMatch(/jsonb_build_object\([^)]*token_hash/i);
+    for (const fn of ["provision_rewards_partner_invitation", "revoke_rewards_partner_invitation"]) {
+      expect(roleMigration).toContain(`grant execute on function public.${fn}`);
+      expect(roleMigration).toContain(`revoke execute on function public.${fn}`);
+    }
   });
 
   it("revokes assignment and invitation atomically and permits pre-acceptance revocation", () => {
@@ -74,5 +87,16 @@ describe("partner invitation admin API gateway", () => {
   it("supports exact revocation without depending on the create gate", async () => {
     const request = vi.fn(async () => Response.json({ ...exact, staffId: "00000000-0000-4000-8000-000000000004", status: "revoked" }));
     await expect(revokeRewardsPartnerInvitation({ ...exact, reason: "No longer required" }, "session", "idempotency-key-0001", request)).resolves.toEqual({ state: "revoked" });
+  });
+
+  it("preserves an editable manager role through request and acknowledgement", async () => {
+    const manager = { invitationId, partnerId, userId, role: "manager" as const };
+    const request = vi.fn<typeof fetch>(async () => Response.json({
+      ...manager, staffId: "00000000-0000-4000-8000-000000000004", status: "prebound",
+    }));
+    await expect(prebindRewardsPartnerInvitation({
+      ...manager, email: "person@example.test", displayName: "Person",
+    }, "session-token", "idempotency-key-0001", request)).resolves.toEqual({ state: "prebound" });
+    expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toMatchObject({ role: "manager" });
   });
 });

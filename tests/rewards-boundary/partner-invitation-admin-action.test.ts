@@ -32,7 +32,7 @@ function chain(data: unknown) {
   return query;
 }
 
-function fixture({ api = "prebound", revoke = "revoked", rpcRevoke = true, targetEmail = "person@example.test" } = {}) {
+function fixture({ api = "prebound", revoke = "revoked", rpcRevoke = true, targetEmail = "person@example.test", role = "manager" } = {}) {
   mocks.requireSuperAdmin.mockResolvedValue({ userId: actorId, email: "founder@example.test", role: "super_admin" });
   mocks.server.mockResolvedValue({ auth: { getSession: vi.fn(async () => ({ data: { session: {
     access_token: "live-session", user: { id: actorId },
@@ -44,7 +44,7 @@ function fixture({ api = "prebound", revoke = "revoked", rpcRevoke = true, targe
     return { data: null, error: new Error("unexpected rpc") };
   });
   const from = vi.fn((table: string) => table === "rewards_partner_invitations"
-    ? chain(table === "rewards_partner_invitations" ? { id: invitationId, access_id: "00000000-0000-4000-8000-000000000014", user_id: userId, partner_id: partnerId, role: "readonly", status: revoke === "revoked" ? "revoked" : "pending" } : null)
+    ? chain(table === "rewards_partner_invitations" ? { id: invitationId, access_id: "00000000-0000-4000-8000-000000000014", user_id: userId, partner_id: partnerId, role, status: revoke === "revoked" ? "revoked" : "pending" } : null)
     : chain({ id: "00000000-0000-4000-8000-000000000014" }));
   mocks.admin.mockReturnValue({
     auth: { admin: { getUserById: vi.fn(async () => ({ data: { user: {
@@ -60,14 +60,14 @@ function fixture({ api = "prebound", revoke = "revoked", rpcRevoke = true, targe
 function provisionForm() {
   const form = new FormData();
   form.set("userId", userId); form.set("partnerId", partnerId);
-  form.set("email", "person@example.test"); form.set("displayName", "Person");
+  form.set("email", "person@example.test"); form.set("displayName", "Person"); form.set("role", "manager");
   return form;
 }
 
 function revokeForm() {
   const form = new FormData();
   form.set("invitationId", invitationId); form.set("userId", userId);
-  form.set("partnerId", partnerId); form.set("reason", "No longer required");
+  form.set("partnerId", partnerId); form.set("role", "manager"); form.set("reason", "No longer required");
   return form;
 }
 
@@ -97,7 +97,7 @@ describe("partner invitation admin actions", () => {
     const result = await provisionPartnerInvitation(initial, provisionForm());
     expect(result).toMatchObject({ ok: true, code: "created" });
     expect(result.invitationUrl).toBe(`https://accqui.example.test/partners/invitations/accept#${"A".repeat(43)}`);
-    expect(mocks.prebind).toHaveBeenCalledWith(expect.objectContaining({ invitationId, partnerId, userId, role: "readonly" }), "live-session", expect.any(String));
+    expect(mocks.prebind).toHaveBeenCalledWith(expect.objectContaining({ invitationId, partnerId, userId, role: "manager" }), "live-session", expect.any(String));
   });
 
   it("does not release a token when Rewards prebinding fails", async () => {
