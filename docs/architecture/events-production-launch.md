@@ -42,7 +42,7 @@ Each item has one tag:
 | # | Item | Tag |
 |---|---|---|
 | 2.1 | How a buyer is identified: website Supabase session → Events → Rewards `POST /v1/service/events/members/resolve` → `accqui:<member>`. Staff and door sign-in use the same path. There is no second way to identify a customer. | VERIFIED |
-| 2.2 | **Production Rewards does not have the Events routes.** Every Events buyer and staff member depends on them, even for a card-only sale. Deploy the Rewards Events line (accqui-mobile #19) to production. | TASK (release step R) |
+| 2.2 | **Production Rewards does not have the Events routes.** Every Events buyer and staff member depends on them, even for a card-only sale. Deploy the Rewards Events line (accqui-mobile #19) to production. | TASK (release step P2) |
 | 2.3 | Rewards `deploy.sh` aborted with Events enabled (an undefined variable under `set -u`), and it rendered an API allow-list that would have refused the Events service. Cloud Build also never passed the Events settings. | DEFECT-FIXED (accqui-mobile `e37c4f9`) |
 | 2.4 | Production Rewards settings: `EVENTS_POINTS_SERVICE_ENABLED=true`; `EVENTS_POINTS_API_SERVICE_ACCOUNT` / `_WORKER_` set to the two Events service accounts (added to the allow-list automatically). The migration job must run with #19's image, which re-applies the grants for the points tables. Migrations 015 and 016 are already in Rewards `main`. | TASK |
 | 2.5 | The `events` write capability is needed only to **spend points** (reserve). A card-only launch does not need it. | VERIFIED; NEED: points at launch, or card-only (§8) |
