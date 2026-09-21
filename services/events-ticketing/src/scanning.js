@@ -17,9 +17,9 @@
 // 4. SERVER-RECORDED IS NOT SCANNER-ACKNOWLEDGED. A prepared pack is recorded;
 //    it is acknowledged only when the device reports installing it.
 // 5. A CHECKOUT DEADLINE TRIGGERS RECONCILIATION, NEVER RELEASE.
-// 6. TIMING IS DEVELOPMENT CONFIGURATION. The production values are not
-//    approved; without explicit development timing, nothing here prepares a
-//    pack or enforces a checkout deadline.
+// 6. TIMING IS TEST CONFIGURATION, NEVER PRODUCTION POLICY. Production values
+//    are not approved. Without an explicit development or staging timing
+//    opt-in, nothing here prepares a pack or enforces a checkout deadline.
 // 7. LOST STORAGE FAILS CLOSED. A device that reports lost or incomplete local
 //    storage can no longer download packs or surrender, and blocks pack
 //    preparation while it is the active device. It may still upload what it
@@ -48,34 +48,62 @@ export class ScanningError extends Error {
 }
 
 /**
- * DEVELOPMENT-only scanning timing, or null.
+ * Scanning timing, or null. NEVER a production policy.
  *
- *   production                         -> null, ALWAYS (values not approved)
- *   EVENTS_DEV_SCANNER !== "true"      -> null
- *   flag set, any value missing/bad    -> throws at startup
+ *   EVENTS_SCANNER_TIMING === "staging" -> staging values, in ANY runtime
+ *   production, without that            -> null (values not approved)
+ *   EVENTS_DEV_SCANNER !== "true"       -> null
+ *   either flag set, any value bad      -> throws at startup
+ *
+ * ── WHY THERE IS A STAGING PATH ─────────────────────────────────────────────
+ * A hosted staging deployment is NODE_ENV=production — a production BUILD, not
+ * the production SITE — so the development branch is correctly closed to it,
+ * and a door could never be opened there at all. `preparePack` and
+ * `reconcileCheckouts` are the only two operations that require timing, so
+ * without this the whole scanner is unreachable in hosted staging.
+ *
+ * It is a SEPARATE, EXACT flag, absent by default, and it grants nothing else:
+ * the development payment simulator, Rewards adapter and member/staff identity
+ * stand-ins have their own flags and none of them is read here. Turning this on
+ * makes a door testable; it does not make anything else pretend.
+ *
+ * NO PRODUCTION POLICY IS APPROVED OR IMPLIED. The values are whatever the
+ * deployment sets, they are labelled as unapproved wherever they surface, and
+ * `"production"` is deliberately NOT an accepted value of this flag — there is
+ * no spelling of it that claims to be a real operating policy.
  */
 export function resolveScanningTiming(env = process.env) {
-  if (env.NODE_ENV === "production") return null;
-  if (env.EVENTS_DEV_SCANNER !== "true") return null;
-  const seconds = (name) => {
+  const hosted = env.EVENTS_SCANNER_TIMING === "staging";
+  if (!hosted) {
+    if (env.NODE_ENV === "production") return null;
+    if (env.EVENTS_DEV_SCANNER !== "true") return null;
+  }
+  const prefix = hosted ? "EVENTS_SCANNER" : "EVENTS_DEV_SCANNER";
+  const because = hosted
+    ? 'EVENTS_SCANNER_TIMING is "staging"'
+    : 'EVENTS_DEV_SCANNER is "true"';
+  const seconds = (suffix) => {
+    const name = suffix ? `${prefix}_${suffix}` : prefix;
     const raw = env[name];
     if (typeof raw !== "string" || !/^\d{1,9}$/.test(raw.trim())) {
-      throw new Error(`${name} must be set to a whole number of seconds when EVENTS_DEV_SCANNER is "true"`);
+      throw new Error(`${name} must be set to a whole number of seconds when ${because}`);
     }
     return Number(raw.trim());
   };
   return Object.freeze({
-    kind: "development",
+    // Named so a log line, an overview and an operator all see which it is. It
+    // is never "production".
+    kind: hosted ? "staging" : "development",
     // After sales close, a checkout already in progress may still START a
     // payment for this long. Afterwards new attempts are refused and open
     // payments are reconciled with the provider.
-    checkoutWindowSeconds: seconds("EVENTS_DEV_SCANNER_CHECKOUT_WINDOW_SECONDS"),
+    checkoutWindowSeconds: seconds("CHECKOUT_WINDOW_SECONDS"),
     // The earliest a pack may be prepared, measured back from the event start.
     // This is a PREPARATION bound, not a limit on pack age while scanning.
-    earliestPreparationSecondsBeforeStart: seconds("EVENTS_DEV_SCANNER_EARLIEST_PREPARATION_SECONDS_BEFORE_START"),
+    earliestPreparationSecondsBeforeStart: seconds("EARLIEST_PREPARATION_SECONDS_BEFORE_START"),
     // Packs stay valid until the event's own end time plus this grace, so a
     // long event does not expire mid-admission.
-    packGraceAfterEndSeconds: seconds("EVENTS_DEV_SCANNER_PACK_GRACE_AFTER_END_SECONDS"),
+    packGraceAfterEndSeconds: seconds("PACK_GRACE_AFTER_END_SECONDS"),
   });
 }
 
@@ -129,7 +157,9 @@ export class ScanningRepository {
     if (!this.timing) {
       throw new ScanningError(
         "Offline scanning timing is not configured. Production timing policies are not approved; "
-        + "development requires EVENTS_DEV_SCANNER and its timing values.", "scanning_timing_unavailable", 503);
+        + "development requires EVENTS_DEV_SCANNER and hosted staging requires "
+        + "EVENTS_SCANNER_TIMING=staging, each with its timing values.",
+        "scanning_timing_unavailable", 503);
     }
     return this.timing;
   }
@@ -584,7 +614,13 @@ export class ScanningRepository {
     return {
       event: { id: event.id, title: event.title, status: event.status, startsAt: iso(event.starts_at),
         endsAt: iso(event.ends_at), venueName: event.venue_name, salesClosedAt: iso(event.sales_closed_at) },
-      timing: this.timing ? { ...this.timing, label: "DEVELOPMENT timing — production values are not approved" } : null,
+      // The kind names which test configuration answered; the warning does not
+        // depend on it. A label is presentation, and must not be able to fail the
+        // overview — a timing object without a kind still says "not approved".
+        timing: this.timing
+          ? { ...this.timing,
+            label: `${String(this.timing.kind ?? "TEST").toUpperCase()} timing — production values are not approved` }
+          : null,
       checkoutDeadline: iso(deadline),
       checkoutReconciliation: reconciliation.rows[0] ? {
         reconciledAt: iso(reconciliation.rows[0].reconciled_at), ordersChecked: reconciliation.rows[0].orders_checked,
