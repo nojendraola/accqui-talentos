@@ -95,10 +95,33 @@ export async function pairPhone(staff: Page, phone: Page, eventId: string, brows
   await phone.goto("/scanner");
   await grantDurableStorage(browser, phone);
   await phone.reload();
-  await phone.getByTestId("pairing-input").fill(code);
-  await phone.getByRole("button", { name: "Pair", exact: true }).click();
-  await expect(phone.getByTestId("server-device-status")).toHaveText("REGISTERED");
+  await submitPairingCode(phone, code);
   return label;
+}
+
+/**
+ * Phone: paste a pairing code, press Pair, and wait for the SERVER's answer
+ * before looking for the result.
+ *
+ * Pairing is one request, GET /api/events-scanner/device, and the result is
+ * drawn only when it returns. The old steps looked for "REGISTERED" with the
+ * 5-second assertion default, so they assumed that request would answer within
+ * 5 seconds. On a fresh CI dev server it is the first request to that route,
+ * which the dev server compiles on demand, so it can take longer. The first
+ * scanner test in the step then failed with "element(s) not found" and passed
+ * on retry, when the route was already compiled (21 September 2026; reproduced
+ * locally by delaying that one request by 6 s). Waiting for the response rather
+ * than for a guessed time also turns a server refusal into a failure that says
+ * so, instead of a missing element.
+ */
+export async function submitPairingCode(phone: Page, code: string) {
+  await phone.getByTestId("pairing-input").fill(code);
+  const answered = phone.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/events-scanner/device" && response.request().method() === "GET");
+  await phone.getByRole("button", { name: "Pair", exact: true }).click();
+  const response = await answered;
+  expect(response.status(), `the server refused the pairing code: ${await response.text().catch(() => "")}`).toBe(200);
+  await expect(phone.getByTestId("server-device-status")).toHaveText("REGISTERED");
 }
 
 /** Staff: activate a device and prepare the final pack once the deadline passes. */

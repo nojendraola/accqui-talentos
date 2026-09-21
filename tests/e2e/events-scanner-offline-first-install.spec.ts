@@ -23,7 +23,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   SCANNER_E2E_ON, SERVICE, STAFF_TOKEN, WINDOW_SECONDS, activateAndPrepare, assertTrulyOffline, closeSales,
-  dismissCookies, goBackOnline, goTrulyOffline, grantDurableStorage, scanText, seedEvent,
+  dismissCookies, goBackOnline, goTrulyOffline, grantDurableStorage, scanText, seedEvent, submitPairingCode,
 } from "./support/events-scanner";
 
 test.skip(!SERVICE || !STAFF_TOKEN || !SCANNER_E2E_ON, "set EVENTS_API_BASE_URL, EVENTS_DEV_STAFF_TOKEN and EVENTS_E2E_SCANNER=true");
@@ -61,9 +61,7 @@ test("RELEASE BLOCKER: on a first install, Offline ready is shown only once the 
   await phone.goto("/scanner");
   await dismissCookies(phone);
   await expect.poll(() => phone.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 30_000 }).toBe(true);
-  await phone.getByTestId("pairing-input").fill(code);
-  await phone.getByRole("button", { name: "Pair", exact: true }).click();
-  await expect(phone.getByTestId("server-device-status")).toHaveText("REGISTERED");
+  await submitPairingCode(phone, code);
 
   await activateAndPrepare(staff, event.id, label);
   await phone.getByRole("button", { name: "Download pack" }).click();
@@ -100,6 +98,37 @@ test("RELEASE BLOCKER: on a first install, Offline ready is shown only once the 
   await expect(reopened.getByText(/Handover complete/)).toBeVisible({ timeout: 30_000 });
   await expect(reopened.getByTestId("pairing-input")).toBeVisible();
   await expect(reopened.locator("[data-testid=scan-result][data-decision=ADMIT]")).toHaveCount(0);
+
+  await Promise.all([staffContext.close(), phoneContext.close()]);
+});
+
+// The flake behind "Expected REGISTERED ... element(s) not found" on the first
+// scanner test of every CI run (21 September 2026): pairing is one request, and
+// on a fresh dev server that request compiles its route first. The pairing step
+// must wait for the server's answer, not for a guessed time. Six seconds is
+// longer than the 5-second assertion default the old step relied on.
+test("pairing waits for the server's answer when it is slower than the assertion default", async ({ browser }) => {
+  const baseURL = test.info().project.use.baseURL;
+  const { event } = await seedEvent();
+  const staffContext = await browser.newContext({ baseURL });
+  const staff = await staffContext.newPage();
+  await closeSales(staff, event.id);
+  await staff.getByLabel("Name for the phone").fill(`E2E slow pairing ${Math.random().toString(36).slice(2, 7)}`);
+  await staff.getByRole("button", { name: "Pair a new phone" }).click();
+  const code = (await staff.getByTestId("pairing-code").textContent({ timeout: 15_000 }))!.trim();
+
+  const phoneContext = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  const phone = await phoneContext.newPage();
+  await phone.goto("/scanner");
+  await dismissCookies(phone);
+  let delayed = 0;
+  await phoneContext.route("**/api/events-scanner/device", async (route) => {
+    delayed += 1;
+    await new Promise((resolve) => setTimeout(resolve, 6_000));
+    await route.continue();
+  });
+  await submitPairingCode(phone, code);
+  expect(delayed, "the pairing request must have been the slow one").toBeGreaterThanOrEqual(1);
 
   await Promise.all([staffContext.close(), phoneContext.close()]);
 });

@@ -74,7 +74,11 @@ export default defineConfig({
     timeout: 120_000,
     // Reuse an already-running dev server when iterating locally.
     reuseExistingServer: !isCI,
-    stdout: "ignore",
+    // PLAYWRIGHT_SERVER_LOG=true prints the server's request log (route, status,
+    // compile time). CI sets it for the scanner step: without it, whether a
+    // failure was a slow first compile or a server left over from an earlier
+    // step could only be inferred.
+    stdout: process.env.PLAYWRIGHT_SERVER_LOG === "true" ? "pipe" : "ignore",
     stderr: "pipe",
   },
 });
