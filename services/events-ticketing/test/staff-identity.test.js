@@ -95,7 +95,13 @@ describe("the staff identity seam", () => {
 
   describe("tells apart the ways a sign-in can fail", () => {
     const cases = [
-      ["an unknown session", refused("not_a_session"), AuthenticationError, 401],
+      // Rewards' own verdict on a session it does not recognise. Only a SESSION
+      // verdict may ask somebody to sign in again.
+      ["an unknown session", refused("customer_session_invalid"), AuthenticationError, 401],
+      ["no session at all", refused("customer_session_required"), AuthenticationError, 401],
+      // A refusal code Rewards never sends (a missing route, a drifted
+      // contract) is not a verdict on the person: 503, never a sign-out loop.
+      ["a refusal that is not about the session", refused("not_a_session"), IdentityUnavailableError, 503],
       ["an expired session", refused("customer_session_expired"), AuthenticationError, 401],
       ["a suspended account", refused("account_unavailable"), AuthorizationError, 403],
       ["an identity with no Accqui membership", refused("account_setup_required"), AuthorizationError, 403],

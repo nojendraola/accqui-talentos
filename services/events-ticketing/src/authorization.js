@@ -93,6 +93,28 @@ export function createProductionAuthorizer() {
 }
 
 /**
+ * The refusals in which Rewards has actually judged the customer's SESSION.
+ *
+ * Only these may become "please sign in again". Every other refusal (a route
+ * that is missing, a contract that drifted, a service credential Rewards will
+ * not accept) says nothing about the person, and signing in again cannot fix
+ * it. Treating them as a bad session sent the website into a loop on 21
+ * September 2026: a shared staging Rewards deployment lost
+ * `/v1/service/events/members/resolve`, Express answered with its default
+ * HTML 404, that became a generic refusal, the refusal became a 401, and the
+ * website bounced between the staff pages and sign-in, where the session was
+ * perfectly valid, until the browser gave up.
+ *
+ * `customer_session_expired` is matched separately by each caller, before
+ * this, so it can carry its own message.
+ */
+const CUSTOMER_SESSION_REFUSALS = new Set(["customer_session_required", "customer_session_invalid"]);
+
+function isCustomerSessionRefusal(error) {
+  return error?.name === "RewardsRefusedError" && CUSTOMER_SESSION_REFUSALS.has(error.code);
+}
+
+/**
  * The real staff authorizer: the SAME identity boundary customers use.
  *
  * ── WHO, AND ONLY WHO ──────────────────────────────────────────────────────
@@ -147,7 +169,7 @@ export function createRewardsStaffAuthorizer(rewards) {
         if (error?.code === "customer_session_expired") {
           throw new AuthenticationError("Your sign-in has expired. Please sign in again.");
         }
-        if (error?.name === "RewardsRefusedError") throw new AuthenticationError();
+        if (isCustomerSessionRefusal(error)) throw new AuthenticationError();
         // An unexpected failure is not permission to proceed.
         throw new IdentityUnavailableError();
       }
@@ -295,7 +317,7 @@ export function createRewardsMemberAuthorizer(rewards) {
         if (error?.code === "customer_session_expired") {
           throw new AuthenticationError("Your sign-in has expired. Please sign in again.");
         }
-        if (error?.name === "RewardsRefusedError") throw new AuthenticationError();
+        if (isCustomerSessionRefusal(error)) throw new AuthenticationError();
         // An unexpected failure is not permission to proceed.
         throw new IdentityUnavailableError();
       }
@@ -442,7 +464,7 @@ export function createRewardsEventStaffAuthorizer(rewards) {
         if (error?.code === "customer_session_expired") {
           throw new AuthenticationError("Your sign-in has expired. Please sign in again.");
         }
-        if (error?.name === "RewardsRefusedError") throw new AuthenticationError();
+        if (isCustomerSessionRefusal(error)) throw new AuthenticationError();
         // An unexpected failure is not permission to proceed.
         throw new IdentityUnavailableError();
       }

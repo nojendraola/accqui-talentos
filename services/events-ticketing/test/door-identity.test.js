@@ -94,7 +94,9 @@ describe("the door identity seam", () => {
 
   describe("tells apart the ways a door sign-in can fail", () => {
     for (const [label, answer, type, status] of [
-      ["an unknown session", refused("nope"), AuthenticationError, 401],
+      ["an unknown session", refused("customer_session_invalid"), AuthenticationError, 401],
+      ["no session at all", refused("customer_session_required"), AuthenticationError, 401],
+      ["a refusal that is not about the session", refused("nope"), IdentityUnavailableError, 503],
       ["an expired session", refused("customer_session_expired"), AuthenticationError, 401],
       ["a suspended account", refused("account_unavailable"), AuthorizationError, 403],
       ["an identity with no membership", refused("account_setup_required"), AuthorizationError, 403],
