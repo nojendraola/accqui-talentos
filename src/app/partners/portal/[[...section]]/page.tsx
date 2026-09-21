@@ -1,52 +1,75 @@
 import type { Metadata } from "next";
-import { PartnerLocations } from "@/components/rewards/PartnerLocations";
-import { notFound } from "next/navigation";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
 import { PartnerAccessStatus } from "@/components/rewards/PartnerAccessStatus";
 import { PartnerCodeDemo } from "@/components/rewards/PartnerCodeDemo";
+import { getOwnPartnerAccess } from "@/lib/rewards/partner-access";
+import { getPartnerWorkspace, type PartnerWorkspace } from "@/lib/rewards/partner-workspace";
+import { savePartnerOffer, setPartnerOfferStatus, updatePartnerLocation, updatePartnerProfile } from "../actions";
 
-type Props = { params: Promise<{ section?: string[] }>; searchParams: Promise<{ partner?: string | string[]; offset?: string | string[] }> };
-
-const sections: Record<string, { title: string; copy: string }> = {
-  overview: { title: "Good afternoon, Green Room.", copy: "Here’s how your Accqui offer and return journey are performing." },
-  offers: { title: "Offers", copy: "Control the customer benefit, restrictions, availability and redemption limits." },
-  journeys: { title: "Return journeys", copy: "Give a first-time visitor a clear, funded reason to come back." },
-  customers: { title: "Customer insights", copy: "Understand aggregate visits and returns without exposing private member identities." },
-  locations: { title: "Locations", copy: "Manage branches, opening details and whether each location appears in discovery." },
-  team: { title: "Team access", copy: "Give staff only the access needed to validate visits and rewards." },
-  settlement: { title: "Funding & settlement", copy: "See campaign reservations, redemptions and the limits protecting your budget." },
-  support: { title: "Partner support", copy: "Get help with staff access, offers, validation and campaign design." },
-};
+type Query = { partner?: string | string[]; saved?: string | string[]; error?: string | string[] };
+type Props = { params: Promise<{ section?: string[] }>; searchParams: Promise<Query> };
+const sections = {
+  overview: ["Partner dashboard", "Your live business profile, locations and offers in one place."],
+  business: ["Business profile", "Keep the details customers see in discovery accurate and useful."],
+  offers: ["Offers", "Create, update, publish or pause your Accqui member offers."],
+  locations: ["Locations", "Update the branches Accqui created for your business."],
+  validate: ["Validate reward", "Confirm a member reward without a point-of-sale integration."],
+  support: ["Partner support", "Get help with access, locations and offers."],
+} as const;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const key = (await params).section?.[0] ?? "overview";
-  return { title: key === "overview" ? "Partner access" : sections[key]?.title ?? "Partner portal" };
+  return { title: sections[key as keyof typeof sections]?.[0] ?? "Partner portal" };
 }
 
-function Metrics() {
-  return <div className="partner-metrics"><article><span>Verified visits</span><strong>124</strong><small>+18% vs last month</small></article><article><span>Return visits</span><strong>38</strong><small>31% return rate</small></article><article><span>Rewards used</span><strong>27</strong><small>22% of verified visits</small></article><article><span>Fund remaining</span><strong>£186</strong><small>of £300 launch budget</small></article></div>;
+function Notice({ query }: { query: Query }) {
+  if (query.saved === "1") return <p className="portal-notice portal-notice--success" role="status">Saved successfully. Discovery will use the updated information.</p>;
+  if (query.error === "save") return <p className="portal-notice portal-notice--error" role="alert">We couldn’t save that change. Check the fields and try again.</p>;
+  return null;
 }
 
-function Overview() {
-  return <><span className="portal-kicker">Partner overview · Staging preview</span><h1>{sections.overview.title}</h1><p className="partner-portal__lede">{sections.overview.copy}</p><Metrics /><div className="partner-panel-grid"><section className="partner-panel"><span className="portal-kicker">Active journey</span><h2>Return twice in 30 days</h2><p>Members unlock a free side on their second verified visit.</p><div className="partner-panel-list"><div><span>Members participating</span><strong>64</strong></div><div><span>Completed</span><strong>19</strong></div><div><span>Points reserved</span><strong>22,500</strong></div></div></section><section className="partner-panel"><span className="portal-kicker">Live offer</span><h2>20% off first order</h2><p>Monday–Thursday · maximum saving £8 · one use per member.</p><div className="partner-panel-list"><div><span>Views</span><strong>482</strong></div><div><span>Reservations</span><strong>41</strong></div><div><span>Validated</span><strong>27</strong></div></div></section></div></>;
+function PartnerPicker({ rows, selected, section }: { rows: { id: string; partner_id: string }[]; selected: string; section: string }) {
+  if (rows.length < 2) return null;
+  return <nav className="partner-picker" aria-label="Select business">{rows.map((row, index) =>
+    <Link key={row.id} aria-current={row.partner_id === selected ? "page" : undefined} href={`/partners/portal/${section === "overview" ? "" : section}?partner=${row.partner_id}`}>Business {index + 1}</Link>)}</nav>;
 }
 
-function GenericSection({ section }: { section: string }) {
-  const info = sections[section] ?? sections.overview;
-  return <><span className="portal-kicker">Partner workspace · Staging preview</span><h1>{info.title}</h1><p className="partner-portal__lede">{info.copy}</p><div className="partner-panel-grid"><section className="partner-panel"><span className="portal-kicker">Current state</span><h2>{section === "offers" ? "20% off first order" : section === "journeys" ? "Return twice in 30 days" : section === "locations" ? "Clarendon Park" : section === "team" ? "4 active staff" : "Ready for staging connection"}</h2><p>This workspace is screen-complete. Mutations stay disabled until tenant claims and the Rewards API are connected.</p><div className="partner-panel-list"><div><span>Status</span><strong>Active preview</strong></div><div><span>Last updated</span><strong>Today, 10:42</strong></div><div><span>Owner</span><strong>Green Room Kitchen</strong></div></div></section><section className="partner-panel"><span className="portal-kicker">Launch control</span><h2>No silent financial actions</h2><p>Offer publication, campaign funding and settlement remain server-authorised, idempotent and auditable.</p></section></div></>;
+function Overview({ data }: { data: PartnerWorkspace }) {
+  return <><div className="partner-metrics"><article><span>Published</span><strong>{data.published ? "Yes" : "No"}</strong><small>Customer discovery</small></article><article><span>Live offers</span><strong>{data.activeOfferCount}</strong><small>{data.offers.length} total offers</small></article><article><span>Visible locations</span><strong>{data.visibleLocationCount}</strong><small>{data.locationCount} total branches</small></article><article><span>Profile version</span><strong>{data.version}</strong><small>Audited updates</small></article></div><div className="partner-panel-grid"><section className="partner-panel"><span className="portal-kicker">Business</span><h2>{data.name}</h2><p>{data.description || "Add a customer-facing description to complete your profile."}</p><div className="partner-panel-list"><div><span>Category</span><strong>{data.category}</strong></div><div><span>Status</span><strong>{data.status}</strong></div><div><span>Readiness</span><strong>{data.ready ? "Ready" : "Needs attention"}</strong></div></div><Link className="portal-secondary" href={`/partners/portal/business?partner=${data.id}`}>Edit business profile</Link></section><section className="partner-panel"><span className="portal-kicker">Launch checklist</span><h2>{data.ready ? "Ready for discovery" : "Finish these details"}</h2>{data.readinessIssues.length ? <ul className="portal-checklist">{data.readinessIssues.map((issue) => <li key={issue}>{issue}</li>)}</ul> : <p>Your business has the core details needed for customer discovery.</p>}</section></div></>;
+}
+
+function BusinessForm({ data }: { data: PartnerWorkspace }) {
+  return <form action={updatePartnerProfile} className="partner-form partner-panel"><input type="hidden" name="partnerId" value={data.id} /><div className="partner-form-grid"><label>Display name<input name="displayName" required maxLength={200} defaultValue={data.name} /></label><label>Category<input name="category" required maxLength={120} defaultValue={data.category} /></label><label className="partner-form-wide">Customer description<textarea name="description" required minLength={20} maxLength={1000} rows={5} defaultValue={data.description} /></label><label className="partner-form-wide">Discovery tags<input name="tags" required defaultValue={data.tags.join(", ")} /><small>Comma-separated, for example coffee, brunch, student-friendly.</small></label><label>Brand colour<input name="brandTint" required pattern="#[0-9A-Fa-f]{6}" defaultValue={data.brandTint} /></label></div><button type="submit">Save business profile</button></form>;
+}
+
+function OfferFields({ offer }: { offer?: PartnerWorkspace["offers"][number] }) {
+  return <div className="partner-form-grid"><label>Offer title<input name="title" required maxLength={200} defaultValue={offer?.title} /></label><label>Offer type<select name="type" defaultValue={offer?.type ?? "discount"}><option value="discount">Percentage discount</option><option value="points_bonus">Points bonus</option><option value="cashback">Cashback</option><option value="gift">Gift or free item</option></select></label><label className="partner-form-wide">Description<textarea name="description" maxLength={2000} rows={3} defaultValue={offer?.description} /></label><label>Discount %<input name="discountPercent" type="number" min="1" max="100" defaultValue={offer?.discountPercent} /></label><label>Bonus points<input name="pointsBonus" type="number" min="1" defaultValue={offer?.pointsBonus} /></label><label>Cashback (pence)<input name="cashbackPence" type="number" min="1" defaultValue={offer?.cashbackPence} /></label><label>Points cost<input name="pointsCost" type="number" min="1" defaultValue={offer?.pointsCost} /></label><label>Valid from<input name="validFrom" type="date" required defaultValue={offer?.validFrom} /></label><label>Valid to<input name="validTo" type="date" required defaultValue={offer?.validTo} /></label><label>Maximum redemptions<input name="maxRedemptions" type="number" min="1" defaultValue={offer?.maxRedemptions} /></label><label>Uses per member<input name="redemptionLimitPerMember" type="number" min="1" max="100" defaultValue={offer?.redemptionLimitPerMember ?? 1} /></label><label>Voucher minutes<input name="voucherValidityMinutes" type="number" min="2" max="60" defaultValue={offer?.voucherValidityMinutes ?? 10} /></label><label className="partner-form-wide">Terms and restrictions<textarea name="terms" maxLength={4000} rows={4} defaultValue={offer?.terms} /></label></div>;
+}
+
+function Offers({ data }: { data: PartnerWorkspace }) {
+  return <div className="partner-stack"><details className="partner-panel" open={data.offers.length === 0}><summary>Create a new offer</summary><form action={savePartnerOffer} className="partner-form"><input type="hidden" name="partnerId" value={data.id} /><OfferFields /><button type="submit">Create draft offer</button></form></details>{data.offers.map((offer) => <details className="partner-panel" key={offer.id}><summary><span>{offer.title}</span><b className={`portal-status portal-status--${offer.status}`}>{offer.status}</b></summary><form action={savePartnerOffer} className="partner-form"><input type="hidden" name="partnerId" value={data.id} /><input type="hidden" name="offerId" value={offer.id} /><OfferFields offer={offer} /><button type="submit">Save offer</button></form><form action={setPartnerOfferStatus} className="partner-inline-form"><input type="hidden" name="partnerId" value={data.id} /><input type="hidden" name="offerId" value={offer.id} /><input type="hidden" name="offerAction" value={offer.status === "active" ? "pause" : "publish"} /><button type="submit" className="portal-secondary">{offer.status === "active" ? "Pause offer" : "Publish offer"}</button></form></details>)}</div>;
+}
+
+const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function Locations({ data }: { data: PartnerWorkspace }) {
+  return <div className="partner-stack">{data.locations.length === 0 ? <section className="partner-panel"><h2>No locations yet</h2><p>Accqui creates the first verified branch for each partner. Contact us to add one.</p></section> : data.locations.map((location) => <form action={updatePartnerLocation} className="partner-form partner-panel" key={location.id}><input type="hidden" name="partnerId" value={data.id} /><input type="hidden" name="locationId" value={location.id} /><div className="partner-form-grid"><label>Location name<input name="name" required defaultValue={location.name} /></label><label>Postcode<input name="postcode" required defaultValue={location.postcode} /></label><label className="partner-form-wide">Address<input name="address" required defaultValue={location.address} /></label><label>Latitude<input name="latitude" type="number" step="any" required defaultValue={location.latitude} /></label><label>Longitude<input name="longitude" type="number" step="any" required defaultValue={location.longitude} /></label></div><fieldset className="partner-hours"><legend>Opening hours</legend>{dayNames.map((name, day) => { const hours = location.openingHours.find((item) => item.day === day); return <div key={name}><span>{name}</span><input aria-label={`${name} opening time`} name={`opens-${day}`} type="time" defaultValue={hours?.opens} /><span>to</span><input aria-label={`${name} closing time`} name={`closes-${day}`} type="time" defaultValue={hours?.closes} /></div>; })}</fieldset><div className="partner-checks"><label><input name="visible" type="checkbox" defaultChecked={location.visible} /> Show in discovery</label><label><input name="primary" type="checkbox" defaultChecked={location.primary} /> Primary location</label></div><button type="submit">Save location</button></form>)}</div>;
 }
 
 export default async function PartnerPortalPage({ params, searchParams }: Props) {
   const segments = (await params).section;
-  const section = segments?.[0] ?? "overview";
-  if ((segments?.length ?? 0) > 1 || (!Object.hasOwn(sections, section) && section !== "validate")) notFound();
-  if (!(process.env.NODE_ENV !== "production" && process.env.ACCQUI_REWARDS_DESIGN_PREVIEW === "true")) {
-    if (section === "locations") {
-      const query = await searchParams;
-      return <PartnerLocations partner={typeof query.partner === "string" ? query.partner : query.partner ? "invalid" : undefined} offset={typeof query.offset === "string" ? query.offset : query.offset ? "invalid" : undefined} />;
-    }
-    return <PartnerAccessStatus title={section === "overview" ? "Your partner workspace" : section === "validate" ? "Validate reward" : sections[section].title} />;
-  }
-  if (section === "validate") return <><span className="portal-kicker">Partner workspace · Staging preview</span><h1>Validate reward</h1><p className="partner-portal__lede">A fast staff flow with no point-of-sale integration required.</p><PartnerCodeDemo /></>;
-  if (section === "overview") return <Overview />;
-  return <GenericSection section={section} />;
+  const section = (segments?.[0] ?? "overview") as keyof typeof sections;
+  if ((segments?.length ?? 0) > 1 || !Object.hasOwn(sections, section)) notFound();
+  const query = await searchParams;
+  const access = await getOwnPartnerAccess();
+  if (access.state === "unauthenticated") redirect(`/auth/signin?next=/partners/portal/${section}`);
+  if (access.state !== "ready") return <PartnerAccessStatus title={sections[section][0]} />;
+  const active = access.assignments.filter((row) => row.status === "active");
+  const requested = typeof query.partner === "string" ? query.partner : undefined;
+  const selected = requested && active.some((row) => row.partner_id === requested) ? requested : active[0]?.partner_id;
+  if (!selected) return <PartnerAccessStatus title={sections[section][0]} />;
+  let data: PartnerWorkspace;
+  try { data = await getPartnerWorkspace(selected); } catch { return <PartnerAccessStatus title={sections[section][0]} />; }
+  const [title, copy] = sections[section];
+  return <><span className="portal-kicker">Partner workspace · Live business data</span><h1>{title}</h1><p className="partner-portal__lede">{copy}</p><PartnerPicker rows={active} selected={selected} section={section} /><Notice query={query} />{section === "overview" ? <Overview data={data} /> : section === "business" ? <BusinessForm data={data} /> : section === "offers" ? <Offers data={data} /> : section === "locations" ? <Locations data={data} /> : section === "validate" ? <PartnerCodeDemo /> : <section className="partner-panel"><h2>Need help?</h2><p>Email the Accqui partner team for access, location or offer support. Include your business name, not customer information.</p><Link className="portal-secondary" href="mailto:partners@accqui.com?subject=Partner%20portal%20support">Email partner support</Link></section>}</>;
 }
