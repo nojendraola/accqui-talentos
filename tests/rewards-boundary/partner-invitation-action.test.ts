@@ -36,13 +36,13 @@ function fixture({ confirmed = true, apiState = "active", claimState = "claimed"
   const rpc = vi.fn(async (name: string) => {
     if (name === "rate_limit_hit") return { data: rateAllowed, error: null };
     if (name === "claim_rewards_partner_invitation") return { data: [{
-      invitation_id: invitationId, partner_id: partnerId, role: "readonly", claim_state: claimState,
+      invitation_id: invitationId, partner_id: partnerId, role: "manager", claim_state: claimState,
     }], error: null };
     if (name === "complete_rewards_partner_invitation") return { data: true, error: null };
     if (name === "fail_rewards_partner_invitation") return { data: true, error: null };
     return { data: null, error: new Error("unexpected rpc") };
   });
-  const invitationQuery = chain({ access_id: accessId, partner_id: partnerId, role: "readonly", status: "active" });
+  const invitationQuery = chain({ access_id: accessId, partner_id: partnerId, role: "manager", status: "active" });
   const accessQuery = chain({ id: accessId });
   const from = vi.fn((table: string) => table === "rewards_partner_invitations" ? invitationQuery : accessQuery);
   mocks.admin.mockReturnValue({ rpc, from });
@@ -100,7 +100,7 @@ describe("partner invitation acceptance action", () => {
     expect(await acceptPartnerInvitation(initial, form())).toEqual({
       ok: true, code: "active", message: "Your partner access is active.",
     });
-    expect(mocks.activate).toHaveBeenCalledWith({ invitationId, partnerId, role: "readonly" }, "signed-session-token");
+    expect(mocks.activate).toHaveBeenCalledWith({ invitationId, partnerId, role: "manager" }, "signed-session-token");
     expect(f.rpc).toHaveBeenCalledWith("complete_rewards_partner_invitation", expect.objectContaining({
       p_invitation_id: invitationId,
       p_user_id: userId,

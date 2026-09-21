@@ -7,11 +7,12 @@ import {
 
 const migration = readFileSync(new URL("../../supabase/migrations/20260913154605_rewards_partner_invitation_admin.sql", import.meta.url), "utf8");
 const roleMigration = readFileSync(new URL("../../supabase/migrations/20260921173245_partner_editor_provisioning_roles.sql", import.meta.url), "utf8");
+const unifiedAccessMigration = readFileSync(new URL("../../supabase/migrations/20260921193000_unified_business_access_v1.sql", import.meta.url), "utf8");
 const action = readFileSync(new URL("../../src/app/admin/rewards/partners/actions.ts", import.meta.url), "utf8");
 const invitationId = "00000000-0000-4000-8000-000000000001";
 const partnerId = "00000000-0000-4000-8000-000000000002";
 const userId = "00000000-0000-4000-8000-000000000003";
-const exact = { invitationId, partnerId, userId, role: "readonly" as const };
+const exact = { invitationId, partnerId, userId, role: "manager" as const };
 
 beforeEach(() => vi.stubEnv("REWARDS_API_BASE_URL", "https://rewards.example.test"));
 afterEach(() => vi.unstubAllEnvs());
@@ -44,6 +45,13 @@ describe("partner invitation admin migration", () => {
       expect(roleMigration).toContain(`grant execute on function public.${fn}`);
       expect(roleMigration).toContain(`revoke execute on function public.${fn}`);
     }
+  });
+
+  it("narrows new v1 provisioning to one editable business access level", () => {
+    expect(unifiedAccessMigration).toMatch(/if p_role <> 'manager'/i);
+    expect(unifiedAccessMigration).toMatch(/rename to provision_rewards_partner_invitation_legacy_roles/i);
+    expect(unifiedAccessMigration).toMatch(/revoke execute[\s\S]*legacy_roles[\s\S]*from public, anon, authenticated, service_role/i);
+    expect(unifiedAccessMigration).toContain("grant execute on function public.provision_rewards_partner_invitation");
   });
 
   it("revokes assignment and invitation atomically and permits pre-acceptance revocation", () => {
