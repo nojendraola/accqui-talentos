@@ -48,6 +48,55 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
 ## 1. Current state and next steps
 
+### OFFLINE CAMERA DECODER — FIXED, deployed, re-tested on the real iPhone (21 September 2026, 20:30–21:02 BST)
+
+**Fix `4ff167c`** (branch `claude/events-staging-deploy`): jsQR is a static import in
+`src/lib/events/scanner/qr-decoder.ts`, so it is a page-referenced asset and the existing complete-copy rule
+covers it. "Offline ready" also requires `provenDecoder()` to decode a real QR drawn with the app's encoder,
+through the camera's own decode path. A failed copy save or decoder check says "tap Retry" and shows
+**Retry offline preparation**. Offline cache v2 → **v3** (activate discards older copies; IndexedDB untouched).
+Signature verification, admission and authority are unchanged.
+
+**Regression tests (e2e):** (1) fresh scanner prepared online, camera never opened (every getUserMedia call
+recorded), offline, full reload, first camera use must decode Chromium's fake-camera QR and ADMIT. Fails on
+the previous code with the exact iPhone error; passes on the fix. (2) A decoder that cannot decode blocks the
+badge, says tap Retry, still admits typed codes, and turns green on Retry.
+- Found while making (1) fail: the **dev server** references every chunk up front, so the defect cannot occur
+  there. New CI step "Offline camera decoder, production build" (`PLAYWRIGHT_PRODUCTION_SERVER=true` serves
+  `next start`).
+- Found while making (1) fail: **`setOffline()` does not cover a restarted service worker.** Offline, a
+  missing file came back 404 from the server. The test also routes the context offline, and asserts a
+  never-cached request fails with a network error before trusting the result. The older offline tests still
+  rely on `setOffline` alone and may share this blind spot. Follow-up.
+
+**CI:** PR #81 conflicts with `main` (`src/app/auth/actions.ts`; `main` moved by 9 commits), so no
+`pull_request` run was created at all. CI ran via **draft PR #86 "CI only — do not merge"** into branch
+`ci-base/events-staging-e9c17f6` (= 4ff167c's parent). Run 35644218600: both jobs green, including the
+production-build decoder step. The conflict with main is NOT resolved; it must be handled before any merge.
+
+**Deployed:** website `accqui-web-events-stg-00013-7vw` (`sha256:8e720594…`, deployment id 4ff167c). Live:
+cache v3, jsQR in `43t34wt72f_99.js` (page-referenced), old on-demand `3zi_7f5wuoi8k.js` no longer referenced.
+
+**iPhone re-test (Home Screen app, device a4df2ff3, epoch 2, pack v4):** before the reload, 0 requests for the
+new decoder. Online reopen, camera untouched: page 20:56:06, **decoder 20:56:08** (with page load), sw v3
+20:56:10, Offline ready. Aeroplane mode → fully closed → reopened offline: Offline ready. **First camera use
+on this build, offline:** no chunk error, ADMIT 7EFD7-52C6B, saved #2. Reconnect → sync.
+DB (read-only, events_api): `ticket_admissions` seq 2, ticket 7efd752c (7EFD7-52C6B), device a4df2ff3, epoch 2,
+pack v4, admitted 20:00:42Z, received 20:02:25Z; 0 conflicts; last_synced_sequence 2. Paid order b7b5b027
+PAID/ISSUED/REDEEMED.
+
+**Rewards redeployed AGAIN (not reconciled; paused as instructed):** 19:56 BST revisions 00045/00046, image
+`fc267ada…` pushed straight to Artifact Registry. No Cloud Build and no uploaded source, so the code is
+unidentifiable. `SUPABASE_ALLOWED_WRITE_CAPABILITIES` cut to `catalogue-personalization` (rent,
+partner-operations and events removed); member lookup 404; website correctly shows "Not available just now"
+(503, no loop). accqui-mobile `main` is `c2755dd` (PR #18), still without the Events line. The scanner is
+unaffected (device credential). Staff and customer pages need Rewards restored. **Needs coordination:** staging
+Rewards must be deployed from a branch that includes the Events line.
+
+Housekeeping: the obsolete local "Wait for settlement" loop from 18 Sep (reads of local `events_journey_demo`)
+was stopped, with nothing else touched. The local e2e stack (ports 3390/8390, DB events_e2e_scanner) was
+stopped. `EVENT_MANAGER` on the event is still granted (revocation needs the staff API, i.e. Rewards restored).
+
 ### PHONE TEST COMPLETE — offline admission end to end on a real iPhone (21 September 2026, 18:30–18:57 BST)
 
 Device: iPhone, iOS 26.6.x, Safari **Home Screen web app** (persistent storage granted; the Google app's
