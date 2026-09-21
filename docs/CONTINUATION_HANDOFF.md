@@ -48,6 +48,36 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
 ## 1. Current state and next steps
 
+### MERGE RECOMMENDATION — candidates final (21 September 2026, ~23:45 BST)
+
+**Candidates:**
+- **Rewards: accqui-mobile #19 at `6fb5cab`.**
+  - Contents: main `f70db1e` (#20) + Events + guard + `infra/gcp/STAGING_DEPLOY.md`.
+  - CI, Staging gate and Container smoke green on push and on pull_request.
+- **Website: accqui-talentos #87 at `cebf0a8`.**
+  - Contents: staging line `2489dfe` + main `c02cec9` (#88).
+  - Run 35657522669 all green, 0 flaky, 0 retries.
+  - #81 is closed with a pointer comment; its branch is kept.
+
+**Merge order:** #19 first, or together with #87. Neither auto-deploys Rewards.
+- The #87 merge triggers the Netlify production build of `main`. That build is assumed from the site setup and not verified from here.
+- Events stays dark there because every surface is flag-gated.
+- Production-reachable changes to review: the gateway's 503 vs 401, `lib/email`, `CookieBanner`, `lib/storage`, and the new dependencies `jsqr` and `uqr`.
+
+**Pairing flake: fixed in `2489dfe`, root cause measured.**
+- Cause: the first `GET /api/events-scanner/device` on a fresh dev server compiles the route first. CI measured 7.4 s (7.1 s compiling). The tests allowed 5 s.
+- Reproduced locally with a 6 s delay on that one request.
+- Fix: `submitPairingCode()` waits for the response. Added a regression test and `PLAYWRIGHT_SERVER_LOG` for the scanner step. No timeout or retry was raised.
+
+**Staging Rewards is regressed AGAIN (blocker for staging Events testing, not for merge):**
+- At 20:46–21:03 UTC, `codex_cli` `gcloud run services update` calls deployed a local buildx image of `f70db1e` (SLSA `vcs:revision`).
+- The probe blocked 00048 (Events routes missing) and 00049 (contract endpoint 404).
+- 00050 replaced the probe with `/health/ready`.
+- Live is `00054-r9m`: `events` capability removed, all 4 Events routes missing.
+- No migration ran; the worker is unchanged.
+- Not redeployed, per the rule not to overwrite the other deployment.
+- `6fb5cab` contains `f70db1e`, so it is the reconciled restore candidate. Deploy it only after the other workstream agrees to `STAGING_DEPLOY.md`.
+
 ### MERGE PREPARATION — final state (21 September 2026, ~22:15 BST)
 
 **Scanner cleanup (done).** Phone `a4df2ff3` handed over: SURRENDERED 20:42:15Z, synced to #2, 0 conflicts,
