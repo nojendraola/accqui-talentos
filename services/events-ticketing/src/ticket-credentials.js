@@ -165,6 +165,40 @@ export function verifyCredential(text, { trustDomain, keys, expectedEventId }) {
  *                                                   instead of never issuing
  */
 export function resolveTicketSigner(env = process.env, { readFile = readFileSync } = {}) {
+  // ── HOSTED STAGING ────────────────────────────────────────────────────────
+  // A hosted deployment is NODE_ENV=production — a production BUILD, not the
+  // production SITE — so the development branch below is correctly closed to
+  // it, and without this it could never issue a ticket at all.
+  //
+  // The key arrives as a PEM in the environment, from Secret Manager, and is
+  // never written to disk here. It is a DEDICATED staging key: not the local
+  // development key, and not a production one.
+  //
+  // The trust domain stays DEVELOPMENT, deliberately. It is the only domain
+  // this system may produce, PRODUCTION exists so a future production verifier
+  // can refuse everything else, and a staging ticket must fall on the refused
+  // side of that line. The QR format and algorithm are therefore unchanged —
+  // same `ACQT1.DEV.<keyid>.<ticket>.<event>.<sig>`, same P-256 — and what
+  // makes these tickets distinct is the KEY, which no other environment holds.
+  //
+  // `kind` is "staging" so the startup line and `issuerKind` say plainly which
+  // issuer answered, rather than implying a developer's laptop key.
+  const hostedKey = env.EVENTS_TICKET_SIGNING_KEY?.trim();
+  if (env.EVENTS_TICKET_ISSUANCE === "true") {
+    if (!hostedKey) {
+      throw new TicketCredentialError(
+        "EVENTS_TICKET_ISSUANCE is on but EVENTS_TICKET_SIGNING_KEY is not set.",
+        "signing_key_missing");
+    }
+    return createTicketSigner(hostedKey, { trustDomain: "DEVELOPMENT", kind: "staging" });
+  }
+  // A key present without the flag is a misconfiguration, not an invitation.
+  if (hostedKey) {
+    throw new TicketCredentialError(
+      "EVENTS_TICKET_SIGNING_KEY is set but EVENTS_TICKET_ISSUANCE is not \"true\".",
+      "signing_key_not_enabled");
+  }
+
   if (env.NODE_ENV === "production") return null;
   if (env.EVENTS_DEV_TICKET_ISSUANCE !== "true") return null;
   const path = env.EVENTS_DEV_TICKET_SIGNING_KEY_FILE?.trim();

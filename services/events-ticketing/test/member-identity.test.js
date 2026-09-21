@@ -20,11 +20,13 @@
 
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
-import { createHmac, randomUUID } from "node:crypto";
+import { createHmac, generateKeyPairSync, randomUUID } from "node:crypto";
 import pg from "pg";
 import { createHttpServer } from "../src/api.js";
 import { OrdersRepository } from "../src/orders.js";
 import { PaymentsRepository } from "../src/payments.js";
+import { createTicketSigner } from "../src/ticket-credentials.js";
+import { TicketsRepository } from "../src/tickets.js";
 import { createDevelopmentPaymentProvider } from "../src/stripe.js";
 import { createDevelopmentRewardsAdapter, RewardsRefusedError, RewardsUnavailableError } from "../src/rewards-adapter.js";
 import { createRewardsMemberAuthorizer, resolveMemberAuthorizer } from "../src/authorization.js";
@@ -43,7 +45,7 @@ describe("customer identity", { skip: SKIP }, () => {
   let owner; let apiPool; let workerPool;
   let base; let rewards; let provider; let server; let origin;
   /** The recovery worker: a separate process, with no customer session at all. */
-  let worker;
+  let worker; let signer;
 
   /** Sessions this stand-in knows about, and what Rewards would answer. */
   const sessions = new Map();
@@ -106,8 +108,15 @@ describe("customer identity", { skip: SKIP }, () => {
     rewards = rewardsStub(base);
     provider = createDevelopmentPaymentProvider({ ...ENV, EVENTS_DEV_PAYMENTS: "true" });
 
+    // Checkout refuses to charge for an order it cannot fulfil, so a harness
+    // that takes payments must configure an issuer — exactly as a real
+    // deployment now must.
+    signer = createTicketSigner(generateKeyPairSync("ec", { namedCurve: "prime256v1" })
+      .privateKey.export({ type: "pkcs8", format: "pem" }));
+
     server = createHttpServer({
       pool: apiPool,
+      ticketSigner: signer,
       authorizer: {
         kind: "test-staff",
         async authorize(headers) {
@@ -127,7 +136,8 @@ describe("customer identity", { skip: SKIP }, () => {
 
     const workerOrders = new OrdersRepository(workerPool, rewards, ENV);
     worker = new PaymentsRepository(workerPool, {
-      provider, webhookSecret: SECRET, orders: workerOrders, rewards, env: ENV });
+      provider, webhookSecret: SECRET, orders: workerOrders, rewards, env: ENV,
+      tickets: new TicketsRepository(workerPool, { signer, rewards, env: ENV }) });
   });
 
   after(async () => {

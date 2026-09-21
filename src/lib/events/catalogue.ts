@@ -21,7 +21,7 @@
 import "server-only";
 import { artworkUrl } from "./administration/artwork";
 import {
-  isPreviewEnabled,
+  isEventsSurfaceEnabled,
   previewEvent,
   previewEvents,
   type EventStatus,
@@ -50,7 +50,10 @@ interface ServiceEvent {
 
 export function eventsApiBaseUrl(): string | null {
   const raw = process.env.EVENTS_API_BASE_URL?.trim();
-  if (!raw || !isPreviewEnabled()) return null;
+  // Enablement, not preview: a hosted staging runtime is a production BUILD
+  // and must still reach the real service. Sample data stays behind
+  // `isPreviewEnabled()`, which `previewEvents()` asserts on separately.
+  if (!raw || !isEventsSurfaceEnabled()) return null;
   try {
     const url = new URL(raw);
     // http is accepted only because this path cannot run in production at all;

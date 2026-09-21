@@ -26,7 +26,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { FlaskConical } from "lucide-react";
 import { PartnersJourneyNav } from "@/components/events/PartnersJourneyNav";
-import { isPreviewEnabled } from "@/lib/events/preview-fixtures";
+import { isEventsSurfaceEnabled } from "@/lib/events/preview-fixtures";
 import { catalogueSource } from "@/lib/events/catalogue";
 import { memberPointsBalance } from "@/lib/events/reservations";
 import "@/app/designs/events.css";
@@ -40,7 +40,7 @@ export const metadata: Metadata = {
 export default async function EventsJourneyLayout({ children }: { children: React.ReactNode }) {
   // Fail closed. In production, or in any environment that did not explicitly
   // set EVENTS_PREVIEW_ENABLED="true", this whole subtree does not exist.
-  if (!isPreviewEnabled()) notFound();
+  if (!isEventsSurfaceEnabled()) notFound();
 
   // Which points implementation the booking service actually resolved. The
   // service LABELS its answer, so the banner states what is connected.

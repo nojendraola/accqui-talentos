@@ -20,7 +20,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { isPreviewEnabled } from "@/lib/events/preview-fixtures";
+import { isEventsSurfaceEnabled } from "@/lib/events/preview-fixtures";
 import {
   ScanningServiceError, ScanningSessionRequired, developmentStaffRef, scanningMode, staffCall,
 } from "@/lib/events/scanning/server";
@@ -38,7 +38,7 @@ const SIGN_IN = "/auth/signin?next=%2Fstaff%2Fevents";
 
 export default async function EventStaffLayout({ children }: { children: React.ReactNode }) {
   const mode = scanningMode();
-  if (!isPreviewEnabled() || mode === "off") notFound();
+  if (!isEventsSurfaceEnabled() || mode === "off") notFound();
 
   if (mode === "development") {
     return (

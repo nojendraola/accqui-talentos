@@ -115,7 +115,6 @@ export class PaymentsRepository {
         + "and this service does not pretend to take money it cannot take.",
         "payments_unavailable", 503);
     }
-
     // Phase 1: decide, and claim the attempt slot, in one transaction.
     const claim = await this.#tx(async (client) => {
       const { rows } = await client.query(
@@ -132,6 +131,22 @@ export class PaymentsRepository {
       }
       if (order.release_requested_at) {
         throw new PaymentError("This order is being cancelled, so it cannot be paid", "release_in_progress", 409);
+      }
+      // Taking money is a promise to deliver a ticket. Without an issuer the
+      // promise cannot be kept: the payment would succeed, issuance would fail
+      // with `issuer_unavailable`, and the order would retry to exhaustion and
+      // sit in the attention queue holding a real charge. So the refusal
+      // belongs before the charge, not at issuance after it — checkout being
+      // closed has to be a property of the server, not of nobody having tried.
+      //
+      // It sits HERE, after ownership, and not at the top of the method. A
+      // member who does not own this order must still get the same 404 they
+      // always did; availability of a service is not something to disclose
+      // ahead of deciding whether the asker may see the order at all.
+      if (this.tickets && this.tickets.issuerKind === "none") {
+        throw new PaymentError(
+          "Tickets cannot be issued on this instance, so payment is not accepted.",
+          "fulfilment_unavailable", 503);
       }
 
       // Reuse a live intent rather than creating a second one the customer

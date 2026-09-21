@@ -78,13 +78,33 @@ export class PreviewDisabledError extends Error {
   }
 }
 
-/** True only in a non-production runtime that explicitly opted in. Callers use
- *  this to 404 the route; `previewEvents()` throws instead, so neither a missing
- *  check nor a missing flag can result in sample data being served. */
+/** True only in a non-production runtime that explicitly opted in. This gates
+ *  SAMPLE DATA and nothing else: `previewEvents()` asserts on top of it, so
+ *  neither a missing check nor a missing flag can result in invented events
+ *  being served. It stays production-forbidden, permanently.
+ *
+ *  It is deliberately NOT what decides whether the Events surfaces exist — see
+ *  `isEventsSurfaceEnabled()`. Conflating the two meant a hosted deployment
+ *  could not run the real thing without also unlocking fixtures. */
 export function isPreviewEnabled(): boolean {
   return (
     process.env.NODE_ENV !== "production" && process.env.EVENTS_PREVIEW_ENABLED === "true"
   );
+}
+
+/** Whether the REAL Events surfaces exist in this deployment.
+ *
+ *  Separate from `isPreviewEnabled()` on purpose. A hosted staging runtime is
+ *  `NODE_ENV=production` — it is a production BUILD, not the production SITE —
+ *  and it needs the genuine customer, staff and scanner surfaces talking to the
+ *  real booking service. What it must never get is sample data, development
+ *  identities, or a simulated payment or Rewards adapter; each of those has its
+ *  own flag and this touches none of them.
+ *
+ *  Compared EXACTLY, like every other flag here. Absent means off, so the
+ *  production website is unchanged by this existing. */
+export function isEventsSurfaceEnabled(): boolean {
+  return process.env.EVENTS_SURFACE_ENABLED === "true";
 }
 
 function assertPreviewEnabled(): void {
