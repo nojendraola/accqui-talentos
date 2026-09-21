@@ -26,9 +26,36 @@ PROJECT="accqui-rewards-staging"
 SECRET="events-stripe-secret-key"
 LOCATION="europe-west2"
 
+# This task uses its OWN gcloud configuration, so the shell's active
+# configuration (usually `default`) is left exactly as it is — no global account
+# or project is selected or changed by running this. Override only if you keep
+# these credentials somewhere else.
+export CLOUDSDK_ACTIVE_CONFIG_NAME="${CLOUDSDK_ACTIVE_CONFIG_NAME:-accqui-events-readonly}"
+
 command -v gcloud >/dev/null || { echo "gcloud is not on PATH." >&2; exit 1; }
 
+# ── PREFLIGHT, BEFORE ASKING FOR ANYTHING ───────────────────────────────────
+# Never make someone type a secret that cannot then be stored. The first
+# version of this script prompted first and failed afterwards on an unselected
+# account, which is a good way to teach people to re-enter credentials.
+ACCOUNT="$(gcloud config get-value account 2>/dev/null || true)"
+if [ -z "${ACCOUNT}" ] || [ "${ACCOUNT}" = "(unset)" ]; then
+  echo "No active account in gcloud configuration '${CLOUDSDK_ACTIVE_CONFIG_NAME}'." >&2
+  echo "Configurations available:" >&2
+  gcloud config configurations list --format='value(name)' 2>/dev/null | sed 's/^/  /' >&2
+  echo "Re-run with the one holding your Google sign-in, e.g." >&2
+  echo "  CLOUDSDK_ACTIVE_CONFIG_NAME=<name> bash local/store-stripe-test-key.sh" >&2
+  exit 1
+fi
+
+if ! gcloud secrets list --project="${PROJECT}" --limit=1 >/dev/null 2>&1; then
+  echo "Account ${ACCOUNT} cannot reach Secret Manager in ${PROJECT}." >&2
+  echo "Nothing was asked for and nothing was changed." >&2
+  exit 1
+fi
+
 echo "Storing a Stripe TEST secret key in ${SECRET} (project ${PROJECT})."
+echo "Signed in as ${ACCOUNT} via configuration '${CLOUDSDK_ACTIVE_CONFIG_NAME}'."
 echo "Input is hidden. Nothing is echoed, logged or written to disk."
 echo
 
