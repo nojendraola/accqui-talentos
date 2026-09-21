@@ -89,16 +89,41 @@ cannot start, and at `minScale 0` it would never drain — silently, which is th
 header warns about. It runs as a **Cloud Run job** with `EVENTS_WORKER_ONCE`: one pass, then
 exit.
 
-**Overlap is structurally impossible**, and this needed a fix: the task timeout was **300s,
-equal to the 5-minute schedule**, so a slow pass could still be running when the next fired.
-Timeout is now **240s**. Measured pass duration is **18–22s**, `parallelism: 1`, `taskCount: 1`,
+**CORRECTION — overlap is POSSIBLE, and that is safe by design.** An earlier note in this
+file claimed a task timeout below the schedule interval made overlap "structurally
+impossible". **It does not.** Cloud Run Jobs has **no** max-concurrent-executions control:
+`--parallelism` governs tasks *within* one execution, not executions. Overlap can still arise
+from a Cloud Scheduler retry (`retryConfig` here has `maxRetryDuration: 0s`, i.e. no retry
+window limit), a manual `gcloud run jobs execute` alongside a scheduled one, or a delayed or
+cold start pushing a run into the next window.
+
+What actually makes concurrent drainers safe is in the application, and it is deliberate:
+`for update skip locked` **plus a lease** that pushes `next_attempt_at` forward
+(`EVENTS_OUTBOX_LEASE_SECONDS`, default 60s, capped 600s). The worker's own header states the
+intent — "Running none is the dangerous configuration, not running two." The lease exists
+precisely because `skip locked` alone is not enough: the row lock dies with the selecting
+transaction, which commits before any work runs.
+
+The timeout was still narrowed 300s → **240s**: it keeps a pass inside its window in the
+ordinary case and bounds a stuck one. It reduces the LIKELIHOOD of routine overlap; it
+guarantees nothing. Measured pass duration **18–22s**, `parallelism: 1`, `taskCount: 1`,
 `PG_POOL_MAX=1`.
 
 Automatic executions confirmed at 23:45:02, 23:50:02 and 23:55:02, all succeeded — not just
 manual triggers.
 
-**Connection budget:** `max_connections` 25, `superuser_reserved` 3 → 22 usable; 5 in use at
-rest. Events draws at most **3** (API `maxScale 1` × pool 2, plus worker 1).
+**Connection budget, accounting for overlap and rollouts:** `max_connections` 25,
+`superuser_reserved` 3 → **22 usable**; 5 in use at rest, 0 of them Events (both services
+scale to zero).
+
+| Source | Worst case | Why |
+| --- | --- | --- |
+| Events API | **4** | during a rollout the old and new revisions can both serve: 2 revisions × `maxScale 1` × pool 2 |
+| Events worker | **3** | concurrent executions are possible (scheduled + scheduler retry + a manual run), each pool 1 |
+| **Events total** | **7** | against 22 usable, alongside Rewards' own pre-existing draw |
+
+The earlier figure of 3 assumed a single revision and no overlapping executions. Both
+assumptions were wrong.
 
 **Cadence effect on fulfilment: none on the happy path.** The outbox is drained INLINE per
 order after a webhook (`payments.js:832`, `drainOutbox({ orderId })`). The 5-minute worker is
