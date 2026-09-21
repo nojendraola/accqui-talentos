@@ -59,13 +59,31 @@ export type VerificationResult =
   | { ok: false; reason: "malformed" | "untrusted_trust_domain" | "unknown_key" | "bad_signature" | "wrong_event" };
 
 /**
- * The trust domain a scanner build accepts.
+ * The ONE trust domain a scanner build accepts. Never two.
  *
- * A production build is ALWAYS "PRODUCTION", whatever else is configured: a
- * production scanner must never trust development keys. Development builds
- * accept development credentials only when explicitly asked to.
+ * A production build is "PRODUCTION" unless the build itself was made for
+ * hosted staging. Development builds accept development credentials only when
+ * explicitly asked to.
+ *
+ * `stagingTrustDomain` is NEXT_PUBLIC_EVENTS_SCANNER_TRUST_DOMAIN, a build-time
+ * setting passed only by the hosted staging build. Hosted staging runs a
+ * production build (NODE_ENV=production) but signs with a staging-only key in
+ * the DEVELOPMENT domain, so without this its own scanner refused its own
+ * packs with `untrusted_trust_domain` on a real phone (21 September 2026).
+ *
+ * It SELECTS the expected domain; it does not widen it. The scanner still
+ * trusts exactly one domain, and every signature, key, event, scanner and
+ * expiry check runs unchanged against it. A staging-built scanner therefore
+ * rejects production credentials, as a production-built one rejects
+ * development credentials. Only the exact string "DEVELOPMENT" is honoured;
+ * absent, empty or near-miss values leave the default in place.
  */
-export function scannerTrustDomain(options: { nodeEnv: string | undefined; acceptDevelopmentKeys?: boolean }): TrustDomain {
+export function scannerTrustDomain(options: {
+  nodeEnv: string | undefined;
+  acceptDevelopmentKeys?: boolean;
+  stagingTrustDomain?: string | undefined;
+}): TrustDomain {
+  if (options.stagingTrustDomain === "DEVELOPMENT") return "DEVELOPMENT";
   if (options.nodeEnv === "production") return "PRODUCTION";
   return options.acceptDevelopmentKeys === true ? "DEVELOPMENT" : "PRODUCTION";
 }

@@ -43,6 +43,8 @@ import { CameraScanner } from "./CameraScanner";
 const TRUST_DOMAIN: TrustDomain = scannerTrustDomain({
   nodeEnv: process.env.NODE_ENV,
   acceptDevelopmentKeys: process.env.NEXT_PUBLIC_EVENTS_SCANNER_ACCEPT_DEV_KEYS === "true",
+  // Inlined at BUILD time. Set only by the hosted staging build configuration.
+  stagingTrustDomain: process.env.NEXT_PUBLIC_EVENTS_SCANNER_TRUST_DOMAIN,
 });
 
 const REFUSAL_TEXT: Record<string, string> = {
