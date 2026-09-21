@@ -15,7 +15,7 @@ describe("door staff identity mode", () => {
   const ORIGINAL = { ...process.env };
 
   afterEach(() => {
-    for (const key of ["NODE_ENV", "EVENTS_PREVIEW_ENABLED", "EVENTS_API_BASE_URL",
+    for (const key of ["NODE_ENV", "EVENTS_PREVIEW_ENABLED", "EVENTS_SURFACE_ENABLED", "EVENTS_API_BASE_URL",
       "EVENTS_EVENT_STAFF_AUTH", "EVENTS_DEV_EVENT_STAFF_REF"]) {
       if (ORIGINAL[key] === undefined) delete (process.env as Record<string, unknown>)[key];
       else (process.env as Record<string, unknown>)[key] = ORIGINAL[key];
@@ -33,6 +33,9 @@ describe("door staff identity mode", () => {
 
   const BASE = {
     NODE_ENV: "development",
+    // Enablement is what resolves the service URL. The preview flag is here
+    // only because a local preview sets both; it no longer opens anything.
+    EVENTS_SURFACE_ENABLED: "true",
     EVENTS_PREVIEW_ENABLED: "true",
     EVENTS_API_BASE_URL: "http://127.0.0.1:8100",
     EVENTS_DEV_EVENT_STAFF_REF: "dev:event-manager",
@@ -67,16 +70,37 @@ describe("door staff identity mode", () => {
     }
   });
 
-  it("is off in production whatever else is set", async () => {
+  it("is off in a production runtime unless enablement is explicit", async () => {
+    // This used to read "off in production whatever else is set". A hosted
+    // staging deployment is a production BUILD, not the production SITE, and
+    // the door has to work there — so the guarantee moved from NODE_ENV to an
+    // explicit flag, and it is no weaker: the production website sets no such
+    // flag, so it is still off by default.
     for (const named of ["session", "development"]) {
-      expect(await mode({ ...BASE, NODE_ENV: "production", EVENTS_EVENT_STAFF_AUTH: named }))
-        .toBe("off");
+      expect(await mode({
+        ...BASE, NODE_ENV: "production", EVENTS_SURFACE_ENABLED: undefined,
+        EVENTS_EVENT_STAFF_AUTH: named })).toBe("off");
     }
+    // And the preview flag cannot substitute for it, in production or anywhere.
+    expect(await mode({
+      ...BASE, NODE_ENV: "production", EVENTS_SURFACE_ENABLED: undefined,
+      EVENTS_PREVIEW_ENABLED: "true", EVENTS_EVENT_STAFF_AUTH: "session" })).toBe("off");
   });
 
-  it("is off without the Events preview flag or a service", async () => {
+  it("works in a production runtime WITH enablement, which is hosted staging", async () => {
     expect(await mode({
-      ...BASE, EVENTS_PREVIEW_ENABLED: undefined, EVENTS_EVENT_STAFF_AUTH: "session" })).toBe("off");
+      ...BASE, NODE_ENV: "production", EVENTS_PREVIEW_ENABLED: undefined,
+      EVENTS_EVENT_STAFF_AUTH: "session" })).toBe("session");
+  });
+
+  it("is off without Events enablement or a service", async () => {
+    expect(await mode({
+      ...BASE, EVENTS_SURFACE_ENABLED: undefined, EVENTS_EVENT_STAFF_AUTH: "session" })).toBe("off");
+    // And the preview flag alone does NOT keep it on: sample data being
+    // permitted says nothing about whether these surfaces exist.
+    expect(await mode({
+      ...BASE, EVENTS_SURFACE_ENABLED: undefined, EVENTS_PREVIEW_ENABLED: "true",
+      EVENTS_EVENT_STAFF_AUTH: "session" })).toBe("off");
     expect(await mode({
       ...BASE, EVENTS_API_BASE_URL: undefined, EVENTS_EVENT_STAFF_AUTH: "session" })).toBe("off");
   });

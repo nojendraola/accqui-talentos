@@ -16,6 +16,7 @@ const ENV = { ...process.env };
 
 function connected() {
   (process.env as Record<string, unknown>).NODE_ENV = "development";
+  process.env.EVENTS_SURFACE_ENABLED = "true";
   process.env.EVENTS_PREVIEW_ENABLED = "true";
   process.env.EVENTS_API_BASE_URL = "http://127.0.0.1:8100";
   // These tests pin how ANSWERS are interpreted, so they name the development
@@ -38,7 +39,8 @@ afterEach(() => {
 describe("points balance modes", () => {
   it("is the labelled sample only when no booking service is configured", async () => {
     (process.env as Record<string, unknown>).NODE_ENV = "development";
-    process.env.EVENTS_PREVIEW_ENABLED = "true";
+    process.env.EVENTS_SURFACE_ENABLED = "true";
+  process.env.EVENTS_PREVIEW_ENABLED = "true";
     delete process.env.EVENTS_API_BASE_URL;
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
@@ -112,7 +114,8 @@ describe("checkouts in progress", () => {
 
   it("is undefined in sample mode and when the list cannot be read", async () => {
     (process.env as Record<string, unknown>).NODE_ENV = "development";
-    process.env.EVENTS_PREVIEW_ENABLED = "true";
+    process.env.EVENTS_SURFACE_ENABLED = "true";
+  process.env.EVENTS_PREVIEW_ENABLED = "true";
     delete process.env.EVENTS_API_BASE_URL;
     expect(await inProgressOrders("e1")).toBeUndefined();
     connected();

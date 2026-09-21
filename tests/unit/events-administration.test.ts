@@ -135,7 +135,7 @@ describe("administration availability fails closed", () => {
   const ORIGINAL = { ...process.env };
 
   afterEach(() => {
-    for (const key of ["NODE_ENV", "EVENTS_PREVIEW_ENABLED", "EVENTS_API_BASE_URL",
+    for (const key of ["NODE_ENV", "EVENTS_PREVIEW_ENABLED", "EVENTS_SURFACE_ENABLED", "EVENTS_API_BASE_URL",
       "EVENTS_STAFF_ADMIN", "EVENTS_DEV_STAFF_API_TOKEN", "EVENTS_DEV_ARTWORK_DIR"]) {
       if (ORIGINAL[key] === undefined) delete (process.env as Record<string, unknown>)[key];
       else (process.env as Record<string, unknown>)[key] = ORIGINAL[key];
@@ -153,6 +153,9 @@ describe("administration availability fails closed", () => {
 
   const BASE = {
     NODE_ENV: "development",
+    // Enablement resolves the service URL; the preview flag only permits
+    // sample data. A local preview sets both.
+    EVENTS_SURFACE_ENABLED: "true",
     EVENTS_PREVIEW_ENABLED: "true",
     EVENTS_API_BASE_URL: "http://127.0.0.1:8100",
     EVENTS_DEV_STAFF_API_TOKEN: "t".repeat(40),
@@ -191,16 +194,33 @@ describe("administration availability fails closed", () => {
     }
   });
 
-  it("is off in production whatever else is set", async () => {
-    // The website guard AND the service refuse. This pins the first of the two.
+  it("is off in a production runtime unless enablement is explicit", async () => {
+    // This used to read "off in production whatever else is set". Hosted
+    // staging is a production BUILD, not the production SITE, and staff
+    // administration has to work there — so the guarantee moved from NODE_ENV
+    // to an explicit flag. It is no weaker: the production website sets no
+    // such flag, so it is still off by default. The service refuses
+    // independently, which is the second of the two guards.
     for (const named of ["session", "development"]) {
-      expect(await mode({ ...BASE, NODE_ENV: "production", EVENTS_STAFF_ADMIN: named })).toBe("off");
+      expect(await mode({
+        ...BASE, NODE_ENV: "production", EVENTS_SURFACE_ENABLED: undefined,
+        EVENTS_STAFF_ADMIN: named })).toBe("off");
     }
   });
 
-  it("is off without the Events preview flag", async () => {
+  it("works in a production runtime WITH enablement, which is hosted staging", async () => {
     expect(await mode({
-      ...BASE, EVENTS_PREVIEW_ENABLED: undefined, EVENTS_STAFF_ADMIN: "session",
+      ...BASE, NODE_ENV: "production", EVENTS_PREVIEW_ENABLED: undefined,
+      EVENTS_STAFF_ADMIN: "session" })).toBe("session");
+  });
+
+  it("is off without Events enablement, and the preview flag cannot substitute", async () => {
+    expect(await mode({
+      ...BASE, EVENTS_SURFACE_ENABLED: undefined, EVENTS_STAFF_ADMIN: "session",
+    })).toBe("off");
+    expect(await mode({
+      ...BASE, EVENTS_SURFACE_ENABLED: undefined, EVENTS_PREVIEW_ENABLED: "true",
+      EVENTS_STAFF_ADMIN: "session",
     })).toBe("off");
   });
 
