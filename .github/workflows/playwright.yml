@@ -331,6 +331,8 @@ jobs:
           EVENTS_DEV_STAFF_TOKEN: "ci-local-staff-token-not-a-secret-0001"
           EVENTS_E2E_SCANNER: "true"
           SCANNER_E2E_CHECKOUT_WINDOW_SECONDS: "5"
+          # The server's request log, so a slow first compile is visible.
+          PLAYWRIGHT_SERVER_LOG: "true"
         run: |
           bash scripts/ci/wait-port-free.sh 3000
           npx playwright test events-scanner-offline

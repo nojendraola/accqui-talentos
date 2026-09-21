@@ -29,7 +29,7 @@ import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
-import { assertTrulyOffline, goBackOnline, goTrulyOffline } from "./support/events-scanner";
+import { assertTrulyOffline, goBackOnline, goTrulyOffline, submitPairingCode } from "./support/events-scanner";
 import { encode } from "uqr";
 
 const SERVICE = process.env.EVENTS_API_BASE_URL?.trim();
@@ -139,9 +139,7 @@ async function pairPhone(staff: Page, phone: Page, eventId: string, browser: Bro
   await phone.goto("/scanner");
   if (durable) await grantDurableStorage(browser, phone);
   await phone.reload();
-  await phone.getByTestId("pairing-input").fill(code);
-  await phone.getByRole("button", { name: "Pair", exact: true }).click();
-  await expect(phone.getByTestId("server-device-status")).toHaveText("REGISTERED");
+  await submitPairingCode(phone, code);
   return label;
 }
 
