@@ -24,6 +24,7 @@ import { DemoQr } from "@/components/events/DemoQr";
 import { TicketQr } from "@/components/events/TicketQr";
 import { RefundContact } from "@/components/events/RefundContact";
 import { myIssuedTickets, type IssuedOrder } from "@/lib/events/tickets";
+import { isLiveTicketing } from "@/lib/events/live-ticketing";
 import {
   CustomerIdentityUnavailable,
   CustomerSessionRequired,
@@ -243,16 +244,25 @@ function IssuedTickets({ orders }: { orders: readonly IssuedOrder[] }) {
     );
   }
 
+  // Test wording unless this is the live site AND every ticket's own trust
+  // domain is PRODUCTION. Each code is labelled individually by TicketQr too.
+  const testTickets = !isLiveTicketing()
+    || orders.some((order) => order.tickets.some((ticket) => ticket.trustDomain !== "PRODUCTION"));
+
   return (
     <>
       <div className="ev-head">
         <span>Partners · Events</span>
         <h1>My tickets</h1>
-        <p>
-          Every person needs their own ticket. These are <b>test tickets</b> issued by the
-          local booking service with a development signing key — they are real, scannable
-          codes, and they are <b>not valid for entry</b>.
-        </p>
+        {testTickets ? (
+          <p>
+            Every person needs their own ticket. These are <b>test tickets</b> issued by the
+            local booking service with a development signing key — they are real, scannable
+            codes, and they are <b>not valid for entry</b>.
+          </p>
+        ) : (
+          <p>Every person needs their own ticket.</p>
+        )}
       </div>
 
       {orders.map((order) => (

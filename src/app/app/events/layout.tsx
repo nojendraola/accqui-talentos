@@ -29,6 +29,7 @@ import { PartnersJourneyNav } from "@/components/events/PartnersJourneyNav";
 import { isEventsSurfaceEnabled } from "@/lib/events/preview-fixtures";
 import { catalogueSource } from "@/lib/events/catalogue";
 import { memberPointsBalance } from "@/lib/events/reservations";
+import { isLiveTicketing } from "@/lib/events/live-ticketing";
 import "@/app/designs/events.css";
 
 export const metadata: Metadata = {
@@ -62,45 +63,49 @@ export default async function EventsJourneyLayout({ children }: { children: Reac
       {/* The banner has to match what is actually on the page. Once the booking
           service is supplying the catalogue, "these events are invented" is no
           longer true, and a banner that says so next to a real reservation
-          teaches a reviewer to ignore banners. */}
-      <div className="ev-demo-banner" role="note">
-        <FlaskConical size={17} aria-hidden />
-        {catalogueSource() === "service" ? (
-          <div>
-            <strong>Development preview — real database, no payments</strong>
-            These events, prices and reservations come from the Events booking
-            service and its PostgreSQL database: a reservation here really holds
-            Accqui allocation and really freezes its per-ticket prices. What is
-            still <b>not</b> real: no real money is taken, and any ticket shown is a
-            <b> test ticket</b> signed with a development key — <b>not valid for entry</b>.{" "}
-            {pointsProvider === "rewards" ? (
-              <>
-                Accqui Points are held and redeemed by the <b>local Rewards service</b> in
-                its own development database, for a development identity — not a hosted
-                ledger or a real account.
-              </>
-            ) : pointsProvider === "adapter" ? (
-              <>
-                Accqui Points are held by a <b>development adapter</b> — never spent or
-                debited in the Accqui Rewards ledger.
-              </>
-            ) : (
-              <>
-                Which points implementation is connected is <b>unknown right now</b> — the
-                balance could not be read. No claim is made about it either way.
-              </>
-            )}
-          </div>
-        ) : (
-          <div>
-            <strong>Development preview — sample data only</strong>
-            These events, prices, orders and tickets are invented for design review.
-            No payment is taken, no Accqui Points are spent or debited, no email is
-            sent, and the QR codes shown are <b>not valid for entry</b>. Nothing here
-            is connected to a real booking, payment or rewards system.
-          </div>
-        )}
-      </div>
+          teaches a reviewer to ignore banners. On the live site (see
+          isLiveTicketing) there is no development banner at all: sample data
+          cannot be served in production, and its tickets are real. */}
+      {isLiveTicketing() ? null : (
+        <div className="ev-demo-banner" role="note">
+          <FlaskConical size={17} aria-hidden />
+          {catalogueSource() === "service" ? (
+            <div>
+              <strong>Development preview — real database, no payments</strong>
+              These events, prices and reservations come from the Events booking
+              service and its PostgreSQL database: a reservation here really holds
+              Accqui allocation and really freezes its per-ticket prices. What is
+              still <b>not</b> real: no real money is taken, and any ticket shown is a
+              <b> test ticket</b> signed with a development key — <b>not valid for entry</b>.{" "}
+              {pointsProvider === "rewards" ? (
+                <>
+                  Accqui Points are held and redeemed by the <b>local Rewards service</b> in
+                  its own development database, for a development identity — not a hosted
+                  ledger or a real account.
+                </>
+              ) : pointsProvider === "adapter" ? (
+                <>
+                  Accqui Points are held by a <b>development adapter</b> — never spent or
+                  debited in the Accqui Rewards ledger.
+                </>
+              ) : (
+                <>
+                  Which points implementation is connected is <b>unknown right now</b> — the
+                  balance could not be read. No claim is made about it either way.
+                </>
+              )}
+            </div>
+          ) : (
+            <div>
+              <strong>Development preview — sample data only</strong>
+              These events, prices, orders and tickets are invented for design review.
+              No payment is taken, no Accqui Points are spent or debited, no email is
+              sent, and the QR codes shown are <b>not valid for entry</b>. Nothing here
+              is connected to a real booking, payment or rewards system.
+            </div>
+          )}
+        </div>
+      )}
 
       {children}
     </div>
