@@ -48,6 +48,61 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
 ## 1. Current state and next steps
 
+### Rewards regression #2 — diagnosed, restored, and GUARDED (21 September 2026, 21:00–21:35 BST)
+
+**Mechanism (evidence, not identity).** ReplaceService audit, user agent
+`gcloud/580.0.0 agent-name/codex_cli command/gcloud.run.services.update`, macOS: an automated coding agent
+calling `gcloud run services update` directly, NOT the repo's Cloud Build pipeline, so there is no build
+record. Requested image `sha256:87e206ab…` is a BuildKit OCI index (local `docker buildx`), whose amd64
+image is `fc267ada…`. Its SLSA provenance attestation records **vcs:source accqui-mobile, vcs:revision
+`c2755dd`** (main, PR #18), context `.`. BuildKit does not record a dirty tree, so uncommitted local changes
+cannot be ruled out; that is the one evidence gap.
+- 00045 (19:56:17): image only, so the **Events routes were removed** (code). Capabilities intact.
+- 00046 (19:57:49): only `SUPABASE_ALLOWED_WRITE_CAPABILITIES` changed, to `catalogue-personalization`, so
+  **rent, partner-operations and events were removed** (config).
+- No migration ran; the DB was unchanged since `qtfrx`. `c2755dd` = 9049440's main + one commit (`b776767`,
+  5 files, no migrations).
+
+**Candidate `869aa60`** (accqui-mobile `claude/staging-combined-rent-events`) = `c2755dd` + the Events line
+(merged cleanly as `d124878`) + **the guard** (see below). Policy file and migrations identical to main. CI,
+Staging gate and Container smoke green. Build `2e7fbc1c` (`_APPLY=0` explicit, Deploy skipped), source
+byte-identical to 869aa60 (541 files), image `sha256:b3e0a877…`. Migration run `vzfw4`: 0 applied,
+17 present, grants re-applied, 116 checks passed.
+
+**Deployed `accqui-rewards-api-staging-00047-5m9`** via export → edit → `services replace`. Diff vs 00046 is
+exactly: image; `SUPABASE_ALLOWED_WRITE_CAPABILITIES=catalogue-personalization,rent,partner-operations,events`;
+startup probe → `/health/deployment-contract?require=<same list>`. 00047 became ready only by passing that
+contract. Verified: smoke 5/5; member lookup 200 (accqui:3235527a…); balance 2000; Events routes present
+(JSON 401); holds read 200 (b7b5b027 redeemed 1000); rent evidence-submissions 200 (overview 503, feature off
+as configured); **partner operations 403 `operations_forbidden`** for a non-partner on commands and
+workspace (the capability is on, so not 503 partner_mutations_unavailable). **Browser 24/24** (a synthetic
+listing `0335a0cd` was created, verified and cancelled; the first run timed out once at the staff sign-in
+return, then passed; likely sign-in rate limiting, not confirmed).
+
+**The guard (accqui-mobile `869aa60`).** `/health/deployment-contract` (runtime/deployment-contract.ts):
+readiness + every capability in `?require=` + (if `events`) the Events routes actually mounted and the Events
+service configured. The service template's startup probe calls it, rendered from the SAME token as the env
+var. The probe is part of the service, so it survives `services update --image/--update-env-vars`: a
+revision without the routes or with a capability dropped never becomes ready and the old one keeps serving.
+`scripts/rewards-deployment-smoke.mjs` reports missing ROUTES separately from missing CAPABILITIES.
+Tests 9/9 pin 00045 and 00046. **Consequence to communicate:** a staging deploy from a line WITHOUT the
+Events work (e.g. current main) will now fail its startup probe loudly instead of silently removing Events.
+The fix is to deploy from a line that includes it.
+
+**Website (accqui-talentos):**
+- `6df0bfb` on `claude/events-staging-deploy`: the older offline e2e specs are now truly offline (shared
+  goTrulyOffline/assertTrulyOffline; the reload-blocker's CI-leak reproduction opts into an open SW network),
+  and SignUpForm's fallback uses DEFAULT_NEXT, with a unit guard against a literal "/portal" fallback. 9/9
+  offline specs pass locally. CI (via PR #86): attempt 1 failed at `closeSales` (the "Close sales" button did
+  not appear within 15 s, before any offline code); the re-run of the failed job passed everything. Known
+  flake, not fixed.
+- **Integration: draft PR #87** (`claude/events-staging-main-integration`, `ee9ee69`) = staging line +
+  current main (`c598bae`). One conflict (auth/actions.ts imports), resolved by keeping main's
+  `authFlowOrigin` and the staging `DEFAULT_NEXT`. CI on the proposed merge: all green, including the
+  production-build decoder step. NOT merged.
+- Deployed staging website is still `4ff167c` (00013). `6df0bfb` adds only tests plus the SignUpForm
+  fallback; not deployed.
+
 ### OFFLINE CAMERA DECODER — FIXED, deployed, re-tested on the real iPhone (21 September 2026, 20:30–21:02 BST)
 
 **Fix `4ff167c`** (branch `claude/events-staging-deploy`): jsQR is a static import in
