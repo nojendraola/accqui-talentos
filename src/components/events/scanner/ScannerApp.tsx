@@ -38,6 +38,7 @@ import {
   type AdmissionOutcome, type Integrity, type JournalRecord, type StoredDevice, type StoredPack,
 } from "@/lib/events/scanner/store";
 import { offlineShellComplete, requestOfflineShell } from "@/lib/events/scanner/offline-shell";
+import { provenDecoder } from "@/lib/events/scanner/qr-decoder";
 import { CameraScanner } from "./CameraScanner";
 
 const TRUST_DOMAIN: TrustDomain = scannerTrustDomain({
@@ -104,6 +105,10 @@ export function ScannerApp() {
   const [swControlled, setSwControlled] = useState(false);
   // A complete saved copy of this page and its assets (see offline-shell.ts).
   const [shellSaved, setShellSaved] = useState<boolean | null>(null);
+  // An online attempt to save that copy finished and the copy is still incomplete.
+  const [shellFailed, setShellFailed] = useState(false);
+  // The camera's QR decoder has decoded a real QR on this phone (qr-decoder.ts).
+  const [decoderOk, setDecoderOk] = useState<boolean | null>(null);
   const [server, setServer] = useState<ServerDevice | null>(null);
   const [lossReported, setLossReported] = useState(false);
   const [message, setMessage] = useState<{ tone: "good" | "bad" | "info"; text: string } | null>(null);
@@ -209,13 +214,34 @@ export function ScannerApp() {
   // Make sure this page can be reopened offline: check the saved copy, and while
   // online ask the service worker to save one if it is missing or incomplete.
   const ensureOfflineShell = useCallback(async () => {
+    let attempted = false;
     try {
-      if (!(await offlineShellComplete()) && navigator.onLine) await requestOfflineShell();
-      setShellSaved(await offlineShellComplete());
+      if (!(await offlineShellComplete()) && navigator.onLine) {
+        attempted = true;
+        await requestOfflineShell();
+      }
+      const complete = await offlineShellComplete();
+      setShellSaved(complete);
+      setShellFailed(attempted && !complete);
     } catch {
       setShellSaved(false);
+      setShellFailed(attempted);
     }
   }, []);
+  // The decoder is proven once per page load, offline as well as online: it is
+  // part of the page, so a page that loaded has it, and the proof shows it works.
+  useEffect(() => {
+    let cancelled = false;
+    void provenDecoder().then((decoder) => { if (!cancelled) setDecoderOk(decoder !== null); });
+    return () => { cancelled = true; };
+  }, []);
+  const retryOfflinePreparation = useCallback(async () => {
+    setDecoderOk(null);
+    setShellFailed(false);
+    const decoder = await provenDecoder({ retry: true });
+    setDecoderOk(decoder !== null);
+    await ensureOfflineShell();
+  }, [ensureOfflineShell]);
   useEffect(() => {
     if (!swControlled) return;
     const timer = window.setTimeout(() => { void ensureOfflineShell(); }, 0);
@@ -459,9 +485,16 @@ export function ScannerApp() {
   if (canScan && !stored?.acknowledgedAt) notReady.push("the pack is not yet acknowledged to the server");
   if (canScan && !swControlled) notReady.push("the app is not yet cached for offline reload");
   else if (canScan && shellSaved !== true) {
-    notReady.push(online ? "saving the app for reopening offline" : "the app is not saved for reopening offline; connect to finish");
+    notReady.push(!online ? "the app is not saved for reopening offline; connect to finish"
+      : shellFailed ? "the app could not be saved for reopening offline; check the connection, then tap Retry"
+      : "saving the app for reopening offline");
   }
+  // Camera scanning offline needs a decoder that has actually decoded a QR here.
+  // Typed codes and ticket references do not, so this gates the badge, not canScan.
+  if (canScan && decoderOk === null) notReady.push("checking the camera QR decoder");
+  else if (canScan && decoderOk === false) notReady.push("the camera QR decoder failed its check on this phone; tap Retry");
   const offlineReady = notReady.length === 0;
+  const canRetryPreparation = !offlineReady && online && (shellFailed || decoderOk === false);
 
   return (
     <main className="sc-main sc-scanner">
@@ -473,6 +506,12 @@ export function ScannerApp() {
             {offlineReady
               ? <span className="sc-badge sc-badge--ready">Offline ready</span>
               : <><span className="sc-badge sc-badge--notready">Not offline ready</span> <span className="sc-muted">{notReady.join("; ")}</span></>}
+            {canRetryPreparation ? (
+              <button type="button" className="sc-button sc-button--secondary" data-testid="offline-retry"
+                onClick={() => void retryOfflinePreparation()} disabled={busy}>
+                Retry offline preparation
+              </button>
+            ) : null}
           </span>
         ) : null}
         {integrity.status === "lost" ? (

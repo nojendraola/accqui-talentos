@@ -12,7 +12,7 @@
 // the asset pattern must match it; tests/unit/events-scanner-offline-shell.test.ts
 // checks that they do.
 
-export const SHELL_CACHE = "accqui-scanner-shell-v2";
+export const SHELL_CACHE = "accqui-scanner-shell-v3";
 export const SHELL_PAGE = "/scanner";
 export const SHELL_ASSET_PATTERN = /\/_next\/static\/[^"'\s)<>\\]+/g;
 

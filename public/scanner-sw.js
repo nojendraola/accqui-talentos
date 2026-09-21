@@ -19,7 +19,11 @@
 // only once src/lib/events/scanner/offline-shell.ts finds a complete copy.
 // CACHE, PAGE_KEY and the asset pattern must match that file (checked by
 // tests/unit/events-scanner-offline-shell.test.ts).
-const CACHE = "accqui-scanner-shell-v2";
+// v3 (21 September 2026): the camera QR decoder became part of the page. The new
+// version makes `activate` discard every older copy, including decoder chunks
+// cached by opening the camera online under the old on-demand loading, so an
+// updated phone proves its offline copy from scratch.
+const CACHE = "accqui-scanner-shell-v3";
 const PAGE_KEY = "/scanner";
 
 self.addEventListener("install", () => self.skipWaiting());

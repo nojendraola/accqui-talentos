@@ -28,7 +28,7 @@
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
+import { chromium, expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { encode } from "uqr";
 
 const SERVICE = process.env.EVENTS_API_BASE_URL?.trim();
@@ -377,6 +377,148 @@ test("camera and manual reference scans, two tabs racing on one ticket, and a co
 
   await Promise.all([staffContext.close(), replacementContext.close(), phoneContext.close()]);
   await cameraBrowser.close();
+});
+
+/**
+ * Offline for the SERVICE WORKER too, not just the page.
+ *
+ * `setOffline` alone is not enough, and this was measured, not assumed: offline,
+ * the worker still fetched from the server (a missing file came back 404, not a
+ * network error), because a worker instance started after `setOffline` is not
+ * covered by it. The decoder was then fetched silently and a test of offline
+ * scanning passed against code that fails on a real iPhone. The context route
+ * also intercepts service-worker traffic in Chromium, so both are applied.
+ */
+async function goTrulyOffline(context: BrowserContext, page: Page) {
+  await context.setOffline(true);
+  await context.route("**/*", (route) => route.abort("internetdisconnected"));
+  await expect(page.getByTestId("connectivity")).toContainText("Offline");
+}
+
+/** Fails the test unless a never-cached asset request really cannot reach the server. */
+async function assertTrulyOffline(page: Page) {
+  const answer = await page.evaluate(async () => {
+    try { return `HTTP ${(await fetch(`/_next/static/chunks/offline-probe-${Math.random().toString(36).slice(2)}.js`)).status}`; }
+    catch { return "network error"; }
+  });
+  expect(answer, "the test harness must be offline for the service worker as well as the page").toBe("network error");
+}
+
+// ── The decoder must be part of "Offline ready" ─────────────────────────────
+// 21 September 2026, real iPhone: a scanner prepared online, badge green, went
+// offline and opened the camera for the FIRST time: "Failed to load chunk". The
+// QR decoder (jsQR, needed wherever there is no BarcodeDetector, which includes
+// Safari on iPhone) was loaded on demand when the camera first opened, so it was
+// never part of the saved offline copy. The camera test above scans ONLINE and
+// the offline test types the code, so neither could see it.
+//
+// This is that exact sequence: fresh installation, prepared online WITHOUT the
+// camera, offline, a full reload (nothing left in memory), then the first camera
+// use, which must decode a real QR from the camera stream and admit.
+test("a scanner prepared online without the camera decodes a QR offline, the first time the camera opens", async ({ browser }) => {
+  test.setTimeout(240_000 + WINDOW_SECONDS * 1000);
+  const { event, tickets, overview } = await seedEvent();
+  const staffContext = await browser.newContext();
+  const staff = await staffContext.newPage();
+  await closeSales(staff, event.id);
+
+  const video = qrVideo(tickets[0].credential);
+  const cameraBrowser: Browser = await chromium.launch({ channel: CHANNEL, args: [
+    "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", `--use-file-for-fake-video-capture=${video}`] });
+  const phoneContext = await cameraBrowser.newContext({ baseURL: test.info().project.use.baseURL,
+    viewport: { width: 390, height: 844 }, permissions: ["camera"] });
+  // iPhone Safari has no BarcodeDetector; neither does this phone, so the jsQR
+  // path is the one exercised, on every platform the suite runs on.
+  await phoneContext.addInitScript(() => { delete (globalThis as { BarcodeDetector?: unknown }).BarcodeDetector; });
+  // Every camera request this phone makes, across every page load and reload.
+  const cameraOpened: string[] = [];
+  await phoneContext.exposeBinding("__accquiCameraOpened", (_source, online: boolean) => {
+    cameraOpened.push(online ? "online" : "offline");
+  });
+  await phoneContext.addInitScript(() => {
+    const media = navigator.mediaDevices;
+    if (!media?.getUserMedia) return;
+    const real = media.getUserMedia.bind(media);
+    media.getUserMedia = (constraints) => {
+      (window as unknown as { __accquiCameraOpened: (online: boolean) => void }).__accquiCameraOpened(navigator.onLine);
+      return real(constraints);
+    };
+  });
+  const phone = await phoneContext.newPage();
+
+  const label = await pairPhone(staff, phone, event.id, cameraBrowser);
+  await activateAndPrepare(staff, event.id, label);
+  await installPack(phone); // asserts "Offline ready"
+  // The camera has NEVER been opened on this installation, so nothing it loads
+  // on first use can have been fetched yet.
+  expect(cameraOpened).toEqual([]);
+
+  // ── Offline, and a full reload: only the saved copy can serve this page ───
+  await goTrulyOffline(phoneContext, phone);
+  await phone.reload();
+  await assertTrulyOffline(phone);
+  await expect(phone.getByTestId("connectivity")).toContainText("Offline");
+  await expect(phone.getByTestId("pack-status")).toContainText(/Pack v\d+/);
+  await expect(phone.getByTestId("offline-ready")).toHaveAttribute("data-ready", "true");
+
+  // ── First camera use, offline: decode a real QR from the camera stream ────
+  await phone.getByTestId("camera-toggle").click();
+  await expect(phone.getByTestId("scan-result")).toHaveAttribute("data-decision", "ADMIT", { timeout: 20_000 });
+  await expect(phone.getByTestId("scan-result")).toContainText(tickets[0].reference);
+  await expect(phone.getByText(/Failed to load chunk/i)).toHaveCount(0);
+  await expect(phone.getByTestId("unsynced-count")).toHaveText("1");
+  await phone.getByTestId("camera-toggle").click();
+  // The first and only camera use was offline.
+  expect(cameraOpened).toEqual(["offline"]);
+  expect((await overview()).admissionsReceived).toBe(0);
+  await shot(phone, "10-offline-first-camera-use-admit");
+
+  await Promise.all([staffContext.close(), phoneContext.close()]);
+  await cameraBrowser.close();
+});
+
+// A decoder that cannot decode is never reported as "Offline ready": the phone
+// says so, offers Retry, and typed codes still work in the meantime.
+test("a camera decoder that fails its check blocks Offline ready, explains why, and recovers on Retry", async ({ browser }) => {
+  test.setTimeout(180_000 + WINDOW_SECONDS * 1000);
+  const { event, tickets } = await seedEvent();
+  const staffContext = await browser.newContext();
+  const staff = await staffContext.newPage();
+  await closeSales(staff, event.id);
+  const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  // No native detector, and every canvas read comes back blank while the flag is set,
+  // so the jsQR self-test genuinely fails rather than being told to.
+  await phoneContext.addInitScript(() => {
+    delete (globalThis as { BarcodeDetector?: unknown }).BarcodeDetector;
+    const w = window as unknown as { __accquiBreakDecoder: boolean };
+    w.__accquiBreakDecoder = true;
+    const read = CanvasRenderingContext2D.prototype.getImageData;
+    CanvasRenderingContext2D.prototype.getImageData = function (...args: Parameters<typeof read>) {
+      const image = read.apply(this, args);
+      if (w.__accquiBreakDecoder) image.data.fill(255);
+      return image;
+    };
+  });
+  const phone = await phoneContext.newPage();
+  const label = await pairPhone(staff, phone, event.id, browser);
+  await activateAndPrepare(staff, event.id, label);
+  await installPack(phone, { expectReady: false });
+
+  const badge = phone.getByTestId("offline-ready");
+  await expect(badge).toHaveAttribute("data-ready", "false");
+  await expect(badge).toContainText("the camera QR decoder failed its check on this phone; tap Retry");
+  await expect(phone.getByTestId("offline-retry")).toBeVisible();
+  // Typed codes do not need the camera decoder, so the door is not shut.
+  await scanText(phone, tickets[0].credential);
+  await expect(phone.getByTestId("scan-result")).toHaveAttribute("data-decision", "ADMIT");
+
+  // The decoder recovers; Retry proves it again and the badge turns green.
+  await phone.evaluate(() => { (window as unknown as { __accquiBreakDecoder: boolean }).__accquiBreakDecoder = false; });
+  await phone.getByTestId("offline-retry").click();
+  await expect(badge).toHaveAttribute("data-ready", "true");
+  await expect(phone.getByTestId("offline-retry")).toHaveCount(0);
+
+  await Promise.all([staffContext.close(), phoneContext.close()]);
 });
 
 test("lost or missing storage fails closed: no ADMIT, no offline-ready, no silent clean scanner, and escalation", async ({ browser }) => {

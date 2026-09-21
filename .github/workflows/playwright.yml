@@ -327,6 +327,28 @@ jobs:
           SCANNER_E2E_CHECKOUT_WINDOW_SECONDS: "5"
         run: npx playwright test events-scanner-offline
 
+      # The camera's QR decoder offline, against a PRODUCTION build. The dev
+      # server references every chunk up front, so this failure cannot happen
+      # there: on a real iPhone the badge said "Offline ready", and the first
+      # offline camera use failed to load the on-demand jsQR chunk. The trust
+      # domain setting is the staging build's, because a production scanner
+      # otherwise rejects development-signed packs.
+      - name: Offline camera decoder, production build
+        env:
+          EVENTS_PREVIEW_ENABLED: "true"
+          EVENTS_SURFACE_ENABLED: "true"
+          EVENTS_API_BASE_URL: "http://127.0.0.1:8100"
+          EVENTS_EVENT_STAFF_AUTH: "development"
+          EVENTS_DEV_EVENT_STAFF_REF: "dev:event-manager"
+          NEXT_PUBLIC_EVENTS_SCANNER_TRUST_DOMAIN: "DEVELOPMENT"
+          EVENTS_DEV_STAFF_TOKEN: "ci-local-staff-token-not-a-secret-0001"
+          EVENTS_E2E_SCANNER: "true"
+          SCANNER_E2E_CHECKOUT_WINDOW_SECONDS: "5"
+          PLAYWRIGHT_PRODUCTION_SERVER: "true"
+        run: |
+          npx next build
+          npx playwright test events-scanner-offline.spec.ts -g "first time the camera opens|fails its check"
+
       - name: Service logs
         if: always()
         run: |

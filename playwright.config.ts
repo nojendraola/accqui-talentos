@@ -20,6 +20,11 @@ import { defineConfig, devices } from "@playwright/test";
 
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000";
 const isCI = !!process.env.CI;
+// Serve an existing PRODUCTION build (`next build` first) instead of the dev
+// server. Some behaviour exists only in a production bundle: the dev server
+// references every chunk up front, so it could never show that an on-demand
+// chunk was missing from the scanner's offline copy (21 September 2026).
+const PRODUCTION_SERVER = process.env.PLAYWRIGHT_PRODUCTION_SERVER === "true";
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -63,7 +68,7 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: "npm run dev",
+    command: PRODUCTION_SERVER ? `npx next start -p ${new URL(BASE_URL).port || "3000"}` : "npm run dev",
     url: BASE_URL,
     // Cold-start budget for `next dev` first compile (turbopack).
     timeout: 120_000,

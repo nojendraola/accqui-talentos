@@ -2,8 +2,11 @@
 
 // Camera QR scanning. getUserMedia only, video only (audio: false).
 //
-// Decoding uses the browser's BarcodeDetector where it exists and jsQR (loaded
-// on demand) where it does not — Safari on iPhone has no BarcodeDetector.
+// Decoding goes through `provenDecoder()` (src/lib/events/scanner/qr-decoder.ts):
+// BarcodeDetector where it exists and passes the self-test, jsQR otherwise.
+// Safari on iPhone has no BarcodeDetector. jsQR is loaded WITH the page, never
+// on demand: an on-demand decoder is not part of the offline copy, which is how
+// a phone showing "Offline ready" failed to scan offline (21 September 2026).
 // Teardown survives async: a stream that resolves after the component closed is
 // stopped instead of attached, so the camera indicator always goes out.
 //
@@ -12,8 +15,7 @@
 // is refused by the journal if it was already admitted.
 
 import { useEffect, useRef, useState } from "react";
-
-type Detector = { detect(source: CanvasImageSource): Promise<{ rawValue: string }[]> };
+import { provenDecoder } from "@/lib/events/scanner/qr-decoder";
 
 export function CameraScanner({ onText, label = "Scan with camera" }: { onText: (text: string) => void; label?: string }) {
   const [on, setOn] = useState(false);
@@ -43,23 +45,17 @@ export function CameraScanner({ onText, label = "Scan with camera" }: { onText: 
         element.srcObject = media;
         await element.play().catch(() => {});
 
-        const Native = (globalThis as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector }).BarcodeDetector;
-        const detector: Detector | null = Native ? new Native({ formats: ["qr_code"] }) : null;
-        const jsqr = detector ? null : (await import("jsqr")).default;
+        const decoder = await provenDecoder();
+        if (!decoder || !context) {
+          throw new Error("The QR decoder is not working on this phone. Use the ticket reference below, and tell the event manager.");
+        }
 
         const tick = async () => {
           if (stopped || !element.videoWidth) { if (!stopped) frame = window.setTimeout(tick, 200); return; }
-          let text: string | null = null;
-          if (detector) {
-            const found = await detector.detect(element).catch(() => []);
-            text = found[0]?.rawValue ?? null;
-          } else if (jsqr && context) {
-            canvas.width = element.videoWidth;
-            canvas.height = element.videoHeight;
-            context.drawImage(element, 0, 0);
-            const image = context.getImageData(0, 0, canvas.width, canvas.height);
-            text = jsqr(image.data, image.width, image.height, { inversionAttempts: "dontInvert" })?.data ?? null;
-          }
+          canvas.width = element.videoWidth;
+          canvas.height = element.videoHeight;
+          context.drawImage(element, 0, 0);
+          const text = await decoder.decode(canvas, context);
           const now = Date.now();
           if (text && !(text === last.text && now - last.at < 2000)) {
             last.text = text;
