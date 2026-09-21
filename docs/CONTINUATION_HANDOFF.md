@@ -48,6 +48,51 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
 ## 1. Current state and next steps
 
+### MERGE PREPARATION — final state (21 September 2026, ~22:15 BST)
+
+**Scanner cleanup (done).** Phone `a4df2ff3` handed over: SURRENDERED 20:42:15Z, synced to #2, 0 conflicts,
+admissions 2 (77C42 at 17:54:39Z and 7EFD7 at 20:00:42Z, both preserved). No ACTIVE device. Temporary
+`EVENT_MANAGER` grant `78f30a00` REVOKED via the staff API (audit `event.staff_revoke`, 20:43:10Z); only
+`SCANNER_OPERATOR` `05f507e8` remains. Paid order b7b5b027 PAID/ISSUED/REDEEMED.
+
+**Candidates**
+- Rewards (accqui-mobile): **draft PR #19**, `claude/staging-combined-rent-events` at **`2c442f4`** (=
+  869aa60 + 24 Events-points grant checks). CI, Staging gate and Container smoke green (push and
+  pull_request). The verifier is 140/140 with this line's grants; the Events checks FAIL with main's
+  grants.sql (measured locally). Staging runs 869aa60 (revision 00047-5m9); 2c442f4 only adds verifier
+  checks.
+- Website (accqui-talentos): **integration candidate draft PR #87**, `claude/events-staging-main-integration`
+  at **`807439f`** = staging line + current main. CI run 35654623550 green. #81 is kept open for history,
+  with a comment pointing to #87. **CI-only PR #86 closed** with its evidence recorded in a comment
+  (branch `ci-base/events-staging-e9c17f6` kept).
+- Staging line `claude/events-staging-deploy` at **`5db5c6e`** (CI run 35654618004 green). **Staging website
+  = `a0eea47`** (revision 00014-rrg); the app code is identical to 5db5c6e, which only changes the workflow.
+
+**Deployment guard, stated precisely.** The Rewards startup probe `/health/deployment-contract` protects
+deployments that RETAIN the probe setting: `gcloud run services update --image/--update-env-vars` keeps
+it, so a revision lacking the Events routes or a required capability never becomes ready. It does NOT stop
+an authorised deploy that replaces or removes the probe (for example `services replace` with a manifest
+from an old template, or `--startup-probe` changes). Deploying from the repo template keeps it, because
+the template now contains it.
+
+**CI flakes, investigated**
+1. 6df0bfb attempt 1: all offline scanner tests found the staff scanning page as a **404** (the previous
+   "staff administration" step's environment lacks EVENTS_EVENT_STAFF_AUTH). The scanner step did start its
+   own dev server; Playwright hides its stdout, so a stale server on :3000 is the most likely mechanism but
+   is **unproven**. Mitigated: `scripts/ci/wait-port-free.sh` before each connected Playwright step (logs
+   the holder and fails if busy), plus a clear 404 assertion in closeSales. Since then every step has
+   logged "port 3000 is free".
+2. 37ffccd: the production-build step failed `next build` on a truncated `.next/dev/types/validator.ts` left
+   by the dev steps (TS1128). **Fixed** in 5db5c6e (`rm -rf .next` before the build).
+3. **Pre-existing, open:** `events-scanner-offline-first-install` pairing check (`Expected "REGISTERED"`)
+   flakes on the dev server and passes on retry. It is present in runs 35623757477, 35626862049 and
+   35644218600, BEFORE today's harness changes. Recent runs also show a turbopack HMR `ChunkLoadError` on
+   the first attempt. Root cause not established.
+
+**Signup fallback verified live (a0eea47):** /auth/signup 200 with the form present; its "Sign in" link is
+plain `/auth/signin`; no page chunk contains a `?? "/portal"` fallback; `/app/discover` is compiled in;
+browser signup → Sign in → sign-in lands on /app/discover with 2,000 pts. No account was created.
+
 ### Rewards regression #2 — diagnosed, restored, and GUARDED (21 September 2026, 21:00–21:35 BST)
 
 **Mechanism (evidence, not identity).** ReplaceService audit, user agent
