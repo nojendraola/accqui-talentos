@@ -48,6 +48,35 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
 ## 1. Current state and next steps
 
+### PHONE TEST COMPLETE — offline admission end to end on a real iPhone (21 September 2026, 18:30–18:57 BST)
+
+Device: iPhone, iOS 26.6.x, Safari **Home Screen web app** (persistent storage granted; the Google app's
+in-app browser was NOT granted it). Pairing `a4df2ff3` "Door phone new", ACTIVE, authority epoch 2
+(activated 18:12). Window (owner-agreed): event 18:45–20:45 BST, preparation from 18:30, pack valid until
+21:45; event version 6. Sales already closed (13:20), so there was no checkout wait.
+
+| Step | Result (phone, owner-observed) | Server evidence |
+|---|---|---|
+| Prepare + download pack | "Pack v4 installed, verified and acknowledged", **Offline ready** | pack v4, device a4df2ff3, epoch 2, 2 tickets, validUntil 20:45Z, scannerAcknowledged true |
+| Offline admission | ADMIT 77C42-1C39B, saved #1 | (none until sync, as designed) |
+| Duplicate rejection (offline) | DO NOT ADMIT, "Already admitted on this phone" | not recorded as an admission |
+| Offline reopen (app fully closed, reopened in Aeroplane mode) | loads; pack v4; Saved 1 / Not yet sent 1; duplicate still refused | — |
+| Reconnect sync | "Not yet sent: 0" | `ticket_admissions`: ONE row, ticket 77c421c3 (77C42-1C39B), device a4df2ff3, epoch 2, seq 1, pack v4, admitted 17:54:39Z, received 17:56:38Z; 0 conflicts; lastSyncedSequence 1 |
+
+7EFD7-52C6B unused (control). Paid order b7b5b027 unchanged.
+
+**DEFECT FOUND (open, not fixed): "Offline ready" does not cover the iPhone camera decoder.** iPhone Safari
+has no `BarcodeDetector`, so `CameraScanner.tsx:48` loads jsQR with `await import("jsqr")` the first time
+the camera opens. The offline shell caches `/scanner` plus the assets that page references
+(`offline-shell.ts` SHELL_ASSET_PATTERN), and the lazy chunk (`3zi_7f5wuoi8k.js` on build e9c17f6) is not
+referenced there. So a phone that never opened the camera online shows "Offline ready", then offline fails
+with "Failed to load chunk …". Workaround used: open the camera once online (the service worker caches any
+`/_next/` asset it fetches), then go offline. Focused fix to propose: make the decoder part of the offline
+shell (prefetch/cache the jsQR chunk as part of `ensureOfflineShell`, and have `offlineShellComplete()`
+require it on browsers without `BarcodeDetector`), with a regression test.
+
+Still granted: `EVENT_MANAGER` on this event for the synthetic account (added for the test; revoke on request).
+
 ### RESTORED — shared staging Rewards + Events fixes deployed (21 September 2026, ~18:00 BST)
 
 Owner-authorised. Nothing overwritten blindly: live state was reconciled first (API 00043 = `main` af81421,
