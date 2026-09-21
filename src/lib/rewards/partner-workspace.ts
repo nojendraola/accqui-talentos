@@ -1,0 +1,89 @@
+import "server-only";
+
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { supabaseServer } from "@/lib/supabase/server";
+
+const openingHour = z.object({ day: z.number().int().min(0).max(6), opens: z.string(), closes: z.string() });
+const location = z.object({
+  id: z.uuid(), name: z.string(), address: z.string(), postcode: z.string(),
+  status: z.enum(["active", "inactive"]), latitude: z.number().optional(), longitude: z.number().optional(),
+  openingHours: z.array(openingHour), visible: z.boolean(), primary: z.boolean(),
+});
+const offer = z.object({
+  id: z.uuid(), title: z.string(), description: z.string(),
+  type: z.enum(["discount", "cashback", "gift", "points_bonus"]),
+  discountPercent: z.number().int().optional(), pointsBonus: z.number().int().optional(),
+  cashbackPence: z.number().int().optional(), terms: z.string(), maxRedemptions: z.number().int().optional(),
+  status: z.enum(["draft", "active", "paused", "expired"]), validFrom: z.string(), validTo: z.string(),
+  pointsCost: z.number().int().optional(), redemptionLimitPerMember: z.number().int(), voucherValidityMinutes: z.number().int(),
+});
+const workspace = z.object({
+  id: z.uuid(), name: z.string(), legalName: z.string(), category: z.string(), status: z.string(),
+  description: z.string(), tags: z.array(z.string()), brandTint: z.string(), published: z.boolean(),
+  version: z.number().int(), locationCount: z.number().int(), visibleLocationCount: z.number().int(),
+  activeOfferCount: z.number().int(), ready: z.boolean(), readinessIssues: z.array(z.string()),
+  locations: z.array(location), offers: z.array(offer), journeys: z.array(z.unknown()),
+});
+
+export type PartnerWorkspace = z.infer<typeof workspace>;
+export type PartnerCommand = {
+  type: "profile.update" | "offer.create" | "offer.update" | "offer.publish" | "offer.pause" | "location.update";
+  resourceId?: string;
+  payload?: Record<string, unknown>;
+};
+
+export class PartnerWorkspaceError extends Error {
+  constructor(message: string, readonly status?: number) { super(message); }
+}
+
+function origin(): string {
+  const raw = process.env.REWARDS_API_BASE_URL?.trim();
+  if (!raw) throw new PartnerWorkspaceError("Partner workspace is not configured", 503);
+  const url = new URL(raw);
+  if ((process.env.NODE_ENV === "production" && url.protocol !== "https:") || url.username || url.password || url.search || url.hash) {
+    throw new PartnerWorkspaceError("Partner workspace configuration is invalid", 503);
+  }
+  return url.origin;
+}
+
+async function token(): Promise<string> {
+  const db = await supabaseServer();
+  const [{ data: userData, error: userError }, { data: sessionData, error: sessionError }] = await Promise.all([
+    db.auth.getUser(), db.auth.getSession(),
+  ]);
+  const user = userData.user;
+  const session = sessionData.session;
+  if (userError || sessionError || !user || user.is_anonymous || !session?.access_token || session.user.id !== user.id) {
+    throw new PartnerWorkspaceError("Sign in again to continue", 401);
+  }
+  return session.access_token;
+}
+
+export async function getPartnerWorkspace(partnerId: string): Promise<PartnerWorkspace> {
+  if (!z.uuid().safeParse(partnerId).success) throw new PartnerWorkspaceError("Business access is invalid", 403);
+  const response = await fetch(`${origin()}/v1/web/partners/${partnerId}/workspace`, {
+    headers: { authorization: `Bearer ${await token()}`, accept: "application/json" },
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new PartnerWorkspaceError("Business workspace is unavailable", response.status);
+  const parsed = workspace.safeParse(await response.json());
+  if (!parsed.success || parsed.data.id !== partnerId) throw new PartnerWorkspaceError("Business workspace response is invalid", 502);
+  return parsed.data;
+}
+
+export async function submitPartnerCommand(partnerId: string, command: PartnerCommand): Promise<void> {
+  if (!z.uuid().safeParse(partnerId).success) throw new PartnerWorkspaceError("Business access is invalid", 403);
+  const response = await fetch(`${origin()}/v1/web/partners/${partnerId}/commands`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${await token()}`,
+      "content-type": "application/json", accept: "application/json", "idempotency-key": randomUUID(),
+    },
+    body: JSON.stringify(command), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new PartnerWorkspaceError("We couldn’t save that change", response.status);
+  const result = z.object({ status: z.enum(["authorised", "denied", "pending_server_authorisation"]) }).safeParse(await response.json());
+  if (!result.success || result.data.status !== "authorised") throw new PartnerWorkspaceError("This change was not authorised", 403);
+}
+

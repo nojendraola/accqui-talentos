@@ -9,13 +9,10 @@ export const metadata: Metadata = { title: { default: "Partner portal", template
 
 const links = [
   ["/partners/portal", "Overview"],
+  ["/partners/portal/business", "Business profile"],
   ["/partners/portal/offers", "Offers"],
-  ["/partners/portal/journeys", "Return journeys"],
-  ["/partners/portal/validate", "Validate reward"],
-  ["/partners/portal/customers", "Customer insights"],
   ["/partners/portal/locations", "Locations"],
-  ["/partners/portal/team", "Team access"],
-  ["/partners/portal/settlement", "Funding & settlement"],
+  ["/partners/portal/validate", "Validate reward"],
   ["/partners/portal/support", "Support"],
 ];
 
@@ -31,7 +28,7 @@ export default async function PartnerPortalLayout({ children }: { children: Reac
 
 function PartnerPortalFrame({ children, preview = false }: { children: React.ReactNode; preview?: boolean }) {
   return <div className="partner-portal">
-    <header className="partner-portal__top"><Logo variant="wordmark" size="md" href="/partners" ariaLabel="Accqui partner home" /><div><span>{preview ? "Green Room Kitchen · Design preview" : "Partner access · Read-only"}</span><form action="/auth/signout" method="post"><button type="submit">Sign out</button></form></div></header>
+    <header className="partner-portal__top"><Logo variant="wordmark" size="md" href="/partners" ariaLabel="Accqui partner home" /><div><span>{preview ? "Green Room Kitchen · Design preview" : "Secure partner workspace"}</span><form action="/auth/signout" method="post"><button type="submit">Sign out</button></form></div></header>
     <div className="partner-portal__body"><PartnerPortalNav links={links} /><main className="partner-portal__content">{children}</main></div>
   </div>;
 }
