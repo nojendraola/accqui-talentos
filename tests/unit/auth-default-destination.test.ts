@@ -5,6 +5,8 @@
 // needs one, so every sign-in without a `next` landed on a 500 there
 // (21 September 2026). The fix is a build-time default, NOT the key.
 
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PRODUCTION_DEFAULT_NEXT, resolveDefaultNext } from "@/lib/auth/default-destination";
 
@@ -76,5 +78,24 @@ describe("safeNext, as each build compiles it", () => {
     const safeNext = await safeNextBuiltWith("https://evil.example/");
     expect(safeNext(undefined, ORIGIN)).toBe("/portal");
     expect(safeNext("//evil.example", ORIGIN)).toBe("/portal");
+  });
+});
+
+describe("no auth fallback bypasses the default", () => {
+  // e9c17f6 routed five fallbacks through DEFAULT_NEXT and missed a sixth
+  // (SignUpForm). This fails if any auth code hard-codes "/portal" as a fallback.
+  const roots = ["src/app/auth", "src/components/auth", "src/lib/auth"];
+  const files = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory() ? files(path) : /\.(ts|tsx)$/.test(name) ? [path] : [];
+  });
+
+  it("uses DEFAULT_NEXT, never a literal \"/portal\", as the fallback destination", () => {
+    const offenders = roots.flatMap((root) => files(join(process.cwd(), root)))
+      .filter((file) => !file.endsWith("default-destination.ts"))
+      .flatMap((file) => readFileSync(file, "utf8").split("\n")
+        .map((line, i) => ({ file: file.replace(process.cwd() + "/", ""), line: i + 1, text: line.trim() }))
+        .filter(({ text }) => /(\?\?|\|\||redirectTo:)\s*["']\/portal["']/.test(text)));
+    expect(offenders).toEqual([]);
   });
 });

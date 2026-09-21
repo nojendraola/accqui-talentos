@@ -40,7 +40,8 @@
 import { expect, test, type Browser, type BrowserContext, type Page, type Request } from "@playwright/test";
 import {
   SCANNER_DB, SCANNER_E2E_ON, SCANNER_MARKER, SERVICE, STAFF_TOKEN, WINDOW_SECONDS,
-  activateAndPrepare, closeSales, deleteScannerDatabase, installPack, pairPhone, scanText, seedEvent,
+  activateAndPrepare, assertTrulyOffline, closeSales, deleteScannerDatabase, goTrulyOffline, installPack, pairPhone,
+  scanText, seedEvent,
 } from "./support/events-scanner";
 
 test.skip(!SERVICE || !STAFF_TOKEN || !SCANNER_E2E_ON, "set EVENTS_API_BASE_URL, EVENTS_DEV_STAFF_TOKEN and EVENTS_E2E_SCANNER=true");
@@ -48,7 +49,12 @@ test.skip(!SERVICE || !STAFF_TOKEN || !SCANNER_E2E_ON, "set EVENTS_API_BASE_URL,
 type Overview = Awaited<ReturnType<typeof seedEvent>>["overview"];
 
 /** Paired, durable, verified pack, one OFFLINE unsynchronised admission, database deleted. Context left offline. */
-async function phoneWithUnsyncedAdmissionAndDeletedDatabase(browser: Browser) {
+// `serviceWorkerNetwork: "open"` is ONLY for the test that deliberately reproduces
+// CI's leaky service-worker network (a fresh document while offline). Every other
+// case is truly offline, and the harness proves it.
+async function phoneWithUnsyncedAdmissionAndDeletedDatabase(
+  browser: Browser, { serviceWorkerNetwork = "blocked" }: { serviceWorkerNetwork?: "blocked" | "open" } = {},
+) {
   // A browser launched inside a test does not receive the project's baseURL; pass it explicitly.
   const baseURL = test.info().project.use.baseURL;
   const { event, tickets, overview } = await seedEvent();
@@ -65,8 +71,13 @@ async function phoneWithUnsyncedAdmissionAndDeletedDatabase(browser: Browser) {
   await phone.reload();
   await expect(phone.getByTestId("offline-ready")).toHaveAttribute("data-ready", "true");
 
-  await phoneContext.setOffline(true);
-  await expect(phone.getByTestId("connectivity")).toContainText("Offline");
+  if (serviceWorkerNetwork === "blocked") {
+    await goTrulyOffline(phoneContext, phone);
+    await assertTrulyOffline(phone);
+  } else {
+    await phoneContext.setOffline(true);
+    await expect(phone.getByTestId("connectivity")).toContainText("Offline");
+  }
   await scanText(phone, tickets[0].credential);
   await expect(phone.getByTestId("scan-result")).toHaveAttribute("data-decision", "ADMIT");
   await expect(phone.getByTestId("unsynced-count")).toHaveText("1");
@@ -194,7 +205,7 @@ test.describe("RELEASE BLOCKER: scanner offline reload after database deletion",
     const ciLike = await browser.browserType().launch({ channel: test.info().project.use.channel,
       headless: test.info().project.use.headless });
     try {
-      const { staffContext, phoneContext, phone, overview } = await phoneWithUnsyncedAdmissionAndDeletedDatabase(ciLike);
+      const { staffContext, phoneContext, phone, overview } = await phoneWithUnsyncedAdmissionAndDeletedDatabase(ciLike, { serviceWorkerNetwork: "open" });
       const before = await documentOf(phone);
       const watcher = watch(phone, phoneContext);
       await phone.reload();
