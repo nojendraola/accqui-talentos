@@ -236,7 +236,9 @@ jobs:
           EVENTS_PREVIEW_ENABLED: "true"
           EVENTS_SURFACE_ENABLED: "true"
           ACCQUI_REWARDS_DESIGN_PREVIEW: "true"
-        run: npx playwright test events-journey
+        run: |
+          bash scripts/ci/wait-port-free.sh 3000
+          npx playwright test events-journey
 
       - name: Start booking service and worker (restricted roles, development seams)
         env:
@@ -283,7 +285,9 @@ jobs:
           # booking nobody authorised. So this job says who it is.
           EVENTS_DEV_MEMBER_REF: "dev:ci-customer"
           EVENTS_E2E_TICKETS: "true"
-        run: npx playwright test events-payment events-tickets
+        run: |
+          bash scripts/ci/wait-port-free.sh 3000
+          npx playwright test events-payment events-tickets
 
       - name: Staff event administration, connected mode
         env:
@@ -304,7 +308,9 @@ jobs:
           # bucket; nothing here proves hosted artwork storage works.
           EVENTS_DEV_ARTWORK_DIR: "${{ runner.temp }}/accqui/artwork"
           EVENTS_E2E_STAFF: "true"
-        run: npx playwright test events-staff
+        run: |
+          bash scripts/ci/wait-port-free.sh 3000
+          npx playwright test events-staff
 
       # Offline scanner: prepare online, scan offline, refuse repeats across an
       # offline reload, synchronise exactly once; camera (Chromium fake camera),
@@ -325,7 +331,9 @@ jobs:
           EVENTS_DEV_STAFF_TOKEN: "ci-local-staff-token-not-a-secret-0001"
           EVENTS_E2E_SCANNER: "true"
           SCANNER_E2E_CHECKOUT_WINDOW_SECONDS: "5"
-        run: npx playwright test events-scanner-offline
+        run: |
+          bash scripts/ci/wait-port-free.sh 3000
+          npx playwright test events-scanner-offline
 
       # The camera's QR decoder offline, against a PRODUCTION build. The dev
       # server references every chunk up front, so this failure cannot happen
@@ -346,6 +354,7 @@ jobs:
           SCANNER_E2E_CHECKOUT_WINDOW_SECONDS: "5"
           PLAYWRIGHT_PRODUCTION_SERVER: "true"
         run: |
+          bash scripts/ci/wait-port-free.sh 3000
           npx next build
           npx playwright test events-scanner-offline.spec.ts -g "first time the camera opens|fails its check"
 
