@@ -1,5 +1,10 @@
 # Hosted STAGING website build (accqui-web-events-stg, project accqui-rewards-staging).
 #
+# Staging-only build settings, set nowhere else:
+#   NEXT_PUBLIC_AUTH_DEFAULT_NEXT=/app/discover: sign-in without a `next` lands on
+#   Discover, because /portal needs a Supabase service-role key this deployment
+#   deliberately does not have.
+#   NEXT_PUBLIC_EVENTS_SCANNER_TRUST_DOMAIN=DEVELOPMENT:
 # This is the ONLY place NEXT_PUBLIC_EVENTS_SCANNER_TRUST_DOMAIN is set. It makes
 # the staging scanner expect the DEVELOPMENT trust domain its staging-only
 # signing key uses. Every other build (CI, local, production) leaves it unset,
@@ -22,6 +27,7 @@ steps:
           --build-arg NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$$ACTIONS_KEY" \
           --build-arg DEPLOYMENT_VERSION="$_VERSION" \
           --build-arg NEXT_PUBLIC_EVENTS_SCANNER_TRUST_DOMAIN=DEVELOPMENT \
+          --build-arg NEXT_PUBLIC_AUTH_DEFAULT_NEXT=/app/discover \
           -t "$_IMAGE" .
 images: ['$_IMAGE']
 availableSecrets:

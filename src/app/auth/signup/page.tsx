@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
 import { safeNext } from "@/lib/auth/safe-next";
+import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
 import { siteOrigin } from "@/lib/auth/site-origin";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SignUpForm } from "@/components/auth/SignUpForm";
@@ -35,7 +36,7 @@ export default async function SignUpPage({
   if (currentIdentity.ok) redirect(nextPath);
   const canRegister = registrationAllowed(browserIdentityMode());
 
-  const signinHref = `/auth/signin${nextPath !== "/portal" ? `?next=${encodeURIComponent(nextPath)}` : ""}`;
+  const signinHref = `/auth/signin${nextPath !== DEFAULT_NEXT ? `?next=${encodeURIComponent(nextPath)}` : ""}`;
 
   return (
     <AuthShell

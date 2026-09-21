@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
 import { safeNext } from "@/lib/auth/safe-next";
+import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
 import { siteOrigin } from "@/lib/auth/site-origin";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SignInForm } from "@/components/auth/SignInForm";
@@ -46,7 +47,7 @@ export default async function SignInPage({
   const currentIdentity = await currentBrowserIdentity();
   if (currentIdentity.ok && reauth !== "1") redirect(nextPath);
 
-  const signupHref = `/auth/signup${nextPath !== "/portal" ? `?next=${encodeURIComponent(nextPath)}` : ""}`;
+  const signupHref = `/auth/signup${nextPath !== DEFAULT_NEXT ? `?next=${encodeURIComponent(nextPath)}` : ""}`;
 
   return (
     <AuthShell

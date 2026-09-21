@@ -28,6 +28,7 @@ import {
 } from "@/lib/account/profile";
 import { sendMagicLink, sendPasswordResetLink } from "@/lib/email/resend";
 import { safeNext } from "@/lib/auth/safe-next";
+import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
 import { siteOrigin } from "@/lib/auth/site-origin";
 import {
   browserIdentityMode,
@@ -509,7 +510,7 @@ export async function updatePasswordAction(
     return { ok: false, message: "We couldn't update your password. Please try again." };
   }
 
-  return { ok: true, message: "Password updated. You're signed in.", redirectTo: "/portal" };
+  return { ok: true, message: "Password updated. You're signed in.", redirectTo: DEFAULT_NEXT };
 }
 
 // ─── UPDATE OWN PROFILE NAME ────────────────────────────────────────────────
