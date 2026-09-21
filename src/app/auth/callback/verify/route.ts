@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/auth/safe-next";
+import { authFlowOrigin } from "@/lib/auth/site-origin";
 import { browserIdentityMode } from "@/lib/auth/browser-identity-mode";
 import { identityPlatformCallbackDecision } from "@/lib/auth/end-user-auth-flow";
 
@@ -13,12 +14,16 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
 
-  // Same fix as signout: redirect back to the canonical site URL, not
-  // whatever Netlify branch URL the request arrived on. This matters for
-  // OAuth callbacks coming back through Netlify's deploy aliases.
-  const origin =
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
-    new URL(request.url).origin;
+  // Production remains canonical while isolated Netlify previews return to
+  // their own trusted DEPLOY_PRIME_URL. Never infer authority from Host or
+  // X-Forwarded-Host headers.
+  // Netlify may expose the immutable deploy hostname in request.url even when
+  // the browser entered through deploy-preview-N--accqui.netlify.app. Carry
+  // that original browser origin through the OAuth callback and revalidate it
+  // here so the session cookie and final redirect remain on the same host.
+  const origin = authFlowOrigin(
+    searchParams.get("returnOrigin") ?? new URL(request.url).origin,
+  );
 
   // Only allow same-site relative redirects to avoid an open-redirect. This
   // gate is shared with the auth actions, pages and hash handler — the local

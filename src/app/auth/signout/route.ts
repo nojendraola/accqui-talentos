@@ -9,6 +9,7 @@ import {
   browserIdentityUsesSupabase,
 } from "@/lib/auth/browser-identity-mode";
 import { identityPlatformCookieNames } from "@/lib/auth/identity-platform-config";
+import { authFlowOrigin } from "@/lib/auth/site-origin";
 
 export async function POST(request: Request) {
   const mode = browserIdentityMode();
@@ -17,14 +18,9 @@ export async function POST(request: Request) {
     await supabase.auth.signOut();
   }
 
-  // Bug fix: previously used `new URL(request.url).origin`. When the user
-  // arrives via a Netlify branch-deploy URL (e.g. main--accqui.netlify.app)
-  // request.url has THAT host, so the redirect kept them off the canonical
-  // accqui.com. Prefer the env-configured site URL so sign-out always
-  // returns to the canonical domain.
-  const origin =
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
-    new URL(request.url).origin;
+  // Production returns to the canonical domain; isolated Netlify previews
+  // stay on their trusted deploy URL so acceptance cannot spill into prod.
+  const origin = authFlowOrigin(new URL(request.url).origin);
   const response = NextResponse.redirect(new URL("/", origin), { status: 303 });
   if (browserIdentityUsesIdentityPlatform(mode)) {
     const names = identityPlatformCookieNames();
