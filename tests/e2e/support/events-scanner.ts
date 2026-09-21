@@ -4,7 +4,7 @@
 // unchanged); used by the release-blocker regression spec so that spec runs on
 // its own, in its own file, and cannot be skipped by a failure elsewhere.
 
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 export const SERVICE = process.env.EVENTS_API_BASE_URL?.trim();
 export const STAFF_TOKEN = process.env.EVENTS_DEV_STAFF_TOKEN?.trim();
@@ -137,4 +137,33 @@ export async function deleteScannerDatabase(page: Page): Promise<"deleted" | "er
 export async function scanText(page: Page, credential: string) {
   await page.getByTestId("scanner-input").fill(credential);
   await page.getByRole("button", { name: "Check code" }).click();
+}
+
+/**
+ * Offline for the SERVICE WORKER too, not just the page.
+ *
+ * `setOffline` alone was measured to leak: offline, a restarted scanner service
+ * worker still fetched from the server (a missing file came back 404, not a
+ * network error). A test of offline scanning then passed against code that
+ * failed on a real iPhone (21 September 2026). The context route also
+ * intercepts service-worker traffic in Chromium, so both are applied.
+ */
+export async function goTrulyOffline(context: BrowserContext, page?: Page) {
+  await context.setOffline(true);
+  await context.route("**/*", (route) => route.abort("internetdisconnected"));
+  if (page) await expect(page.getByTestId("connectivity")).toContainText("Offline");
+}
+
+export async function goBackOnline(context: BrowserContext) {
+  await context.unroute("**/*");
+  await context.setOffline(false);
+}
+
+/** Fails the test unless a never-cached asset request really cannot reach the server. */
+export async function assertTrulyOffline(page: Page) {
+  const answer = await page.evaluate(async () => {
+    try { return `HTTP ${(await fetch(`/_next/static/chunks/offline-probe-${Math.random().toString(36).slice(2)}.js`)).status}`; }
+    catch { return "network error"; }
+  });
+  expect(answer, "the test harness must be offline for the service worker as well as the page").toBe("network error");
 }

@@ -28,7 +28,8 @@
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
+import { assertTrulyOffline, goBackOnline, goTrulyOffline } from "./support/events-scanner";
 import { encode } from "uqr";
 
 const SERVICE = process.env.EVENTS_API_BASE_URL?.trim();
@@ -245,8 +246,8 @@ test("prepare online, scan offline, refuse repeats across a reload, synchronise 
   await shot(phone, "02-phone-pack-installed-online");
 
   // ── Offline: scan, then scan again ───────────────────────────────────────
-  await phoneContext.setOffline(true);
-  await expect(phone.getByTestId("connectivity")).toContainText("Offline");
+  await goTrulyOffline(phoneContext, phone);
+  await assertTrulyOffline(phone);
   const scan = (credential: string) => scanText(phone, credential);
   await scan(tickets[0].credential);
   await expect(phone.getByTestId("scan-result")).toHaveAttribute("data-decision", "ADMIT");
@@ -271,7 +272,7 @@ test("prepare online, scan offline, refuse repeats across a reload, synchronise 
   await shot(phone, "05-offline-after-reload-still-refused");
 
   // ── Reconnect and synchronise ────────────────────────────────────────────
-  await phoneContext.setOffline(false);
+  await goBackOnline(phoneContext);
   await phone.getByRole("button", { name: "Synchronise now" }).click();
   await expect(phone.getByTestId("unsynced-count")).toHaveText("0");
   expect((await overview()).admissionsReceived).toBe(1);
@@ -367,7 +368,8 @@ test("camera and manual reference scans, two tabs racing on one ticket, and a co
   // ── Replacement: new authority, and its pack already shows both admissions ─
   await activateAndPrepare(staff, event.id, labelB);
   await installPack(replacement);
-  await replacementContext.setOffline(true);
+  await goTrulyOffline(replacementContext, replacement);
+  await assertTrulyOffline(replacement);
   for (const t of tickets) {
     await scanText(replacement, t.credential);
     await expect(replacement.getByTestId("scan-result")).toHaveAttribute("data-reason", "already_admitted_before_pack");
@@ -378,31 +380,6 @@ test("camera and manual reference scans, two tabs racing on one ticket, and a co
   await Promise.all([staffContext.close(), replacementContext.close(), phoneContext.close()]);
   await cameraBrowser.close();
 });
-
-/**
- * Offline for the SERVICE WORKER too, not just the page.
- *
- * `setOffline` alone is not enough, and this was measured, not assumed: offline,
- * the worker still fetched from the server (a missing file came back 404, not a
- * network error), because a worker instance started after `setOffline` is not
- * covered by it. The decoder was then fetched silently and a test of offline
- * scanning passed against code that fails on a real iPhone. The context route
- * also intercepts service-worker traffic in Chromium, so both are applied.
- */
-async function goTrulyOffline(context: BrowserContext, page: Page) {
-  await context.setOffline(true);
-  await context.route("**/*", (route) => route.abort("internetdisconnected"));
-  await expect(page.getByTestId("connectivity")).toContainText("Offline");
-}
-
-/** Fails the test unless a never-cached asset request really cannot reach the server. */
-async function assertTrulyOffline(page: Page) {
-  const answer = await page.evaluate(async () => {
-    try { return `HTTP ${(await fetch(`/_next/static/chunks/offline-probe-${Math.random().toString(36).slice(2)}.js`)).status}`; }
-    catch { return "network error"; }
-  });
-  expect(answer, "the test harness must be offline for the service worker as well as the page").toBe("network error");
-}
 
 // ── The decoder must be part of "Offline ready" ─────────────────────────────
 // 21 September 2026, real iPhone: a scanner prepared online, badge green, went
@@ -545,7 +522,8 @@ test("lost or missing storage fails closed: no ADMIT, no offline-ready, no silen
   await expect(phone.getByTestId("offline-ready")).toHaveAttribute("data-ready", "true");
 
   // ── B: offline admission, then the journal alone disappears ──────────────
-  await phoneContext.setOffline(true);
+  await goTrulyOffline(phoneContext, phone);
+  await assertTrulyOffline(phone);
   await scanText(phone, a.tickets[0].credential);
   await expect(phone.getByTestId("scan-result")).toHaveAttribute("data-decision", "ADMIT");
   await damageStorage(phone, "journal");
@@ -562,7 +540,7 @@ test("lost or missing storage fails closed: no ADMIT, no offline-ready, no silen
   // OFFLINE reload at this point (no page error, no failed request, service worker in control),
   // which is a development-runtime behaviour recorded as an open limitation, not scanner logic.
   // The offline reload itself is covered above and in the first test.
-  await phoneContext.setOffline(false);
+  await goBackOnline(phoneContext);
   await damageStorage(phone, "database");
   await phone.reload();
   await expect(phone.getByTestId("storage-lost")).toBeVisible({ timeout: 25_000 });

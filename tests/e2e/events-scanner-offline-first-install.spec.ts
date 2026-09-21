@@ -22,8 +22,8 @@
 
 import { expect, test, type Page } from "@playwright/test";
 import {
-  SCANNER_E2E_ON, SERVICE, STAFF_TOKEN, WINDOW_SECONDS, activateAndPrepare, closeSales, dismissCookies,
-  grantDurableStorage, scanText, seedEvent,
+  SCANNER_E2E_ON, SERVICE, STAFF_TOKEN, WINDOW_SECONDS, activateAndPrepare, assertTrulyOffline, closeSales,
+  dismissCookies, goBackOnline, goTrulyOffline, grantDurableStorage, scanText, seedEvent,
 } from "./support/events-scanner";
 
 test.skip(!SERVICE || !STAFF_TOKEN || !SCANNER_E2E_ON, "set EVENTS_API_BASE_URL, EVENTS_DEV_STAFF_TOKEN and EVENTS_E2E_SCANNER=true");
@@ -72,12 +72,13 @@ test("RELEASE BLOCKER: on a first install, Offline ready is shown only once the 
   expect(scannerDocuments(), "the phone must have loaded /scanner exactly once before going offline").toBe(1);
 
   // Offline, as a relaunched app: a new tab, no connection.
-  await phoneContext.setOffline(true);
+  await goTrulyOffline(phoneContext);
   await phone.close();
   const reopened = await phoneContext.newPage();
   const navigation = await reopened.goto("/scanner").then(() => null, (error: Error) => error.message);
   expect(navigation, "Offline ready was shown, so the scanner must open offline").toBeNull();
   await expect(reopened.getByTestId("connectivity")).toContainText("Offline", { timeout: 30_000 });
+  await assertTrulyOffline(reopened);
   await expect(reopened.getByTestId("pack-status")).toBeVisible();
   await expect(reopened.getByTestId("offline-ready")).toHaveAttribute("data-ready", "true");
   await expect(reopened.getByTestId("pairing-input")).toHaveCount(0);
@@ -90,7 +91,7 @@ test("RELEASE BLOCKER: on a first install, Offline ready is shown only once the 
   await expect(reopened.getByTestId("unsynced-count")).toHaveText("1");
 
   // Back online: synchronise, then a controlled handover leaves no green result behind.
-  await phoneContext.setOffline(false);
+  await goBackOnline(phoneContext);
   await reopened.getByRole("button", { name: "Synchronise now" }).click();
   await expect(reopened.getByTestId("unsynced-count")).toHaveText("0", { timeout: 30_000 });
   await expect.poll(async () => (await overview()).admissionsReceived, { timeout: 30_000 }).toBe(1);
