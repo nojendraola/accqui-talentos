@@ -28,9 +28,9 @@ import { readFileSync } from "node:fs";
 
 export const CREDENTIAL_VERSION = "ACQT1";
 
-/** Trust domains and the code each one carries inside a credential. Only
- *  DEVELOPMENT can be produced; PRODUCTION is named so a verifier can be
- *  configured for it and refuse everything else. */
+/** Trust domains and the code each one carries inside a credential. PRODUCTION
+ *  is produced only by a production deployment that asks for it explicitly
+ *  (resolveTicketSigner); every other signer produces DEVELOPMENT. */
 export const TRUST_DOMAINS = Object.freeze({
   DEVELOPMENT: "DEV",
   PRODUCTION: "PRD",
@@ -183,14 +183,42 @@ export function resolveTicketSigner(env = process.env, { readFile = readFileSync
   //
   // `kind` is "staging" so the startup line and `issuerKind` say plainly which
   // issuer answered, rather than implying a developer's laptop key.
+  //
+  // ── THE PRODUCTION SITE ───────────────────────────────────────────────────
+  // EVENTS_TICKET_TRUST_DOMAIN=PRODUCTION (exact) selects the PRODUCTION domain
+  // for the same hosted signer: `ACQT1.PRD.prd-<keyid>…`, which only a
+  // production-built scanner accepts, and which a staging scanner refuses. It
+  // is refused outside NODE_ENV=production, and it needs its own key: a
+  // production key is a different secret from the staging one, so no single
+  // key can sign for both sides of the line. Unset keeps staging exactly as it
+  // was. Any other value is a typo, and a typo here must not issue tickets.
   const hostedKey = env.EVENTS_TICKET_SIGNING_KEY?.trim();
+  const requestedDomain = env.EVENTS_TICKET_TRUST_DOMAIN;
+  if (requestedDomain !== undefined && requestedDomain !== "" && requestedDomain !== "DEVELOPMENT"
+      && requestedDomain !== "PRODUCTION") {
+    throw new TicketCredentialError(
+      "EVENTS_TICKET_TRUST_DOMAIN must be exactly PRODUCTION or DEVELOPMENT.", "unknown_trust_domain");
+  }
   if (env.EVENTS_TICKET_ISSUANCE === "true") {
     if (!hostedKey) {
       throw new TicketCredentialError(
         "EVENTS_TICKET_ISSUANCE is on but EVENTS_TICKET_SIGNING_KEY is not set.",
         "signing_key_missing");
     }
+    if (requestedDomain === "PRODUCTION") {
+      if (env.NODE_ENV !== "production") {
+        throw new TicketCredentialError(
+          "PRODUCTION tickets can only be issued by a NODE_ENV=production deployment.",
+          "production_domain_refused");
+      }
+      return createTicketSigner(hostedKey, { trustDomain: "PRODUCTION", kind: "production" });
+    }
     return createTicketSigner(hostedKey, { trustDomain: "DEVELOPMENT", kind: "staging" });
+  }
+  if (requestedDomain === "PRODUCTION") {
+    throw new TicketCredentialError(
+      "EVENTS_TICKET_TRUST_DOMAIN=PRODUCTION is set but EVENTS_TICKET_ISSUANCE is not \"true\".",
+      "signing_key_not_enabled");
   }
   // A key present without the flag is a misconfiguration, not an invitation.
   if (hostedKey) {

@@ -50,7 +50,9 @@ describe("hosted staging scanning timing", () => {
   });
 
   it("is EXACT, so a near-miss is off rather than nearly on", () => {
-    for (const value of ["STAGING", "Staging", " staging", "true", "production", ""]) {
+    // "production" is a real value now (test/production-trust-domain.test.js),
+    // so its near-misses are the ones that must stay off.
+    for (const value of ["STAGING", "Staging", " staging", "true", "PRODUCTION", "Production", " production", ""]) {
       assert.equal(
         resolveScanningTiming({ ...STAGING, EVENTS_SCANNER_TIMING: value }), null,
         `EVENTS_SCANNER_TIMING=${JSON.stringify(value)} must not enable timing`);

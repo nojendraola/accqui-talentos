@@ -138,7 +138,8 @@ export function createStripeClient(options = {}) {
   }
   // A live key in a system with no authorization to take live payments is a
   // configuration accident worth refusing outright rather than detecting later.
-  if (secretKey.startsWith("sk_live_") && options.allowLiveKey !== true) {
+  // Restricted live keys (rk_live_) are live keys too.
+  if ((secretKey.startsWith("sk_live_") || secretKey.startsWith("rk_live_")) && options.allowLiveKey !== true) {
     throw new Error(
       "A LIVE Stripe key was supplied. This integration is authorised for test mode only; "
       + "use a key beginning sk_test_.");

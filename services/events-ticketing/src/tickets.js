@@ -78,10 +78,13 @@ function ticketView(row, count) {
     pointsApplied: row.points_applied,
     issuedAt: row.issued_at.toISOString(),
     // Stated on every ticket so no client can present it as something else.
-    validForEntry: false,
-    label: row.trust_domain === "DEVELOPMENT"
-      ? "TEST TICKET — development key, not valid for entry"
-      : "NOT VALID FOR ENTRY",
+    // Only a PRODUCTION-domain ticket is a real ticket; a development one is a
+    // test ticket wherever it is shown. (Whether a real ticket may enter NOW is
+    // the scanner's decision, not this field's.)
+    validForEntry: row.trust_domain === "PRODUCTION",
+    label: row.trust_domain === "PRODUCTION"
+      ? "Ticket"
+      : "TEST TICKET — development key, not valid for entry",
   };
 }
 
@@ -105,10 +108,10 @@ function staffTicketView(row, count) {
     payablePence: row.payable_pence,
     pointsApplied: row.points_applied,
     issuedAt: row.issued_at.toISOString(),
-    validForEntry: false,
-    label: row.trust_domain === "DEVELOPMENT"
-      ? "TEST TICKET — development key, not valid for entry"
-      : "NOT VALID FOR ENTRY",
+    validForEntry: row.trust_domain === "PRODUCTION",
+    label: row.trust_domain === "PRODUCTION"
+      ? "Ticket"
+      : "TEST TICKET — development key, not valid for entry",
   };
 }
 
@@ -126,6 +129,8 @@ export class TicketsRepository {
   }
 
   get issuerKind() { return this.signer ? this.signer.kind : "none"; }
+  /** The one trust domain this instance issues and verifies in. */
+  get trustDomain() { return this.signer?.trustDomain ?? "DEVELOPMENT"; }
   get mailerKind() { return this.mailer ? this.mailer.kind : "none"; }
 
   async #tx(fn) {
@@ -434,7 +439,16 @@ export class TicketsRepository {
       }
       const view = await this.getForOrder(orderId, delivery.member_ref);
       if (view.tickets.length === 0) throw new TicketError("No issued tickets to deliver", "not_issued");
-      const base = (this.env.EVENTS_WEBSITE_BASE_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+      // A production worker with this unset would email every buyer a link to
+      // localhost. Refuse instead: the delivery stays PENDING and is retried
+      // once the setting exists, and the tickets are already issued.
+      const configuredBase = this.env.EVENTS_WEBSITE_BASE_URL?.trim();
+      if (!configuredBase && this.env.NODE_ENV === "production") {
+        throw new TicketError(
+          "EVENTS_WEBSITE_BASE_URL is not set, so the ticket email would link nowhere. Delivery is held.",
+          "website_url_missing", 503);
+      }
+      const base = (configuredBase || "http://localhost:3000").replace(/\/+$/, "");
       const facts = {
         order: { id: orderId }, event: view.event, tickets: view.tickets,
         myTicketsUrl: `${base}/app/events/tickets`,
@@ -558,7 +572,7 @@ export class TicketsRepository {
   }
 
   /** Public verification keys for ONE trust domain. The future scanner's key set. */
-  async verificationKeys(trustDomain = "DEVELOPMENT") {
+  async verificationKeys(trustDomain = this.trustDomain) {
     const { rows } = await this.pool.query(`
       select key_id, trust_domain, algorithm, public_key_jwk, created_at
         from ticketing.ticket_signing_keys where trust_domain = $1 order by created_at`, [trustDomain]);
@@ -574,7 +588,7 @@ export class TicketsRepository {
    * NOT ADMISSION. It says nothing about whether the ticket has been used or
    * may enter; the scanner that would decide that does not exist.
    */
-  async verifyForStaff({ credential, eventId, trustDomain = "DEVELOPMENT" }) {
+  async verifyForStaff({ credential, eventId, trustDomain = this.trustDomain }) {
     const keys = new Map((await this.verificationKeys(trustDomain)).map((k) => [k.keyId, k]));
     const result = verifyCredential(credential, { trustDomain, keys, expectedEventId: eventId });
     return {

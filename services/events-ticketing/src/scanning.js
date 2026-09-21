@@ -67,20 +67,26 @@ export class ScanningError extends Error {
  * stand-ins have their own flags and none of them is read here. Turning this on
  * makes a door testable; it does not make anything else pretend.
  *
- * NO PRODUCTION POLICY IS APPROVED OR IMPLIED. The values are whatever the
- * deployment sets, they are labelled as unapproved wherever they surface, and
- * `"production"` is deliberately NOT an accepted value of this flag — there is
- * no spelling of it that claims to be a real operating policy.
+ * THE PRODUCTION SITE uses EVENTS_SCANNER_TIMING=production. It has NO
+ * defaults: the three values are the owner's operating policy (DECISIONS.md,
+ * O1–O3), and a production deployment refuses to start until each one is set
+ * explicitly. The code provides the mechanism; the numbers are the decision.
+ * "production" is accepted only under NODE_ENV=production, so a laptop or CI
+ * cannot label its timing as a real policy.
  */
 export function resolveScanningTiming(env = process.env) {
-  const hosted = env.EVENTS_SCANNER_TIMING === "staging";
+  const mode = env.EVENTS_SCANNER_TIMING;
+  if (mode === "production" && env.NODE_ENV !== "production") {
+    throw new Error('EVENTS_SCANNER_TIMING="production" is only accepted by a NODE_ENV=production deployment');
+  }
+  const hosted = mode === "staging" || mode === "production";
   if (!hosted) {
     if (env.NODE_ENV === "production") return null;
     if (env.EVENTS_DEV_SCANNER !== "true") return null;
   }
   const prefix = hosted ? "EVENTS_SCANNER" : "EVENTS_DEV_SCANNER";
   const because = hosted
-    ? 'EVENTS_SCANNER_TIMING is "staging"'
+    ? `EVENTS_SCANNER_TIMING is "${mode}"`
     : 'EVENTS_DEV_SCANNER is "true"';
   const seconds = (suffix) => {
     const name = suffix ? `${prefix}_${suffix}` : prefix;
@@ -91,9 +97,8 @@ export function resolveScanningTiming(env = process.env) {
     return Number(raw.trim());
   };
   return Object.freeze({
-    // Named so a log line, an overview and an operator all see which it is. It
-    // is never "production".
-    kind: hosted ? "staging" : "development",
+    // Named so a log line, an overview and an operator all see which it is.
+    kind: hosted ? mode : "development",
     // After sales close, a checkout already in progress may still START a
     // payment for this long. Afterwards new attempts are refused and open
     // payments are reconciled with the provider.
@@ -619,7 +624,9 @@ export class ScanningRepository {
         // overview — a timing object without a kind still says "not approved".
         timing: this.timing
           ? { ...this.timing,
-            label: `${String(this.timing.kind ?? "TEST").toUpperCase()} timing — production values are not approved` }
+            label: this.timing.kind === "production"
+              ? "PRODUCTION timing — the values configured for this deployment"
+              : `${String(this.timing.kind ?? "TEST").toUpperCase()} timing — production values are not approved` }
           : null,
       checkoutDeadline: iso(deadline),
       checkoutReconciliation: reconciliation.rows[0] ? {
@@ -704,13 +711,16 @@ export class ScanningRepository {
        where device_id = $1 and authority_epoch = $2 order by pack_version desc limit 1`,
     [device.id, device.authorityEpoch]);
     if (!rows[0]) throw new ScanningError("No pack has been prepared for this device yet", "no_pack", 404);
+    // The keys of the pack's OWN domain, never another's: a production pack
+    // ships production keys only, and a staging pack development keys only.
+    const packDomain = rows[0].document.trustDomain;
     const keys = await this.pool.query(`
       select key_id, trust_domain, algorithm, public_key_jwk from ticketing.ticket_signing_keys
-       where trust_domain = 'DEVELOPMENT' order by created_at`);
+       where trust_domain = $1 order by created_at`, [packDomain]);
     const event = await this.#eventRow(this.pool, device.eventId);
     return {
       pack: rows[0].document,
-      verificationKeys: { trustDomain: "DEVELOPMENT",
+      verificationKeys: { trustDomain: packDomain,
         keys: keys.rows.map((k) => ({ keyId: k.key_id, trustDomain: k.trust_domain, algorithm: k.algorithm, publicJwk: k.public_key_jwk })) },
       event: { id: event.id, title: event.title, startsAt: iso(event.starts_at), endsAt: iso(event.ends_at), venueName: event.venue_name },
     };
