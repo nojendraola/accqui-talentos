@@ -285,7 +285,8 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   approved journey: the customer Partners area (`/app/discover`) carries the journey
   navigation and an Events entry point, then `/app/events` → event detail → checkout →
   sample confirmation → My tickets. Prices come from the tested `src/lib/events/pricing.ts`.
-  Gated behind `EVENTS_PREVIEW_ENABLED="true"` AND `NODE_ENV !== "production"`; the whole
+  Gated behind `EVENTS_SURFACE_ENABLED="true"` (the surfaces exist) and, for sample
+  data, `EVENTS_PREVIEW_ENABLED="true"` AND `NODE_ENV !== "production"`; the whole
   subtree 404s otherwise, and the Partners entry point does not render. No Supabase
   dependency, no payment, no points movement, no email, no admissible ticket. 33 Events
   Playwright tests plus 14 guard unit tests.

@@ -462,7 +462,7 @@ got `HTTP/1.1 101 Switching Protocols`. The server was fine throughout.
 
 | Symptom | Cause |
 | --- | --- |
-| Events pages 404 | `EVENTS_PREVIEW_ENABLED=true` missing from `.env.local` |
+| Events pages 404 | `EVENTS_SURFACE_ENABLED=true` missing from `.env.local`. `EVENTS_PREVIEW_ENABLED` alone no longer opens the routes — it only permits sample data |
 | Events pages show sample data and say so | `EVENTS_API_BASE_URL` missing from `.env.local` |
 | `Another next dev server is already running` | Next 16 allows one per directory. Stop the first |
 | Service exits with `DATABASE_URL is required` | You did not `set -a; . local/env/events.env; set +a` in *that* terminal |

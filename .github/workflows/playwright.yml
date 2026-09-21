@@ -234,6 +234,7 @@ jobs:
       - name: Customer journey, sample mode
         env:
           EVENTS_PREVIEW_ENABLED: "true"
+          EVENTS_SURFACE_ENABLED: "true"
           ACCQUI_REWARDS_DESIGN_PREVIEW: "true"
         run: npx playwright test events-journey
 
@@ -273,6 +274,7 @@ jobs:
       - name: Payments and tickets, connected mode (development simulator)
         env:
           EVENTS_PREVIEW_ENABLED: "true"
+          EVENTS_SURFACE_ENABLED: "true"
           ACCQUI_REWARDS_DESIGN_PREVIEW: "true"
           EVENTS_API_BASE_URL: "http://127.0.0.1:8100"
           # The development identity, NAMED. Nobody signs in during these tests,
@@ -286,6 +288,7 @@ jobs:
       - name: Staff event administration, connected mode
         env:
           EVENTS_PREVIEW_ENABLED: "true"
+          EVENTS_SURFACE_ENABLED: "true"
           ACCQUI_REWARDS_DESIGN_PREVIEW: "true"
           EVENTS_API_BASE_URL: "http://127.0.0.1:8100"
           EVENTS_DEV_MEMBER_REF: "dev:ci-customer"
@@ -310,6 +313,7 @@ jobs:
       - name: Offline scanner, connected mode (development timing)
         env:
           EVENTS_PREVIEW_ENABLED: "true"
+          EVENTS_SURFACE_ENABLED: "true"
           EVENTS_API_BASE_URL: "http://127.0.0.1:8100"
           # "development" means a configured reference stands in for a person,
           # because this job runs no identity provider. The individual sign-in
