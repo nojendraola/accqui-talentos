@@ -79,7 +79,12 @@ describe("the HTTP Rewards client", () => {
     const balance = await withFetch(fetchStub, () => adapter([]).balance("m"));
     assert.deepEqual(balance, {
       confirmed: 2470, spendable: 1870, pending: -600, source: "rewards-service" });
-    assert.equal(calls[0].url, "http://rewards.invalid/v1/me/points");
+    // The REWARDS path. `/v1/me/points` is THIS service's own pass-through,
+    // named differently on purpose so a look-alike never starts a second
+    // authority. This assertion used to pin the inverted version, which is
+    // exactly why the unit test passed while staging answered 404.
+    assert.equal(calls[0].url, "http://rewards.invalid/v1/points/balance");
+    assert.notEqual(calls[0].url, "http://rewards.invalid/v1/me/points");
     // A member-facing READ, on the member's own credential.
     assert.equal(calls[0].headers.authorization, "Bearer member-session");
   });

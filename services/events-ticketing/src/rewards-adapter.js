@@ -447,7 +447,14 @@ export function createHttpRewardsAdapter(options = {}) {
       }
       let response;
       try {
-        response = await fetch(`${origin}/v1/me/points`, {
+        // `/v1/points/balance` is the REWARDS path. `/v1/me/points` is THIS
+        // service's own pass-through, named differently on purpose so a
+        // look-alike never starts a second authority — and calling the Rewards
+        // origin with our own path name is how that distinction got inverted.
+        // Measured against staging: `/v1/me/points` there is 404, and
+        // `/v1/points/balance` returns exactly the {confirmed, available,
+        // pending} this reads below.
+        response = await fetch(`${origin}/v1/points/balance`, {
           headers: { accept: "application/json", authorization: `Bearer ${credential}` },
           cache: "no-store",
           signal: AbortSignal.timeout(timeoutMs),
