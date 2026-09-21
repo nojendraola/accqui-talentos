@@ -2,12 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   requireSuperAdmin: vi.fn(), server: vi.fn(), admin: vi.fn(),
-  prebind: vi.fn(), revokeApi: vi.fn(), mint: vi.fn(), revalidate: vi.fn(),
+  business: vi.fn(), prebind: vi.fn(), revokeApi: vi.fn(), mint: vi.fn(), revalidate: vi.fn(),
 }));
 vi.mock("@/lib/admin/guards", () => ({ requireSuperAdmin: mocks.requireSuperAdmin }));
 vi.mock("@/lib/supabase/server", () => ({ supabaseServer: mocks.server }));
 vi.mock("@/lib/supabase/admin", () => ({ supabaseAdmin: mocks.admin }));
 vi.mock("@/lib/rewards/partner-invitation-admin-api", () => ({
+  provisionRewardsPartnerBusiness: mocks.business,
   prebindRewardsPartnerInvitation: mocks.prebind,
   revokeRewardsPartnerInvitation: mocks.revokeApi,
 }));
@@ -15,6 +16,7 @@ vi.mock("@/lib/rewards/partner-invitation-token", () => ({ mintPartnerInvitation
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
 
 import {
+  provisionPartnerBusiness,
   provisionPartnerInvitation,
   revokePartnerInvitation,
 } from "@/app/admin/rewards/partners/actions";
@@ -52,6 +54,9 @@ function fixture({ api = "prebound", revoke = "revoked", rpcRevoke = true, targe
     } }, error: null })) } }, rpc, from,
   });
   mocks.prebind.mockResolvedValue({ state: api });
+  mocks.business.mockResolvedValue({
+    state: "provisioned", partnerId, locationId: "00000000-0000-4000-8000-000000000015",
+  });
   mocks.revokeApi.mockResolvedValue({ state: revoke });
   mocks.mint.mockReturnValue({ token: "A".repeat(43), tokenHash: "b".repeat(64) });
   return { rpc, from };
@@ -61,6 +66,17 @@ function provisionForm() {
   const form = new FormData();
   form.set("userId", userId); form.set("partnerId", partnerId);
   form.set("email", "person@example.test"); form.set("displayName", "Person");
+  return form;
+}
+
+function businessForm() {
+  const form = new FormData();
+  form.set("legalName", "Example Limited"); form.set("businessDisplayName", "Example");
+  form.set("category", "Food & Drink");
+  form.set("description", "A private launch business ready for its first access invitation.");
+  form.set("tags", "local, student-friendly"); form.set("brandTint", "#102A43");
+  form.set("locationName", "Main branch"); form.set("address", "1 Test Road, London");
+  form.set("postcode", "E1 1AA"); form.set("latitude", "51.52"); form.set("longitude", "-0.07");
   return form;
 }
 
@@ -79,6 +95,16 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("partner invitation admin actions", () => {
+  it("creates a private business before invitation access and returns its exact IDs", async () => {
+    fixture();
+    const result = await provisionPartnerBusiness(initial, businessForm());
+    expect(result).toMatchObject({ ok: true, code: "provisioned", partnerId });
+    expect(mocks.business).toHaveBeenCalledWith(expect.objectContaining({
+      displayName: "Example", tags: ["local", "student-friendly"], latitude: 51.52,
+    }), "live-session", expect.any(String));
+    expect(mocks.prebind).not.toHaveBeenCalled();
+  });
+
   it("keeps creation default-off before admin or service-role access", async () => {
     vi.stubEnv("REWARDS_PARTNER_PROVISIONING_ENABLED", "false");
     await expect(provisionPartnerInvitation(initial, provisionForm())).resolves.toMatchObject({ ok: false, code: "disabled" });

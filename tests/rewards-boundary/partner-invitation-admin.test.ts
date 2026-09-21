@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   prebindRewardsPartnerInvitation,
+  provisionRewardsPartnerBusiness,
   revokeRewardsPartnerInvitation,
 } from "@/lib/rewards/partner-invitation-admin-api";
 
@@ -73,6 +74,24 @@ describe("partner invitation admin migration", () => {
 });
 
 describe("partner invitation admin API gateway", () => {
+  it("creates an exact private business shell through the gated admin bridge", async () => {
+    const body = {
+      partnerId, locationId: "00000000-0000-4000-8000-000000000005",
+      legalName: "Example Limited", displayName: "Example", category: "Food & Drink",
+      description: "A private launch business ready for its first access invitation.",
+      tags: ["local", "student-friendly"], brandTint: "#102A43", locationName: "Main branch",
+      address: "1 Test Road, London", postcode: "E1 1AA", latitude: 51.52, longitude: -0.07,
+    };
+    const request = vi.fn<typeof fetch>(async () => Response.json({
+      status: "provisioned", partnerId: body.partnerId, locationId: body.locationId,
+    }, { status: 201 }));
+    await expect(provisionRewardsPartnerBusiness(body, "session-token", "idempotency-key-0001", request))
+      .resolves.toEqual({ state: "provisioned", partnerId: body.partnerId, locationId: body.locationId });
+    const [url, options] = request.mock.calls[0];
+    expect(String(url)).toBe("https://rewards.example.test/v1/web/admin/partners/provision");
+    expect(options?.headers).toMatchObject({ authorization: "Bearer session-token", "idempotency-key": "idempotency-key-0001" });
+  });
+
   it("sends exact prebind authority with bearer and idempotency", async () => {
     const request = vi.fn<typeof fetch>(async () => Response.json({
       ...exact, staffId: "00000000-0000-4000-8000-000000000004", status: "prebound",
