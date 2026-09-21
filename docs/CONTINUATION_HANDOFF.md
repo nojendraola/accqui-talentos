@@ -104,9 +104,14 @@ rest. Events draws at most **3** (API `maxScale 1` × pool 2, plus worker 1).
 order after a webhook (`payments.js:832`, `drainOutbox({ orderId })`). The 5-minute worker is
 **recovery only**, so its cadence bounds recovery latency (≤ 5 min + ~22s), not ticket issuance.
 
-#### Test count reconciled
+#### Test count reconciled — and confirmed by CI
 
 Earlier suite **470** + 3 worker tests + 1 payments test = **474 tests, 474 pass, 0 skipped**.
+
+**CI evidence:** run `35546145310` on candidate `9969b87` (PR #81) — **success**, both jobs.
+Its log records exactly `# tests 474 / # pass 474 / # fail 0 / # skipped 0` for the Events
+service, plus the Playwright suites (121, 93, 43, 12, 6, 5 passed; 1 flaky, unrelated).
+Log preserved off-repo as `CI-35546145310-events-staging.log`.
 
 The **422** figure reported earlier was an **incomplete run**: `TEST_API_DATABASE_URL` and
 `TEST_WORKER_DATABASE_URL` were unset, so the restricted-role suites skipped silently — 52
