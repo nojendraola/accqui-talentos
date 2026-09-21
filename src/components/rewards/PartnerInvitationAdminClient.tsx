@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import {
+  provisionPartnerBusiness,
   provisionPartnerInvitation,
   revokePartnerInvitation,
   type PartnerInvitationAdminState,
@@ -32,6 +33,7 @@ export function PartnerInvitationAdminClient({ enabled, loadFailed, invitations 
   loadFailed: boolean;
   invitations: Invitation[];
 }) {
+  const [businessState, businessAction, provisioningBusiness] = useActionState(provisionPartnerBusiness, initial);
   const [createState, createAction, creating] = useActionState(provisionPartnerInvitation, initial);
   const [revokeState, revokeAction, revoking] = useActionState(revokePartnerInvitation, initial);
   const [copied, setCopied] = useState(false);
@@ -48,11 +50,33 @@ export function PartnerInvitationAdminClient({ enabled, loadFailed, invitations 
     </div>
 
     <section className="rounded-[var(--radius-lg)] border border-[var(--brand-navy)]/10 bg-white p-6 shadow-sm">
-      <h2 className="text-lg font-bold">Create partner invitation</h2>
+      <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-[var(--brand-gold)]">Step 1</p><h2 className="mt-1 text-lg font-bold">Create a private business</h2></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">Accqui staff only</span></div>
+      <p className="mt-2 text-sm text-[var(--brand-gray-admin)]">Create the business and its first branch. It remains hidden from member discovery and creates no user access, offer, points or funding.</p>
+      <form action={businessAction} className="mt-5 grid gap-4 md:grid-cols-2">
+        <label className="grid gap-1.5 text-sm font-medium">Legal business name<input required name="legalName" maxLength={200} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" /></label>
+        <label className="grid gap-1.5 text-sm font-medium">Display name<input required name="businessDisplayName" maxLength={200} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" /></label>
+        <label className="grid gap-1.5 text-sm font-medium">Category<input required name="category" maxLength={120} placeholder="Food & Drink" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" /></label>
+        <label className="grid gap-1.5 text-sm font-medium">Brand colour<input required name="brandTint" defaultValue="#102A43" pattern="#[0-9A-Fa-f]{6}" className="rounded-xl border border-slate-200 px-3 py-2.5 font-mono text-sm" /></label>
+        <label className="grid gap-1.5 text-sm font-medium md:col-span-2">Customer description<textarea required name="description" minLength={20} maxLength={1000} rows={3} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" /></label>
+        <label className="grid gap-1.5 text-sm font-medium md:col-span-2">Discovery tags<input required name="tags" placeholder="local, student-friendly, brunch" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" /><small className="font-normal text-slate-500">Comma-separated; up to 20 tags.</small></label>
+        <div className="md:col-span-2 mt-2 border-t border-slate-100 pt-4"><h3 className="text-sm font-bold">First location</h3></div>
+        <label className="grid gap-1.5 text-sm font-medium">Location name<input required name="locationName" maxLength={200} placeholder="Main branch" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" /></label>
+        <label className="grid gap-1.5 text-sm font-medium">Postcode<input required name="postcode" maxLength={12} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm uppercase" /></label>
+        <label className="grid gap-1.5 text-sm font-medium md:col-span-2">Address<input required name="address" maxLength={500} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" /></label>
+        <label className="grid gap-1.5 text-sm font-medium">Latitude<input required name="latitude" type="number" min="-90" max="90" step="any" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" /></label>
+        <label className="grid gap-1.5 text-sm font-medium">Longitude<input required name="longitude" type="number" min="-180" max="180" step="any" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" /></label>
+        <div className="md:col-span-2"><button disabled={!enabled || provisioningBusiness} className="rounded-xl bg-[var(--brand-navy)] px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45" type="submit">{provisioningBusiness ? "Creating private business…" : "Create private business"}</button></div>
+      </form>
+      <div className="mt-4"><StateMessage state={businessState} /></div>
+      {businessState.partnerId && <div className="mt-4 grid gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm"><span><strong>Business UUID:</strong> <code className="break-all">{businessState.partnerId}</code></span><span><strong>Location UUID:</strong> <code className="break-all">{businessState.locationId}</code></span></div>}
+    </section>
+
+    <section className="rounded-[var(--radius-lg)] border border-[var(--brand-navy)]/10 bg-white p-6 shadow-sm">
+      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--brand-gold)]">Step 2</p><h2 className="mt-1 text-lg font-bold">Create Business-access invitation</h2>
       <p className="mt-2 text-sm text-[var(--brand-gray-admin)]">The person must sign up and confirm their email first. Use their Supabase user UUID; email is checked only as confirmation and delivery data.</p>
       <form action={createAction} className="mt-5 grid gap-4 md:grid-cols-2">
         <label className="grid gap-1.5 text-sm font-medium">User UUID<input required name="userId" className="rounded-xl border border-slate-200 px-3 py-2.5 font-mono text-sm" /></label>
-        <label className="grid gap-1.5 text-sm font-medium">Rewards partner UUID<input required name="partnerId" className="rounded-xl border border-slate-200 px-3 py-2.5 font-mono text-sm" /></label>
+        <label className="grid gap-1.5 text-sm font-medium">Rewards partner UUID<input key={businessState.partnerId ?? "manual"} required name="partnerId" defaultValue={businessState.partnerId ?? ""} className="rounded-xl border border-slate-200 px-3 py-2.5 font-mono text-sm" /></label>
         <label className="grid gap-1.5 text-sm font-medium">Confirmed account email<input required type="email" name="email" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" /></label>
         <label className="grid gap-1.5 text-sm font-medium">Display name<input required name="displayName" maxLength={160} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" /></label>
         <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm md:col-span-2"><strong>Business access</strong><p className="mt-1 text-slate-600">The account can edit the business profile, locations and offers. V1 uses one access level for every business.</p></div>
