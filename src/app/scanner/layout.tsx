@@ -16,6 +16,15 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#101425" };
 
+// The gate below reads the ENVIRONMENT, so it has to run per request. This
+// layout is not async, so Next renders it statically and bakes in whatever the
+// flags said at BUILD time — which is nothing, because these are runtime
+// variables. Measured: in one deployment, from one set of flags, the scanner
+// API answered 401 (available) while this page answered 404 (not available).
+//
+// A feature gate that can be frozen into a build is not a feature gate.
+export const dynamic = "force-dynamic";
+
 export default function ScannerLayout({ children }: { children: React.ReactNode }) {
   if (!isEventsSurfaceEnabled() || !scanningAvailable()) notFound();
   return (
