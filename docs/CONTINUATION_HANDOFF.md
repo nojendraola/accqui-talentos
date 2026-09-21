@@ -48,6 +48,35 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
 ## 1. Current state and next steps
 
+### DEPLOYMENT TRIGGERS VERIFIED, AND THE RELEASE SEQUENCE (22 September 2026, ~00:30 BST)
+
+**Heads:**
+- Rewards #19: `acc1e1e` (main `89eb033` + Events + guard + deploy rules).
+- Rules-only PR accqui-mobile #22: `ae67f88`.
+- Website #87: `9d5afb6` (main `4a171dc` + staging line `7f73565`).
+
+**GitHub Actions is refused for the account** ("recent account payments have failed or your spending limit needs to be increased"), so these heads have no CI.
+- Local evidence, website: typecheck, lint, 101 unit files, 99 Rewards boundary tests, lexicon gate, production build.
+- Local evidence, Rewards: backend typecheck, 258 backend tests, 35 static checks, and on a throwaway database the migrations, 140 grant checks and both integration suites.
+
+**Verified triggers:**
+- `accqui.com` = Firebase Hosting → Cloud Run `accqui-web-production` (project `accqui-rewards-production`).
+  - Last revision 16 September (Cloud Build `3f26588f`, shown by `/api/health`), unchanged through about 20 `main` merges since.
+  - No Cloud Build triggers exist in the production or staging projects.
+  - Production Rewards API and worker were last deployed on 16 September.
+  - **So a merge to `main` does not deploy GCP production.**
+- **`accqui.netlify.app` is still live on the PRODUCTION Supabase project** (`kslhjgbv…`, the same as accqui.com). It serves client code from `main`'s #84 (merged 18:53 BST on 21 September), which accqui.com lacks.
+  - What republishes it (production-branch auto-publish or a manual deploy) is **NOT verified**: the Netlify dashboard needs the owner's sign-in.
+  - Treat a `main` merge as likely to publish there until that is checked.
+
+**Probe-removal mechanism and prevention:**
+- The mechanism is in accqui-mobile `infra/gcp/STAGING_DEPLOY.md` ("Preventing a repeat").
+- Prevention is three layers:
+  - an `AGENTS.md` rule for agents
+  - an hourly contract-watch workflow
+  - IAM enforcement, which is the owner's decision
+- Layers 1 and 2 take effect only once #22 is on `main`.
+
 ### MERGE RECOMMENDATION — candidates final (21 September 2026, ~23:45 BST)
 
 **Candidates:**
