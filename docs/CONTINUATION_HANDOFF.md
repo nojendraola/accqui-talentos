@@ -80,7 +80,7 @@ ancestors): zero Events routes.
 - `main`'s `grants.sql` lacks the Events points grants but does not revoke them (its only REVOKE is
   `CREATE ON SCHEMA`), so the 01:00 grants should persist. Not yet proven on the live database.
 
-**Combined candidate — `claude/staging-combined-rent-events` at `0aaa710` (accqui-mobile).** `main`
+**Combined candidate — `claude/staging-combined-rent-events`, first at `0aaa710`, now `9049440` (see UPDATE).** `main`
 (494a38b) merged with `dc46107`, keeping both:
 - config: both write capabilities, `partner-operations` and `events`.
 - dependencies: firebase-admin 14.4.0 (the Events bump, exact-pinned in main's style) and main's
@@ -98,6 +98,23 @@ lifecycle. Their manual rent evidence tests passed in CI.
 
 Known pre-existing gap (not introduced here): `scripts/db/verify-grants.mjs` has NO Events-points checks
 on either line.
+
+**UPDATE 17:10 — the other session kept deploying, and the candidate was refreshed to match.**
+- 16:52 build `e77c2996` → image `a7f9b455…` = accqui-mobile `main` **`af81421`** (PR #17, content-matched,
+  identical tree to `17298f6`). Revisions 00041/00042 (16:56/16:58). Migration run `t6fzd` at 16:55:
+  "0 applied, 17 already present", so the schema is unchanged since 16:33.
+- 17:01 revision **00043-qgq**: same image, config only. `SUPABASE_ALLOWED_WRITE_CAPABILITIES` went from
+  `catalogue-personalization,rent` to `catalogue-personalization,rent,partner-operations`.
+- **Refreshed candidate: `9049440`** = `0aaa710` + `af81421` (merged cleanly). CI, Staging gate and
+  Container smoke are green, with the same Postgres suites, 0 skips, 116 grant checks and migrations
+  17 fresh / 0 re-run. The policy file is byte-identical to live (`32afa5c5…`, which matches
+  `ACCQUI_APPROVED_POLICY_SHA256` on 00043), so no new policy approval is needed. Every file that differs
+  from the live source is one the Events line itself changes.
+- **Config the redeploy needs:** Events revision 00037 had `SUPABASE_ALLOWED_WRITE_CAPABILITIES =
+  catalogue-personalization,events`. The live value has lost `events`. The member lookup does not need it,
+  but `POST /v1/service/events/points/holds` refuses without it ("Points spending is not enabled for web
+  accounts"). A redeploy therefore needs `catalogue-personalization,rent,partner-operations,events`, a
+  value the other session is actively editing. Coordinate before setting it.
 
 **NOT deployed.** Redeploying Rewards overwrites the other session's revision, so it needs coordination
 first. Affected on redeploy: `accqui-rewards-api-staging` (and the migration job, as a no-op). Not
