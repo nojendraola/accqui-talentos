@@ -317,7 +317,15 @@ function parseBalance(value: unknown): LivePointsBalance {
   const item = record(value, "points balance");
   return {
     available: integer(item.available, "available points"),
-    pending: integer(item.pending, "pending points"),
+    // PENDING IS SIGNED. It is the encumbered figure: an open Events points
+    // hold is a NEGATIVE pending entry, which is how a hold reduces what can be
+    // spent without touching the confirmed total. Requiring it to be >= 0
+    // rejected the balance of every member holding one — and because one bad
+    // field fails the whole snapshot, that surfaced as "— pts" AND an empty
+    // partner list, for a member whose only crime was buying a ticket.
+    //
+    // Measured on staging: {"available":0,"pending":-2000,"confirmed":2000}.
+    pending: integer(item.pending, "pending points", Number.MIN_SAFE_INTEGER),
     confirmed: integer(item.confirmed, "confirmed points"),
     asOf: text(item.asOf, "balance timestamp"),
   };
