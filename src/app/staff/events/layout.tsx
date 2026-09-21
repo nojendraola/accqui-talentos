@@ -35,6 +35,12 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 const SIGN_IN = "/auth/signin?next=%2Fstaff%2Fevents";
+// The SERVICE refused a session this browser still holds. Without `reauth=1`
+// the sign-in page sees the cookie, decides the person is signed in and sends
+// them straight back here, which refuses again: a redirect loop the browser
+// ends with "too many redirects" (21 September 2026). My tickets already
+// does this for the same reason.
+const REAUTH = "/auth/signin?reauth=1&next=%2Fstaff%2Fevents";
 
 export default async function EventStaffLayout({ children }: { children: React.ReactNode }) {
   const mode = scanningMode();
@@ -62,7 +68,7 @@ export default async function EventStaffLayout({ children }: { children: React.R
   } catch (error) {
     if (error instanceof ScanningSessionRequired) redirect(SIGN_IN);
     if (error instanceof ScanningServiceError) {
-      if (error.status === 401) redirect(SIGN_IN);
+      if (error.status === 401) redirect(REAUTH);
       if (error.status === 503) return <Unavailable message={error.message} />;
     }
     throw error;

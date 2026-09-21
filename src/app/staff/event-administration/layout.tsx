@@ -57,6 +57,12 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 const SIGN_IN = "/auth/signin?next=%2Fstaff%2Fevent-administration";
+// The SERVICE refused a session this browser still holds. Without `reauth=1`
+// the sign-in page sees the cookie, decides the person is signed in and sends
+// them straight back here, which refuses again: a redirect loop the browser
+// ends with "too many redirects" (21 September 2026). My tickets already
+// does this for the same reason.
+const REAUTH = "/auth/signin?reauth=1&next=%2Fstaff%2Fevent-administration";
 
 export default async function EventAdministrationLayout({ children }: { children: React.ReactNode }) {
   if (administrationMode() === "off") notFound();
@@ -70,7 +76,7 @@ export default async function EventAdministrationLayout({ children }: { children
   } catch (error) {
     if (error instanceof StaffSessionRequired) redirect(SIGN_IN);
     if (error instanceof AdministrationError) {
-      if (error.status === 401) redirect(SIGN_IN);
+      if (error.status === 401) redirect(REAUTH);
       if (error.status === 403) return <NoGrant message={error.message} />;
       if (error.status === 503) return <Unavailable message={error.message} />;
     }
