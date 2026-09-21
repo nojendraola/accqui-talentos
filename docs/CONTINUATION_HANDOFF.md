@@ -48,6 +48,39 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
 ## 1. Current state and next steps
 
+### RESTORED — shared staging Rewards + Events fixes deployed (21 September 2026, ~18:00 BST)
+
+Owner-authorised. Nothing overwritten blindly: live state was reconciled first (API 00043 = `main` af81421,
+unchanged since 17:01; no newer builds or migration runs).
+
+- **Rewards:** Cloud Build `4decd425` (repo pipeline, `_APPLY=0` explicit; build, smoke, runtime contract,
+  push; "Deploy skipped" confirmed) built `launch-lite-backend@sha256:80b2aa95…`. Its uploaded source is
+  byte-identical to **`9049440`** (538 files, 0 differ). Migration job → that image, run `qtfrx`:
+  "0 applied, 17 already present", grants re-applied (combined file, incl. Events points), 116 grant checks
+  passed. API **`accqui-rewards-api-staging-00044-bh9`** (100%): config diff vs 00043 is exactly two
+  items, the image and `SUPABASE_ALLOWED_WRITE_CAPABILITIES` += `events`
+  (`catalogue-personalization,rent,partner-operations,events`). Worker service untouched (still `34f572e7`).
+- **Verified (read-only):** Events `/v1/event-staff/me` 200, rewards-verified `accqui:3235527a…`; balance
+  2000/2000/0 via Events and Rewards; Events service routes mounted (JSON `service_authentication_required`
+  without the service credential, not an HTML 404); member holds read 200 through `accqui_api`, where
+  paid order `b7b5b027` shows hold `redeemed`, 1000 pts; rent `/v1/rent/evidence-submissions` 200;
+  `/v1/rent/overview` 503 `feature_unavailable` (automatic detection off, as configured). No 5xx or DB
+  permission errors on 00044.
+- **Events/website at `e9c17f6`** (CI green, both jobs): API `accqui-events-api-stg-00008-lcw`, worker job,
+  website `accqui-web-events-stg-00012-6zp`. Includes 66c152b (identity classification), 53d7f34 (staff
+  `reauth=1`), ac0600a (stub codes), e9c17f6 (staging default sign-in → `/app/discover` via an
+  exact-allow-list build setting; production keeps `/portal`; no service-role key).
+- **Browser (Playwright, credentials on stdin, no artefacts): 24/24.** Sign-in (no next) lands on
+  /app/discover; sign-in with next=door page returns there; no loop. Discover → Events → details; My tickets
+  on Discover/Events (desktop and mobile), absent on home/rewards/journeys; 2 QR codes plus both
+  references; 2,000 pts; staff administration and door page accessible. The phone-test event is
+  SALES_CLOSED, and the catalogue shows PUBLISHED only (SALES_CLOSED→PUBLISHED is forbidden), so the
+  listing/details step used synthetic event `318b26c8` ("[STAGING TEST] Discovery check"), created,
+  published, verified, then CANCELLED. No orders.
+- **Door state:** `8ba8b553` SURRENDERED (0 admissions); 4 pairings RETIRED; `a4df2ff3` "Door phone new"
+  REGISTERED at 16:36 (iPhone Safari UA; possibly the Home Screen app). No ACTIVE device. Blockers:
+  EVENT_OVER, NO_ACTIVE_DEVICE.
+
 ### SHARED STAGING INCIDENT — Rewards redeployed without Events (21 September 2026, 16:34 BST)
 
 **Status: Events staging is BLOCKED. Nothing has been rolled back or overwritten. A combined candidate is
