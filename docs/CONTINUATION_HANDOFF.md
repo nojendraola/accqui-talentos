@@ -48,6 +48,84 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
 ## 1. Current state and next steps
 
+### SHARED STAGING INCIDENT — Rewards redeployed without Events (21 September 2026, 16:34 BST)
+
+**Status: Events staging is BLOCKED. Nothing has been rolled back or overwritten. A combined candidate is
+ready and is waiting for coordination with the other active workstream.**
+
+**What happened.** Between 16:34 and 16:37 BST, `accqui-rewards-api-staging` was redeployed three times
+(revisions 00038 and 00039 crashed on the policy-hash check; 00040-fzg serves 100%). The audit account is
+`ola@accqui.com`, which does NOT identify which person or session did it. From 16:38:27 Rewards answers
+`POST /v1/service/events/members/resolve` with 404 (200 all day until 16:36:16), so Events can resolve no
+customer or staff identity at all. The same account also enabled Document AI, created the
+`accqui-rent-evidence-staging-872601241637` bucket and the `accquiDocumentProcessor` role, and changed
+project IAM (16:39–16:40).
+
+**Source, established by content, not by the account.** Cloud Build `4187912e` built image
+`launch-lite-backend@sha256:e41cc34e…` from an uploaded working tree with no commit recorded
+(`COMMIT_SHA:-unavailable`). Every file in that tarball is byte-identical to **accqui-mobile `origin/main`
+at `494a38b`** (PR #16, "reserve existing migration version 16"). The 16:20 build `c1c59911` matches
+`461d6b6` (PR #15) exactly. `main` contains none of the 12 Events-line commits (`dc46107` and
+ancestors): zero Events routes.
+
+**Database, read from the migration job logs.**
+- 16:24 run (`dwzzj`, image `6b4eeedd`) FAILED. Their file was `016_manual_rent_evidence.sql`, but version
+  016 was already recorded as OUR `016_event_points_service_fencing.sql` (sha256 `6a051dbe…`). The runner
+  correctly refused.
+- 16:33 run (`cwx69`, image `e41cc34e` = `494a38b`) SUCCEEDED. SKIP 001–016 (checksums verified),
+  APPLY `017_manual_rent_evidence.sql` (`d49051f4…`), grants re-applied from `main`, 116 grant checks passed.
+- 017 is additive for Events: a new table, a nullable `ledger_entries.source_rent_evidence_id`, a check
+  that constrains only `rent_evidence_earn` rows, and the event-type list rebuilt with nothing removed
+  (`event_ticket_redeem` kept, `rent_evidence_earn` added).
+- `main`'s `grants.sql` lacks the Events points grants but does not revoke them (its only REVOKE is
+  `CREATE ON SCHEMA`), so the 01:00 grants should persist. Not yet proven on the live database.
+
+**Combined candidate — `claude/staging-combined-rent-events` at `0aaa710` (accqui-mobile).** `main`
+(494a38b) merged with `dc46107`, keeping both:
+- config: both write capabilities, `partner-operations` and `events`.
+- dependencies: firebase-admin 14.4.0 (the Events bump, exact-pinned in main's style) and main's
+  google-auth-library 10.5.0. Lockfile regenerated.
+- grants.sql: the rent-evidence grants and the event-points grants.
+- routes: Events member lookup and holds (create / list / payment-attempt / clear / redeem / release),
+  plus `/v1/rent/evidence-submissions`.
+- migrations: all 17 files byte-identical to what the live database records. A deploy applies NOTHING.
+
+CI on `0aaa710`: CI, Staging gate and Container smoke all green. The Staging gate ran 001→017 fresh,
+re-ran idempotently (0 applied), passed 116 grant checks, and on real Postgres with 0 skips passed
+Events points HTTP surface (includes "resolves an existing member every time, and never creates a second
+one"), Events points holds, both partner-invitation activation suites (the race fix), and the rent reward
+lifecycle. Their manual rent evidence tests passed in CI.
+
+Known pre-existing gap (not introduced here): `scripts/db/verify-grants.mjs` has NO Events-points checks
+on either line.
+
+**NOT deployed.** Redeploying Rewards overwrites the other session's revision, so it needs coordination
+first. Affected on redeploy: `accqui-rewards-api-staging` (and the migration job, as a no-op). Not
+affected: the Events API, the Events worker, the website.
+
+**Website defects found by this incident (fixed on `claude/events-staging-deploy`, NOT deployed):**
+1. `66c152b`: the Events identity checks (customer, staff, event staff) turned ANY Rewards refusal into
+   401 "Please sign in again". A missing route (Express's default HTML 404) therefore looked like a bad
+   session. Now only `customer_session_required` / `customer_session_invalid` (plus `_expired`) produce 401.
+   Anything else is 503 `identity_unavailable`. New test: real adapter, real HTTP server, 22 cases (fails
+   12 without the fix). Two old tests used invented codes (`not_a_session`, `nope`). They now use the real
+   contract code and keep the invented one as a separate expects-503 case. Service suite 222/222.
+2. `53d7f34`: both staff layouts redirected a service 401 to a plain sign-in URL. The sign-in page saw the
+   cookie and sent the person straight back, so they looped until "too many redirects". Now they use the
+   existing `reauth=1` loop-breaker, as My tickets already did. Test: 6 cases, fails 2 without. Web unit
+   1493/1493.
+3. Recorded only, NOT fixed: `/portal` returns 500 `SUPABASE_SERVICE_ROLE_KEY is not set` on this
+   deployment, and it is the sign-in page's default destination. Do NOT add a service-role key to hide
+   it. The fix is a staging default destination or a graceful portal. Owner to decide.
+
+**Scanner / phone-test state (preserved).** Paid order `b7b5b027` is PAID/ISSUED with 2 tickets
+(`77C42-1C39B`, `7EFD7-52C6B`) and 0 admissions. Device `8ba8b553` (Google app in-app browser) completed a
+clean handover (SURRENDERED 16:21:42, 0 admissions). Pairings `857e5f59`, `991a5397`, `7a66fb18` and
+`03f91608` are RETIRED. No active scanner. The window expired at 15:15 (`EVENT_OVER`), and the event is
+SALES_CLOSED, version 4. Leave it inactive until Rewards is restored. The Google app's in-app browser
+does NOT grant persistent storage, so the next pairing must be a Safari **Home Screen** web app. Staging
+scanner trust-domain fix `6cabcc0` is deployed (website revision `00011-pzm`).
+
 ### Events staging is DEPLOYED — URL, what works, what does not (21 September 2026)
 
 **https://accqui-web-events-stg-iri6v57qwq-nw.a.run.app**
