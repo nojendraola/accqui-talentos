@@ -10,7 +10,7 @@ import { hashPartnerInvitationToken, isPartnerInvitationToken } from "@/lib/rewa
 const claim = z.object({
   invitation_id: z.uuid(),
   partner_id: z.uuid(),
-  role: z.enum(["owner", "manager", "staff", "readonly"]),
+  role: z.literal("manager"),
   claim_state: z.enum(["claimed", "busy", "active"]),
 });
 

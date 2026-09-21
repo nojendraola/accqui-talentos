@@ -9,7 +9,7 @@ const component = readFileSync(new URL("../../src/components/rewards/PartnerInvi
 const authority = {
   invitationId: "00000000-0000-4000-8000-000000000001",
   partnerId: "00000000-0000-4000-8000-000000000002",
-  role: "readonly" as const,
+  role: "manager" as const,
 };
 
 beforeEach(() => {

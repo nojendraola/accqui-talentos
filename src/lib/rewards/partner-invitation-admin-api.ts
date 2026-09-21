@@ -1,20 +1,21 @@
 import "server-only";
 import { z } from "zod";
 
-const authority = z.object({
+const exactIds = z.object({
   invitationId: z.uuid(),
   partnerId: z.uuid(),
   userId: z.uuid(),
-  role: z.enum(["owner", "manager", "readonly"]),
 });
-const prebindInput = authority.extend({
+const prebindAuthority = exactIds.extend({ role: z.literal("manager") });
+const revokeAuthority = exactIds.extend({ role: z.enum(["owner", "manager", "readonly"]) });
+const prebindInput = prebindAuthority.extend({
   email: z.email().max(320),
   displayName: z.string().trim().min(1).max(160),
 });
-const revokeInput = authority.extend({ reason: z.string().trim().min(3).max(1000) });
-const prebindAck = authority.extend({ status: z.literal("prebound"), staffId: z.uuid() });
-const revokeAck = authority.extend({ status: z.literal("revoked"), staffId: z.uuid() });
-type ExactAuthority = z.infer<typeof authority>;
+const revokeInput = revokeAuthority.extend({ reason: z.string().trim().min(3).max(1000) });
+const prebindAck = prebindAuthority.extend({ status: z.literal("prebound"), staffId: z.uuid() });
+const revokeAck = revokeAuthority.extend({ status: z.literal("revoked"), staffId: z.uuid() });
+type ExactAuthority = z.infer<typeof revokeAuthority>;
 type AdminAck = z.infer<typeof prebindAck> | z.infer<typeof revokeAck>;
 
 export type PartnerAdminApiResult =
