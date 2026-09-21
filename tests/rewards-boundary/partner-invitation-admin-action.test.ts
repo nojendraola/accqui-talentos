@@ -60,7 +60,7 @@ function fixture({ api = "prebound", revoke = "revoked", rpcRevoke = true, targe
 function provisionForm() {
   const form = new FormData();
   form.set("userId", userId); form.set("partnerId", partnerId);
-  form.set("email", "person@example.test"); form.set("displayName", "Person"); form.set("role", "manager");
+  form.set("email", "person@example.test"); form.set("displayName", "Person");
   return form;
 }
 

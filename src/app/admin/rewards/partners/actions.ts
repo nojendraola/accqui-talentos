@@ -24,8 +24,8 @@ const provisionInput = z.object({
   partnerId: z.uuid(),
   email: z.email().max(320).transform((value) => value.toLowerCase()),
   displayName: z.string().trim().min(1).max(160),
-  role: z.enum(["owner", "manager", "readonly"]),
 });
+const BUSINESS_ACCESS_ROLE = "manager" as const;
 const revokeInput = z.object({
   invitationId: z.uuid(),
   userId: z.uuid(),
@@ -79,7 +79,6 @@ export async function provisionPartnerInvitation(
     partnerId: formData.get("partnerId"),
     email: formData.get("email"),
     displayName: formData.get("displayName"),
-    role: formData.get("role"),
   });
   if (!parsed.success) return failed("Check the user, business and contact details.", "invalid");
 
@@ -105,7 +104,7 @@ export async function provisionPartnerInvitation(
     p_invitation_id: proposedInvitationId,
     p_user_id: parsed.data.userId,
     p_partner_id: parsed.data.partnerId,
-    p_role: parsed.data.role,
+    p_role: BUSINESS_ACCESS_ROLE,
     p_token_hash: credential.tokenHash,
     p_authorised_by: session.actor.userId,
     p_expires_at: expiresAt,
@@ -122,7 +121,7 @@ export async function provisionPartnerInvitation(
     invitationId,
     partnerId: parsed.data.partnerId,
     userId: parsed.data.userId,
-    role: parsed.data.role,
+    role: BUSINESS_ACCESS_ROLE,
     email: parsed.data.email,
     displayName: parsed.data.displayName,
   }, session.accessToken, randomUUID());
@@ -138,11 +137,11 @@ export async function provisionPartnerInvitation(
   const invitation = await db.from("rewards_partner_invitations")
     .select("id, access_id, user_id, partner_id, role, status")
     .eq("id", invitationId).eq("user_id", parsed.data.userId)
-    .eq("partner_id", parsed.data.partnerId).eq("role", parsed.data.role)
+    .eq("partner_id", parsed.data.partnerId).eq("role", BUSINESS_ACCESS_ROLE)
     .eq("status", "pending").maybeSingle();
   const access = invitation.data ? await db.from("rewards_partner_access")
     .select("id").eq("id", invitation.data.access_id).eq("user_id", parsed.data.userId)
-    .eq("partner_id", parsed.data.partnerId).eq("role", parsed.data.role)
+    .eq("partner_id", parsed.data.partnerId).eq("role", BUSINESS_ACCESS_ROLE)
     .eq("status", "invited").maybeSingle() : null;
   const origin = invitationOrigin();
   if (invitation.error || !invitation.data || !access || access.error || !access.data || !origin) {
@@ -153,7 +152,7 @@ export async function provisionPartnerInvitation(
   return {
     ok: true,
     code: authority.data[0].provision_state,
-    message: `${parsed.data.role === "readonly" ? "Readonly" : parsed.data.role === "owner" ? "Owner" : "Manager"} invitation is ready. Copy it now; Accqui never stores the plaintext link.`,
+    message: "Business invitation is ready. Copy it now; Accqui never stores the plaintext link.",
     invitationUrl: `${origin}/partners/invitations/accept#${credential.token}`,
   };
 }

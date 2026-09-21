@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 
-const role = z.enum(["owner", "manager", "staff", "readonly"]);
+const role = z.literal("manager");
 const activation = z.object({
   invitationId: z.uuid(),
   partnerId: z.uuid(),
