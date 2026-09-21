@@ -10,12 +10,91 @@
 // the browser (HashSessionHandler is a client component) and takes its origin
 // as a parameter precisely so it never reads the environment.
 //
-// Note the fallback differs from /auth/callback/verify, which falls back to the
-// REQUEST origin on purpose so an OAuth callback arriving on a Netlify deploy
-// alias returns to that alias. Here there is no request to fall back to.
+// Production must stay pinned to the canonical site. Netlify previews and
+// branch deploys, however, are isolated acceptance environments: sending an
+// OAuth callback to the production host crosses that boundary and can make a
+// staging test operate on production. Netlify supplies DEPLOY_PRIME_URL as the
+// stable URL for the current preview/branch deploy, so use it only in those
+// non-production contexts and only when it belongs to this Netlify site.
+
+type SiteOriginEnv = Partial<
+  Record<
+    "CONTEXT" | "DEPLOY_PRIME_URL" | "NEXT_PUBLIC_SITE_URL" | "SITE_NAME",
+    string
+  >
+>;
+
+const PRODUCTION_ORIGIN = "https://accqui.com";
+
+export function siteOriginFromEnv(env: SiteOriginEnv): string {
+  if (env.CONTEXT === "deploy-preview" || env.CONTEXT === "branch-deploy") {
+    try {
+      const candidate = new URL(env.DEPLOY_PRIME_URL ?? "");
+      const siteName = env.SITE_NAME?.trim().toLowerCase();
+      const expectedSuffix = siteName ? `--${siteName}.netlify.app` : null;
+      if (
+        candidate.protocol === "https:" &&
+        expectedSuffix &&
+        candidate.hostname.toLowerCase().endsWith(expectedSuffix)
+      ) {
+        return candidate.origin;
+      }
+    } catch {
+      // Fail closed to the configured canonical origin below.
+    }
+  }
+
+  try {
+    return new URL(env.NEXT_PUBLIC_SITE_URL ?? PRODUCTION_ORIGIN).origin;
+  } catch {
+    return PRODUCTION_ORIGIN;
+  }
+}
+
+/**
+ * Select the origin for a browser auth flow without trusting forwarded-host
+ * headers. The candidate comes from window.location.origin or request.url and
+ * is accepted only when it is canonical or belongs to this Netlify site.
+ */
+export function authFlowOriginFromEnv(
+  rawCandidate: string | null | undefined,
+  env: SiteOriginEnv,
+): string {
+  const canonical = siteOriginFromEnv(env);
+  if (typeof rawCandidate !== "string" || rawCandidate === "") return canonical;
+
+  try {
+    const candidate = new URL(rawCandidate);
+    if (candidate.origin === canonical) return candidate.origin;
+
+    const siteName = env.SITE_NAME?.trim().toLowerCase() || "accqui";
+    if (
+      candidate.protocol === "https:" &&
+      candidate.hostname.toLowerCase().endsWith(`--${siteName}.netlify.app`)
+    ) {
+      return candidate.origin;
+    }
+  } catch {
+    // Fail closed to the canonical origin.
+  }
+
+  return canonical;
+}
+
+export function authFlowOrigin(rawCandidate: string | null | undefined): string {
+  return authFlowOriginFromEnv(rawCandidate, {
+    CONTEXT: process.env.CONTEXT,
+    DEPLOY_PRIME_URL: process.env.DEPLOY_PRIME_URL,
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+    SITE_NAME: process.env.SITE_NAME,
+  });
+}
 
 export function siteOrigin(): string {
-  return (
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? "https://accqui.com"
-  );
+  return siteOriginFromEnv({
+    CONTEXT: process.env.CONTEXT,
+    DEPLOY_PRIME_URL: process.env.DEPLOY_PRIME_URL,
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+    SITE_NAME: process.env.SITE_NAME,
+  });
 }

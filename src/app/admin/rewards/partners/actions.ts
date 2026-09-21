@@ -24,11 +24,13 @@ const provisionInput = z.object({
   partnerId: z.uuid(),
   email: z.email().max(320).transform((value) => value.toLowerCase()),
   displayName: z.string().trim().min(1).max(160),
+  role: z.enum(["owner", "manager", "readonly"]),
 });
 const revokeInput = z.object({
   invitationId: z.uuid(),
   userId: z.uuid(),
   partnerId: z.uuid(),
+  role: z.enum(["owner", "manager", "readonly"]),
   reason: z.string().trim().min(3).max(1000),
 });
 
@@ -77,6 +79,7 @@ export async function provisionPartnerInvitation(
     partnerId: formData.get("partnerId"),
     email: formData.get("email"),
     displayName: formData.get("displayName"),
+    role: formData.get("role"),
   });
   if (!parsed.success) return failed("Check the user, business and contact details.", "invalid");
 
@@ -102,7 +105,7 @@ export async function provisionPartnerInvitation(
     p_invitation_id: proposedInvitationId,
     p_user_id: parsed.data.userId,
     p_partner_id: parsed.data.partnerId,
-    p_role: "readonly",
+    p_role: parsed.data.role,
     p_token_hash: credential.tokenHash,
     p_authorised_by: session.actor.userId,
     p_expires_at: expiresAt,
@@ -119,7 +122,7 @@ export async function provisionPartnerInvitation(
     invitationId,
     partnerId: parsed.data.partnerId,
     userId: parsed.data.userId,
-    role: "readonly",
+    role: parsed.data.role,
     email: parsed.data.email,
     displayName: parsed.data.displayName,
   }, session.accessToken, randomUUID());
@@ -135,11 +138,11 @@ export async function provisionPartnerInvitation(
   const invitation = await db.from("rewards_partner_invitations")
     .select("id, access_id, user_id, partner_id, role, status")
     .eq("id", invitationId).eq("user_id", parsed.data.userId)
-    .eq("partner_id", parsed.data.partnerId).eq("role", "readonly")
+    .eq("partner_id", parsed.data.partnerId).eq("role", parsed.data.role)
     .eq("status", "pending").maybeSingle();
   const access = invitation.data ? await db.from("rewards_partner_access")
     .select("id").eq("id", invitation.data.access_id).eq("user_id", parsed.data.userId)
-    .eq("partner_id", parsed.data.partnerId).eq("role", "readonly")
+    .eq("partner_id", parsed.data.partnerId).eq("role", parsed.data.role)
     .eq("status", "invited").maybeSingle() : null;
   const origin = invitationOrigin();
   if (invitation.error || !invitation.data || !access || access.error || !access.data || !origin) {
@@ -150,7 +153,7 @@ export async function provisionPartnerInvitation(
   return {
     ok: true,
     code: authority.data[0].provision_state,
-    message: "Readonly invitation is ready. Copy it now; Accqui never stores the plaintext link.",
+    message: `${parsed.data.role === "readonly" ? "Readonly" : parsed.data.role === "owner" ? "Owner" : "Manager"} invitation is ready. Copy it now; Accqui never stores the plaintext link.`,
     invitationUrl: `${origin}/partners/invitations/accept#${credential.token}`,
   };
 }
@@ -161,7 +164,7 @@ export async function revokePartnerInvitation(
 ): Promise<PartnerInvitationAdminState> {
   const parsed = revokeInput.safeParse({
     invitationId: formData.get("invitationId"), userId: formData.get("userId"),
-    partnerId: formData.get("partnerId"), reason: formData.get("reason"),
+    partnerId: formData.get("partnerId"), role: formData.get("role"), reason: formData.get("reason"),
   });
   if (!parsed.success) return failed("A valid invitation and revocation reason are required.", "invalid");
   let session;
@@ -171,7 +174,7 @@ export async function revokePartnerInvitation(
   }
 
   const api = await revokeRewardsPartnerInvitation({
-    ...parsed.data, role: "readonly",
+    ...parsed.data,
   }, session.accessToken, randomUUID());
   if (api.state !== "revoked") {
     return failed("Rewards has not confirmed revocation. Access is not reported as revoked; retry now.", api.state);
@@ -182,7 +185,7 @@ export async function revokePartnerInvitation(
     p_invitation_id: parsed.data.invitationId,
     p_user_id: parsed.data.userId,
     p_partner_id: parsed.data.partnerId,
-    p_role: "readonly",
+    p_role: parsed.data.role,
     p_authorised_by: session.actor.userId,
     p_reason: parsed.data.reason,
   });
@@ -191,7 +194,7 @@ export async function revokePartnerInvitation(
   }
   const invitation = await db.from("rewards_partner_invitations").select("status")
     .eq("id", parsed.data.invitationId).eq("user_id", parsed.data.userId)
-    .eq("partner_id", parsed.data.partnerId).eq("role", "readonly")
+    .eq("partner_id", parsed.data.partnerId).eq("role", parsed.data.role)
     .eq("status", "revoked").maybeSingle();
   if (invitation.error || !invitation.data) {
     return failed("Revocation completed but final read-back failed. Treat access as disabled and reconcile.", "reconciliation_required");

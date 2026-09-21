@@ -195,7 +195,7 @@ export function SignInForm({
     setStatus({ kind: "google_redirecting" });
     startTransition(async () => {
       try {
-        const r = await signInWithGoogleAction(next);
+        const r = await signInWithGoogleAction(next, window.location.origin);
         if (!r.ok || !r.redirectTo) {
           // Must leave google_redirecting here — busy disables the whole form.
           setStatus({ kind: "error", message: r.message, source: "google" });

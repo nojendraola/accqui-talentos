@@ -29,7 +29,7 @@ import {
 import { sendMagicLink, sendPasswordResetLink } from "@/lib/email/resend";
 import { safeNext } from "@/lib/auth/safe-next";
 import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
-import { siteOrigin } from "@/lib/auth/site-origin";
+import { authFlowOrigin, siteOrigin } from "@/lib/auth/site-origin";
 import {
   browserIdentityMode,
   browserIdentityIdsMatch,
@@ -140,16 +140,20 @@ async function dualIdentityMatches(supabaseUserId: string): Promise<boolean> {
 
 export async function signInWithGoogleAction(
   rawNext?: string,
+  rawOrigin?: string,
 ): Promise<ActionResult> {
   if (browserIdentityMode() !== "supabase") {
     return { ok: false, message: "Couldn't start Google sign-in. Please try again." };
   }
-  const next = safeNext(rawNext, getOrigin());
+  const origin = authFlowOrigin(rawOrigin);
+  const next = safeNext(rawNext, origin);
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: {
-      redirectTo: `${getOrigin()}/auth/callback?next=${encodeURIComponent(next)}`,
+      redirectTo:
+        `${origin}/auth/callback?next=${encodeURIComponent(next)}` +
+        `&returnOrigin=${encodeURIComponent(origin)}`,
     },
   });
   if (error || !data?.url) {
