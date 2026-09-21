@@ -48,6 +48,43 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
 ## 1. Current state and next steps
 
+### RELEASE CHECKLIST — local verification complete; two checks OUTSTANDING (22 September 2026)
+
+**OUTSTANDING, deferred to the final merge gate (the owner currently has no access to either):**
+- [ ] **CI on the current heads.** Every GitHub Actions job is refused for an account billing reason. Do not retry until billing is fixed.
+- [ ] **Netlify publishing.** `accqui.netlify.app` uses the production Supabase project and serves recent `main`. Whether a `main` merge publishes there is unverified.
+
+**Heads, with local verification complete (no retries):**
+- **accqui-mobile #22 `ae67f88`** (deploy rules only): script syntax, static checks 35/35, YAML parses, merges cleanly with `main` `89eb033`.
+- **accqui-mobile #19 `acc1e1e`:**
+  - all typechecks, eslint and lint pass
+  - tests: core 41, features 91, backend 258, jest 477
+  - static checks: 35
+  - on a throwaway database: migrations 17, then 0; grants 140/140; integration suites 5+5
+  - not run locally: container smoke (no Docker)
+- **accqui-talentos #87 `9d5afb6`:**
+  - typecheck, lint (0 errors), unit tests (101 files), Rewards boundary tests (99), lexicon gate and production build pass
+  - main Playwright job: 121
+  - Events service suite: 515/515
+  - Events browser steps: journey 43, payments and tickets 13, staff 5, scanner 10, production-build decoder 2
+  - not run locally: nothing that CI runs
+
+**Release sequence (separate approvals):**
+1. **Gate.** CI green on all three heads, and Netlify production-branch publishing checked and decided. Stopping or keeping it is a production configuration decision.
+2. **Code merge.** Owner approves each: #22, then #19, then #87 (#87 only after step 1's Netlify decision). Merges deploy nothing on Google Cloud (verified).
+3. **Staging restoration.** Other workstream agrees to `infra/gcp/STAGING_DEPLOY.md`, then owner approves:
+   - pipeline build with `_APPLY=0`
+   - migration job
+   - image update, restoring the probe and `events`
+   - smoke check, then the watch goes green
+   - separate decision: IAM enforcement
+4. **Production.** Each needs its own approval:
+   - Rewards production: pipeline, migration and grants, image deploy; decide the capability list
+   - Web production: `infra/gcp/cloudbuild-web.yaml`, then deploy `accqui-web-production` with Events flags unset
+   - Events launch: only after the open launch decisions
+
+**Staging right now:** Rewards `00054-r9m` (`f70db1e`, probe removed, Events routes missing), unchanged since 21:03 UTC. Web `00014-rrg`. Not redeployed.
+
 ### DEPLOYMENT TRIGGERS VERIFIED, AND THE RELEASE SEQUENCE (22 September 2026, ~00:30 BST)
 
 **Heads:**
