@@ -355,6 +355,10 @@ jobs:
           PLAYWRIGHT_PRODUCTION_SERVER: "true"
         run: |
           bash scripts/ci/wait-port-free.sh 3000
+          # The dev-server steps above leave generated types in .next/dev, and
+          # `next build` type-checks them. A dev server stopped mid-write left a
+          # truncated validator.ts that failed this build (TS1128). Build clean.
+          rm -rf .next
           npx next build
           npx playwright test events-scanner-offline.spec.ts -g "first time the camera opens|fails its check"
 
