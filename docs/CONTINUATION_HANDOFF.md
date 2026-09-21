@@ -48,6 +48,32 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
 ## 1. Current state and next steps
 
+### PRODUCTION LAUNCH PREPARATION (22 September 2026)
+
+**The launch checklist is `docs/architecture/events-production-launch.md`** on `claude/events-staging-deploy`. It tags every item VERIFIED / TASK / DEFECT-FIXED / DEFECT-OPEN / NEED, and gives the approval bundles A, M, S, P1, P2, P3, L, C and O.
+
+**Heads:**
+- accqui-talentos #87: `1997afe` (staging line `b36c552`)
+- accqui-mobile #19: `e37c4f9`
+- accqui-mobile #22: `ae67f88`
+
+**Defects fixed on the branches:**
+- no production ticket trust domain (migration 016 and signer)
+- the Stripe publishable key was missing from Docker builds
+- test wording on the live site
+- the ticket email linked to localhost
+- static Rewards tokens were allowed in production
+- `rk_live_` keys skipped the live guard
+- production scanner timing had no path
+- Rewards `deploy.sh` could not deploy with Events enabled
+
+**Still outstanding:**
+- CI on all heads (billing)
+- Netlify publishing
+- the owner decisions in the checklist's §8
+
+**Production today:** no Events infrastructure at all. Production Rewards has no Events routes. Production web is still the 16 September build.
+
 ### RELEASE CHECKLIST — local verification complete; two checks OUTSTANDING (22 September 2026)
 
 **OUTSTANDING, deferred to the final merge gate (the owner currently has no access to either):**
