@@ -12,7 +12,11 @@
 import Link from "next/link";
 import { ArrowRight, CalendarDays } from "lucide-react";
 
-export function EventsEntryCard({ count }: { count: number }) {
+/** `count` is null when the catalogue could not be counted. The way in still
+ *  renders — a count that cannot be read is a reason to show no number, never a
+ *  reason to hide events that are genuinely on sale. It is also never shown as
+ *  "0 events on sale", which would be a claim rather than an absence. */
+export function EventsEntryCard({ count }: { count: number | null }) {
   return (
     <section className="ev-entry">
       <div className="ev-entry__icon" aria-hidden>
@@ -27,7 +31,7 @@ export function EventsEntryCard({ count }: { count: number }) {
         </p>
       </div>
       <Link className="ev-entry__cta" href="/app/events">
-        {count === 1 ? "1 event on sale" : `${count} events on sale`}
+        {count === null ? "See what is on" : count === 1 ? "1 event on sale" : `${count} events on sale`}
         <ArrowRight size={16} aria-hidden />
       </Link>
     </section>
