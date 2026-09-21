@@ -607,6 +607,18 @@ export function createMetadataServiceToken(audience, env = process.env) {
  */
 export function resolveRewardsAdapter(env = process.env) {
   const rewardsUrl = env.EVENTS_REWARDS_API_BASE_URL?.trim();
+  if (rewardsUrl && env.NODE_ENV === "production") {
+    // Static tokens are development seams. In production the service speaks as
+    // itself (a metadata-server OIDC token) and for the customer only with the
+    // customer's own session from the request, so a copied token in the
+    // environment can neither stand in for this service nor for a buyer.
+    if (!env.EVENTS_REWARDS_SERVICE_AUDIENCE?.trim()) {
+      throw new Error("EVENTS_REWARDS_SERVICE_AUDIENCE is required in production (the Rewards API origin).");
+    }
+    if (env.EVENTS_REWARDS_SERVICE_TOKEN?.trim() || env.EVENTS_REWARDS_MEMBER_TOKEN?.trim()) {
+      throw new Error("EVENTS_REWARDS_SERVICE_TOKEN and EVENTS_REWARDS_MEMBER_TOKEN must not be set in production.");
+    }
+  }
   if (rewardsUrl) {
     return createHttpRewardsAdapter({
       baseUrl: rewardsUrl,

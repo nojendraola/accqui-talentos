@@ -39,9 +39,14 @@ describe("the Rewards seam resolver", () => {
       EVENTS_REWARDS_API_BASE_URL: "http://127.0.0.1:8200" }).kind, "rewards-service");
     // A configured URL is an operator's explicit statement, so it wins in
     // production too — unlike the stand-in, which cannot exist there at all.
+    // In production it must also say whose identity this service speaks with.
     assert.equal(resolveRewardsAdapter({
-      NODE_ENV: "production", EVENTS_REWARDS_API_BASE_URL: "https://rewards.example" }).kind,
+      NODE_ENV: "production", EVENTS_REWARDS_API_BASE_URL: "https://rewards.example",
+      EVENTS_REWARDS_SERVICE_AUDIENCE: "https://rewards.example" }).kind,
     "rewards-service");
+    assert.throws(() => resolveRewardsAdapter({
+      NODE_ENV: "production", EVENTS_REWARDS_API_BASE_URL: "https://rewards.example" }),
+    /EVENTS_REWARDS_SERVICE_AUDIENCE is required/);
   });
 
   it("falls back to the stand-in only in development, with the flag set", () => {

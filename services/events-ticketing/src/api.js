@@ -323,11 +323,14 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
       // must be configured for the PRODUCTION domain and will refuse these.
       if (req.method === "GET" && path === "/v1/ticket-verification-keys") {
         if (!tickets) return send(res, 200, { trustDomain: "DEVELOPMENT", keys: [] }, requestId);
+        const domain = tickets.trustDomain;
         return send(res, 200, {
-          trustDomain: "DEVELOPMENT",
-          keys: await tickets.verificationKeys("DEVELOPMENT"),
-          warning: "DEVELOPMENT keys. Tickets signed with them are test tickets and are not valid for "
-            + "entry. Production verifiers must not trust this domain.",
+          trustDomain: domain,
+          keys: await tickets.verificationKeys(domain),
+          ...(domain === "DEVELOPMENT" ? {
+            warning: "DEVELOPMENT keys. Tickets signed with them are test tickets and are not valid for "
+              + "entry. Production verifiers must not trust this domain.",
+          } : {}),
         }, requestId);
       }
 

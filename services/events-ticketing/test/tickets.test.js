@@ -439,7 +439,7 @@ describe("ticket issuance", { skip: !DATABASE_URL && "TEST_DATABASE_URL is not s
       await assert.rejects(pool.query(`insert into ticketing.ticket_signing_keys (key_id, trust_domain, algorithm, public_key_jwk)
         values ('dev-00000000000000ff', 'DEVELOPMENT', 'ES256', $1)`, [JSON.stringify(privateJwk)]), /signing_key_public_only/);
       await assert.rejects(pool.query(`insert into ticketing.ticket_signing_keys (key_id, trust_domain, algorithm, public_key_jwk)
-        values ('dev-00000000000000fe', 'PRODUCTION', 'ES256', $1)`, [JSON.stringify(signer.publicJwk)]), /signing_key_domain/);
+        values ('dev-00000000000000fe', 'PRODUCTION', 'ES256', $1)`, [JSON.stringify(signer.publicJwk)]), /signing_key_id_shape/);
     });
 
     it("grants no role UPDATE or DELETE on tickets, issuances or keys", async () => {

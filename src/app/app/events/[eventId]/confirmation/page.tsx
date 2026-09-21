@@ -25,6 +25,7 @@ import { findCatalogueEvent } from "@/lib/events/catalogue";
 import { memberPointsBalance } from "@/lib/events/reservations";
 import { findReservation } from "@/lib/events/reservations";
 import { orderTickets } from "@/lib/events/tickets";
+import { isLiveTicketing } from "@/lib/events/live-ticketing";
 import { RefundContact } from "@/components/events/RefundContact";
 
 export const metadata: Metadata = { title: "Order confirmation" };
@@ -59,6 +60,10 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
 
   const issued = reservation?.fulfilmentStatus === "ISSUED" ? await orderTickets(reservation.id) : undefined;
   const issuedCount = issued?.tickets.length ?? 0;
+  // Test wording unless this is the live site AND no issued ticket says, in its
+  // own trust domain, that it is anything other than PRODUCTION.
+  const testTickets = !isLiveTicketing()
+    || (issued?.tickets.some((ticket) => ticket.trustDomain !== "PRODUCTION") ?? false);
   const balance = await memberPointsBalance();
 
   // A REAL order is drawn ONLY from its stored, frozen figures — lines and
@@ -109,7 +114,13 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
     <>
       <div className="ev-banner ev-banner--ok" role="status">
         <CheckCircle2 size={18} aria-hidden />
-        {reservation && reservation.status === "PAID" && reservation.fulfilmentStatus === "ISSUED" ? (
+        {reservation && reservation.status === "PAID" && reservation.fulfilmentStatus === "ISSUED" && !testTickets ? (
+          <div>
+            <b>Payment received. Your tickets are issued.</b> The server issued them
+            after confirming the payment{reservation.pointsApplied > 0 ? " and the points redemption" : ""}.
+            This page reads that from the database; arriving here did not create them.
+          </div>
+        ) : reservation && reservation.status === "PAID" && reservation.fulfilmentStatus === "ISSUED" ? (
           <div>
             <b>Payment received. Your test tickets are issued.</b> The server issued them
             after confirming the payment{reservation.pointsApplied > 0 ? " and the points redemption" : ""}.
@@ -130,6 +141,11 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
             <b>Your payment is still being confirmed.</b> Your tickets are held and nothing
             has been lost. We confirm orders from the payment provider directly, server to
             server, so this page may say this for a moment after you pay.
+          </div>
+        ) : reservation && isLiveTicketing() ? (
+          <div>
+            <b>Tickets reserved.</b> Your {reservation.quantity === 1 ? "ticket is" : "tickets are"} held
+            for you while you pay. Nothing has been charged yet.
           </div>
         ) : reservation ? (
           <div>
@@ -195,7 +211,19 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
             </div>
           </section>
 
-          {reservation && reservation.status === "PAID" && reservation.fulfilmentStatus === "ISSUED" ? (
+          {reservation && reservation.status === "PAID" && reservation.fulfilmentStatus === "ISSUED" && !testTickets ? (
+            <section className="ev-panel">
+              <h2>Your tickets</h2>
+              <p>
+                {issuedCount} {issuedCount === 1 ? "ticket was" : "tickets were"} issued
+                by the server after it confirmed your payment
+                {reservation.pointsApplied > 0 ? " and your points redemption" : ""}.
+              </p>
+              <Link className="ev-cta" href="/app/events/tickets">
+                <Ticket size={17} aria-hidden /> Open My tickets
+              </Link>
+            </section>
+          ) : reservation && reservation.status === "PAID" && reservation.fulfilmentStatus === "ISSUED" ? (
             <section className="ev-panel">
               <h2>Your tickets</h2>
               <p>

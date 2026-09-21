@@ -24,6 +24,7 @@ import { isEventsSurfaceEnabled } from "@/lib/events/preview-fixtures";
 import {
   ScanningServiceError, ScanningSessionRequired, developmentStaffRef, scanningMode, staffCall,
 } from "@/lib/events/scanning/server";
+import { isLiveTicketing } from "@/lib/events/live-ticketing";
 import "@/app/designs/scanner.css";
 
 export const metadata: Metadata = {
@@ -79,8 +80,8 @@ export default async function EventStaffLayout({ children }: { children: React.R
       <p className="sc-banner sc-banner--verified" role="note">
         Signed in as <b data-testid="door-actor">{actor.ref}</b>, verified through Accqui sign-in.
         Every action is recorded against you individually, and each one needs a grant for that
-        particular event. Timing values are development settings; production timing is not
-        approved. Test tickets only, signed with a development key.
+        particular event.{isLiveTicketing() ? null
+          : " Timing values are development settings; production timing is not approved. Test tickets only, signed with a development key."}
       </p>
       {children}
     </div>

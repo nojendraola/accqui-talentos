@@ -220,3 +220,43 @@ describe("invalid signatures are rejected by the staging build", () => {
       .toEqual({ ok: false, reason: "bad_signature" });
   });
 });
+
+// The production site (22 September 2026): the service's DEPLOYED production
+// signer — resolveTicketSigner with EVENTS_TICKET_TRUST_DOMAIN=PRODUCTION, the
+// only way a deployment can reach it — against a production-built scanner.
+// Before migration 016 and that setting, no production signer existed at all,
+// so every ticket sold on the production site would have been refused here.
+describe("the production-built scanner installs a pack from the deployed PRODUCTION signer", () => {
+  async function deployedProductionSigner(): Promise<Signer> {
+    const { resolveTicketSigner } = await service("ticket-credentials.js");
+    return resolveTicketSigner({ NODE_ENV: "production", EVENTS_TICKET_ISSUANCE: "true",
+      EVENTS_TICKET_SIGNING_KEY: pem(), EVENTS_TICKET_TRUST_DOMAIN: "PRODUCTION" });
+  }
+
+  it("installs it, admits a ticket once and refuses the duplicate", async () => {
+    const signer = await deployedProductionSigner();
+    expect(signer.trustDomain).toBe("PRODUCTION");
+    const served = await servedPack(signer);
+    const { keys, result } = await install(served, PRODUCTION_BUILD);
+    if (!result.ok) throw new Error(result.reason);
+    const device = { scannerId: served.scannerId, status: "ACTIVE" as const, authorityEpoch: 1 };
+    const credential = await verifyTicketCredential(served.credential(served.tickets[0]),
+      { trustDomain: PRODUCTION_BUILD, keys, expectedEventId: served.eventId });
+    expect(credential.ok).toBe(true);
+    const first = decideAdmission({ device, pack: result.pack, credential, journal: emptyJournal, now: new Date(), newRecordId: randomUUID() });
+    expect(first.decision).toBe("ADMIT");
+    if (first.decision !== "ADMIT") return;
+    const journal: AdmissionJournalView = {
+      findByTicket: (id) => (id === first.record.ticketId ? first.record : undefined),
+      lastSequence: first.record.sequence, lastAdmittedAt: first.record.admittedAt };
+    expect(decideAdmission({ device, pack: result.pack, credential, journal, now: new Date(), newRecordId: randomUUID() }))
+      .toMatchObject({ decision: "REFUSE", reason: "already_admitted_on_this_device" });
+  });
+
+  it("is refused by the STAGING scanner, and a staging pack by the production scanner", async () => {
+    const production = await servedPack(await deployedProductionSigner());
+    expect((await install(production, STAGING_BUILD)).result.ok).toBe(false);
+    const staging = await servedPack(await stagingSigner());
+    expect((await install(staging, PRODUCTION_BUILD)).result.ok).toBe(false);
+  });
+});
