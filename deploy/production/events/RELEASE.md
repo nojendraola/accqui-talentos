@@ -95,13 +95,15 @@ Everything below is inert while there is no Stripe key and no website route to i
        production Supabase project that accqui.com uses (`https://kslhjgbvivxtgbeikpsr.supabase.co` and its
        publishable key).
      - This also switches on Rewards identity for the existing `/app` pages on accqui.com.
-   - **Capabilities:** `SUPABASE_ALLOWED_WRITE_CAPABILITIES` is empty in production today. Set it to `events`
-     alone, which only allows points holds. Do not add `rent` or `partner-operations` as a side effect.
+   - **Capabilities:** re-read `SUPABASE_ALLOWED_WRITE_CAPABILITIES` from the live service **at execution
+     time**. Keep every capability it already lists, and add `events`. It was empty on 22 Sep, which would
+     give `events` alone. Never replace the list wholesale, and never add `rent` or `partner-operations` as
+     a side effect.
 3. Deploy with:
    - `_EVENTS_POINTS_SERVICE_ENABLED=true`
    - `_EVENTS_POINTS_API_SERVICE_ACCOUNT=accqui-events-api-prd@…`
    - `_EVENTS_POINTS_WORKER_SERVICE_ACCOUNT=accqui-events-worker-prd@…`
-   - `events` in the capability list (points stay in the product unless the owner decides otherwise).
+   - the capability list from step 2 (the fresh read, plus `events`).
 
    Both accounts are added to the API's allow-list automatically.
 4. Run `node scripts/rewards-deployment-smoke.mjs <prod-url> <capabilities>`. It must pass.
@@ -124,17 +126,19 @@ Everything below is inert while there is no Stripe key and no website route to i
    - `charge.refunded`, `refund.*`, `charge.dispute.*`
 2. Create `events-stripe-secret-key-prd` (live) and `events-stripe-webhook-secret-prd` (from that endpoint).
 3. Update the API and the worker:
-   - `--update-env-vars` from `live.env.yaml`, **with the owner's decided values** in place of `DECISION_REQUIRED`
+   - `--update-env-vars` from `live.env.yaml`, which already holds the owner's recorded decisions
    - `--update-secrets STRIPE_SECRET_KEY=events-stripe-secret-key-prd:1`, plus `STRIPE_WEBHOOK_SECRET=…` on the API
 4. Re-run the preflight. It must now **exit 0**, sale-ready.
-5. Create the owner's event in staff administration, and leave it as a **draft**.
+5. Create the owner's event in staff administration from `launch-event.draft.json`, once the owner's form
+   is filled in. Leave it as a **draft**: unpublished until the owner approves its details.
 
 ## Bundle C: unannounced soft launch (NOT owner-only)
 
 There is no per-buyer allow-list. Once the surface is on and the event is published, **anyone** who finds it
 can buy. "Canary" here means unannounced, not restricted.
 
-1. `gcloud run services update accqui-web-production --update-env-vars EVENTS_SURFACE_ENABLED=true`. Publish the event.
+1. `gcloud run services update accqui-web-production --update-env-vars EVENTS_SURFACE_ENABLED=true`. Publish the event
+   only on the owner's approval of its details. The owner has accepted that anyone who finds a published event can buy.
 2. Canary checks C1–C4 (launch checklist §9): one real purchase by the owner and one declined card, then
    straight away the rollback step 1 rehearsal if anything is wrong.
 

@@ -31,12 +31,12 @@ Each item has one tag:
 | 1.1 | Service image: `services/events-ticketing/Dockerfile` bakes `NODE_ENV=production`. With `NODE_ENV=production`, every `EVENTS_DEV_*` seam either throws or is ignored. | VERIFIED |
 | 1.2 | Create database `events_prod` on `accqui-rewards-production`, with owner, `events_api` and `events_worker` logins, the same way as staging. Passwords go in Secret Manager. | TASK |
 | 1.3 | Run migrations 001–016 from a one-shot job as the owner. 016 is the production trust domain; it is forward-only once PRODUCTION tickets exist. | TASK |
-| 1.4 | Deploy the Cloud Run service `accqui-events-api-prd` with the staging model (public ingress, invoker IAM disabled). The Stripe webhook needs a public endpoint anyway, and every route authenticates itself (customer session, scanner credential, staff session, Stripe signature). | TASK, and NEED: confirm you accept this model (it is staging's) |
+| 1.4 | Public Events API, **approved** (22 Sep). Route audit (`src/api.js`): without a sign-in, only `/health/live`, `/health/ready`, the published catalogue (`GET /v1/events`, `GET /v1/events/:id`, published events only) and `GET /v1/ticket-verification-keys` answer. The Stripe webhook is also reachable, but it is authenticated by Stripe's signature, as it must be. Every other route runs a member, staff, event-staff or scanner-device check first. | DONE (approved; audited) |
 | 1.5 | Deploy the Cloud Run job `accqui-events-worker-prd` plus a 5-minute Scheduler, copying staging. | TASK |
 | 1.6 | Runtime settings: `DATABASE_URL`, `EVENTS_REWARDS_API_BASE_URL` and `EVENTS_REWARDS_SERVICE_AUDIENCE` (the production Rewards origin), `EVENTS_TICKET_ISSUANCE=true`, `EVENTS_TICKET_SIGNING_KEY` (secret), `EVENTS_TICKET_TRUST_DOMAIN=PRODUCTION`, `EVENTS_WEBSITE_BASE_URL=https://accqui.com`, `EVENTS_MAIL_TRANSPORT=website`, `EVENTS_MAIL_ENDPOINT=https://accqui.com/api/internal/events-ticket-delivery`, `EVENTS_MAIL_INTERNAL_TOKEN` and `EVENTS_CONTACT_ASSERTION_TOKEN` (secrets), and the Stripe settings (§4). | TASK |
 | 1.7 | Production previously refused to start in several ways. Now fixed: it refuses to run without `EVENTS_WEBSITE_BASE_URL` (the ticket email would have linked to localhost), without the Rewards audience, or with static Rewards tokens. | DEFECT-FIXED |
 | 1.7a | Production preflight: `node src/preflight.js` runs inside the real container and reports, by setting name only, whether the configuration is runnable and whether it is sale-ready. The committed release files (`deploy/production/events/`) are checked by the same preflight in tests. | DEFECT-FIXED (new check, tested) |
-| 1.8 | First event administrator: `scripts/grant-administration.mjs` with direct database access (once). | TASK, and NEED: which Accqui account administers events |
+| 1.8 | First event administrator: `scripts/grant-administration.mjs`, once, for the owner's account. | TASK, pending the account confirmation (§11) |
 
 ## 2. Existing customer identity and Rewards continuity
 
@@ -49,7 +49,7 @@ Each item has one tag:
 | 2.5 | The `events` write capability is needed to **spend points** (reserve). Points stay in the agreed product, so the release includes it (bundle P2). | VERIFIED |
 | 2.6 | Rewards creates a member record the first time a signed-in customer uses a Rewards page (`/v1/points/balance`). Events only looks one up. A customer whose first page was an event could reach Events first and get a misleading 503. **Fixed:** the website makes that same Rewards call before its first Events call in each request; if the record is still missing, Events answers an honest 409 `account_setup_required`. There is no second balance and no email linking. | DEFECT-FIXED (tested); canary C2 confirms it against production |
 | 2.6a | **Production Rewards has never accepted an accqui.com sign-in.** `SUPABASE_AUTH_PROJECT_URL` and its key are empty on all three production revisions (read-only, 22 Sep). Until bundle P2 sets them, no website buyer can be identified. Setting them also turns on Rewards identity for the existing `/app` pages. | VERIFIED (config); TASK (P2) |
-| 2.7 | App (Firebase) and web (Supabase) sign-ins are separate Rewards members (ID-01). Because production Rewards has never accepted a web sign-in, **no web customer can hold points in production yet**. Existing balances belong to app members, and a web buyer starts at 0. So points at launch means a points option nobody can use until either (a) web members earn points, or (b) verified identity linking (ID-01) exists. Linking by email would be unverified, and is not done. | DEFECT-OPEN (product-level); inference from config, not from production data. NEED: decision 3 |
+| 2.7 | **Mapping, not balances.** Points are the ones members earn from authorised rent payments, in the one Rewards ledger; Events invents none. The empty identity setting (2.6a) proves only that production Rewards is not yet configured to accept a website sign-in. It says nothing about anyone's balance, and no production data was read. The risk is **mapping**: an accqui.com sign-in resolves to the Rewards member keyed `supabase:<user id>`, while a sign-in through another provider resolves to that provider's member. A customer sees, and can spend, the points of the member their website sign-in maps to. Points held by a different member are not merged, and linking by email is not done (ID-01). | VERIFIED (mapping code: `backend/src/runtime/auth.ts` `memberSubjectRef`); balances UNVERIFIED; canary C2 shows a real customer's mapped balance |
 
 ## 3. Production QR signing and scanner
 
@@ -58,8 +58,8 @@ Each item has one tag:
 | 3.1 | The service could only sign DEVELOPMENT tickets, the database only stored DEVELOPMENT, and a production-built scanner correctly refuses DEVELOPMENT. **No ticket sold in production could have got anyone in.** | DEFECT-FIXED (`196ee5c`, migration 016). Tested end to end in code: the deployed production signer, then a pack, then a production-built scanner installs it, admits once, and refuses the duplicate. |
 | 3.2 | Generate a new P-256 signing key for production and store it as a Secret Manager secret, e.g. `events-ticket-signing-key-prd`. It is never the staging key. | TASK |
 | 3.3 | Production scanner build: leave `NEXT_PUBLIC_EVENTS_SCANNER_TRUST_DOMAIN` unset, so the scanner expects PRODUCTION. | VERIFIED |
-| 3.4 | Scanner timing: production now accepts `EVENTS_SCANNER_TIMING=production` and **refuses to start** unless all three values are set. | DEFECT-FIXED; **NEED: the three values** (§8) |
-| 3.5 | Staff door identity: website `EVENTS_EVENT_STAFF_AUTH=session`, plus a per-event SCANNER_OPERATOR / EVENT_MANAGER grant for each door person. | TASK, and NEED: who works the door |
+| 3.4 | Scanner timing: production accepts `EVENTS_SCANNER_TIMING=production` and refuses to start unless all three values are set. **Decided:** checkout window 30 min, earliest pack preparation 6 h before start, pack grace 2 h after end. Recorded in `live.env.yaml`, pinned by a test. | DONE |
+| 3.5 | Staff door identity: website `EVENTS_EVENT_STAFF_AUTH=session`, plus a per-event SCANNER_OPERATOR / EVENT_MANAGER grant for each door person. **Nobody is granted access now**; the owner names door staff before the event. | TASK (later) |
 | 3.6 | Tested on staging with the real iPhone: install, offline admission, duplicate refusal, sync and handover. It has **not** been tested on the production build and domain. | TASK: canary check C4 |
 
 ## 4. Live Stripe
@@ -70,7 +70,7 @@ Each item has one tag:
 | 4.2 | A live key is refused unless `EVENTS_ALLOW_LIVE_STRIPE_KEY=true`. `rk_live_` keys are now treated as live too. | DEFECT-FIXED |
 | 4.3 | Docker builds never received `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, so the payment form could not appear on accqui.com. | DEFECT-FIXED (`b2bcdaf`); TASK: pass `_STRIPE_PUBLISHABLE_KEY=pk_live_…` to the production web build |
 | 4.4 | In the **live** Stripe account, create a webhook for `https://<events-api-prd>/v1/payments/webhook` with events `payment_intent.succeeded`, `.processing`, `.payment_failed`, `.canceled`, `charge.refunded`, `refund.*`, `charge.dispute.*`. Store its signing secret. | TASK (in your Stripe dashboard); NEED: live account access |
-| 4.5 | `EVENTS_PAYMENT_MINIMUM_PENCE` defaults to the development placeholder of 30. | NEED: the minimum card amount, and whether a points-only (zero-card) order is allowed |
+| 4.5 | **Decided:** £12 per ticket, and points may reduce it to no less than the event's £10 minimum. That floor is per event and already enforced (`orders_floor_respected`); points-only (zero-cash) orders stay refused, unchanged. `EVENTS_PAYMENT_MINIMUM_PENCE` is only Stripe's smallest chargeable amount: set explicitly to 30 (Stripe's documented GBP minimum; confirm on the live account). With a £10 floor it never applies. | DONE |
 | 4.6 | Real Stripe **test-mode** evidence from 16 Sep (`docs/LOCAL_STRIPE_HANDOFF.md` §15): decline then retry on the same intent; 3-D Secure abandoned (refused release, then cancelled, 0 charges) and completed in a browser (settled once); browser closed before confirmation; duplicate and late webhooks; worker crash; Rewards outage after payment; both cancellation races. The payment flow has not changed since, only the live-key guard. **Live mode is untested** by definition. | VERIFIED (test mode); canary C3 is the first live evidence |
 
 ## 5. Ticket email
@@ -81,15 +81,15 @@ Each item has one tag:
 | 5.2 | Web settings: `EVENTS_MAIL_ENABLED=true`, plus `EVENTS_MAIL_INTERNAL_TOKEN` and `EVENTS_CONTACT_ASSERTION_TOKEN` (the same values as the service). The subject is now unmarked only on the live site **and** when every ticket is PRODUCTION, with no empty-string setting needed. The email time is now on the venue's clock (it was UTC, so a summer 19:00 read 18:00 GMT). | TASK; label and time DEFECT-FIXED |
 | 5.3 | Set `EVENTS_MAIL_IDEMPOTENCY_WINDOW_SECONDS` to Resend's documented window. At 0, any unknown send outcome is escalated immediately. | TASK |
 | 5.4 | Never sent from a hosted environment: staging has `EVENTS_MAIL_ENABLED=false`, and delivery has only been captured locally. | TASK: canary check C3 (one real email to you) |
-| 5.5 | The delivery-email retention period is not in the `/privacy` notice (`DECISIONS.md`). | NEED: retention period and privacy wording |
+| 5.5 | Delivery-email retention: proposal in §11 (90 days after the event, kept separate from financial records). | PROPOSED, for review |
 
 ## 6. Your real event
 
 | # | Item | Tag |
 |---|---|---|
 | 6.1 | Created through the staff administration screens: draft → publish. Artwork is optional; without a bucket the page uses a gradient. | TASK |
-| 6.2 | NEED: title, venue name and address, start and end times (Europe/London), capacity (allocation), card price, and whether points apply (minimum card amount), entry conditions and description, and the date sales close. | NEED |
-| 6.3 | NEED: the refund and cancellation terms shown to buyers. The service has no refund feature, by decision. Buyers are told to email ola@accqui.com. | NEED |
+| 6.2 | The event details form is in §11. The event is created as a draft only. | PENDING the form |
+| 6.3 | Buyer-facing refund and cancellation wording: draft in §11. Refunds stay manual through ola@accqui.com. | PROPOSED, for review |
 | 6.4 | Artwork bucket (optional): `EVENTS_ARTWORK_STORE=gcs` plus a bucket and IAM for the web runtime. | TASK (optional) |
 
 ## 7. Recovery, monitoring and manual door procedures
@@ -97,12 +97,12 @@ Each item has one tag:
 | # | Item | Tag |
 |---|---|---|
 | 7.1 | Recovery routes already exist: overdue orders, "attention" (payment/fulfilment/refund escalations), outbox drain and retry, settle, cancel attempt, release. | VERIFIED |
-| 7.2 | Nothing notified anyone. **Now:** every 5-minute worker pass logs one ERROR line, `events attention required` (counts only), while the attention list is non-empty. `deploy/production/events/monitoring-attention-alert.json` alerts on it at most hourly, and `monitoring-readiness-alert.json` alerts when the API's readiness uptime check fails. Proven locally: a worker pass over a database with abandoned items logged the line. Nothing is created in Cloud Monitoring until P1. | DEFECT-FIXED (signal); TASK (create policies); NEED: the notification email |
-| 7.3 | A named person checks the staff "attention" list at least daily during sales and on the day. | NEED: who |
-| 7.4 | Refunded ticket at the door: see procedure D1 below. **This is not a feature**: a refund changes nothing in the ticket or the pack. | TASK (adopt D1); NEED: approve D1 |
-| 7.5 | Lost or dead scanner: the existing rule (operating policies §2.2) stands. See D2. | VERIFIED rule; NEED: the paper fallback in D2 |
+| 7.2 | Nothing notified anyone. **Now:** every 5-minute worker pass logs one ERROR line, `events attention required` (counts only), while the attention list is non-empty. `deploy/production/events/monitoring-attention-alert.json` alerts on it at most hourly, and `monitoring-readiness-alert.json` alerts when the API's readiness uptime check fails. Proven locally: a worker pass over a database with abandoned items logged the line. Nothing is created in Cloud Monitoring until P1. | DEFECT-FIXED (signal); TASK (create policies at P1); alert email pending confirmation (§11) |
+| 7.3 | The owner checks the staff attention list and receives the alerts (decision 8). | DONE (pending account confirmation, §11) |
+| 7.4 | Refunded ticket at the door: procedure D1 below (a do-not-admit list of ticket references). Not a feature: a refund changes nothing in the ticket or the pack. | DRAFT, for your review (not yet approved) |
+| 7.5 | Lost or dead scanner: the existing rule stands; decided (a). See D2. | DONE |
 
-### D1. Refund issued after tickets exist (draft for approval; manual, not a feature)
+### D1. Refund issued after tickets exist (draft for your review; manual, not a feature)
 1. A refund is made **only in the Stripe dashboard**, by the owner. It appears in the staff "attention" list
    as an escalated refund, and now triggers the attention alert.
 2. The owner looks up the order in staff administration → Orders, notes each ticket **reference**
@@ -112,37 +112,26 @@ Each item has one tag:
 4. At the door, each green ADMIT shows the ticket reference. If the reference is on the list, the door
    person refuses entry and records it.
 
-### D2. Scanner lost, broken or unsynchronised at the door: a DECISION, not a procedure yet
-The scanner is the event's **single admission authority**, and an offline phone keeps that authority
-until its pack expires. The server cannot revoke it remotely. The existing rule (operating policies §2.2)
-is: pause digital admission and escalate, with no takeover.
+### D2. Scanner lost, broken or unsynchronised at the door: DECIDED (a)
+Keep the rule (operating policies §2.2). The phone is the event's single admission authority. If it is
+lost, broken or unsynchronised, digital admission pauses and is escalated until the phone is recovered and
+completes its handover. There is no paper fallback and no second authority.
 
-**A printed list is not a safe replacement while the lost phone may still be admitting.** The same ticket
-could be admitted twice, once on the phone and once on paper, and neither side would know.
+## 8. Owner decisions (recorded 22 September 2026)
 
-**NEED:** choose one for the lost-phone case, before launch.
-- **(a) Keep the rule:** admission pauses until the phone is recovered and completes its handover. There is
-  no second authority, but the door may stay closed for as long as that takes.
-- **(b) Accept a paper fallback** from a list printed when the final pack was prepared, knowing that
-  duplicate entry is possible until the lost pack expires. A documented, owner-accepted risk; the system is
-  unchanged.
+1. **Scanner timing:** 30 minutes / 6 hours / 2 hours.
+2. **Price:** £12 per ticket; points may reduce it to no less than £10; no points-only orders.
+3. **Points:** rent-payment points from the one Rewards ledger; nothing invented. See 2.7 for the mapping risk.
+4. **Lost scanner:** (a), pause and escalate (D2).
+5. **Public Events API:** approved, with authentication on every protected route (audited, 1.4).
+6. **Soft launch:** accepted. The launch event stays **unpublished** until you approve its details and real
+   payments are ready.
+7. **Event:** prepared as a draft (`deploy/production/events/launch-event.draft.json`). The form, the refund
+   wording and the email-retention proposal are in §11.
+8. **People:** you handle event administration, alerts and the attention list. No access is granted until you
+   confirm the account (§11). Door staff are to be named before the event; nobody is granted access now.
 
-## 8. Decisions needed from you (bundle A: one list)
-
-1. **Scanner timing values:** checkout window, earliest pack preparation, and pack grace after the event
-   ends. The preflight refuses production until all three are set.
-2. **Minimum card amount** (`EVENTS_PAYMENT_MINIMUM_PENCE`), and whether a points-only order with no card
-   payment is allowed.
-3. **Points at launch (ID-01):** web buyers start at 0 points in production, and app balances cannot be spent on the web until verified linking exists. Choose: launch with the points option available but effectively unused, or hold launch for ID-01. Card-only is not assumed either way.
-4. **Lost scanner:** (a) or (b) in D2. Also approve D1.
-5. **The public Events API model** (staging's: `--no-invoker-iam-check`, every route authenticates itself).
-6. **Soft launch:** bundle C publishes to anyone who finds the event (there is no buyer allow-list).
-7. **Your event:** title, venue and address, start and end times, capacity, price, points price, entry
-   conditions, sales close time, and the refund terms shown to buyers. Also how long buyers' email
-   addresses are kept, for the privacy notice.
-8. **People:** events administrator (first grant), door staff, who receives alerts (notification email),
-   and who works the attention list.
-9. **Deferred gates:** hosted CI (GitHub billing) and Netlify publishing. These are account access, not code.
+**Still open:** only the §11 form values and confirmations, plus the deferred gates (hosted CI, Netlify).
 
 ## 9. Canary checks after deployment (before announcing)
 
@@ -176,3 +165,46 @@ Each file is checked by `test/production-release-config.test.js`.
 2. Keep the API, the worker and the live Stripe settings running until webhooks, issuance, delivery and the
    attention list have drained. Removing the live key would stop the service starting, and strand paid orders.
 3. Only then hide the pages. Turning the website flag off alone is not a rollback.
+
+## 11. For the owner to fill in or confirm
+
+### Event form (fills `launch-event.draft.json`; the event is created as a draft, never published without approval)
+| Field | Value |
+|---|---|
+| Title | |
+| Short description | |
+| Venue name | |
+| Venue address and city | |
+| Date, start time, end time (UK time) | |
+| Ticket allocation (number of tickets Accqui sells) | |
+| Price | £12 per ticket; points can reduce it to no less than £10 *(decided)* |
+| Entry conditions (e.g. age, ID) | |
+| Sales closing time | |
+
+### Buyer-facing refund and cancellation wording (for your review)
+> **Refunds and cancellations.** If you can't make it, or something goes wrong with your booking, email
+> **ola@accqui.com** with your order reference. Requests are handled individually by a person. There is no
+> automatic cancellation. If a refund is agreed, it goes back to the card you paid with, and your ticket is
+> cancelled for entry. If the event is cancelled, we will contact you at the email on your booking.
+
+This promises no eligibility, timeline or points outcome, matching the "manual only" decision. The ticket
+email already says to write to ola@accqui.com.
+
+### Email-retention proposal (the buyer's delivery email address)
+- **Proposal:** keep the delivery email address until **90 days after the event ends**, then remove it from
+  the booking.
+- **Reason:** it is needed to deliver tickets and to answer door or booking queries and refund requests
+  around the event. 90 days covers typical card-dispute and refund correspondence after the event, without
+  keeping contact details longer than the booking needs.
+- **Kept separately:** order, payment and ticket records are financial records, retained for their own legal
+  period (in the UK usually 6 years for accounting records). They are not governed by this email period.
+- **Honest note:** there is no automatic deletion job today. Until one exists, the 90-day removal is a
+  manual step, and the privacy notice should say so accurately.
+
+### Account for administration, alerts and the attention list (confirm before any access is assigned)
+- **Event administration** is granted to the **Accqui member your accqui.com website sign-in maps to**
+  (2.7), via `scripts/grant-administration.mjs`.
+- **Proposal:** your accqui.com account signed in as **ola@accqui.com**, the address the ticket emails
+  already name for support.
+- **Alerts** go to a Cloud Monitoring email channel. Proposal: **ola@accqui.com**.
+- **Please confirm both, or name the account and email to use.** Nothing is granted until you do.

@@ -24,10 +24,6 @@ const P1_SECRETS = {
   EVENTS_MAIL_INTERNAL_TOKEN: "x".repeat(32), EVENTS_CONTACT_ASSERTION_TOKEN: "y".repeat(32),
 };
 const L_SECRETS = { STRIPE_SECRET_KEY: "sk_live_stand_in", STRIPE_WEBHOOK_SECRET: "whsec_stand_in" };
-const DECIDED = {
-  EVENTS_PAYMENT_MINIMUM_PENCE: "100", EVENTS_SCANNER_CHECKOUT_WINDOW_SECONDS: "1800",
-  EVENTS_SCANNER_EARLIEST_PREPARATION_SECONDS_BEFORE_START: "86400", EVENTS_SCANNER_PACK_GRACE_AFTER_END_SECONDS: "7200",
-};
 const failed = (r) => r.checks.filter((c) => !c.ok).map((c) => c.name).sort();
 
 for (const [service, file] of [["API", "api.dark.env.yaml"], ["worker", "worker.dark.env.yaml"]]) {
@@ -45,8 +41,15 @@ for (const [service, file] of [["API", "api.dark.env.yaml"], ["worker", "worker.
       ].sort());
     });
 
-    it("L with the committed placeholders still cannot sell", () => {
+    it("L as committed (the owner's recorded decisions) is sale-ready", () => {
       const r = productionPreflight({ ...dark, ...envFile("live.env.yaml"), ...L_SECRETS });
+      assert.deepEqual(failed(r), []);
+      assert.equal(r.saleReady, true);
+    });
+
+    it("a placeholder in place of a decision can never sell", () => {
+      const r = productionPreflight({ ...dark, ...envFile("live.env.yaml"), ...L_SECRETS,
+        EVENTS_SCANNER_CHECKOUT_WINDOW_SECONDS: "DECISION_REQUIRED", EVENTS_PAYMENT_MINIMUM_PENCE: "DECISION_REQUIRED" });
       assert.equal(r.saleReady, false);
       assert.deepEqual(failed(r), [
         "the door can be prepared (production scanner timing)",
@@ -54,10 +57,11 @@ for (const [service, file] of [["API", "api.dark.env.yaml"], ["worker", "worker.
       ].sort());
     });
 
-    it("L with the owner's decisions filled in is sale-ready", () => {
-      const r = productionPreflight({ ...dark, ...envFile("live.env.yaml"), ...DECIDED, ...L_SECRETS });
-      assert.deepEqual(failed(r), []);
-      assert.equal(r.saleReady, true);
+    it("records the owner's timing decision exactly (30 min / 6 h / 2 h)", () => {
+      const live = envFile("live.env.yaml");
+      assert.equal(live.EVENTS_SCANNER_CHECKOUT_WINDOW_SECONDS, "1800");
+      assert.equal(live.EVENTS_SCANNER_EARLIEST_PREPARATION_SECONDS_BEFORE_START, "21600");
+      assert.equal(live.EVENTS_SCANNER_PACK_GRACE_AFTER_END_SECONDS, "7200");
     });
   });
 }
