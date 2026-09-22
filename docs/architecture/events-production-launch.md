@@ -49,7 +49,7 @@ Each item has one tag:
 | 2.5 | The `events` write capability is needed to **spend points** (reserve). Points stay in the agreed product, so the release includes it (bundle P2). | VERIFIED |
 | 2.6 | Rewards creates a member record the first time a signed-in customer uses a Rewards page (`/v1/points/balance`). Events only looks one up. A customer whose first page was an event could reach Events first and get a misleading 503. **Fixed:** the website makes that same Rewards call before its first Events call in each request; if the record is still missing, Events answers an honest 409 `account_setup_required`. There is no second balance and no email linking. | DEFECT-FIXED (tested); canary C2 confirms it against production |
 | 2.6a | **Production Rewards has never accepted an accqui.com sign-in.** `SUPABASE_AUTH_PROJECT_URL` and its key are empty on all three production revisions (read-only, 22 Sep). Until bundle P2 sets them, no website buyer can be identified. Setting them also turns on Rewards identity for the existing `/app` pages. | VERIFIED (config); TASK (P2) |
-| 2.7 | **Mapping, not balances.** Points are the ones members earn from authorised rent payments, in the one Rewards ledger; Events invents none. The empty identity setting (2.6a) proves only that production Rewards is not yet configured to accept a website sign-in. It says nothing about anyone's balance, and no production data was read. The risk is **mapping**: an accqui.com sign-in resolves to the Rewards member keyed `supabase:<user id>`, while a sign-in through another provider resolves to that provider's member. A customer sees, and can spend, the points of the member their website sign-in maps to. Points held by a different member are not merged, and linking by email is not done (ID-01). | VERIFIED (mapping code: `backend/src/runtime/auth.ts` `memberSubjectRef`); balances UNVERIFIED; canary C2 shows a real customer's mapped balance |
+| 2.7 | **Existing points: the website-to-existing-member link is NOT proved. LAUNCH BLOCKER.** Points are the ones members earn from authorised rent payments, in the one Rewards ledger. An accqui.com sign-in resolves to the Rewards member keyed `supabase:<user id>` (`backend/src/runtime/auth.ts` `memberSubjectRef`). A customer whose rent points sit on a member created through another sign-in provider would get a **separate, new member with no points** on the website. Creating that member does not satisfy access to their existing points. No verified link from a website sign-in to an existing member exists in the code, and none has been demonstrated (ID-01); linking by email is not acceptable and is not done. Balances were not read. | BLOCKER (ID-01: verified identity link) |
 
 ## 3. Production QR signing and scanner
 
@@ -70,7 +70,7 @@ Each item has one tag:
 | 4.2 | A live key is refused unless `EVENTS_ALLOW_LIVE_STRIPE_KEY=true`. `rk_live_` keys are now treated as live too. | DEFECT-FIXED |
 | 4.3 | Docker builds never received `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, so the payment form could not appear on accqui.com. | DEFECT-FIXED (`b2bcdaf`); TASK: pass `_STRIPE_PUBLISHABLE_KEY=pk_live_…` to the production web build |
 | 4.4 | In the **live** Stripe account, create a webhook for `https://<events-api-prd>/v1/payments/webhook` with events `payment_intent.succeeded`, `.processing`, `.payment_failed`, `.canceled`, `charge.refunded`, `refund.*`, `charge.dispute.*`. Store its signing secret. | TASK (in your Stripe dashboard); NEED: live account access |
-| 4.5 | **Decided:** £12 per ticket, and points may reduce it to no less than the event's £10 minimum. That floor is per event and already enforced (`orders_floor_respected`); points-only (zero-cash) orders stay refused, unchanged. `EVENTS_PAYMENT_MINIMUM_PENCE` is only Stripe's smallest chargeable amount: set explicitly to 30 (Stripe's documented GBP minimum; confirm on the live account). With a £10 floor it never applies. | DONE |
+| 4.5 | **Two different things.** (1) The **per-ticket floor** is each event's own regular and minimum price; points can only reduce a ticket to its minimum, and points-only (zero-cash) orders stay refused, unchanged. The actual prices are in the event form (§11), for confirmation before publication. (2) `EVENTS_PAYMENT_MINIMUM_PENCE` is the **payment provider's** smallest chargeable amount. It is set to 30 as Stripe's documented GBP minimum, but that **needs verifying against the provider and the live account**. It is not an owner decision. | Prices: PENDING the form. 30p: REQUIRES provider/account verification |
 | 4.6 | Real Stripe **test-mode** evidence from 16 Sep (`docs/LOCAL_STRIPE_HANDOFF.md` §15): decline then retry on the same intent; 3-D Secure abandoned (refused release, then cancelled, 0 charges) and completed in a browser (settled once); browser closed before confirmation; duplicate and late webhooks; worker crash; Rewards outage after payment; both cancellation races. The payment flow has not changed since, only the live-key guard. **Live mode is untested** by definition. | VERIFIED (test mode); canary C3 is the first live evidence |
 
 ## 5. Ticket email
@@ -120,8 +120,8 @@ completes its handover. There is no paper fallback and no second authority.
 ## 8. Owner decisions (recorded 22 September 2026)
 
 1. **Scanner timing:** 30 minutes / 6 hours / 2 hours.
-2. **Price:** £12 per ticket; points may reduce it to no less than £10; no points-only orders.
-3. **Points:** rent-payment points from the one Rewards ledger; nothing invented. See 2.7 for the mapping risk.
+2. **Pricing rule:** points may reduce a ticket only to the event's minimum price; no points-only orders. (£12/£10 was an example: the actual regular and minimum prices are in the event form for confirmation.)
+3. **Points:** existing authorised-rent-payment points from the one Rewards ledger are required. The verified website-to-existing-member link is **not proved**, so it is a launch blocker (2.7).
 4. **Lost scanner:** (a), pause and escalate (D2).
 5. **Public Events API:** approved, with authentication on every protected route (audited, 1.4).
 6. **Soft launch:** accepted. The launch event stays **unpublished** until you approve its details and real
@@ -131,7 +131,7 @@ completes its handover. There is no paper fallback and no second authority.
 8. **People:** you handle event administration, alerts and the attention list. No access is granted until you
    confirm the account (§11). Door staff are to be named before the event; nobody is granted access now.
 
-**Still open:** only the §11 form values and confirmations, plus the deferred gates (hosted CI, Netlify).
+**Still open:** the §11 form values and confirmations, the **ID-01 blocker** (2.7), 30p provider verification (4.5), and the deferred gates (hosted CI, Netlify).
 
 ## 9. Canary checks after deployment (before announcing)
 
@@ -177,7 +177,8 @@ Each file is checked by `test/production-release-config.test.js`.
 | Venue address and city | |
 | Date, start time, end time (UK time) | |
 | Ticket allocation (number of tickets Accqui sells) | |
-| Price | £12 per ticket; points can reduce it to no less than £10 *(decided)* |
+| Regular price per ticket | |
+| Minimum price per ticket (points can reduce a ticket only to this) | |
 | Entry conditions (e.g. age, ID) | |
 | Sales closing time | |
 

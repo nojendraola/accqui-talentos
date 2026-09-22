@@ -1,5 +1,5 @@
 {
-  "_comment": "Owner's launch event, to be CREATED AS A DRAFT through staff administration (POST /v1/staff/events) and left unpublished. Every FILL_IN is a value from the owner's form. Prices are the owner's decision: £12 per ticket, points may reduce it to no less than £10.",
+  "_comment": "Owner's launch event, to be CREATED AS A DRAFT through staff administration (POST /v1/staff/events) and left unpublished. Every FILL_IN, including both prices, comes from the owner's form and is confirmed before publication.",
   "title": "FILL_IN",
   "description": "FILL_IN",
   "venueName": "FILL_IN",
@@ -8,9 +8,11 @@
   "startsAt": "FILL_IN (ISO 8601, e.g. 2026-11-20T19:00:00Z)",
   "endsAt": "FILL_IN",
   "timezone": "Europe/London",
-  "entryConditions": ["FILL_IN (e.g. 18+ with photo ID)"],
-  "regularPence": 1200,
-  "minimumPence": 1000,
+  "entryConditions": [
+    "FILL_IN (e.g. 18+ with photo ID)"
+  ],
+  "regularPence": "FILL_IN (pence, confirm before publication)",
+  "minimumPence": "FILL_IN (pence, confirm before publication)",
   "allocation": "FILL_IN (whole number of tickets)",
   "salesCloseAt": "FILL_IN (ISO 8601)"
 }
