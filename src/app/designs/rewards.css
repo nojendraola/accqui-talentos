@@ -550,3 +550,12 @@
   .offer-grid { grid-template-columns: 1fr; }
   .voucher-card__head { grid-template-columns: 1fr; }
 }
+
+/* Account deletion (web V1). */
+.delete-account { margin-top: 18px; padding: clamp(20px, 3vw, 28px); border: 1px solid #f2c9c4; border-radius: 20px; background: #fff; }
+.delete-account h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 20px; color: #8e2b25; }
+.delete-account ul { margin: 0 0 14px; padding-left: 20px; color: #384152; font-size: 14px; line-height: 1.6; }
+.delete-account__confirm { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; font-size: 14px; }
+.delete-account__confirm input { width: 20px; height: 20px; margin-top: 1px; }
+.delete-account__button { background: #a32c24; }
+.delete-account__button:disabled { opacity: .55; cursor: not-allowed; }

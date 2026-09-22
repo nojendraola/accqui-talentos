@@ -20,6 +20,8 @@ import { DiscoveryFilters } from "@/components/rewards/DiscoveryFilters";
 import { VisitCheckInForm } from "@/components/rewards/VisitCheckInForm";
 import { RentEvidencePanel } from "@/components/rewards/RentEvidencePanel";
 import { OfferDetailPage, VoucherPage } from "@/components/rewards/RedemptionPages";
+import { DeleteAccountForm } from "@/components/rewards/DeleteAccountForm";
+import { isRewardsAccountDeletionEnabled } from "@/lib/rewards/account-deletion";
 import { getMemberFavourites, getMemberRedemptions, isRedemptionEnabled, isVisitCheckInEnabled, type MemberRedemption } from "@/lib/rewards/gateway";
 import { REDEMPTION_STATUS_LABEL, redemptionIsOpen } from "@/lib/rewards/redemption-copy";
 import type { PointsActivity } from "@/lib/rewards/catalogue";
@@ -122,8 +124,7 @@ function AccountPage() {
     ["Privacy notice", "How we use and protect your information", "/privacy"],
     ["Terms", "The rules for points and rewards", "/terms"],
     ["Help and support", "Get help with your account or a voucher", "/support"],
-    ["Delete your account", "What happens and how to request it", "/account-deletion"],
-  ].map(([title, copy, href]) => <Link href={href} key={title}><div><strong>{title}</strong><span>{copy}</span></div><ChevronRight size={19} aria-hidden /></Link>)}</div><form action="/auth/signout" method="post"><button className="rewards-signout" type="submit">Sign out</button></form></>;
+  ].map(([title, copy, href]) => <Link href={href} key={title}><div><strong>{title}</strong><span>{copy}</span></div><ChevronRight size={19} aria-hidden /></Link>)}</div><form action="/auth/signout" method="post"><button className="rewards-signout" type="submit">Sign out</button></form>{isRewardsAccountDeletionEnabled() ? <DeleteAccountForm /> : <p className="rewards-evidence-note">To delete your Rewards account, see <Link href="/account-deletion">how account deletion works</Link> or email hello@accqui.com.</p>}</>;
 }
 
 function PartnerPage({ slug, rewards }: { slug?: string; rewards: RewardsViewModel }) {
