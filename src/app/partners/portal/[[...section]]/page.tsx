@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { PartnerAccessStatus } from "@/components/rewards/PartnerAccessStatus";
 import { PartnerCodeValidator } from "@/components/rewards/PartnerCodeValidator";
 import { getOwnPartnerAccess } from "@/lib/rewards/partner-access";
-import { getPartnerRedemptions, getPartnerWorkspace, isPartnerRedemptionEnabled, type PartnerRedemptionReceipt, type PartnerWorkspace } from "@/lib/rewards/partner-workspace";
+import { getPartnerRedemptions, getPartnerWorkspace, isPartnerRedemptionEnabled, PartnerWorkspaceError, type PartnerRedemptionReceipt, type PartnerWorkspace } from "@/lib/rewards/partner-workspace";
 import { savePartnerOffer, setPartnerOfferStatus, updatePartnerLocation, updatePartnerProfile } from "../actions";
 
 type Query = { partner?: string | string[]; saved?: string | string[]; error?: string | string[] };
@@ -62,6 +62,15 @@ function ValidationHistory({ items }: { items: readonly PartnerRedemptionReceipt
   return <section className="partner-panel"><span className="portal-kicker">Recent validations</span><h2>Redeemed rewards</h2><div className="partner-panel-list">{items.slice(0, 12).map((item) => <div key={item.id}><span>{item.offerTitle} · Member {item.memberRef}</span><strong>{item.pointsCost.toLocaleString()} pts</strong></div>)}</div></section>;
 }
 
+function WorkspaceUnavailable({ title, section, status }: { title: string; section: string; status?: number }) {
+  const [heading, copy] = status === 403 || status === 401
+    ? ["We couldn’t confirm your business access", "Your login is linked to a business, but the Rewards service didn’t confirm it just now. If your access was recently changed, contact the Accqui partner team."]
+    : status === 503
+      ? ["Business tools are paused", "The business dashboard is temporarily switched off. Nothing about your business or your customers’ vouchers has changed."]
+      : ["We couldn’t load your business", "The Rewards service didn’t respond. Nothing has been changed—try again in a moment."];
+  return <><span className="portal-kicker">Partner workspace</span><h1>{title}</h1><section className="partner-panel" role="alert"><h2>{heading}</h2><p>{copy}</p><div className="mt-4 flex flex-wrap gap-3"><Link className="portal-secondary" href={`/partners/portal/${section === "overview" ? "" : section}`}>Try again</Link><Link className="portal-secondary" href="mailto:partners@accqui.com?subject=Partner%20portal%20access">Contact partner support</Link></div></section></>;
+}
+
 export default async function PartnerPortalPage({ params, searchParams }: Props) {
   const segments = (await params).section;
   const section = (segments?.[0] ?? "overview") as keyof typeof sections;
@@ -75,7 +84,7 @@ export default async function PartnerPortalPage({ params, searchParams }: Props)
   const selected = requested && active.some((row) => row.partner_id === requested) ? requested : active[0]?.partner_id;
   if (!selected) return <PartnerAccessStatus title={sections[section][0]} />;
   let data: PartnerWorkspace;
-  try { data = await getPartnerWorkspace(selected); } catch { return <PartnerAccessStatus title={sections[section][0]} />; }
+  try { data = await getPartnerWorkspace(selected); } catch (error) { return <WorkspaceUnavailable title={sections[section][0]} section={section} status={error instanceof PartnerWorkspaceError ? error.status : undefined} />; }
   const redemptionEnabled = isPartnerRedemptionEnabled();
   const redemptionHistory = section === "validate" && redemptionEnabled ? await getPartnerRedemptions(selected).catch(() => []) : [];
   const [title, copy] = sections[section];
