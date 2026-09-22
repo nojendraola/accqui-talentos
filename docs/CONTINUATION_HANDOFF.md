@@ -62,7 +62,9 @@ Nothing merged, deployed, published, charged or emailed. No live transaction is 
 **Local checks on #87 `b79b283`:** `tsc` (app and e2e), eslint (0 errors), banned-lexicon, `vitest` 1,530/1,530,
 Events service 247/247, `npm run build` with CI's placeholder settings: all pass. Browser (Playwright) tests
 not run locally. **CI and Netlify on these exact heads remain OUTSTANDING** (GitHub billing, Netlify decision);
-run them on these SHAs once billing is resolved, and re-verify if any head changes.
+**UPDATE:** GitHub billing RESOLVED (the Actions budget was capped; the owner raised it). Hosted CI PASSED on
+all three exact heads. Local Playwright (both CI jobs) also passed on `b79b283`. Netlify remains OUTSTANDING.
+Re-verify if any head changes.
 
 **ID-01:** production read-only check COMPLETE: zero members in production Rewards. App-to-website linking is
 UNFINISHED. Points support stays in the release.
