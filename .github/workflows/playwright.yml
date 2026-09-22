@@ -298,7 +298,11 @@ jobs:
           EVENTS_DEV_STAFF_API_TOKEN: "ci-local-staff-token-not-a-secret-0001"
           EVENTS_DEV_STAFF_ACTOR: "dev:local-operator"
           # The development stand-in for Cloud Storage. A directory, not a
-          # bucket; nothing here proves hosted artwork storage works.
+          # bucket; nothing here proves hosted artwork storage works. The store
+          # is selected by EVENTS_ARTWORK_STORE, which has no default: the
+          # directory alone selects nothing, and without it both artwork tests
+          # skip.
+          EVENTS_ARTWORK_STORE: "development"
           EVENTS_DEV_ARTWORK_DIR: "${{ runner.temp }}/accqui/artwork"
           EVENTS_E2E_STAFF: "true"
         run: npx playwright test events-staff
