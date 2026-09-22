@@ -47,7 +47,9 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
     NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY} \
     DEPLOYMENT_VERSION=${DEPLOYMENT_VERSION}
 
-RUN npm run build
+# The container builder has no browser-facing font resolver. Webpack uses
+# Next's stable font build pipeline here; local development can keep Turbopack.
+RUN npm run build -- --webpack
 
 FROM node:22-bookworm-slim AS runtime
 
