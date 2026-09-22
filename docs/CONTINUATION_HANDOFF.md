@@ -48,6 +48,57 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
 ## 1. Current state and next steps
 
+### MORNING HANDOFF — launch preparation complete; only decisions and approvals remain (22 September 2026)
+
+**Heads (not merged, not deployed):**
+- accqui-talentos #87: `105c99d`
+- staging line: `709979a`
+- accqui-mobile #19: `e37c4f9`
+- accqui-mobile #22: `ae67f88`
+
+**Where things are:**
+- Release: `deploy/production/events/RELEASE.md` (exact commands per bundle).
+- Launch checklist and decisions: `docs/architecture/events-production-launch.md`.
+
+**Done overnight (local, tested; not hosted, not production):**
+- **Production preflight** (`node src/preflight.js`): runnable versus sale-ready, by setting name, never
+  printing a value. The committed release files are checked by it in tests.
+- **First purchase by a customer Rewards has not seen:** the website creates the Rewards member through the
+  existing `/v1/points/balance` path before Events. Events answers 409 `account_setup_required` rather than a
+  misleading 503.
+- **Ticket email:** the venue-local start time (was UTC); an unmarked subject only on the live site with
+  PRODUCTION tickets.
+- **Alerts:** the worker logs "events attention required" (counts only) each pass while there is work for a
+  person. Alert policy files are prepared, not applied.
+- **Plan corrections:**
+  - Rollback is close sales server-side, then drain, then hide.
+  - The lost scanner is a decision, not a printed-list procedure.
+  - The soft launch is open to anyone.
+  - Stripe test-mode evidence from 16 Sep is cited.
+- **Verification:**
+  - service 541/541 on the integration head
+  - website unit 102 files
+  - browser: payments, tickets and pay button 13; scanner 10; production-build decoder 2
+  - production-signer pack installed and admitted by a production-built scanner
+
+**Found (read-only):** production Rewards has **never** accepted an accqui.com sign-in
+(`SUPABASE_AUTH_PROJECT_URL` is empty on all revisions). Bundle P2 must set it; the exact P2 difference is in
+RELEASE.md. Consequence: web buyers start at 0 points (ID-01).
+
+**Deferred gates:** hosted CI (GitHub billing) and Netlify publishing.
+
+**Decisions (the checklist's §8):**
+1. scanner timing values
+2. minimum card amount and whether points-only orders are allowed
+3. points at launch given ID-01
+4. lost scanner (a) or (b), and approve D1
+5. the public Events API model
+6. soft launch
+7. your event's details, refund terms and email retention
+8. people: administrator, door staff, alert recipient, attention-list owner
+
+**Approvals after that:** M, P1 (chargeable), P2, P3, L, C, O.
+
 ### PRODUCTION LAUNCH PREPARATION (22 September 2026)
 
 **The launch checklist is `docs/architecture/events-production-launch.md`** on `claude/events-staging-deploy`. It tags every item VERIFIED / TASK / DEFECT-FIXED / DEFECT-OPEN / NEED, and gives the approval bundles A, M, S, P1, P2, P3, L, C and O.
