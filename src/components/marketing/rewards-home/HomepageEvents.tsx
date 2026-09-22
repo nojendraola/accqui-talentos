@@ -35,6 +35,7 @@ function EventCard({ event }: { event: PreviewEvent }) {
     <article className="rh-event-card">
       <div className="rh-event-card__art" style={artwork} aria-hidden="true">
         <span>Accqui Events</span>
+        <b>£0 booking fee</b>
       </div>
       <div className="rh-event-card__body">
         <h3>{event.title}</h3>
@@ -64,8 +65,8 @@ export async function HomepageEvents() {
       <div className="rh-events-empty" data-event-catalogue="not-connected">
         <Ticket size={28} aria-hidden="true" />
         <div>
-          <h3>New events will appear here.</h3>
-          <p>We only show tickets that are genuinely published and available through Accqui.</p>
+          <h3>The events are coming. The booking fee isn’t.</h3>
+          <p>Every published Accqui ticket comes with a £0 Accqui booking fee.</p>
         </div>
         <Link href="/auth/signup?next=/app/events">Join to hear first</Link>
       </div>

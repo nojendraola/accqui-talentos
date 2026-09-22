@@ -43,6 +43,7 @@ const faqs = [
   ["What if my parent or sponsor pays my rent?", "The resident may still be eligible when a parent or sponsor pays. Accqui may ask for accommodation evidence and payment proof that connect the payment to the resident and rental period."],
   ["What if I send rent to a housemate?", "Shared-payment arrangements may be considered. You may need evidence of your agreed share, your transfer and, where needed, the household rent payment."],
   ["Can I use points for an event ticket?", "For eligible events, yes. Available points can reduce the ticket’s cash price, subject to the event’s price floor and the final server quote."],
+  ["Does Accqui charge a booking fee?", "No. The Accqui booking fee is £0. You see the ticket price, any accepted points saving and the final amount before you pay."],
   ["Do points always pay for the whole ticket?", "No. Each event has its own price and minimum cash amount. Accqui shows the accepted points, saving and remaining amount before payment."],
   ["When do I receive my ticket?", "A ticket is issued only after the payment is confirmed and the accepted points operation completes. Returning from a payment screen alone does not mean a ticket has been issued."],
   ["What if my evidence cannot be confirmed?", "The submission may remain in review, ask for clearer evidence, be rejected or be identified as a duplicate. Accqui will show the next available action without exposing internal fraud controls."],
@@ -121,7 +122,7 @@ export function RewardsEventsHomepage() {
 
         <section className="rh-proof" aria-label="Ways to use Accqui rewards">
           <div><Coffee aria-hidden="true" /><span><strong>Local rewards</strong><small>Offers close to home</small></span></div>
-          <div><Ticket aria-hidden="true" /><span><strong>Event tickets</strong><small>Use points towards the price</small></span></div>
+          <div><Ticket aria-hidden="true" /><span><strong>Event tickets</strong><small>£0 Accqui booking fee</small></span></div>
           <div><MapPinned aria-hidden="true" /><span><strong>Built for renters</strong><small>Different rent arrangements considered</small></span></div>
         </section>
 
@@ -146,12 +147,12 @@ export function RewardsEventsHomepage() {
         <section className="rh-section rh-events" id="events" aria-labelledby="events-heading">
           <div className="rh-section__head rh-section__head--split">
             <div>
-              <p className="rh-kicker">Accqui Events</p>
-              <h2 id="events-heading">Turn points into plans.</h2>
+              <p className="rh-kicker">Tickets without the extra</p>
+              <h2 id="events-heading">Why pay a booking fee? With Accqui, it’s £0.</h2>
             </div>
             <div>
-              <p>Discover published events, apply eligible points and see the exact remaining amount before paying. No booking fee.</p>
-              <Link className="rh-inline-cta" href="/app/events">Explore all events <ArrowRight size={17} aria-hidden="true" /></Link>
+              <p>Discover published events, apply eligible points and see the exact amount before paying. Accqui adds no booking fee at checkout.</p>
+              <Link className="rh-inline-cta" href="/app/events">Find events with £0 booking fees <ArrowRight size={17} aria-hidden="true" /></Link>
             </div>
           </div>
           <HomepageEvents />
@@ -187,6 +188,7 @@ export function RewardsEventsHomepage() {
               <div><dt>Points requested</dt><dd>1,000</dd></div>
               <div><dt>Points accepted</dt><dd>1,000</dd></div>
               <div><dt>Ticket saving</dt><dd>− £5.00</dd></div>
+              <div><dt>Booking fee</dt><dd>£0.00</dd></div>
               <div className="rh-quote__total"><dt>Amount to pay</dt><dd>£19.00</dd></div>
             </dl>
             <p><LockKeyhole size={16} aria-hidden="true" /> The live quote comes from the server and must be accepted before points are held or payment begins.</p>
@@ -251,7 +253,7 @@ export function RewardsEventsHomepage() {
           <p>Join free. Verify an eligible rent payment. See where your confirmed points can take you.</p>
           <div className="rh-actions">
             <Link className="rh-button rh-button--light" href="/auth/signup?next=/app">Join Accqui free <ArrowRight size={18} aria-hidden="true" /></Link>
-            <Link className="rh-button rh-button--outline-light" href="/app/events">Explore events</Link>
+            <Link className="rh-button rh-button--outline-light" href="/app/events">Book events · £0 fee</Link>
           </div>
         </section>
       </main>

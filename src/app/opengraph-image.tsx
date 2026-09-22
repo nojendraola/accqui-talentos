@@ -28,7 +28,7 @@ export default function OG() {
       >
         <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
           <img
-            src={`${siteOrigin()}/logo-lockup-ink.png`}
+            src={`${siteOrigin()}/accqui-logo.svg`}
             alt="Accqui"
             width={280}
             height={140}

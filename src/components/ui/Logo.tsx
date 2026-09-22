@@ -10,11 +10,9 @@
 //                       wordmark-style usage (nav bars, footers, email
 //                       headers) where the design system's typography
 //                       palette should drive it.
-//   - /logo-lockup-ink.png / /logo-lockup-paper.png
-//                     — the horizontal brand lockup (A mark + "Accqui"
-//                       wordmark), composed from the same pixels as
-//                       /logo-wide.png. Ink for light grounds, paper for
-//                       dark ones. Use <Logo variant="wordmark" tone=… />.
+//   - /accqui-logo.svg — the official horizontal vector lockup supplied by
+//                       Accqui. Paper tone is produced with a lossless white
+//                       CSS filter so both modes share one source of truth.
 //
 // Use <Logo variant="square" /> for the full app icon, <Logo variant="mark" />
 // for the standalone A glyph that picks up the parent's `color`, or
@@ -35,9 +33,7 @@ const SIZE_PX: Record<Size, number> = {
   xl: 64,
 };
 
-// Natural pixel size of the horizontal lockup PNGs; the rendered width is
-// derived from it so the image never reflows once it loads.
-const WORDMARK_NATURAL = { width: 965, height: 268 } as const;
+const WORDMARK_NATURAL = { width: 490, height: 154 } as const;
 
 interface LogoProps {
   variant?: Variant;
@@ -95,12 +91,17 @@ export function Logo({
     const width = Math.round((height * WORDMARK_NATURAL.width) / WORDMARK_NATURAL.height);
     const img = (
       <img
-        src={tone === "paper" ? "/logo-lockup-paper.png" : "/logo-lockup-ink.png"}
+        src="/accqui-logo.svg"
         alt={asLink ?? true ? "" : label}
         width={width}
         height={height}
         decoding="async"
-        style={{ display: "block", width, height }}
+        style={{
+          display: "block",
+          width,
+          height,
+          filter: tone === "paper" ? "brightness(0) invert(1)" : undefined,
+        }}
       />
     );
     const wrapperStyle: React.CSSProperties = {

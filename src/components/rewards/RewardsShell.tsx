@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
+import { Logo } from "@/components/ui/Logo";
 
 const navigation = [
   { href: "/app", label: "Home", icon: House, exact: true },
@@ -52,8 +53,7 @@ export function RewardsShell({
       <aside className={open ? "rewards-sidebar is-open" : "rewards-sidebar"}>
         <div className="rewards-sidebar__head">
           <Link className="rewards-brand" href="/app" aria-label="Accqui Rewards home">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo-lockup-paper.png" alt="Accqui" />
+            <Logo variant="wordmark" tone="paper" size="md" asLink={false} ariaLabel="Accqui" />
           </Link>
           <button className="rewards-sidebar__close" onClick={() => setOpen(false)} aria-label="Close navigation">
             <X size={20} />
