@@ -35,6 +35,7 @@ Each item has one tag:
 | 1.5 | Deploy the Cloud Run job `accqui-events-worker-prd` plus a 5-minute Scheduler, copying staging. | TASK |
 | 1.6 | Runtime settings: `DATABASE_URL`, `EVENTS_REWARDS_API_BASE_URL` and `EVENTS_REWARDS_SERVICE_AUDIENCE` (the production Rewards origin), `EVENTS_TICKET_ISSUANCE=true`, `EVENTS_TICKET_SIGNING_KEY` (secret), `EVENTS_TICKET_TRUST_DOMAIN=PRODUCTION`, `EVENTS_WEBSITE_BASE_URL=https://accqui.com`, `EVENTS_MAIL_TRANSPORT=website`, `EVENTS_MAIL_ENDPOINT=https://accqui.com/api/internal/events-ticket-delivery`, `EVENTS_MAIL_INTERNAL_TOKEN` and `EVENTS_CONTACT_ASSERTION_TOKEN` (secrets), and the Stripe settings (§4). | TASK |
 | 1.7 | Production previously refused to start in several ways. Now fixed: it refuses to run without `EVENTS_WEBSITE_BASE_URL` (the ticket email would have linked to localhost), without the Rewards audience, or with static Rewards tokens. | DEFECT-FIXED |
+| 1.7a | Production preflight: `node src/preflight.js` runs inside the real container and reports, by setting name only, whether the configuration is runnable and whether it is sale-ready. The committed release files (`deploy/production/events/`) are checked by the same preflight in tests. | DEFECT-FIXED (new check, tested) |
 | 1.8 | First event administrator: `scripts/grant-administration.mjs` with direct database access (once). | TASK, and NEED: which Accqui account administers events |
 
 ## 2. Existing customer identity and Rewards continuity
@@ -45,9 +46,9 @@ Each item has one tag:
 | 2.2 | **Production Rewards does not have the Events routes.** Every Events buyer and staff member depends on them, even for a card-only sale. Deploy the Rewards Events line (accqui-mobile #19) to production. | TASK (release step P2) |
 | 2.3 | Rewards `deploy.sh` aborted with Events enabled (an undefined variable under `set -u`), and it rendered an API allow-list that would have refused the Events service. Cloud Build also never passed the Events settings. | DEFECT-FIXED (accqui-mobile `e37c4f9`) |
 | 2.4 | Production Rewards settings: `EVENTS_POINTS_SERVICE_ENABLED=true`; `EVENTS_POINTS_API_SERVICE_ACCOUNT` / `_WORKER_` set to the two Events service accounts (added to the allow-list automatically). The migration job must run with #19's image, which re-applies the grants for the points tables. Migrations 015 and 016 are already in Rewards `main`. | TASK |
-| 2.5 | The `events` write capability is needed only to **spend points** (reserve). A card-only launch does not need it. | VERIFIED; NEED: points at launch, or card-only (§8) |
-| 2.6 | Rewards creates a member record the first time a signed-in customer uses a Rewards page. Events only looks one up and never creates it (`account_setup_required`). A customer who has never opened `/app` must not be refused at checkout. | TASK: canary check C2 |
-| 2.7 | App (Firebase) and web (Supabase) accounts are separate members (ID-01), so an app customer's points do not appear on the web. | DEFECT-OPEN (existing, product-level). Not a card-only blocker; with points, NEED: accept for launch |
+| 2.5 | The `events` write capability is needed to **spend points** (reserve). Points stay in the agreed product, so the release includes it (bundle P2). | VERIFIED |
+| 2.6 | Rewards creates a member record the first time a signed-in customer uses a Rewards page (`/v1/points/balance`). Events only looks one up. A customer whose first page was an event could reach Events first and get a misleading 503. **Fixed:** the website makes that same Rewards call before its first Events call in each request; if the record is still missing, Events answers an honest 409 `account_setup_required`. There is no second balance and no email linking. | DEFECT-FIXED (tested); canary C2 confirms it against production |
+| 2.7 | App (Firebase) and web (Supabase) sign-ins are separate Rewards members (ID-01), so points earned only in the app are not spendable on the web. Linking them by email would be unverified, and is not done. | DEFECT-OPEN (product-level). NEED: accept for launch, or hold launch for ID-01 |
 
 ## 3. Production QR signing and scanner
 
@@ -69,14 +70,14 @@ Each item has one tag:
 | 4.3 | Docker builds never received `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, so the payment form could not appear on accqui.com. | DEFECT-FIXED (`b2bcdaf`); TASK: pass `_STRIPE_PUBLISHABLE_KEY=pk_live_…` to the production web build |
 | 4.4 | In the **live** Stripe account, create a webhook for `https://<events-api-prd>/v1/payments/webhook` with events `payment_intent.succeeded`, `.processing`, `.payment_failed`, `.canceled`, `charge.refunded`, `refund.*`, `charge.dispute.*`. Store its signing secret. | TASK (in your Stripe dashboard); NEED: live account access |
 | 4.5 | `EVENTS_PAYMENT_MINIMUM_PENCE` defaults to the development placeholder of 30. | NEED: the minimum card amount, and whether a points-only (zero-card) order is allowed |
-| 4.6 | Declines and 3-D Secure were never exercised, even in test mode. | TASK: canary check C3 (one real low-value purchase), plus one declined card |
+| 4.6 | Real Stripe **test-mode** evidence from 16 Sep (`docs/LOCAL_STRIPE_HANDOFF.md` §15): decline then retry on the same intent; 3-D Secure abandoned (refused release, then cancelled, 0 charges) and completed in a browser (settled once); browser closed before confirmation; duplicate and late webhooks; worker crash; Rewards outage after payment; both cancellation races. The payment flow has not changed since, only the live-key guard. **Live mode is untested** by definition. | VERIFIED (test mode); canary C3 is the first live evidence |
 
 ## 5. Ticket email
 
 | # | Item | Tag |
 |---|---|---|
 | 5.1 | Path: worker → website `/api/internal/events-ticket-delivery` → Resend, template `events-tickets`, with the suppression list enforced. Production web already has `RESEND_API_KEY` and `RESEND_FROM_EMAIL`. | VERIFIED (code and secret names) |
-| 5.2 | Web settings: `EVENTS_MAIL_ENABLED=true`, `EVENTS_MAIL_INTERNAL_TOKEN` and `EVENTS_CONTACT_ASSERTION_TOKEN` (the same values as the service), and **`EVENTS_MAIL_ENVIRONMENT_LABEL` set to an empty string**. Otherwise every subject starts with `[TEST] `. | TASK |
+| 5.2 | Web settings: `EVENTS_MAIL_ENABLED=true`, plus `EVENTS_MAIL_INTERNAL_TOKEN` and `EVENTS_CONTACT_ASSERTION_TOKEN` (the same values as the service). The subject is now unmarked only on the live site **and** when every ticket is PRODUCTION, with no empty-string setting needed. The email time is now on the venue's clock (it was UTC, so a summer 19:00 read 18:00 GMT). | TASK; label and time DEFECT-FIXED |
 | 5.3 | Set `EVENTS_MAIL_IDEMPOTENCY_WINDOW_SECONDS` to Resend's documented window. At 0, any unknown send outcome is escalated immediately. | TASK |
 | 5.4 | Never sent from a hosted environment: staging has `EVENTS_MAIL_ENABLED=false`, and delivery has only been captured locally. | TASK: canary check C3 (one real email to you) |
 | 5.5 | The delivery-email retention period is not in the `/privacy` notice (`DECISIONS.md`). | NEED: retention period and privacy wording |
@@ -95,56 +96,82 @@ Each item has one tag:
 | # | Item | Tag |
 |---|---|---|
 | 7.1 | Recovery routes already exist: overdue orders, "attention" (payment/fulfilment/refund escalations), outbox drain and retry, settle, cancel attempt, release. | VERIFIED |
-| 7.2 | **Nothing notifies anyone** (`events-payments.md`). Reuse the production uptime-check pattern: add uptime checks on `events-api-prd /health/ready` and web `/api/health`, and an alert on worker job failures. | TASK |
+| 7.2 | Nothing notified anyone. **Now:** every 5-minute worker pass logs one ERROR line, `events attention required` (counts only), while the attention list is non-empty. `deploy/production/events/monitoring-attention-alert.json` alerts on it at most hourly, and `monitoring-readiness-alert.json` alerts when the API's readiness uptime check fails. Proven locally: a worker pass over a database with abandoned items logged the line. Nothing is created in Cloud Monitoring until P1. | DEFECT-FIXED (signal); TASK (create policies); NEED: the notification email |
 | 7.3 | A named person checks the staff "attention" list at least daily during sales and on the day. | NEED: who |
 | 7.4 | Refunded ticket at the door: see procedure D1 below. **This is not a feature**: a refund changes nothing in the ticket or the pack. | TASK (adopt D1); NEED: approve D1 |
 | 7.5 | Lost or dead scanner: the existing rule (operating policies §2.2) stands. See D2. | VERIFIED rule; NEED: the paper fallback in D2 |
 
-### D1. Refund issued after tickets exist (manual)
-1. A refund is made **only in the Stripe dashboard**, by the owner. It appears in the staff "attention" list as an escalated refund.
-2. The owner looks up the order in staff administration → Orders, notes each ticket **reference** (`ABCDE-12345`), and adds it to the event's **do-not-admit list** (one shared note, kept with the door kit).
-3. **After the final pack is prepared, no refunds until after doors**, unless the reference is phoned through to the door.
-4. At the door, each green ADMIT shows the ticket reference. If the reference is on the do-not-admit list, the door person refuses entry and records it. The phone's admission stays recorded; that is expected.
+### D1. Refund issued after tickets exist (draft for approval; manual, not a feature)
+1. A refund is made **only in the Stripe dashboard**, by the owner. It appears in the staff "attention" list
+   as an escalated refund, and now triggers the attention alert.
+2. The owner looks up the order in staff administration → Orders, notes each ticket **reference**
+   (`ABCDE-12345`), and adds it to the event's **do-not-admit list**.
+3. **After the final pack is prepared, no refunds until after doors**, unless the reference is phoned through
+   to the door.
+4. At the door, each green ADMIT shows the ticket reference. If the reference is on the list, the door
+   person refuses entry and records it.
 
-### D2. Scanner lost, broken or unsynchronised at the door
-1. Stop digital admission (existing rule: no remote takeover).
-2. Fallback: the paper list of ticket references and names, printed from staff administration → Orders when the final pack is prepared. Check each ticket by reference, tick it off by hand, and refuse duplicates on paper.
-3. After the event, reconcile the paper list with the synchronised admissions, once the device is recovered and synchronised.
+### D2. Scanner lost, broken or unsynchronised at the door: a DECISION, not a procedure yet
+The scanner is the event's **single admission authority**, and an offline phone keeps that authority
+until its pack expires. The server cannot revoke it remotely. The existing rule (operating policies §2.2)
+is: pause digital admission and escalate, with no takeover.
 
-## 8. Decisions needed from you (bundle A)
+**A printed list is not a safe replacement while the lost phone may still be admitting.** The same ticket
+could be admitted twice, once on the phone and once on paper, and neither side would know.
 
-1. **Scanner timing:** checkout window, earliest pack preparation, and pack grace after the event ends. Recommended: 30 min, 24 h and 2 h (operating policies §3.5).
-2. **Sales cutoff** for your event: 60 min before doors if the pack is prepared at the venue with signal, otherwise 2 h.
-3. **Points at launch:** card-only (smallest risk; no `events` capability) or card + points (needs the `events` capability; app-only customers cannot use their app points, per ID-01).
-4. **Minimum card amount**, and whether zero-card (points-only) orders are allowed.
-5. The public Events API model (1.4, same as staging).
-6. The event details (6.2), refund terms (6.3) and email retention (5.5).
-7. The people: events administrator, door staff, and who watches the attention list. Also approve procedures D1 and D2.
+**NEED:** choose one for the lost-phone case, before launch.
+- **(a) Keep the rule:** admission pauses until the phone is recovered and completes its handover. There is
+  no second authority, but the door may stay closed for as long as that takes.
+- **(b) Accept a paper fallback** from a list printed when the final pack was prepared, knowing that
+  duplicate entry is possible until the lost pack expires. A documented, owner-accepted risk; the system is
+  unchanged.
+
+## 8. Decisions needed from you (bundle A: one list)
+
+1. **Scanner timing values:** checkout window, earliest pack preparation, and pack grace after the event
+   ends. The preflight refuses production until all three are set.
+2. **Minimum card amount** (`EVENTS_PAYMENT_MINIMUM_PENCE`), and whether a points-only order with no card
+   payment is allowed.
+3. **App-only points (ID-01):** launch while app-only balances are not spendable on the web, or hold launch.
+4. **Lost scanner:** (a) or (b) in D2. Also approve D1.
+5. **The public Events API model** (staging's: `--no-invoker-iam-check`, every route authenticates itself).
+6. **Soft launch:** bundle C publishes to anyone who finds the event (there is no buyer allow-list).
+7. **Your event:** title, venue and address, start and end times, capacity, price, points price, entry
+   conditions, sales close time, and the refund terms shown to buyers. Also how long buyers' email
+   addresses are kept, for the privacy notice.
+8. **People:** events administrator (first grant), door staff, who receives alerts (notification email),
+   and who works the attention list.
+9. **Deferred gates:** hosted CI (GitHub billing) and Netlify publishing. These are account access, not code.
 
 ## 9. Canary checks after deployment (before announcing)
 
-- **C1:** smoke checks pass: Rewards `/health/deployment-contract?require=…,events` (or without `events` for card-only), Events `/health/ready`, and the keys endpoint returns `trustDomain: PRODUCTION`.
+- **C1:** smoke checks pass: Rewards `/health/deployment-contract?require=…,events`, Events `/health/ready`, the keys endpoint returns `trustDomain: PRODUCTION`, and the preflight exits 0.
 - **C2:** a fresh customer account that has never opened `/app` reaches checkout (member record present).
 - **C3:** one **real** low-value purchase by you with a live card, then one declined card. Expect: order PAID, tickets issued with `ACQT1.PRD`, the email arrives without `[TEST] `, and My tickets shows them without test wording. Then the refund procedure D1, rehearsed on that order.
 - **C4:** the production scanner on the real phone: pair, pack, admit your canary ticket, refuse the duplicate, offline reopen, sync, handover.
 
-## 10. Shortest safe launch sequence, and the approvals it needs
+## 10. Release
 
-The merge gate is deferred: CI on the current heads (GitHub Actions billing) and Netlify publishing
-(`accqui.netlify.app` uses production Supabase). Both must be cleared before step M.
+The exact commands are in `deploy/production/events/RELEASE.md`. The files it uses:
+- `api.dark.env.yaml`, `worker.dark.env.yaml`, `live.env.yaml` and `web.events.env.yaml`
+- `secrets.txt`
+- the two monitoring policies
 
-| Step | What happens | Approval |
-|---|---|---|
-| **A** | You answer §8 | **Bundle A**: decisions and information only; nothing changes |
-| **M** | CI green on accqui-mobile #22 and #19 and accqui-talentos #87; Netlify publishing decided; merge #22 → #19 → #87 | **Bundle M**: merge approval |
-| **S** | Staging rehearsal of the production configuration: restore staging Rewards from #19 (`STAGING_DEPLOY.md`); set staging to production-like timing values; run C3/C4 on staging with Stripe **test** mode | **Bundle S**: staging deploys only |
-| **P1** | Production **dark** infrastructure, no traffic effect:<br>• service accounts `accqui-events-api-prd` / `-worker-prd` (Cloud SQL client, secret accessor)<br>• database `events_prod` + logins<br>• secrets (DB passwords, `events-ticket-signing-key-prd`, mail and contact tokens)<br>• migration job 001–016<br>• Events API (`EVENTS_ALLOW_LIVE_STRIPE_KEY` **unset**, so a live key cannot be used yet)<br>• worker job + Scheduler<br>• uptime checks | **Bundle P1**: production infrastructure (chargeable: Cloud Run, Cloud SQL storage) |
-| **P2** | Production Rewards: #19 image through the pipeline, migration job with grants, deploy with `_EVENTS_POINTS_SERVICE_ENABLED=true` and the two Events accounts (+ `events` capability only if points at launch); contract smoke | **Bundle P2**: production Rewards deploy |
-| **P3** | Production web: `infra/gcp/cloudbuild-web.yaml` with `_STRIPE_PUBLISHABLE_KEY=pk_live_…`; deploy `accqui-web-production` with **`EVENTS_SURFACE_ENABLED` unset** (dark) plus the Events web settings (§5.2) | **Bundle P3**: production web deploy |
-| **L** | Live payments:<br>• live Stripe webhook<br>• `STRIPE_SECRET_KEY` (live) and `STRIPE_WEBHOOK_SECRET` secrets<br>• `EVENTS_ALLOW_LIVE_STRIPE_KEY=true`<br>• `EVENTS_SCANNER_TIMING=production` + values<br>• event created and **left as a draft** | **Bundle L**: activate live payments |
-| **C** | `EVENTS_SURFACE_ENABLED=true`, publish **your** event, run canary checks C1–C4 with one real purchase by you, rehearse D1 on it | **Bundle C**: open sales to the canary (you) |
-| **O** | Announce and open sales | **Bundle O**: open sales publicly |
+Each file is checked by `test/production-release-config.test.js`.
 
-Rollback at any step: unset `EVENTS_SURFACE_ENABLED` on the web (the Events pages 404 again). Then either unset
-`EVENTS_ALLOW_LIVE_STRIPE_KEY` on the Events API, or unpublish the event. Existing orders, tickets and admissions
-are preserved; nothing is deleted.
+| Bundle | What changes | Chargeable | Sells? |
+|---|---|---|---|
+| Gate | CI green, Netlify decided (deferred; owner's accounts) | — | — |
+| M | Merge accqui-mobile #22 → #19, then accqui-talentos #87 | no | no |
+| P1 | Events service accounts, secrets, `events_prod` database, migrations 001–016, API, worker job and Scheduler, preflight (expect exit 2), uptime check and two alert policies | **yes** | no |
+| P2 | Production Rewards from #19, with the Events line, `events` capability and allow-listed Events accounts. Diff the live service first. | no new resources | no |
+| P3 | Production web build with the live publishable key, and the Events settings. The surface stays off. | no new resources | no |
+| L | Live Stripe webhook and secrets, the live flag, your decided values, preflight (expect exit 0), event as a draft | Stripe fees only when sales happen | no |
+| C | Surface on, event published: an unannounced soft launch, open to anyone who finds it. Canary C1–C4. | — | **yes** |
+| O | Announce | — | yes |
+
+**Rollback: stop selling without stranding money** (RELEASE.md, "Rollback").
+1. Close sales on the event. This is server-side: new reservations are refused by the service itself.
+2. Keep the API, the worker and the live Stripe settings running until webhooks, issuance, delivery and the
+   attention list have drained. Removing the live key would stop the service starting, and strand paid orders.
+3. Only then hide the pages. Turning the website flag off alone is not a rollback.
