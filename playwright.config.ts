@@ -22,9 +22,19 @@ const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000";
 const isCI = !!process.env.CI;
 const REWARDS_PREVIEW_PORT = Number(process.env.PLAYWRIGHT_REWARDS_PREVIEW_PORT || 3100);
 const REWARDS_PREVIEW_URL = `http://localhost:${REWARDS_PREVIEW_PORT}`;
+// Serve an existing PRODUCTION build (`next build` first) instead of the dev
+// server. Some behaviour exists only in a production bundle: the dev server
+// references every chunk up front, so it could never show that an on-demand
+// chunk was missing from the scanner's offline copy (21 September 2026).
+const PRODUCTION_SERVER = process.env.PLAYWRIGHT_PRODUCTION_SERVER === "true";
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  // The Events specs need their own server configuration (preview flags, and
+  // for the connected specs a booking service with PostgreSQL). CI runs them in
+  // a dedicated job; the general job sets PLAYWRIGHT_EXCLUDE_EVENTS so they are
+  // not run a second time against a server that cannot serve them.
+  testIgnore: process.env.PLAYWRIGHT_EXCLUDE_EVENTS === "true" ? ["**/events-*.spec.ts"] : [],
   // Each test fully self-contained — parallelism is safe and keeps the
   // suite fast as we add more specs.
   fullyParallel: true,
@@ -77,13 +87,17 @@ export default defineConfig({
 
   webServer: [
     {
-      command: "npm run dev",
+      command: PRODUCTION_SERVER ? `npx next start -p ${new URL(BASE_URL).port || "3000"}` : "npm run dev",
       url: BASE_URL,
       // Cold-start budget for `next dev` first compile (turbopack).
       timeout: 120_000,
       // Reuse an already-running dev server when iterating locally.
       reuseExistingServer: !isCI,
-      stdout: "ignore",
+      // PLAYWRIGHT_SERVER_LOG=true prints the server's request log (route, status,
+      // compile time). CI sets it for the scanner step: without it, whether a
+      // failure was a slow first compile or a server left over from an earlier
+      // step could only be inferred.
+      stdout: process.env.PLAYWRIGHT_SERVER_LOG === "true" ? "pipe" : "ignore",
       stderr: "pipe",
     },
     {

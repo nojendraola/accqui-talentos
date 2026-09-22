@@ -27,6 +27,7 @@ import {
   signInWithIdentityPlatformGoogleCredential,
   signInWithIdentityPlatformPassword,
 } from "@/lib/auth/identity-platform-browser";
+import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
 
 type Status =
   | { kind: "idle" }
@@ -127,7 +128,7 @@ export function SignInForm({
         }
         // router.refresh() so server components re-render with the session,
         // then router.push to the next page.
-        completeNavigation(r.redirectTo ?? "/portal");
+        completeNavigation(r.redirectTo ?? DEFAULT_NEXT);
       } catch {
         if (identity.mode === "dual" && identitySessionEstablished) {
           await refusePartialDualSession();
