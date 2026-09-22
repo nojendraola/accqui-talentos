@@ -49,7 +49,7 @@ Each item has one tag:
 | 2.5 | The `events` write capability is needed to **spend points** (reserve). Points stay in the agreed product, so the release includes it (bundle P2). | VERIFIED |
 | 2.6 | Rewards creates a member record the first time a signed-in customer uses a Rewards page (`/v1/points/balance`). Events only looks one up. A customer whose first page was an event could reach Events first and get a misleading 503. **Fixed:** the website makes that same Rewards call before its first Events call in each request; if the record is still missing, Events answers an honest 409 `account_setup_required`. There is no second balance and no email linking. | DEFECT-FIXED (tested); canary C2 confirms it against production |
 | 2.6a | **Production Rewards has never accepted an accqui.com sign-in.** `SUPABASE_AUTH_PROJECT_URL` and its key are empty on all three production revisions (read-only, 22 Sep). Until bundle P2 sets them, no website buyer can be identified. Setting them also turns on Rewards identity for the existing `/app` pages. | VERIFIED (config); TASK (P2) |
-| 2.7 | **Existing points: the website-to-existing-member link is NOT proved. LAUNCH BLOCKER.** Points are the ones members earn from authorised rent payments, in the one Rewards ledger. An accqui.com sign-in resolves to the Rewards member keyed `supabase:<user id>` (`backend/src/runtime/auth.ts` `memberSubjectRef`). A customer whose rent points sit on a member created through another sign-in provider would get a **separate, new member with no points** on the website. Creating that member does not satisfy access to their existing points. No verified link from a website sign-in to an existing member exists in the code, and none has been demonstrated (ID-01); linking by email is not acceptable and is not done. Balances were not read. | BLOCKER (ID-01: verified identity link) |
+| 2.7 | **Existing points: the link is proved for website-created members, and NOT proved for any other member.** See §12. Launch blocker until it is established where production's existing rent-earned balances sit. | BLOCKER (ID-01, scoped in §12) |
 
 ## 3. Production QR signing and scanner
 
@@ -70,7 +70,7 @@ Each item has one tag:
 | 4.2 | A live key is refused unless `EVENTS_ALLOW_LIVE_STRIPE_KEY=true`. `rk_live_` keys are now treated as live too. | DEFECT-FIXED |
 | 4.3 | Docker builds never received `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, so the payment form could not appear on accqui.com. | DEFECT-FIXED (`b2bcdaf`); TASK: pass `_STRIPE_PUBLISHABLE_KEY=pk_live_…` to the production web build |
 | 4.4 | In the **live** Stripe account, create a webhook for `https://<events-api-prd>/v1/payments/webhook` with events `payment_intent.succeeded`, `.processing`, `.payment_failed`, `.canceled`, `charge.refunded`, `refund.*`, `charge.dispute.*`. Store its signing secret. | TASK (in your Stripe dashboard); NEED: live account access |
-| 4.5 | **Two different things.** (1) The **per-ticket floor** is each event's own regular and minimum price; points can only reduce a ticket to its minimum, and points-only (zero-cash) orders stay refused, unchanged. The actual prices are in the event form (§11), for confirmation before publication. (2) `EVENTS_PAYMENT_MINIMUM_PENCE` is the **payment provider's** smallest chargeable amount. It is set to 30 as Stripe's documented GBP minimum, but that **needs verifying against the provider and the live account**. It is not an owner decision. | Prices: PENDING the form. 30p: REQUIRES provider/account verification |
+| 4.5 | **Two different things.** (1) The **per-ticket floor** is each event's own regular and minimum price; points reduce a ticket only to its minimum, and points-only orders stay refused. The actual prices are in the event form (§11), confirmed before publication. (2) `EVENTS_PAYMENT_MINIMUM_PENCE=30` is the **provider's** minimum. **Verified from Stripe's official documentation** (docs.stripe.com/currencies, "Minimum and maximum charge amounts": 0.30 GBP). That minimum applies by the payout account's **settlement currency**; a charge converted into another settlement currency must meet that currency's minimum. **Still to confirm on the live account:** that it settles in GBP. | Prices: PENDING the form. 30p: documented; live-account settlement currency to confirm |
 | 4.6 | Real Stripe **test-mode** evidence from 16 Sep (`docs/LOCAL_STRIPE_HANDOFF.md` §15): decline then retry on the same intent; 3-D Secure abandoned (refused release, then cancelled, 0 charges) and completed in a browser (settled once); browser closed before confirmation; duplicate and late webhooks; worker crash; Rewards outage after payment; both cancellation races. The payment flow has not changed since, only the live-key guard. **Live mode is untested** by definition. | VERIFIED (test mode); canary C3 is the first live evidence |
 
 ## 5. Ticket email
@@ -209,3 +209,82 @@ email already says to write to ola@accqui.com.
   already name for support.
 - **Alerts** go to a Cloud Monitoring email channel. Proposal: **ola@accqui.com**.
 - **Please confirm both, or name the account and email to use.** Nothing is granted until you do.
+
+## 12. ID-01: website sign-in to the member holding rent-earned points (investigated 22 Sep, local code and handoffs only)
+
+**Traced identifiers.**
+- A website session is verified by Rewards against the configured Supabase project, and keyed
+  `supabase:<Supabase user UUID>` (`backend/src/runtime/auth.ts` `memberSubjectRef`).
+- The member registry resolves that subject through `external_auth_subject` and keyed fingerprints
+  (`repositories.ts` `resolveMember`, under a per-subject advisory lock).
+- Events never names or creates a member. It asks Rewards `POST /v1/service/events/members/resolve`, which
+  looks up that same registry (`findMember`) and returns `accqui:<member id>`. Every hold, redemption and
+  balance read then uses that member id.
+- A mobile-app (Firebase/Identity Platform) session is keyed by its raw provider subject. It is a different
+  `external_auth_subject`, so a different member row, unless something maps it.
+
+**Proved (already agreed interface, already integrated; no new code needed):** for a member created through a
+**website** sign-in, the Events path reaches **the same member and the same balance**, whatever event type
+earned the points (the ledger is one table per member).
+- Rewards `event-points-service-routes.integration`:
+  - 440: returns the existing member that "the points already hang off", seeded with a confirmed balance;
+  - 449: resolves it every time and never creates a second;
+  - 461: a different person gets a different member;
+  - 266: members read their own holds only;
+  - 501: an unknown sign-in creates nothing.
+- Rewards `member-status.integration`: concurrent first use gives one member.
+- Events `member-identity.test.js`: one member cannot reach another's orders or tickets; 409, 403 and 503 are
+  kept distinct.
+- Hosted staging (21 Sep): the website showed 2,000 points for the test account, and Events resolved the
+  same member (`accqui:3235527a…`), held and then redeemed 1,000 of them on paid order `b7b5b027`.
+
+**Not proved:** a link from a website sign-in to a member created through the **mobile app** (or any other
+provider subject).
+- `members.external_auth_subject` is unique. `member_auth_subject_fingerprints` holds key-rotation and erasure
+  fingerprints of **one** subject, not links (`docs/cto/EVENTS_POINTS_SERVICE_BOUNDARY.md`).
+- The agreed rule exists only as a plan (`docs/architecture/gcp-supabase-exit.md`, Identity Platform import
+  rules). A link is proved by "a verified provider subject or a user-completed authenticated linking
+  ceremony", and never by matching email. **No code implements it.**
+
+**What decides whether this blocks launch.**
+- Production Rewards has never accepted a website sign-in (2.6a).
+- Its current configuration has no rent-earning path switched on: automated rent detection and open banking
+  are off, and manual rent evidence is not configured.
+- So wherever production's existing rent-earned balances are, they are **not** on website-created members.
+  They were created some other way (mobile app, or an administrative award).
+- The 17 Sep Supabase-exit preflight reports collisions "against the one project-level Identity Platform
+  account". If that means production has a single app account, the affected population may be tiny. That
+  reading is **not verified**.
+- Settling it needs one **read-only, aggregate** production query, which needs your approval: count of members
+  with a non-zero confirmed balance, grouped by subject kind (`supabase:` versus other). Counts only, no
+  identifiers.
+
+**Also recorded (future, not launch-blocking today):** when the website moves from Supabase to Identity
+Platform, UIDs are preserved, but Rewards would key the new token by the raw UID rather than
+`supabase:<uuid>`. That is a different member. The migration therefore needs the same verified-link
+mechanism before cutover. Production web is asserted `supabase` mode (`infra/gcp/cloudbuild-web.yaml`).
+
+**Missing contract (smallest implementation, proposal only; not built).**
+1. **Rewards:** an append-only link record `(member_id, subject_fingerprint, provider, method, linked_at,
+   actor)` that `resolveMember`/`findMember` consults after `external_auth_subject`. It adds a second way to
+   reach an **existing** member. No balance move, no ledger write.
+2. **One creation path:** `POST /v1/member/identity-links` requires **two live, verified sessions in the same
+   request**: the existing member's own session (the account holding the points) and the new sign-in
+   (website). It refuses when:
+   - the new subject already has a member with any ledger history (that goes to a review list; no automatic
+     winner);
+   - either account is suspended or closed;
+   - the subject is already linked elsewhere.
+
+   It never reads or compares email. It is idempotent, audited and revocable.
+3. **Events:** **no change.** Resolve already goes through the Rewards registry, so a linked website sign-in
+   returns the existing `accqui:<member id>` and its balance.
+4. **Tests:**
+   - the link preserves the member id and balance (Events resolve before and after);
+   - a wrong session pair is refused;
+   - a new subject with its own history is refused into review;
+   - a revoked link stops resolving;
+   - an email match alone does nothing.
+
+This is the plan's "user-completed authenticated linking ceremony". Where the ceremony runs (mobile app and
+website together) is a product decision for its own review.
