@@ -35,7 +35,7 @@ const CAREERS_PAGE_PREFIXES = [
   "/accept-invite",
 ] as const;
 
-const REWARDS_PAGE_PREFIXES = ["/app", "/partners", "/admin/rewards"] as const;
+const REWARDS_PAGE_PREFIXES = ["/app", "/partners", "/admin/rewards", "/rent-rewards"] as const;
 
 const CAREERS_API_PREFIXES = [
   "/api/candidate",
@@ -79,7 +79,16 @@ export function productLabel(surface: ProductSurface): string {
 }
 
 export function productHome(surface: ProductSurface): string {
-  return surface === "careers" ? "/careers" : surface === "rewards" ? "/app" : "/";
+  return surface === "careers" ? "/careers" : surface === "rewards" ? "/rent-rewards" : "/";
+}
+
+/**
+ * Browser-safe surface lookup. Next inlines only direct
+ * `process.env.NEXT_PUBLIC_*` reads, so client components must use this rather
+ * than passing `process.env` as an object.
+ */
+export function browserProductSurface(): ProductSurface {
+  return productSurfaceFromEnv({ NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE: process.env.NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE });
 }
 
 export function productSignedInHome(surface: ProductSurface): string {

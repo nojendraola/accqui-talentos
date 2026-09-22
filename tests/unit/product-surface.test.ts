@@ -55,6 +55,9 @@ describe("product deployment isolation", () => {
     expect(productRouteDecision("rewards", "/partners/portal")).toEqual({ action: "allow" });
     expect(productRouteDecision("rewards", "/admin/rewards/partners")).toEqual({ action: "allow" });
     expect(productRouteDecision("rewards", "/portal")).toEqual({ action: "redirect", location: "/app" });
+    expect(productRouteDecision("rewards", "/rent-rewards")).toEqual({ action: "allow" });
+    expect(productRouteDecision("rewards", "/")).toEqual({ action: "redirect", location: "/rent-rewards" });
+    expect(productRouteDecision("careers", "/rent-rewards")).toEqual({ action: "redirect", location: "/careers" });
     expect(productRouteDecision("rewards", "/admin/applications")).toEqual({ action: "redirect", location: "/app" });
     expect(productRouteDecision("rewards", "/api/candidate/feedback")).toEqual({ action: "not-found" });
   });
