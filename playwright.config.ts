@@ -111,8 +111,8 @@ export default defineConfig({
       url: `${REWARDS_PREVIEW_URL}/app/rent`,
       timeout: 120_000,
       reuseExistingServer: !isCI,
-      stdout: "ignore",
-      stderr: "pipe",
+      stdout: "ignore" as const,
+      stderr: "pipe" as const,
       env: {
         ACCQUI_REWARDS_DESIGN_PREVIEW: "true",
         REWARDS_RENT_EVIDENCE_ENABLED: "true",
