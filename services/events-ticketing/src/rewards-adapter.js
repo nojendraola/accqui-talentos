@@ -45,6 +45,34 @@ export class RewardsRefusedError extends Error {
  *  `discount_pence * 2 = points_applied` before it could reach an order. */
 export const POINTS_PER_PENNY = 2;
 
+/**
+ * The ONLY release reasons Rewards accepts (accqui-mobile
+ * `event-points-repository.ts` RELEASE_REASONS). Anything else is answered
+ * `400 release_reason_required`, on every retry, so the hold stays held.
+ */
+export const REWARDS_RELEASE_REASONS = Object.freeze([
+  "PAYMENT_FAILED", "PAYMENT_ABANDONED", "CUSTOMER_CANCELLED", "ORDER_EXPIRED_UNPAID", "EVENT_CANCELLED",
+]);
+
+/** Events reasons Rewards has no word for, and the Rewards reason each is sent as.
+ *  Neither order ever reached a successful payment, which is what
+ *  `payment_abandoned` records. The Events order keeps its own exact reason. */
+const EVENTS_ONLY_RELEASE_REASONS = Object.freeze({
+  ORDER_ABANDONED: "PAYMENT_ABANDONED",
+  POINTS_HOLD_FAILED: "PAYMENT_ABANDONED",
+});
+
+/** The reason to send to Rewards for an Events release reason. Throws for a
+ *  reason with no mapping: a new Events reason must be mapped deliberately,
+ *  never sent and refused forever. */
+export function rewardsReleaseReason(reason) {
+  const upper = String(reason ?? "").toUpperCase();
+  if (REWARDS_RELEASE_REASONS.includes(upper)) return upper;
+  const mapped = EVENTS_ONLY_RELEASE_REASONS[upper];
+  if (mapped) return mapped;
+  throw new Error(`Release reason ${upper || "(none)"} has no Rewards equivalent`);
+}
+
 export function createProductionRewardsAdapter() {
   const refuse = () => {
     throw new RewardsUnavailableError(
@@ -260,7 +288,10 @@ export function createDevelopmentRewardsAdapter(env = process.env) {
       return view(hold);
     },
 
-    async release({ memberRef, holdId, orderRef, reason, sourceGeneration }) {
+    async release({ memberRef, holdId, orderRef, reason: eventsReason, sourceGeneration }) {
+      // Translated exactly as the HTTP adapter does, so an unmappable reason
+      // fails here in development instead of only against real Rewards.
+      const reason = rewardsReleaseReason(eventsReason);
       const hold = bound(memberRef, { holdId, orderRef });
       if (hold.status === "REDEEMED") {
         throw new RewardsRefusedError("Already redeemed; reverse it instead of releasing it", "already_redeemed");
@@ -546,11 +577,11 @@ export function createHttpRewardsAdapter(options = {}) {
     },
 
     async release({ memberRef, holdId, orderRef, reason, sourceGeneration }) {
-      // The seam speaks upper case; Rewards speaks lower case. Converting here
-      // rather than changing either is what keeps the order code unaware of
-      // which adapter it holds.
+      // The seam speaks upper case and Events' own reasons; Rewards speaks lower
+      // case and only its five. Converting here rather than changing either is
+      // what keeps the order code unaware of which adapter it holds.
       return view(await call("POST", `${servicePath(holdId)}/release`, {
-        memberRef, body: { orderRef, reason: String(reason ?? "").toLowerCase(), sourceGeneration },
+        memberRef, body: { orderRef, reason: rewardsReleaseReason(reason).toLowerCase(), sourceGeneration },
         idempotencyKey: key(orderRef, sourceGeneration, "release"),
       }));
     },
