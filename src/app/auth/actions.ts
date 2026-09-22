@@ -526,7 +526,7 @@ export async function updatePasswordAction(
     return { ok: false, message: "We couldn't update your password. Please try again." };
   }
 
-  return { ok: true, message: "Password updated. You're signed in.", redirectTo: "/portal" };
+  return { ok: true, message: "Password updated. You're signed in.", redirectTo: productSignedInHome(productSurface()) };
 }
 
 // ─── UPDATE OWN PROFILE NAME ────────────────────────────────────────────────

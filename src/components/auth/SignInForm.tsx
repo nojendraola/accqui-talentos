@@ -1,5 +1,7 @@
 "use client";
 
+import { browserProductSurface, productSignedInHome } from "@/lib/product-surface";
+
 // Sign-in form: password OR Google OAuth.
 //
 // Magic-link sign-in was removed because the implicit-flow callback chain
@@ -127,7 +129,7 @@ export function SignInForm({
         }
         // router.refresh() so server components re-render with the session,
         // then router.push to the next page.
-        completeNavigation(r.redirectTo ?? "/portal");
+        completeNavigation(r.redirectTo ?? productSignedInHome(browserProductSurface()));
       } catch {
         if (identity.mode === "dual" && identitySessionEstablished) {
           await refusePartialDualSession();

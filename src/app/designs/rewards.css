@@ -573,3 +573,11 @@
 .rewards-recents > div { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
 .rewards-recents a { display: grid; flex: 0 0 auto; gap: 2px; min-width: 150px; min-height: 44px; padding: 12px 14px; border: 1px solid var(--rw-line); border-radius: 14px; background: #fff; color: var(--rw-ink); text-decoration: none; }
 .rewards-recents span { color: var(--rw-muted); font-size: 12px; }
+
+/* Public renter landing (rewards.accqui.com). */
+.renter-landing__hero { grid-template-columns: 1fr; }
+.renter-landing .partner-public__model article svg { display: block; margin: 10px 0 4px; color: #375dfb; }
+.renter-landing__promises { display: grid; gap: 10px; width: min(1180px, calc(100% - 40px)); margin: 0 auto; padding: 0; list-style: none; }
+.renter-landing__promises li { padding: 16px 18px; border-radius: 16px; background: #fff; line-height: 1.5; }
+.renter-landing__footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; padding: 28px 20px 40px; }
+.renter-landing__footer a { color: inherit; }
