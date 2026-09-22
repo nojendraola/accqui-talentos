@@ -49,7 +49,7 @@ Each item has one tag:
 | 2.5 | The `events` write capability is needed to **spend points** (reserve). Points stay in the agreed product, so the release includes it (bundle P2). | VERIFIED |
 | 2.6 | Rewards creates a member record the first time a signed-in customer uses a Rewards page (`/v1/points/balance`). Events only looks one up. A customer whose first page was an event could reach Events first and get a misleading 503. **Fixed:** the website makes that same Rewards call before its first Events call in each request; if the record is still missing, Events answers an honest 409 `account_setup_required`. There is no second balance and no email linking. | DEFECT-FIXED (tested); canary C2 confirms it against production |
 | 2.6a | `SUPABASE_AUTH_PROJECT_URL` and its key are empty on **all three revisions of the current production Rewards service** (00001–00003, all created 16 Sep; read-only). So today that service cannot identify a website buyer, and bundle P2 must set them. Setting them also turns on Rewards identity for the existing `/app` pages. Anything before this service, and how existing balances were created, is **unknown**. | VERIFIED (current config only); TASK (P2) |
-| 2.7 | **Existing points: the link is proved for website-subject members, and NOT proved for members stored under any other subject.** Where production's rent-earned balances sit is unknown; the prepared aggregate check (§12) answers it. Launch blocker until then. | BLOCKER (ID-01, scoped in §12) |
+| 2.7 | **Existing points: the link is proved for website-subject members, and NOT proved for members stored under any other subject.** Where production's rent-earned balances sit is unknown; the approved aggregate check (§12, not yet run) answers it. Launch blocker until then. | BLOCKER (ID-01, scoped in §12) |
 
 ## 3. Production QR signing and scanner
 
@@ -252,16 +252,25 @@ provider subject).
   existing balance was created, and nothing in the deployment or audit history read so far proves either.
 - The prepared check below answers the question from the data itself, without identifiers.
 
-**Prepared read-only check (NOT run; running it against production needs your approval):**
+**Read-only check: APPROVED 22 Sep, NOT YET RUN.** The approved run was blocked because the local gcloud
+login for the authorised account has expired and needs interactive re-authentication by the owner. Nothing
+was read from production.
 `accqui-mobile/scripts/db/id01-aggregate-check.sql` (on #19).
 - It uses only existing fields:
   - `accqui.members.external_auth_subject` and `status`;
-  - the balance view `accqui.member_point_balances`;
+  - the balance view `accqui.member_point_balances` (`available_points`, exactly what the balance API returns);
   - `accqui.ledger_entries_current` (`event_type` of `rent_earn` or `rent_evidence_earn`, `state`, `delta_points`).
-- It runs in a `READ ONLY` transaction, which refuses writes (demonstrated locally).
-- It outputs **counts only**, per group: members, members with confirmed points, members with confirmed
-  rent-earned points, and total confirmed rent points. No member id, subject, fingerprint, email or
-  per-person amount is ever selected.
+- It runs as `accqui_worker` (SELECT on these objects, no write on `members`), with
+  `default_transaction_read_only=on` and inside `BEGIN TRANSACTION READ ONLY … ROLLBACK`. A write under that
+  wrapper is refused (demonstrated locally).
+- It outputs **counts and sums only**. No member id, subject, fingerprint, email or per-person amount is ever
+  selected.
+- **Two different measures, never conflated:**
+  - **rent credits (history):** every rent ledger entry ever written, by its current state: confirmed,
+    pending, reversed;
+  - **available (now):** spendable points of every earn type, minus outstanding pending debits. Points are
+    fungible, so available points cannot be attributed to rent; `members_with_rent_and_available` only says
+    both are present.
 - **Grouping is by the stored subject format, not by provider.** In this code `external_auth_subject` holds
   the **raw** subject (`repositories.ts` inserts it unchanged), and the keyed fingerprint lives separately in
   `auth_subject_fingerprint`. The website path stores `supabase:<uuid>`. The groups are:
@@ -269,22 +278,31 @@ provider subject).
   - `other_subject_format`
   - `unknown_subject_erased_or_null` (after personal-data erasure)
   - a self-check group, `fingerprint_shaped_SELF_CHECK_FAIL`
-- Proved on a throwaway local database with synthetic members of every kind; each landed in the right
-  group, with correct counts.
+- Proved on a throwaway local database with synthetic members of every kind (confirmed, pending and reversed
+  rent credits, a redemption, a pending debit, a suspended and an erased member); every column matched the
+  expected value.
 
-**What it can decide:**
-- whether any confirmed rent-earned points sit on members **not** stored under a website subject;
-- if so, how many members, and the total points involved.
-
-  If that number is zero, ID-01 does not block access to existing rent points at launch.
+**What it can decide:** whether rent credits, and spendable points, sit on members **not** stored under a
+website subject; if so, how many members and how many points.
 
 **What it cannot decide:**
 - **which provider** an "other format" subject came from (there is no stored provenance column);
-- **who** those members are, or whether a given website customer also owns one (it has no identifiers, by
-  design);
-- how or when the points were created, or anything about erased members.
+- **who** those members are, or whether a given website customer also owns one (no identifiers, by design);
+- how or when the points were created, or anything about erased members;
+- **the future.** A zero result describes existing balances only. It does not prove that points a customer
+  earns later in the mobile app will be usable on the website: an app sign-in is a different subject, so a
+  different member, until a verified link exists.
 - If the self-check group is non-zero, subjects are not stored raw in that deployment, and **no**
   format-based reading of the output is valid.
+
+**Reading the result (decided in advance, so the numbers choose the path):**
+
+| Result | Meaning | Shortest path that honours "use existing rent-earned points" |
+|---|---|---|
+| Self-check group non-zero | Format reading invalid | Stop. Investigate how subjects are stored before any decision. |
+| No rent credits and no available points on `other_subject_format` members | Every existing balance is on a website member (or there are none) | ID-01 does not block launch for existing balances. Build the link (below) before mobile-app rent earning is offered to customers who will also buy on the website. |
+| Available points on `other_subject_format` members | Existing spendable points sit on members a website sign-in cannot reach | Launch blocker. The only proved-safe path is the linking ceremony below; scope it and approve it before any code. No email matching, no balance move. |
+| Rent credits on `other_subject_format` but zero available there | History exists, nothing spendable today | Not a blocker for existing balances; same future note as row 2. |
 
 **Also recorded (future, not launch-blocking today):** when the website moves from Supabase to Identity
 Platform, UIDs are preserved, but Rewards would key the new token by the raw UID rather than
@@ -315,3 +333,43 @@ mechanism before cutover. Production web is asserted `supabase` mode (`infra/gcp
 
 This is the plan's "user-completed authenticated linking ceremony". Where the ceremony runs (mobile app and
 website together) is a product decision for its own review.
+
+## 13. Everything still needed from the owner (one list; decisions in §8 are not reopened)
+
+**Unblock ID-01 (first)**
+- [ ] Re-authenticate the local gcloud login for ola@accqui.com (`gcloud auth login`, configuration
+      `accqui-events-readonly`) so the approved read-only check (§12) can run. No other access is needed.
+- [ ] Read the result against the §12 table. If existing spendable points sit on non-website members,
+      approve (or reject) the scoped linking ceremony in §12 before any code is written.
+
+**Event details (§11 form; the event stays a draft until you approve it)**
+- [ ] Title, short description, venue name, address and city
+- [ ] Date, start and end time (UK time), sales closing time
+- [ ] Ticket allocation
+- [ ] Regular price and minimum price per ticket
+- [ ] Entry conditions (age, ID)
+
+**Review and confirm**
+- [ ] Buyer refund and cancellation wording (§11)
+- [ ] Email retention: 90 days after the event, manual removal until automated (§11)
+- [ ] Door procedure D1, refund after tickets exist (§7)
+- [ ] The account for event administration and the alert email (proposal: ola@accqui.com for both)
+
+**Provider**
+- [ ] Live Stripe account access for bundle L, and confirmation that it settles in GBP (the 30p minimum
+      depends on it)
+
+**Deferred account gates**
+- [ ] GitHub Actions billing, so CI runs on the merge heads
+- [ ] Netlify production-branch publishing decided
+
+**Release approvals, one at a time (§10; commands in RELEASE.md)**
+- [ ] M: merge accqui-mobile #22 → #19, then accqui-talentos #87
+- [ ] P1: Events infrastructure, dark (chargeable)
+- [ ] P2: production Rewards with the Events line (sets website identity; capabilities re-read at execution)
+- [ ] P3: production web, Events still hidden
+- [ ] L: live payments; event created as a draft
+- [ ] C: surface on and event published (soft launch; anyone who finds it can buy); canary C1–C4
+- [ ] O: announce
+
+**Later, before the event:** name door staff (no grants until then).
