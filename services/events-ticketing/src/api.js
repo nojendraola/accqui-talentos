@@ -24,7 +24,7 @@ import { OrdersRepository } from "./orders.js";
 import { PaymentsRepository } from "./payments.js";
 import { PaymentError } from "./stripe.js";
 import { TicketError, TicketsRepository } from "./tickets.js";
-import { AuthenticationError, AuthorizationError, IdentityUnavailableError } from "./authorization.js";
+import { AuthenticationError, AuthorizationError, IdentityUnavailableError, MemberSetupRequiredError } from "./authorization.js";
 import { AdministrationGrants } from "./administration.js";
 import { ScanningError, ScanningRepository } from "./scanning.js";
 import { ValidationError } from "./validation.js";
@@ -795,7 +795,7 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
       return send(res, 404, { code: "not_found", message: "Not found", requestId }, requestId);
     } catch (error) {
       if (error instanceof AuthenticationError || error instanceof AuthorizationError
-        || error instanceof IdentityUnavailableError) {
+        || error instanceof IdentityUnavailableError || error instanceof MemberSetupRequiredError) {
         // The third one is a 503 and must never be answered as a refusal: the
         // customer's session may be perfectly good and unusable only because we
         // could not ask. Telling them to sign in again would be a lie, and at

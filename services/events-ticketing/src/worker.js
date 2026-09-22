@@ -118,6 +118,14 @@ async function tick() {
     for (const pass of await scanning.reconcileDueCheckouts()) {
       log({ message: "checkout deadline checked with the payment provider", ...pass, results: undefined });
     }
+    // The attention queue is otherwise silent: somebody had to open it. Every
+    // pass that finds it non-empty writes ONE line an alert can match on
+    // (message "events attention required", severity ERROR). Counts only.
+    const attention = await payments.attentionCounts();
+    if (attention.total > 0) {
+      console.error(JSON.stringify({ severity: "ERROR", message: "events attention required", ...attention,
+        action: "Open staff administration: GET /v1/staff/orders/attention lists each item and its recovery." }));
+    }
   } catch (error) {
     // A failure HERE is the worker failing, not an item failing — an item's own
     // failure is recorded against it and retried. This is a database outage or

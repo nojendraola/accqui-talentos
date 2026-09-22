@@ -193,10 +193,25 @@ const REFUND_CONTACT_LINE = `For refund or cancellation requests, please email $
  * No QR credential is included, for the same reason it is absent from the
  * rendered message: a forwarded email must not be a set of tickets.
  */
+/** The start time as the venue's clock shows it. A buyer reads "19:00" for a
+ *  19:00 event, not "18:00 GMT" because it is summer (toUTCString did that). */
+export function eventWhenText(event) {
+  if (!event.startsAt) return "";
+  const zone = event.timezone || "Europe/London";
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone, weekday: "short", day: "numeric", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit", timeZoneName: "short",
+  }).format(new Date(event.startsAt));
+}
+
 export function ticketEmailVars({ order, event, tickets, myTicketsUrl }) {
   return {
     eventTitle: event.title,
-    eventWhen: event.startsAt ? new Date(event.startsAt).toUTCString() : "",
+    eventWhen: eventWhenText(event),
+    // The website labels the subject [TEST] unless EVERY ticket is PRODUCTION,
+    // so a mis-configured signer on the production site still says test.
+    ticketsTrustDomain: tickets.length > 0 && tickets.every((t) => t.trustDomain === "PRODUCTION")
+      ? "PRODUCTION" : "DEVELOPMENT",
     venueName: event.venueName ?? "",
     ticketCount: tickets.length,
     ticketReferences: tickets.map((t) => t.reference),
@@ -209,7 +224,7 @@ export function ticketEmailVars({ order, event, tickets, myTicketsUrl }) {
 /** Render the message from STORED tickets. It deliberately carries no QR
  *  credential: a forwarded email must not be a set of tickets. */
 export function renderTicketEmail({ order, event, tickets, myTicketsUrl }) {
-  const when = event.startsAt ? new Date(event.startsAt).toUTCString() : "";
+  const when = eventWhenText(event);
   const subject = `[TEST] Your tickets for ${event.title}`;
   const lines = tickets.map((t) => `Ticket ${t.ordinal} of ${tickets.length} — reference ${t.reference}`);
   const text = [

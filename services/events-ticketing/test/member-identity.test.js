@@ -73,6 +73,11 @@ describe("customer identity", { skip: SKIP }, () => {
         if (session.suspended) {
           throw new RewardsRefusedError("This account is not available", "account_unavailable");
         }
+        // What the real Rewards route answers for a verified sign-in with no
+        // member yet (event-points-routes.ts: lookup, never create).
+        if (session.setupRequired) {
+          throw new RewardsRefusedError("No Accqui member for this sign-in yet", "account_setup_required");
+        }
         // "The identity is fine but no member could be established." Nothing may
         // be created on a guess.
         if (control.answerWithoutMember || session.unmapped) return { memberRef: null };
@@ -283,6 +288,13 @@ describe("customer identity", { skip: SKIP }, () => {
       const missing = await attempt(unmapped.token);
       assert.equal(missing.http, 503);
       assert.equal(missing.code, "identity_unavailable");
+
+      // A verified sign-in whose Rewards membership does not exist yet: an
+      // honest 409 the website can act on, not an outage, and nothing created.
+      const newcomer = signIn({ setupRequired: true });
+      const setup = await attempt(newcomer.token);
+      assert.equal(setup.http, 409);
+      assert.equal(setup.code, "account_setup_required");
 
       const suspended = signIn({ suspended: true });
       const refused = await attempt(suspended.token);

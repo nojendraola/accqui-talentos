@@ -16,7 +16,7 @@ import "server-only";
 import { supabaseServer } from "@/lib/supabase/server";
 import { randomUUID } from "node:crypto";
 import { eventsApiBaseUrl } from "./catalogue";
-import { customerAccessToken, RewardsGatewayError } from "@/lib/rewards/gateway";
+import { customerAccessToken, ensureRewardsMembership, RewardsGatewayError } from "@/lib/rewards/gateway";
 import { PREVIEW_AVAILABLE_POINTS } from "./preview-fixtures";
 
 export interface ReservationLine {
@@ -118,7 +118,11 @@ export async function customerHeaders(): Promise<Record<string, string>> {
   const developmentRef = developmentMemberRef();
   if (developmentRef) return { "x-accqui-member-ref": developmentRef };
   try {
-    return { authorization: `Bearer ${await customerAccessToken()}` };
+    const token = await customerAccessToken();
+    // A first-ever visit can reach an Events call before the Rewards layout
+    // has created this customer's membership. See ensureRewardsMembership.
+    await ensureRewardsMembership();
+    return { authorization: `Bearer ${token}` };
   } catch (error) {
     // 503 means the authority could not be reached, so we do not know whether
     // they are signed in. Anything else is an answer: they are not.

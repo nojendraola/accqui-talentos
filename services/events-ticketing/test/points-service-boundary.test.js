@@ -298,7 +298,9 @@ describe("the Events side of the Rewards service boundary", { skip: SKIP }, () =
 
     const queue = await worker.payments.attentionQueue();
     assert.ok(queue.abandoned.some((item) => item.order_id === order.id && item.kind === "SETTLE_ORDER"));
-    assert.match(queue.notification, /^NONE/, "and nobody is told automatically");
+    // The service itself tells nobody; the worker's log line is what an alert reads.
+    assert.match(queue.notification, /the service sends nothing itself/, "and the service tells nobody itself");
+    assert.ok((await worker.payments.attentionCounts()).abandoned >= 1, "and the alertable count includes it");
   });
 
   it("keeps a transient failure retryable, so only contradictions abandon early", async () => {

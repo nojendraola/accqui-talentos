@@ -1017,6 +1017,21 @@ export class PaymentsRepository {
    *
    * A READ. It resolves nothing; `retryAbandoned` is the action.
    */
+  /**
+   * How many things are waiting for a person, by kind. Counts only: no order,
+   * customer, email or provider id, so it can go to a log line an alert reads.
+   * The same three conditions as attentionQueue(); a person opens that list.
+   */
+  async attentionCounts() {
+    const { rows } = await this.pool.query(`
+      select (select count(*)::int from ticketing.payment_events where outcome = 'ESCALATED') as escalations,
+             (select count(*)::int from ticketing.outbox where status = 'ABANDONED') as abandoned,
+             (select count(*)::int from ticketing.ticket_deliveries where status = 'UNKNOWN') as unresolved_deliveries`);
+    const r = rows[0];
+    return { escalations: r.escalations, abandoned: r.abandoned, unresolvedDeliveries: r.unresolved_deliveries,
+      total: r.escalations + r.abandoned + r.unresolved_deliveries };
+  }
+
   async attentionQueue({ limit = 50 } = {}) {
     const escalations = await this.pool.query(`
       select provider_event_id, event_type, provider_intent_id, detail, received_at
@@ -1045,9 +1060,10 @@ export class PaymentsRepository {
         + "the customer may already have it.",
       // Said plainly, because the difference between a queue and an alert is the
       // difference between a problem somebody knows about and one nobody does.
-      notification: "NONE. No email, alert or page is sent for these. Somebody has to "
-        + "open this list. Automatic notification is not implemented.",
-      recovery: "POST /v1/staff/payments/outbox/{id}/retry re-queues an abandoned item. "
+      notification: "The worker writes an ERROR log line \"events attention required\" (counts only) "
+        + "on every pass while this list is non-empty. A person is notified ONLY if a log-based "
+        + "alert on that line is configured for the deployment; the service sends nothing itself.",
+      recovery: "POST /v1/staff/orders/outbox/{id}/retry re-queues an abandoned item. "
         + "POST /v1/orders/{id}/payment/reconcile asks the provider what actually "
         + "happened. Neither releases inventory. An UNKNOWN ticket email is settled by "
         + "looking the message up at the provider by its recorded id or the customer's "

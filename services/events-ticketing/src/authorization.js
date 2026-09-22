@@ -56,6 +56,21 @@ export class IdentityUnavailableError extends Error {
   }
 }
 
+/**
+ * Signed in, but Rewards has no membership for this sign-in yet. Not an outage
+ * (503) and not a bad session (401): the customer needs Accqui set up, which
+ * the website does through Rewards' own customer route. Events never creates a
+ * member itself.
+ */
+export class MemberSetupRequiredError extends Error {
+  constructor(message = "Your Accqui account is still being set up. Please open Accqui Rewards once, then try again.") {
+    super(message);
+    this.name = "MemberSetupRequiredError";
+    this.httpStatus = 409;
+    this.code = "account_setup_required";
+  }
+}
+
 export class AuthenticationError extends Error {
   constructor(message = "Please sign in again.") {
     super(message);
@@ -311,6 +326,7 @@ export function createRewardsMemberAuthorizer(rewards) {
         if (error?.name === "RewardsUnavailableError") {
           throw new IdentityUnavailableError();
         }
+        if (error?.code === "account_setup_required") throw new MemberSetupRequiredError();
         if (error?.code === "account_unavailable" || error?.code === "member_inactive") {
           throw new AuthorizationError("This account cannot be used to book at the moment.");
         }
