@@ -49,7 +49,7 @@ Each item has one tag:
 | 2.5 | The `events` write capability is needed to **spend points** (reserve). Points stay in the agreed product, so the release includes it (bundle P2). | VERIFIED |
 | 2.6 | Rewards creates a member record the first time a signed-in customer uses a Rewards page (`/v1/points/balance`). Events only looks one up. A customer whose first page was an event could reach Events first and get a misleading 503. **Fixed:** the website makes that same Rewards call before its first Events call in each request; if the record is still missing, Events answers an honest 409 `account_setup_required`. There is no second balance and no email linking. | DEFECT-FIXED (tested); canary C2 confirms it against production |
 | 2.6a | `SUPABASE_AUTH_PROJECT_URL` and its key are empty on **all three revisions of the current production Rewards service** (00001–00003, all created 16 Sep; read-only). So today that service cannot identify a website buyer, and bundle P2 must set them. Setting them also turns on Rewards identity for the existing `/app` pages. Anything before this service, and how existing balances were created, is **unknown**. | VERIFIED (current config only); TASK (P2) |
-| 2.7 | **Existing points: the link is proved for website-subject members, and NOT proved for members stored under any other subject.** Where production's rent-earned balances sit is unknown; the prepared aggregate check (§12) answers it. Launch blocker until then. | BLOCKER (ID-01, scoped in §12) |
+| 2.7 | **Existing points: the link is proved for website-subject members, and NOT proved for members stored under any other subject.** The approved check (§12, run 22 Sep) found **zero members** in production Rewards: no existing balances anywhere, so none out of reach. Future app-earned points still need the link before they are promised on the website. | VERIFIED for existing balances; link is future work (§12) |
 
 ## 3. Production QR signing and scanner
 
@@ -99,18 +99,36 @@ Each item has one tag:
 | 7.1 | Recovery routes already exist: overdue orders, "attention" (payment/fulfilment/refund escalations), outbox drain and retry, settle, cancel attempt, release. | VERIFIED |
 | 7.2 | Nothing notified anyone. **Now:** every 5-minute worker pass logs one ERROR line, `events attention required` (counts only), while the attention list is non-empty. `deploy/production/events/monitoring-attention-alert.json` alerts on it at most hourly, and `monitoring-readiness-alert.json` alerts when the API's readiness uptime check fails. Proven locally: a worker pass over a database with abandoned items logged the line. Nothing is created in Cloud Monitoring until P1. | DEFECT-FIXED (signal); TASK (create policies at P1); alert email pending confirmation (§11) |
 | 7.3 | The owner checks the staff attention list and receives the alerts (decision 8). | DONE (pending account confirmation, §11) |
-| 7.4 | Refunded ticket at the door: procedure D1 below (a do-not-admit list of ticket references). Not a feature: a refund changes nothing in the ticket or the pack. | DRAFT, for your review (not yet approved) |
+| 7.4 | Refunded ticket at the door: procedure D1 below (a **paper** list of ticket references kept by the owner and the door). Not a feature: a refund changes nothing in the order, the ticket or the scanner pack (verified in code, below). | DRAFT, for your review (not yet approved) |
 | 7.5 | Lost or dead scanner: the existing rule stands; decided (a). See D2. | DONE |
 
-### D1. Refund issued after tickets exist (draft for your review; manual, not a feature)
-1. A refund is made **only in the Stripe dashboard**, by the owner. It appears in the staff "attention" list
-   as an escalated refund, and now triggers the attention alert.
-2. The owner looks up the order in staff administration → Orders, notes each ticket **reference**
-   (`ABCDE-12345`), and adds it to the event's **do-not-admit list**.
-3. **After the final pack is prepared, no refunds until after doors**, unless the reference is phoned through
-   to the door.
-4. At the door, each green ADMIT shows the ticket reference. If the reference is on the list, the door
-   person refuses entry and records it.
+### D1. Refund issued after tickets exist (manual; no refund or cancellation feature)
+
+**What the code actually does (verified 22 Sep):**
+- A refund made in the Stripe dashboard reaches Events as a webhook and is recorded as **escalated** in the staff
+  attention list (`payments.js`: "no ticket is invalidated, no points are reversed, no order changes state").
+  The attention alert fires.
+- The order stays PAID and its tickets stay valid. Final pack preparation includes every issued ticket, and
+  escalated refunds are shown as a note, **not** a blocker (`scanning.js` readiness). A refunded ticket is
+  therefore **in the scanner pack whenever the refund happened**, before or after the pack was prepared.
+- There is no way to remove a ticket from a prepared pack, and no endpoint that changes an installed pack. An
+  offline scanner that already holds its pack will **ADMIT** a refunded ticket.
+- The scanner records the admission **before** it shows green ADMIT ("saved on this phone as #n"). It cannot
+  be undone.
+- The ticket reference (`ABCDE-12345`) is printed under the buyer's QR code and in the ticket email, and the
+  scanner shows it on every result.
+
+**Procedure:**
+1. A refund is agreed by the owner and made **only in the Stripe dashboard**. Each real refund needs its own
+   explicit authorisation.
+2. The owner looks up the order in staff administration → Orders and writes each ticket reference on the
+   event's **paper do-not-admit list**.
+3. The list is handed to the door before doors open. After handover, a refund is agreed only if its references
+   are phoned through to the door person and added by hand; otherwise refunds wait until after the event.
+4. **At the door, check before scanning.** Read the reference under the buyer's QR code. If it is on the list,
+   refuse entry **without scanning** and note the time.
+5. If a listed ticket is scanned by mistake, the phone has already saved an admission. Refuse entry anyway, and
+   write down the reference and the scanner's record number so the records can be reconciled afterwards.
 
 ### D2. Scanner lost, broken or unsynchronised at the door: DECIDED (a)
 Keep the rule (operating policies §2.2). The phone is the event's single admission authority. If it is
@@ -137,7 +155,7 @@ completes its handover. There is no paper fallback and no second authority.
 
 - **C1:** smoke checks pass: Rewards `/health/deployment-contract?require=…,events`, Events `/health/ready`, the keys endpoint returns `trustDomain: PRODUCTION`, and the preflight exits 0.
 - **C2:** a fresh customer account that has never opened `/app` reaches checkout (member record present).
-- **C3:** one **real** low-value purchase by you with a live card, then one declined card. Expect: order PAID, tickets issued with `ACQT1.PRD`, the email arrives without `[TEST] `, and My tickets shows them without test wording. Then the refund procedure D1, rehearsed on that order.
+- **C3 (needs its own explicit authorisation; not included in A3):** one **real** low-value purchase by you with a live card. Decline handling is **not** tested with live cards; it is covered by Stripe test mode (4.6). Any refund of this purchase is a separate authorisation too. Expect: order PAID, tickets issued with `ACQT1.PRD`, the email arrives without `[TEST] `, and My tickets shows them without test wording. If a refund is separately authorised, D1 is rehearsed on that order.
 - **C4:** the production scanner on the real phone: pair, pack, admit your canary ticket, refuse the duplicate, offline reopen, sync, handover.
 
 ## 10. Release
@@ -169,27 +187,41 @@ Each file is checked by `test/production-release-config.test.js`.
 ## 11. For the owner to fill in or confirm
 
 ### Event form (fills `launch-event.draft.json`; the event is created as a draft, never published without approval)
+Owner's answers of 22 Sep, as given. Items marked **CONFIRM** or **MISSING** must be settled before the draft is created.
+
 | Field | Value |
 |---|---|
-| Title | |
-| Short description | |
-| Venue name | |
-| Venue address and city | |
-| Date, start time, end time (UK time) | |
-| Ticket allocation (number of tickets Accqui sells) | |
-| Regular price per ticket | |
-| Minimum price per ticket (points can reduce a ticket only to this) | |
-| Entry conditions (e.g. age, ID) | |
-| Sales closing time | |
+| Title | garba |
+| Short description | "danciong event" as given. **CONFIRM** the spelling ("dancing event"?) |
+| Venue name | stadium. **CONFIRM** the full venue name |
+| Venue address and city | **MISSING** |
+| Date | 25 September 2026 (Friday) |
+| Start and end time (UK time) | "8-12pm". **CONFIRM**: 8 pm to midnight (20:00–24:00 BST, i.e. 19:00–23:00 UTC)? |
+| Ticket allocation | **MISSING** |
+| Regular price per ticket | £15.00 (1500 pence) |
+| Minimum price per ticket | £10.00 (1000 pence): points can reduce a ticket to £10, never below |
+| Entry conditions | Cultural dress |
+| Sales closing time | 15 minutes before the start. **CONFLICT, see below** |
+
+**Sales close versus the door (a consequence of recorded decisions, not a reopening).** The final scanner pack
+can only be prepared after sales close **and** the 30-minute checkout window has passed (decision 1;
+`scanning.js` readiness). If sales close at 19:45 for an 8 pm start, the pack cannot be prepared before 20:15,
+so **digital admission cannot begin until roughly 20:15–20:20**. To scan from 8 pm, sales must close by about
+19:15 (45 minutes before the start). Choose one: close sales 45 minutes before the start, or keep 15 minutes and
+open doors at about 20:20.
+
+**Date.** 25 September is three days away. Selling needs the deferred gates, A1, A2 and A3 first, so this date
+is only reachable if the GitHub and Netlify gates are resolved almost immediately.
 
 ### Buyer-facing refund and cancellation wording (for your review)
 > **Refunds and cancellations.** If you can't make it, or something goes wrong with your booking, email
-> **ola@accqui.com** with your order reference. Requests are handled individually by a person. There is no
-> automatic cancellation. If a refund is agreed, it goes back to the card you paid with, and your ticket is
-> cancelled for entry. If the event is cancelled, we will contact you at the email on your booking.
+> **ola@accqui.com** with your order reference. Requests are handled individually by a person; nothing is
+> refunded or cancelled automatically. If a refund is agreed, it goes back to the card you paid with, and the
+> tickets on that order can no longer be used for entry. Requests made on the day of the event may not be
+> possible. If the event is cancelled, we will contact you at the email on your booking.
 
-This promises no eligibility, timeline or points outcome, matching the "manual only" decision. The ticket
-email already says to write to ola@accqui.com.
+"Can no longer be used for entry" is delivered **manually** by D1 (paper list, checked before scanning). The
+system does not cancel the ticket, and nothing in the wording says it does.
 
 ### Email-retention proposal (the buyer's delivery email address)
 - **Proposal:** keep the delivery email address until **90 days after the event ends**, then remove it from
@@ -202,13 +234,15 @@ email already says to write to ola@accqui.com.
 - **Honest note:** there is no automatic deletion job today. Until one exists, the 90-day removal is a
   manual step, and the privacy notice should say so accurately.
 
-### Account for administration, alerts and the attention list (confirm before any access is assigned)
-- **Event administration** is granted to the **Accqui member your accqui.com website sign-in maps to**
-  (2.7), via `scripts/grant-administration.mjs`.
-- **Proposal:** your accqui.com account signed in as **ola@accqui.com**, the address the ticket emails
-  already name for support.
-- **Alerts** go to a Cloud Monitoring email channel. Proposal: **ola@accqui.com**.
-- **Please confirm both, or name the account and email to use.** Nothing is granted until you do.
+### Account for administration, alerts and the attention list: CONFIRMED 22 Sep
+- The owner confirmed the proposal. The message spelled it `ola@acccqui.com` (three c's); recorded as
+  **ola@accqui.com**, the address the ticket emails already use. Correct this if that is wrong.
+- Admin is granted (in A2) to the Accqui member that the owner's accqui.com website sign-in as ola@accqui.com
+  resolves to. Alerts go to a Cloud Monitoring email channel for ola@accqui.com.
+
+### Stripe settlement currency: GBP, confirmed by the owner 22 Sep
+Owner-stated; not read from the live account. With GBP settlement, Stripe's documented minimum charge is £0.30,
+which is what `EVENTS_PAYMENT_MINIMUM_PENCE "30"` enforces. The minimum ticket price (£10) is far above it.
 
 ## 12. ID-01: website sign-in to the member holding rent-earned points (investigated 22 Sep, local code and handoffs only)
 
@@ -252,16 +286,42 @@ provider subject).
   existing balance was created, and nothing in the deployment or audit history read so far proves either.
 - The prepared check below answers the question from the data itself, without identifiers.
 
-**Prepared read-only check (NOT run; running it against production needs your approval):**
+**Read-only check: COMPLETE (22 Sep 2026, 11:59 UTC). Result: production Rewards has ZERO members.**
+Not expanded further: there is no evidence of customer points held anywhere else. Reopen only on such evidence.
+- How: one execution (`accqui-rewards-migrate-production-n98rd`) of the existing migration job with only its
+  arguments overridden, connecting as `accqui_worker` to the `accqui` database the production API uses.
+  The session reported `read_only = on`; the transaction was rolled back. The job definition is unchanged
+  (generation 1, migration arguments). An earlier execution (`…-7dr64`) failed before connecting (module
+  path) and read nothing.
+- Output: the query returned **no groups at all**, so there are no members, and therefore no rent credits
+  (confirmed, pending or reversed) and no available points, in any group. The self-check is trivially clean.
+  The Rewards schema has no row-level security, so nothing was hidden from the role.
+- Meaning: **no existing balance in production Rewards is out of a website sign-in's reach, because none
+  exists.** ID-01 does not block launch for existing balances.
+- **Points support stays in the release, unchanged.** A buyer's Rewards balance is offered at checkout and can
+  reduce a ticket to the event's minimum. At launch no production member holds points, so in practice every
+  buyer pays the full price until points exist; nothing is removed or hidden.
+
+**Future app-to-website linking: UNFINISHED. Not built, not claimed to work.** A mobile-app sign-in is a
+different member from a website sign-in, so points earned in the app are not spendable on the website until
+the linking ceremony below is approved, built and verified.
+
 `accqui-mobile/scripts/db/id01-aggregate-check.sql` (on #19).
 - It uses only existing fields:
   - `accqui.members.external_auth_subject` and `status`;
-  - the balance view `accqui.member_point_balances`;
+  - the balance view `accqui.member_point_balances` (`available_points`, exactly what the balance API returns);
   - `accqui.ledger_entries_current` (`event_type` of `rent_earn` or `rent_evidence_earn`, `state`, `delta_points`).
-- It runs in a `READ ONLY` transaction, which refuses writes (demonstrated locally).
-- It outputs **counts only**, per group: members, members with confirmed points, members with confirmed
-  rent-earned points, and total confirmed rent points. No member id, subject, fingerprint, email or
-  per-person amount is ever selected.
+- It runs as `accqui_worker` (SELECT on these objects, no write on `members`), with
+  `default_transaction_read_only=on` and inside `BEGIN TRANSACTION READ ONLY … ROLLBACK`. A write under that
+  wrapper is refused (demonstrated locally).
+- It outputs **counts and sums only**. No member id, subject, fingerprint, email or per-person amount is ever
+  selected.
+- **Two different measures, never conflated:**
+  - **rent credits (history):** every rent ledger entry ever written, by its current state: confirmed,
+    pending, reversed;
+  - **available (now):** spendable points of every earn type, minus outstanding pending debits. Points are
+    fungible, so available points cannot be attributed to rent; `members_with_rent_and_available` only says
+    both are present.
 - **Grouping is by the stored subject format, not by provider.** In this code `external_auth_subject` holds
   the **raw** subject (`repositories.ts` inserts it unchanged), and the keyed fingerprint lives separately in
   `auth_subject_fingerprint`. The website path stores `supabase:<uuid>`. The groups are:
@@ -269,22 +329,31 @@ provider subject).
   - `other_subject_format`
   - `unknown_subject_erased_or_null` (after personal-data erasure)
   - a self-check group, `fingerprint_shaped_SELF_CHECK_FAIL`
-- Proved on a throwaway local database with synthetic members of every kind; each landed in the right
-  group, with correct counts.
+- Proved on a throwaway local database with synthetic members of every kind (confirmed, pending and reversed
+  rent credits, a redemption, a pending debit, a suspended and an erased member); every column matched the
+  expected value.
 
-**What it can decide:**
-- whether any confirmed rent-earned points sit on members **not** stored under a website subject;
-- if so, how many members, and the total points involved.
-
-  If that number is zero, ID-01 does not block access to existing rent points at launch.
+**What it can decide:** whether rent credits, and spendable points, sit on members **not** stored under a
+website subject; if so, how many members and how many points.
 
 **What it cannot decide:**
 - **which provider** an "other format" subject came from (there is no stored provenance column);
-- **who** those members are, or whether a given website customer also owns one (it has no identifiers, by
-  design);
-- how or when the points were created, or anything about erased members.
+- **who** those members are, or whether a given website customer also owns one (no identifiers, by design);
+- how or when the points were created, or anything about erased members;
+- **the future.** A zero result describes existing balances only. It does not prove that points a customer
+  earns later in the mobile app will be usable on the website: an app sign-in is a different subject, so a
+  different member, until a verified link exists.
 - If the self-check group is non-zero, subjects are not stored raw in that deployment, and **no**
   format-based reading of the output is valid.
+
+**Reading the result (decided in advance, so the numbers choose the path):**
+
+| Result | Meaning | Shortest path that honours "use existing rent-earned points" |
+|---|---|---|
+| Self-check group non-zero | Format reading invalid | Stop. Investigate how subjects are stored before any decision. |
+| No rent credits and no available points on `other_subject_format` members | Every existing balance is on a website member (or there are none) | ID-01 does not block launch for existing balances. Build the link (below) before mobile-app rent earning is offered to customers who will also buy on the website. |
+| Available points on `other_subject_format` members | Existing spendable points sit on members a website sign-in cannot reach | Launch blocker. The only proved-safe path is the linking ceremony below; scope it and approve it before any code. No email matching, no balance move. |
+| Rent credits on `other_subject_format` but zero available there | History exists, nothing spendable today | Not a blocker for existing balances; same future note as row 2. |
 
 **Also recorded (future, not launch-blocking today):** when the website moves from Supabase to Identity
 Platform, UIDs are preserved, but Rewards would key the new token by the raw UID rather than
@@ -315,3 +384,60 @@ mechanism before cutover. Production web is asserted `supabase` mode (`infra/gcp
 
 This is the plan's "user-completed authenticated linking ceremony". Where the ceremony runs (mobile app and
 website together) is a product decision for its own review.
+
+## 13. Everything still needed from the owner (one list; decisions in §8 are not reopened)
+
+**ID-01**
+- [x] Production check complete (22 Sep): zero members, so no existing balances out of reach.
+- [ ] Future app-to-website linking: unfinished. Approve its scope (§12) before customers earn in the app and
+      expect to spend on the website.
+
+**Event details (§11 form; the event stays a draft until you approve it)**
+- [x] Title, date, prices (£15 / £10 minimum), entry conditions, sales close: given 22 Sep
+- [ ] MISSING: venue address and city, ticket allocation
+- [ ] CONFIRM: description spelling, full venue name, times (8 pm–midnight?)
+- [ ] DECIDE: sales close 45 min before the start, or doors at about 20:20 (§11)
+
+**Review and confirm**
+- [ ] Buyer refund and cancellation wording, revised 22 Sep (§11)
+- [ ] Email retention: 90 days after the event, manual removal until automated (§11)
+- [ ] Door procedure D1, revised 22 Sep: paper list, checked before scanning (§7)
+- [x] Admin and alert account: ola@accqui.com (confirmed; spelling check in §11)
+
+**Provider**
+- [x] GBP settlement: confirmed by the owner
+- [ ] Live Stripe account access for bundle L
+
+**Deferred account gates**
+- [ ] GitHub Actions billing, so CI runs on the merge heads
+- [ ] Netlify production-branch publishing decided
+
+**Release approvals, consolidated (§14; commands in RELEASE.md)**
+- [ ] A1 Merge: bundle M, after both deferred gates
+- [ ] A2 Production, dark: bundles P1 + P2 + P3 (sells nothing; small running cost)
+- [ ] A3 Live soft launch: bundles L + C (live payments, event created, published only on your go)
+- [ ] Separately, if wanted: your one real canary purchase (C3), and any refund of it
+- [ ] Announce (bundle O): yours, whenever you choose
+
+**Later, before the event:** name door staff (no grants until then).
+
+## 14. Launch proposal: consolidated approvals and estimated costs (22 Sep; nothing executed)
+
+Costs are **estimates from Google Cloud and Stripe list prices**, not read from the billing account. The
+existing production services (Rewards API and worker, web, the Cloud SQL instance) are reused: **no additional
+service is created for them, but their usage (requests, CPU, database load, storage, logs) may still increase.**
+
+| Approval | Bundles | Production changes | New running cost (estimate) | Sells? |
+|---|---|---|---|---|
+| **A1 Merge** | M | Merge accqui-mobile #22 → #19, then accqui-talentos #87. Only after the deferred gates (GitHub CI, Netlify). | none | no |
+| **A2 Production, dark** | P1, P2, P3 | **New:** 2 service accounts (least privilege, per-secret access); 5 secrets; database `events_prod` and 3 users on the **existing** instance; Events image; migrations 001–016; Events API (scales to zero, max 2); worker job with a 5-minute Scheduler trigger; preflight job; 1 uptime check; 2 alert policies to the owner's email; the owner's admin grant. **Changed:** production Rewards gets the Events line, the website identity settings and the `events` capability (existing capabilities kept); production web gets the Events build and settings with the surface **off**. | roughly **£3–8 a month**: worker runs about 8,600 times a month, secrets about £0.35, Scheduler £0–0.10, monitoring and image storage pennies. The API scales to zero and fits the free tier at soft-launch traffic. | no |
+| **A3 Live soft launch** | L, C | Live Stripe webhook and 2 live secrets; the live flag and your values on the API and worker; preflight must pass; your event created from the form as a draft; then, **only on your separate go-ahead for the details**, surface on and event published. Canary C1, C2 and C4 without money. The real purchase (C3) and any refund are **not** in A3: each needs its own explicit authorisation. | per sale, Stripe's published UK price (standard UK cards about 1.5% + 20p; others higher). Refunds do not return the fee; disputes carry a fee. **Confirm on your account.** | **yes** |
+| Announce | O | Nothing to deploy. | none | yes |
+
+**Also changes in A2:** setting the website identity on production Rewards also switches on Rewards identity for
+the existing `/app` pages on accqui.com. That is the intended path, but it is a visible change even while
+Events stays hidden.
+
+**Deferred gates (unchanged, owner's accounts):** GitHub Actions billing so CI runs on the merge heads, and the
+Netlify production-branch publishing decision. A1 waits for both.
+

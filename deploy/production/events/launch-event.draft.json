@@ -1,18 +1,18 @@
 {
   "_comment": "Owner's launch event, to be CREATED AS A DRAFT through staff administration (POST /v1/staff/events) and left unpublished. Every FILL_IN, including both prices, comes from the owner's form and is confirmed before publication.",
-  "title": "FILL_IN",
-  "description": "FILL_IN",
-  "venueName": "FILL_IN",
+  "title": "garba",
+  "description": "CONFIRM: owner gave 'danciong event'",
+  "venueName": "CONFIRM: owner gave 'stadium'",
   "venueAddress": "FILL_IN",
   "venueCity": "FILL_IN",
-  "startsAt": "FILL_IN (ISO 8601, e.g. 2026-11-20T19:00:00Z)",
-  "endsAt": "FILL_IN",
+  "startsAt": "CONFIRM: 2026-09-25T19:00:00Z if 8 pm BST",
+  "endsAt": "CONFIRM: 2026-09-26T00:00:00+01:00 = 2026-09-25T23:00:00Z if midnight BST",
   "timezone": "Europe/London",
   "entryConditions": [
-    "FILL_IN (e.g. 18+ with photo ID)"
+    "Cultural dress"
   ],
-  "regularPence": "FILL_IN (pence, confirm before publication)",
-  "minimumPence": "FILL_IN (pence, confirm before publication)",
+  "regularPence": 1500,
+  "minimumPence": 1000,
   "allocation": "FILL_IN (whole number of tickets)",
-  "salesCloseAt": "FILL_IN (ISO 8601)"
+  "salesCloseAt": "DECIDE: 15 min before start (owner) conflicts with the 30-min checkout window; see launch checklist \u00a711"
 }
