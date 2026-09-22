@@ -310,6 +310,9 @@ jobs:
           # The development stand-in for Cloud Storage. A directory, not a
           # bucket; nothing here proves hosted artwork storage works.
           EVENTS_DEV_ARTWORK_DIR: "${{ runner.temp }}/accqui/artwork"
+          # Selects the development artwork adapter. Without it the upload
+          # control never renders and both artwork tests SKIP, silently.
+          EVENTS_ARTWORK_STORE: "development"
           EVENTS_E2E_STAFF: "true"
         run: |
           bash scripts/ci/wait-port-free.sh 3000
