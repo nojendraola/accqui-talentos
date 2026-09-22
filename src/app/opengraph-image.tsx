@@ -7,7 +7,7 @@ import { siteOrigin } from "@/lib/seo";
 
 export const runtime = "edge";
 export const alt =
-  "Accqui Rent Rewards. Your rent earns rewards. Your rewards unlock experiences.";
+  "Accqui Rent Rewards. Pay rent. Earn rewards. Book experiences.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -61,7 +61,7 @@ export default function OG() {
               flexWrap: "wrap",
             }}
           >
-            <span>Your rent earns rewards.</span>
+            <span>Pay rent. Earn rewards.</span>
           </div>
           <div
             style={{
@@ -72,7 +72,7 @@ export default function OG() {
               color: "#2D5BFF",
             }}
           >
-            Your rewards unlock experiences.
+            Book experiences.
           </div>
         </div>
 

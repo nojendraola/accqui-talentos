@@ -3,9 +3,12 @@ import {
   ArrowRight,
   BadgePoundSterling,
   Building2,
+  CalendarHeart,
   Check,
+  Coffee,
   FileCheck2,
   LockKeyhole,
+  MapPinned,
   Sparkles,
   Ticket,
   Users,
@@ -72,55 +75,60 @@ export function RewardsEventsHomepage() {
       <main id="main-content">
         <section className="rh-hero" aria-labelledby="rh-hero-title">
           <div className="rh-hero__copy">
-            <p className="rh-eyebrow"><span /> Rent Rewards, made for real life</p>
-            <h1 id="rh-hero-title">Your rent earns rewards.<br /><em>Your rewards unlock experiences.</em></h1>
-            <p className="rh-hero__lede">Verify an eligible rent payment, earn Accqui Points once it is confirmed, and use them with local partners or towards event tickets.</p>
+            <p className="rh-eyebrow"><span aria-hidden="true">♥</span> Rent rewards, made for real life</p>
+            <h1 id="rh-hero-title">Pay rent.<br /><em>Earn rewards.</em><br />Book experiences.</h1>
+            <p className="rh-hero__lede">Turn an eligible rent payment into Accqui Points, then use them with local partners or towards event tickets.</p>
             <div className="rh-actions">
               <Link className="rh-button" href="/auth/signup?next=/app">Join free <ArrowRight size={18} aria-hidden="true" /></Link>
-              <Link className="rh-button rh-button--secondary" href="/app/events">Explore events</Link>
+              <Link className="rh-button rh-button--secondary" href="#how-it-works">See how it works</Link>
             </div>
-            <Link className="rh-text-link" href="#how-it-works">How Rent Rewards works <span aria-hidden="true">↓</span></Link>
             <ul className="rh-trust-row" aria-label="Accqui membership highlights">
               <li><Check size={16} aria-hidden="true" /> Free for renters</li>
               <li><Check size={16} aria-hidden="true" /> No bank connection required</li>
-              <li><Check size={16} aria-hidden="true" /> Points confirmed by the server</li>
+              <li><Check size={16} aria-hidden="true" /> Keep paying rent as normal</li>
             </ul>
           </div>
 
-          <div className="rh-hero__visual" aria-label="Example journey from eligible rent evidence to an event ticket">
-            <p className="rh-example-label">Illustrative example</p>
-            <div className="rh-rent-card">
-              <span>Eligible rent</span>
-              <strong>Payment confirmed</strong>
-              <small><FileCheck2 size={14} aria-hidden="true" /> Evidence check complete</small>
-            </div>
-            <div className="rh-flow-arrow" aria-hidden="true">↓</div>
-            <div className="rh-points-card">
-              <span>Accqui Points</span>
-              <strong>1,000</strong>
-              <small>Added after confirmation</small>
-            </div>
-            <div className="rh-flow-arrow" aria-hidden="true">↓</div>
-            <div className="rh-ticket-card">
-              <div>
-                <span>Event ticket</span>
-                <strong>£5 less to pay</strong>
+          <div className="rh-hero__visual" aria-label="Illustrative Accqui rewards activity">
+            <div className="rh-visual__glow" aria-hidden="true" />
+            <div className="rh-phone">
+              <div className="rh-phone__top"><Logo variant="mark" size="sm" /><span>9:41</span></div>
+              <p>Good evening</p>
+              <h2>Your rewards</h2>
+              <div className="rh-balance-card">
+                <span>Available balance</span>
+                <strong>1,000 <small>points</small></strong>
+                <p>Worth up to £5 towards an eligible event</p>
               </div>
-              <Ticket size={32} aria-hidden="true" />
+              <div className="rh-phone__label"><span>Recent activity</span><span>View all</span></div>
+              <div className="rh-activity-row">
+                <span className="rh-activity-row__icon"><FileCheck2 size={20} aria-hidden="true" /></span>
+                <span><strong>May rent</strong><small>Evidence confirmed</small></span>
+                <b>+1,000</b>
+              </div>
+              <div className="rh-activity-row">
+                <span className="rh-activity-row__icon rh-activity-row__icon--event"><Ticket size={20} aria-hidden="true" /></span>
+                <span><strong>Live event</strong><small>Points saving</small></span>
+                <b>−£5</b>
+              </div>
+              <div className="rh-phone__nav"><span>Home</span><span>Rewards</span><span>Events</span></div>
             </div>
-            <p className="rh-example-note">The final saving depends on the event, available points and authoritative quote.</p>
+            <div className="rh-float-card rh-float-card--rent"><FileCheck2 size={22} aria-hidden="true" /><span><small>Rent confirmed</small><strong>+1,000 points</strong></span></div>
+            <div className="rh-float-card rh-float-card--event"><CalendarHeart size={22} aria-hidden="true" /><span><small>Next experience</small><strong>Friday · Leeds</strong></span></div>
+            <p className="rh-example-note">Illustrative example. Awards and event savings depend on eligibility and the final quote.</p>
           </div>
         </section>
 
-        <section className="rh-proof" aria-label="How Accqui connects rent and rewards">
-          <span>Rent is already your biggest monthly cost.</span>
-          <strong>Accqui helps it lead somewhere better.</strong>
+        <section className="rh-proof" aria-label="Ways to use Accqui rewards">
+          <div><Coffee aria-hidden="true" /><span><strong>Local rewards</strong><small>Offers close to home</small></span></div>
+          <div><Ticket aria-hidden="true" /><span><strong>Event tickets</strong><small>Use points towards the price</small></span></div>
+          <div><MapPinned aria-hidden="true" /><span><strong>Built for renters</strong><small>Different rent arrangements considered</small></span></div>
         </section>
 
         <section className="rh-section" id="how-it-works" aria-labelledby="how-heading">
           <div className="rh-section__head">
             <p className="rh-kicker">How it works</p>
-            <h2 id="how-heading">From rent payment to something worth doing.</h2>
+            <h2 id="how-heading">Your rent can take you somewhere.</h2>
             <p>No new spending habit. Start with an eligible payment you already make.</p>
           </div>
           <div className="rh-steps">

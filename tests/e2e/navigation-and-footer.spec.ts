@@ -6,7 +6,7 @@ test.describe("Rent Rewards and Events homepage", () => {
 
     await expect(page.getByRole("heading", {
       level: 1,
-      name: /your rent earns rewards\. your rewards unlock experiences\./i,
+      name: /pay rent\. earn rewards\. book experiences\./i,
     })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Accqui home" })).toHaveAttribute("href", "/");
     await expect(page.getByRole("link", { name: "Join free", exact: true }).first()).toHaveAttribute("href", "/auth/signup?next=/app");
