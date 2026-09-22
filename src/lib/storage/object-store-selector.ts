@@ -70,10 +70,16 @@ export function selectObjectStores<TStore extends ProviderTaggedStore>(input: {
 export function createGcsObjectStoreFromEnv(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): GcsObjectStore {
-  const buckets: Record<ObjectDataClass, string> = {
+  // Events artwork is NOT required here. It builds its own single-bucket store
+  // (src/lib/events/administration/artwork.ts), and requiring its bucket in this
+  // shared factory would make recruitment, property evidence and community
+  // storage fail in GCS or dual-read mode for want of an Events setting.
+  const artworkBucket = env.ACCQUI_GCS_EVENTS_ARTWORK_BUCKET?.trim();
+  const buckets: Partial<Record<ObjectDataClass, string>> = {
     RECRUITMENT: requiredEnv(env, "ACCQUI_GCS_RECRUITMENT_BUCKET"),
     PROPERTY_EVIDENCE: requiredEnv(env, "ACCQUI_GCS_PROPERTY_EVIDENCE_BUCKET"),
     COMMUNITY_CONTENT: requiredEnv(env, "ACCQUI_GCS_COMMUNITY_CONTENT_BUCKET"),
+    ...(artworkBucket ? { EVENTS_ARTWORK: artworkBucket } : {}),
   };
   return new GcsObjectStore({ buckets });
 }

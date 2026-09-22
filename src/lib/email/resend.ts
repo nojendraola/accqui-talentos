@@ -83,7 +83,7 @@ async function logEmailSend(entry: {
 }
 
 type CoreOutcome =
-  | { kind: "sent"; rendered: RenderedEmail }
+  | { kind: "sent"; rendered: RenderedEmail; providerMessageId: string | null }
   | { kind: "skipped_no_key" }
   | { kind: "skipped_disabled" }
   | { kind: "failed"; error: Error };
@@ -91,7 +91,10 @@ type CoreOutcome =
 /**
  * The single choke point: render (with admin overrides), attempt delivery
  * (one retry on provider failure), then log the true outcome to email_sends.
- * Both send() and sendByTemplateKey() wrap this — do not add another path.
+ * send(), sendByTemplateKey() and sendTemplateWithResult() wrap this — do not
+ * add a path that BYPASSES it. The rule is about the choke point, not the
+ * count: every wrapper must still render with overrides, respect a disabled
+ * template, retry once, and log the true outcome to email_sends.
  */
 async function sendCore(
   templateKey: EmailTemplateKey,
@@ -153,13 +156,16 @@ async function sendCore(
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
       }
     : undefined;
-  // Template copy invites replies ("write to hello@accqui.com") but the from
-  // address may be a send-only subdomain (e.g. mail.accqui.com) — route
-  // replies to the monitored mailbox so they never bounce.
+  // The from address may be a send-only subdomain (e.g. mail.accqui.com), so
+  // replies are routed to a monitored mailbox and never bounce. Which mailbox
+  // is the template's to choose: most invite replies to hello@accqui.com and
+  // take the default, while a template whose copy names a different address
+  // (events-tickets says "email ola@accqui.com") sets `replyTo` so a reply
+  // reaches the address the reader was actually given.
   const payload = {
     from,
     to,
-    replyTo: "hello@accqui.com",
+    replyTo: tpl?.replyTo || "hello@accqui.com",
     subject: rendered.subject,
     text: rendered.text,
     html: rendered.html,
@@ -189,7 +195,10 @@ async function sendCore(
         resendId: data?.id ?? null,
         context,
       });
-      return { kind: "sent", rendered };
+      // The provider's own id for the message. Returned, not just logged, so a
+      // caller can record WHICH message was accepted and match a later
+      // delivery confirmation to it.
+      return { kind: "sent", rendered, providerMessageId: data?.id ?? null };
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err));
     }
@@ -273,6 +282,52 @@ export async function sendByTemplateKey(
       return "failed";
     default:
       return "skipped";
+  }
+}
+
+/**
+ * As `sendByTemplateKey`, but returns what was actually rendered and the
+ * provider's message id.
+ *
+ * It exists for the Events ticket-delivery route, which has to tell a separate
+ * service three different things apart: nothing was sent, the provider accepted
+ * the message (and which one), or it refused. A bare "sent" string cannot carry
+ * the id, and recording an acceptance without one would leave nothing to match
+ * a later delivery confirmation against.
+ *
+ * Same choke point: render with overrides, one retry, log to email_sends.
+ */
+export async function sendTemplateWithResult(
+  templateKey: EmailTemplateKey,
+  to: string,
+  vars: Record<string, unknown>,
+  opts?: SendContext,
+): Promise<
+  | { outcome: "sent"; providerMessageId: string | null; rendered: RenderedEmail }
+  | { outcome: "failed"; error: string }
+  | { outcome: "skipped"; reason: "no_key" | "disabled" }
+> {
+  let result: CoreOutcome;
+  try {
+    result = await sendCore(templateKey, to, vars, opts ?? {});
+  } catch (err) {
+    const error = err instanceof Error ? err : new Error(String(err));
+    await logEmailSend({ templateKey, to, status: "failed", error: error.message, context: opts });
+    return { outcome: "failed", error: error.message };
+  }
+  switch (result.kind) {
+    case "sent":
+      return {
+        outcome: "sent",
+        providerMessageId: result.providerMessageId,
+        rendered: result.rendered,
+      };
+    case "failed":
+      return { outcome: "failed", error: result.error.message };
+    case "skipped_no_key":
+      return { outcome: "skipped", reason: "no_key" };
+    default:
+      return { outcome: "skipped", reason: "disabled" };
   }
 }
 

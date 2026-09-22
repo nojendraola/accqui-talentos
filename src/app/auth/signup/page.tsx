@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
 import { safeNext } from "@/lib/auth/safe-next";
+import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
 import { siteOrigin } from "@/lib/auth/site-origin";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SignUpForm } from "@/components/auth/SignUpForm";
@@ -31,13 +32,13 @@ export default async function SignUpPage({
   // Renamed from `safeNext` so it does not shadow the shared helper it now
   // calls; the local prefix check it replaced passed "/\evil.com" into
   // redirect() below.
-  const nextPath = safeNext(next, siteOrigin(), productSignedInHome(surface));
+  const nextPath = safeNext(next, siteOrigin(), DEFAULT_NEXT);
 
   const currentIdentity = await currentBrowserIdentity();
   if (currentIdentity.ok) redirect(nextPath);
   const canRegister = registrationAllowed(browserIdentityMode());
 
-  const signinHref = `/auth/signin${nextPath !== productSignedInHome(surface) ? `?next=${encodeURIComponent(nextPath)}` : ""}`;
+  const signinHref = `/auth/signin${nextPath !== DEFAULT_NEXT ? `?next=${encodeURIComponent(nextPath)}` : ""}`;
 
   return (
     <AuthShell
