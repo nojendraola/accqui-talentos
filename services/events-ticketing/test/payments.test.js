@@ -984,13 +984,22 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
       return { event, order, item: rows[0] };
     }
 
-    it("says plainly that nothing notifies anybody", async () => {
-      // A queue entry is not an alert. Claiming otherwise is how money ends up
-      // sitting in a list nobody opens.
+    it("says plainly what notifies anybody, and what does not", async () => {
+      // A queue entry is not an alert. The worker's log line is only an alert
+      // once the deployment configures one; the text must not claim more.
       const queue = await payments.attentionQueue({});
-      assert.match(queue.notification, /^NONE\./);
-      assert.match(queue.notification, /not implemented/);
-      assert.match(queue.recovery, /retry/);
+      assert.match(queue.notification, /events attention required/);
+      assert.match(queue.notification, /ONLY if a log-based alert/);
+      assert.match(queue.recovery, /\/v1\/staff\/orders\/outbox\/\{id\}\/retry/);
+    });
+
+    it("counts what is waiting for a person, with nothing identifying in it", async () => {
+      const before = await payments.attentionCounts();
+      await abandoned(member());
+      const after = await payments.attentionCounts();
+      assert.equal(after.abandoned, before.abandoned + 1);
+      assert.equal(after.total, after.escalations + after.abandoned + after.unresolvedDeliveries);
+      assert.deepEqual(Object.keys(after).sort(), ["abandoned", "escalations", "total", "unresolvedDeliveries"]);
     });
 
     it("offers a staff retry that puts an abandoned item back in the queue", async () => {

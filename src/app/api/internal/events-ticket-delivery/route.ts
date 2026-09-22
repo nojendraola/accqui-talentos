@@ -39,6 +39,7 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { sendTemplateWithResult } from "@/lib/email/resend";
 import { suppressionStatus } from "@/lib/email/suppression";
+import { isLiveTicketing, ticketEmailLabel } from "@/lib/events/live-ticketing";
 
 // Uses node:crypto and the provider SDK.
 export const runtime = "nodejs";
@@ -127,10 +128,13 @@ export async function POST(request: Request) {
     to,
     {
       ...vars,
-      // Never claim production. Anything but an explicit production label is
-      // marked, because every ticket this system can issue today is signed with
-      // a development key and is not valid for entry.
-      environmentLabel: process.env.EVENTS_MAIL_ENVIRONMENT_LABEL ?? "[TEST] ",
+      // Never claim production by accident. Unmarked only on the live site AND
+      // only when the service says every ticket is PRODUCTION; an explicit
+      // EVENTS_MAIL_ENVIRONMENT_LABEL still overrides. (It used to default to
+      // "[TEST] " everywhere, so production needed an empty environment value
+      // to send a clean subject.)
+      environmentLabel: process.env.EVENTS_MAIL_ENVIRONMENT_LABEL
+        ?? ticketEmailLabel({ live: isLiveTicketing(), ticketsTrustDomain: vars.ticketsTrustDomain }),
     },
     {
       entityType: "events_order",

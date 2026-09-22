@@ -88,7 +88,7 @@ take their generation from the same counter, so nothing later is refused as outd
 **Attention cases.** A contradiction, including "this order was paid but Rewards cannot settle its
 points", abandons its outbox item on the FIRST failure instead of retrying twelve times, records an
 audit row, and withholds the tickets. Transient failures stay retryable.
-**Discovery is a QUEUE, not a notification:** `GET /v1/staff/payments/attention` lists escalated
+**Discovery is a QUEUE, not a notification:** `GET /v1/staff/orders/attention` lists escalated
 payment events and abandoned items. **No email, alert or page is sent.** Somebody has to open the list.
 
 ## 4. Evidence

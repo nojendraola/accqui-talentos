@@ -122,6 +122,29 @@ function apiOrigin(): string {
 export const customerAccessToken = (): Promise<string> => rewardsAccessToken();
 
 /**
+ * Make sure the signed-in customer's Rewards membership exists, through the
+ * SAME customer route every Rewards page already uses (`/v1/points/balance`
+ * creates the member for this session's subject on first use). Once per
+ * request.
+ *
+ * Events identifies a buyer by asking Rewards to LOOK UP that member and
+ * never to create one, so a customer whose very first Accqui page is an event
+ * could otherwise be refused before the Rewards layout had created it. This is
+ * the existing creation path, keyed by the same identity: no second balance,
+ * no link by email, nothing new.
+ *
+ * Best effort: if Rewards cannot answer, the Events call still goes ahead and
+ * reports its own, honest outcome.
+ */
+export const ensureRewardsMembership = cache(async (): Promise<void> => {
+  try {
+    await rewardsGet("/v1/points/balance");
+  } catch {
+    // Deliberately ignored; see above.
+  }
+});
+
+/**
  * Could not ask, as opposed to asked and was refused.
  *
  * `getClaims()` verifies a token against the identity authority's keys, so it

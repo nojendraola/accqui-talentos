@@ -307,7 +307,7 @@ export class TicketsRepository {
    *  not existing are all the same 404. */
   async getForOrder(orderId, memberRef) {
     const { rows } = await this.pool.query(`
-      select o.id, o.fulfilment_status, i.issued_at, e.id as event_id, e.title, e.starts_at,
+      select o.id, o.fulfilment_status, i.issued_at, e.id as event_id, e.title, e.starts_at, e.timezone,
              e.venue_name, e.venue_address, e.venue_city
         from ticketing.orders o
         join ticketing.events e on e.id = o.event_id
@@ -321,7 +321,7 @@ export class TicketsRepository {
   /** Every issued order for this member, newest first. */
   async listForMember(memberRef) {
     const { rows } = await this.pool.query(`
-      select o.id, o.fulfilment_status, i.issued_at, e.id as event_id, e.title, e.starts_at,
+      select o.id, o.fulfilment_status, i.issued_at, e.id as event_id, e.title, e.starts_at, e.timezone,
              e.venue_name, e.venue_address, e.venue_city
         from ticketing.ticket_issuances i
         join ticketing.orders o on o.id = i.order_id
@@ -340,7 +340,7 @@ export class TicketsRepository {
       fulfilmentStatus: row.fulfilment_status,
       issuedAt: row.issued_at ? row.issued_at.toISOString() : null,
       event: {
-        id: row.event_id, title: row.title, startsAt: row.starts_at.toISOString(),
+        id: row.event_id, title: row.title, startsAt: row.starts_at.toISOString(), timezone: row.timezone,
         venueName: row.venue_name, venueAddress: row.venue_address, venueCity: row.venue_city,
       },
       tickets,

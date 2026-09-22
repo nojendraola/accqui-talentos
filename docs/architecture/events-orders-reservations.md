@@ -227,7 +227,7 @@ release such an order:
 
 Abandoning `RECONCILE_POINTS_HOLD` releases nothing at all. The seat stays held
 and the item appears in the attention queue, where `POST
-/v1/staff/payments/outbox/:id/retry` can re-queue it. Holding a seat too long is
+/v1/staff/orders/outbox/:id/retry` can re-queue it. Holding a seat too long is
 a service problem; stranding somebody's points is a ledger problem, and the
 ledger wins.
 

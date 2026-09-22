@@ -129,7 +129,7 @@ what was abandoned, and the difference matters:
 
 ### The attention queue is a queue, not a notification
 
-`GET /v1/staff/payments/attention` lists escalations and abandoned work.
+`GET /v1/staff/orders/attention` lists escalations and abandoned work.
 
 **Nothing notifies anybody.** No email is sent, no alert is raised, no pager
 fires. An item sits in that list until a human opens the list. An earlier
@@ -141,7 +141,7 @@ Until notification is built, somebody has to check the queue on a schedule. The
 API response says so itself, in a `notification: "NONE…"` field, so a reader of
 the API cannot form the wrong impression either.
 
-The recovery action is `POST /v1/staff/payments/outbox/{id}/retry`, which puts an
+The recovery action is `POST /v1/staff/orders/outbox/{id}/retry`, which puts an
 abandoned item back in the queue and resets its attempt count — a person
 retrying has usually just fixed the thing that was broken. There is deliberately
 **no endpoint that releases inventory for an abandoned settlement**: money moved,

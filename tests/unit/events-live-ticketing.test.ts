@@ -4,7 +4,7 @@
 // Pure logic only: this proves the decisions, not what a rendered page shows.
 
 import { describe, expect, it } from "vitest";
-import { isLiveTicketing, ticketCodeLabels } from "@/lib/events/live-ticketing";
+import { isLiveTicketing, ticketCodeLabels, ticketEmailLabel } from "@/lib/events/live-ticketing";
 import { scannerTrustDomain } from "@/lib/events/scanner/verify-credential";
 
 describe("isLiveTicketing", () => {
@@ -53,5 +53,19 @@ describe("ticketCodeLabels", () => {
     for (const domain of ["", "production", "STAGING"]) {
       expect(ticketCodeLabels(domain, "ACQ-3").caption).toMatch(/not valid for entry/);
     }
+  });
+});
+
+describe("ticketEmailLabel", () => {
+  it("is empty only on the live site with PRODUCTION tickets", () => {
+    expect(ticketEmailLabel({ live: true, ticketsTrustDomain: "PRODUCTION" })).toBe("");
+  });
+  it("marks everything else as a test", () => {
+    for (const input of [
+      { live: true, ticketsTrustDomain: "DEVELOPMENT" },
+      { live: true, ticketsTrustDomain: undefined },
+      { live: true, ticketsTrustDomain: "production" },
+      { live: false, ticketsTrustDomain: "PRODUCTION" },
+    ]) expect(ticketEmailLabel(input), JSON.stringify(input)).toBe("[TEST] ");
   });
 });
