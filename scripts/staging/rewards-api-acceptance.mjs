@@ -156,8 +156,11 @@ try {
   const again = await call(token, "POST", "/v1/rent/evidence-submissions", { raw: pdf, headers: rentHeaders(randomUUID()) });
   const againPoints = Number(again.json?.pointsAwarded ?? 0);
   check(
-    "resubmitting the same document awards nothing",
-    again.status === 201 && again.json?.status === "duplicate" && againPoints === 0,
+    "resubmitting the same document returns the original pending award",
+    again.status === 201
+      && again.json?.id === first.json?.id
+      && again.json?.decisionCode === "automatic_checks_passed_pending"
+      && againPoints === awarded,
     `state ${again.json?.status ?? "?"} decision ${again.json?.decisionCode ?? "?"}`,
   );
 
