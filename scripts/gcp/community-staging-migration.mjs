@@ -2,7 +2,7 @@
 
 import { readFile } from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   AuthTypes,
   Connector,
@@ -19,20 +19,35 @@ const EXPECTED = Object.freeze({
     "accqui-platform-migrate-stg@accqui-rewards-production.iam",
   runtimeUser:
     "accqui-platform-runtime-stg@accqui-rewards-production.iam",
-  approval: "I_APPROVE_COMMUNITY_STAGING_004_006",
+  authorityApproval: "I_APPROVE_COMMUNITY_STAGING_004_006",
+  adminApproval: "I_APPROVE_COMMUNITY_STAGING_007_009",
 });
 
 const PHASES = new Set([
   "inspect-prerequisites",
+  "inspect-runtime-prerequisites",
   "install-and-create-fixture",
   "repair-community-write-policies",
   "accept-runtime",
   "cleanup-fixture",
+  "install-community-admin-authority",
+  "accept-community-admin-runtime",
+  "cleanup-community-admin-fixtures",
+]);
+const ADMIN_PHASES = new Set([
+  "install-community-admin-authority",
+  "accept-community-admin-runtime",
+  "cleanup-community-admin-fixtures",
+]);
+const RUNTIME_PHASES = new Set([
+  "inspect-runtime-prerequisites",
+  "accept-runtime",
+  "accept-community-admin-runtime",
 ]);
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const sqlDirectory = join(scriptDirectory, "sql");
+const sqlDirectory = resolve(scriptDirectory, "../../infra/gcp/sql");
 
 export class CommunityStagingMigrationError extends Error {
   constructor(code, cause) {
@@ -51,6 +66,12 @@ function required(environment, name) {
 export function assertBoundary(environment) {
   const phase = required(environment, "ACCQUI_COMMUNITY_STAGING_PHASE");
   const actorId = required(environment, "ACCQUI_COMMUNITY_STAGING_ACTOR_ID");
+  const nonAdminActorId = ADMIN_PHASES.has(phase)
+    ? required(
+      environment,
+      "ACCQUI_COMMUNITY_STAGING_NON_ADMIN_ACTOR_ID",
+    )
+    : null;
   const values = {
     project: required(environment, "GOOGLE_CLOUD_PROJECT"),
     instance: required(environment, "ACCQUI_PLATFORM_SQL_INSTANCE"),
@@ -71,21 +92,33 @@ export function assertBoundary(environment) {
   if (!UUID_PATTERN.test(actorId)) {
     throw new CommunityStagingMigrationError("ACTOR_ID_INVALID");
   }
-  for (const key of ["project", "instance", "database", "approval"]) {
+  if (
+    nonAdminActorId !== null &&
+    (!UUID_PATTERN.test(nonAdminActorId) || nonAdminActorId === actorId)
+  ) {
+    throw new CommunityStagingMigrationError("NON_ADMIN_ACTOR_ID_INVALID");
+  }
+  for (const key of ["project", "instance", "database"]) {
     if (values[key] !== EXPECTED[key]) {
       throw new CommunityStagingMigrationError(
         `BOUNDARY_${key.toUpperCase()}_MISMATCH`,
       );
     }
   }
+  const expectedApproval = ADMIN_PHASES.has(phase)
+    ? EXPECTED.adminApproval
+    : EXPECTED.authorityApproval;
+  if (values.approval !== expectedApproval) {
+    throw new CommunityStagingMigrationError("BOUNDARY_APPROVAL_MISMATCH");
+  }
 
-  const expectedUser = phase === "accept-runtime"
+  const expectedUser = RUNTIME_PHASES.has(phase)
     ? EXPECTED.runtimeUser
     : EXPECTED.migrationUser;
   if (values.sqlUser !== expectedUser) {
     throw new CommunityStagingMigrationError("BOUNDARY_SQL_USER_MISMATCH");
   }
-  return { phase, actorId, ...values };
+  return { phase, actorId, nonAdminActorId, ...values };
 }
 
 export function prepareSql(sql, variables = {}) {
@@ -149,15 +182,13 @@ export function prepareAtomicMigrationSql(steps) {
   return `BEGIN;\n${bodies.join("\n")}\nCOMMIT;\n`;
 }
 
-async function applyAtomicMigrationSteps(client, steps) {
-  await client.query("BEGIN");
-  try {
-    let acceptanceIndex = 0;
-    for (const [index, { sql, terminal }] of steps.entries()) {
+async function applyMigrationStepsWithinTransaction(client, steps) {
+  let acceptanceIndex = 0;
+  for (const [index, { sql, terminal, variables }] of steps.entries()) {
       if (terminal !== "COMMIT;" && terminal !== "ROLLBACK;") {
         throw new CommunityStagingMigrationError("SQL_TERMINAL_INVALID");
       }
-      const body = unwrapTransaction(prepareSql(sql), terminal);
+      const body = unwrapTransaction(prepareSql(sql, variables), terminal);
       const savepoint = terminal === "ROLLBACK;"
         ? `accqui_acceptance_${++acceptanceIndex}`
         : null;
@@ -177,7 +208,13 @@ async function applyAtomicMigrationSteps(client, steps) {
           error,
         );
       }
-    }
+  }
+}
+
+async function applyAtomicMigrationSteps(client, steps) {
+  await client.query("BEGIN");
+  try {
+    await applyMigrationStepsWithinTransaction(client, steps);
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
@@ -277,6 +314,54 @@ async function inspectPrerequisites(client) {
     baseRuntimeInstalled,
     communityReadRuntimeInstalled,
   };
+}
+
+async function inspectRuntimePrerequisites(client) {
+  const result = await client.query(`
+    SELECT
+      pg_catalog.to_regprocedure('app_identity.current_user_id()') IS NOT NULL
+        AS identity_helper,
+      pg_catalog.to_regprocedure(
+        'accqui_runtime.community_admin_context()'
+      ) IS NOT NULL AS admin_context,
+      pg_catalog.to_regprocedure(
+        'accqui_runtime.create_community_announcement(text,text,boolean)'
+      ) IS NOT NULL AS create_announcement,
+      pg_catalog.to_regprocedure(
+        'accqui_runtime.create_community_event(text,text,timestamptz,text,text)'
+      ) IS NOT NULL AS create_event,
+      pg_catalog.to_regprocedure(
+        'accqui_runtime.delete_community_post(uuid)'
+      ) IS NOT NULL AS delete_post,
+      pg_catalog.to_regprocedure(
+        'accqui_runtime.delete_community_event(uuid)'
+      ) IS NOT NULL AS delete_event,
+      pg_catalog.to_regprocedure(
+        'accqui_runtime.set_community_post_pinned(uuid,boolean)'
+      ) IS NOT NULL AS set_pinned,
+      NOT pg_catalog.has_table_privilege(
+        current_user,
+        'public.community_posts',
+        'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'
+      ) AS posts_direct_writes_denied,
+      NOT pg_catalog.has_table_privilege(
+        current_user,
+        'public.community_events',
+        'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'
+      ) AS events_direct_writes_denied,
+      NOT pg_catalog.has_table_privilege(
+        current_user,
+        'public.audit_logs',
+        'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'
+      ) AS audit_direct_writes_denied
+  `);
+  const evidence = result.rows[0] ?? {};
+  if (Object.values(evidence).some((value) => value !== true)) {
+    throw new CommunityStagingMigrationError(
+      "RUNTIME_PREREQUISITE_MISMATCH",
+    );
+  }
+  return { runtimePrerequisitesAccepted: true };
 }
 
 async function installAndCreateFixture(client, boundary) {
@@ -442,6 +527,236 @@ async function repairCommunityWritePolicies(client) {
   return { communityWritePoliciesRepaired: true };
 }
 
+function communityAdminFixtureEmails(boundary) {
+  return {
+    admin: `community-admin-acceptance-${boundary.actorId}@invalid.accqui.test`,
+    nonAdmin:
+      `community-member-acceptance-${boundary.nonAdminActorId}@invalid.accqui.test`,
+  };
+}
+
+async function installCommunityAdminAuthority(client, boundary) {
+  const emails = communityAdminFixtureEmails(boundary);
+  const prerequisite = await client.query(`
+    SELECT
+      pg_catalog.to_regclass('app_identity.users') IS NOT NULL
+        AS identity_users,
+      pg_catalog.to_regclass('public.profiles') IS NOT NULL AS profiles,
+      pg_catalog.to_regclass('public.community_posts') IS NOT NULL
+        AS community_posts,
+      pg_catalog.to_regclass('public.community_events') IS NOT NULL
+        AS community_events,
+      pg_catalog.to_regclass('public.audit_logs') IS NOT NULL AS audit_logs,
+      pg_catalog.to_regprocedure(
+        'accqui_runtime.create_community_discussion(text,text)'
+      ) IS NOT NULL AS community_writes,
+      pg_catalog.to_regprocedure(
+        'accqui_runtime.community_admin_context()'
+      ) IS NULL AS admin_authority_absent
+  `);
+  if (Object.values(prerequisite.rows[0] ?? {}).some((value) => value !== true)) {
+    throw new CommunityStagingMigrationError(
+      "ADMIN_FOUNDATION_PREREQUISITE_MISMATCH",
+    );
+  }
+
+  const collision = await client.query(
+    `
+      SELECT
+        (SELECT pg_catalog.count(*)::int
+         FROM app_identity.users
+         WHERE id = ANY($1::uuid[]) OR email = ANY($2::text[])) AS users,
+        (SELECT pg_catalog.count(*)::int
+         FROM public.profiles
+         WHERE id = ANY($1::uuid[]) OR email = ANY($2::text[])) AS profiles
+    `,
+    [
+      [boundary.actorId, boundary.nonAdminActorId],
+      [emails.admin, emails.nonAdmin],
+    ],
+  );
+  if (
+    collision.rows[0]?.users !== 0 ||
+    collision.rows[0]?.profiles !== 0
+  ) {
+    throw new CommunityStagingMigrationError("ADMIN_FIXTURE_COLLISION");
+  }
+
+  const steps = await Promise.all([
+    ["community/007_community_admin_authority.sql", "COMMIT;", undefined],
+    [
+      "community/008_community_admin_acceptance.sql",
+      "ROLLBACK;",
+      {
+        community_admin_acceptance_actor_id: boundary.actorId,
+        community_non_admin_acceptance_actor_id: boundary.nonAdminActorId,
+      },
+    ],
+  ].map(async ([name, terminal, variables]) => ({
+    sql: await readFile(join(sqlDirectory, name), "utf8"),
+    terminal,
+    variables,
+  })));
+
+  await client.query("BEGIN");
+  try {
+    const users = await client.query(
+      `
+        INSERT INTO app_identity.users (
+          id,
+          email,
+          status,
+          created_at,
+          updated_at
+        )
+        VALUES
+          ($1::uuid, $2::text, 'DISABLED', now(), now()),
+          ($3::uuid, $4::text, 'DISABLED', now(), now())
+        RETURNING id
+      `,
+      [
+        boundary.actorId,
+        emails.admin,
+        boundary.nonAdminActorId,
+        emails.nonAdmin,
+      ],
+    );
+    const profiles = await client.query(
+      `
+        INSERT INTO public.profiles (id, email, role)
+        VALUES
+          ($1::uuid, $2::text, 'super_admin'::public.user_role),
+          ($3::uuid, $4::text, 'applicant'::public.user_role)
+        RETURNING id
+      `,
+      [
+        boundary.actorId,
+        emails.admin,
+        boundary.nonAdminActorId,
+        emails.nonAdmin,
+      ],
+    );
+    if (users.rowCount !== 2 || profiles.rowCount !== 2) {
+      throw new CommunityStagingMigrationError("ADMIN_FIXTURE_CREATE_FAILED");
+    }
+    await applyMigrationStepsWithinTransaction(client, steps);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  }
+
+  const installed = await client.query(`
+    SELECT pg_catalog.count(*)::int AS count
+    FROM accqui_runtime.schema_migrations
+    WHERE migration_key = 'community/007_community_admin_authority'
+  `);
+  if (installed.rows[0]?.count !== 1) {
+    throw new CommunityStagingMigrationError(
+      "ADMIN_MIGRATION_NOT_RECORDED",
+    );
+  }
+  return {
+    communityAdminAuthorityInstalled: true,
+    isolatedAdminFixturesCreated: true,
+  };
+}
+
+async function acceptCommunityAdminRuntime(client, boundary) {
+  await runRuntimeAcceptanceStep(1, async () => {
+    await client.query(
+      await readSql("community/009_community_admin_runtime_acceptance.sql", {
+        community_admin_acceptance_actor_id: boundary.actorId,
+        community_non_admin_acceptance_actor_id: boundary.nonAdminActorId,
+      }),
+    );
+  });
+  return {
+    communityAdminRuntimeAcceptance: true,
+    rollbackExact: true,
+  };
+}
+
+async function cleanupCommunityAdminFixtures(client, boundary) {
+  const emails = communityAdminFixtureEmails(boundary);
+  await client.query("BEGIN");
+  try {
+    // Community tables use forced RLS and reject identity-free access, even
+    // from the migration role. Install the exact disabled admin fixture as a
+    // transaction-local actor so cleanup remains policy-checked and the
+    // pooled connection clears the context automatically on COMMIT/ROLLBACK.
+    await client.query(
+      "SELECT pg_catalog.set_config('app.current_user_id', $1::text, true)",
+      [boundary.actorId],
+    );
+    const dependentRows = await client.query(
+      `
+        SELECT
+          (SELECT pg_catalog.count(*)::int
+           FROM public.community_posts
+           WHERE author_id = ANY($1::uuid[])) AS posts,
+          (SELECT pg_catalog.count(*)::int
+           FROM public.community_comments
+           WHERE author_id = ANY($1::uuid[])) AS comments,
+          (SELECT pg_catalog.count(*)::int
+           FROM public.audit_logs
+           WHERE actor_id = ANY($1::uuid[])) AS audits
+      `,
+      [[boundary.actorId, boundary.nonAdminActorId]],
+    );
+    if (
+      Object.values(dependentRows.rows[0] ?? {})
+        .some((value) => value !== 0)
+    ) {
+      throw new CommunityStagingMigrationError(
+        "ADMIN_FIXTURE_HAS_DEPENDENCIES",
+      );
+    }
+
+    const profiles = await client.query(
+      `
+        DELETE FROM public.profiles
+        WHERE (id, email) IN (
+          ($1::uuid, $2::text),
+          ($3::uuid, $4::text)
+        )
+      `,
+      [
+        boundary.actorId,
+        emails.admin,
+        boundary.nonAdminActorId,
+        emails.nonAdmin,
+      ],
+    );
+    const users = await client.query(
+      `
+        DELETE FROM app_identity.users
+        WHERE status = 'DISABLED'
+          AND (id, email) IN (
+            ($1::uuid, $2::text),
+            ($3::uuid, $4::text)
+          )
+      `,
+      [
+        boundary.actorId,
+        emails.admin,
+        boundary.nonAdminActorId,
+        emails.nonAdmin,
+      ],
+    );
+    if (profiles.rowCount !== 2 || users.rowCount !== 2) {
+      throw new CommunityStagingMigrationError(
+        "ADMIN_FIXTURE_CLEANUP_MISMATCH",
+      );
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  }
+  return { isolatedAdminFixturesRetired: true };
+}
+
 async function cleanupFixture(client, boundary) {
   const fixtureEmail = `community-acceptance-${boundary.actorId}@invalid.accqui.test`;
   const dependentRows = await client.query(
@@ -484,13 +799,21 @@ export async function main(environment = process.env) {
       await assertDatabaseIdentity(client, boundary);
       const evidence = boundary.phase === "inspect-prerequisites"
         ? await inspectPrerequisites(client)
+        : boundary.phase === "inspect-runtime-prerequisites"
+          ? await inspectRuntimePrerequisites(client)
         : boundary.phase === "install-and-create-fixture"
           ? await installAndCreateFixture(client, boundary)
           : boundary.phase === "repair-community-write-policies"
             ? await repairCommunityWritePolicies(client)
-          : boundary.phase === "accept-runtime"
-            ? await acceptRuntime(client, boundary)
-            : await cleanupFixture(client, boundary);
+            : boundary.phase === "accept-runtime"
+              ? await acceptRuntime(client, boundary)
+              : boundary.phase === "cleanup-fixture"
+                ? await cleanupFixture(client, boundary)
+                : boundary.phase === "install-community-admin-authority"
+                  ? await installCommunityAdminAuthority(client, boundary)
+                  : boundary.phase === "accept-community-admin-runtime"
+                    ? await acceptCommunityAdminRuntime(client, boundary)
+                    : await cleanupCommunityAdminFixtures(client, boundary);
       process.stdout.write(`${JSON.stringify({
         ok: true,
         phase: boundary.phase,

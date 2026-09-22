@@ -2,15 +2,24 @@ import "server-only";
 
 import type {
   AddCommentCommand,
+  CommunityAdminContext,
+  CommunityAdminOverview,
   CommunityActor,
   CommunityOverview,
   CommunityPost,
   CommunityRepository,
   CommunityThread,
+  CreateAnnouncementCommand,
   CreateDiscussionCommand,
+  CreateEventCommand,
 } from "@/lib/community/types";
 
-export type CommunityShadowOperation = "overview" | "post" | "thread";
+export type CommunityShadowOperation =
+  | "admin_context"
+  | "admin_overview"
+  | "overview"
+  | "post"
+  | "thread";
 export type CommunityShadowStatus = "MATCH" | "MISMATCH" | "SHADOW_ERROR";
 export type CommunityShadowEvent = Readonly<{
   domain: "community";
@@ -42,6 +51,30 @@ export class ShadowReadCommunityRepository implements CommunityRepository {
     private readonly shadow: CommunityRepository,
     private readonly observe: CommunityShadowObserver = defaultObserver,
   ) {}
+
+  async getAdminContext(
+    actor: CommunityActor,
+  ): Promise<CommunityAdminContext | null> {
+    const authoritative = await this.authoritative.getAdminContext(actor);
+    await this.compare(
+      "admin_context",
+      authoritative,
+      () => this.shadow.getAdminContext(actor),
+    );
+    return authoritative;
+  }
+
+  async listAdminOverview(
+    actor: CommunityActor,
+  ): Promise<CommunityAdminOverview> {
+    const authoritative = await this.authoritative.listAdminOverview(actor);
+    await this.compare(
+      "admin_overview",
+      authoritative,
+      () => this.shadow.listAdminOverview(actor),
+    );
+    return authoritative;
+  }
 
   async listOverview(
     actor: CommunityActor,
@@ -91,6 +124,36 @@ export class ShadowReadCommunityRepository implements CommunityRepository {
 
   addComment(actor: CommunityActor, command: AddCommentCommand): Promise<void> {
     return this.authoritative.addComment(actor, command);
+  }
+
+  createAnnouncement(
+    actor: CommunityActor,
+    command: CreateAnnouncementCommand,
+  ): Promise<string> {
+    return this.authoritative.createAnnouncement(actor, command);
+  }
+
+  createEvent(
+    actor: CommunityActor,
+    command: CreateEventCommand,
+  ): Promise<string> {
+    return this.authoritative.createEvent(actor, command);
+  }
+
+  deletePost(actor: CommunityActor, postId: string): Promise<boolean> {
+    return this.authoritative.deletePost(actor, postId);
+  }
+
+  deleteEvent(actor: CommunityActor, eventId: string): Promise<boolean> {
+    return this.authoritative.deleteEvent(actor, eventId);
+  }
+
+  setPinned(
+    actor: CommunityActor,
+    postId: string,
+    pinned: boolean,
+  ): Promise<boolean> {
+    return this.authoritative.setPinned(actor, postId, pinned);
   }
 
   private async compare<T>(

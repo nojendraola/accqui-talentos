@@ -1,9 +1,10 @@
 // Admin Community page — post announcements, create events, manage both.
-// Navy/Gold admin brand — reads via supabaseServer (RLS admin policies allow
-// admins to read everything), renders client components from CommunityComposer
-// for the write operations.
+// Navy/Gold admin brand. Reads use the same provider-neutral Community
+// repository as the independently callable write actions.
 import type { Metadata } from "next";
-import { supabaseServer } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { communityRepository } from "@/lib/community";
 import {
   AnnouncementComposer,
   EventComposer,
@@ -42,25 +43,12 @@ function formatEventDate(value: string | null): string {
 }
 
 export default async function AdminCommunityPage() {
-  const supabase = await supabaseServer();
-
-  const [announcementsRes, eventsRes] = await Promise.all([
-    supabase
-      .from("community_posts")
-      .select("id, title, pinned, created_at")
-      .eq("kind", "announcement")
-      .order("pinned", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(50),
-    supabase
-      .from("community_events")
-      .select("id, title, starts_at, location")
-      .order("starts_at", { ascending: false, nullsFirst: false })
-      .limit(50),
-  ]);
-
-  const announcements = announcementsRes.data ?? [];
-  const events = eventsRes.data ?? [];
+  const identity = await currentBrowserIdentity();
+  if (!identity.ok) redirect("/");
+  const actor = { userId: identity.identity.userId };
+  const repository = await communityRepository();
+  if (!(await repository.getAdminContext(actor))) redirect("/");
+  const { announcements, events } = await repository.listAdminOverview(actor);
 
   return (
     <div className="space-y-10">
@@ -137,7 +125,7 @@ export default async function AdminCommunityPage() {
                       {post.title}
                     </td>
                     <td className="hidden px-4 py-3.5 text-xs text-[var(--brand-gray-admin)] sm:table-cell">
-                      {formatDate(post.created_at)}
+                      {formatDate(post.createdAt)}
                     </td>
                     <td className="px-4 py-3.5">
                       {post.pinned ? (
@@ -201,7 +189,7 @@ export default async function AdminCommunityPage() {
                       {event.title}
                     </td>
                     <td className="hidden px-4 py-3.5 text-xs text-[var(--brand-gray-admin)] md:table-cell">
-                      {formatEventDate(event.starts_at)}
+                      {formatEventDate(event.startsAt)}
                     </td>
                     <td className="hidden px-4 py-3.5 text-xs text-[var(--brand-gray-admin)] lg:table-cell">
                       {event.location ?? "—"}

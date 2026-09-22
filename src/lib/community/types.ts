@@ -5,6 +5,13 @@ export type CommunityActor = Readonly<{
   userId: string;
 }>;
 
+export type CommunityAdminRole = "admin" | "super_admin";
+
+export type CommunityAdminContext = Readonly<{
+  email: string;
+  role: CommunityAdminRole;
+}>;
+
 export type CommunityPostKind = "announcement" | "discussion";
 
 export type CommunityPost = Readonly<{
@@ -46,6 +53,11 @@ export type CommunityThread = Readonly<{
   comments: readonly CommunityComment[];
 }>;
 
+export type CommunityAdminOverview = Readonly<{
+  announcements: readonly CommunityPost[];
+  events: readonly CommunityEvent[];
+}>;
+
 export type CreateDiscussionCommand = Readonly<{
   title: string;
   body: string;
@@ -56,7 +68,27 @@ export type AddCommentCommand = Readonly<{
   body: string;
 }>;
 
+export type CreateAnnouncementCommand = Readonly<{
+  title: string;
+  body: string;
+  pinned: boolean;
+}>;
+
+export type CreateEventCommand = Readonly<{
+  title: string;
+  description: string | null;
+  startsAt: string | null;
+  location: string | null;
+  url: string | null;
+}>;
+
 export interface CommunityRepository {
+  getAdminContext(
+    actor: CommunityActor,
+  ): Promise<CommunityAdminContext | null>;
+  listAdminOverview(
+    actor: CommunityActor,
+  ): Promise<CommunityAdminOverview>;
   listOverview(
     actor: CommunityActor,
     nowIso: string,
@@ -74,6 +106,21 @@ export interface CommunityRepository {
     command: CreateDiscussionCommand,
   ): Promise<string>;
   addComment(actor: CommunityActor, command: AddCommentCommand): Promise<void>;
+  createAnnouncement(
+    actor: CommunityActor,
+    command: CreateAnnouncementCommand,
+  ): Promise<string>;
+  createEvent(
+    actor: CommunityActor,
+    command: CreateEventCommand,
+  ): Promise<string>;
+  deletePost(actor: CommunityActor, postId: string): Promise<boolean>;
+  deleteEvent(actor: CommunityActor, eventId: string): Promise<boolean>;
+  setPinned(
+    actor: CommunityActor,
+    postId: string,
+    pinned: boolean,
+  ): Promise<boolean>;
 }
 
 export type BetaTesterLevel =

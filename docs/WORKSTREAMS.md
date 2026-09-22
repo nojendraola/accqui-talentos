@@ -1,6 +1,6 @@
 # Accqui workstreams
 
-Last updated: 18 September 2026
+Last updated: 20 September 2026
 
 Claim an owner and branch before changing code. One person owns a workstream at a time. Work may run concurrently only when file and contract boundaries are clear.
 
@@ -21,7 +21,7 @@ Claim an owner and branch before changing code. One person owns a workstream at 
 | RELEASE-01 | Production launch and monitoring | Blocked | Integration/release branch | All launch gates | Feature flags, rollback, alerts, support and store/web release evidence |
 | GCP-01 | Web hosting and platform consolidation (owner: Codex) | Production foundation and object baseline complete. All 261 private objects (185,232,055 bytes) reconcile by checksum; production Supabase remains authoritative | `ola/gcp-production-cutover`, PR #66 | Clean transformed production database snapshot and approved maintenance window | `accqui.com` and `www` use Firebase Hosting → Cloud Run. The GCP platform target remains isolated from the authoritative Rewards ledger. |
 | GCP-02 | Supabase application strangler — identity (owner: Codex) | Tenant import and Google/reset/disabled-user acceptance passed. Browser guards plus password, reset, callback and registration flows are provider-neutral and default-off; founder existing-password acceptance remains | `ola/gcp-production-cutover`, PR #66 | Founder-entered password acceptance, candidate email-action configuration and remaining application seams | Supabase default, exact-UID dual mode, then Identity Platform. Dual reset and non-Supabase registration fail closed to prevent split identities. The imported staging cohort has 302 accounts with only the founder active. |
-| GCP-03 | Supabase application strangler — platform repository (owner: Codex) | Waitlist reconciliation accepted. Community, recruitment, property, applicant portal, renter record, member and candidate-booking read shadows plus recruitment/record photo observations are implemented; secure direct-export transformation replaces the rejected managed-import path | `ola/gcp-production-cutover`, PR #66 | Approved source access; clean shadow restore; SQL application, reconciliation and remaining direct call sites | Cloud SQL and GCS adapters are observation-only and explicitly gated. Supabase remains sole writer; production activation, financial, rent and banking authority remain disabled. |
+| GCP-03 | Supabase application strangler — platform repository (owner: Codex) | Waitlist reconciliation, Community member authority and Community administration staging acceptance passed. Migrations 007–009, isolated admin/non-admin rollback checks, exact fixture retirement and safe idle preflights are complete. Recruitment, property, applicant portal, renter record, member and candidate-booking read shadows plus recruitment/record photo observations are implemented. | `ola/gcp-community-admin-authority`, draft PR #75; base `main` after PR #74 | Review PR #75, then outer admin-shell repository seam; approved source access and remaining direct call sites | Supabase remains the default and sole production writer. Cloud SQL Community authority is staging-only and execute-only; production activation, financial, rent and banking authority remain disabled. |
 
 ## Integration order
 

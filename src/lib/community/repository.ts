@@ -4,6 +4,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/types";
 import type {
   AddCommentCommand,
+  CommunityAdminContext,
+  CommunityAdminOverview,
   CommunityActor,
   CommunityComment,
   CommunityEvent,
@@ -11,7 +13,9 @@ import type {
   CommunityPost,
   CommunityRepository,
   CommunityThread,
+  CreateAnnouncementCommand,
   CreateDiscussionCommand,
+  CreateEventCommand,
 } from "@/lib/community/types";
 
 const UUID_PATTERN =
@@ -20,6 +24,7 @@ const NIL_UUID = "00000000-0000-0000-0000-000000000000";
 
 export type CommunityRepositoryErrorCode =
   | "COMMUNITY_ACTOR_INVALID"
+  | "COMMUNITY_ADMIN_REQUIRED"
   | "COMMUNITY_POST_ID_INVALID"
   | "COMMUNITY_SUPABASE_READ_FAILED"
   | "COMMUNITY_SUPABASE_WRITE_FAILED"
@@ -88,7 +93,80 @@ function mapPost(
 }
 
 export class SupabaseCommunityRepository implements CommunityRepository {
-  constructor(private readonly db: SupabaseClient<Database>) {}
+  constructor(
+    // The session-bound client performs identity and role reads and every
+    // ordinary member operation. The privileged client is used only after
+    // requireAdmin() succeeds, preserving the legacy RLS-bypass boundary for
+    // moderation tables that intentionally have no admin write policies.
+    private readonly db: SupabaseClient<Database>,
+    private readonly createAdminDb: () => SupabaseClient<Database>,
+  ) {}
+
+  async getAdminContext(
+    actor: CommunityActor,
+  ): Promise<CommunityAdminContext | null> {
+    const userId = actorId(actor);
+    const { data, error } = await this.db
+      .from("profiles")
+      .select("email, role")
+      .eq("id", userId)
+      .maybeSingle();
+    if (error) {
+      throw new CommunityRepositoryError("COMMUNITY_SUPABASE_READ_FAILED");
+    }
+    if (!data || (data.role !== "admin" && data.role !== "super_admin")) {
+      return null;
+    }
+    return { email: data.email, role: data.role };
+  }
+
+  private async requireAdmin(actor: CommunityActor): Promise<{
+    userId: string;
+    context: CommunityAdminContext;
+  }> {
+    const userId = actorId(actor);
+    const context = await this.getAdminContext(actor);
+    if (!context) {
+      throw new CommunityRepositoryError("COMMUNITY_ADMIN_REQUIRED");
+    }
+    return { userId, context };
+  }
+
+  async listAdminOverview(
+    actor: CommunityActor,
+  ): Promise<CommunityAdminOverview> {
+    await this.requireAdmin(actor);
+    const [announcementsResult, eventsResult] = await Promise.all([
+      this.db
+        .from("community_posts")
+        .select("id, title, body, kind, pinned, created_at, updated_at, author_id")
+        .eq("kind", "announcement")
+        .order("pinned", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(50),
+      this.db
+        .from("community_events")
+        .select("id, title, description, starts_at, location, url")
+        .order("starts_at", { ascending: false, nullsFirst: false })
+        .order("id", { ascending: false })
+        .limit(50),
+    ]);
+    if (announcementsResult.error || eventsResult.error) {
+      throw new CommunityRepositoryError("COMMUNITY_SUPABASE_READ_FAILED");
+    }
+    return {
+      announcements: (announcementsResult.data ?? []).map((post) => mapPost(post)),
+      events: (eventsResult.data ?? []).map((event) => ({
+        id: event.id,
+        title: event.title,
+        description: event.description,
+        startsAt: event.starts_at ? iso(event.starts_at) : null,
+        location: event.location,
+        url: event.url,
+      })),
+    };
+  }
 
   async listOverview(
     actor: CommunityActor,
@@ -266,5 +344,163 @@ export class SupabaseCommunityRepository implements CommunityRepository {
     if (error) {
       throw new CommunityRepositoryError("COMMUNITY_SUPABASE_WRITE_FAILED");
     }
+  }
+
+  async createAnnouncement(
+    actor: CommunityActor,
+    command: CreateAnnouncementCommand,
+  ): Promise<string> {
+    const { userId, context } = await this.requireAdmin(actor);
+    const adminDb = this.createAdminDb();
+    const { data, error } = await adminDb
+      .from("community_posts")
+      .insert({
+        title: command.title,
+        body: command.body,
+        kind: "announcement",
+        author_id: userId,
+        pinned: command.pinned,
+      })
+      .select("id")
+      .single();
+    if (error || !data?.id) {
+      throw new CommunityRepositoryError("COMMUNITY_SUPABASE_WRITE_FAILED");
+    }
+    await adminDb.from("audit_logs").insert({
+      action: "community.announcement.create",
+      entity_type: "community_post",
+      entity_id: data.id,
+      actor_id: userId,
+      actor_email: context.email,
+      after: { title: command.title, pinned: command.pinned },
+    });
+    return data.id;
+  }
+
+  async createEvent(
+    actor: CommunityActor,
+    command: CreateEventCommand,
+  ): Promise<string> {
+    const { userId, context } = await this.requireAdmin(actor);
+    const adminDb = this.createAdminDb();
+    const { data, error } = await adminDb
+      .from("community_events")
+      .insert({
+        title: command.title,
+        description: command.description,
+        starts_at: command.startsAt,
+        location: command.location,
+        url: command.url,
+      })
+      .select("id")
+      .single();
+    if (error || !data?.id) {
+      throw new CommunityRepositoryError("COMMUNITY_SUPABASE_WRITE_FAILED");
+    }
+    await adminDb.from("audit_logs").insert({
+      action: "community.event.create",
+      entity_type: "community_event",
+      entity_id: data.id,
+      actor_id: userId,
+      actor_email: context.email,
+      after: { title: command.title, starts_at: command.startsAt },
+    });
+    return data.id;
+  }
+
+  async deletePost(actor: CommunityActor, postId: string): Promise<boolean> {
+    const id = requireCommunityUuid(postId);
+    const { userId, context } = await this.requireAdmin(actor);
+    const adminDb = this.createAdminDb();
+    const existing = await adminDb
+      .from("community_posts")
+      .select("title, kind")
+      .eq("id", id)
+      .maybeSingle();
+    if (existing.error) {
+      throw new CommunityRepositoryError("COMMUNITY_SUPABASE_WRITE_FAILED");
+    }
+    if (!existing.data) return false;
+    const deleted = await adminDb
+      .from("community_posts")
+      .delete()
+      .eq("id", id)
+      .select("id")
+      .maybeSingle();
+    if (deleted.error || !deleted.data) {
+      throw new CommunityRepositoryError("COMMUNITY_SUPABASE_WRITE_FAILED");
+    }
+    await adminDb.from("audit_logs").insert({
+      action: "community.post.delete",
+      entity_type: "community_post",
+      entity_id: id,
+      actor_id: userId,
+      actor_email: context.email,
+      before: existing.data,
+    });
+    return true;
+  }
+
+  async deleteEvent(actor: CommunityActor, eventId: string): Promise<boolean> {
+    const id = requireCommunityUuid(eventId);
+    const { userId, context } = await this.requireAdmin(actor);
+    const adminDb = this.createAdminDb();
+    const existing = await adminDb
+      .from("community_events")
+      .select("title")
+      .eq("id", id)
+      .maybeSingle();
+    if (existing.error) {
+      throw new CommunityRepositoryError("COMMUNITY_SUPABASE_WRITE_FAILED");
+    }
+    if (!existing.data) return false;
+    const deleted = await adminDb
+      .from("community_events")
+      .delete()
+      .eq("id", id)
+      .select("id")
+      .maybeSingle();
+    if (deleted.error || !deleted.data) {
+      throw new CommunityRepositoryError("COMMUNITY_SUPABASE_WRITE_FAILED");
+    }
+    await adminDb.from("audit_logs").insert({
+      action: "community.event.delete",
+      entity_type: "community_event",
+      entity_id: id,
+      actor_id: userId,
+      actor_email: context.email,
+      before: existing.data,
+    });
+    return true;
+  }
+
+  async setPinned(
+    actor: CommunityActor,
+    postId: string,
+    pinned: boolean,
+  ): Promise<boolean> {
+    const id = requireCommunityUuid(postId);
+    const { userId, context } = await this.requireAdmin(actor);
+    const adminDb = this.createAdminDb();
+    const result = await adminDb
+      .from("community_posts")
+      .update({ pinned })
+      .eq("id", id)
+      .eq("kind", "announcement")
+      .select("id")
+      .maybeSingle();
+    if (result.error) {
+      throw new CommunityRepositoryError("COMMUNITY_SUPABASE_WRITE_FAILED");
+    }
+    if (!result.data) return false;
+    await adminDb.from("audit_logs").insert({
+      action: pinned ? "community.post.pin" : "community.post.unpin",
+      entity_type: "community_post",
+      entity_id: id,
+      actor_id: userId,
+      actor_email: context.email,
+      after: { pinned },
+    });
+    return true;
   }
 }
