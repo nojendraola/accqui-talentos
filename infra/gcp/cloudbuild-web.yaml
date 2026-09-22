@@ -29,6 +29,7 @@ steps:
           --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}" \
           --build-arg NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY}" \
           --build-arg DEPLOYMENT_VERSION="${BUILD_ID}" \
+          --build-arg NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY="${_STRIPE_PUBLISHABLE_KEY}" \
           --tag "${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}" \
           .
 
@@ -46,6 +47,10 @@ substitutions:
   _REPO: accqui-rewards
   _IMAGE_NAME: accqui-web
   _SITE_URL: https://accqui.com
+  # Stripe PUBLISHABLE key (pk_live_...), passed with --substitutions at build
+  # time. Public by design, but never committed here. Empty = payment shows as
+  # unavailable, because Next freezes NEXT_PUBLIC_* into the image.
+  _STRIPE_PUBLISHABLE_KEY: ""
   _ACCQUI_BEARER_IDENTITY_MODE: supabase
   _ACCQUI_PLATFORM_REPOSITORY_MODE: supabase
   _ACCQUI_OBJECT_STORE_MODE: supabase

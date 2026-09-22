@@ -27,6 +27,13 @@ import { getMemberDiscoveryState, getMemberRedemptions, prepareRecentViewWrite, 
 import { REDEMPTION_STATUS_LABEL, redemptionIsOpen } from "@/lib/rewards/redemption-copy";
 import type { PointsActivity } from "@/lib/rewards/catalogue";
 import { getRewardsViewModel, type RewardsViewModel } from "@/lib/rewards/view-model";
+import { EventsEntryCard } from "@/components/events/EventsEntryCard";
+import { PartnersJourneyNav } from "@/components/events/PartnersJourneyNav";
+import { isEventsSurfaceEnabled, isOnSale } from "@/lib/events/preview-fixtures";
+import { listCatalogueEvents } from "@/lib/events/catalogue";
+// The Partners area renders the shared journey navigation and Events entry
+// card, so it needs their stylesheet as well as the Events subtree does.
+import "@/app/designs/events.css";
 
 type Props = { params: Promise<{ section?: string[] }> };
 
@@ -73,6 +80,15 @@ function HomePage({ rewards }: { rewards: RewardsViewModel }) {
   </>;
 }
 
+// The customer's PARTNERS AREA. This is the screen the approved design calls
+// "partners" — local partner discovery for a renter — and it is a different
+// surface from the public /partners page, which is merchant acquisition and is
+// deliberately left untouched.
+//
+// The partners and favourites come from the live Rewards view model (WEB-01).
+// When the Events preview is on, this is also where the journey starts: the
+// shared journey navigation (including My tickets) and an entry into Events.
+// With the preview off, this renders exactly as main does.
 async function DiscoverPage({ rewards }: { rewards: RewardsViewModel }) {
   let favourites: string[] | null = null;
   let recents: RewardsViewModel["partners"][number][] = [];
@@ -83,11 +99,32 @@ async function DiscoverPage({ rewards }: { rewards: RewardsViewModel }) {
       recents = state.recents.map((item) => rewards.partners.find((partner) => partner.slug === item.partnerId)).filter((partner): partner is RewardsViewModel["partners"][number] => Boolean(partner)).slice(0, 6);
     } catch { /* Unknown is not an empty saved list. */ }
   }
-  return <>
-    <PageHead eyebrow="Local discovery" title="Find a new favourite." copy="Explore independent places, everyday offers and reasons to return." />
-    {recents.length > 0 ? <section className="rewards-recents" aria-labelledby="recently-viewed-title"><h2 id="recently-viewed-title">Recently viewed</h2><div>{recents.map((partner) => <Link key={partner.slug} href={`/app/partner/${partner.slug}`}><strong>{partner.name}</strong><span>{partner.category}</span></Link>)}</div></section> : null}
-    <DiscoveryFilters partners={[...rewards.partners]} initialFavourites={favourites} />
-  </>;
+  // ENABLEMENT, not preview. The journey navigation and the Events entry point
+  // are part of the real customer journey, so they follow whether the Events
+  // surfaces exist — not whether sample data is permitted. Leaving these on the
+  // preview flag is what emptied Discover in hosted staging: the pages were
+  // live and the only way in had vanished.
+  const eventsEnabled = isEventsSurfaceEnabled();
+  // The entry point must survive a catalogue that cannot be counted. A failure
+  // here is a reason to show no number, never a reason to hide the way in to
+  // events that are genuinely on sale.
+  let onSaleCount: number | null = null;
+  if (eventsEnabled) {
+    try {
+      onSaleCount = (await listCatalogueEvents()).filter(isOnSale).length;
+    } catch {
+      onSaleCount = null;
+    }
+  }
+  return (
+    <>
+      {eventsEnabled ? <PartnersJourneyNav active="partners" /> : null}
+      <PageHead eyebrow="Local discovery" title="Find a new favourite." copy="Explore independent places, everyday offers and reasons to return." />
+      {eventsEnabled ? <EventsEntryCard count={onSaleCount} /> : null}
+      {recents.length > 0 ? <section className="rewards-recents" aria-labelledby="recently-viewed-title"><h2 id="recently-viewed-title">Recently viewed</h2><div>{recents.map((partner) => <Link key={partner.slug} href={`/app/partner/${partner.slug}`}><strong>{partner.name}</strong><span>{partner.category}</span></Link>)}</div></section> : null}
+      <DiscoveryFilters partners={[...rewards.partners]} initialFavourites={favourites} />
+    </>
+  );
 }
 
 async function RewardsPage({ rewards }: { rewards: RewardsViewModel }) {
@@ -137,6 +174,9 @@ function AccountPage() {
   ].map(([title, copy, href]) => <Link href={href} key={title}><div><strong>{title}</strong><span>{copy}</span></div><ChevronRight size={19} aria-hidden /></Link>)}</div><form action="/auth/signout" method="post"><button className="rewards-signout" type="submit">Sign out</button></form>{isRewardsAccountDeletionEnabled() ? <DeleteAccountForm /> : <p className="rewards-evidence-note">To delete your Rewards account, see <Link href="/account-deletion">how account deletion works</Link> or email hello@accqui.com.</p>}</>;
 }
 
+// A single partner INSIDE the customer's Partners area, so the journey
+// navigation (including My tickets) belongs here too. The partner itself comes
+// from the live catalogue.
 async function PartnerPage({ slug, rewards }: { slug?: string; rewards: RewardsViewModel }) {
   const partner = rewards.partners.find((item) => item.slug === slug);
   if (partner && rewards.mode === "live") {
@@ -145,9 +185,10 @@ async function PartnerPage({ slug, rewards }: { slug?: string; rewards: RewardsV
     const write = await prepareRecentViewWrite(partner.slug);
     after(write);
   }
-  if (!partner) return <><Link className="rewards-back" href="/app/discover">← Back to discovery</Link><PageHead eyebrow="Local discovery" title="Place unavailable" copy="This business is not currently published on Accqui Rewards." /></>;
+  if (!partner) return <>{isEventsSurfaceEnabled() ? <PartnersJourneyNav active="partners" /> : null}<Link className="rewards-back" href="/app/discover">← Back to discovery</Link><PageHead eyebrow="Local discovery" title="Place unavailable" copy="This business is not currently published on Accqui Rewards." /></>;
   const offers = rewards.offers.filter((offer) => offer.partnerId === partner.slug);
   return <>
+    {isEventsSurfaceEnabled() ? <PartnersJourneyNav active="partners" /> : null}
     <Link className="rewards-back" href="/app/discover">← Back to discovery</Link>
     <section className="rewards-partner-hero" style={{ background: partner.tint }}><span>{partner.category}</span><h1>{partner.name}</h1><p>{partner.detail}</p><div><MapPin size={18} aria-hidden /> {partner.area}</div></section>
     <section className="rewards-partner-offers" aria-labelledby="partner-offers-title">
