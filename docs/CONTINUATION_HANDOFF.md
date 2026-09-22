@@ -51,9 +51,9 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 ### FINAL LAUNCH HANDOFF — owner decisions recorded (22 September 2026)
 
 **Heads (not merged, not deployed):**
-- accqui-talentos #87: `5e1acf2`
-- staging line: `c06376d`
-- accqui-mobile #19: `035b801`
+- accqui-talentos #87: `f08c99c`
+- staging line: `8ae49ce`
+- accqui-mobile #19: `35bc174`
 - accqui-mobile #22: `ae67f88`
 
 **Decisions:** recorded in `docs/architecture/events-production-launch.md` §8.
@@ -70,7 +70,7 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 - Events: `member-identity.test.js` (409, suspended, outage)
 - Rewards: `event-points-service-routes.integration` 440/449/501/522/538/469, and `member-status.integration` (concurrent first use)
 
-**Points: ID-01 investigated (launch checklist §12).** A website sign-in reaching the same member and balance is PROVED for website-created members. A link to members created any other way (the app) is NOT implemented; the agreed rule exists only as a plan. Where production's balances sit needs one approved read-only aggregate query. Stripe's 0.30 GBP minimum is verified from its docs; the live account's GBP settlement is still to confirm.
+**Points: ID-01 investigated (launch checklist §12).** A website sign-in reaching the same member and balance is PROVED for website-created members. A link to members created any other way (the app) is NOT implemented; the agreed rule exists only as a plan. Where production's balances sit is UNKNOWN (current config describes today only, not history). The prepared read-only, counts-only check is `accqui-mobile/scripts/db/id01-aggregate-check.sql`; running it against production needs approval. It groups by stored subject format, not provider. Stripe's 0.30 GBP minimum is verified from its docs; the live account's GBP settlement is still to confirm.
 
 **Previously:** LAUNCH BLOCKER (ID-01). Existing authorised-rent-payment points require a verified link from a
 website sign-in to the existing Rewards member. That link is not proved, and a new provider-specific member
@@ -110,8 +110,8 @@ live-account verification.
   - browser: payments, tickets and pay button 13; scanner 10; production-build decoder 2
   - production-signer pack installed and admitted by a production-built scanner
 
-**Found (read-only):** production Rewards has **never** accepted an accqui.com sign-in
-(`SUPABASE_AUTH_PROJECT_URL` is empty on all revisions). Bundle P2 must set it; the exact P2 difference is in
+**Found (read-only):** `SUPABASE_AUTH_PROJECT_URL` is empty on all three revisions of the current production
+Rewards service (16 Sep); earlier history is unknown. Bundle P2 must set it; the exact P2 difference is in
 RELEASE.md. Consequence: web buyers start at 0 points (ID-01).
 
 **Deferred gates:** hosted CI (GitHub billing) and Netlify publishing.
