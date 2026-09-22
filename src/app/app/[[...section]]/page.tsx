@@ -23,6 +23,13 @@ import { RewardRedemptionButton } from "@/components/rewards/RewardRedemptionBut
 import { getMemberFavourites, getMemberRedemptions, isRedemptionEnabled, isVisitCheckInEnabled } from "@/lib/rewards/gateway";
 import type { PointsActivity } from "@/lib/rewards/catalogue";
 import { getRewardsViewModel, type RewardsViewModel } from "@/lib/rewards/view-model";
+import { EventsEntryCard } from "@/components/events/EventsEntryCard";
+import { PartnersJourneyNav } from "@/components/events/PartnersJourneyNav";
+import { isEventsSurfaceEnabled, isOnSale } from "@/lib/events/preview-fixtures";
+import { listCatalogueEvents } from "@/lib/events/catalogue";
+// The Partners area renders the shared journey navigation and Events entry
+// card, so it needs their stylesheet as well as the Events subtree does.
+import "@/app/designs/events.css";
 
 type Props = { params: Promise<{ section?: string[] }> };
 
@@ -68,12 +75,45 @@ function HomePage({ rewards }: { rewards: RewardsViewModel }) {
   </>;
 }
 
+// The customer's PARTNERS AREA. This is the screen the approved design calls
+// "partners" — local partner discovery for a renter — and it is a different
+// surface from the public /partners page, which is merchant acquisition and is
+// deliberately left untouched.
+//
+// The partners and favourites come from the live Rewards view model (WEB-01).
+// When the Events preview is on, this is also where the journey starts: the
+// shared journey navigation (including My tickets) and an entry into Events.
+// With the preview off, this renders exactly as main does.
 async function DiscoverPage({ rewards }: { rewards: RewardsViewModel }) {
   let favourites: string[] | null = null;
   if (rewards.mode === "live") {
     try { favourites = await getMemberFavourites(); } catch { /* Unknown is not an empty saved list. */ }
   }
-  return <><PageHead eyebrow="Local discovery" title="Find a new favourite." copy="Explore independent places, everyday offers and reasons to return." /><DiscoveryFilters partners={[...rewards.partners]} initialFavourites={favourites} /></>;
+  // ENABLEMENT, not preview. The journey navigation and the Events entry point
+  // are part of the real customer journey, so they follow whether the Events
+  // surfaces exist — not whether sample data is permitted. Leaving these on the
+  // preview flag is what emptied Discover in hosted staging: the pages were
+  // live and the only way in had vanished.
+  const eventsEnabled = isEventsSurfaceEnabled();
+  // The entry point must survive a catalogue that cannot be counted. A failure
+  // here is a reason to show no number, never a reason to hide the way in to
+  // events that are genuinely on sale.
+  let onSaleCount: number | null = null;
+  if (eventsEnabled) {
+    try {
+      onSaleCount = (await listCatalogueEvents()).filter(isOnSale).length;
+    } catch {
+      onSaleCount = null;
+    }
+  }
+  return (
+    <>
+      {eventsEnabled ? <PartnersJourneyNav active="partners" /> : null}
+      <PageHead eyebrow="Local discovery" title="Find a new favourite." copy="Explore independent places, everyday offers and reasons to return." />
+      {eventsEnabled ? <EventsEntryCard count={onSaleCount} /> : null}
+      <DiscoveryFilters partners={[...rewards.partners]} initialFavourites={favourites} />
+    </>
+  );
 }
 
 async function RewardsPage({ rewards }: { rewards: RewardsViewModel }) {
@@ -114,10 +154,13 @@ function AccountPage() {
   ].map(([title, copy, href]) => <Link href={href} key={title}><div><strong>{title}</strong><span>{copy}</span></div><ChevronRight size={19} /></Link>)}</div><form action="/auth/signout" method="post"><button className="rewards-signout" type="submit">Sign out</button></form></>;
 }
 
+// A single partner INSIDE the customer's Partners area, so the journey
+// navigation (including My tickets) belongs here too. The partner itself comes
+// from the live catalogue.
 function PartnerPage({ slug, rewards }: { slug?: string; rewards: RewardsViewModel }) {
   const partner = rewards.partners.find((item) => item.slug === slug);
-  if (!partner) return <><Link className="rewards-back" href="/app/discover">← Back to discovery</Link><PageHead eyebrow="Local discovery" title="Partner unavailable" copy="This partner is not currently published in the live catalogue." /></>;
-  return <><Link className="rewards-back" href="/app/discover">← Back to discovery</Link><section className="rewards-partner-hero" style={{ background: partner.tint }}><span>{partner.category} · {partner.distance}</span><h1>{partner.name}</h1><p>{partner.area}</p><div><MapPin size={18} /> Open today · directions available at launch</div></section><div className="rewards-partner-grid"><section><span className="rewards-kicker">Member offer</span><h2>{partner.headline}</h2><p>{partner.detail}</p><div className="rewards-offer-value"><strong>Earn {partner.points} points</strong><span>when the visit is confirmed</span></div><button disabled>Reserve after staging connection</button></section><section><span className="rewards-kicker">Come back bonus</span><Repeat2 size={26} /><h2>{partner.repeatVisit}</h2><p>Progress starts only after a staff-verified visit. The partner funds this journey.</p></section></div><section className="rewards-terms"><h2>Before you use it</h2><p>Show your Accqui membership before paying. One use per member unless the offer says otherwise. The business may exclude special events or already-discounted items. Full terms are shown again before redemption.</p></section></>;
+  if (!partner) return <>{isEventsSurfaceEnabled() ? <PartnersJourneyNav active="partners" /> : null}<Link className="rewards-back" href="/app/discover">← Back to discovery</Link><PageHead eyebrow="Local discovery" title="Partner unavailable" copy="This partner is not currently published in the live catalogue." /></>;
+  return <>{isEventsSurfaceEnabled() ? <PartnersJourneyNav active="partners" /> : null}<Link className="rewards-back" href="/app/discover">← Back to discovery</Link><section className="rewards-partner-hero" style={{ background: partner.tint }}><span>{partner.category} · {partner.distance}</span><h1>{partner.name}</h1><p>{partner.area}</p><div><MapPin size={18} /> Open today · directions available at launch</div></section><div className="rewards-partner-grid"><section><span className="rewards-kicker">Member offer</span><h2>{partner.headline}</h2><p>{partner.detail}</p><div className="rewards-offer-value"><strong>Earn {partner.points} points</strong><span>when the visit is confirmed</span></div><button disabled>Reserve after staging connection</button></section><section><span className="rewards-kicker">Come back bonus</span><Repeat2 size={26} /><h2>{partner.repeatVisit}</h2><p>Progress starts only after a staff-verified visit. The partner funds this journey.</p></section></div><section className="rewards-terms"><h2>Before you use it</h2><p>Show your Accqui membership before paying. One use per member unless the offer says otherwise. The business may exclude special events or already-discounted items. Full terms are shown again before redemption.</p></section></>;
 }
 
 export default async function RewardsPageRouter({ params }: Props) {
