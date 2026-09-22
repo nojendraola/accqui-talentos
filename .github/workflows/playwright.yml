@@ -285,6 +285,9 @@ jobs:
           # booking nobody authorised. So this job says who it is.
           EVENTS_DEV_MEMBER_REF: "dev:ci-customer"
           EVENTS_E2E_TICKETS: "true"
+          # events-payment-after-close.spec.ts creates its own event (closing
+          # the shared seeded one would break the other payment specs).
+          EVENTS_DEV_STAFF_TOKEN: "ci-local-staff-token-not-a-secret-0001"
         run: |
           bash scripts/ci/wait-port-free.sh 3000
           npx playwright test events-payment events-tickets

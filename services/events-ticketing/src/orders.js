@@ -664,6 +664,24 @@ export class OrdersRepository {
     }
   }
 
+  /**
+   * The event behind an order as it is NOW, whatever its status. The customer's
+   * order and payment pages need its name, place and time after sales close or
+   * a cancellation, when it has left the published catalogue. Callers must
+   * first have loaded the order for this member (`get`), which is the
+   * ownership check; this reads nothing about anyone.
+   */
+  async eventSummary(eventId) {
+    const { rows: [event] } = await this.pool.query(`
+      select id, title, venue_name, venue_city, starts_at, ends_at, timezone, status
+        from ticketing.events where id = $1`, [eventId]);
+    return event ? {
+      id: event.id, title: event.title, venueName: event.venue_name, venueCity: event.venue_city,
+      startsAt: event.starts_at.toISOString(), endsAt: event.ends_at.toISOString(),
+      timezone: event.timezone, status: event.status,
+    } : null;
+  }
+
   async listForMember(memberRef, now = new Date()) {
     const { rows } = await this.pool.query(
       `select ${ORDER_COLUMNS} from ticketing.orders where member_ref = $1 order by created_at desc limit 50`,

@@ -413,7 +413,10 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
           }
           if (req.method === "GET" && seg.length === 3) {
             const actor = await member(req, { action: "order.read", resourceRef: orderId, requestId });
-            return send(res, 200, await orders.get(orderId, actor.ref), requestId);
+            // `get` is the ownership check (404 for anyone else's order); only
+            // then is the event summary read.
+            const order = await orders.get(orderId, actor.ref);
+            return send(res, 200, { ...order, event: await orders.eventSummary(order.eventId) }, requestId);
           }
           if (req.method === "GET" && seg[3] === "tickets" && seg.length === 4) {
             const actor = await member(req, { action: "order.tickets.read", resourceRef: orderId, requestId });
