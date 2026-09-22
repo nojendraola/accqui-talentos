@@ -54,11 +54,12 @@ import { DEFAULT_NEXT } from "./default-destination";
 export function safeNext(
   raw: string | null | undefined,
   origin: string,
+  fallback = DEFAULT_NEXT,
 ): string {
   // typeof rather than a truthiness check alone: searchParams and server-action
   // arguments are untyped at runtime, so a non-string can arrive despite the
   // signature, and String(x) on it would invent a path.
-  if (typeof raw !== "string" || raw === "") return DEFAULT_NEXT;
+  if (typeof raw !== "string" || raw === "") return fallback;
 
   let base: string;
   try {
@@ -69,15 +70,15 @@ export function safeNext(
     // failure no attack test would ever catch.
     base = new URL(origin).origin;
   } catch {
-    return DEFAULT_NEXT;
+    return fallback;
   }
 
   const path = sameOriginPath(raw, base);
-  if (path === null) return DEFAULT_NEXT;
+  if (path === null) return fallback;
 
   // Second pass — see the header. The value we return must itself resolve back
   // to our origin, unchanged.
-  return sameOriginPath(path, base) === path ? path : DEFAULT_NEXT;
+  return sameOriginPath(path, base) === path ? path : fallback;
 }
 
 /**

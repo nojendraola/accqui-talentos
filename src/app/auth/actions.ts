@@ -29,6 +29,9 @@ import {
 import { sendMagicLink, sendPasswordResetLink } from "@/lib/email/resend";
 import { safeNext } from "@/lib/auth/safe-next";
 import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
+import { productSignedInHome, productSurface } from "@/lib/product-surface";
+import { productSupabasePublicConfig } from "@/lib/supabase/product-config";
+import { productSupabaseServiceRoleKey } from "@/lib/supabase/product-admin-config";
 import { authFlowOrigin, siteOrigin } from "@/lib/auth/site-origin";
 import {
   browserIdentityMode,
@@ -80,6 +83,10 @@ function validatePassword(raw: string | undefined): string | null {
 
 function getOrigin(): string {
   return siteOrigin();
+}
+
+function getDefaultNext(): string {
+  return DEFAULT_NEXT;
 }
 
 async function clearIdentityPlatformCookies(): Promise<void> {
@@ -146,7 +153,7 @@ export async function signInWithGoogleAction(
     return { ok: false, message: "Couldn't start Google sign-in. Please try again." };
   }
   const origin = authFlowOrigin(rawOrigin);
-  const next = safeNext(rawNext, origin);
+  const next = safeNext(rawNext, origin, getDefaultNext());
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
@@ -202,7 +209,7 @@ export async function signInWithGoogleIdTokenAction(
   return {
     ok: true,
     message: "Signed in.",
-    redirectTo: safeNext(rawNext, getOrigin()),
+    redirectTo: safeNext(rawNext, getOrigin(), getDefaultNext()),
   };
 }
 
@@ -223,11 +230,14 @@ export async function sendMagicLinkAction(
   const email = validateEmail(rawEmail);
   if (!email) return { ok: false, message: "Please enter a valid email address." };
 
-  const next = safeNext(rawNext, getOrigin());
+  const next = safeNext(rawNext, getOrigin(), getDefaultNext());
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !serviceKey) {
+  let supabaseUrl: string;
+  let serviceKey: string;
+  try {
+    supabaseUrl = productSupabasePublicConfig().url;
+    serviceKey = productSupabaseServiceRoleKey();
+  } catch {
     return { ok: false, message: "Sign-in isn't configured. Please try again." };
   }
 
@@ -293,7 +303,7 @@ export async function signInWithPasswordAction(
     };
   }
 
-  const next = safeNext(rawNext, getOrigin());
+  const next = safeNext(rawNext, getOrigin(), getDefaultNext());
   const supabase = await supabaseServer();
 
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
@@ -344,7 +354,7 @@ export async function signUpAction(
       message: "Please enter your name (at least 2 characters).",
     };
   }
-  const next = safeNext(rawNext, getOrigin());
+  const next = safeNext(rawNext, getOrigin(), getDefaultNext());
   const supabase = await supabaseServer();
 
   const { data, error } = await supabase.auth.signUp({
@@ -424,9 +434,12 @@ export async function requestPasswordResetAction(
   const email = validateEmail(rawEmail);
   if (!email) return { ok: false, message: "Please enter a valid email address." };
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !serviceKey) {
+  let supabaseUrl: string;
+  let serviceKey: string;
+  try {
+    supabaseUrl = productSupabasePublicConfig().url;
+    serviceKey = productSupabaseServiceRoleKey();
+  } catch {
     return { ok: false, message: "Password reset isn't configured. Please try again." };
   }
 

@@ -99,3 +99,23 @@ describe("no auth fallback bypasses the default", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe("the surface home is the fallback (#90/#92 reconciled with the staging override)", () => {
+  // Main made the signed-in home depend on the product surface (/app for
+  // rewards, /portal otherwise). The staging override must still win where it
+  // is set, and must stay an exact allow-list either way.
+  it("falls back to the surface's own home when nothing is configured", () => {
+    expect(resolveDefaultNext(undefined, "/app")).toBe("/app");
+    expect(resolveDefaultNext(undefined, "/portal")).toBe("/portal");
+  });
+
+  it("keeps the permitted staging override ahead of the surface home", () => {
+    expect(resolveDefaultNext("/app/discover", "/app")).toBe("/app/discover");
+  });
+
+  it("ignores anything outside the allow-list, whatever the surface", () => {
+    for (const bad of ["", "/app/discover/", "https://evil.example", "/evil"]) {
+      expect(resolveDefaultNext(bad, "/app")).toBe("/app");
+    }
+  });
+});

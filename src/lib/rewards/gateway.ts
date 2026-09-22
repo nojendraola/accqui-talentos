@@ -82,6 +82,41 @@ export type RewardsSnapshot = {
   journeys: readonly LiveJourney[];
 };
 
+export type OfferQuote = {
+  offerId: string;
+  partnerId: string;
+  partnerName: string;
+  title: string;
+  description: string;
+  terms: string;
+  pointsCost: number;
+  availablePoints: number;
+  canAfford: boolean;
+  voucherValidityMinutes: number;
+  benefitSummary: string;
+  restrictionsSummary: string;
+  quoteToken: string;
+};
+
+export type MemberRedemption = {
+  id: string;
+  offerId: string;
+  partnerId: string;
+  partnerName: string;
+  title: string;
+  pointsCost: number;
+  status: "reserved" | "revealed" | "redeemed" | "released" | "expired";
+  reservedAt: string;
+  reservationExpiresAt: string;
+  voucherExpiresAt?: string;
+  redeemedAt?: string;
+};
+
+export type RevealedMemberVoucher = MemberRedemption & {
+  code: string;
+  voucherExpiresAt: string;
+};
+
 export class RewardsGatewayError extends Error {
   readonly status?: number;
 
@@ -94,6 +129,10 @@ export class RewardsGatewayError extends Error {
 
 export function isVisitCheckInEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
   return env.REWARDS_VISIT_CHECKIN_ENABLED === "true";
+}
+
+export function isRedemptionEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  return env.REWARDS_REDEMPTIONS_ENABLED === "true";
 }
 
 function apiOrigin(): string {
@@ -206,6 +245,32 @@ async function rewardsGet(path: string): Promise<unknown> {
   if (!response.ok) {
     throw new RewardsGatewayError(
       response.status === 401 ? "Rewards session needs refreshing" : "Rewards service is unavailable",
+      response.status,
+    );
+  }
+  return response.json();
+}
+
+async function rewardsPost(path: string, body: unknown, idempotencyKey?: string): Promise<unknown> {
+  if (!path.startsWith("/v1/") || path.includes("..")) {
+    throw new RewardsGatewayError("Rewards path is invalid");
+  }
+  const token = await rewardsAccessToken();
+  const response = await fetch(`${apiOrigin()}${path}`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+      accept: "application/json",
+      ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}),
+    },
+    body: JSON.stringify(body),
+    cache: "no-store",
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.ok) {
+    throw new RewardsGatewayError(
+      response.status === 401 ? "Rewards session needs refreshing" : "Reward could not be completed",
       response.status,
     );
   }
@@ -417,6 +482,92 @@ function parseJourneys(value: unknown): LiveJourney[] {
       bonusAwarded: item.bonusAwarded === true,
     };
   });
+}
+
+function optionalText(value: unknown, name: string): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  return text(value, name);
+}
+
+function parseRedemption(value: unknown): MemberRedemption {
+  const item = record(value, "redemption");
+  const status = text(item.status, "redemption status");
+  if (!["reserved", "revealed", "redeemed", "released", "expired"].includes(status)) {
+    throw new RewardsGatewayError("Invalid redemption status");
+  }
+  return {
+    id: text(item.id, "redemption id"),
+    offerId: text(item.offerId, "redemption offer id"),
+    partnerId: text(item.partnerId, "redemption partner id"),
+    partnerName: text(item.partnerName, "redemption partner name"),
+    title: text(item.title, "redemption title"),
+    pointsCost: integer(item.pointsCost, "redemption points", 1),
+    status: status as MemberRedemption["status"],
+    reservedAt: text(item.reservedAt, "redemption reserved timestamp"),
+    reservationExpiresAt: text(item.reservationExpiresAt, "redemption reservation expiry"),
+    ...(optionalText(item.voucherExpiresAt, "voucher expiry") ? { voucherExpiresAt: optionalText(item.voucherExpiresAt, "voucher expiry") } : {}),
+    ...(optionalText(item.redeemedAt, "redemption timestamp") ? { redeemedAt: optionalText(item.redeemedAt, "redemption timestamp") } : {}),
+  };
+}
+
+function parseOfferQuote(value: unknown): OfferQuote {
+  const item = record(value, "offer quote");
+  const quoteToken = text(item.quoteToken, "quote token");
+  if (!/^[A-Za-z0-9_-]{43}$/.test(quoteToken)) throw new RewardsGatewayError("Invalid quote token");
+  return {
+    offerId: text(item.offerId, "quote offer id"),
+    partnerId: text(item.partnerId, "quote partner id"),
+    partnerName: text(item.partnerName, "quote partner name"),
+    title: text(item.title, "quote title"),
+    description: text(item.description, "quote description"),
+    terms: text(item.terms, "quote terms"),
+    pointsCost: integer(item.pointsCost, "quote points", 1),
+    availablePoints: integer(item.availablePoints, "available points"),
+    canAfford: boolean(item.canAfford, "quote affordability"),
+    voucherValidityMinutes: integer(item.voucherValidityMinutes, "voucher validity", 2),
+    benefitSummary: text(item.benefitSummary, "benefit summary"),
+    restrictionsSummary: text(item.restrictionsSummary, "restrictions summary"),
+    quoteToken,
+  };
+}
+
+export async function getOfferQuote(offerId: string): Promise<OfferQuote> {
+  if (!isRedemptionEnabled()) throw new RewardsGatewayError("Redemption is disabled", 503);
+  if (!/^[0-9a-f-]{36}$/i.test(offerId)) throw new RewardsGatewayError("Offer is invalid", 400);
+  const quote = parseOfferQuote(await rewardsGet(`/v1/offers/${offerId}/quote`));
+  if (quote.offerId !== offerId) throw new RewardsGatewayError("Offer quote mismatch");
+  return quote;
+}
+
+export async function reserveMemberOffer(input: {
+  offerId: string;
+  quoteToken: string;
+  idempotencyKey: string;
+}): Promise<MemberRedemption> {
+  if (!isRedemptionEnabled()) throw new RewardsGatewayError("Redemption is disabled", 503);
+  return parseRedemption(await rewardsPost(
+    "/v1/redemptions",
+    { offerId: input.offerId, quoteToken: input.quoteToken },
+    input.idempotencyKey,
+  ));
+}
+
+export async function revealMemberVoucher(redemptionId: string): Promise<RevealedMemberVoucher> {
+  if (!isRedemptionEnabled()) throw new RewardsGatewayError("Redemption is disabled", 503);
+  const value = await rewardsPost(`/v1/redemptions/${redemptionId}/reveal`, {});
+  const redemption = parseRedemption(value);
+  const item = record(value, "revealed voucher");
+  const code = text(item.code, "voucher code");
+  const voucherExpiresAt = text(item.voucherExpiresAt, "voucher expiry");
+  if (code.length < 8 || code.length > 64 || redemption.id !== redemptionId) {
+    throw new RewardsGatewayError("Invalid revealed voucher");
+  }
+  return { ...redemption, code, voucherExpiresAt };
+}
+
+export async function getMemberRedemptions(): Promise<MemberRedemption[]> {
+  if (!isRedemptionEnabled()) return [];
+  return list(record(await rewardsGet("/v1/redemptions"), "redemptions").items, "redemptions").map(parseRedemption);
 }
 
 export const getRewardsSnapshot = cache(async (): Promise<RewardsSnapshot> => {

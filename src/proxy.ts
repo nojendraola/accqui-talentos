@@ -5,11 +5,22 @@ import {
   platformWritesFrozen,
 } from "@/lib/platform/write-freeze";
 import { browserIdentityMode } from "@/lib/auth/browser-identity-mode";
+import { assertProductSurfaceConfiguration, productRouteDecision } from "@/lib/product-surface";
+import { productSupabasePublicConfig } from "@/lib/supabase/product-config";
 
 // Refresh Supabase auth cookies on every request so server components
 // always see a valid session. Required by @supabase/ssr.
 // (Next.js 15 renamed `middleware` → `proxy`.)
 export async function proxy(request: NextRequest) {
+  const surface = assertProductSurfaceConfiguration(process.env);
+  const route = productRouteDecision(surface, request.nextUrl.pathname);
+  if (route.action === "not-found") {
+    return NextResponse.json({ error: "not_found" }, { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
+  if (route.action === "redirect") {
+    return NextResponse.redirect(new URL(route.location, request.url), 307);
+  }
+
   const freeze = platformWriteFreezeDecision({
     enabled: platformWritesFrozen(),
     method: request.method,
@@ -42,18 +53,19 @@ export async function proxy(request: NextRequest) {
   // A fresh clone has no local credentials. Public pages and explicitly
   // development-only design previews must still be inspectable; production
   // keeps failing closed because this branch is unreachable there.
-  if (
-    process.env.NODE_ENV !== "production" &&
-    (!process.env.NEXT_PUBLIC_SUPABASE_URL ||
-      !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
-  ) {
-    return response;
+  let supabaseConfig;
+  try {
+    supabaseConfig = productSupabasePublicConfig();
+  } catch (error) {
+    if (process.env.NODE_ENV !== "production") return response;
+    throw error;
   }
 
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    supabaseConfig.url,
+    supabaseConfig.publishableKey,
     {
+      cookieOptions: { name: supabaseConfig.cookieName, path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" },
       cookies: {
         getAll() {
           return request.cookies.getAll();

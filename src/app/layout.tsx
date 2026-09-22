@@ -3,6 +3,7 @@ import { Inter, DM_Serif_Display, Outfit } from "next/font/google";
 import { CookieBanner } from "@/components/CookieBanner";
 import { HashSessionHandler } from "@/components/portal/HashSessionHandler";
 import { organizationLD, websiteLD, jsonLd } from "@/lib/seo";
+import { productSupabasePublicConfig } from "@/lib/supabase/product-config";
 import "./globals.css";
 
 // Play design system — loaded once at the root so every page that opens
@@ -116,9 +117,8 @@ export const viewport: Viewport = {
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const supabaseOrigin =
-    process.env.NEXT_PUBLIC_SUPABASE_URL ??
-    "https://kslhjgbvivxtgbeikpsr.supabase.co";
+  let supabaseOrigin: string | null = null;
+  try { supabaseOrigin = productSupabasePublicConfig().url; } catch { /* public pages can render without auth */ }
 
   return (
     <html
@@ -132,8 +132,8 @@ export default function RootLayout({
             request by establishing the TCP + TLS handshake before JS runs.
             Only the client-facing Supabase host is relevant here (Resend +
             Cal.com are server-only and won't benefit). */}
-        <link rel="preconnect" href={supabaseOrigin} crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href={supabaseOrigin} />
+        {supabaseOrigin && <link rel="preconnect" href={supabaseOrigin} crossOrigin="anonymous" />}
+        {supabaseOrigin && <link rel="dns-prefetch" href={supabaseOrigin} />}
       </head>
       <body className="min-h-full flex flex-col">
         {/* No-JS fallback: Framer Motion sets initial={{opacity:0}} inline on

@@ -21,6 +21,9 @@
 //     prevent user-enumeration.
 
 import { sendMagicLink } from "@/lib/email/resend";
+import { siteOrigin } from "@/lib/auth/site-origin";
+import { productSupabasePublicConfig } from "@/lib/supabase/product-config";
+import { productSupabaseServiceRoleKey } from "@/lib/supabase/product-admin-config";
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -40,9 +43,12 @@ export async function sendPortalMagicLink(
     return { ok: false, message: "Please enter a valid email address." };
   }
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !serviceKey) {
+  let supabaseUrl: string;
+  let serviceKey: string;
+  try {
+    supabaseUrl = productSupabasePublicConfig().url;
+    serviceKey = productSupabaseServiceRoleKey();
+  } catch {
     return {
       ok: false,
       message:
@@ -50,9 +56,7 @@ export async function sendPortalMagicLink(
     };
   }
 
-  const origin =
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
-    "https://accqui.com";
+  const origin = siteOrigin();
   const safePath = redirectPath.startsWith("/") ? redirectPath : `/${redirectPath}`;
   // After Supabase verifies the token it redirects to this URL. /auth/callback
   // exchanges the ?code=… for a session cookie (PKCE flow) and forwards to

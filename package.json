@@ -12,6 +12,7 @@
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
     "gcp:cutover:preflight": "node scripts/gcp/production-cutover-preflight.mjs",
+    "gcp:product-tenants:plan": "node scripts/gcp/ensure-product-staging-tenants.mjs",
     "gcp:source-authority:inventory": "node scripts/gcp/source-authority-inventory.mjs"
   },
   "dependencies": {

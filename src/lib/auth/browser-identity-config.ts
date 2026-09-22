@@ -6,6 +6,7 @@ import {
 } from "@/lib/auth/browser-identity-mode";
 import type { BrowserIdentityBootstrap } from "@/lib/auth/browser-identity-types";
 import { identityPlatformServerSessionsEnabled } from "@/lib/auth/identity-platform-config";
+import { productIdentityPlatformTenantId, productSurfaceFromEnv } from "@/lib/product-surface";
 
 function publicValue(value: string | undefined): string {
   return value?.trim() ?? "";
@@ -23,13 +24,23 @@ export function browserIdentityBootstrap(
     return { mode, identityPlatform: null };
   }
 
+  const surface = productSurfaceFromEnv(env);
+
   const apiKey = publicValue(
-    env.NEXT_PUBLIC_ACCQUI_IDENTITY_PLATFORM_API_KEY ??
-      env.ACCQUI_IDENTITY_PLATFORM_WEB_API_KEY,
+    surface === "careers"
+      ? env.NEXT_PUBLIC_ACCQUI_CAREERS_IDENTITY_PLATFORM_API_KEY
+      : surface === "rewards"
+        ? env.NEXT_PUBLIC_ACCQUI_REWARDS_IDENTITY_PLATFORM_API_KEY
+        : env.NEXT_PUBLIC_ACCQUI_IDENTITY_PLATFORM_API_KEY ??
+          env.ACCQUI_IDENTITY_PLATFORM_WEB_API_KEY,
   );
-  const tenantId = publicValue(env.ACCQUI_IDENTITY_PLATFORM_TENANT_ID);
+  const tenantId = publicValue(productIdentityPlatformTenantId(env));
   const googleClientId = publicValue(
-    env.NEXT_PUBLIC_ACCQUI_GOOGLE_CLIENT_ID ?? env.ACCQUI_GOOGLE_OAUTH_CLIENT_ID,
+    surface === "careers"
+      ? env.NEXT_PUBLIC_ACCQUI_CAREERS_GOOGLE_CLIENT_ID
+      : surface === "rewards"
+        ? env.NEXT_PUBLIC_ACCQUI_REWARDS_GOOGLE_CLIENT_ID
+        : env.NEXT_PUBLIC_ACCQUI_GOOGLE_CLIENT_ID ?? env.ACCQUI_GOOGLE_OAUTH_CLIENT_ID,
   );
 
   // The browser path and server-session endpoint must open together. A

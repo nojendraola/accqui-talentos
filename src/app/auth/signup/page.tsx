@@ -14,6 +14,7 @@ import { SignUpForm } from "@/components/auth/SignUpForm";
 import { browserIdentityMode } from "@/lib/auth/browser-identity-mode";
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
 import { registrationAllowed } from "@/lib/auth/end-user-auth-flow";
+import { productLabel, productSignedInHome, productSurface } from "@/lib/product-surface";
 
 export const metadata: Metadata = buildMetadata({
   title: "Create account",
@@ -27,10 +28,11 @@ export default async function SignUpPage({
   searchParams: Promise<{ next?: string }>;
 }) {
   const { next } = await searchParams;
+  const surface = productSurface();
   // Renamed from `safeNext` so it does not shadow the shared helper it now
   // calls; the local prefix check it replaced passed "/\evil.com" into
   // redirect() below.
-  const nextPath = safeNext(next, siteOrigin());
+  const nextPath = safeNext(next, siteOrigin(), DEFAULT_NEXT);
 
   const currentIdentity = await currentBrowserIdentity();
   if (currentIdentity.ok) redirect(nextPath);
@@ -40,7 +42,7 @@ export default async function SignUpPage({
 
   return (
     <AuthShell
-      title={<>Create your Accqui account</>}
+      title={<>Create your {productLabel(surface)} account</>}
       subtitle={
         <>
           Already have an account?{" "}

@@ -10,6 +10,7 @@ import {
 } from "@/lib/auth/browser-identity-mode";
 import { identityPlatformCookieNames } from "@/lib/auth/identity-platform-config";
 import { authFlowOrigin } from "@/lib/auth/site-origin";
+import { productHome, productSurface } from "@/lib/product-surface";
 
 export async function POST(request: Request) {
   const mode = browserIdentityMode();
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
   // Production returns to the canonical domain; isolated Netlify previews
   // stay on their trusted deploy URL so acceptance cannot spill into prod.
   const origin = authFlowOrigin(new URL(request.url).origin);
-  const response = NextResponse.redirect(new URL("/", origin), { status: 303 });
+  const response = NextResponse.redirect(new URL(productHome(productSurface()), origin), { status: 303 });
   if (browserIdentityUsesIdentityPlatform(mode)) {
     const names = identityPlatformCookieNames();
     response.cookies.set(names.session, "", {

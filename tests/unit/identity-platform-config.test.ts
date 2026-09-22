@@ -52,6 +52,32 @@ describe("Identity Platform server-session configuration", () => {
     });
   });
 
+  it("uses separate tenants, origins and cookies for Careers and Rent Rewards", () => {
+    const careers = identityPlatformSessionConfig(env({
+      NODE_ENV: "production",
+      ACCQUI_PRODUCT_SURFACE: "careers",
+      ACCQUI_CAREERS_IDENTITY_PLATFORM_TENANT_ID: "careers-tenant",
+      ACCQUI_CAREERS_IDENTITY_PLATFORM_SESSION_ORIGIN: "https://careers.accqui.com",
+    }));
+    const rewards = identityPlatformSessionConfig(env({
+      NODE_ENV: "production",
+      ACCQUI_PRODUCT_SURFACE: "rewards",
+      ACCQUI_REWARDS_IDENTITY_PLATFORM_TENANT_ID: "rewards-tenant",
+      ACCQUI_REWARDS_IDENTITY_PLATFORM_SESSION_ORIGIN: "https://rewards.accqui.com",
+    }));
+    expect(careers).toMatchObject({
+      tenantId: "careers-tenant",
+      origin: "https://careers.accqui.com",
+      sessionCookieName: "__Host-accqui_careers_identity_session",
+    });
+    expect(rewards).toMatchObject({
+      tenantId: "rewards-tenant",
+      origin: "https://rewards.accqui.com",
+      sessionCookieName: "__Host-accqui_rewards_identity_session",
+    });
+    expect(careers?.sessionCookieName).not.toBe(rewards?.sessionCookieName);
+  });
+
   it("fails closed on an incomplete enabled configuration", () => {
     expect(() =>
       identityPlatformSessionConfig(env({ ACCQUI_IDENTITY_PLATFORM_TENANT_ID: "" })),

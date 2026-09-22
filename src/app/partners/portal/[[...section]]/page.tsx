@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PartnerAccessStatus } from "@/components/rewards/PartnerAccessStatus";
-import { PartnerCodeDemo } from "@/components/rewards/PartnerCodeDemo";
+import { PartnerCodeValidator } from "@/components/rewards/PartnerCodeValidator";
 import { getOwnPartnerAccess } from "@/lib/rewards/partner-access";
-import { getPartnerWorkspace, type PartnerWorkspace } from "@/lib/rewards/partner-workspace";
+import { getPartnerRedemptions, getPartnerWorkspace, isPartnerRedemptionEnabled, type PartnerRedemptionReceipt, type PartnerWorkspace } from "@/lib/rewards/partner-workspace";
 import { savePartnerOffer, setPartnerOfferStatus, updatePartnerLocation, updatePartnerProfile } from "../actions";
 
 type Query = { partner?: string | string[]; saved?: string | string[]; error?: string | string[] };
@@ -56,6 +57,11 @@ function Locations({ data }: { data: PartnerWorkspace }) {
   return <div className="partner-stack">{data.locations.length === 0 ? <section className="partner-panel"><h2>No locations yet</h2><p>Accqui creates the first verified branch for each partner. Contact us to add one.</p></section> : data.locations.map((location) => <form action={updatePartnerLocation} className="partner-form partner-panel" key={location.id}><input type="hidden" name="partnerId" value={data.id} /><input type="hidden" name="locationId" value={location.id} /><div className="partner-form-grid"><label>Location name<input name="name" required defaultValue={location.name} /></label><label>Postcode<input name="postcode" required defaultValue={location.postcode} /></label><label className="partner-form-wide">Address<input name="address" required defaultValue={location.address} /></label><label>Latitude<input name="latitude" type="number" step="any" required defaultValue={location.latitude} /></label><label>Longitude<input name="longitude" type="number" step="any" required defaultValue={location.longitude} /></label></div><fieldset className="partner-hours"><legend>Opening hours</legend>{dayNames.map((name, day) => { const hours = location.openingHours.find((item) => item.day === day); return <div key={name}><span>{name}</span><input aria-label={`${name} opening time`} name={`opens-${day}`} type="time" defaultValue={hours?.opens} /><span>to</span><input aria-label={`${name} closing time`} name={`closes-${day}`} type="time" defaultValue={hours?.closes} /></div>; })}</fieldset><div className="partner-checks"><label><input name="visible" type="checkbox" defaultChecked={location.visible} /> Show in discovery</label><label><input name="primary" type="checkbox" defaultChecked={location.primary} /> Primary location</label></div><button type="submit">Save location</button></form>)}</div>;
 }
 
+function ValidationHistory({ items }: { items: readonly PartnerRedemptionReceipt[] }) {
+  if (items.length === 0) return null;
+  return <section className="partner-panel"><span className="portal-kicker">Recent validations</span><h2>Redeemed rewards</h2><div className="partner-panel-list">{items.slice(0, 12).map((item) => <div key={item.id}><span>{item.offerTitle} · Member {item.memberRef}</span><strong>{item.pointsCost.toLocaleString()} pts</strong></div>)}</div></section>;
+}
+
 export default async function PartnerPortalPage({ params, searchParams }: Props) {
   const segments = (await params).section;
   const section = (segments?.[0] ?? "overview") as keyof typeof sections;
@@ -70,6 +76,8 @@ export default async function PartnerPortalPage({ params, searchParams }: Props)
   if (!selected) return <PartnerAccessStatus title={sections[section][0]} />;
   let data: PartnerWorkspace;
   try { data = await getPartnerWorkspace(selected); } catch { return <PartnerAccessStatus title={sections[section][0]} />; }
+  const redemptionEnabled = isPartnerRedemptionEnabled();
+  const redemptionHistory = section === "validate" && redemptionEnabled ? await getPartnerRedemptions(selected).catch(() => []) : [];
   const [title, copy] = sections[section];
-  return <><span className="portal-kicker">Partner workspace · Live business data</span><h1>{title}</h1><p className="partner-portal__lede">{copy}</p><PartnerPicker rows={active} selected={selected} section={section} /><Notice query={query} />{section === "overview" ? <Overview data={data} /> : section === "business" ? <BusinessForm data={data} /> : section === "offers" ? <Offers data={data} /> : section === "locations" ? <Locations data={data} /> : section === "validate" ? <PartnerCodeDemo /> : <section className="partner-panel"><h2>Need help?</h2><p>Email the Accqui partner team for access, location or offer support. Include your business name, not customer information.</p><Link className="portal-secondary" href="mailto:partners@accqui.com?subject=Partner%20portal%20support">Email partner support</Link></section>}</>;
+  return <><span className="portal-kicker">Partner workspace · Live business data</span><h1>{title}</h1><p className="partner-portal__lede">{copy}</p><PartnerPicker rows={active} selected={selected} section={section} /><Notice query={query} />{section === "overview" ? <Overview data={data} /> : section === "business" ? <BusinessForm data={data} /> : section === "offers" ? <Offers data={data} /> : section === "locations" ? <Locations data={data} /> : section === "validate" ? <><PartnerCodeValidator partnerId={selected} locations={data.locations} enabled={redemptionEnabled} idempotencyKey={randomUUID()} /><ValidationHistory items={redemptionHistory} /></> : <section className="partner-panel"><h2>Need help?</h2><p>Email the Accqui partner team for access, location or offer support. Include your business name, not customer information.</p><Link className="portal-secondary" href="mailto:partners@accqui.com?subject=Partner%20portal%20support">Email partner support</Link></section>}</>;
 }
