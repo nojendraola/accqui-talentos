@@ -3,14 +3,14 @@
 // Handlers, or Server Actions where access is already gated by user role.
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "./types";
+import { productSupabasePublicConfig } from "./product-config";
+import { productSupabaseServiceRoleKey } from "./product-admin-config";
 
 export function supabaseAdmin() {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set");
-  }
+  const config = productSupabasePublicConfig();
   return createClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY,
+    config.url,
+    productSupabaseServiceRoleKey(),
     {
       auth: { autoRefreshToken: false, persistSession: false },
     },

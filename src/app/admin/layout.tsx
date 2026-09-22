@@ -11,6 +11,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { AdminMobileNav } from "@/components/admin/AdminMobileNav";
 import { NotificationBell } from "@/components/NotificationBell";
+import { productHome, productLabel, productSurface } from "@/lib/product-surface";
 
 // Server-rendered on demand. This page reads Supabase, so prerendering it at
 // build time requires credentials the build environment does not (and should not)
@@ -28,6 +29,7 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const surface = productSurface();
   const designPreview =
     process.env.NODE_ENV !== "production" &&
     process.env.ACCQUI_REWARDS_DESIGN_PREVIEW === "true";
@@ -76,19 +78,21 @@ export default async function AdminLayout({
       email: accountProfile.email,
     };
 
-    try {
-      const { data: pausedRows, error: pausedError } = await supabase
-        .from("email_template_overrides")
-        .select("template_key")
-        .eq("disabled", true)
-        .order("template_key", { ascending: true });
-      if (pausedError) {
-        console.error("admin/layout paused-templates read error:", pausedError);
-      } else {
-        pausedTemplateKeys = (pausedRows ?? []).map((r) => r.template_key);
+    if (surface !== "rewards") {
+      try {
+        const { data: pausedRows, error: pausedError } = await supabase
+          .from("email_template_overrides")
+          .select("template_key")
+          .eq("disabled", true)
+          .order("template_key", { ascending: true });
+        if (pausedError) {
+          console.error("admin/layout paused-templates read error:", pausedError);
+        } else {
+          pausedTemplateKeys = (pausedRows ?? []).map((r) => r.template_key);
+        }
+      } catch (err) {
+        console.error("admin/layout paused-templates read threw:", err);
       }
-    } catch (err) {
-      console.error("admin/layout paused-templates read threw:", err);
     }
   }
 
@@ -114,8 +118,8 @@ export default async function AdminLayout({
           {/* Brand — clickable home-link escape back to the public site. */}
           <div className="px-6 pt-6 pb-5">
             <Link
-              href="/"
-              aria-label="Accqui, public site"
+              href={productHome(surface)}
+              aria-label={`${productLabel(surface)} home`}
               className="flex items-center gap-2.5 rounded-md transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] focus-visible:outline-offset-2"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -126,7 +130,7 @@ export default async function AdminLayout({
                 className="h-7 w-7 rounded-[8px] shadow-[0_2px_8px_rgba(0,0,0,0.25)]"
               />
               <span className="text-sm font-semibold tracking-tight">
-                Accqui Intelligence
+                {surface === "rewards" ? "Accqui Rent Rewards" : "Accqui Careers"}
               </span>
             </Link>
             <p className="mt-1 text-[11px] uppercase tracking-[0.18em] text-[var(--brand-gold)]/80">
@@ -134,7 +138,7 @@ export default async function AdminLayout({
             </p>
           </div>
 
-          <AdminNav />
+          <AdminNav surface={surface} />
 
           {/* Account + sign out */}
           <div className="mt-auto border-t border-white/10 px-4 pb-5 pt-4">
@@ -162,7 +166,7 @@ export default async function AdminLayout({
           pt-14 below — change one, change both. */}
       <div className="fixed inset-x-0 top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-[var(--brand-navy)]/10 bg-[var(--brand-navy)] px-4 md:hidden">
         <Link
-          href="/admin"
+          href={surface === "rewards" ? "/admin/rewards" : "/admin"}
           aria-label="Admin dashboard"
           className="flex items-center gap-2 rounded-md transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] focus-visible:outline-offset-2"
         >
@@ -174,10 +178,10 @@ export default async function AdminLayout({
             className="h-6 w-6 rounded-[6px]"
           />
           <span className="text-sm font-semibold text-white">
-            Accqui Admin
+            {surface === "rewards" ? "Rewards Admin" : "Careers Admin"}
           </span>
         </Link>
-        <AdminMobileNav />
+        <AdminMobileNav surface={surface} />
       </div>
 
       {/* Content area — pt-14 clears the fixed h-14 mobile topbar above. */}

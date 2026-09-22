@@ -16,6 +16,19 @@ describe("siteOriginFromEnv", () => {
     ).toBe("https://accqui.com");
   });
 
+  it("pins each product deployment to its own subdomain", () => {
+    expect(siteOriginFromEnv({
+      CONTEXT: "production",
+      ACCQUI_PRODUCT_SURFACE: "careers",
+      NEXT_PUBLIC_CAREERS_SITE_URL: "https://careers.accqui.com",
+    })).toBe("https://careers.accqui.com");
+    expect(siteOriginFromEnv({
+      CONTEXT: "production",
+      ACCQUI_PRODUCT_SURFACE: "rewards",
+      NEXT_PUBLIC_REWARDS_SITE_URL: "https://rewards.accqui.com",
+    })).toBe("https://rewards.accqui.com");
+  });
+
   it("keeps a deploy preview inside its isolated origin", () => {
     expect(
       siteOriginFromEnv({

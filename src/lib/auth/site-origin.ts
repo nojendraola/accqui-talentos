@@ -19,12 +19,19 @@
 
 type SiteOriginEnv = Partial<
   Record<
-    "CONTEXT" | "DEPLOY_PRIME_URL" | "NEXT_PUBLIC_SITE_URL" | "SITE_NAME",
+    | "CONTEXT"
+    | "DEPLOY_PRIME_URL"
+    | "NEXT_PUBLIC_SITE_URL"
+    | "NEXT_PUBLIC_CAREERS_SITE_URL"
+    | "NEXT_PUBLIC_REWARDS_SITE_URL"
+    | "ACCQUI_PRODUCT_SURFACE"
+    | "NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE"
+    | "SITE_NAME",
     string
   >
 >;
 
-const PRODUCTION_ORIGIN = "https://accqui.com";
+import { productCanonicalOrigin } from "@/lib/product-surface";
 
 export function siteOriginFromEnv(env: SiteOriginEnv): string {
   if (env.CONTEXT === "deploy-preview" || env.CONTEXT === "branch-deploy") {
@@ -45,9 +52,9 @@ export function siteOriginFromEnv(env: SiteOriginEnv): string {
   }
 
   try {
-    return new URL(env.NEXT_PUBLIC_SITE_URL ?? PRODUCTION_ORIGIN).origin;
+    return productCanonicalOrigin(env);
   } catch {
-    return PRODUCTION_ORIGIN;
+    return productCanonicalOrigin({});
   }
 }
 
@@ -86,6 +93,10 @@ export function authFlowOrigin(rawCandidate: string | null | undefined): string 
     CONTEXT: process.env.CONTEXT,
     DEPLOY_PRIME_URL: process.env.DEPLOY_PRIME_URL,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+    NEXT_PUBLIC_CAREERS_SITE_URL: process.env.NEXT_PUBLIC_CAREERS_SITE_URL,
+    NEXT_PUBLIC_REWARDS_SITE_URL: process.env.NEXT_PUBLIC_REWARDS_SITE_URL,
+    ACCQUI_PRODUCT_SURFACE: process.env.ACCQUI_PRODUCT_SURFACE,
+    NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE: process.env.NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE,
     SITE_NAME: process.env.SITE_NAME,
   });
 }
@@ -95,6 +106,10 @@ export function siteOrigin(): string {
     CONTEXT: process.env.CONTEXT,
     DEPLOY_PRIME_URL: process.env.DEPLOY_PRIME_URL,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+    NEXT_PUBLIC_CAREERS_SITE_URL: process.env.NEXT_PUBLIC_CAREERS_SITE_URL,
+    NEXT_PUBLIC_REWARDS_SITE_URL: process.env.NEXT_PUBLIC_REWARDS_SITE_URL,
+    ACCQUI_PRODUCT_SURFACE: process.env.ACCQUI_PRODUCT_SURFACE,
+    NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE: process.env.NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE,
     SITE_NAME: process.env.SITE_NAME,
   });
 }

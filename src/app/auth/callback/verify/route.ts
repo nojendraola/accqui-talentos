@@ -9,6 +9,7 @@ import { safeNext } from "@/lib/auth/safe-next";
 import { authFlowOrigin } from "@/lib/auth/site-origin";
 import { browserIdentityMode } from "@/lib/auth/browser-identity-mode";
 import { identityPlatformCallbackDecision } from "@/lib/auth/end-user-auth-flow";
+import { productSignedInHome, productSurface } from "@/lib/product-surface";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -30,7 +31,8 @@ export async function GET(request: Request) {
   // copy that stood here accepted anything starting with "/", which passed
   // "//evil.com" and "/\evil.com" straight through to line 35's
   // new URL(next, origin). Resolve against the SAME origin we redirect to.
-  const next = safeNext(searchParams.get("next"), origin);
+  const home = productSignedInHome(productSurface());
+  const next = safeNext(searchParams.get("next"), origin, home);
 
   const mode = browserIdentityMode();
   const callback = identityPlatformCallbackDecision(
@@ -50,14 +52,14 @@ export async function GET(request: Request) {
   }
 
   if (!code) {
-    return NextResponse.redirect(new URL("/portal?error=auth", origin));
+    return NextResponse.redirect(new URL(`${home}?error=auth`, origin));
   }
 
   const supabase = await supabaseServer();
   const { error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (error) {
-    return NextResponse.redirect(new URL("/portal?error=auth", origin));
+    return NextResponse.redirect(new URL(`${home}?error=auth`, origin));
   }
 
   return NextResponse.redirect(new URL(next, origin));

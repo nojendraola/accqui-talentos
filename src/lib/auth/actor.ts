@@ -12,6 +12,8 @@ import {
 } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { createClient } from "@supabase/supabase-js";
+import { productSupabasePublicConfig } from "@/lib/supabase/product-config";
+import { productIdentityPlatformProjectId, productIdentityPlatformTenantId } from "@/lib/product-surface";
 
 // ── WHY NOT `supabaseServer()` ──────────────────────────────────────────────
 // The obvious move is to reuse `src/lib/supabase/server.ts`. It would compile,
@@ -374,10 +376,9 @@ export async function verifyBearerWithConfiguredIdentity(
     return verifyBearerWithIdentityPlatform(token);
   }
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const identityPlatformProjectId =
-    process.env.ACCQUI_IDENTITY_PLATFORM_PROJECT_ID ??
-    process.env.GOOGLE_CLOUD_PROJECT;
+  let supabaseUrl: string | null = null;
+  try { supabaseUrl = productSupabasePublicConfig().url; } catch { /* handled below */ }
+  const identityPlatformProjectId = productIdentityPlatformProjectId(process.env);
   if (!supabaseUrl || !identityPlatformProjectId) {
     throw new ActorVerificationUnavailableError(
       new Error("Dual identity verification is not fully configured"),
@@ -439,12 +440,8 @@ function identityPlatformApp(projectId: string): App {
 export async function verifyBearerWithIdentityPlatform(
   token: string,
 ): Promise<VerifyOutcome> {
-  const projectId = (
-    process.env.ACCQUI_IDENTITY_PLATFORM_PROJECT_ID ??
-    process.env.GOOGLE_CLOUD_PROJECT ??
-    ""
-  ).trim();
-  const tenantId = (process.env.ACCQUI_IDENTITY_PLATFORM_TENANT_ID ?? "").trim();
+  const projectId = productIdentityPlatformProjectId(process.env);
+  const tenantId = productIdentityPlatformTenantId(process.env);
   if (!projectId || !tenantId) {
     throw new ActorVerificationUnavailableError(
       new Error("Identity Platform project or tenant is not configured"),
@@ -522,10 +519,7 @@ export function isTokenVerdict(error: { status?: number | undefined }): boolean 
 export async function verifyBearerWithSupabase(
   token: string,
 ): Promise<VerifyOutcome> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url) throw new Error("NEXT_PUBLIC_SUPABASE_URL is not set");
-  if (!key) throw new Error("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is not set");
+  const { url, publishableKey: key } = productSupabasePublicConfig();
 
   const supabase = createClient(url, key, {
     auth: {
