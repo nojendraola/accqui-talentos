@@ -635,6 +635,23 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
           credential: body.credential, eventId: body.eventId.toLowerCase() }), requestId);
       }
 
+      // Staff: mark one ticket NOT VALID FOR ENTRY, with a note (017). The
+      // refunded-ticket admission procedure; it moves no money and no points.
+      if (req.method === "POST" && seg[0] === "v1" && seg[1] === "staff" && seg[2] === "tickets"
+          && seg.length === 5 && seg[4] === "entry-revocation") {
+        const ticketId = seg[3];
+        const actor = await staff(req, { action: "ticket.entry.revoke", resourceRef: ticketId, requestId });
+        if (!tickets) {
+          return send(res, 503, { code: "tickets_unavailable", message: "Tickets are not available", requestId }, requestId);
+        }
+        if (!UUID.test(ticketId)) {
+          return send(res, 404, { code: "ticket_not_found", message: "Ticket not found", requestId }, requestId);
+        }
+        const body = await readJson(req);
+        return send(res, 200, await tickets.revokeEntry({
+          ticketId: ticketId.toLowerCase(), note: body.note, actor, requestId }), requestId);
+      }
+
       if (seg[0] === "v1" && seg[1] === "staff" && seg[2] === "events") {
         if (req.method === "GET" && seg.length === 3) {
           await staff(req, { action: "event.list", requestId });

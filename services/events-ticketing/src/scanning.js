@@ -349,7 +349,26 @@ export class ScanningRepository {
         join ticketing.orders o on o.id = p.order_id
        where o.event_id = $1 and e.outcome = 'ESCALATED'`, [eventId]);
     if (escalations.rows[0].n > 0) {
-      notes.push({ code: "PAYMENT_ESCALATIONS", message: `${escalations.rows[0].n} payment event(s) for this event were escalated for review. They do not block preparation; refunds and disputes are handled manually and do not change ticket validity.` });
+      notes.push({ code: "PAYMENT_ESCALATIONS", message: `${escalations.rows[0].n} payment event(s) for this event were escalated for review. They do not block preparation. Refunds and disputes are handled manually; a refunded ticket stays valid until staff mark it not valid for entry.` });
+    }
+
+    // A ticket marked not valid for entry AFTER the door phone's pack was
+    // prepared is still in that pack. The server record is not the phone's
+    // copy: say so until a newer pack exists. A note, not a blocker — a
+    // blocker here would stop the very pack that fixes it.
+    const revokedInPack = await client.query(`
+      select p.pack_version, count(*)::int as n
+        from ticketing.scanner_packs p
+        join ticketing.scanner_devices d on d.id = p.device_id and d.status = 'ACTIVE'
+        cross join lateral jsonb_array_elements(p.document->'tickets') as listed(entry)
+        join ticketing.ticket_entry_revocations r on r.ticket_id = (listed.entry->>'ticketId')::uuid
+       where p.event_id = $1
+         and p.pack_version = (select max(pack_version) from ticketing.scanner_packs where event_id = $1)
+       group by p.pack_version`, [eventId]);
+    if (revokedInPack.rowCount > 0) {
+      const { pack_version: version, n } = revokedInPack.rows[0];
+      notes.push({ code: "PACK_LISTS_REVOKED_TICKETS", packVersion: version, count: n,
+        message: `Door pack v${version} lists ${n} ticket(s) since marked not valid for entry. Prepare a new pack and have the door phone download it; until then the phone would still admit them.` });
     }
 
     const active = await client.query(
@@ -583,7 +602,8 @@ export class ScanningRepository {
         select t.id, (a.record_id is not null) as admitted
           from ticketing.tickets t
           left join ticketing.ticket_admissions a on a.ticket_id = t.id
-         where t.event_id = $1 and t.status = 'ACTIVE'`, [eventId])).rows
+         where t.event_id = $1 and t.status = 'ACTIVE'
+           and not exists (select 1 from ticketing.ticket_entry_revocations r where r.ticket_id = t.id)`, [eventId])).rows
         .map((t) => ({ ticketId: t.id, state: t.admitted ? "ADMITTED" : "ADMISSIBLE" }));
 
       const version = (await client.query(

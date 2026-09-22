@@ -204,6 +204,27 @@ describe("staff administration read surface", { skip: DATABASE_URL ? false : "TE
 
   /* ── Tickets ────────────────────────────────────────────────────────────── */
 
+  describe("marking a ticket not valid for entry", () => {
+    it("needs a staff principal, and writes nothing without one", async () => {
+      const ticketId = randomUUID();
+      const r = await call(app(), "POST", `/v1/staff/tickets/${ticketId}/entry-revocation`, { body: { note: "Refunded by email" } });
+      assert.equal(r.status, 401);
+      const { rows } = await pool.query("select 1 from ticketing.ticket_entry_revocations where ticket_id = $1", [ticketId]);
+      assert.equal(rows.length, 0);
+    });
+
+    it("answers 404 for a ticket that does not exist, and 422 without a note", async () => {
+      const unknown = await call(app(), "POST", `/v1/staff/tickets/${randomUUID()}/entry-revocation`,
+        { auth: TOKEN, body: { note: "Refunded by email" } });
+      assert.equal(unknown.status, 404);
+      assert.equal((await call(app(), "POST", "/v1/staff/tickets/not-a-uuid/entry-revocation",
+        { auth: TOKEN, body: { note: "Refunded by email" } })).status, 404);
+      const noNote = await call(app(), "POST", `/v1/staff/tickets/${randomUUID()}/entry-revocation`, { auth: TOKEN, body: {} });
+      assert.equal(noNote.status, 422);
+      assert.equal(noNote.body.code, "note_required");
+    });
+  });
+
   describe("ticket lookup by reference", () => {
     it("requires a complete reference rather than enumerating on a fragment", async () => {
       for (const reference of ["", "ABC", "ABCDE", "not-a-reference", "ABCDE-1234"]) {

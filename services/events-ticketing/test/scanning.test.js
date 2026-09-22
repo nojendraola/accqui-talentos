@@ -77,7 +77,7 @@ describe("scanning configuration and identity seams", () => {
 describe("offline scanning (restricted roles)", { skip: SKIP }, () => {
   let owner; let apiPool; let workerPool;
   let rewards; let provider; let signer;
-  let events; let orders; let payments; let scanning; let workerScanning;
+  let events; let orders; let payments; let scanning; let workerScanning; let tickets;
 
   before(async () => {
     owner = new pg.Pool({ connectionString: OWNER_URL, max: 4 });
@@ -92,10 +92,11 @@ describe("offline scanning (restricted roles)", { skip: SKIP }, () => {
       const o = new OrdersRepository(pool, rewards, ENV);
       const t = new TicketsRepository(pool, { signer, rewards, mailer, env: ENV });
       const p = new PaymentsRepository(pool, { provider, webhookSecret: SECRET, orders: o, rewards, tickets: t, env: ENV });
-      return { orders: o, payments: p, scanning: new ScanningRepository(pool, { signer, payments: p, timing: TIMING }) };
+      return { orders: o, payments: p, tickets: t,
+        scanning: new ScanningRepository(pool, { signer, payments: p, timing: TIMING }) };
     };
     events = new EventsRepository(apiPool);
-    ({ orders, payments, scanning } = wire(apiPool));
+    ({ orders, payments, scanning, tickets } = wire(apiPool));
     const w = wire(workerPool);
     workerScanning = new ScanningRepository(workerPool, { signer, payments: w.payments, timing: TIMING, recordPayments: false });
   });
@@ -151,6 +152,56 @@ describe("offline scanning (restricted roles)", { skip: SKIP }, () => {
     const operatorGrant = grants.find((g) => g.staffRef === OPERATOR.ref);
     await scanning.revokeGrant(STAFF, event.id, operatorGrant.id);
     await assert.rejects(scanning.requireRole(OPERATOR, event.id, ["SCANNER_OPERATOR"]), AuthorizationError);
+  });
+
+  it("a ticket marked not valid for entry leaves the next door pack, and nothing about it can be undone", async () => {
+    const event = await eventWithStaff();
+    const { m, order, ticketIds: [refunded, kept] } = await issued(event, 2);
+    await scanning.closeSales(MANAGER, event.id);
+    const device = await scanning.registerDevice(OPERATOR, event.id, { label: "Door phone" });
+    await scanning.activateDevice(MANAGER, event.id, device.deviceId);
+    assert.equal((await scanning.preparePack(MANAGER, event.id, { now: afterWindow() })).ticketCount, 2);
+
+    await assert.rejects(tickets.revokeEntry({ ticketId: refunded, note: " x ", actor: STAFF, requestId: "t" }),
+      (e) => e.code === "note_required" && e.httpStatus === 422);
+    const first = await tickets.revokeEntry({ ticketId: refunded, note: "Refunded by email, 23 Sep", actor: STAFF, requestId: "t" });
+    assert.equal(first.alreadyRevoked, false);
+    assert.equal(first.doorPack.listedInPackVersion, 1, "the pack already prepared still lists it, and the answer says so");
+    const again = await tickets.revokeEntry({ ticketId: refunded, note: "a different note", actor: STAFF, requestId: "t" });
+    assert.equal(again.alreadyRevoked, true);
+    assert.equal(again.entryRevocation.note, "Refunded by email, 23 Sep", "the first record stands");
+
+    // Until a newer pack exists, staff are told on every read, and readiness says so.
+    assert.equal((await tickets.listForOrderAsStaff(order.id)).find((t) => t.id === refunded)
+      .entryRevocation.doorPack.listedInPackVersion, 1);
+    const stale = await scanning.readiness(event.id, { now: afterWindow() });
+    assert.deepEqual(stale.notes.filter((n) => n.code === "PACK_LISTS_REVOKED_TICKETS").map((n) => [n.packVersion, n.count]), [[1, 1]]);
+    const next = await scanning.preparePack(MANAGER, event.id, { now: afterWindow() });
+    assert.equal(next.ticketCount, 1);
+    const { rows: [doc] } = await owner.query(
+      "select document from ticketing.scanner_packs where event_id = $1 and pack_version = $2", [event.id, next.packVersion]);
+    assert.deepEqual(doc.document.tickets.map((t) => t.ticketId), [kept]);
+    assert.ok(!(await scanning.readiness(event.id, { now: afterWindow() })).notes.some((n) => n.code === "PACK_LISTS_REVOKED_TICKETS"));
+
+    // The customer sees that it may not enter, not the staff note; staff see both.
+    const mine = await tickets.getForOrder(order.id, m);
+    const shown = mine.tickets.find((t) => t.id === refunded);
+    assert.equal(shown.validForEntry, false);
+    assert.ok(shown.entryRevokedAt);
+    assert.ok(!JSON.stringify(mine).includes("Refunded by email"), "the note is a staff record");
+    assert.equal(mine.tickets.find((t) => t.id === kept).entryRevokedAt, null);
+    const staffView = await tickets.listForOrderAsStaff(order.id);
+    assert.equal(staffView.find((t) => t.id === refunded).entryRevocation.note, "Refunded by email, 23 Sep");
+    assert.equal(staffView.find((t) => t.id === refunded).entryRevocation.doorPack.listedInPackVersion, null,
+      "the newer pack leaves it out, and staff are told so");
+
+    // Insert-only: the booking service's own role cannot edit or remove it, and the ticket itself is untouched.
+    await assert.rejects(apiPool.query("update ticketing.ticket_entry_revocations set note = 'x' where ticket_id = $1", [refunded]));
+    await assert.rejects(apiPool.query("delete from ticketing.ticket_entry_revocations where ticket_id = $1", [refunded]));
+    assert.equal((await owner.query("select status from ticketing.tickets where id = $1", [refunded])).rows[0].status, "ACTIVE");
+    const { rows: audit } = await owner.query(
+      "select actor_ref from ticketing.audit_events where action = 'ticket.entry_revoked' and resource_ref = $1", [refunded]);
+    assert.deepEqual(audit.map((a) => a.actor_ref), [STAFF.ref], "audited once, not on the repeat");
   });
 
   it("stops new payments after the published close even when nobody closed sales by hand", async () => {

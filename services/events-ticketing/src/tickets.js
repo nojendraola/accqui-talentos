@@ -77,16 +77,45 @@ function ticketView(row, count) {
     payablePence: row.payable_pence,
     pointsApplied: row.points_applied,
     issuedAt: row.issued_at.toISOString(),
+    // Staff marked it not valid for entry (017). The customer sees THAT and
+    // WHEN; the note is a staff record and is not shown to them.
+    entryRevokedAt: row.revoked_at ? row.revoked_at.toISOString() : null,
     // Stated on every ticket so no client can present it as something else.
     // Only a PRODUCTION-domain ticket is a real ticket; a development one is a
     // test ticket wherever it is shown. (Whether a real ticket may enter NOW is
     // the scanner's decision, not this field's.)
-    validForEntry: row.trust_domain === "PRODUCTION",
-    label: row.trust_domain === "PRODUCTION"
-      ? "Ticket"
-      : "TEST TICKET — development key, not valid for entry",
+    validForEntry: row.trust_domain === "PRODUCTION" && !row.revoked_at,
+    label: ticketLabel(row),
   };
 }
+
+function ticketLabel(row) {
+  if (row.trust_domain !== "PRODUCTION") return "TEST TICKET — development key, not valid for entry";
+  return row.revoked_at ? "Not valid for entry" : "Ticket";
+}
+
+/**
+ * Whether the event's LATEST door pack still lists a ticket — i.e. whether a
+ * door phone could still admit one that staff marked not valid for entry. The
+ * server record and the phone's copy are different things; this says which.
+ */
+async function doorPackFor(client, eventId, ticketId) {
+  const { rows: [pack] } = await client.query(`
+    select pack_version,
+           document->'tickets' @> jsonb_build_array(jsonb_build_object('ticketId', $2::text)) as lists_it
+      from ticketing.scanner_packs where event_id = $1
+     order by pack_version desc limit 1`, [eventId, ticketId]);
+  if (pack?.lists_it) {
+    return { listedInPackVersion: pack.pack_version,
+      message: `Door pack v${pack.pack_version} still lists this ticket: prepare a new pack and have the door `
+        + "phone download it, or the phone will still admit it." };
+  }
+  return { listedInPackVersion: null, message: "No current door pack lists this ticket." };
+}
+
+/** Joined wherever a ticket's validity is read. */
+const REVOCATION_JOIN = "left join ticketing.ticket_entry_revocations r on r.ticket_id = t.id";
+const REVOCATION_COLUMNS = "r.revoked_at, r.revoked_by, r.note as revocation_note";
 
 /** The same ticket as a STAFF screen may see it.
  *
@@ -108,10 +137,12 @@ function staffTicketView(row, count) {
     payablePence: row.payable_pence,
     pointsApplied: row.points_applied,
     issuedAt: row.issued_at.toISOString(),
-    validForEntry: row.trust_domain === "PRODUCTION",
-    label: row.trust_domain === "PRODUCTION"
-      ? "Ticket"
-      : "TEST TICKET — development key, not valid for entry",
+    entryRevocation: row.revoked_at
+      ? { at: row.revoked_at.toISOString(), by: row.revoked_by, note: row.revocation_note,
+        ...(row.door_pack ? { doorPack: row.door_pack } : {}) }
+      : null,
+    validForEntry: row.trust_domain === "PRODUCTION" && !row.revoked_at,
+    label: ticketLabel(row),
   };
 }
 
@@ -295,9 +326,10 @@ export class TicketsRepository {
 
   async #ticketsFor(client, orderId, memberRef) {
     const { rows } = await client.query(`
-      select t.*, l.payable_pence, l.points_applied
+      select t.*, l.payable_pence, l.points_applied, ${REVOCATION_COLUMNS}
         from ticketing.tickets t
         join ticketing.order_lines l on l.order_id = t.order_id and l.ordinal = t.ordinal
+        ${REVOCATION_JOIN}
        where t.order_id = $1 and t.member_ref = $2
        order by t.ordinal`, [orderId, memberRef]);
     return rows.map((row) => ticketView(row, rows.length));
@@ -360,13 +392,67 @@ export class TicketsRepository {
    */
   async listForOrderAsStaff(orderId) {
     const { rows } = await this.pool.query(`
-      select t.id, t.ordinal, t.status, t.trust_domain, t.key_id, t.issued_at, t.member_ref,
-             l.payable_pence, l.points_applied
+      select t.id, t.event_id, t.ordinal, t.status, t.trust_domain, t.key_id, t.issued_at, t.member_ref,
+             l.payable_pence, l.points_applied, ${REVOCATION_COLUMNS}
         from ticketing.tickets t
         join ticketing.order_lines l on l.order_id = t.order_id and l.ordinal = t.ordinal
+        ${REVOCATION_JOIN}
        where t.order_id = $1
        order by t.ordinal`, [orderId]);
+    await this.#withDoorPacks(rows);
     return rows.map((row) => staffTicketView(row, rows.length));
+  }
+
+  /** For each ticket marked not valid for entry, whether a door pack still lists it. */
+  async #withDoorPacks(rows) {
+    for (const row of rows) {
+      if (row.revoked_at) row.door_pack = await doorPackFor(this.pool, row.event_id, row.id);
+    }
+  }
+
+  /**
+   * Staff: mark one ticket NOT VALID FOR ENTRY (017), with a note saying why.
+   *
+   * The refunded-ticket admission procedure (DECISIONS, 23 Sep 2026). It is
+   * deliberately nothing more: no money, no points, no seat, nothing automatic.
+   * Idempotent — marking an already-revoked ticket returns the first record
+   * unchanged, including its note. There is no reinstatement.
+   *
+   * The server records it at once; a door phone learns it only from a newer
+   * pack, which is what `doorPack` says in the answer.
+   */
+  async revokeEntry({ ticketId, note, actor, requestId }) {
+    const text = typeof note === "string" ? note.trim() : "";
+    if (text.length < 3 || text.length > 500) {
+      throw new TicketError("A note of 3 to 500 characters is required, saying why this ticket may not enter "
+        + "(for example: refunded by email on 23 Sep).", "note_required", 422);
+    }
+    return this.#tx(async (client) => {
+      const { rows: [ticket] } = await client.query(
+        "select id, event_id, order_id from ticketing.tickets where id = $1", [ticketId]);
+      if (!ticket) throw new TicketError("Ticket not found", "ticket_not_found", 404);
+      const inserted = await client.query(`
+        insert into ticketing.ticket_entry_revocations (ticket_id, revoked_by, note)
+        values ($1, $2, $3) on conflict (ticket_id) do nothing
+        returning revoked_at, revoked_by, note`, [ticketId, actor.ref, text]);
+      const record = inserted.rows[0] ?? (await client.query(
+        "select revoked_at, revoked_by, note from ticketing.ticket_entry_revocations where ticket_id = $1",
+        [ticketId])).rows[0];
+      if (inserted.rowCount > 0) {
+        // The note stays on the revocation row, not in the audit payload.
+        await client.query(`
+          insert into ticketing.audit_events
+            (actor_kind, actor_ref, action, resource_kind, resource_ref, outcome, request_id, safe_payload)
+          values ($1, $2, 'ticket.entry_revoked', 'TICKET', $3, 'AUTHORISED', $4, $5::jsonb)`,
+        [actor.kind, actor.ref, ticketId, requestId ?? null,
+          JSON.stringify({ eventId: ticket.event_id, orderId: ticket.order_id })]);
+      }
+      return {
+        ticketId, reference: ticketReference(ticketId), alreadyRevoked: inserted.rowCount === 0,
+        entryRevocation: { at: record.revoked_at.toISOString(), by: record.revoked_by, note: record.note },
+        doorPack: await doorPackFor(client, ticket.event_id, ticketId),
+      };
+    });
   }
 
   /**
@@ -391,13 +477,15 @@ export class TicketsRepository {
     }
     const { rows } = await this.pool.query(`
       select t.id, t.ordinal, t.status, t.trust_domain, t.key_id, t.issued_at, t.member_ref,
-             t.order_id, t.event_id, e.title, l.payable_pence, l.points_applied
+             t.order_id, t.event_id, e.title, l.payable_pence, l.points_applied, ${REVOCATION_COLUMNS}
         from ticketing.tickets t
         join ticketing.events e on e.id = t.event_id
         join ticketing.order_lines l on l.order_id = t.order_id and l.ordinal = t.ordinal
+        ${REVOCATION_JOIN}
        where replace(t.id::text, '-', '') like $1
        order by t.issued_at desc
        limit 20`, [`${compact}%`]);
+    await this.#withDoorPacks(rows);
     return rows.map((row) => ({
       ...staffTicketView(row, rows.length),
       orderId: row.order_id,
@@ -591,8 +679,12 @@ export class TicketsRepository {
   async verifyForStaff({ credential, eventId, trustDomain = this.trustDomain }) {
     const keys = new Map((await this.verificationKeys(trustDomain)).map((k) => [k.keyId, k]));
     const result = verifyCredential(credential, { trustDomain, keys, expectedEventId: eventId });
+    // A genuine signature on a ticket staff marked not valid for entry.
+    const revocation = result.ok && result.ticketId ? (await this.pool.query(
+      "select revoked_at, note from ticketing.ticket_entry_revocations where ticket_id = $1", [result.ticketId])).rows[0] : null;
     return {
       ...result,
+      entryRevocation: revocation ? { at: revocation.revoked_at.toISOString(), note: revocation.note } : null,
       verifierTrustDomain: trustDomain,
       admission: "NOT DECIDED. A valid signature is not admission; the scanner is not implemented.",
     };

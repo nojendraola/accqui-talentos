@@ -256,6 +256,12 @@ export interface StaffTicket {
   issuedAt: string;
   validForEntry: boolean;
   label: string;
+  /** Marked not valid for entry by staff (migration 017). Never undone. */
+  entryRevocation?: {
+    at: string; by: string; note: string;
+    /** Whether the event's latest door pack still lists it (a phone could still admit it). */
+    doorPack?: { listedInPackVersion: number | null; message: string };
+  } | null;
   orderId?: string;
   eventId?: string;
   eventTitle?: string;

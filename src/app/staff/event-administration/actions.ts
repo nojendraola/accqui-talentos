@@ -302,6 +302,46 @@ export async function transitionAction(
 }
 
 /**
+ * Mark one ticket NOT VALID FOR ENTRY, with a note saying why.
+ *
+ * The refunded-ticket admission procedure (DECISIONS, 23 Sep 2026). It is not a
+ * refund and does not start one: it moves no money and no points and releases
+ * no seat. It cannot be undone from here. The service records it at once; a
+ * door phone learns it only from a newer pack, and the answer says which.
+ */
+export async function revokeTicketEntryAction(
+  _previous: AdminFormState, form: FormData,
+): Promise<AdminFormState> {
+  guard();
+  const eventId = text(form, "eventId");
+  const ticketId = text(form, "ticketId");
+  const note = text(form, "note");
+  if (!eventId || !UUID.test(eventId) || !ticketId || !UUID.test(ticketId)) {
+    return { status: "error", message: "That form is out of date. Reload the page and try again.", values: submitted(form) };
+  }
+  if (!note || note.length < 3) {
+    return { status: "error", message: "Say why this ticket may not enter (for example: refunded by email on 23 Sep).",
+      values: submitted(form) };
+  }
+  if (form.get("acknowledged") !== "yes") {
+    return { status: "error", message: "Confirm you understand that this cannot be undone.", values: submitted(form) };
+  }
+  let answer: { alreadyRevoked: boolean; doorPack: { message: string } };
+  try {
+    answer = await staffCall(`tickets/${ticketId}/entry-revocation`, { method: "POST", body: { note } });
+  } catch (error) {
+    return failure(error, form);
+  }
+  revalidatePath(`/staff/event-administration/${eventId}/orders`);
+  revalidatePath(`/staff/events/${eventId}`);
+  return {
+    status: "ok",
+    message: `${answer.alreadyRevoked ? "Already marked not valid for entry." : "Marked not valid for entry."} `
+      + `Recorded on the server. ${answer.doorPack.message}`,
+  };
+}
+
+/**
  * Attach official artwork.
  *
  * The bytes go to a DEVELOPMENT stand-in for Cloud Storage; the event row

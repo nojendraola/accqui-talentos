@@ -3,7 +3,8 @@
 // This screen answers two questions a person actually has: "who is holding the
 // allocation I am about to change" and "a customer is on the phone with
 // reference ABCDE-12345". It has no button that releases, settles, refunds or
-// cancels anything. Those recovery operations exist in the service and are
+// cancels anything. Its one write is marking a ticket NOT VALID FOR ENTRY after
+// a manual refund (017): that moves no money and no points. Those recovery operations exist in the service and are
 // deliberately not surfaced here: each one needs someone to establish first
 // that a payment cannot still succeed, and a screen that makes them one click
 // away invites the opposite.
@@ -24,6 +25,8 @@ import {
   AdministrationError, findTicketsByReference, getEvent, getOrder, listEventOrders,
   type StaffEvent, type StaffOrderSummary, type StaffTicket,
 } from "@/lib/events/administration/server";
+import { AdminForm } from "@/components/events/staff/AdminForm";
+import { revokeTicketEntryAction } from "../../actions";
 
 export const metadata: Metadata = { title: "Orders and tickets" };
 export const dynamic = "force-dynamic";
@@ -45,7 +48,7 @@ function statusNote(order: StaffOrderSummary): string {
   return "In checkout. Holding tickets until it is paid or released.";
 }
 
-function TicketRows({ tickets }: { tickets: readonly StaffTicket[] }) {
+function TicketRows({ tickets, eventId }: { tickets: readonly StaffTicket[]; eventId?: string }) {
   if (tickets.length === 0) return <p className="ev-note">No tickets issued yet.</p>;
   return (
     <table className="ev-admin__table">
@@ -60,7 +63,28 @@ function TicketRows({ tickets }: { tickets: readonly StaffTicket[] }) {
             <td>{ticket.status}</td>
             <td>{time(ticket.issuedAt)}</td>
             {/* Never softened. A development ticket is not a ticket. */}
-            <td>{ticket.validForEntry ? "Yes" : `No — ${ticket.label}`}</td>
+            <td>
+              {ticket.validForEntry ? "Yes" : `No — ${ticket.label}`}
+              {ticket.entryRevocation ? (
+                <span className="ev-note" data-testid={`revoked-${ticket.reference}`}>
+                  {" "}Marked by {ticket.entryRevocation.by} on {time(ticket.entryRevocation.at)}: {ticket.entryRevocation.note}
+                  {ticket.entryRevocation.doorPack ? (
+                    <b data-testid={`door-pack-${ticket.reference}`}> {ticket.entryRevocation.doorPack.message}</b>
+                  ) : null}
+                </span>
+              ) : null}
+              {eventId && !ticket.entryRevocation ? (
+                <AdminForm action={revokeTicketEntryAction} submitLabel="Mark not valid for entry"
+                  pendingLabel="Recording…" tone="ghost" testId={`revoke-${ticket.reference}`}
+                  confirm="This ticket will not be admitted once the door phone has a new pack. This cannot be undone, and it does not refund anything.">
+                  <input type="hidden" name="eventId" value={eventId} />
+                  <input type="hidden" name="ticketId" value={ticket.id} />
+                  <label className="ev-field__label" htmlFor={`note-${ticket.id}`}>Why (for example: refunded by email on 23 Sep)</label>
+                  <input className="ev-admin__input" id={`note-${ticket.id}`} name="note" type="text"
+                    minLength={3} maxLength={500} required />
+                </AdminForm>
+              ) : null}
+            </td>
           </tr>
         ))}
       </tbody>
@@ -198,7 +222,7 @@ export default async function EventOrdersPage({ params, searchParams }: {
                 </tbody>
               </table>
               <h3>Tickets</h3>
-              <TicketRows tickets={selected.tickets} />
+              <TicketRows tickets={selected.tickets} eventId={event.id} />
             </>
           )}
         </section>
