@@ -20,6 +20,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000";
 const isCI = !!process.env.CI;
+const REWARDS_PREVIEW_PORT = Number(process.env.PLAYWRIGHT_REWARDS_PREVIEW_PORT || 3100);
+const REWARDS_PREVIEW_URL = `http://localhost:${REWARDS_PREVIEW_PORT}`;
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -53,18 +55,50 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
+      testIgnore: /rewards-preview\//,
       use: { ...devices["Desktop Chrome"] },
+    },
+    // Rewards browser journeys run against a second, development-only server
+    // with the design preview shell (no real session) and the Rewards route
+    // handlers intercepted per test. They exercise the real client components,
+    // validation, focus management and retry behaviour in a browser; they are
+    // NOT live Auth, API or ledger evidence (that is staging acceptance).
+    {
+      name: "rewards-preview",
+      testMatch: /rewards-preview\/.*\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], baseURL: REWARDS_PREVIEW_URL },
+    },
+    {
+      name: "rewards-preview-mobile",
+      testMatch: /rewards-preview\/.*\.spec\.ts/,
+      use: { ...devices["Pixel 7"], baseURL: REWARDS_PREVIEW_URL },
     },
   ],
 
-  webServer: {
-    command: "npm run dev",
-    url: BASE_URL,
-    // Cold-start budget for `next dev` first compile (turbopack).
-    timeout: 120_000,
-    // Reuse an already-running dev server when iterating locally.
-    reuseExistingServer: !isCI,
-    stdout: "ignore",
-    stderr: "pipe",
-  },
+  webServer: [
+    {
+      command: "npm run dev",
+      url: BASE_URL,
+      // Cold-start budget for `next dev` first compile (turbopack).
+      timeout: 120_000,
+      // Reuse an already-running dev server when iterating locally.
+      reuseExistingServer: !isCI,
+      stdout: "ignore",
+      stderr: "pipe",
+    },
+    {
+      command: `npx next dev --port ${REWARDS_PREVIEW_PORT}`,
+      url: `${REWARDS_PREVIEW_URL}/app/rent`,
+      timeout: 120_000,
+      reuseExistingServer: !isCI,
+      stdout: "ignore",
+      stderr: "pipe",
+      env: {
+        ACCQUI_REWARDS_DESIGN_PREVIEW: "true",
+        REWARDS_RENT_EVIDENCE_ENABLED: "true",
+        REWARDS_API_BASE_URL: "http://127.0.0.1:9",
+        ACCQUI_NEXT_DIST_DIR: ".next-rewards-preview",
+      },
+    },
+  ],
 });

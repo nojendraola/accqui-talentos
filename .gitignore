@@ -69,3 +69,4 @@ deno.lock
 # Local Supabase CLI link and version cache. It can contain machine-specific
 # connection state and must never be committed.
 /supabase/.temp/
+.next-rewards-preview/
