@@ -1,17 +1,17 @@
-// Dynamic Open Graph image — Next 15's magic file. Rendered to PNG via next/og
-// at request time, cached at the edge. Social shares (Twitter, LinkedIn, iMessage
-// preview, Slack, etc.) will pull this 1200×630 image instead of nothing.
-
 import { ImageResponse } from "next/og";
-import { siteOrigin } from "@/lib/seo";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 export const alt =
-  "Accqui Rent Rewards. Pay rent. Earn rewards. Book experiences.";
+  "Accqui. Your rent. More possibilities. Rent rewards and £0 event booking fees.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-export default function OG() {
+export default async function OG() {
+  // Use this release's official artwork, including on a private preview where
+  // the production origin may still serve an older version of the website.
+  const logo = await readFile(join(process.cwd(), "public/accqui-logo.svg"));
   return new ImageResponse(
     (
       <div
@@ -28,10 +28,10 @@ export default function OG() {
       >
         <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
           <img
-            src={`${siteOrigin()}/accqui-logo.svg`}
+            src={`data:image/svg+xml;base64,${logo.toString("base64")}`}
             alt="Accqui"
-            width={280}
-            height={140}
+            width={240}
+            height={75}
             style={{ display: "block" }}
           />
           <span
@@ -43,7 +43,7 @@ export default function OG() {
               color: "#26765F",
             }}
           >
-            Rent Rewards · Events
+            Rent rewards · More life
           </span>
         </div>
 
@@ -52,7 +52,7 @@ export default function OG() {
           <div
             style={{
               fontSize: 92,
-              fontWeight: 800,
+              fontWeight: 600,
               lineHeight: 1.02,
               letterSpacing: -3,
               color: "#0F111E",
@@ -61,18 +61,18 @@ export default function OG() {
               flexWrap: "wrap",
             }}
           >
-            <span>Pay rent. Earn rewards.</span>
+            <span>Your rent.</span>
           </div>
           <div
             style={{
               fontSize: 92,
-              fontWeight: 800,
+              fontWeight: 600,
               lineHeight: 1.02,
               letterSpacing: -3,
               color: "#26765F",
             }}
           >
-            Book experiences.
+            More possibilities.
           </div>
         </div>
 
@@ -87,7 +87,7 @@ export default function OG() {
           }}
         >
           <span style={{ fontSize: 20, color: "#636777" }}>
-            Confirm eligible rent. Earn points. Use them locally or towards event tickets.
+            Rent rewards. Local experiences. £0 Accqui booking fees.
           </span>
           <span style={{ fontSize: 18, color: "#26765F", fontWeight: 700 }}>
             accqui.com
