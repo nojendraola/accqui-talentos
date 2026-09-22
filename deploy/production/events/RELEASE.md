@@ -205,3 +205,34 @@ the repository's own policy file. Production then supplies its approved artefact
 now requires `true`. A plain build from `main` therefore produces an image production will REFUSE, and
 "fixing" that by moving the approved digest would silently enable the feature commercially. The lasting fix is
 a per-environment policy artefact, agreed with the workstream that owns the rent work; it is not done here.
+
+## A2 AS EXECUTED (22 September 2026)
+
+| Piece | Deployed |
+|---|---|
+| Events API | `accqui-events-api-prd-00001-k5f`, image `events-ticketing@sha256:e78653f5…` (talentos `97b17f3`) |
+| Events worker | job `accqui-events-worker-prd`, same image; Scheduler `accqui-events-worker-drain-prd`, `*/5 * * * *` |
+| Events database | `events_prod` on the existing instance; migrations 001–016; 22 tables |
+| Rewards | `accqui-rewards-api-production-00005-wg8`, image `launch-lite-backend@sha256:905fb403…` (accqui-mobile `59daa21`) |
+| Website | `accqui-web-production-00005-57t`, image `accqui-web@sha256:ac2e223d…` (talentos `97b17f3`), Events settings added, `EVENTS_SURFACE_ENABLED` NOT set |
+
+Verified: Events preflight = runnable, NOT sale-ready (live Stripe key, webhook secret, payment minimum and
+scanner timing are the only failures); Rewards `/health/deployment-contract?require=events` ready with all four
+Events routes present and authenticated; `accqui.com/app/events` redirects to sign-in (hidden); website
+configuration otherwise unchanged (nothing removed, nothing altered).
+
+Cloud SQL headroom before A2: `max_connections` 100, 11 in use. Events adds at most ~12 (API 2×5, worker 1,
+preflight 1). **Caution:** Rewards is `maxScale 20` with a pool of 10, so Rewards alone could exhaust the
+instance under heavy load; that predates A2 and is unchanged by it.
+
+Deviations from the P1 plan, for the record:
+- A sixth secret, `events-owner-db-password-prd`, and a `accqui-events-migrate-prd` job and service account
+  were needed for the migration user; the plan listed five secrets and assumed the API account.
+- Cloud SQL grants new users `cloudsqlsuperuser`, `CREATEDB` and `CREATEROLE` by default. Both runtime users
+  were stripped back to `ticketing_api` / `ticketing_worker` only (the staging lesson, repeated here).
+- Cloud Run jobs and services need the VPC network interfaces (`accqui-rewards-production` /
+  `accqui-serverless-production`) to reach the private database; the Cloud SQL annotation alone is not enough.
+- The website build carries NO Stripe publishable key: live payments are not approved, so the pay page would
+  not render card fields. Bundle L must rebuild the website with `pk_live_…`.
+- **Event administration is NOT granted yet:** production Rewards had zero members, so the owner must sign in
+  at accqui.com/app once to create their member record first.
