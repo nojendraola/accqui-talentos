@@ -28,6 +28,7 @@ import {
 } from "@/lib/account/profile";
 import { sendMagicLink, sendPasswordResetLink } from "@/lib/email/resend";
 import { safeNext } from "@/lib/auth/safe-next";
+import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
 import { productSignedInHome, productSurface } from "@/lib/product-surface";
 import { productSupabasePublicConfig } from "@/lib/supabase/product-config";
 import { productSupabaseServiceRoleKey } from "@/lib/supabase/product-admin-config";
@@ -85,7 +86,7 @@ function getOrigin(): string {
 }
 
 function getDefaultNext(): string {
-  return productSignedInHome(productSurface());
+  return DEFAULT_NEXT;
 }
 
 async function clearIdentityPlatformCookies(): Promise<void> {
@@ -526,7 +527,7 @@ export async function updatePasswordAction(
     return { ok: false, message: "We couldn't update your password. Please try again." };
   }
 
-  return { ok: true, message: "Password updated. You're signed in.", redirectTo: "/portal" };
+  return { ok: true, message: "Password updated. You're signed in.", redirectTo: DEFAULT_NEXT };
 }
 
 // ─── UPDATE OWN PROFILE NAME ────────────────────────────────────────────────

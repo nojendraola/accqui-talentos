@@ -1,0 +1,509 @@
+{
+  "fileKey": "Kyyi4Cv7gAQWO12UHozJEI",
+  "approval": "approved",
+  "approvedOn": "2026-09-14",
+  "approvedBy": "Accqui product owner",
+  "approvalRecordedFrom": "Explicit approval given in the implementation session on 14 September 2026. Recorded by role, not by personal name; no name was inferred from a connected account.",
+  "clickableArtifactApproval": {
+    "status": "approved",
+    "approvedOn": "2026-09-15",
+    "approvedBy": "Accqui product owner",
+    "artifact": "https://claude.ai/artifact/X3tGjXLG7NnC5zfQVxHF5s",
+    "artifactTitle": "Accqui Events Walkthrough",
+    "scope": "Customer visuals and interactions only: Partners area entry, Events listing, event detail, quantity and points selection, checkout summary with no booking fee, sample confirmation and My tickets, at desktop and phone widths.",
+    "explicitlyNotApproved": "Simulated financial behaviour, production deployment, data or user migration, and merging. The artifact is a design reference; the repository remains the source of application code.",
+    "note": "Recorded by role, not by a name inferred from a connected account."
+  },
+  "approvedDesignIncludes": "Accqui official logo assets (public/logo-lockup-ink.png / public/logo-lockup-paper.png, 965:268) and route-scoped My tickets visibility confined to the Partners/Events/booking/tickets journey.",
+  "approvalScope": "Visual design only. Does not authorize deployment, migration, live payments, production financial writes, merge to main, or the O1/O2/O3 offline operating policies, which remain pending separate confirmation.",
+  "approvedInventory": "The revision recorded in this file: 65 frames, 227 navigation actions, 65 official logo placements, 3 components, 746 text nodes. Figma stays editable; a later edit is not covered by this approval.",
+  "frameCount": 65,
+  "componentCount": 3,
+  "textCount": 746,
+  "links": 227,
+  "officialLogoCount": 65,
+  "problems": [],
+  "frames": [
+    {
+      "id": "3:2",
+      "name": "00 · Start here / Design approval",
+      "width": 960,
+      "height": 947,
+      "overflow": "NONE"
+    },
+    {
+      "id": "4:2",
+      "name": "partners",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "4:22",
+      "name": "listing",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "4:42",
+      "name": "detail",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "4:62",
+      "name": "quantity",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "4:82",
+      "name": "fewer",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "4:102",
+      "name": "checkout",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "4:122",
+      "name": "checkoutFewer",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "4:142",
+      "name": "pending",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "5:64",
+      "name": "confirmed",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "5:84",
+      "name": "tickets",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "5:104",
+      "name": "ticket2",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "5:124",
+      "name": "ticket3",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "5:141",
+      "name": "email",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "5:161",
+      "name": "admin",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "5:181",
+      "name": "edit",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "5:201",
+      "name": "saved",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "6:124",
+      "name": "orders",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "6:144",
+      "name": "refund",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "6:164",
+      "name": "refundPending",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "6:184",
+      "name": "prepare",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "6:204",
+      "name": "scannerPrep",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "6:224",
+      "name": "ready",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "6:244",
+      "name": "scan",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "6:261",
+      "name": "admitted",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "6:278",
+      "name": "repeat",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "6:295",
+      "name": "reject",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "6:312",
+      "name": "manual",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "6:329",
+      "name": "sync",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "6:349",
+      "name": "handover",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "6:369",
+      "name": "frozen",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "6:389",
+      "name": "storage",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "6:406",
+      "name": "paymentError",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "7:240",
+      "name": "errors",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "7:260",
+      "name": "closed",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "7:280",
+      "name": "adminError",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "7:300",
+      "name": "delivery",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "7:317",
+      "name": "deliveryRetry",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "7:334",
+      "name": "identity",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "9:284",
+      "name": "Desktop / partners",
+      "width": 1440,
+      "height": 1000,
+      "overflow": "NONE"
+    },
+    {
+      "id": "9:306",
+      "name": "Desktop / listing",
+      "width": 1440,
+      "height": 1000,
+      "overflow": "NONE"
+    },
+    {
+      "id": "9:328",
+      "name": "Desktop / detail",
+      "width": 1440,
+      "height": 1000,
+      "overflow": "NONE"
+    },
+    {
+      "id": "9:350",
+      "name": "Desktop / quantity",
+      "width": 1440,
+      "height": 1000,
+      "overflow": "NONE"
+    },
+    {
+      "id": "9:372",
+      "name": "Desktop / checkout",
+      "width": 1440,
+      "height": 1000,
+      "overflow": "NONE"
+    },
+    {
+      "id": "10:324",
+      "name": "Desktop / admin",
+      "width": 1440,
+      "height": 1000,
+      "overflow": "NONE"
+    },
+    {
+      "id": "10:344",
+      "name": "Desktop / edit",
+      "width": 1440,
+      "height": 1076,
+      "overflow": "NONE"
+    },
+    {
+      "id": "10:364",
+      "name": "Desktop / orders",
+      "width": 1440,
+      "height": 1000,
+      "overflow": "NONE"
+    },
+    {
+      "id": "10:384",
+      "name": "Desktop / refund",
+      "width": 1440,
+      "height": 1000,
+      "overflow": "NONE"
+    },
+    {
+      "id": "10:404",
+      "name": "pendingFewer",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "10:421",
+      "name": "confirmedFewer",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "10:441",
+      "name": "ticketsFewer",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "12:378",
+      "name": "quantityPicker",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "12:397",
+      "name": "quantity1",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "12:417",
+      "name": "checkout1",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "12:437",
+      "name": "pending1",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "12:451",
+      "name": "confirmed1",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "12:468",
+      "name": "tickets1",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "12:485",
+      "name": "quantity2",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "12:505",
+      "name": "checkout2",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "12:525",
+      "name": "pending2",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "12:539",
+      "name": "confirmed2",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "12:556",
+      "name": "tickets2",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "12:573",
+      "name": "scannerAuth",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "12:590",
+      "name": "admittedManual",
+      "width": 390,
+      "height": 844,
+      "overflow": "VERTICAL"
+    },
+    {
+      "id": "33:465",
+      "name": "Home & unrelated pages / Navigation scope reference",
+      "width": 960,
+      "height": 391,
+      "overflow": "NONE"
+    }
+  ],
+  "flows": [
+    {
+      "nodeId": "3:2",
+      "name": "Start here · Approval review"
+    },
+    {
+      "nodeId": "4:2",
+      "name": "Customer · Phone"
+    },
+    {
+      "nodeId": "9:284",
+      "name": "Customer · Desktop"
+    },
+    {
+      "nodeId": "10:324",
+      "name": "Staff · Desktop"
+    },
+    {
+      "nodeId": "12:573",
+      "name": "Scanner · Phone"
+    },
+    {
+      "nodeId": "33:465",
+      "name": "Home → Partners · Ticket navigation scope"
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import "server-only";
 
 import { Storage, type Bucket, type File } from "@google-cloud/storage";
 import {
+  OBJECT_DATA_CLASSES,
   ObjectStoreError,
   assertBytesWithinConstraints,
   assertDerivativeRef,
@@ -22,7 +23,14 @@ import {
 } from "./object-store";
 
 export interface GcsObjectStoreConfig {
-  readonly buckets: Readonly<Record<ObjectDataClass, string>>;
+  /**
+   * One bucket per data class this store serves. PARTIAL on purpose: a caller
+   * that only handles recruitment photos should not have to invent a bucket
+   * name for event artwork to satisfy a type, and a made-up name is worse than
+   * an absent one — it would be a real bucket somewhere. A class with no bucket
+   * fails loudly at use, not silently at construction.
+   */
+  readonly buckets: Readonly<Partial<Record<ObjectDataClass, string>>>;
 }
 
 type StorageClient = Pick<Storage, "bucket">;
@@ -51,9 +59,12 @@ export class GcsObjectStore implements ObjectStore {
   ) {
     this.storage = storage;
     this.now = now;
+    // Derived from OBJECT_DATA_CLASSES rather than a hand-written list, which
+    // had already drifted: adding a class left this loop silently unaware of it.
     const configuredBuckets = new Set<string>();
-    for (const dataClass of ["RECRUITMENT", "PROPERTY_EVIDENCE", "COMMUNITY_CONTENT"] as const) {
+    for (const dataClass of OBJECT_DATA_CLASSES) {
       const bucket = config.buckets[dataClass];
+      if (bucket === undefined) continue;
       if (typeof bucket !== "string" || !BUCKET_NAME_PATTERN.test(bucket)) {
         throw new ObjectStoreError("STORE_UNAVAILABLE", `invalid bucket configuration for ${dataClass}`);
       }
@@ -61,6 +72,9 @@ export class GcsObjectStore implements ObjectStore {
         throw new ObjectStoreError("STORE_UNAVAILABLE", "object data classes require distinct buckets");
       }
       configuredBuckets.add(bucket);
+    }
+    if (configuredBuckets.size === 0) {
+      throw new ObjectStoreError("STORE_UNAVAILABLE", "no object storage buckets are configured");
     }
   }
 
@@ -288,7 +302,16 @@ export class GcsObjectStore implements ObjectStore {
   }
 
   private bucketFor(ref: StoredObjectRef): Bucket {
-    return this.storage.bucket(this.config.buckets[ref.dataClass]);
+    const bucket = this.config.buckets[ref.dataClass];
+    if (bucket === undefined) {
+      // Refusing beats reaching for another class's bucket, which is how a
+      // poster read path would end up pointed at tenancy evidence.
+      throw new ObjectStoreError(
+        "STORE_UNAVAILABLE",
+        `this store has no bucket for ${ref.dataClass}`,
+      );
+    }
+    return this.storage.bucket(bucket);
   }
 
   private expiry(ttlSeconds: number): Date {

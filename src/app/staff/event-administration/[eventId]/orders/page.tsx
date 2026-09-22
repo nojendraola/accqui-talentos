@@ -1,0 +1,250 @@
+// Orders and tickets for one event — a READ, and only a read.
+//
+// This screen answers two questions a person actually has: "who is holding the
+// allocation I am about to change" and "a customer is on the phone with
+// reference ABCDE-12345". It has no button that releases, settles, refunds or
+// cancels anything. Those recovery operations exist in the service and are
+// deliberately not surfaced here: each one needs someone to establish first
+// that a payment cannot still succeed, and a screen that makes them one click
+// away invites the opposite.
+//
+// ── WHAT IS SHOWN, AND WHAT IS NOT ─────────────────────────────────────────
+// The member reference is an OPAQUE identifier from the identity domain — the
+// schema forbids it from being a name, an email or a balance, and nothing here
+// resolves it to a person. The ticket CREDENTIAL — the QR payload, which is a
+// bearer capability — is never returned to a staff screen at all; the service
+// uses a different projection for staff for exactly that reason.
+
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Search } from "lucide-react";
+import { formatPence } from "@/lib/events/preview-fixtures";
+import {
+  AdministrationError, findTicketsByReference, getEvent, getOrder, listEventOrders,
+  type StaffEvent, type StaffOrderSummary, type StaffTicket,
+} from "@/lib/events/administration/server";
+
+export const metadata: Metadata = { title: "Orders and tickets" };
+export const dynamic = "force-dynamic";
+
+const time = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB") : "—");
+
+/** An order's status in the words a person would use, with the fulfilment and
+ *  points state kept visible rather than folded in — "paid" and "has its
+ *  tickets" are different facts, and the gap between them is exactly when
+ *  somebody rings up. */
+function statusNote(order: StaffOrderSummary): string {
+  if (order.status === "PAID") {
+    return order.fulfilmentStatus === "ISSUED"
+      ? "Paid, tickets issued."
+      : "Paid. Tickets are still being issued.";
+  }
+  if (order.status === "RELEASED") return "Released. The tickets went back to the allocation.";
+  if (order.overdue) return "Past its checkout window and still holding tickets. A payment may still complete.";
+  return "In checkout. Holding tickets until it is paid or released.";
+}
+
+function TicketRows({ tickets }: { tickets: readonly StaffTicket[] }) {
+  if (tickets.length === 0) return <p className="ev-note">No tickets issued yet.</p>;
+  return (
+    <table className="ev-admin__table">
+      <thead>
+        <tr><th>Reference</th><th>Ticket</th><th>Status</th><th>Issued</th><th>Valid for entry</th></tr>
+      </thead>
+      <tbody>
+        {tickets.map((ticket) => (
+          <tr key={ticket.id} data-testid={`ticket-${ticket.reference}`}>
+            <td><code>{ticket.reference}</code></td>
+            <td>{ticket.ordinal} of {ticket.ofCount}</td>
+            <td>{ticket.status}</td>
+            <td>{time(ticket.issuedAt)}</td>
+            {/* Never softened. A development ticket is not a ticket. */}
+            <td>{ticket.validForEntry ? "Yes" : `No — ${ticket.label}`}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export default async function EventOrdersPage({ params, searchParams }: {
+  params: Promise<{ eventId: string }>;
+  searchParams: Promise<{ order?: string; reference?: string }>;
+}) {
+  const { eventId } = await params;
+  const { order: orderId, reference } = await searchParams;
+
+  let event: StaffEvent;
+  try {
+    event = await getEvent(eventId);
+  } catch (error) {
+    if (error instanceof AdministrationError && error.status === 404) notFound();
+    throw error;
+  }
+
+  const orders = await listEventOrders(eventId).catch(() => [] as StaffOrderSummary[]);
+
+  // A ticket reference search. The service requires a COMPLETE reference and
+  // refuses a fragment, so this cannot be used to walk the ticket table.
+  let found: StaffTicket[] | null = null;
+  let searchProblem: string | null = null;
+  if (reference) {
+    try {
+      found = await findTicketsByReference(reference);
+    } catch (error) {
+      found = [];
+      searchProblem = error instanceof AdministrationError
+        ? error.message : "That reference could not be looked up.";
+    }
+  }
+
+  const selected = orderId
+    ? await getOrder(orderId).catch(() => null)
+    : null;
+
+  return (
+    <main className="ev-admin__main">
+      <p className="ev-back">
+        <Link href={`/staff/event-administration/${event.id}`}>← {event.title}</Link>
+      </p>
+
+      <div className="ev-head">
+        <span>{event.title}</span>
+        <h1>Orders and tickets</h1>
+        <p>
+          {event.committed} sold and {event.held} held, out of an allocation of{" "}
+          {event.allocation}.
+        </p>
+      </div>
+
+      {/* Find one ticket ─────────────────────────────────────────────────── */}
+      <section className="ev-panel" aria-labelledby="h-find">
+        <h2 id="h-find">Find a ticket</h2>
+        <form className="ev-admin__search" action={`/staff/event-administration/${event.id}/orders`}>
+          <div className="ev-field">
+            <label className="ev-field__label" htmlFor="reference">
+              Ticket reference, as printed on the ticket
+            </label>
+            <input className="ev-admin__input" id="reference" name="reference" type="text"
+              placeholder="ABCDE-12345" defaultValue={reference ?? ""} />
+          </div>
+          <button className="ev-cta" type="submit">
+            <Search size={16} aria-hidden /> Find
+          </button>
+        </form>
+        <p className="ev-note">
+          The whole reference is needed. A partial one is refused rather than searched.
+        </p>
+
+        {searchProblem ? (
+          <p className="ev-note ev-note--error" data-testid="search-problem">{searchProblem}</p>
+        ) : null}
+        {found && !searchProblem ? (
+          found.length === 0 ? (
+            <p data-testid="search-empty">No ticket has that reference.</p>
+          ) : (
+            <>
+              <TicketRows tickets={found} />
+              <p className="ev-note">
+                {found.map((ticket) => (
+                  <Link key={ticket.id}
+                    href={`/staff/event-administration/${event.id}/orders?order=${ticket.orderId}`}>
+                    Open the order for {ticket.reference}
+                  </Link>
+                ))}
+              </p>
+            </>
+          )
+        ) : null}
+      </section>
+
+      {/* One order ───────────────────────────────────────────────────────── */}
+      {orderId ? (
+        <section className="ev-panel" aria-labelledby="h-order" data-testid="order-detail">
+          <h2 id="h-order">Order</h2>
+          {!selected ? (
+            <p className="ev-note ev-note--error">That order could not be found.</p>
+          ) : (
+            <>
+              <dl className="ev-facts">
+                <div><dt>Order</dt><dd><code>{selected.order.id}</code></dd></div>
+                <div><dt>Status</dt><dd>{selected.order.status}</dd></div>
+                <div><dt>Tickets</dt><dd>{selected.order.quantity}</dd></div>
+                <div><dt>Paid</dt><dd>{formatPence(selected.order.payablePence)}</dd></div>
+                <div><dt>Points applied</dt><dd>{selected.order.pointsApplied}</dd></div>
+                <div>
+                  <dt>Customer reference</dt>
+                  <dd><code>{selected.order.memberRef}</code></dd>
+                </div>
+              </dl>
+              <p className="ev-note">{statusNote(selected.order)}</p>
+              <h3>Per-ticket amounts</h3>
+              <table className="ev-admin__table">
+                <thead>
+                  <tr><th>#</th><th>Regular</th><th>Floor</th><th>Points</th><th>Discount</th><th>Paid</th></tr>
+                </thead>
+                <tbody>
+                  {selected.order.lines.map((line) => (
+                    <tr key={line.ordinal}>
+                      <td>{line.ordinal}</td>
+                      <td>{formatPence(line.regularPence)}</td>
+                      <td>{formatPence(line.minimumPence)}</td>
+                      <td>{line.pointsApplied}</td>
+                      <td>{formatPence(line.discountPence)}</td>
+                      <td>{formatPence(line.payablePence)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <h3>Tickets</h3>
+              <TicketRows tickets={selected.tickets} />
+            </>
+          )}
+        </section>
+      ) : null}
+
+      {/* Every order ─────────────────────────────────────────────────────── */}
+      <section className="ev-panel" aria-labelledby="h-orders">
+        <h2 id="h-orders">Every order for this event</h2>
+        {orders.length === 0 ? (
+          <p data-testid="no-orders">Nobody has booked yet.</p>
+        ) : (
+          <table className="ev-admin__table" data-testid="orders">
+            <thead>
+              <tr>
+                <th>Placed</th><th>Status</th><th>Tickets</th><th>Paid</th>
+                <th>Points</th><th>Customer</th><th />
+              </tr>
+            </thead>
+            <tbody>
+              {orders.map((order) => (
+                <tr key={order.id} data-testid={`order-${order.id}`}>
+                  <td>{time(order.createdAt)}</td>
+                  <td>
+                    {order.status}
+                    {order.overdue ? <> · <b>overdue</b></> : null}
+                  </td>
+                  <td>{order.quantity}{order.ticketCount ? ` (${order.ticketCount} issued)` : ""}</td>
+                  <td>{formatPence(order.payablePence)}</td>
+                  <td>{order.pointsApplied}</td>
+                  <td><code>{order.memberRef}</code></td>
+                  <td>
+                    <Link href={`/staff/event-administration/${event.id}/orders?order=${order.id}`}>
+                      Open
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <p className="ev-note">
+          Releasing, settling, refunding and cancelling are not available here. For a
+          refund or cancellation request, email{" "}
+          <a href="mailto:ola@accqui.com">ola@accqui.com</a>.
+        </p>
+      </section>
+    </main>
+  );
+}
