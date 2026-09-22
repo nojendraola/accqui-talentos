@@ -17,11 +17,15 @@ test("Careers and Rewards staging builds are isolated and default-off", async ()
   assert.match(careers, /NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE=careers/);
   assert.match(careers, /https:\/\/careers-staging\.accqui\.com/);
   assert.match(careers, /accqui-web-careers-staging-supabase-url/);
+  assert.match(careers, /serviceAccounts\/accqui-rw-build-staging@/);
+  assert.match(careers, /_GOOGLE_CLIENT_ID: ""/);
   assert.doesNotMatch(careers, /REWARDS_SUPABASE_SERVICE_ROLE_KEY/);
 
   assert.match(rewards, /NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE=rewards/);
   assert.match(rewards, /https:\/\/rewards-staging\.accqui\.com/);
   assert.match(rewards, /accqui-web-rewards-staging-supabase-url/);
+  assert.match(rewards, /serviceAccounts\/accqui-rw-build-staging@/);
+  assert.match(rewards, /_GOOGLE_CLIENT_ID: ""/);
   assert.match(rewards, /_REWARDS_FINANCIAL_WRITES_ENABLED: "false"/);
   assert.match(rewards, /_REWARDS_PARTNER_INVITATIONS_ENABLED: "false"/);
   assert.match(rewards, /_REWARDS_PARTNER_PROVISIONING_ENABLED: "false"/);
@@ -36,5 +40,6 @@ test("Careers and Rewards staging builds are isolated and default-off", async ()
       assert.match(config, new RegExp(`${authority}: supabase`));
     }
     assert.doesNotMatch(config, /SUPABASE_SERVICE_ROLE_KEY/);
+    assert.doesNotMatch(config, /google-client-id\/versions\/latest/);
   }
 });
