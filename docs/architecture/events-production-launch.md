@@ -252,7 +252,8 @@ provider subject).
   existing balance was created, and nothing in the deployment or audit history read so far proves either.
 - The prepared check below answers the question from the data itself, without identifiers.
 
-**Read-only check: RUN 22 Sep 2026, 11:59 UTC. Result: production Rewards has ZERO members.**
+**Read-only check: COMPLETE (22 Sep 2026, 11:59 UTC). Result: production Rewards has ZERO members.**
+Not expanded further: there is no evidence of customer points held anywhere else. Reopen only on such evidence.
 - How: one execution (`accqui-rewards-migrate-production-n98rd`) of the existing migration job with only its
   arguments overridden, connecting as `accqui_worker` to the `accqui` database the production API uses.
   The session reported `read_only = on`; the transaction was rolled back. The job definition is unchanged
@@ -262,8 +263,14 @@ provider subject).
   (confirmed, pending or reversed) and no available points, in any group. The self-check is trivially clean.
   The Rewards schema has no row-level security, so nothing was hidden from the role.
 - Meaning: **no existing balance in production Rewards is out of a website sign-in's reach, because none
-  exists.** ID-01 does not block launch for existing balances. If customers are believed to hold rent-earned
-  points, those points are **not in this ledger**; where they are is an open question for the owner.
+  exists.** ID-01 does not block launch for existing balances.
+- **Points support stays in the release, unchanged.** A buyer's Rewards balance is offered at checkout and can
+  reduce a ticket to the event's minimum. At launch no production member holds points, so in practice every
+  buyer pays the full price until points exist; nothing is removed or hidden.
+
+**Future app-to-website linking: UNFINISHED. Not built, not claimed to work.** A mobile-app sign-in is a
+different member from a website sign-in, so points earned in the app are not spendable on the website until
+the linking ceremony below is approved, built and verified.
 
 `accqui-mobile/scripts/db/id01-aggregate-check.sql` (on #19).
 - It uses only existing fields:
@@ -346,12 +353,10 @@ website together) is a product decision for its own review.
 
 ## 13. Everything still needed from the owner (one list; decisions in §8 are not reopened)
 
-**Unblock ID-01 (first)**
-- [x] Approved read-only check run 22 Sep: production Rewards has zero members, so zero balances.
-- [ ] If customers are believed to already hold rent-earned points, say where they are recorded. They are
-      not in production Rewards.
-- [ ] Decide when the §12 linking ceremony is needed: before customers earn in the mobile app and expect to
-      spend on the website. Scope approval comes before any code.
+**ID-01**
+- [x] Production check complete (22 Sep): zero members, so no existing balances out of reach.
+- [ ] Future app-to-website linking: unfinished. Approve its scope (§12) before customers earn in the app and
+      expect to spend on the website.
 
 **Event details (§11 form; the event stays a draft until you approve it)**
 - [ ] Title, short description, venue name, address and city
@@ -374,13 +379,31 @@ website together) is a product decision for its own review.
 - [ ] GitHub Actions billing, so CI runs on the merge heads
 - [ ] Netlify production-branch publishing decided
 
-**Release approvals, one at a time (§10; commands in RELEASE.md)**
-- [ ] M: merge accqui-mobile #22 → #19, then accqui-talentos #87
-- [ ] P1: Events infrastructure, dark (chargeable)
-- [ ] P2: production Rewards with the Events line (sets website identity; capabilities re-read at execution)
-- [ ] P3: production web, Events still hidden
-- [ ] L: live payments; event created as a draft
-- [ ] C: surface on and event published (soft launch; anyone who finds it can buy); canary C1–C4
-- [ ] O: announce
+**Release approvals, consolidated (§14; commands in RELEASE.md)**
+- [ ] A1 Merge: bundle M, after both deferred gates
+- [ ] A2 Production, dark: bundles P1 + P2 + P3 (sells nothing; small running cost)
+- [ ] A3 Live soft launch: bundles L + C (live payments, event created, published only on your go)
+- [ ] Announce (bundle O): yours, whenever you choose
 
 **Later, before the event:** name door staff (no grants until then).
+
+## 14. Launch proposal: consolidated approvals and estimated costs (22 Sep; nothing executed)
+
+Costs are **estimates from Google Cloud and Stripe list prices**, not read from the billing account. The
+existing production services (Rewards API and worker, web, the Cloud SQL instance) are already paid for, and
+new revisions of them add nothing.
+
+| Approval | Bundles | Production changes | New running cost (estimate) | Sells? |
+|---|---|---|---|---|
+| **A1 Merge** | M | Merge accqui-mobile #22 → #19, then accqui-talentos #87. Only after the deferred gates (GitHub CI, Netlify). | none | no |
+| **A2 Production, dark** | P1, P2, P3 | **New:** 2 service accounts (least privilege, per-secret access); 5 secrets; database `events_prod` and 3 users on the **existing** instance; Events image; migrations 001–016; Events API (scales to zero, max 2); worker job with a 5-minute Scheduler trigger; preflight job; 1 uptime check; 2 alert policies to the owner's email; the owner's admin grant. **Changed:** production Rewards gets the Events line, the website identity settings and the `events` capability (existing capabilities kept); production web gets the Events build and settings with the surface **off**. | roughly **£3–8 a month**: worker runs about 8,600 times a month, secrets about £0.35, Scheduler £0–0.10, monitoring and image storage pennies. The API scales to zero and fits the free tier at soft-launch traffic. | no |
+| **A3 Live soft launch** | L, C | Live Stripe webhook and 2 live secrets; the live flag and your values on the API and worker; preflight must pass; your event created from the form as a draft; then, **only on your separate go-ahead for the details**, surface on and event published. Canary: one real low-value purchase by you, one declined card, D1 rehearsed. | per sale, Stripe's published UK price (standard UK cards about 1.5% + 20p; others higher). Refunds do not return the fee; disputes carry a fee. **Confirm on your account.** | **yes** |
+| Announce | O | Nothing to deploy. | none | yes |
+
+**Also changes in A2:** setting the website identity on production Rewards also switches on Rewards identity for
+the existing `/app` pages on accqui.com. That is the intended path, but it is a visible change even while
+Events stays hidden.
+
+**Deferred gates (unchanged, owner's accounts):** GitHub Actions billing so CI runs on the merge heads, and the
+Netlify production-branch publishing decision. A1 waits for both.
+
