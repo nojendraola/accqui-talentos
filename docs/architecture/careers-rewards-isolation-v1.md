@@ -127,9 +127,23 @@ do not deploy Cloud Run, create tenants, modify DNS or switch data authority.
 Both builds fail unless all four authority selectors remain `supabase`. This is
 the temporary compatibility position while application data access is still
 Supabase-backed; it is not permission to share a Supabase project between the
-two products. The five product-scoped Secret Manager entries referenced by each
-build must be created before submission. A missing entry fails the build.
+two products. The four product-scoped Secret Manager entries referenced by each
+build must be created before submission. A missing entry fails the build. Both
+builds run as the dedicated `accqui-rw-build-staging` service account and that
+identity receives access only on the exact build secrets.
+
+Google sign-in remains absent from both staging builds until separate OAuth
+clients exist. `_GOOGLE_CLIENT_ID` is empty by default; do not reuse one OAuth
+client across the products.
 
 The Rewards build additionally asserts that financial writes, partner
 invitations and partner provisioning remain off. Those runtime switches must
 also be absent or false on the eventual Cloud Run staging service.
+
+Identity Platform tenant provisioning is separately fail-closed. Run
+`npm run gcp:product-tenants:plan` for a read-only plan. The provisioner mutates
+only `accqui-rewards-staging`, requires an explicit `--apply`, and creates the
+`Accqui-Careers-Stg` and `Accqui-Rewards-Stg` tenants with authentication,
+password signup, email-link signin, client signup and client deletion disabled.
+It never reads or writes users and refuses to repair a pre-existing tenant with
+a weaker posture.

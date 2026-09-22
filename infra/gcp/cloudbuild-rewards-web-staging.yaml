@@ -23,7 +23,6 @@ steps:
       - PRODUCT_SUPABASE_URL
       - PRODUCT_SUPABASE_PUBLISHABLE_KEY
       - PRODUCT_IDENTITY_PLATFORM_API_KEY
-      - PRODUCT_GOOGLE_CLIENT_ID
       - NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
     args:
       - -ceu
@@ -36,7 +35,7 @@ steps:
           --build-arg NEXT_PUBLIC_REWARDS_SUPABASE_URL="$${PRODUCT_SUPABASE_URL}" \
           --build-arg NEXT_PUBLIC_REWARDS_SUPABASE_PUBLISHABLE_KEY="$${PRODUCT_SUPABASE_PUBLISHABLE_KEY}" \
           --build-arg NEXT_PUBLIC_ACCQUI_REWARDS_IDENTITY_PLATFORM_API_KEY="$${PRODUCT_IDENTITY_PLATFORM_API_KEY}" \
-          --build-arg NEXT_PUBLIC_ACCQUI_REWARDS_GOOGLE_CLIENT_ID="$${PRODUCT_GOOGLE_CLIENT_ID}" \
+          --build-arg NEXT_PUBLIC_ACCQUI_REWARDS_GOOGLE_CLIENT_ID="${_GOOGLE_CLIENT_ID}" \
           --build-arg NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY}" \
           --build-arg DEPLOYMENT_VERSION="${BUILD_ID}" \
           --tag "${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}" \
@@ -55,6 +54,7 @@ substitutions:
   _IMAGE_NAME: accqui-web-rewards-staging
   _PRODUCT_SURFACE: rewards
   _SITE_URL: https://rewards-staging.accqui.com
+  _GOOGLE_CLIENT_ID: ""
   _ACCQUI_BEARER_IDENTITY_MODE: supabase
   _ACCQUI_PLATFORM_REPOSITORY_MODE: supabase
   _ACCQUI_OBJECT_STORE_MODE: supabase
@@ -71,10 +71,10 @@ availableSecrets:
       env: PRODUCT_SUPABASE_PUBLISHABLE_KEY
     - versionName: projects/${PROJECT_ID}/secrets/accqui-web-rewards-staging-identity-api-key/versions/latest
       env: PRODUCT_IDENTITY_PLATFORM_API_KEY
-    - versionName: projects/${PROJECT_ID}/secrets/accqui-web-rewards-staging-google-client-id/versions/latest
-      env: PRODUCT_GOOGLE_CLIENT_ID
     - versionName: projects/${PROJECT_ID}/secrets/accqui-web-rewards-staging-server-actions-key/versions/latest
       env: NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
+
+serviceAccount: projects/${PROJECT_ID}/serviceAccounts/accqui-rw-build-staging@${PROJECT_ID}.iam.gserviceaccount.com
 
 options:
   logging: CLOUD_LOGGING_ONLY
