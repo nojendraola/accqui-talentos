@@ -48,8 +48,8 @@ Each item has one tag:
 | 2.4 | Production Rewards settings: `EVENTS_POINTS_SERVICE_ENABLED=true`; `EVENTS_POINTS_API_SERVICE_ACCOUNT` / `_WORKER_` set to the two Events service accounts (added to the allow-list automatically). The migration job must run with #19's image, which re-applies the grants for the points tables. Migrations 015 and 016 are already in Rewards `main`. | TASK |
 | 2.5 | The `events` write capability is needed to **spend points** (reserve). Points stay in the agreed product, so the release includes it (bundle P2). | VERIFIED |
 | 2.6 | Rewards creates a member record the first time a signed-in customer uses a Rewards page (`/v1/points/balance`). Events only looks one up. A customer whose first page was an event could reach Events first and get a misleading 503. **Fixed:** the website makes that same Rewards call before its first Events call in each request; if the record is still missing, Events answers an honest 409 `account_setup_required`. There is no second balance and no email linking. | DEFECT-FIXED (tested); canary C2 confirms it against production |
-| 2.6a | **Production Rewards has never accepted an accqui.com sign-in.** `SUPABASE_AUTH_PROJECT_URL` and its key are empty on all three production revisions (read-only, 22 Sep). Until bundle P2 sets them, no website buyer can be identified. Setting them also turns on Rewards identity for the existing `/app` pages. | VERIFIED (config); TASK (P2) |
-| 2.7 | **Existing points: the link is proved for website-created members, and NOT proved for any other member.** See §12. Launch blocker until it is established where production's existing rent-earned balances sit. | BLOCKER (ID-01, scoped in §12) |
+| 2.6a | `SUPABASE_AUTH_PROJECT_URL` and its key are empty on **all three revisions of the current production Rewards service** (00001–00003, all created 16 Sep; read-only). So today that service cannot identify a website buyer, and bundle P2 must set them. Setting them also turns on Rewards identity for the existing `/app` pages. Anything before this service, and how existing balances were created, is **unknown**. | VERIFIED (current config only); TASK (P2) |
+| 2.7 | **Existing points: the link is proved for website-subject members, and NOT proved for members stored under any other subject.** Where production's rent-earned balances sit is unknown; the prepared aggregate check (§12) answers it. Launch blocker until then. | BLOCKER (ID-01, scoped in §12) |
 
 ## 3. Production QR signing and scanner
 
@@ -246,18 +246,45 @@ provider subject).
   rules). A link is proved by "a verified provider subject or a user-completed authenticated linking
   ceremony", and never by matching email. **No code implements it.**
 
-**What decides whether this blocks launch.**
-- Production Rewards has never accepted a website sign-in (2.6a).
-- Its current configuration has no rent-earning path switched on: automated rent detection and open banking
-  are off, and manual rent evidence is not configured.
-- So wherever production's existing rent-earned balances are, they are **not** on website-created members.
-  They were created some other way (mobile app, or an administrative award).
-- The 17 Sep Supabase-exit preflight reports collisions "against the one project-level Identity Platform
-  account". If that means production has a single app account, the affected population may be tiny. That
-  reading is **not verified**.
-- Settling it needs one **read-only, aggregate** production query, which needs your approval: count of members
-  with a non-zero confirmed balance, grouped by subject kind (`supabase:` versus other). Counts only, no
-  identifiers.
+**What decides whether this blocks launch: provenance is unknown.**
+- The current production service has no website identity configured and no rent-earning route switched on.
+  That describes the service **today**. It does not show what earlier deployments accepted, or how any
+  existing balance was created, and nothing in the deployment or audit history read so far proves either.
+- The prepared check below answers the question from the data itself, without identifiers.
+
+**Prepared read-only check (NOT run; running it against production needs your approval):**
+`accqui-mobile/scripts/db/id01-aggregate-check.sql` (on #19).
+- It uses only existing fields:
+  - `accqui.members.external_auth_subject` and `status`;
+  - the balance view `accqui.member_point_balances`;
+  - `accqui.ledger_entries_current` (`event_type` of `rent_earn` or `rent_evidence_earn`, `state`, `delta_points`).
+- It runs in a `READ ONLY` transaction, which refuses writes (demonstrated locally).
+- It outputs **counts only**, per group: members, members with confirmed points, members with confirmed
+  rent-earned points, and total confirmed rent points. No member id, subject, fingerprint, email or
+  per-person amount is ever selected.
+- **Grouping is by the stored subject format, not by provider.** In this code `external_auth_subject` holds
+  the **raw** subject (`repositories.ts` inserts it unchanged), and the keyed fingerprint lives separately in
+  `auth_subject_fingerprint`. The website path stores `supabase:<uuid>`. The groups are:
+  - `website_supabase_prefix`
+  - `other_subject_format`
+  - `unknown_subject_erased_or_null` (after personal-data erasure)
+  - a self-check group, `fingerprint_shaped_SELF_CHECK_FAIL`
+- Proved on a throwaway local database with synthetic members of every kind; each landed in the right
+  group, with correct counts.
+
+**What it can decide:**
+- whether any confirmed rent-earned points sit on members **not** stored under a website subject;
+- if so, how many members, and the total points involved.
+
+  If that number is zero, ID-01 does not block access to existing rent points at launch.
+
+**What it cannot decide:**
+- **which provider** an "other format" subject came from (there is no stored provenance column);
+- **who** those members are, or whether a given website customer also owns one (it has no identifiers, by
+  design);
+- how or when the points were created, or anything about erased members.
+- If the self-check group is non-zero, subjects are not stored raw in that deployment, and **no**
+  format-based reading of the output is valid.
 
 **Also recorded (future, not launch-blocking today):** when the website moves from Supabase to Identity
 Platform, UIDs are preserved, but Rewards would key the new token by the raw UID rather than
