@@ -27,6 +27,10 @@ const REWARDS_PREVIEW_URL = `http://localhost:${REWARDS_PREVIEW_PORT}`;
 // references every chunk up front, so it could never show that an on-demand
 // chunk was missing from the scanner's offline copy (21 September 2026).
 const PRODUCTION_SERVER = process.env.PLAYWRIGHT_PRODUCTION_SERVER === "true";
+const EXCLUDE_EVENTS = process.env.PLAYWRIGHT_EXCLUDE_EVENTS === "true";
+// The Rewards preview server and projects run locally and in the general CI job
+// (the one that excludes Events). The dedicated Events jobs never start it.
+const REWARDS_PREVIEW = !isCI || EXCLUDE_EVENTS;
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -65,7 +69,9 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: /rewards-preview\//,
+      // A project-level testIgnore REPLACES the top-level one, so the Events
+      // exclusion has to be repeated here.
+      testIgnore: EXCLUDE_EVENTS ? [/rewards-preview\//, /events-.*\.spec\.ts$/] : [/rewards-preview\//],
       use: { ...devices["Desktop Chrome"] },
     },
     // Rewards browser journeys run against a second, development-only server
@@ -73,7 +79,7 @@ export default defineConfig({
     // handlers intercepted per test. They exercise the real client components,
     // validation, focus management and retry behaviour in a browser; they are
     // NOT live Auth, API or ledger evidence (that is staging acceptance).
-    {
+    ...(REWARDS_PREVIEW ? [{
       name: "rewards-preview",
       testMatch: /rewards-preview\/.*\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], baseURL: REWARDS_PREVIEW_URL },
@@ -82,7 +88,7 @@ export default defineConfig({
       name: "rewards-preview-mobile",
       testMatch: /rewards-preview\/.*\.spec\.ts/,
       use: { ...devices["Pixel 7"], baseURL: REWARDS_PREVIEW_URL },
-    },
+    }] : []),
   ],
 
   webServer: [
@@ -100,7 +106,7 @@ export default defineConfig({
       stdout: process.env.PLAYWRIGHT_SERVER_LOG === "true" ? "pipe" : "ignore",
       stderr: "pipe",
     },
-    {
+    ...(REWARDS_PREVIEW ? [{
       command: `npx next dev --port ${REWARDS_PREVIEW_PORT}`,
       url: `${REWARDS_PREVIEW_URL}/app/rent`,
       timeout: 120_000,
@@ -113,6 +119,6 @@ export default defineConfig({
         REWARDS_API_BASE_URL: "http://127.0.0.1:9",
         ACCQUI_NEXT_DIST_DIR: ".next-rewards-preview",
       },
-    },
+    }] : []),
   ],
 });
