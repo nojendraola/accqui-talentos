@@ -6,32 +6,32 @@ type EvidenceCopy = {
 };
 
 const decisionDetails: Record<string, string> = {
-  automatic_checks_passed: "Your payment passed the automatic checks and the points were added to your balance.",
-  details_not_visible: "We could not clearly confirm the payment amount and date. Upload a clearer receipt, confirmation or statement.",
-  recipient_not_visible: "We could not clearly confirm who received the rent. Upload evidence that shows the recipient name.",
+  automatic_checks_passed: "Your document checks passed and the points are confirmed in your balance.",
+  details_not_visible: "We could not clearly read the payment amount and date. Upload a clearer receipt, confirmation or statement.",
+  recipient_not_visible: "We could not clearly read who received the rent. Upload evidence that shows the recipient name.",
   document_unreadable: "We could not read enough of this document. Upload a clearer image or the original PDF.",
   document_already_submitted: "This exact document has already been submitted, so no additional points were issued.",
   month_already_rewarded: "You have already received rent points for this month, so no additional points were issued.",
-  reward_pool_unavailable: "Your payment passed the checks, but rent rewards are temporarily unavailable. No points were issued.",
-  verification_temporarily_unavailable: "We could not complete the automatic check. Please try again later; no points were issued.",
+  reward_pool_unavailable: "Your document checks passed, but rent rewards are temporarily unavailable. No points were issued.",
+  verification_temporarily_unavailable: "We could not complete the document checks. Please try again later; no points were issued.",
 };
 
 const statusLabels: Record<RentEvidenceResult["status"], string> = {
-  processing: "Checking",
-  verified: "Verified",
+  processing: "Checks in progress",
+  verified: "Evidence accepted",
   more_information_required: "Needs clearer evidence",
   duplicate: "Already submitted",
-  not_eligible: "Not eligible",
-  technical_failure: "Try again",
+  not_eligible: "Not accepted",
+  technical_failure: "Check not completed",
 };
 
 const statusDetails: Record<RentEvidenceResult["status"], string> = {
-  processing: "We are checking the document now.",
-  verified: "Your rent payment was verified.",
-  more_information_required: "Upload clearer evidence so we can verify the payment.",
-  duplicate: "This payment or document has already been checked.",
-  not_eligible: "This submission did not receive points.",
-  technical_failure: "The check could not be completed. Please try again later.",
+  processing: "We are checking your evidence. Any points will stay unavailable until the result is confirmed.",
+  verified: "Your document checks passed. Any awarded points are confirmed in your balance.",
+  more_information_required: "Upload clearer evidence so we can complete the document checks.",
+  duplicate: "This evidence has already been checked. No additional points were added.",
+  not_eligible: "The document checks did not result in an eligible rent reward. No points were added.",
+  technical_failure: "The document checks could not be completed. Please try again later; no points were added.",
 };
 
 export function rentEvidenceCopy(item: Pick<RentEvidenceResult, "status" | "decisionCode">): EvidenceCopy {

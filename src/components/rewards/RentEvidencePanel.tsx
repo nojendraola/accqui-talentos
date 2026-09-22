@@ -22,7 +22,7 @@ export async function RentEvidencePanel() {
         <div>
           <span>Opening soon</span>
           <h2>Rent checks are not open yet</h2>
-          <p>Nothing has been uploaded. When rent rewards open, you’ll be able to add a screenshot or statement here and earn points once the payment is confirmed.</p>
+          <p>Nothing has been uploaded. When rent rewards open, you’ll be able to add a screenshot or statement here. Points become spendable only after the evidence is accepted and the award is confirmed.</p>
         </div>
       </section>
     );
@@ -53,7 +53,7 @@ export async function RentEvidencePanel() {
                     <span>{copy.label} · submitted {new Date(item.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
                     <small>{copy.detail}</small>
                   </div>
-                  <b>{item.pointsAwarded > 0 ? `+${item.pointsAwarded.toLocaleString("en-GB")} pts` : "No points"}</b>
+                  <b>{item.status === "verified" && item.pointsAwarded > 0 ? `+${item.pointsAwarded.toLocaleString("en-GB")} pts` : item.status === "processing" ? "Pending" : "No points added"}</b>
                 </div>
               );
             })}

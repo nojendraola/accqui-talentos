@@ -104,7 +104,7 @@ describe("rent evidence upload route", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(gateway.submit).toHaveBeenCalledWith(expect.objectContaining({ amountPounds: 725.5, recipientName: "Northside Lettings" }), expect.any(File), key);
     const body = await response.json();
-    expect(body).toEqual({ ok: true, result: expect.objectContaining({ status: "verified", pointsAwarded: 1000, label: "Verified" }) });
+    expect(body).toEqual({ ok: true, result: expect.objectContaining({ status: "verified", pointsAwarded: 1000, label: "Evidence accepted" }) });
     expect(body.result).not.toHaveProperty("decisionCode");
   });
 

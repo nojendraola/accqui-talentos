@@ -189,10 +189,10 @@ export function RentEvidenceForm() {
         <span className="rent-result__icon">{awarded ? <CheckCircle2 size={26} aria-hidden /> : result.status === "processing" ? <Clock3 size={26} aria-hidden /> : <AlertCircle size={26} aria-hidden />}</span>
         <div>
           <span className="rewards-kicker">{monthLabel(result.tenancyMonth)} · {result.label}</span>
-          <h2 ref={resultRef} tabIndex={-1}>{awarded ? `${result.pointsAwarded.toLocaleString("en-GB")} points added` : result.status === "processing" ? "Still checking your evidence" : result.label}</h2>
+          <h2 ref={resultRef} tabIndex={-1}>{awarded ? `${result.pointsAwarded.toLocaleString("en-GB")} points confirmed` : result.status === "processing" ? "Your evidence is being checked" : result.label}</h2>
           <p>{result.detail}</p>
-          {awarded ? <p className="rent-result__note">These points are now in your confirmed balance. You can spend them with participating local businesses.</p> : null}
-          {result.status === "processing" ? <p className="rent-result__note">You do not need to submit it again. The result will appear in your submissions below.</p> : null}
+          {awarded ? <p className="rent-result__note">These points are confirmed and ready to spend with participating local businesses.</p> : null}
+          {result.status === "processing" ? <p className="rent-result__note">You do not need to submit it again. Points are not spendable while checks are in progress; the confirmed result will appear below.</p> : null}
           <div className="rent-result__actions">
             {awarded ? <Link className="rent-button" href="/app/rewards">Use your points <ArrowRight size={16} aria-hidden /></Link> : null}
             {needsNewDocument ? <button type="button" className="rent-button" onClick={() => startAnother(true)}><RotateCcw size={16} aria-hidden /> Try with a clearer document</button> : null}
@@ -212,8 +212,8 @@ export function RentEvidenceForm() {
     <section className="rewards-rent-upload" aria-labelledby={`${formId}-title`}>
       <div className="rent-upload-intro">
         <span className="rewards-kicker">Free for renters · checked automatically</span>
-        <h2 id={`${formId}-title`}>Check a rent payment</h2>
-        <p>Tell us about one month’s rent and add a screenshot, receipt or statement that shows it. Routine payments are checked automatically in a few moments.</p>
+        <h2 id={`${formId}-title`}>Submit rent evidence</h2>
+        <p>Tell us about one month’s rent and add a screenshot, receipt or statement that shows the payment. We check the document automatically, usually in a few moments.</p>
       </div>
 
       {errorList.length > 0 ? (
@@ -300,19 +300,19 @@ export function RentEvidenceForm() {
           <div className="rent-progress" role="status" aria-live="polite">
             <LoaderCircle className="rewards-check-in__spinner" size={18} aria-hidden />
             <div>
-              <strong>{phase.kind === "uploading" ? `Uploading securely… ${phase.progress}%` : "Checking the payment…"}</strong>
+              <strong>{phase.kind === "uploading" ? `Uploading securely… ${phase.progress}%` : "Checking your document…"}</strong>
               <span>{phase.kind === "uploading" ? "Keep this page open." : "We’re reading the amount, date and recipient. This usually takes a few moments."}</span>
               <progress max={100} value={phase.kind === "uploading" ? phase.progress : undefined} aria-label="Submission progress" />
             </div>
           </div>
         ) : null}
 
-        <button type="submit" disabled={busy}>{busy ? "Checking…" : "Check my rent payment"}</button>
+        <button type="submit" disabled={busy}>{busy ? "Checking…" : "Submit rent evidence"}</button>
       </form>
 
       <div className="rent-privacy">
         <ShieldCheck size={18} aria-hidden />
-        <p>Your document is stored privately and used only to check this payment and prevent misuse. Businesses never see it, and it is never shared publicly. Points are only added after the check confirms the payment—never before.</p>
+        <p>Your document is stored privately and used only to run eligibility checks and prevent misuse. Businesses never see it, and it is never shared publicly. Points become spendable only after the evidence is accepted and the award is confirmed.</p>
       </div>
     </section>
   );
