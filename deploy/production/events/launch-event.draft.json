@@ -14,5 +14,5 @@
   "regularPence": 1500,
   "minimumPence": 1000,
   "allocation": "FILL_IN (whole number of tickets)",
-  "salesCloseAt": "DECIDE: 15 min before start (owner) conflicts with the 30-min checkout window; see launch checklist \u00a711"
+  "salesCloseAt": "2026-09-25T18:15:00Z (19:15 BST; valid if the start is confirmed as 20:00 BST)"
 }

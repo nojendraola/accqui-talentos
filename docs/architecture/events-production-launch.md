@@ -201,14 +201,11 @@ Owner's answers of 22 Sep, as given. Items marked **CONFIRM** or **MISSING** mus
 | Regular price per ticket | £15.00 (1500 pence) |
 | Minimum price per ticket | £10.00 (1000 pence): points can reduce a ticket to £10, never below |
 | Entry conditions | Cultural dress |
-| Sales closing time | 15 minutes before the start. **CONFLICT, see below** |
+| Sales closing time | **19:15 BST (18:15 UTC)**, 45 minutes before an 8 pm start (owner, 22 Sep) |
 
-**Sales close versus the door (a consequence of recorded decisions, not a reopening).** The final scanner pack
-can only be prepared after sales close **and** the 30-minute checkout window has passed (decision 1;
-`scanning.js` readiness). If sales close at 19:45 for an 8 pm start, the pack cannot be prepared before 20:15,
-so **digital admission cannot begin until roughly 20:15–20:20**. To scan from 8 pm, sales must close by about
-19:15 (45 minutes before the start). Choose one: close sales 45 minutes before the start, or keep 15 minutes and
-open doors at about 20:20.
+**Sales close and the door (settled 22 Sep).** The 30-minute checkout window stays. Sales close at 19:15, the
+checkout window ends at 19:45, and the final scanner pack can then be prepared and downloaded before the
+8 pm start (`scanning.js` readiness: sales closed, checkout window passed, no unresolved orders).
 
 **Date.** 25 September is three days away. Selling needs the deferred gates, A1, A2 and A3 first, so this date
 is only reachable if the GitHub and Netlify gates are resolved almost immediately.
@@ -396,7 +393,7 @@ website together) is a product decision for its own review.
 - [x] Title, date, prices (£15 / £10 minimum), entry conditions, sales close: given 22 Sep
 - [ ] MISSING: venue address and city, ticket allocation
 - [ ] CONFIRM: description spelling, full venue name, times (8 pm–midnight?)
-- [ ] DECIDE: sales close 45 min before the start, or doors at about 20:20 (§11)
+- [x] Sales close 19:15 for an 8 pm start; checkout window stays 30 minutes
 
 **Review and confirm**
 - [ ] Buyer refund and cancellation wording, revised 22 Sep (§11)
