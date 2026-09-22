@@ -14,6 +14,7 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { SignInForm } from "@/components/auth/SignInForm";
 import { browserIdentityBootstrap } from "@/lib/auth/browser-identity-config";
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { productLabel, productSignedInHome, productSurface } from "@/lib/product-surface";
 
 export const metadata: Metadata = buildMetadata({
   title: "Sign in",
@@ -27,10 +28,11 @@ export default async function SignInPage({
   searchParams: Promise<{ next?: string }>;
 }) {
   const { next } = await searchParams;
+  const surface = productSurface();
   // Renamed from `safeNext` so it does not shadow the shared helper it now
   // calls; the local prefix check it replaced passed "/\evil.com" into
   // redirect() below.
-  const nextPath = safeNext(next, siteOrigin());
+  const nextPath = safeNext(next, siteOrigin(), productSignedInHome(surface));
   const identity = browserIdentityBootstrap();
 
   // Use the same provider-neutral resolver as protected application guards.
@@ -39,11 +41,11 @@ export default async function SignInPage({
   const currentIdentity = await currentBrowserIdentity();
   if (currentIdentity.ok) redirect(nextPath);
 
-  const signupHref = `/auth/signup${nextPath !== "/portal" ? `?next=${encodeURIComponent(nextPath)}` : ""}`;
+  const signupHref = `/auth/signup${nextPath !== productSignedInHome(surface) ? `?next=${encodeURIComponent(nextPath)}` : ""}`;
 
   return (
     <AuthShell
-      title={<>Sign in to Accqui</>}
+      title={<>Sign in to {productLabel(surface)}</>}
       subtitle={
         <>
           Don&apos;t have an account?{" "}

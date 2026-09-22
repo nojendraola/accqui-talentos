@@ -5,6 +5,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import type { Database } from "./types";
+import { productSupabasePublicConfig } from "./product-config";
 
 /**
  * Build the SSR Supabase client, memoised with React.cache so multiple calls
@@ -16,13 +17,11 @@ import type { Database } from "./types";
  * the SDK crash opaquely later.
  */
 export const supabaseServer = cache(async () => {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url) throw new Error("NEXT_PUBLIC_SUPABASE_URL is not set");
-  if (!key) throw new Error("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is not set");
+  const config = productSupabasePublicConfig();
 
   const cookieStore = await cookies();
-  return createServerClient<Database>(url, key, {
+  return createServerClient<Database>(config.url, config.publishableKey, {
+    cookieOptions: { name: config.cookieName, path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" },
     cookies: {
       getAll() {
         return cookieStore.getAll();

@@ -59,6 +59,22 @@ export const ADMIN_NAV_LINKS: AdminNavLink[] = ADMIN_NAV_SECTIONS.flatMap(
   (section) => section.links,
 );
 
+export type AdminSurface = "main" | "careers" | "rewards";
+
+/** A product deployment never renders navigation into the other product. */
+export function adminNavSections(surface: AdminSurface): AdminNavSection[] {
+  if (surface === "rewards") {
+    return [{ title: "Rent Rewards", links: [{ href: "/admin/rewards", label: "Rewards dashboard" }] }];
+  }
+  if (surface === "careers") {
+    return ADMIN_NAV_SECTIONS.map((section) => ({
+      ...section,
+      links: section.links.filter((link) => link.href !== "/admin/rewards"),
+    })).filter((section) => section.links.length > 0);
+  }
+  return ADMIN_NAV_SECTIONS;
+}
+
 function matchesPrefix(pathname: string, link: AdminNavLink): boolean {
   if (link.exact) return pathname === link.href;
   return pathname === link.href || pathname.startsWith(`${link.href}/`);

@@ -14,10 +14,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ADMIN_NAV_LINKS, isActive } from "@/lib/admin/nav";
+import { adminNavSections, isActive, type AdminSurface } from "@/lib/admin/nav";
 
-export function AdminMobileNav() {
+export function AdminMobileNav({ surface = "main" }: { surface?: AdminSurface }) {
   const pathname = usePathname();
+  const links = adminNavSections(surface).flatMap((section) => section.links);
   const detailsRef = useRef<HTMLDetailsElement>(null);
   // Group 8 fix (audit A2): mirror the native <details>.open state into
   // React so we can expose aria-expanded on the <summary>. ARIA spec
@@ -94,8 +95,8 @@ export function AdminMobileNav() {
         aria-label="Admin"
       >
         <ul className="flex flex-col">
-          {ADMIN_NAV_LINKS.map((link) => {
-            const active = isActive(pathname, link.href);
+          {links.map((link) => {
+            const active = isActive(pathname, link.href, links);
             return (
               <li key={link.href}>
                 <Link

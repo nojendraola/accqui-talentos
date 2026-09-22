@@ -1,20 +1,24 @@
 import "server-only";
 
+import {
+  productCanonicalOrigin,
+  productCookieName,
+  productIdentityPlatformProjectId,
+  productIdentityPlatformTenantId,
+  productSurfaceFromEnv,
+} from "@/lib/product-surface";
+
 export const IDENTITY_PLATFORM_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 export const IDENTITY_PLATFORM_RECENT_AUTH_MAX_AGE_SECONDS = 5 * 60;
-
-const PRODUCTION_SESSION_COOKIE = "__Host-accqui_identity_session";
-const DEVELOPMENT_SESSION_COOKIE = "accqui_identity_session";
-const PRODUCTION_CSRF_COOKIE = "__Host-accqui_identity_csrf";
-const DEVELOPMENT_CSRF_COOKIE = "accqui_identity_csrf";
 
 export function identityPlatformCookieNames(
   env: NodeJS.ProcessEnv = process.env,
 ): { session: string; csrf: string; secure: boolean } {
   const production = env.NODE_ENV === "production";
+  const surface = productSurfaceFromEnv(env);
   return {
-    session: production ? PRODUCTION_SESSION_COOKIE : DEVELOPMENT_SESSION_COOKIE,
-    csrf: production ? PRODUCTION_CSRF_COOKIE : DEVELOPMENT_CSRF_COOKIE,
+    session: productCookieName(surface, "identity-session", production),
+    csrf: productCookieName(surface, "identity-csrf", production),
     secure: production,
   };
 }
@@ -67,14 +71,18 @@ export function identityPlatformSessionConfig(
 ): IdentityPlatformSessionConfig | null {
   if (!identityPlatformServerSessionsEnabled(env)) return null;
 
-  const projectId = (
-    env.ACCQUI_IDENTITY_PLATFORM_PROJECT_ID ?? env.GOOGLE_CLOUD_PROJECT ?? ""
-  ).trim();
-  const tenantId = (env.ACCQUI_IDENTITY_PLATFORM_TENANT_ID ?? "").trim();
+  const projectId = productIdentityPlatformProjectId(env);
+  const surface = productSurfaceFromEnv(env);
+  const tenantId = productIdentityPlatformTenantId(env);
   const production = env.NODE_ENV === "production";
   const cookieNames = identityPlatformCookieNames(env);
   const origin = exactOrigin(
-    (env.ACCQUI_IDENTITY_PLATFORM_SESSION_ORIGIN ?? env.NEXT_PUBLIC_SITE_URL ?? "").trim(),
+    ((surface === "careers"
+      ? env.ACCQUI_CAREERS_IDENTITY_PLATFORM_SESSION_ORIGIN
+      : surface === "rewards"
+        ? env.ACCQUI_REWARDS_IDENTITY_PLATFORM_SESSION_ORIGIN
+        : env.ACCQUI_IDENTITY_PLATFORM_SESSION_ORIGIN
+    ) ?? productCanonicalOrigin(env)).trim(),
     production,
   );
 

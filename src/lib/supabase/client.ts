@@ -2,6 +2,7 @@
 // RLS policies are the security boundary.
 import { createBrowserClient } from "@supabase/ssr";
 import type { Database } from "./types";
+import { productSupabasePublicConfig } from "./product-config";
 
 /**
  * Build the browser Supabase client. Throws a clear message when either
@@ -9,9 +10,19 @@ import type { Database } from "./types";
  * crash opaquely later.
  */
 export function supabaseBrowser() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url) throw new Error("NEXT_PUBLIC_SUPABASE_URL is not set");
-  if (!key) throw new Error("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is not set");
-  return createBrowserClient<Database>(url, key);
+  // Keep every public variable as a direct process.env access so Next can
+  // inline only the selected deployment's browser-safe values.
+  const config = productSupabasePublicConfig({
+    NODE_ENV: process.env.NODE_ENV,
+    NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE: process.env.NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE,
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    NEXT_PUBLIC_CAREERS_SUPABASE_URL: process.env.NEXT_PUBLIC_CAREERS_SUPABASE_URL,
+    NEXT_PUBLIC_CAREERS_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_CAREERS_SUPABASE_PUBLISHABLE_KEY,
+    NEXT_PUBLIC_REWARDS_SUPABASE_URL: process.env.NEXT_PUBLIC_REWARDS_SUPABASE_URL,
+    NEXT_PUBLIC_REWARDS_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_REWARDS_SUPABASE_PUBLISHABLE_KEY,
+  });
+  return createBrowserClient<Database>(config.url, config.publishableKey, {
+    cookieOptions: { name: config.cookieName, path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" },
+  });
 }
