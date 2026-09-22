@@ -11,6 +11,11 @@ export const OBJECT_DATA_CLASSES = [
   "RECRUITMENT",
   "PROPERTY_EVIDENCE",
   "COMMUNITY_CONTENT",
+  // Official artwork for an Accqui event. Its own class, and therefore its own
+  // bucket: this is the only one of the four whose bytes are shown to the
+  // public, and a class boundary is what stops a read path for a poster ever
+  // being pointed at somebody's tenancy evidence.
+  "EVENTS_ARTWORK",
 ] as const;
 
 export type ObjectDataClass = (typeof OBJECT_DATA_CLASSES)[number];
@@ -47,6 +52,7 @@ const DATA_CLASS_PATH: Record<ObjectDataClass, string> = {
   RECRUITMENT: "recruitment",
   PROPERTY_EVIDENCE: "property-evidence",
   COMMUNITY_CONTENT: "community-content",
+  EVENTS_ARTWORK: "events-artwork",
 };
 
 interface BaseObjectRef {

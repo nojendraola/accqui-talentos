@@ -31,10 +31,15 @@ export function RewardsShell({
   children,
   displayName,
   availablePoints,
+  pointsLabel = "Available",
 }: {
   children: React.ReactNode;
   displayName: string;
+  /** Null when the authoritative balance could not be read: shown as "—",
+   *  never replaced by a sample figure. */
   availablePoints: number | null;
+  /** "Sample" in the design preview, so an invented balance is labelled. */
+  pointsLabel?: string;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -82,7 +87,7 @@ export function RewardsShell({
         <header className="rewards-topbar">
           <button className="rewards-menu" onClick={() => setOpen(true)} aria-label="Open navigation"><Menu size={22} /></button>
           <Link href="/app" className="rewards-mobile-brand">Accqui</Link>
-          <Link className="rewards-points-pill" href="/app/activity"><span>Available</span><strong>{availablePoints === null ? "—" : availablePoints.toLocaleString()} pts</strong></Link>
+          <Link className="rewards-points-pill" href="/app/activity"><span>{pointsLabel}</span><strong>{availablePoints === null ? "—" : availablePoints.toLocaleString("en-GB")} pts</strong></Link>
         </header>
         <main id="rewards-main" className="rewards-main">{children}</main>
         <nav className="rewards-bottom-nav" aria-label="Mobile rewards navigation">

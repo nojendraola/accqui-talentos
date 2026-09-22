@@ -1,6 +1,13 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
+
+// Operational screens (the door scanner and event staff tools) must never have
+// controls covered by a floating card: on a phone the fixed card sat over the
+// scan and handover buttons. There the notice renders in the page flow, after
+// the content, so it is still shown and answerable but obstructs nothing.
+const INLINE_PREFIXES = ["/scanner", "/staff/"];
 
 const KEY = "accqui_talentos_cookie_consent";
 
@@ -26,6 +33,8 @@ export function CookieBanner() {
   // Storage events don't fire on the tab that writes them, so we shadow
   // the snapshot in local state once the user clicks.
   const [dismissedHere, setDismissedHere] = useState(false);
+  const pathname = usePathname() ?? "";
+  const inline = INLINE_PREFIXES.some((prefix) => pathname === prefix.replace(/\/$/, "") || pathname.startsWith(prefix));
 
   if (persistedDecision || dismissedHere) return null;
 
@@ -40,7 +49,7 @@ export function CookieBanner() {
   return (
     <div className="dsgn-play">
       <div
-        className="play-cookies"
+        className={inline ? "play-cookies play-cookies--inline" : "play-cookies"}
         role="region"
         aria-label="Cookie consent"
       >

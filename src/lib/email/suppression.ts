@@ -55,15 +55,29 @@ export async function suppressEmail(
   }
 }
 
+/** Three answers, because "we could not look" is not "nothing was found". */
+export type SuppressionStatus = "suppressed" | "not-suppressed" | "unavailable";
+
 /**
- * Whether an address is on the suppression list. Lowercased + trimmed before
- * the lookup. On any error returns false (fails open for the read) — callers
- * additionally exclude suppressed addresses at query time, so a transient read
- * failure here can never cause a send to a suppressed address on its own.
+ * Look the address up and say WHICH of the three happened.
+ *
+ * `isSuppressed` below collapses this to a boolean and fails open, which is
+ * right for the campaign paths: they also exclude suppressed addresses in the
+ * eligibility query, so that read is a second line of defence and a transient
+ * failure cannot send to a suppressed address on its own.
+ *
+ * It is NOT right where this lookup is the ONLY check — the Events ticket route
+ * has no eligibility query behind it, so a failed read that returns false would
+ * send to a suppressed address on the first try. Those callers use this
+ * function and defer on `unavailable`.
  */
-export async function isSuppressed(email: string): Promise<boolean> {
+export async function suppressionStatus(
+  email: string,
+): Promise<SuppressionStatus> {
   const normalised = normaliseEmail(email);
-  if (!normalised) return false;
+  // Nothing to look up. Not a lookup failure: an empty address is rejected by
+  // the caller's own validation long before this.
+  if (!normalised) return "not-suppressed";
 
   try {
     const db = supabaseAdmin();
@@ -76,11 +90,27 @@ export async function isSuppressed(email: string): Promise<boolean> {
       console.error(
         `[suppression] lookup failed for ${normalised}: ${error.message}`,
       );
-      return false;
+      return "unavailable";
     }
-    return data !== null;
+    return data !== null ? "suppressed" : "not-suppressed";
   } catch (err) {
+    // Includes a missing SUPABASE_SERVICE_ROLE_KEY, which throws in
+    // supabaseAdmin(). A deployment with no credential can look up nothing.
     console.error("[suppression] unexpected lookup error (non-fatal):", err);
-    return false;
+    return "unavailable";
   }
+}
+
+/**
+ * Whether an address is on the suppression list. Lowercased + trimmed before
+ * the lookup. On any error returns false (fails open for the read) — callers
+ * additionally exclude suppressed addresses at query time, so a transient read
+ * failure here can never cause a send to a suppressed address on its own.
+ *
+ * Unchanged behaviour, now expressed through `suppressionStatus` so there is
+ * one query and the fail-open decision is visible in one line rather than
+ * buried in two catch blocks.
+ */
+export async function isSuppressed(email: string): Promise<boolean> {
+  return (await suppressionStatus(email)) === "suppressed";
 }

@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
 import { safeNext } from "@/lib/auth/safe-next";
+import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
 import { siteOrigin } from "@/lib/auth/site-origin";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SignInForm } from "@/components/auth/SignInForm";
@@ -25,23 +26,30 @@ export const metadata: Metadata = buildMetadata({
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; reauth?: string }>;
 }) {
-  const { next } = await searchParams;
+  const { next, reauth } = await searchParams;
   const surface = productSurface();
   // Renamed from `safeNext` so it does not shadow the shared helper it now
   // calls; the local prefix check it replaced passed "/\evil.com" into
   // redirect() below.
-  const nextPath = safeNext(next, siteOrigin(), productSignedInHome(surface));
+  const nextPath = safeNext(next, siteOrigin(), DEFAULT_NEXT);
   const identity = browserIdentityBootstrap();
 
-  // Use the same provider-neutral resolver as protected application guards.
-  // In dual mode this redirects only for exact UID equality (or the explicit,
-  // bounded legacy grace), never for a one-sided or mismatched session.
+  // Main's provider-neutral resolver, kept: in dual mode it redirects only for
+  // exact UID equality (or the explicit, bounded legacy grace), never for a
+  // one-sided or mismatched session.
+  //
+  // The `reauth` exception is kept too, and is about a different failure. A
+  // destination can be told by a DOWNSTREAM service that the session it holds
+  // is not usable; without the exception the two disagree in a loop — the
+  // destination redirects here because the session was refused, and this page
+  // redirects straight back because the identity looks fine from here. The
+  // customer sees flicker and never a form.
   const currentIdentity = await currentBrowserIdentity();
-  if (currentIdentity.ok) redirect(nextPath);
+  if (currentIdentity.ok && reauth !== "1") redirect(nextPath);
 
-  const signupHref = `/auth/signup${nextPath !== productSignedInHome(surface) ? `?next=${encodeURIComponent(nextPath)}` : ""}`;
+  const signupHref = `/auth/signup${nextPath !== DEFAULT_NEXT ? `?next=${encodeURIComponent(nextPath)}` : ""}`;
 
   return (
     <AuthShell

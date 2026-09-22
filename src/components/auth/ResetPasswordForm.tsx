@@ -17,6 +17,7 @@ import {
   confirmIdentityPlatformPasswordReset,
   verifyIdentityPlatformPasswordResetCode,
 } from "@/lib/auth/identity-platform-browser";
+import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
 
 type Status =
   | { kind: "idle" }
@@ -127,7 +128,7 @@ export function ResetPasswordForm({
           return;
         }
         router.refresh();
-        router.push(r.redirectTo ?? "/portal");
+        router.push(r.redirectTo ?? DEFAULT_NEXT);
       } catch {
         setStatus({
           kind: "error",

@@ -39,11 +39,12 @@
 // the first parse has already collapsed the "..", so a third round would be
 // identical to the second.
 
-const DEFAULT_NEXT = "/portal";
+import { DEFAULT_NEXT } from "./default-destination";
 
 /**
  * Resolve a caller-supplied `next` into a path that is guaranteed to stay on
- * `origin`, falling back to "/portal".
+ * `origin`, falling back to DEFAULT_NEXT ("/portal" in production; see
+ * default-destination.ts).
  *
  * Deliberately pure and env-free: HashSessionHandler is a client component, so
  * this module is bundled for the browser. The origin is a parameter rather
@@ -65,7 +66,7 @@ export function safeNext(
     // Normalise the caller's origin as well. Callers pass NEXT_PUBLIC_SITE_URL,
     // a request origin, or window.location.origin, and any of those may carry a
     // trailing slash or a path. Comparing against the raw string would fail for
-    // EVERY input, silently sending all legitimate redirects to /portal — a
+    // EVERY input, silently sending all legitimate redirects to the default — a
     // failure no attack test would ever catch.
     base = new URL(origin).origin;
   } catch {
