@@ -54,3 +54,12 @@ export function ticketCodeLabels(trustDomain: string, reference: string): {
     ariaLabel: `Test ticket code for ticket ${reference}. Signed with a development key; not valid for entry.`,
   };
 }
+
+/**
+ * The ticket email's subject prefix. Empty only when this is the live site AND
+ * the service reports that every ticket in the message is PRODUCTION; anything
+ * else, including a missing or unknown value, is marked "[TEST] ".
+ */
+export function ticketEmailLabel(input: { live: boolean; ticketsTrustDomain: unknown }): string {
+  return input.live && input.ticketsTrustDomain === "PRODUCTION" ? "" : "[TEST] ";
+}
