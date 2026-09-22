@@ -27,7 +27,7 @@
 // occupancy, which is wrong for anything a person can do twice.
 
 import { randomUUID } from "node:crypto";
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserUserId } from "@/lib/auth/current-browser-identity";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
 import { logAudit } from "@/lib/audit";
@@ -102,12 +102,6 @@ const MESSAGES: Record<string, string> = {
 const deny = (code: FindingRejection) =>
   ({ ok: false as const, code, message: MESSAGES[code] ?? MESSAGES.FAILED });
 
-async function currentUserId(): Promise<string | null> {
-  const supabase = await supabaseServer();
-  const { data } = await supabase.auth.getUser();
-  return data.user?.id ?? null;
-}
-
 // ── 1. CREATE ──────────────────────────────────────────────────────────────
 
 export interface CreateFindingInput {
@@ -130,7 +124,7 @@ export interface CreateFindingInput {
 export async function createPropertyFinding(
   input: CreateFindingInput,
 ): Promise<CreateFindingResult> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return deny("NOT_ELIGIBLE");
 
   if (!isValidIdempotencyKey(input.idempotencyKey)) return deny("IDEMPOTENCY_KEY_INVALID");
@@ -264,7 +258,7 @@ export async function createPropertyFinding(
  * never having existed, and a later report needs to be able to tell them apart.
  */
 export async function withdrawPropertyFinding(findingId: string): Promise<WithdrawFindingResult> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return deny("NOT_ELIGIBLE");
   if (!isUuid(findingId)) return deny("BAD_REQUEST");
 
@@ -339,7 +333,7 @@ export async function withdrawPropertyFinding(findingId: string): Promise<Withdr
 export async function listPropertyFindings(
   inspectionId: string,
 ): Promise<{ ok: true; findings: PropertyFindingView[] } | { ok: false; code: FindingRejection }> {
-  const userId = await currentUserId();
+  const userId = await currentBrowserUserId();
   if (!userId) return { ok: false, code: "NOT_ELIGIBLE" };
   if (!isUuid(inspectionId)) return { ok: false, code: "BAD_REQUEST" };
 

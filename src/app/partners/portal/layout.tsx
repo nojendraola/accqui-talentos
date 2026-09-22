@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PartnerPortalNav } from "@/components/rewards/PartnerPortalNav";
 import { redirect } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
 import { Logo } from "@/components/ui/Logo";
 
 export const dynamic = "force-dynamic";
@@ -23,9 +23,8 @@ export default async function PartnerPortalLayout({ children }: { children: Reac
   if (process.env.NODE_ENV !== "production" && process.env.ACCQUI_REWARDS_DESIGN_PREVIEW === "true") {
     return <PartnerPortalFrame preview>{children}</PartnerPortalFrame>;
   }
-  const supabase = await supabaseServer();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/auth/signin?next=/partners/portal");
+  const current = await currentBrowserIdentity();
+  if (!current.ok) redirect("/auth/signin?next=/partners/portal");
   // Pages independently verify identity and expose only the user's own assignments.
   return <PartnerPortalFrame>{children}</PartnerPortalFrame>;
 }

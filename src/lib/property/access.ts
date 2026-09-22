@@ -6,13 +6,14 @@
 // around tenancy identity would encode the exact bug this design exists to
 // avoid.
 //
-// Server-only. These read through the service-role client and are the in-code
-// authority check that must precede every write, because the service role
-// bypasses RLS.
+// Server-only. Supabase reads retain the explicit in-code authority check that
+// must precede every service-role write. The Cloud SQL read adapter installs
+// the same verified actor in a bounded transaction and is additionally covered
+// by forced row policies; neither path derives authority from tenancy identity.
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
-import { canActOnProperty, canReadProperty, type OccupancyStatus } from "./occupancy";
+import { propertyRepositoryForActor } from "@/lib/property/repository";
 
 /**
  * Row aliases over the GENERATED schema — projections, not hand-written copies.
@@ -58,32 +59,35 @@ export async function getPropertyAuthority(
   userId: string,
 ): Promise<PropertyAuthority> {
   if (!propertyId || !userId) return NO_AUTHORITY;
-
-  const db = supabaseAdmin();
-  const { data, error } = await db
-    .from("property_occupancies")
-    .select("*")
-    .eq("property_id", propertyId)
-    .eq("user_id", userId)
-    .order("starts_on", { ascending: false });
-
-  if (error) {
-    console.error("[property-access] authority lookup failed:", error.message);
+  try {
+    const authority = await propertyRepositoryForActor(userId).getAuthority(propertyId);
+    const membership = authority.membership;
+    if (!membership) return NO_AUTHORITY;
+    const occupancy: PropertyOccupancyRow = {
+      id: membership.id,
+      property_id: membership.propertyId,
+      user_id: membership.userId,
+      tenancy_id: membership.tenancyId,
+      occupancy_role: membership.role,
+      status: membership.status,
+      can_manage: membership.canManage,
+      starts_on: membership.startsOn,
+      ends_on: membership.endsOn,
+      occupancy_source: membership.source,
+      created_by: membership.createdBy,
+      created_at: membership.createdAt,
+      updated_at: membership.updatedAt,
+    };
+    return {
+      occupancy,
+      canRead: authority.canRead,
+      canManage: authority.canManage,
+    };
+  } catch {
+    // No driver message, actor id, property id or provider-specific detail.
+    console.error("[property-access] authority lookup failed");
     return NO_AUTHORITY;
   }
-
-  const rows = (data ?? []) as PropertyOccupancyRow[];
-  if (rows.length === 0) return NO_AUTHORITY;
-
-  // Prefer an active occupancy; otherwise the most recent by start date.
-  const occupancy = rows.find((r) => r.status === "ACTIVE") ?? rows[0];
-  const status = occupancy.status as OccupancyStatus;
-
-  return {
-    occupancy,
-    canRead: canReadProperty(status),
-    canManage: canActOnProperty(status) && occupancy.can_manage === true,
-  };
 }
 
 /** May this user see the property at all? Includes former occupants. */

@@ -1423,6 +1423,289 @@ any HTTP call, which is why the live credential made no difference.
 **Sending is off again.** The website was restarted from its own env: no `RESEND_API_KEY`
 anywhere in its process tree, no `EVENTS_MAIL_ENABLED`, and the internal route answers 503.
 
+### CI HISTORY RECONCILED — the candidate's green run is real and still stands
+
+GitHub Actions began failing account-wide on billing between **00:48 and 11:26 on
+20 September**; those jobs never start (3–5s) and the annotation reads *"The job was not
+started because recent account payments have failed or your spending limit needs to be
+increased."* That is **not** a test result, and none of it lands on the code.
+
+| Commit | Contents | CI | Reading |
+| --- | --- | --- | --- |
+| **`571489d`** | **CODE** — the artwork feature, 8 files | **success**, run 35477739563, 20 Sep 00:03Z | **The website candidate. Genuine historical evidence, and still valid: every commit after it is documentation only, so the code CI ran against is exactly the code proposed.** |
+| `3bdee98` | docs only | success, 00:19Z | |
+| `1cbc29d` | docs only | success, 00:48Z | last run before billing failed |
+| `38278d2`, `150a100`, `58f3c4a` | docs only | failure, 11:26–11:36Z | **billing, never started** — says nothing about any code |
+
+**Rewards is different and weaker, and must not be described the same way.**
+
+| Commit | Contents | CI |
+| --- | --- | --- |
+| `7cb5b83` | the firebase-admin bump | CI, Staging gate, Container smoke — **all success**, 00:46Z |
+| **`c85562e`** | **CODE** — the tenant fix. **The candidate.** | **all three failed on billing at 11:21Z — NO CI EVIDENCE AT ALL** |
+
+So: the website candidate has a real green run; **the Rewards candidate has none**, only
+local evidence (backend 231/231, root 477/477, `tsc` clean, 35 static checks, and a mutation
+check where removing the guard fails 5 of 7). Its *parent* is green. **Neither candidate may
+be called "green" as a pair until CI re-runs on `571489d` and `c85562e` after billing is
+fixed.**
+
+### gcloud INSTALLED, isolated configuration ready, sign-in pending
+
+`brew install --cask google-cloud-sdk` → **Google Cloud SDK 585.0.0** at
+`/opt/homebrew/share/google-cloud-sdk/bin` (also linked at `/opt/homebrew/bin/gcloud`).
+
+**Isolation verified, not assumed:** configuration `accqui-events-readonly` created with
+`--no-activate` and given `project = accqui-rewards-staging`. `gcloud config configurations
+list` shows `default` still `IS_ACTIVE` with **no account and no project**, and there is
+**no `application_default_credentials.json`** — ADC was deliberately not configured.
+
+Inspection is blocked only on the owner running `gcloud auth login` against that
+configuration; no credential exists yet.
+
+### ROUTE AUDIT AND IAM CORRECTIONS — NOT READY TO PROVISION (20 September 2026)
+
+**`gcloud` is genuinely absent, and so is any credential.** Searched beyond PATH: no binary
+under `$HOME`, `/opt` or `/usr/local`, no Homebrew cask or formula, **no `~/.config/gcloud`
+at all**, and Docker's daemon is not running. So read-only inspection failed for want of a
+client AND a credential, not a role. Minimal install/login steps are written down in §4.7
+and deliberately not run.
+
+**Two corrections that were mine, not the reviewer's to catch:**
+
+1. **The proposed `run.invoker` grant on Rewards would have broken existing clients.**
+   Rewards authenticates callers in the APPLICATION — `createGoogleOidcInvokerVerifier`
+   checks Google issuance, its own URL as audience, and an allowlist of caller emails —
+   which is why the deployed staging API answers **401** rather than being refused at the
+   edge. The mobile app sends a Firebase token to a publicly reachable service and would
+   have been cut off. **The Rewards IAM policy is now not touched at all.**
+2. **The worker was an afterthought in my plan and is first-class in the design.**
+   `config.ts` reads `EVENTS_POINTS_API_SERVICE_ACCOUNT` **and**
+   `EVENTS_POINTS_WORKER_SERVICE_ACCOUNT` separately and refuses to boot with neither.
+   Both are **configuration** on the staging Rewards service; neither is a grant.
+
+**Two credentials coexist, documented in `rewards-adapter.js`:** `Authorization` carries the
+calling service's Google OIDC token from the Cloud Run metadata server (no key anywhere);
+`X-Accqui-Member-Authorization` carries the customer's session, on `reserve` alone. Everything
+after checkout runs on the service identity, "because a payment does not stop mattering when
+an access token expires an hour after checkout".
+
+**Every externally reachable route audited, not asserted.** Orders and `/v1/me/*` resolve the
+member per route (the repository filters `member_ref` in the WHERE clause, so a mismatch is a
+404); staff routes verify identity then read the grant live; scanner routes resolve the device
+once before any body runs; the webhook verifies a Stripe signature over raw bytes.
+**Deliberately open and returning only public data:** health (`{status}` only), the published
+catalogue (through the `published_events` view, so drafts cannot leak), and public ticket
+verification keys (labelled DEVELOPMENT). **The preview flag is a kill switch layered on top,
+never the mechanism** — the staff layout calls the same identity-then-grant check the service
+enforces.
+
+**Cost figure corrected: £6–28/month is INCREMENTAL.** What `accqui-rewards-staging` already
+spends is unrecorded, so the total is **UNKNOWN** and the existing £50 alert should be read,
+not raised blind.
+
+**NOT ASKING TO PROVISION YET.** Two reads outstanding: Cloud SQL tier/headroom/connections,
+and current staging spend. **CI has no evidence on either candidate** — GitHub Actions is
+blocked account-wide on billing; `571489d` and `c85562e` must be re-run and reported before
+either is described as green.
+
+### STAGING: AN ISOLATED ENVIRONMENT ALREADY EXISTS (20 September 2026)
+
+Reading **both** repositories properly found what two drafts had proposed building.
+`accqui-mobile/docs/cto/STAGING_DEPLOYMENT_RECORD.md` records a live, verified, isolated
+staging project: **`accqui-rewards-staging`**, `europe-west2`, its own Cloud SQL instance
+and `accqui` database, `accqui-rewards-api-staging` and `-worker-staging` deployed, a
+migration-job pattern, **its own Identity Platform project**, and **a £50/month budget
+alert already in place**. `/health/ready` 200 against real Cloud SQL; database privilege
+verification 100 passed; the API login cannot create databases or roles.
+
+**Three consequences.**
+
+1. **The 302 imported accounts are excluded by a PROJECT BOUNDARY, not a toggle.** They are
+   platform staging identities in the talentos environment's tenant. `accqui-rewards-staging`
+   is a different Google Cloud project with its own Identity Platform, so the two synthetic
+   test accounts are created there and the platform tenant is never enabled, configured or
+   referenced.
+2. **No load balancer and no IAP.** The existing verified convention is a public `*.run.app`
+   with application authentication — proved in that record: "a protected points request
+   without a Firebase bearer token returns 401", which only the application can answer.
+   That removes the largest cost line. Cloud Run IAM: `allUsers` on the website and the
+   Events API (Stripe must reach the webhook), **Cloud Scheduler only** on the worker, the
+   Events SA only on Rewards. Every Events route already requires a session, a grant, a
+   device credential or a valid Stripe signature. Hardened IAP+LB stays available at
+   +£15–20 and needs no code change.
+3. **Cost revised to £6–28/month**, with the recommendation to raise the existing alert
+   £50 → £75 rather than create a budget. A budget still stops nothing.
+
+**Cloud SQL capacity is still UNKNOWN and is not guessed.** `gcloud`, `gsutil` and `bq` are
+**not installed on this machine**, so the authorised read-only commands could not be run.
+The exact three commands and the exact roles needed (`cloudsql.viewer`, `monitoring.viewer`
+on `accqui-rewards-staging`) are written out in §4.5 of the plan.
+
+**Tenant enforcement shipped as accqui-mobile PR #12**, `c85562e`, isolated branch
+`claude/rewards-identity-tenant-check`. `createIdentityPlatformVerifier` never read
+`firebase.tenant`, and tenanted tokens share the issuer and audience of project-level ones,
+so it accepted every population in the project at once. Now: no tenant configured =
+enforced project-level, a tenanted token is refused; a tenant configured = only that
+tenant, and an untenanted token is refused. Tightening project-level mode was checked, not
+assumed — Supabase is still the production identity authority and the only tenant is
+disabled. **The website verifier on `main` was already tenant-aware** (`actor.ts` verifies
+"signature, audience, issuer, expiry, tenant and user state"); the Rewards backend was the
+one lagging. Seven tests; removing the guard fails five. Backend **231/231**, root
+**477/477**, `tsc` clean, staging static checks **35 passed**.
+
+**Candidate pointer moved after checks passed:** `candidate/events-staging-rewards` →
+`c85562e`, still containing #7, #10, #11 and `main`.
+
+### STAGING PLAN CORRECTED, AND A VERIFIER GAP FOUND (20 September 2026)
+
+Five corrections to the first draft, in `docs/architecture/events-staging-candidate.md`:
+
+1. **Stripe ingress specified.** Signature verification already exists and is already
+   mandatory (HMAC over raw bytes, constant-time, timestamp tolerance; the route refuses
+   every delivery without `STRIPE_WEBHOOK_SECRET`). The Events service runs
+   `internal-and-cloud-load-balancing`, and the load balancer's URL map publishes **only**
+   `/v1/payments/webhook`, with Cloud Armor limiting it to Stripe's ranges. The booking API
+   is not exposed.
+2. **A private Cloud Run URL does not open in a browser** — it needs an `Authorization`
+   header a browser never sends, so "named accounts get run.invoker" was wrong as a
+   browsing story. Corrected to **IAP on an external HTTPS load balancer** at
+   `events-stg.accqui.com`: Google sign-in in any browser or phone decides who reaches the
+   deployment; the application's own Identity Platform login and the Events grants are
+   separate gates and confer nothing on each other.
+3. **REAL GAP FOUND — `createIdentityPlatformVerifier` never reads `firebase.tenant`.**
+   Tenanted Identity Platform tokens carry the same `iss` and `aud` as the project, so the
+   verifier accepts tokens from **any tenant in the project, including production**, and
+   from project-level users. The staging tenant is in that project. **Must be fixed before
+   provisioning**; the smallest change (~8 lines, fail-closed both ways, plus tests) is
+   written out in §5.3 and deliberately **not applied** — it touches production identity
+   paths and wants its own review.
+4. **`roles/cloudsql.client` is instance-level, not database-scoped.** Isolation is
+   PostgreSQL's job: per-service IAM DB users, `REVOKE CONNECT ... FROM PUBLIC`, explicit
+   `GRANT CONNECT` only on the owning database, plus `REVOKE CONNECT` on the existing
+   rehearsal database. The instance is **`accqui-platform-staging`** (PG17, private IP, IAM
+   DB auth, no passwords) and currently holds `accqui_platform_rehearsal_20260917`. Its
+   tier, storage headroom and connection limit are **not recorded here** and must be
+   confirmed; the Rewards ledger instance is owned by accqui-mobile and must be confirmed
+   by that owner.
+5. **£40 was described as a cap; it is an alert.** A budget stops nothing. Cloud SQL is
+   **not** zero-marginal, and auto storage increase is permanent. With the load balancer
+   added — which does not scale to zero — the estimate is **~£22–45/month**, recommended
+   budget **£60** with 50/90/100% alerts. The only reliable stop is manual: delete the
+   services **and the forwarding rule**.
+
+**Rewards dependency update applied** in its own commit `7cb5b83`:
+`firebase-admin` 14.3.0 → 14.4.0, clearing four of six moderate advisories
+(`@google-cloud/storage`, `retry-request`, `teeny-request`, `uuid`). Two remain — `gaxios`
+and `uuid` nested under `@google-cloud/storage`'s own pinned range — and are **not**
+forceable without a breaking change, so they wait for upstream. Backend **477/477**, `tsc`
+clean, staging static checks **35 passed**, audit 6 → 2. **Candidate pointer moved:**
+`candidate/events-staging-rewards` → `7cb5b83`, still containing #7, #10 and `main`.
+
+**Retention and scanner operating policies remain pending and do NOT block this staging
+window** — synthetic accounts, synthetic data. The two stale Stripe orders are left
+untouched.
+
+### INTEGRATED STAGING CANDIDATE — named, not built (20 September 2026)
+
+Ancestry was inspected, and **no integration work was needed**.
+`claude/events-artwork-storage` (#77, `571489d`) already contains every website branch
+including #50 — which reached it through #71 — and current `main`. On accqui-mobile,
+`claude/events-member-resolution` (#11, `cdce020`) already contains #7, #10 and its `main`.
+`git merge-base --is-ancestor` returned CONTAINED for all of them.
+
+So the candidates are pointers to existing commits. Nothing merged, nothing rebased, no
+shared branch rewritten, nothing duplicated:
+
+| Candidate | Repo | Commit |
+| --- | --- | --- |
+| `candidate/events-staging-website` | accqui-talentos | `571489d` |
+| `candidate/events-staging-rewards` | accqui-mobile | `cdce020` |
+
+**Checks:** CI on #77 **success** (run 35477739563); website unit **1,461/1,461**; Events
+service **470/470** as restricted roles; Rewards backend **477/477**; lint 0 errors; `tsc`
+clean; production build passes; Events migrations **001–015 applied in one pass** on an
+empty database. **Dependency audit:** website 0, Events service 0, Rewards **backend 6
+moderate** all via `firebase-admin` (a non-breaking bump to 14.4.0 clears them, not done
+here), accqui-mobile root 14 moderate but **not in the staging path** — the backend has its
+own manifest and imports none of them. No open defects against the candidate.
+
+**The Netlify→Google blocker does not apply.** Inspected before declaring anything missing:
+the website **already runs on Cloud Run** (`accqui-web-production`, `europe-west2`, via
+Firebase Hosting, secrets in Secret Manager scoped to a dedicated runtime identity). The
+workload that needs Google credentials is therefore a Cloud Run service with native ADC —
+no key to create, no policy to weaken. Also already provisioned and reusable: private PG17
+Cloud SQL with separate migration/runtime identities, three private data-class buckets
+(artwork's is a fourth of the same shape), and an isolated Identity Platform tenant with
+302 imported accounts, 301 disabled, currently disabled.
+
+**Three tiers kept apart** in `docs/architecture/events-staging-candidate.md`: isolated test
+accounts (the whole plan); existing-account migration continuity (**blocked on ID-01** — no
+imported account may be enabled, or one human becomes two members); production launch only.
+
+**The plan is written and NOT executed**: one bucket, three service accounts, two databases
+on the existing instance, four private Cloud Run services, six secrets, two new test
+accounts, one Stripe test webhook — `europe-west2`, ~$10–20/month, recommended **£40/month
+budget**. Access by IAM, not obscurity. Rollback is deletion in reverse order; nothing
+touches production or Supabase.
+
+**Deliberately not built: a delivery webhook.** Provider acceptance is the claim —
+`ACCEPTED` with a message id, `DELIVERED` never set.
+
+**The two stale Stripe test orders, inspected read-only and not touched:**
+`events_ticketing_dev / 6ecf4bbe…`, £12.00, `REQUIRES_PAYMENT`, **no** points hold, 1 seat;
+and `events_points_demo / 72889eab…`, £10.00, `REQUIRES_PAYMENT`, **400 points still
+`held`** (hold `b5f1441c…` in `rewards_service_demo`, expired 17 Sep) and 1 of only 10
+seats. The other four open orders in `events_ticketing_dev` are development-provider, not
+Stripe. Releasing them needs specific approval.
+
+**Still pending, with options offered and nothing assumed:** delivery-contact retention, and
+the scanner operating policies including post-pack revocation.
+
+### Event artwork in Cloud Storage — draft PR, `claude/events-artwork-storage`
+
+Worktree `talentos-artwork`, **based on the session-fix branch with current `main`
+merged in**. The merge is the prerequisite, not a cleanup: `src/lib/storage` (main's
+object store, from #74) did not exist in the Events stack, and artwork should not invent
+a second way to put bytes in a bucket. Two conflicts, both resolved keeping main's
+provider-neutral identity reads and this stack's additions on top.
+
+**Artwork is a new data class on the existing contract**, with its own bucket — the only
+one of the four whose bytes are shown to the public, and a class boundary is what stops a
+poster read path resolving into tenancy evidence. The bucket map became `Partial` (a
+made-up bucket name is worse than an absent one) and the constructor's data-class loop is
+derived from `OBJECT_DATA_CLASSES` rather than hand-written — it had already drifted, and
+the compiler then found every map that needed updating.
+
+**A failed upload cannot break existing artwork.** Every upload writes a NEW object under
+a fresh UUID at generation-match 0, so it can only create; the row moves afterwards in the
+event's own `expectedVersion`-guarded PATCH. Validation failure, upload failure and PATCH
+failure all leave the old artwork displayed. No in-place overwrite path exists.
+
+**`EVENTS_ARTWORK_STORE` names the adapter exactly** (`gcs` / `development`), no trimming,
+no case folding, no default, no fallback; the development adapter cannot be constructed in
+production. Staff and customer experience unchanged: same form, same `<img>`, same
+same-origin `/api/events-artwork/...` URL — which under GCS mints a short-lived,
+generation-pinned signed URL per request, so no page or row ever holds one.
+
+**Evidence: `tests/unit/events-artwork-storage.test.ts` 10/10 against a FAKE object store.**
+Adapter selection and every near-miss spelling, the production refusal, server-chosen keys,
+a fresh object id per upload, a failed write recorded nowhere, bytes not matching their
+declared type, unsupported/empty/oversize files, a non-UUID event id, and which object
+names the read path accepts including traversal and another data class.
+**NOT proved: anything about Google Cloud Storage** — no bucket exists, no IAM binding was
+made, no credential is in this codebase, no real signed URL or CORS has been exercised.
+
+**Checks on the merged tree:** unit **1,461/1,461**, lint 0 errors, `tsc` clean.
+
+**The hosted staging request is written down and NOT executed**:
+`docs/architecture/events-artwork-storage.md` — proposed bucket
+`accqui-events-artwork-stg` in `europe-west2` with public-access prevention enforced and
+uniform access enabled (the code refuses a bucket without either), `objectCreator` +
+`objectViewer` on that bucket only, `serviceAccountTokenCreator` on itself for v4 signing,
+**no service-account key** (the org policy stays as it is), and ~**$12/month** dominated by
+egress, with the assumptions stated. Nothing has been created and no spend incurred.
+
 ### FIXED — draft PR, branch `claude/events-tickets-session` (base #73)
 
 **Opening My tickets without a usable session now leads to sign-in, and back.**

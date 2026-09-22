@@ -1,3 +1,5 @@
+"use server";
+
 /**
  * Server-only helper for creating in-app notifications.
  *
@@ -22,7 +24,14 @@
  * a notification failure never blocks the primary action (e.g. a status save).
  */
 
-// Server-only: do not import this file from any "use client" module.
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import {
+  canonicalMemberNotificationId,
+} from "@/lib/member/contract";
+import {
+  memberReadRepository,
+  type MemberNotificationSnapshot,
+} from "@/lib/member";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export interface NotificationPayload {
@@ -62,14 +71,70 @@ export async function createNotification(
     if (error) {
       // Log the failure but never throw — a notification not appearing is
       // far preferable to the primary action failing.
-      console.error("[notifications] Failed to insert notification:", {
-        userId,
+      console.error("[notifications] write failed", {
         kind: n.kind,
-        error: error.message,
+        status: "SUPABASE_WRITE_FAILED",
       });
     }
-  } catch (err) {
+  } catch {
     // Catch anything unexpected (e.g. missing env var) so callers stay safe.
-    console.error("[notifications] Unexpected error:", err);
+    console.error("[notifications] unexpected write failure", {
+      status: "SUPABASE_WRITE_UNAVAILABLE",
+    });
   }
+}
+
+type NotificationReadResult =
+  | { ok: true; snapshot: MemberNotificationSnapshot }
+  | { ok: false; reason: "signed-out" | "unavailable" };
+
+async function verifiedNotificationActor() {
+  const identity = await currentBrowserIdentity();
+  return identity.ok ? { userId: identity.identity.userId } : null;
+}
+
+export async function loadNotificationSnapshot(
+  limit: number,
+): Promise<NotificationReadResult> {
+  const actor = await verifiedNotificationActor();
+  if (!actor) return { ok: false, reason: "signed-out" };
+  try {
+    return {
+      ok: true,
+      snapshot: await memberReadRepository().getNotificationSnapshot(actor, limit),
+    };
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+}
+
+export async function markNotificationRead(
+  notificationId: string,
+): Promise<{ ok: boolean }> {
+  const actor = await verifiedNotificationActor();
+  if (!actor) return { ok: false };
+  let id: string;
+  try {
+    id = canonicalMemberNotificationId(notificationId);
+  } catch {
+    return { ok: false };
+  }
+  const { error } = await supabaseAdmin()
+    .from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("user_id", actor.userId)
+    .is("read_at", null);
+  return { ok: !error };
+}
+
+export async function markAllNotificationsRead(): Promise<{ ok: boolean }> {
+  const actor = await verifiedNotificationActor();
+  if (!actor) return { ok: false };
+  const { error } = await supabaseAdmin()
+    .from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("user_id", actor.userId)
+    .is("read_at", null);
+  return { ok: !error };
 }

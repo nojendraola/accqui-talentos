@@ -6,11 +6,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
-import { supabaseServer } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/auth/safe-next";
 import { siteOrigin } from "@/lib/auth/site-origin";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { SignUpForm } from "@/components/auth/SignUpForm";
+import { browserIdentityMode } from "@/lib/auth/browser-identity-mode";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { registrationAllowed } from "@/lib/auth/end-user-auth-flow";
 
 export const metadata: Metadata = buildMetadata({
   title: "Create account",
@@ -29,9 +31,9 @@ export default async function SignUpPage({
   // redirect() below.
   const nextPath = safeNext(next, siteOrigin());
 
-  const supabase = await supabaseServer();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (user) redirect(nextPath);
+  const currentIdentity = await currentBrowserIdentity();
+  if (currentIdentity.ok) redirect(nextPath);
+  const canRegister = registrationAllowed(browserIdentityMode());
 
   const signinHref = `/auth/signin${nextPath !== "/portal" ? `?next=${encodeURIComponent(nextPath)}` : ""}`;
 
@@ -57,7 +59,7 @@ export default async function SignUpPage({
       }
     >
       <Suspense fallback={<div style={{ minHeight: 360 }} aria-hidden />}>
-        <SignUpForm />
+        <SignUpForm registrationEnabled={canRegister} nextPath={nextPath} />
       </Suspense>
     </AuthShell>
   );

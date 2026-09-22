@@ -1,13 +1,12 @@
 // Settings — Server Component stub. Shows the current admin's role and a
 // placeholder for inviting admins. Full team management is a later phase.
 import type { Metadata } from "next";
-import { supabaseServer } from "@/lib/supabase/server";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { accountPortalReadRepository } from "@/lib/portal";
 import { ROLE_LABELS } from "@/lib/constants/roles";
 
-// Server-rendered on demand. This page reads Supabase, so prerendering it at
-// build time requires credentials the build environment does not (and should not)
-// have — an admin page baked into static HTML at build time is also the wrong
-// shape regardless of env.
+// Server-rendered on demand. This page reads the selected account repository;
+// an admin page baked into static HTML at build time is the wrong shape.
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -25,21 +24,16 @@ const USER_ROLE_LABELS: Record<string, string> = {
 };
 
 export default async function SettingsPage() {
-  const supabase = await supabaseServer();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const current = await currentBrowserIdentity();
 
   // The layout already guaranteed an admin session; this is just for display.
-  const { data: profile } = user
-    ? await supabase
-        .from("profiles")
-        .select("full_name, email, role")
-        .eq("id", user.id)
-        .maybeSingle()
-    : { data: null };
+  const profile = current.ok
+    ? await accountPortalReadRepository()
+        .getOwnProfile({ userId: current.identity.userId })
+        .catch(() => null)
+    : null;
 
-  const roleLabel = profile
+  const roleLabel = profile?.role
     ? (USER_ROLE_LABELS[profile.role] ?? ROLE_LABELS[profile.role] ?? profile.role)
     : "—";
 
@@ -64,7 +58,7 @@ export default async function SettingsPage() {
               Name
             </dt>
             <dd className="mt-1 text-sm text-[var(--brand-ink-admin)]">
-              {profile?.full_name?.trim() || "—"}
+              {profile?.fullName?.trim() || "—"}
             </dd>
           </div>
           <div>

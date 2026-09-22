@@ -7,7 +7,18 @@
 
 BEGIN;
 
-CREATE SCHEMA IF NOT EXISTS accqui_runtime;
+-- The staging ownership bootstrap pre-creates this schema because the
+-- migration identity deliberately has no database-level CREATE privilege.
+-- Avoid PostgreSQL's privilege check for CREATE SCHEMA IF NOT EXISTS when the
+-- exact schema is already present; environments that have not bootstrapped it
+-- still need explicit database CREATE authority and fail closed otherwise.
+DO $runtime_schema$
+BEGIN
+  IF pg_catalog.to_regnamespace('accqui_runtime') IS NULL THEN
+    EXECUTE 'CREATE SCHEMA accqui_runtime';
+  END IF;
+END
+$runtime_schema$;
 REVOKE ALL ON SCHEMA accqui_runtime FROM PUBLIC;
 
 CREATE TABLE IF NOT EXISTS accqui_runtime.schema_migrations (

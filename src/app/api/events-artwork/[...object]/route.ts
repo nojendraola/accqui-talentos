@@ -16,7 +16,11 @@
 // event id, and no other prefix can be requested.
 
 import { NextResponse } from "next/server";
-import { readArtwork } from "@/lib/events/administration/artwork";
+import {
+  artworkAdapter,
+  artworkSignedUrl,
+  readArtwork,
+} from "@/lib/events/administration/artwork";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +29,26 @@ export async function GET(
   { params }: { params: Promise<{ object: string[] }> },
 ) {
   const { object } = await params;
-  const artwork = await readArtwork(object.join("/"));
+  const objectName = object.join("/");
+
+  // With Cloud Storage the bytes are not ours to serve. The route stays as the
+  // page's only artwork URL — so the listing and detail markup do not change
+  // between adapters, and no signed URL is ever written into a page or a row —
+  // and redirects to a short-lived, generation-pinned URL minted per request.
+  if (artworkAdapter() === "gcs") {
+    const url = await artworkSignedUrl(objectName);
+    if (!url) return new NextResponse("Not found", { status: 404 });
+    return NextResponse.redirect(url, {
+      status: 302,
+      headers: {
+        // Never cached by a shared cache: the URL it points at expires, and a
+        // redirect held past that is a broken picture for everybody.
+        "cache-control": "private, no-store",
+      },
+    });
+  }
+
+  const artwork = await readArtwork(objectName);
   if (!artwork) return new NextResponse("Not found", { status: 404 });
 
   return new NextResponse(new Uint8Array(artwork.bytes), {

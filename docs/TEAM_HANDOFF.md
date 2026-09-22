@@ -1,6 +1,6 @@
 # Accqui team handoff
 
-Last updated: 17 September 2026
+Last updated: 18 September 2026
 
 This file is the durable starting point for developers and coding agents on any computer. GitHub synchronises code; these checked-in documents synchronise context. A chat transcript is useful history, but it is not the source of truth for architecture, ownership or release state.
 
@@ -67,9 +67,23 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   replayed and completed durable transitions and retained zero synthetic rows.
   The one-off jobs and temporary source/migration-bucket grants were removed.
   Supabase remains the sole production writer and the Cloud SQL write gate
-  remains off. Next: PII-safe shadow reconciliation preserving waitlist IDs and
-  timestamps, then move the remaining waitlist access paths behind repository
-  contracts before an observation window.
+  remains off.
+- PR #64 now contains the PII-safe waitlist shadow reconciliation. Backup
+  `1789684977919` preceded final SQL operations
+  `479f655a-203b-4df8-b1e5-13ee0000002d` and
+  `b7d9d008-a08d-4487-8442-4d3a0000002d`. Exact commit
+  `fb1e02b9309380cb6610426a18b78de5448442c4` was built as Cloud Build
+  `e9a15bd0-d2d2-41f8-a31f-d3ea4bf79f4e`, digest
+  `sha256:8166b587bb36228b40e3e851e337493c330818eed3155ac8d784694460169e50`.
+  Read-only execution `accqui-platform-waitlist-reconcile-compare-mrczk`
+  matched all 56 source and target rows with no row, field or duplicate-email
+  differences. It used one-request atomic source snapshots, retained no stable
+  row digests and logged only aggregate evidence. The target was already exact,
+  so no apply-mode write ran. The temporary job, storage grants and migration
+  secret grants were removed. Supabase remains authoritative, no deployment has
+  Cloud SQL waitlist writes enabled, and financial/identity/rent/banking paths
+  were untouched. Next: merge PR #64, move remaining waitlist access paths
+  behind repository contracts, then run the observation window.
 - Supabase exit discovery and the accepted shadow foundation are recorded in
   `docs/architecture/gcp-supabase-exit.md`. The read-only production inventory
   found 302 users, 62 public tables, 81 RLS policies and 261 private objects
@@ -94,6 +108,18 @@ The web Rewards work is on `feat/rewards-web-v1`, commit `a811c6a`, with draft P
   establish a session. Both temporary jobs were deleted. Staging foundation
   acceptance is complete. Next: establish direct source export access and get
   separate approval for the founder-controlled identity rehearsal.
+- PR #66 advances the production cutover without changing authority. The
+  isolated production foundation passes least-privilege preflight and all 261
+  private objects (185,232,055 bytes) match the Supabase baseline by checksum.
+  Provider-neutral browser guards are implemented behind Supabase-default,
+  exact-UID dual and Identity Platform modes. Community, recruitment and
+  property now expose read-only Cloud SQL shadow adapters with explicit target
+  gates and rollback-only SQL acceptance; Supabase remains the sole writer.
+  The full local suite passes 1,110 unit tests, 44 GCP contract tests, strict
+  TypeScript and scoped lint. None of the new domain SQL has been applied. Next:
+  obtain approved direct source database access, build a clean transformed
+  production shadow, apply the contracts there, and run row-level reconciliation
+  before scheduling any production write freeze or authority switch.
 
 - Dependency remediation is in PR #24, owned by Codex on
   `fix/rewards-web-dependency-vulnerabilities` (created before this team's

@@ -6,7 +6,10 @@
 // device included it, the device-reported capture time.
 
 import { useCallback, useState } from "react";
-import type { Database } from "@/lib/supabase/types";
+import type {
+  MoveInPhotoRead as PhotoRow,
+  MoveInRoomRead as RoomRow,
+} from "@/lib/record";
 import { PhotoUploader } from "@/components/record/PhotoUploader";
 import {
   deleteRoom,
@@ -20,9 +23,6 @@ import {
   formatMoment,
   useDebouncedSave,
 } from "./shared";
-
-type RoomRow = Database["public"]["Tables"]["move_in_rooms"]["Row"];
-type PhotoRow = Database["public"]["Tables"]["move_in_photos"]["Row"];
 
 const ROOM_NOTES_MAX = 4000;
 const PHOTO_NOTE_MAX = 500;

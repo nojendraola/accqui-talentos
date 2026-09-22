@@ -1,0 +1,29 @@
+steps:
+  - id: build-waitlist-reconciliation
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --file
+      - infra/gcp/Dockerfile.waitlist-reconciliation
+      - --tag
+      - ${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE}:${BUILD_ID}
+      - .
+
+  - id: push-waitlist-reconciliation
+    name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - ${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE}:${BUILD_ID}
+
+images:
+  - ${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE}:${BUILD_ID}
+
+substitutions:
+  _AR_HOST: europe-west2-docker.pkg.dev
+  _REPO: accqui-rewards
+  _IMAGE: accqui-platform-waitlist-reconciliation
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+timeout: 1200s

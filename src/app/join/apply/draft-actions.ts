@@ -11,8 +11,11 @@
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { MAX_ROLE_SELECTIONS } from "@/lib/constants/roles";
+import {
+  normalizeRecruitmentEmail,
+  publicRecruitmentReadRepository,
+} from "@/lib/recruitment/application-repository";
 
-const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Shown when someone starts a NEW application with an email that already has a
@@ -71,12 +74,12 @@ export async function saveDraft(
   | { ok: false; error: string; code?: "already_applied" }
 > {
   const fullName = (basics.full_name ?? "").trim();
-  const email = (basics.email ?? "").trim().toLowerCase();
+  const email = normalizeRecruitmentEmail(basics.email);
 
   if (fullName.length < 1 || fullName.length > 200) {
     return { ok: false, error: "Please enter your name." };
   }
-  if (email.length < 3 || email.length > 254 || !EMAIL_RE.test(email)) {
+  if (!email) {
     return { ok: false, error: "Please enter a valid email." };
   }
   const roleInterests = (basics.role_interests ?? []).slice(0, MAX_ROLE_SELECTIONS);
@@ -99,6 +102,7 @@ export async function saveDraft(
   };
 
   const supabase = supabaseAdmin();
+  const reads = publicRecruitmentReadRepository();
 
   try {
     if (!applicantId) {
@@ -112,12 +116,7 @@ export async function saveDraft(
       //   • a DRAFT row exists     -> resume the most recent one (reuse its id)
       // Resuming never grants submit rights: the OTP gate is per-session client
       // state, so a fresh session must re-verify the email before it can submit.
-      const { data: existingRows, error: lookupErr } = await supabase
-        .from("applicants")
-        .select("id, draft, updated_at")
-        .eq("email", email)
-        .order("updated_at", { ascending: false, nullsFirst: false });
-      if (lookupErr) throw lookupErr;
+      const existingRows = await reads.findByEmail(email);
 
       if ((existingRows ?? []).some((r) => r.draft === false)) {
         return { ok: false, error: ALREADY_APPLIED_MSG, code: "already_applied" };
@@ -143,12 +142,7 @@ export async function saveDraft(
     }
 
     // Update — but only if it's still a draft.
-    const { data: existing, error: readErr } = await supabase
-      .from("applicants")
-      .select("id, draft, email")
-      .eq("id", applicantId)
-      .maybeSingle();
-    if (readErr) throw readErr;
+    const existing = await reads.getDraftGuard(applicantId);
     if (!existing) return { ok: false, error: "Draft not found." };
     if (!existing.draft) return { ok: false, error: "This application has already been submitted." };
 
@@ -183,11 +177,7 @@ export async function saveAnswers(
   const supabase = supabaseAdmin();
   try {
     // Guard: only write to a draft.
-    const { data: app } = await supabase
-      .from("applicants")
-      .select("draft")
-      .eq("id", applicantId)
-      .maybeSingle();
+    const app = await publicRecruitmentReadRepository().getDraftGuard(applicantId);
     if (!app || !app.draft) return { ok: false, error: "Not a draft." };
 
     const rows = answers.map((a) => ({
@@ -244,11 +234,7 @@ export async function createUploadUrl(input: {
   const supabase = supabaseAdmin();
   try {
     // Guard: only mint URLs for an in-progress draft.
-    const { data: app } = await supabase
-      .from("applicants")
-      .select("draft")
-      .eq("id", applicantId)
-      .maybeSingle();
+    const app = await publicRecruitmentReadRepository().getDraftGuard(applicantId);
     if (!app) return { ok: false, error: "Draft not found." };
     if (!app.draft) {
       return { ok: false, error: "This application has already been submitted." };
@@ -323,11 +309,7 @@ export async function recordUpload(
   const supabase = supabaseAdmin();
   try {
     // Guard: only attach files to an in-progress draft.
-    const { data: app } = await supabase
-      .from("applicants")
-      .select("draft")
-      .eq("id", applicantId)
-      .maybeSingle();
+    const app = await publicRecruitmentReadRepository().getDraftGuard(applicantId);
     if (!app) return { ok: false, error: "Draft not found." };
     if (!app.draft) {
       return { ok: false, error: "This application has already been submitted." };
@@ -357,21 +339,8 @@ export async function getAnswers(
   applicantId: string,
 ): Promise<Record<string, string>> {
   if (!applicantId) return {};
-  const supabase = supabaseAdmin();
   try {
-    const { data: app } = await supabase
-      .from("applicants")
-      .select("draft")
-      .eq("id", applicantId)
-      .maybeSingle();
-    if (!app || !app.draft) return {};
-    const { data: rows } = await supabase
-      .from("candidate_answers")
-      .select("question_key,answer")
-      .eq("applicant_id", applicantId);
-    const answers: Record<string, string> = {};
-    for (const r of rows ?? []) answers[r.question_key] = r.answer ?? "";
-    return answers;
+    return await publicRecruitmentReadRepository().getDraftAnswers(applicantId);
   } catch (err) {
     console.error("getAnswers error:", err);
     return {};
@@ -402,23 +371,10 @@ export async function findDraftForCurrentUser(): Promise<string | null> {
   const { data: { user } } = await supabaseRls.auth.getUser();
   if (!user) return null;
 
-  const supabase = supabaseAdmin();
-  const email = user.email?.toLowerCase() ?? "";
-  // Match by user_id OR by email — the linking on OTP success sets user_id,
-  // but we also accept email-only matches as a fallback.
-  const orFilters = email
-    ? `user_id.eq.${user.id},email.eq.${email}`
-    : `user_id.eq.${user.id}`;
-
-  const { data } = await supabase
-    .from("applicants")
-    .select("id, draft, updated_at")
-    .or(orFilters)
-    .eq("draft", true)
-    .order("updated_at", { ascending: false })
-    .limit(1);
-
-  return data?.[0]?.id ?? null;
+  return publicRecruitmentReadRepository().findLatestDraftForCandidate({
+    userId: user.id,
+    email: user.email ?? null,
+  });
 }
 
 export async function getDraft(applicantId: string): Promise<{
@@ -426,46 +382,12 @@ export async function getDraft(applicantId: string): Promise<{
   answers: Record<string, string>;
 } | null> {
   if (!applicantId) return null;
-  const supabase = supabaseAdmin();
   try {
-    const { data: app } = await supabase
-      .from("applicants")
-      .select(
-        "full_name,email,phone,country,state,city,university,role_interests,role_other,linkedin_url,portfolio_url,github_url,twitter_url,availability,draft,email_verified_at",
-      )
-      .eq("id", applicantId)
-      .maybeSingle();
-    if (!app || !app.draft) return null;
-
-    const { data: answerRows } = await supabase
-      .from("candidate_answers")
-      .select("question_key,answer")
-      .eq("applicant_id", applicantId);
-
-    const answers: Record<string, string> = {};
-    for (const r of answerRows ?? []) {
-      answers[r.question_key] = r.answer ?? "";
-    }
-
+    const snapshot = await publicRecruitmentReadRepository().getDraft(applicantId);
+    if (!snapshot) return null;
     return {
-      basics: {
-        full_name: app.full_name,
-        email: app.email,
-        phone: app.phone,
-        country: app.country,
-        state: app.state,
-        city: app.city,
-        university: app.university,
-        role_interests: app.role_interests ?? [],
-        role_other: app.role_other,
-        linkedin_url: app.linkedin_url,
-        portfolio_url: app.portfolio_url,
-        github_url: app.github_url,
-        twitter_url: app.twitter_url,
-        availability: app.availability,
-        email_verified_at: app.email_verified_at,
-      },
-      answers,
+      basics: { ...snapshot.basics },
+      answers: { ...snapshot.answers },
     };
   } catch (err) {
     console.error("getDraft error:", err);

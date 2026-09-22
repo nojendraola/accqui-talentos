@@ -14,22 +14,23 @@
 // a public "rename any profile" RPC — the precise opposite of what extracting it
 // is for. Hence a plain server-only module.
 //
-// ── THE BOUNDARY IS `id = userId`, AND IT IS IN CODE ───────────────────────
-// Both functions run on the SERVICE ROLE, which bypasses RLS (AGENTS.md). There
-// is therefore no policy underneath to catch a missing predicate: the
-// `.eq("id", userId)` in each query IS the authorization check. `userId` is
-// always a verified identity — `resolveActor` for the API, `auth.getUser()` for
-// the web action — and is never read from a request body.
+// ── THE BOUNDARY IS THE VERIFIED `userId` ──────────────────────────────────
+// Reads go through the account/portal repository, which uses that UID both in
+// the Supabase predicate and in Cloud SQL's transaction-scoped actor context.
+// The rename remains a Supabase-only service-role write during migration and
+// therefore keeps its explicit `.eq("id", userId)` authorization predicate.
+// `userId` is always resolved by the caller's verified identity boundary and
+// is never accepted from a profile request body.
 //
 // ── DISCLOSURE: `profiles` IS A RECRUITMENT TABLE ──────────────────────────
 // It carries `role`, `university`, `city` and `avatar_url` from the hiring
 // product. The renter app needs a name and an email, so those two columns are
-// named explicitly and nothing else is selected. `select("*")` is forbidden
-// here: it would hand a renter client the hiring product's authorisation model
-// (`role`) plus personal data no account screen asked for, and it would keep
-// doing so silently every time a column is added to the table.
+// named explicitly and nothing else is returned. `select("*")` is forbidden:
+// it would hand a renter client hiring data no account screen asked for and
+// would keep doing so silently every time a column is added to the table.
 import "server-only";
 
+import { accountPortalReadRepository } from "@/lib/portal";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 
 /**
@@ -98,25 +99,20 @@ export type ProfileNameUpdateResult =
  * never reach a response.
  */
 export async function getOwnProfile(userId: string): Promise<ProfileReadResult> {
-  const { data, error } = await supabaseAdmin()
-    .from("profiles")
-    // Explicit projection, never "*". See the disclosure note at the top.
-    .select("full_name, email")
-    // The authority check. Service role bypasses RLS, so this predicate is the
-    // only thing standing between a caller and someone else's row.
-    .eq("id", userId)
-    .maybeSingle();
-
-  if (error) {
-    console.error("[account] read own profile error:", error.message);
+  try {
+    const profile = await accountPortalReadRepository().getOwnProfile({ userId });
+    if (!profile) return { ok: false, reason: "NOT_PROVISIONED" };
+    return {
+      ok: true,
+      profile: { fullName: profile.fullName, email: profile.email },
+    };
+  } catch {
+    console.error("[account-read]", {
+      operation: "own_profile",
+      status: "failed",
+    });
     return { ok: false, reason: "QUERY_FAILED" };
   }
-  // `.maybeSingle()` gives `{ data: null, error: null }` for no row. Under the
-  // service role that genuinely means the row is absent — there is no policy
-  // that could be hiding it — so this is the provisioning invariant failing.
-  if (!data) return { ok: false, reason: "NOT_PROVISIONED" };
-
-  return { ok: true, profile: { fullName: data.full_name, email: data.email } };
 }
 
 /**
@@ -156,7 +152,10 @@ export async function updateOwnProfileName(
     .maybeSingle();
 
   if (error) {
-    console.error("[account] update profile name error:", error.message);
+    console.error("[account-write]", {
+      operation: "update_own_profile_name",
+      status: "failed",
+    });
     return { ok: false, reason: "QUERY_FAILED" };
   }
   if (!data) return { ok: false, reason: "NOT_PROVISIONED" };

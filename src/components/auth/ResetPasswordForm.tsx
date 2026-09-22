@@ -1,26 +1,76 @@
 "use client";
 
-// Reset-password confirmation form — shown at /auth/reset AFTER the user
-// clicks the link in their recovery email. By the time they land here:
-//   - Supabase's verify endpoint has set a "recovery" session
-//   - OR HashSessionHandler has parsed an implicit-flow hash + setSession'd
-// Either way, they have an active session that allows updatePassword.
+// Reset-password confirmation form — shown after the recovery email link.
+// Supabase mode updates the recovery session established by its callback.
+// Identity Platform mode verifies and consumes its tenant-bound OOB code.
+// Dual mode is intentionally unavailable: one code cannot safely update two
+// password authorities without splitting otherwise matching identities.
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { updatePasswordAction } from "@/app/auth/actions";
+import type { BrowserIdentityBootstrap } from "@/lib/auth/browser-identity-types";
+import { passwordResetAuthority } from "@/lib/auth/end-user-auth-flow";
+import {
+  clearIdentityPlatformBrowserSession,
+  confirmIdentityPlatformPasswordReset,
+  verifyIdentityPlatformPasswordResetCode,
+} from "@/lib/auth/identity-platform-browser";
 
 type Status =
   | { kind: "idle" }
+  | { kind: "checking" }
   | { kind: "sending" }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string }
+  | { kind: "invalid" }
+  | { kind: "unavailable" }
+  | { kind: "complete" };
 
-export function ResetPasswordForm() {
+export function ResetPasswordForm({
+  identity = { mode: "supabase", identityPlatform: null },
+  actionMode,
+  oobCode,
+}: {
+  identity?: BrowserIdentityBootstrap;
+  actionMode?: string;
+  oobCode?: string;
+}) {
   const router = useRouter();
+  const authority = passwordResetAuthority(identity.mode);
+  const hasIdentityPlatformResetInput = Boolean(
+    identity.identityPlatform && actionMode === "resetPassword" && oobCode,
+  );
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [status, setStatus] = useState<Status>(() =>
+    authority === "identity-platform"
+      ? hasIdentityPlatformResetInput
+        ? { kind: "checking" }
+        : { kind: "invalid" }
+      : authority === "blocked"
+        ? { kind: "unavailable" }
+        : { kind: "idle" },
+  );
   const [, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (authority !== "identity-platform") return;
+    const config = identity.identityPlatform;
+    if (!config || actionMode !== "resetPassword" || !oobCode) return;
+
+    let active = true;
+    void verifyIdentityPlatformPasswordResetCode(config, oobCode)
+      .then(() => {
+        if (active) setStatus({ kind: "idle" });
+      })
+      .catch(() => {
+        if (active) setStatus({ kind: "invalid" });
+      });
+    return () => {
+      active = false;
+    };
+  }, [actionMode, authority, identity.identityPlatform, oobCode]);
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -34,17 +84,97 @@ export function ResetPasswordForm() {
       setStatus({ kind: "error", message: "Pick at least 8 characters." });
       return;
     }
+    if (password.length > 200) {
+      setStatus({ kind: "error", message: "Pick no more than 200 characters." });
+      return;
+    }
 
     setStatus({ kind: "sending" });
     startTransition(async () => {
-      const r = await updatePasswordAction(password);
-      if (!r.ok) {
-        setStatus({ kind: "error", message: r.message });
+      if (authority === "identity-platform") {
+        const config = identity.identityPlatform;
+        if (!config || !oobCode) {
+          setStatus({ kind: "invalid" });
+          return;
+        }
+        try {
+          await confirmIdentityPlatformPasswordReset(config, oobCode, password);
+          try {
+            await clearIdentityPlatformBrowserSession();
+          } catch {
+            // Reset links are normally opened signed out. If a stale session
+            // cannot be cleared, do not expose endpoint detail; the password
+            // change still succeeded and protected pages re-verify revocation.
+          }
+          setPassword("");
+          setConfirm("");
+          setStatus({ kind: "complete" });
+        } catch {
+          setStatus({ kind: "invalid" });
+        }
         return;
       }
-      router.refresh();
-      router.push(r.redirectTo ?? "/portal");
+
+      if (authority === "blocked") {
+        setStatus({ kind: "unavailable" });
+        return;
+      }
+
+      try {
+        const r = await updatePasswordAction(password);
+        if (!r.ok) {
+          setStatus({ kind: "error", message: r.message });
+          return;
+        }
+        router.refresh();
+        router.push(r.redirectTo ?? "/portal");
+      } catch {
+        setStatus({
+          kind: "error",
+          message: "Something went wrong. Please try again.",
+        });
+      }
     });
+  }
+
+  if (status.kind === "checking") {
+    return <p role="status" className="play-auth__success-body">Checking your reset link…</p>;
+  }
+
+  if (status.kind === "invalid") {
+    return (
+      <div role="alert" className="play-auth__success">
+        <div className="play-auth__success-title">This reset link can&apos;t be used.</div>
+        <p className="play-auth__success-body">It may have expired or already been used.</p>
+        <Link href="/auth/forgot" className="play-auth__textlink">
+          Request a new link
+        </Link>
+      </div>
+    );
+  }
+
+  if (status.kind === "unavailable") {
+    return (
+      <div role="alert" className="play-auth__success">
+        <div className="play-auth__success-title">Password reset is temporarily unavailable.</div>
+        <p className="play-auth__success-body">Please try again shortly.</p>
+        <Link href="/auth/signin" className="play-auth__textlink">
+          Back to sign-in
+        </Link>
+      </div>
+    );
+  }
+
+  if (status.kind === "complete") {
+    return (
+      <div role="status" aria-live="polite" className="play-auth__success">
+        <div className="play-auth__success-title">Password updated.</div>
+        <p className="play-auth__success-body">Sign in with your new password.</p>
+        <Link href="/auth/signin?reset=success" className="play-btn play-btn-primary play-auth__submit">
+          Continue to sign-in
+        </Link>
+      </div>
+    );
   }
 
   const sending = status.kind === "sending";
@@ -61,6 +191,7 @@ export function ResetPasswordForm() {
         name="password"
         required
         minLength={8}
+        maxLength={200}
         autoFocus
         autoComplete="new-password"
         placeholder="Pick something only you know"
@@ -81,6 +212,7 @@ export function ResetPasswordForm() {
           name="confirm"
           required
           minLength={8}
+          maxLength={200}
           autoComplete="new-password"
           placeholder="Type it again"
           value={confirm}
