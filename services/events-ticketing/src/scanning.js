@@ -347,7 +347,9 @@ export class ScanningRepository {
       select count(*)::int as n from ticketing.payment_events e
         join ticketing.payment_intents p on p.provider_intent_id = e.provider_intent_id
         join ticketing.orders o on o.id = p.order_id
-       where o.event_id = $1 and e.outcome = 'ESCALATED'`, [eventId]);
+       where o.event_id = $1 and e.outcome = 'ESCALATED'
+         and not exists (select 1 from ticketing.attention_acknowledgements k
+                          where k.kind = 'PAYMENT_EVENT' and k.ref = e.provider_event_id)`, [eventId]);
     if (escalations.rows[0].n > 0) {
       notes.push({ code: "PAYMENT_ESCALATIONS", message: `${escalations.rows[0].n} payment event(s) for this event were escalated for review. They do not block preparation. Refunds and disputes are handled manually; a refunded ticket stays valid until staff mark it not valid for entry.` });
     }

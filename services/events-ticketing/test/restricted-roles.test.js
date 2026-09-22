@@ -248,6 +248,11 @@ describe("restricted database roles", { skip: SKIP }, () => {
       await denied("update ticketing.tickets set member_ref = 'dev:thief'");
       await denied("delete from ticketing.tickets");
       await denied("update ticketing.ticket_signing_keys set trust_domain = 'DEVELOPMENT'");
+      // 017 and 018 are insert-only records of what a person decided.
+      await denied("update ticketing.ticket_entry_revocations set note = 'x'");
+      await denied("delete from ticketing.ticket_entry_revocations");
+      await denied("update ticketing.attention_acknowledgements set note = 'x'");
+      await denied("delete from ticketing.attention_acknowledgements");
     });
   });
 

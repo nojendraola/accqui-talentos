@@ -531,6 +531,17 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
           return send(res, 200, await payments.retryAbandoned({
             outboxId: seg[4], staffRef: actor.ref, requestId }), requestId);
         }
+        // A person acknowledges one attention item (018). Changes nothing else.
+        if (req.method === "POST" && seg[3] === "attention" && seg[4] === "acknowledgements" && seg.length === 5) {
+          const actor = await staff(req, { action: "payments.attention.acknowledge", requestId });
+          if (!payments) {
+            return send(res, 503, { code: "payments_unavailable",
+              message: "Payments are not available on this instance", requestId }, requestId);
+          }
+          const body = await readJson(req);
+          return send(res, 200, await payments.acknowledgeAttention({
+            kind: body.kind, ref: body.ref, note: body.note, actor, requestId }), requestId);
+        }
         // Payments needing a person. A READ.
         if (req.method === "GET" && seg[3] === "attention" && seg.length === 4) {
           await staff(req, { action: "payments.attention.read", requestId });

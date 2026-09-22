@@ -467,6 +467,48 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
       assert.equal((await orders.get(order.id, m)).status, "PAID");
     });
 
+    it("lets a person acknowledge each escalation, which clears it from the queue and changes nothing else", async () => {
+      const m = member();
+      const { order, intentId } = await payable(m);
+      await webhook("payment_intent.succeeded", intentId, { amount_received: order.payablePence });
+      await payments.drainOutbox({ orderId: order.id });
+      const refunds = [];
+      for (const type of ["charge.refunded", "refund.created"]) {
+        const result = await chargeEvent(type, intentId, { refunded: true, amount_refunded: order.payablePence });
+        refunds.push(`${result.eventId}:ESCALATED`);
+      }
+      const queued = async () => (await payments.attentionQueue({ limit: 1000 })).escalations
+        .map((e) => e.provider_event_id).filter((id) => refunds.includes(id)).sort();
+      assert.deepEqual(await queued(), [...refunds].sort(), "both escalations are waiting");
+
+      const actor = { kind: "STAFF", ref: "dev:accqui-admin" };
+      await assert.rejects(payments.acknowledgeAttention({ kind: "PAYMENT_EVENT", ref: refunds[0], note: "", actor }),
+        (e) => e.code === "note_required" && e.httpStatus === 422);
+      await assert.rejects(payments.acknowledgeAttention({ kind: "ABANDONED_WORK", ref: refunds[0], note: "retried", actor }),
+        (e) => e.code === "invalid_request", "abandoned work is retried, not acknowledged");
+      await assert.rejects(payments.acknowledgeAttention({ kind: "PAYMENT_EVENT", ref: "evt_nothing:ESCALATED", note: "n/a", actor }),
+        (e) => e.code === "attention_item_not_found" && e.httpStatus === 404);
+
+      const note = "Refunded manually in Stripe; tickets marked not valid for entry";
+      const first = await payments.acknowledgeAttention({ kind: "PAYMENT_EVENT", ref: refunds[0], note, actor });
+      assert.equal(first.alreadyAcknowledged, false);
+      assert.deepEqual(await queued(), [refunds[1]], "only the acknowledged one leaves");
+      const again = await payments.acknowledgeAttention({ kind: "PAYMENT_EVENT", ref: refunds[0], note: "other", actor });
+      assert.equal(again.alreadyAcknowledged, true);
+      assert.equal(again.note, note, "the first acknowledgement stands");
+      await payments.acknowledgeAttention({ kind: "PAYMENT_EVENT", ref: refunds[1], note, actor });
+      assert.deepEqual(await queued(), []);
+
+      // Nothing else moved: the events stay escalated, the order stays paid.
+      const { rows } = await pool.query(
+        "select outcome from ticketing.payment_events where provider_event_id = any($1)", [refunds]);
+      assert.deepEqual(rows.map((r) => r.outcome), ["ESCALATED", "ESCALATED"]);
+      assert.equal((await orders.get(order.id, m)).status, "PAID");
+      // And the acknowledgement itself cannot be rewritten, even by the owner.
+      await assert.rejects(pool.query(
+        "update ticketing.attention_acknowledgements set note = 'x' where ref = $1", [refunds[0]]), /immutable/);
+    });
+
     it("escalates a dispute whose payment_intent is null (documented as nullable)", async () => {
       const result = await chargeEvent("charge.dispute.created", null,
         { id: `du_${randomUUID().slice(0, 12)}`, object: "dispute", charge: `ch_${randomUUID().slice(0, 12)}`, payment_intent: null });

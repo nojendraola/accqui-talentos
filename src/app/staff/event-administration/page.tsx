@@ -56,6 +56,9 @@ export default async function EventAdministrationListPage() {
       <p>
         <Link className="ev-cta" href="/staff/event-administration/new">
           <Plus size={16} aria-hidden /> Create an event
+        </Link>{" "}
+        <Link className="ev-cta ev-cta--ghost" href="/staff/event-administration/attention">
+          Needs attention
         </Link>
       </p>
 

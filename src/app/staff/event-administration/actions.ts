@@ -302,6 +302,34 @@ export async function transitionAction(
 }
 
 /**
+ * Acknowledge one attention item (migration 018): a person looked at it and
+ * says what they did. It resolves nothing and changes nothing else. Abandoned
+ * work is not acknowledgeable; it is retried.
+ */
+export async function acknowledgeAttentionAction(
+  _previous: AdminFormState, form: FormData,
+): Promise<AdminFormState> {
+  guard();
+  const kind = text(form, "kind");
+  const ref = text(form, "ref");
+  const note = text(form, "note");
+  if ((kind !== "PAYMENT_EVENT" && kind !== "TICKET_DELIVERY") || !ref || ref.length > 255) {
+    return { status: "error", message: "That form is out of date. Reload the page and try again.", values: submitted(form) };
+  }
+  if (!note || note.length < 3) {
+    return { status: "error", message: "Say what was done about it (for example: refunded manually in Stripe).",
+      values: submitted(form) };
+  }
+  try {
+    await staffCall("orders/attention/acknowledgements", { method: "POST", body: { kind, ref, note } });
+  } catch (error) {
+    return failure(error, form);
+  }
+  revalidatePath("/staff/event-administration/attention");
+  return { status: "ok", message: "Acknowledged." };
+}
+
+/**
  * Mark one ticket NOT VALID FOR ENTRY, with a note saying why.
  *
  * The refunded-ticket admission procedure (DECISIONS, 23 Sep 2026). It is not a

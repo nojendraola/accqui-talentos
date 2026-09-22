@@ -294,6 +294,19 @@ export const findTicketsByReference = (reference: string) =>
   staffCall<{ items: StaffTicket[] }>(`tickets?reference=${encodeURIComponent(reference)}`)
     .then((r) => r.items);
 
+/** What is waiting for a person (payments.js attentionQueue). Acknowledged
+ *  items (migration 018) are already left out by the service. */
+export interface AttentionQueue {
+  escalations: { provider_event_id: string; event_type: string; provider_intent_id: string | null;
+    detail: string | null; received_at: string }[];
+  abandoned: { id: string; kind: string; order_id: string | null; attempts: number; last_error: string | null;
+    created_at: string }[];
+  unresolvedDeliveries: { order_id: string; attempts: number; last_error: string | null; first_attempt_at: string | null;
+    updated_at: string }[];
+}
+
+export const getAttention = () => staffCall<AttentionQueue>("orders/attention");
+
 export const listAudit = (eventId: string) =>
   staffCall<{ items: StaffAuditEntry[] }>(`events/${encodeURIComponent(eventId)}/audit`)
     .then((r) => r.items);
