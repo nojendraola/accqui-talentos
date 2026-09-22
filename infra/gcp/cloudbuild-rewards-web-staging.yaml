@@ -13,6 +13,7 @@ steps:
         test "${_ACCQUI_OBJECT_STORE_MODE}" = "supabase"
         test "${_ACCQUI_AUTHORISATION_CONTEXT_MODE}" = "supabase"
         test "${_REWARDS_FINANCIAL_WRITES_ENABLED}" = "false"
+        test "${_REWARDS_REDEMPTIONS_ENABLED}" = "false"
         test "${_REWARDS_PARTNER_INVITATIONS_ENABLED}" = "false"
         test "${_REWARDS_PARTNER_PROVISIONING_ENABLED}" = "false"
 
@@ -60,6 +61,7 @@ substitutions:
   _ACCQUI_OBJECT_STORE_MODE: supabase
   _ACCQUI_AUTHORISATION_CONTEXT_MODE: supabase
   _REWARDS_FINANCIAL_WRITES_ENABLED: "false"
+  _REWARDS_REDEMPTIONS_ENABLED: "false"
   _REWARDS_PARTNER_INVITATIONS_ENABLED: "false"
   _REWARDS_PARTNER_PROVISIONING_ENABLED: "false"
 
