@@ -166,3 +166,31 @@ and the worker finish the payable work already in flight.
 4. Only then hide the pages by unsetting `EVENTS_SURFACE_ENABLED` on the web. Stop the scheduler only after
    the outbox is empty.
 5. Nothing is deleted. Orders, tickets, payments and admissions stay as records.
+
+## Production commercial policy: PINNED, and why a plain `main` build is wrong
+
+**Production runs the policy artefact `e86c27ff1e621f6b8bb50d88c4710e856d10a47b1cea693e7f23ff3373427444`,
+which is the approved policy plus one line, `"manualRentEvidence": false`.** It is the file as committed in
+accqui-mobile `336f815`, before that flag was flipped to `true` for staging in `edfab90`.
+
+- `ACCQUI_APPROVED_POLICY_SHA256` on `accqui-rewards-api-production` is that digest. The startup check
+  refuses any image whose policy file does not hash to it, so a wrong build cannot take traffic — it fails
+  closed, which is how this was caught on 22 Sep.
+- The owner approved the **disabled** position (22 Sep) and declined enabling manual rent evidence in
+  production. The runtime switch `FEATURE_MANUAL_RENT_EVIDENCE` stays unset (off), and the code refuses to
+  start unless the runtime switch and the policy agree (`assertRuntimeFeaturePolicyParity`).
+- The previous approved policy, `d4f344c5…`, predates the feature and omits the line entirely. The merged
+  code requires every feature flag to be present and boolean, so that file can no longer start. Adding the
+  line as `false` is the smallest artefact that keeps the same commercial position.
+
+**Building production Rewards (until this is settled in the repository):**
+1. Export merged `main`.
+2. Replace `governance/v1-commercial-policy.json` with `git show 336f815:governance/v1-commercial-policy.json`.
+3. Verify: `shasum -a 256 governance/v1-commercial-policy.json` = `e86c27ff…`, and that this file is the only
+   difference from `main`.
+4. Build with `infra/gcp/cloudbuild.yaml` and `_APPLY=0`, then deploy the digest.
+
+**Drift warning.** `main` carries the staging policy (`manualRentEvidence: true`, `32afa5c5…`) and its schema
+now requires `true`. A plain build from `main` therefore produces an image production will REFUSE, and
+"fixing" that by moving the approved digest would silently enable the feature commercially. The lasting fix is
+a per-environment policy artefact, agreed with the workstream that owns the rent work; it is not done here.
