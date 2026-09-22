@@ -23,6 +23,12 @@ import { test, expect, type Page } from "@playwright/test";
 
 const ADMIN = "/staff/event-administration";
 
+/** Why the upload control is absent. The directory alone selects nothing:
+ *  `artworkStoreAvailable()` needs the store named, and for "development" a
+ *  directory and a non-production preview as well. */
+const NO_ARTWORK_STORE =
+  "No artwork store selected: EVENTS_ARTWORK_STORE is not \"gcs\", nor \"development\" with EVENTS_DEV_ARTWORK_DIR set.";
+
 test.skip(process.env.EVENTS_E2E_STAFF !== "true",
   "Needs a booking service with EVENTS_STAFF_ADMIN set; the CI events job sets EVENTS_E2E_STAFF.");
 
@@ -224,9 +230,9 @@ test.describe("event administration", () => {
     const id = await createDraft(page, title, "10");
 
     const upload = page.getByTestId("upload-artwork");
-    // Skip rather than fail where the preview has no artwork directory: the
-    // store is optional and administration is usable without it.
-    test.skip(await upload.count() === 0, "This preview has no EVENTS_DEV_ARTWORK_DIR.");
+    // Skip rather than fail where the preview has no artwork store: the store
+    // is optional and administration is usable without it.
+    test.skip(await upload.count() === 0, NO_ARTWORK_STORE);
 
     await upload.locator('input[type="file"]').setInputFiles({
       name: "poster.png", mimeType: "image/png", buffer: onePixelPng(),
@@ -269,7 +275,7 @@ test.describe("event administration", () => {
   test("a file that is not an image is refused, whatever it says it is", async ({ page }) => {
     await createDraft(page, unique("BadArtwork"), "10");
     const upload = page.getByTestId("upload-artwork");
-    test.skip(await upload.count() === 0, "This preview has no EVENTS_DEV_ARTWORK_DIR.");
+    test.skip(await upload.count() === 0, NO_ARTWORK_STORE);
 
     // It declares image/png; the bytes are not a PNG. The declared type is
     // chosen by the caller, so the leading bytes are checked as well.
