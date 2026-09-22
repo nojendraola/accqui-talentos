@@ -61,19 +61,47 @@ before `_GOOGLE_CLIENT_ID` is populated for either product.
 Both builds retained Supabase compatibility authority and kept financial
 writes, partner invitations and partner provisioning off.
 
-## Remaining before staging deployment
+## Private Cloud Run staging deployment
 
-1. Create one least-privilege runtime service account per product.
-2. Store one server-only Supabase secret key per product and grant it only to
-   the matching runtime identity.
-3. Deploy each digest as a private Cloud Run service first.
-4. Run signed-out route-boundary and health checks through authenticated
-   operator access.
-5. Rebuild with the accepted service origin or configure the accepted staging
+The accepted digests are deployed as two private Cloud Run services in
+`europe-west2`:
+
+| Product | Service | Revision | Runtime identity |
+| --- | --- | --- | --- |
+| Careers | `accqui-web-careers-staging` | `accqui-web-careers-staging-00001-tzw` | `accqui-web-careers-stg@accqui-rewards-staging.iam.gserviceaccount.com` |
+| Rent Rewards | `accqui-web-rewards-staging` | `accqui-web-rewards-staging-00001-vfb` | `accqui-web-rewards-stg@accqui-rewards-staging.iam.gserviceaccount.com` |
+
+Both services require Cloud Run IAM authentication. An unauthenticated health
+request returned `403`, neither service IAM policy contains `allUsers` or
+`allAuthenticatedUsers`, and authenticated operator health checks returned
+`200` with the expected immutable build IDs.
+
+Each runtime identity has access only to its matching product's Supabase URL,
+publishable key, Identity Platform browser API key, Server Actions key and
+server-only Supabase secret key. Cross-product access checks returned zero and
+neither runtime identity has a project-level IAM role. Secret payloads were
+streamed directly from the authenticated provider CLI into Secret Manager and
+were not printed or stored locally.
+
+The route-boundary smoke test passed:
+
+- Careers `/careers` returned `200`, `/app` redirected to `/careers`, and the
+  Rewards overview API returned `404`.
+- Rent Rewards `/app` redirected to its own sign-in page, `/portal` redirected
+  to `/app`, and the Careers candidate API returned `404`.
+
+Identity Platform server sessions, cross-product legacy grace, Cloud SQL/GCS
+writes, AI/property/move-in processing, outbox processing, financial writes,
+partner invitations, partner provisioning, rent evidence, visit check-in,
+banking and voice storage are explicitly disabled on both services.
+
+## Remaining staging acceptance gates
+
+1. Rebuild with the accepted service origin or configure the accepted staging
    subdomains, then add only the matching Supabase callback allowlist.
-6. Create one synthetic account per product and run cross-login, cookie, reset,
+2. Create one synthetic account per product and run cross-login, cookie, reset,
    administration and data-isolation acceptance.
-7. Keep both Identity Platform tenants disabled until their separate OAuth and
+3. Keep both Identity Platform tenants disabled until their separate OAuth and
    session acceptance passes.
 
 Do not expose either service publicly, configure production DNS, enable Google
