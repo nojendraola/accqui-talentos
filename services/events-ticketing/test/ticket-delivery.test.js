@@ -394,7 +394,7 @@ describe("who may say where the tickets go",
     return { status, body: payload ? JSON.parse(payload) : null };
   }
 
-  async function bookAs(sessions, session, deliveryEmail, { websiteToken } = {}) {
+  async function bookAs(sessions, session, deliveryEmail, { websiteToken, serviceToken = WEBSITE_TOKEN } = {}) {
     const { createApp } = await import("../src/api.js");
     const { createRewardsStaffAuthorizer, createRewardsMemberAuthorizer } =
       await import("../src/authorization.js");
@@ -404,7 +404,7 @@ describe("who may say where the tickets go",
       authorizer: createRewardsStaffAuthorizer(rewards),
       memberAuthorizer: createRewardsMemberAuthorizer(rewards),
       rewards,
-      env: { NODE_ENV: "test", EVENTS_CONTACT_ASSERTION_TOKEN: WEBSITE_TOKEN },
+      env: { NODE_ENV: "test", EVENTS_CONTACT_ASSERTION_TOKEN: serviceToken },
     });
     const { rows: ev } = await pool.query(`
       insert into ticketing.events
@@ -455,6 +455,22 @@ describe("who may say where the tickets go",
       [created.body.id]);
     assert.equal(rows[0].email, "account@example.test");
     assert.equal(rows[0].source, "website-account-verified");
+  });
+
+  it("reads the service's copy of the secret trimmed, as the website does", async () => {
+    // A secret created with `gcloud secrets create --data-file=-` from echo or
+    // openssl keeps its trailing newline. The website trims its copy; the
+    // service compared its copy raw, so the lengths differed and every buyer's
+    // address was silently dropped — no ticket email, and nothing to say why.
+    const sessions = new Map();
+    const token = randomUUID();
+    sessions.set(token, `accqui:${randomUUID()}`);
+    const created = await bookAs(sessions, token, "account@example.test",
+      { websiteToken: WEBSITE_TOKEN, serviceToken: `${WEBSITE_TOKEN}\n` });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const { rows } = await pool.query(
+      "select email from ticketing.order_delivery_contacts where order_id = $1", [created.body.id]);
+    assert.equal(rows[0]?.email, "account@example.test");
   });
 
   it("refuses a wrong or absent assertion, and still takes the booking", async () => {

@@ -148,7 +148,9 @@ function deliveryContact(value, actor, headers, env) {
   // The caller must be a verified individual...
   if (actor?.source !== "rewards-verified") return null;
   // ...AND must be the website, asserting what it read from that session.
-  const expected = env?.EVENTS_CONTACT_ASSERTION_TOKEN;
+  // Trimmed, as the website trims its copy and the preflight measures it: a
+  // secret stored with a trailing newline must not silently drop every address.
+  const expected = env?.EVENTS_CONTACT_ASSERTION_TOKEN?.trim();
   if (typeof expected !== "string" || expected.length < 24) return null;
   const presented = headers?.["x-accqui-contact-assertion"];
   if (typeof presented !== "string" || presented.length !== expected.length) return null;
