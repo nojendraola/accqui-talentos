@@ -54,7 +54,7 @@ function keys() {
 
 // Minimal, valid single-page PDF describing a synthetic rent payment.
 function syntheticPdf(label, transactionReference = label) {
-  const text = `BT /F1 12 Tf 50 750 Td (Synthetic staging rent receipt ${label}) Tj 0 -20 Td (Payment completed Transaction ID: ${transactionReference}) Tj 0 -20 Td (Paid to Northside Lettings 725.50 GBP 01 Sep 2026) Tj ET`;
+  const text = `BT /F1 12 Tf 50 750 Td (Synthetic staging rent receipt ${label}) Tj 0 -20 Td (Payment completed Transaction ID: ${transactionReference}) Tj 0 -20 Td (Paid to Northside Lettings 725.50 GBP 01/09/2026) Tj ET`;
   const objs = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
