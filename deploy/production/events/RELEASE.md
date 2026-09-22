@@ -183,12 +183,23 @@ accqui-mobile `336f815`, before that flag was flipped to `true` for staging in `
   code requires every feature flag to be present and boolean, so that file can no longer start. Adding the
   line as `false` is the smallest artefact that keeps the same commercial position.
 
-**Building production Rewards (until this is settled in the repository):**
-1. Export merged `main`.
-2. Replace `governance/v1-commercial-policy.json` with `git show 336f815:governance/v1-commercial-policy.json`.
-3. Verify: `shasum -a 256 governance/v1-commercial-policy.json` = `e86c27ff…`, and that this file is the only
-   difference from `main`.
-4. Build with `infra/gcp/cloudbuild.yaml` and `_APPLY=0`, then deploy the digest.
+**How production gets that policy: a MOUNTED FILE, not a rebuilt image.**
+The image is built from `main` unchanged, so every repository test still runs, including the one that asserts
+the repository's own policy file. Production then supplies its approved artefact at runtime:
+
+- Secret `accqui-rewards-commercial-policy-production`, **version 1**, holds the approved policy. Its stored
+  content hashes to `e86c27ff…` (verified after creation).
+- The Rewards service mounts that **pinned version** (never `latest`) at
+  `/etc/accqui/policy/v1-commercial-policy.json`, and `ACCQUI_POLICY_PATH` points there.
+- Read access: `accqui-rw-api-production` only.
+- `loadApprovedLaunchPolicy` reads whatever `ACCQUI_POLICY_PATH` names and hashes it against
+  `ACCQUI_APPROVED_POLICY_SHA256`, so the check is untouched — and the approved artefact is now versioned in
+  Secret Manager rather than baked into an image.
+- Substituting the file inside the image is the WRONG route: `backend/src/__tests__/policy.test.ts` asserts the
+  repository artefact says `true`, so such a build fails its own tests (measured, 22 Sep).
+
+**To change the approved policy later:** add a new secret version, verify its hash, then update
+`ACCQUI_APPROVED_POLICY_SHA256` and the mounted version together in one revision. A mismatch fails closed.
 
 **Drift warning.** `main` carries the staging policy (`manualRentEvidence: true`, `32afa5c5…`) and its schema
 now requires `true`. A plain build from `main` therefore produces an image production will REFUSE, and
