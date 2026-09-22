@@ -25,8 +25,30 @@ export type RewardsViewModel = {
   journeys: readonly RewardJourneyView[];
 };
 
+const EVENT_TITLES: Record<string, string> = {
+  rent_earn: "Rent reward",
+  rent_evidence_earn: "Rent reward",
+  partner_spend_earn: "Local purchase reward",
+  journey_milestone_earn: "Journey bonus",
+  referral_earn: "Referral reward",
+  adjustment_earn: "Account adjustment",
+  voucher_redeem: "Local reward voucher",
+  gift_card_redeem: "Gift card",
+  giveaway_entry_redeem: "Giveaway entry",
+  loyalty_transfer_redeem: "Points transfer",
+  event_ticket_redeem: "Event ticket",
+  reversal: "Correction",
+  expiry_debit: "Points expired",
+};
+
+const STATE_LABELS: Record<string, string> = {
+  pending: "Pending",
+  confirmed: "Confirmed",
+  reversed: "Reversed",
+};
+
 function titleFromEvent(eventType: string): string {
-  return eventType
+  return EVENT_TITLES[eventType] ?? eventType
     .replace(/[_-]+/g, " ")
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
@@ -75,7 +97,7 @@ export async function getRewardsViewModel(): Promise<RewardsViewModel> {
         slug: partner.id,
         name: partner.name,
         category: partner.category,
-        distance: "Nearby",
+        distance: primary ? primary.postcode.trim().split(/\s+/)[0] : "Local",
         area: primary ? `${primary.address}, ${primary.postcode}` : "Location available in the app",
         headline: partner.featuredOffer?.title ?? `Earn ${partner.pointsPerVisit.toLocaleString()} points per visit`,
         detail: partner.featuredOffer?.description ?? partner.description,
@@ -89,7 +111,7 @@ export async function getRewardsViewModel(): Promise<RewardsViewModel> {
     const activity: PointsActivity[] = snapshot.activity.map((entry) => ({
       id: entry.id,
       title: titleFromEvent(entry.eventType),
-      detail: `Ledger entry · ${titleFromEvent(entry.state)}`,
+      detail: STATE_LABELS[entry.state] ?? titleFromEvent(entry.state),
       date: displayDate(entry.createdAt),
       points: entry.deltaPoints,
       state: entry.state === "pending" ? "pending" : "confirmed",

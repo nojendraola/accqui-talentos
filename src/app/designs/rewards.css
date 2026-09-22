@@ -502,3 +502,51 @@
 @media (prefers-reduced-motion: reduce) {
   .rewards-check-in__spinner { animation: none; }
 }
+
+/* Redemption journey (web V1). */
+.rewards-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.offer-hero { padding: clamp(24px, 4vw, 40px); border-radius: 24px; color: var(--rw-ink); }
+.offer-hero > span { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.offer-hero h1 { margin: 8px 0; font-size: clamp(30px, 5vw, 46px); letter-spacing: -.03em; }
+.offer-hero p { max-width: 60ch; margin: 0; line-height: 1.5; }
+.offer-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; margin-top: 16px; }
+.offer-cost, .offer-terms, .voucher-card { padding: clamp(22px, 3vw, 30px); border: 1px solid var(--rw-line); border-radius: 22px; background: #fff; }
+.offer-cost h2 { margin: 6px 0 14px; font-size: 32px; letter-spacing: -.02em; }
+.offer-cost dl { display: grid; gap: 10px; margin: 0 0 18px; }
+.offer-cost dl div { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--rw-line); font-size: 14px; }
+.offer-cost dt { color: var(--rw-muted); }
+.offer-cost dd { margin: 0; font-weight: 700; text-align: right; }
+.offer-terms h2 { margin: 0 0 10px; font-size: 20px; }
+.offer-terms h3 { margin: 16px 0 4px; font-size: 14px; }
+.offer-terms p { margin: 0; color: var(--rw-muted); line-height: 1.55; white-space: pre-line; }
+.redeem-panel { display: grid; gap: 12px; }
+.redeem-panel__short { margin: 0; color: var(--rw-muted); }
+.redeem-confirm { padding: 16px; border: 2px solid var(--rw-blue); border-radius: 16px; background: var(--rw-blue-soft); }
+.redeem-confirm:focus { outline: none; }
+.redeem-confirm h3 { margin: 0 0 6px; font-size: 16px; }
+.redeem-confirm p { margin: 0; color: #384152; font-size: 13px; line-height: 1.5; }
+.voucher-card { margin-bottom: 16px; }
+.voucher-card__head { display: grid; grid-template-columns: 52px 1fr; gap: 16px; align-items: start; }
+.voucher-card h1 { margin: 6px 0; font-size: clamp(26px, 4vw, 34px); letter-spacing: -.02em; }
+.voucher-card__head p { margin: 0; color: var(--rw-muted); }
+.voucher-card.is-redeemed .rent-result__icon { background: #e3f6ec; color: var(--rw-green); }
+.voucher-card.is-reserved .rent-result__icon, .voucher-card.is-revealed .rent-result__icon { background: var(--rw-blue-soft); color: var(--rw-blue); }
+.voucher-reveal { display: grid; gap: 12px; margin-top: 22px; }
+.voucher-code { display: grid; gap: 8px; justify-items: center; padding: 24px 18px; border-radius: 20px; background: var(--rw-navy); color: #fff; text-align: center; }
+.voucher-code:focus { outline: 3px solid var(--rw-blue); outline-offset: 3px; }
+.voucher-code .rewards-kicker { color: #aebbe0; }
+.voucher-code strong { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: clamp(30px, 8vw, 46px); letter-spacing: .12em; word-break: break-all; }
+.voucher-code p { max-width: 42ch; margin: 0; color: #c6cfe4; font-size: 13px; line-height: 1.5; }
+.voucher-countdown { padding: 6px 12px; border-radius: 99px; background: rgba(255,255,255,.12); font-variant-numeric: tabular-nums; font-weight: 700; }
+.voucher-hint { margin: 8px 0 0; color: var(--rw-muted); font-size: 13px; line-height: 1.5; }
+.voucher-receipt { display: flex; align-items: center; gap: 8px; margin-top: 18px; padding: 14px 16px; border-radius: 14px; background: var(--rw-paper); font-size: 14px; }
+.rewards-open-vouchers, .rewards-partner-offers { margin: 18px 0; padding: 20px; border: 1px solid var(--rw-line); border-radius: 20px; background: #fff; }
+.rewards-open-vouchers h2, .rewards-partner-offers h2 { margin: 0 0 10px; font-size: 20px; }
+.rewards-open-vouchers a, .rewards-partner-offers a, .rewards-redemption-history a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 10px 4px; border-top: 1px solid var(--rw-line); color: var(--rw-ink); text-decoration: none; }
+.rewards-open-vouchers small, .rewards-partner-offers small, .rewards-redemption-history small { display: block; color: var(--rw-muted); }
+.rewards-partner-offers p { margin: 0; color: var(--rw-muted); }
+.rewards-reward-card__cta { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 10px; padding: 0 14px; border-radius: 11px; background: var(--rw-navy); color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; }
+@media (max-width: 760px) {
+  .offer-grid { grid-template-columns: 1fr; }
+  .voucher-card__head { grid-template-columns: 1fr; }
+}

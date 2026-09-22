@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { RewardsShell } from "@/components/rewards/RewardsShell";
 import { getOwnProfile } from "@/lib/account/profile";
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { isVisitCheckInEnabled } from "@/lib/rewards/gateway";
 import { getRewardsViewModel } from "@/lib/rewards/view-model";
 
 export const dynamic = "force-dynamic";
@@ -23,5 +24,5 @@ export default async function RewardsLayout({ children }: { children: React.Reac
     ? profile.profile.fullName?.trim() || profile.profile.email.split("@")[0] || "Member"
     : "Member";
   const rewards = await getRewardsViewModel();
-  return <RewardsShell displayName={displayName} availablePoints={rewards.mode === "unavailable" ? null : rewards.balance.available}>{children}</RewardsShell>;
+  return <RewardsShell displayName={displayName} availablePoints={rewards.mode === "unavailable" ? null : rewards.balance.available} showJourneys={isVisitCheckInEnabled()}>{children}</RewardsShell>;
 }

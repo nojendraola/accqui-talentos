@@ -73,13 +73,31 @@ Verdict: **B** — today a business cannot be made visible to renters from the w
   tests, 7 browser journeys × desktop and Pixel 7 (Playwright project
   `rewards-preview`, axe clean, no horizontal overflow).
 
+## Changed in `codex/rewards-redemption-journey-v1` (stacked)
+
+- `/app/offer/[id]`: live quote with exact cost, available points, code
+  validity, restrictions and terms; explicit confirm step; reservation with a
+  key minted at render (kept on transport failure, replaced after a refusal);
+  quote-changed / insufficient / capacity / limit refusals in plain English.
+- `/app/vouchers/[id]`: live status from `GET /v1/redemptions/:id`; code shown
+  only on request, never cached; re-showing rotates the code (the API stores a
+  hash only); countdown with minute-level screen-reader announcements;
+  redeemed receipt; expired/released explains the points were returned.
+- `/app/rewards`: cards link to offer detail (no one-click spend), open
+  vouchers listed first, history uses plain labels. Wallet buttons removed.
+- Partner page: real address and the partner's offers; placeholder button and
+  "directions available at launch" removed. Invented "Nearby" distance replaced
+  by the postcode district.
+- Account page: Careers `/portal/*` links removed; privacy, terms, support and
+  account-deletion guidance linked. Journeys navigation hidden while visit
+  check-in is off. Ledger rows use plain event names.
+- Web self-service deletion still needs backend work: the API returns
+  `web_account_deletion_unavailable` for Supabase identities (`api.ts:217`).
+
 ## Next highest-priority work (in order)
 
-1. Renter redemption: offer detail with quote and terms → explicit confirm →
-   voucher screen with countdown that survives reload (`GET /v1/redemptions/:id`)
-   → redeemed/expired status. Remove Wallet buttons.
-2. Account: Rewards-owned account page with data deletion via
-   `DELETE /v1/member/account`; stop linking to Careers `/portal/*`.
+1. Backend: Supabase-identity account deletion including rent evidence objects.
+2. Staging browser acceptance of rent + redemption + business validation.
 3. Admin ops bridge (server-side, super-admin re-check) for publish/hide,
    offer review, rent exceptions, reversal, reconciliation, audit.
 4. Business: surface load failures, funding fields, analytics endpoint + UI.
