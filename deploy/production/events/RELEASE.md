@@ -140,8 +140,9 @@ can buy. "Canary" here means unannounced, not restricted.
 
 1. `gcloud run services update accqui-web-production --update-env-vars EVENTS_SURFACE_ENABLED=true`. Publish the event
    only on the owner's approval of its details. The owner has accepted that anyone who finds a published event can buy.
-2. Canary checks C1–C4 (launch checklist §9): one real purchase by the owner and one declined card, then
-   straight away the rollback step 1 rehearsal if anything is wrong.
+2. Canary checks (launch checklist §9). No live decline test: declines are covered in Stripe test mode. The
+   owner's real purchase (C3) and any refund each need their own explicit authorisation. If anything is wrong,
+   rollback step 1 straight away.
 
 ## Bundle O: open sales publicly
 

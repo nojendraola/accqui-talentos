@@ -99,18 +99,36 @@ Each item has one tag:
 | 7.1 | Recovery routes already exist: overdue orders, "attention" (payment/fulfilment/refund escalations), outbox drain and retry, settle, cancel attempt, release. | VERIFIED |
 | 7.2 | Nothing notified anyone. **Now:** every 5-minute worker pass logs one ERROR line, `events attention required` (counts only), while the attention list is non-empty. `deploy/production/events/monitoring-attention-alert.json` alerts on it at most hourly, and `monitoring-readiness-alert.json` alerts when the API's readiness uptime check fails. Proven locally: a worker pass over a database with abandoned items logged the line. Nothing is created in Cloud Monitoring until P1. | DEFECT-FIXED (signal); TASK (create policies at P1); alert email pending confirmation (§11) |
 | 7.3 | The owner checks the staff attention list and receives the alerts (decision 8). | DONE (pending account confirmation, §11) |
-| 7.4 | Refunded ticket at the door: procedure D1 below (a do-not-admit list of ticket references). Not a feature: a refund changes nothing in the ticket or the pack. | DRAFT, for your review (not yet approved) |
+| 7.4 | Refunded ticket at the door: procedure D1 below (a **paper** list of ticket references kept by the owner and the door). Not a feature: a refund changes nothing in the order, the ticket or the scanner pack (verified in code, below). | DRAFT, for your review (not yet approved) |
 | 7.5 | Lost or dead scanner: the existing rule stands; decided (a). See D2. | DONE |
 
-### D1. Refund issued after tickets exist (draft for your review; manual, not a feature)
-1. A refund is made **only in the Stripe dashboard**, by the owner. It appears in the staff "attention" list
-   as an escalated refund, and now triggers the attention alert.
-2. The owner looks up the order in staff administration → Orders, notes each ticket **reference**
-   (`ABCDE-12345`), and adds it to the event's **do-not-admit list**.
-3. **After the final pack is prepared, no refunds until after doors**, unless the reference is phoned through
-   to the door.
-4. At the door, each green ADMIT shows the ticket reference. If the reference is on the list, the door
-   person refuses entry and records it.
+### D1. Refund issued after tickets exist (manual; no refund or cancellation feature)
+
+**What the code actually does (verified 22 Sep):**
+- A refund made in the Stripe dashboard reaches Events as a webhook and is recorded as **escalated** in the staff
+  attention list (`payments.js`: "no ticket is invalidated, no points are reversed, no order changes state").
+  The attention alert fires.
+- The order stays PAID and its tickets stay valid. Final pack preparation includes every issued ticket, and
+  escalated refunds are shown as a note, **not** a blocker (`scanning.js` readiness). A refunded ticket is
+  therefore **in the scanner pack whenever the refund happened**, before or after the pack was prepared.
+- There is no way to remove a ticket from a prepared pack, and no endpoint that changes an installed pack. An
+  offline scanner that already holds its pack will **ADMIT** a refunded ticket.
+- The scanner records the admission **before** it shows green ADMIT ("saved on this phone as #n"). It cannot
+  be undone.
+- The ticket reference (`ABCDE-12345`) is printed under the buyer's QR code and in the ticket email, and the
+  scanner shows it on every result.
+
+**Procedure:**
+1. A refund is agreed by the owner and made **only in the Stripe dashboard**. Each real refund needs its own
+   explicit authorisation.
+2. The owner looks up the order in staff administration → Orders and writes each ticket reference on the
+   event's **paper do-not-admit list**.
+3. The list is handed to the door before doors open. After handover, a refund is agreed only if its references
+   are phoned through to the door person and added by hand; otherwise refunds wait until after the event.
+4. **At the door, check before scanning.** Read the reference under the buyer's QR code. If it is on the list,
+   refuse entry **without scanning** and note the time.
+5. If a listed ticket is scanned by mistake, the phone has already saved an admission. Refuse entry anyway, and
+   write down the reference and the scanner's record number so the records can be reconciled afterwards.
 
 ### D2. Scanner lost, broken or unsynchronised at the door: DECIDED (a)
 Keep the rule (operating policies §2.2). The phone is the event's single admission authority. If it is
@@ -137,7 +155,7 @@ completes its handover. There is no paper fallback and no second authority.
 
 - **C1:** smoke checks pass: Rewards `/health/deployment-contract?require=…,events`, Events `/health/ready`, the keys endpoint returns `trustDomain: PRODUCTION`, and the preflight exits 0.
 - **C2:** a fresh customer account that has never opened `/app` reaches checkout (member record present).
-- **C3:** one **real** low-value purchase by you with a live card, then one declined card. Expect: order PAID, tickets issued with `ACQT1.PRD`, the email arrives without `[TEST] `, and My tickets shows them without test wording. Then the refund procedure D1, rehearsed on that order.
+- **C3 (needs its own explicit authorisation; not included in A3):** one **real** low-value purchase by you with a live card. Decline handling is **not** tested with live cards; it is covered by Stripe test mode (4.6). Any refund of this purchase is a separate authorisation too. Expect: order PAID, tickets issued with `ACQT1.PRD`, the email arrives without `[TEST] `, and My tickets shows them without test wording. If a refund is separately authorised, D1 is rehearsed on that order.
 - **C4:** the production scanner on the real phone: pair, pack, admit your canary ticket, refuse the duplicate, offline reopen, sync, handover.
 
 ## 10. Release
@@ -169,27 +187,41 @@ Each file is checked by `test/production-release-config.test.js`.
 ## 11. For the owner to fill in or confirm
 
 ### Event form (fills `launch-event.draft.json`; the event is created as a draft, never published without approval)
+Owner's answers of 22 Sep, as given. Items marked **CONFIRM** or **MISSING** must be settled before the draft is created.
+
 | Field | Value |
 |---|---|
-| Title | |
-| Short description | |
-| Venue name | |
-| Venue address and city | |
-| Date, start time, end time (UK time) | |
-| Ticket allocation (number of tickets Accqui sells) | |
-| Regular price per ticket | |
-| Minimum price per ticket (points can reduce a ticket only to this) | |
-| Entry conditions (e.g. age, ID) | |
-| Sales closing time | |
+| Title | garba |
+| Short description | "danciong event" as given. **CONFIRM** the spelling ("dancing event"?) |
+| Venue name | stadium. **CONFIRM** the full venue name |
+| Venue address and city | **MISSING** |
+| Date | 25 September 2026 (Friday) |
+| Start and end time (UK time) | "8-12pm". **CONFIRM**: 8 pm to midnight (20:00–24:00 BST, i.e. 19:00–23:00 UTC)? |
+| Ticket allocation | **MISSING** |
+| Regular price per ticket | £15.00 (1500 pence) |
+| Minimum price per ticket | £10.00 (1000 pence): points can reduce a ticket to £10, never below |
+| Entry conditions | Cultural dress |
+| Sales closing time | 15 minutes before the start. **CONFLICT, see below** |
+
+**Sales close versus the door (a consequence of recorded decisions, not a reopening).** The final scanner pack
+can only be prepared after sales close **and** the 30-minute checkout window has passed (decision 1;
+`scanning.js` readiness). If sales close at 19:45 for an 8 pm start, the pack cannot be prepared before 20:15,
+so **digital admission cannot begin until roughly 20:15–20:20**. To scan from 8 pm, sales must close by about
+19:15 (45 minutes before the start). Choose one: close sales 45 minutes before the start, or keep 15 minutes and
+open doors at about 20:20.
+
+**Date.** 25 September is three days away. Selling needs the deferred gates, A1, A2 and A3 first, so this date
+is only reachable if the GitHub and Netlify gates are resolved almost immediately.
 
 ### Buyer-facing refund and cancellation wording (for your review)
 > **Refunds and cancellations.** If you can't make it, or something goes wrong with your booking, email
-> **ola@accqui.com** with your order reference. Requests are handled individually by a person. There is no
-> automatic cancellation. If a refund is agreed, it goes back to the card you paid with, and your ticket is
-> cancelled for entry. If the event is cancelled, we will contact you at the email on your booking.
+> **ola@accqui.com** with your order reference. Requests are handled individually by a person; nothing is
+> refunded or cancelled automatically. If a refund is agreed, it goes back to the card you paid with, and the
+> tickets on that order can no longer be used for entry. Requests made on the day of the event may not be
+> possible. If the event is cancelled, we will contact you at the email on your booking.
 
-This promises no eligibility, timeline or points outcome, matching the "manual only" decision. The ticket
-email already says to write to ola@accqui.com.
+"Can no longer be used for entry" is delivered **manually** by D1 (paper list, checked before scanning). The
+system does not cancel the ticket, and nothing in the wording says it does.
 
 ### Email-retention proposal (the buyer's delivery email address)
 - **Proposal:** keep the delivery email address until **90 days after the event ends**, then remove it from
@@ -202,13 +234,15 @@ email already says to write to ola@accqui.com.
 - **Honest note:** there is no automatic deletion job today. Until one exists, the 90-day removal is a
   manual step, and the privacy notice should say so accurately.
 
-### Account for administration, alerts and the attention list (confirm before any access is assigned)
-- **Event administration** is granted to the **Accqui member your accqui.com website sign-in maps to**
-  (2.7), via `scripts/grant-administration.mjs`.
-- **Proposal:** your accqui.com account signed in as **ola@accqui.com**, the address the ticket emails
-  already name for support.
-- **Alerts** go to a Cloud Monitoring email channel. Proposal: **ola@accqui.com**.
-- **Please confirm both, or name the account and email to use.** Nothing is granted until you do.
+### Account for administration, alerts and the attention list: CONFIRMED 22 Sep
+- The owner confirmed the proposal. The message spelled it `ola@acccqui.com` (three c's); recorded as
+  **ola@accqui.com**, the address the ticket emails already use. Correct this if that is wrong.
+- Admin is granted (in A2) to the Accqui member that the owner's accqui.com website sign-in as ola@accqui.com
+  resolves to. Alerts go to a Cloud Monitoring email channel for ola@accqui.com.
+
+### Stripe settlement currency: GBP, confirmed by the owner 22 Sep
+Owner-stated; not read from the live account. With GBP settlement, Stripe's documented minimum charge is £0.30,
+which is what `EVENTS_PAYMENT_MINIMUM_PENCE "30"` enforces. The minimum ticket price (£10) is far above it.
 
 ## 12. ID-01: website sign-in to the member holding rent-earned points (investigated 22 Sep, local code and handoffs only)
 
@@ -359,21 +393,20 @@ website together) is a product decision for its own review.
       expect to spend on the website.
 
 **Event details (§11 form; the event stays a draft until you approve it)**
-- [ ] Title, short description, venue name, address and city
-- [ ] Date, start and end time (UK time), sales closing time
-- [ ] Ticket allocation
-- [ ] Regular price and minimum price per ticket
-- [ ] Entry conditions (age, ID)
+- [x] Title, date, prices (£15 / £10 minimum), entry conditions, sales close: given 22 Sep
+- [ ] MISSING: venue address and city, ticket allocation
+- [ ] CONFIRM: description spelling, full venue name, times (8 pm–midnight?)
+- [ ] DECIDE: sales close 45 min before the start, or doors at about 20:20 (§11)
 
 **Review and confirm**
-- [ ] Buyer refund and cancellation wording (§11)
+- [ ] Buyer refund and cancellation wording, revised 22 Sep (§11)
 - [ ] Email retention: 90 days after the event, manual removal until automated (§11)
-- [ ] Door procedure D1, refund after tickets exist (§7)
-- [ ] The account for event administration and the alert email (proposal: ola@accqui.com for both)
+- [ ] Door procedure D1, revised 22 Sep: paper list, checked before scanning (§7)
+- [x] Admin and alert account: ola@accqui.com (confirmed; spelling check in §11)
 
 **Provider**
-- [ ] Live Stripe account access for bundle L, and confirmation that it settles in GBP (the 30p minimum
-      depends on it)
+- [x] GBP settlement: confirmed by the owner
+- [ ] Live Stripe account access for bundle L
 
 **Deferred account gates**
 - [ ] GitHub Actions billing, so CI runs on the merge heads
@@ -383,6 +416,7 @@ website together) is a product decision for its own review.
 - [ ] A1 Merge: bundle M, after both deferred gates
 - [ ] A2 Production, dark: bundles P1 + P2 + P3 (sells nothing; small running cost)
 - [ ] A3 Live soft launch: bundles L + C (live payments, event created, published only on your go)
+- [ ] Separately, if wanted: your one real canary purchase (C3), and any refund of it
 - [ ] Announce (bundle O): yours, whenever you choose
 
 **Later, before the event:** name door staff (no grants until then).
@@ -390,14 +424,14 @@ website together) is a product decision for its own review.
 ## 14. Launch proposal: consolidated approvals and estimated costs (22 Sep; nothing executed)
 
 Costs are **estimates from Google Cloud and Stripe list prices**, not read from the billing account. The
-existing production services (Rewards API and worker, web, the Cloud SQL instance) are already paid for, and
-new revisions of them add nothing.
+existing production services (Rewards API and worker, web, the Cloud SQL instance) are reused: **no additional
+service is created for them, but their usage (requests, CPU, database load, storage, logs) may still increase.**
 
 | Approval | Bundles | Production changes | New running cost (estimate) | Sells? |
 |---|---|---|---|---|
 | **A1 Merge** | M | Merge accqui-mobile #22 → #19, then accqui-talentos #87. Only after the deferred gates (GitHub CI, Netlify). | none | no |
 | **A2 Production, dark** | P1, P2, P3 | **New:** 2 service accounts (least privilege, per-secret access); 5 secrets; database `events_prod` and 3 users on the **existing** instance; Events image; migrations 001–016; Events API (scales to zero, max 2); worker job with a 5-minute Scheduler trigger; preflight job; 1 uptime check; 2 alert policies to the owner's email; the owner's admin grant. **Changed:** production Rewards gets the Events line, the website identity settings and the `events` capability (existing capabilities kept); production web gets the Events build and settings with the surface **off**. | roughly **£3–8 a month**: worker runs about 8,600 times a month, secrets about £0.35, Scheduler £0–0.10, monitoring and image storage pennies. The API scales to zero and fits the free tier at soft-launch traffic. | no |
-| **A3 Live soft launch** | L, C | Live Stripe webhook and 2 live secrets; the live flag and your values on the API and worker; preflight must pass; your event created from the form as a draft; then, **only on your separate go-ahead for the details**, surface on and event published. Canary: one real low-value purchase by you, one declined card, D1 rehearsed. | per sale, Stripe's published UK price (standard UK cards about 1.5% + 20p; others higher). Refunds do not return the fee; disputes carry a fee. **Confirm on your account.** | **yes** |
+| **A3 Live soft launch** | L, C | Live Stripe webhook and 2 live secrets; the live flag and your values on the API and worker; preflight must pass; your event created from the form as a draft; then, **only on your separate go-ahead for the details**, surface on and event published. Canary C1, C2 and C4 without money. The real purchase (C3) and any refund are **not** in A3: each needs its own explicit authorisation. | per sale, Stripe's published UK price (standard UK cards about 1.5% + 20p; others higher). Refunds do not return the fee; disputes carry a fee. **Confirm on your account.** | **yes** |
 | Announce | O | Nothing to deploy. | none | yes |
 
 **Also changes in A2:** setting the website identity on production Rewards also switches on Rewards identity for
