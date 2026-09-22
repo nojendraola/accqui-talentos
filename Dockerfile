@@ -27,6 +27,16 @@ ARG NEXT_PUBLIC_ACCQUI_CAREERS_GOOGLE_CLIENT_ID
 ARG NEXT_PUBLIC_ACCQUI_REWARDS_GOOGLE_CLIENT_ID
 ARG NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
 ARG DEPLOYMENT_VERSION
+# Hosted staging ONLY. Unset (the default) keeps a production build's scanner
+# on the PRODUCTION trust domain. See scannerTrustDomain().
+ARG NEXT_PUBLIC_EVENTS_SCANNER_TRUST_DOMAIN=
+# Hosted staging ONLY. Unset keeps sign-in's production default (/portal).
+# See src/lib/auth/default-destination.ts.
+ARG NEXT_PUBLIC_AUTH_DEFAULT_NEXT=
+# Stripe PUBLISHABLE key (pk_...). Not a secret, but Next inlines it at build
+# time, so an image built without it shows payment as unavailable. Empty keeps
+# the pay page's "unavailable" state rather than a guessed key.
+ARG NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=
 
 ENV NEXT_TELEMETRY_DISABLED=1 \
     ACCQUI_PRODUCT_SURFACE=${ACCQUI_PRODUCT_SURFACE} \
@@ -45,7 +55,10 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
     NEXT_PUBLIC_ACCQUI_CAREERS_GOOGLE_CLIENT_ID=${NEXT_PUBLIC_ACCQUI_CAREERS_GOOGLE_CLIENT_ID} \
     NEXT_PUBLIC_ACCQUI_REWARDS_GOOGLE_CLIENT_ID=${NEXT_PUBLIC_ACCQUI_REWARDS_GOOGLE_CLIENT_ID} \
     NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY} \
-    DEPLOYMENT_VERSION=${DEPLOYMENT_VERSION}
+    DEPLOYMENT_VERSION=${DEPLOYMENT_VERSION} \
+    NEXT_PUBLIC_EVENTS_SCANNER_TRUST_DOMAIN=${NEXT_PUBLIC_EVENTS_SCANNER_TRUST_DOMAIN} \
+    NEXT_PUBLIC_AUTH_DEFAULT_NEXT=${NEXT_PUBLIC_AUTH_DEFAULT_NEXT} \
+    NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}
 
 # The container builder has no browser-facing font resolver. Webpack uses
 # Next's stable font build pipeline here; local development can keep Turbopack.

@@ -1,7 +1,5 @@
 "use client";
 
-import { browserProductSurface, productSignedInHome } from "@/lib/product-surface";
-
 // Create-account form. Email + password + optional name.
 // On submit:
 //   - calls signUpAction (server action)
@@ -11,6 +9,7 @@ import { browserProductSurface, productSignedInHome } from "@/lib/product-surfac
 import { useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signUpAction } from "@/app/auth/actions";
+import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
 
 type Status =
   | { kind: "idle" }
@@ -27,7 +26,7 @@ export function SignUpForm({
 }) {
   const router = useRouter();
   const params = useSearchParams();
-  const next = nextPath ?? params.get("next") ?? productSignedInHome(browserProductSurface());
+  const next = nextPath ?? params.get("next") ?? DEFAULT_NEXT;
 
   // Prefilled by accept-invite (and anything else that links here with
   // ?email=…) so the invitee doesn't retype it.
