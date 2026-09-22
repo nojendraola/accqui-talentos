@@ -1,7 +1,5 @@
 "use client";
 
-import { browserProductSurface, productSignedInHome } from "@/lib/product-surface";
-
 // Reset-password confirmation form — shown after the recovery email link.
 // Supabase mode updates the recovery session established by its callback.
 // Identity Platform mode verifies and consumes its tenant-bound OOB code.
@@ -19,6 +17,7 @@ import {
   confirmIdentityPlatformPasswordReset,
   verifyIdentityPlatformPasswordResetCode,
 } from "@/lib/auth/identity-platform-browser";
+import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
 
 type Status =
   | { kind: "idle" }
@@ -129,7 +128,7 @@ export function ResetPasswordForm({
           return;
         }
         router.refresh();
-        router.push(r.redirectTo ?? productSignedInHome(browserProductSurface()));
+        router.push(r.redirectTo ?? DEFAULT_NEXT);
       } catch {
         setStatus({
           kind: "error",

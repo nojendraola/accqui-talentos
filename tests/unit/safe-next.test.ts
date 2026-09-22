@@ -151,3 +151,26 @@ describe("safeNext — origin argument handling", () => {
     expect(safeNext("/portal", "")).toBe("/portal");
   });
 });
+
+describe("the My tickets return path", () => {
+  // The ticket email's link is the reason this matters: a customer arrives
+  // signed out, is sent to sign in, and must come back to the page they asked
+  // for — and only ever to a page of ours.
+  const origin = "https://accqui.com";
+
+  it("carries our own tickets path through unchanged", () => {
+    expect(safeNext("/app/events/tickets", origin)).toBe("/app/events/tickets");
+  });
+
+  it("refuses anything that would leave our origin", () => {
+    for (const hostile of [
+      "https://evil.test/app/events/tickets",
+      "//evil.test",
+      "/\\evil.test",
+      "/app/events/../..//evil.test",
+      "javascript:alert(1)",
+    ]) {
+      expect(safeNext(hostile, origin)).toBe("/portal");
+    }
+  });
+});

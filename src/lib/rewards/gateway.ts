@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { supabaseServer } from "@/lib/supabase/server";
 import { discoveryState, favouriteInput, favouriteState } from "./favourites";
 import { type ConfirmedVisitCheckIn, visitCheckInInput } from "./visits";
@@ -164,10 +165,78 @@ function apiOrigin(): string {
   return url.origin;
 }
 
+/**
+ * The signed-in customer's own access token, for a server-to-server call made on
+ * their behalf.
+ *
+ * Exported because Events needs exactly this and must not grow a second way of
+ * establishing who the customer is. Two ways is one too many: the first time
+ * they disagreed, one of them would be wrong about who owns an order.
+ *
+ * It is the token, and nothing else: no claims, no user object, no session.
+ */
+export const customerAccessToken = (): Promise<string> => rewardsAccessToken();
+
+/**
+ * Make sure the signed-in customer's Rewards membership exists, through the
+ * SAME customer route every Rewards page already uses (`/v1/points/balance`
+ * creates the member for this session's subject on first use). Once per
+ * request.
+ *
+ * Events identifies a buyer by asking Rewards to LOOK UP that member and
+ * never to create one, so a customer whose very first Accqui page is an event
+ * could otherwise be refused before the Rewards layout had created it. This is
+ * the existing creation path, keyed by the same identity: no second balance,
+ * no link by email, nothing new.
+ *
+ * Best effort: if Rewards cannot answer, the Events call still goes ahead and
+ * reports its own, honest outcome.
+ */
+export const ensureRewardsMembership = cache(async (): Promise<void> => {
+  try {
+    await rewardsGet("/v1/points/balance");
+  } catch {
+    // Deliberately ignored; see above.
+  }
+});
+
+/**
+ * Could not ask, as opposed to asked and was refused.
+ *
+ * `getClaims()` verifies a token against the identity authority's keys, so it
+ * fails BOTH when the token is bad and when the authority cannot be reached.
+ * Collapsing those into one answer is what sends a signed-in customer to a
+ * sign-in page during an outage, where signing in cannot work either — the
+ * loop this distinction exists to prevent.
+ *
+ * supabase-js labels a transport failure `AuthRetryableFetchError`; anything
+ * else is a real answer about the session.
+ */
+function isUnreachable(error: unknown): boolean {
+  return isAuthRetryableFetchError(error);
+}
+
 const rewardsAccessToken = cache(async (): Promise<string> => {
   const supabase = await supabaseServer();
-  const [{ data: claimsData, error: claimsError }, { data: sessionData, error: sessionError }] =
-    await Promise.all([supabase.auth.getClaims(), supabase.auth.getSession()]);
+  // settled, not all: a THROW from either call is itself a possible outage,
+  // and Promise.all would surface it as a rejection we could not classify.
+  const [claims, session_] = await Promise.allSettled([
+    supabase.auth.getClaims(),
+    supabase.auth.getSession(),
+  ]);
+  for (const outcome of [claims, session_]) {
+    if (outcome.status === "rejected" && isUnreachable(outcome.reason)) {
+      throw new RewardsGatewayError("The identity authority could not be reached", 503);
+    }
+  }
+  if (claims.status === "rejected" || session_.status === "rejected") {
+    throw new RewardsGatewayError("Rewards authentication is unavailable", 401);
+  }
+  const { data: claimsData, error: claimsError } = claims.value;
+  const { data: sessionData, error: sessionError } = session_.value;
+  if (isUnreachable(claimsError) || isUnreachable(sessionError)) {
+    throw new RewardsGatewayError("The identity authority could not be reached", 503);
+  }
   const subject = claimsData?.claims?.sub;
   const session = sessionData.session;
   if (claimsError || sessionError || typeof subject !== "string" || !session?.access_token) {
@@ -388,7 +457,15 @@ function parseBalance(value: unknown): LivePointsBalance {
   const item = record(value, "points balance");
   return {
     available: integer(item.available, "available points"),
-    pending: integer(item.pending, "pending points"),
+    // PENDING IS SIGNED. It is the encumbered figure: an open Events points
+    // hold is a NEGATIVE pending entry, which is how a hold reduces what can be
+    // spent without touching the confirmed total. Requiring it to be >= 0
+    // rejected the balance of every member holding one — and because one bad
+    // field fails the whole snapshot, that surfaced as "— pts" AND an empty
+    // partner list, for a member whose only crime was buying a ticket.
+    //
+    // Measured on staging: {"available":0,"pending":-2000,"confirmed":2000}.
+    pending: integer(item.pending, "pending points", Number.MIN_SAFE_INTEGER),
     confirmed: integer(item.confirmed, "confirmed points"),
     asOf: text(item.asOf, "balance timestamp"),
   };
