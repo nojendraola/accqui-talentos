@@ -127,5 +127,7 @@ The fund budget is the points pool cap (1,000 points ≈ £5 reference value).
 
 - Non-Latin recipient names are refused with a clear message (API v2 moves rent
   metadata into the request body).
-- The `main` surface still serves Rewards routes; deny them there after P8.
+- The `main` surface still serves Rewards routes until P8; after DNS is live set
+  `ACCQUI_MAIN_REWARDS_ROUTES=redirect` on `accqui-web-production` (its own
+  approval: it changes the live main site). Rollback: unset it.
 - Google sign-in is absent until a separate OAuth client is approved.
