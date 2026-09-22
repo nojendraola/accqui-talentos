@@ -1,0 +1,76 @@
+steps:
+  - id: assert-careers-staging-contract
+    name: gcr.io/cloud-builders/gcloud
+    entrypoint: bash
+    args:
+      - -ceu
+      - |
+        test "${PROJECT_ID}" = "accqui-rewards-staging"
+        test "${_PRODUCT_SURFACE}" = "careers"
+        test "${_SITE_URL}" = "https://careers-staging.accqui.com"
+        test "${_ACCQUI_BEARER_IDENTITY_MODE}" = "supabase"
+        test "${_ACCQUI_PLATFORM_REPOSITORY_MODE}" = "supabase"
+        test "${_ACCQUI_OBJECT_STORE_MODE}" = "supabase"
+        test "${_ACCQUI_AUTHORISATION_CONTEXT_MODE}" = "supabase"
+
+  - id: build-careers-web
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    secretEnv:
+      - PRODUCT_SUPABASE_URL
+      - PRODUCT_SUPABASE_PUBLISHABLE_KEY
+      - PRODUCT_IDENTITY_PLATFORM_API_KEY
+      - PRODUCT_GOOGLE_CLIENT_ID
+      - NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
+    args:
+      - -ceu
+      - |
+        docker build \
+          --build-arg ACCQUI_PRODUCT_SURFACE=careers \
+          --build-arg NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE=careers \
+          --build-arg NEXT_PUBLIC_SITE_URL="${_SITE_URL}" \
+          --build-arg NEXT_PUBLIC_CAREERS_SITE_URL="${_SITE_URL}" \
+          --build-arg NEXT_PUBLIC_CAREERS_SUPABASE_URL="$${PRODUCT_SUPABASE_URL}" \
+          --build-arg NEXT_PUBLIC_CAREERS_SUPABASE_PUBLISHABLE_KEY="$${PRODUCT_SUPABASE_PUBLISHABLE_KEY}" \
+          --build-arg NEXT_PUBLIC_ACCQUI_CAREERS_IDENTITY_PLATFORM_API_KEY="$${PRODUCT_IDENTITY_PLATFORM_API_KEY}" \
+          --build-arg NEXT_PUBLIC_ACCQUI_CAREERS_GOOGLE_CLIENT_ID="$${PRODUCT_GOOGLE_CLIENT_ID}" \
+          --build-arg NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY}" \
+          --build-arg DEPLOYMENT_VERSION="${BUILD_ID}" \
+          --tag "${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}" \
+          .
+
+  - id: push-careers-web
+    name: gcr.io/cloud-builders/docker
+    args: [push, "${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}"]
+
+images:
+  - ${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}
+
+substitutions:
+  _AR_HOST: europe-west2-docker.pkg.dev
+  _REPO: accqui-rewards
+  _IMAGE_NAME: accqui-web-careers-staging
+  _PRODUCT_SURFACE: careers
+  _SITE_URL: https://careers-staging.accqui.com
+  _ACCQUI_BEARER_IDENTITY_MODE: supabase
+  _ACCQUI_PLATFORM_REPOSITORY_MODE: supabase
+  _ACCQUI_OBJECT_STORE_MODE: supabase
+  _ACCQUI_AUTHORISATION_CONTEXT_MODE: supabase
+
+availableSecrets:
+  secretManager:
+    - versionName: projects/${PROJECT_ID}/secrets/accqui-web-careers-staging-supabase-url/versions/latest
+      env: PRODUCT_SUPABASE_URL
+    - versionName: projects/${PROJECT_ID}/secrets/accqui-web-careers-staging-supabase-publishable-key/versions/latest
+      env: PRODUCT_SUPABASE_PUBLISHABLE_KEY
+    - versionName: projects/${PROJECT_ID}/secrets/accqui-web-careers-staging-identity-api-key/versions/latest
+      env: PRODUCT_IDENTITY_PLATFORM_API_KEY
+    - versionName: projects/${PROJECT_ID}/secrets/accqui-web-careers-staging-google-client-id/versions/latest
+      env: PRODUCT_GOOGLE_CLIENT_ID
+    - versionName: projects/${PROJECT_ID}/secrets/accqui-web-careers-staging-server-actions-key/versions/latest
+      env: NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+timeout: 1800s
