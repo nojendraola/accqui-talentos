@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Rent Rewards V1 — staging API acceptance with ONE synthetic renter.
+// Rent Rewards V1 — staging API acceptance with TWO isolated synthetic renters.
 //
 // Runs against a tagged, no-traffic Cloud Run revision of the staging API, so
 // the live staging revision and its flags are never changed by this script.
@@ -11,8 +11,8 @@
 //     keys, emails and passwords are never printed; the report holds only
 //     pass/fail lines, HTTP statuses and state names.
 //   - The synthetic identity is always removed in `finally`, whatever failed.
-//   - Rent evidence is a generated PDF; the automated check decides the outcome
-//     and the script only asserts that points and balance agree with it.
+//   - Rent evidence is a generated PDF; the automated check decides the outcome.
+//     The first award must stay pending and non-redeemable for its 14-day hold.
 //
 // Usage (the staging .command script sets these):
 //   ACCEPT_API_ORIGIN=https://rv1---accqui-rewards-api-staging-...run.app \
@@ -53,8 +53,8 @@ function keys() {
 }
 
 // Minimal, valid single-page PDF describing a synthetic rent payment.
-function syntheticPdf(label) {
-  const text = `BT /F1 12 Tf 50 750 Td (Synthetic staging rent receipt ${label}) Tj 0 -20 Td (Payment completed Transaction ID: ${label}) Tj 0 -20 Td (Paid to Northside Lettings 725.50 GBP 01 Sep 2026) Tj ET`;
+function syntheticPdf(label, transactionReference = label) {
+  const text = `BT /F1 12 Tf 50 750 Td (Synthetic staging rent receipt ${label}) Tj 0 -20 Td (Payment completed Transaction ID: ${transactionReference}) Tj 0 -20 Td (Paid to Northside Lettings 725.50 GBP 01 Sep 2026) Tj ET`;
   const objs = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -100,6 +100,7 @@ const runId = `${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-${ra
 const email = `accqui-staging+rv1-${runId}@example.com`;
 const password = randomBytes(24).toString("base64url");
 let userId;
+let secondUserId;
 let deletedViaApi = false;
 
 try {
@@ -120,33 +121,167 @@ try {
 
   const before = await call(token, "GET", "/v1/points/balance");
   check("balance readable", before.status === 200, `status ${before.status}`);
-  const startPoints = Number(before.json?.available ?? 0);
-  check("new renter starts at zero", startPoints === 0, `available ${startPoints}`);
+  const startAvailable = Number(before.json?.available ?? 0);
+  const startPending = Number(before.json?.pending ?? 0);
+  const startConfirmed = Number(before.json?.confirmed ?? 0);
+  check(
+    "new renter starts with an empty ledger balance",
+    startAvailable === 0 && startPending === 0 && startConfirmed === 0,
+    `available ${startAvailable} pending ${startPending} confirmed ${startConfirmed}`,
+  );
 
   // Rent evidence: upload, exact replay, and same document under a new key.
   const pdf = syntheticPdf(runId);
   const key = randomUUID();
   const first = await call(token, "POST", "/v1/rent/evidence-submissions", { raw: pdf, headers: rentHeaders(key) });
-  check("rent evidence accepted", first.status === 201, `status ${first.status} state ${first.json?.status ?? first.json?.code ?? "?"}`);
+  const awarded = Number(first.json?.pointsAwarded ?? 0);
+  check(
+    "first rent evidence award enters the 14-day hold",
+    first.status === 201
+      && first.json?.status === "verified"
+      && first.json?.decisionCode === "automatic_checks_passed_pending"
+      && awarded === 1_000,
+    `status ${first.status} state ${first.json?.status ?? first.json?.code ?? "?"} decision ${first.json?.decisionCode ?? "?"} awarded ${awarded}`,
+  );
   const replay = await call(token, "POST", "/v1/rent/evidence-submissions", { raw: pdf, headers: rentHeaders(key) });
-  check("same key replays the same submission", replay.status === 201 && replay.json?.id === first.json?.id);
+  check(
+    "same key replays the same pending submission",
+    replay.status === 201
+      && replay.json?.id === first.json?.id
+      && replay.json?.decisionCode === "automatic_checks_passed_pending"
+      && Number(replay.json?.pointsAwarded ?? 0) === awarded,
+  );
   const changed = await call(token, "POST", "/v1/rent/evidence-submissions", { raw: pdf, headers: { ...rentHeaders(key), "x-rent-amount-pence": "73000" } });
   check("same key with changed details is a conflict", changed.status === 409, `status ${changed.status}`);
   const again = await call(token, "POST", "/v1/rent/evidence-submissions", { raw: pdf, headers: rentHeaders(randomUUID()) });
   const againPoints = Number(again.json?.pointsAwarded ?? 0);
-  check("resubmitting the same document awards nothing", again.status === 201 && againPoints === 0, `state ${again.json?.status ?? "?"}`);
+  check(
+    "resubmitting the same document awards nothing",
+    again.status === 201 && again.json?.status === "duplicate" && againPoints === 0,
+    `state ${again.json?.status ?? "?"} decision ${again.json?.decisionCode ?? "?"}`,
+  );
 
-  const awarded = Number(first.json?.pointsAwarded ?? 0);
   const after = await call(token, "GET", "/v1/points/balance");
-  const endPoints = Number(after.json?.available ?? 0);
-  check("balance equals the server-reported award (ledger reconciles)", endPoints === startPoints + awarded, `awarded ${awarded}`);
+  const endAvailable = Number(after.json?.available ?? 0);
+  const endPending = Number(after.json?.pending ?? 0);
+  const endConfirmed = Number(after.json?.confirmed ?? 0);
+  check(
+    "campaign reservation and pending ledger reconcile",
+    after.status === 200
+      && endPending === startPending + awarded
+      && endConfirmed === startConfirmed
+      && endAvailable === startAvailable,
+    `awarded ${awarded} available ${endAvailable} pending ${endPending} confirmed ${endConfirmed}`,
+  );
+  check(
+    "first award is unavailable and non-redeemable",
+    awarded > 0 && endAvailable === 0 && endPending === awarded && endConfirmed === 0,
+    `available ${endAvailable} pending ${endPending} confirmed ${endConfirmed}`,
+  );
+
+  const activity = await call(token, "GET", "/v1/points/activity");
+  const rentEntries = Array.isArray(activity.json?.items)
+    ? activity.json.items.filter((item) => item?.eventType === "rent_evidence_earn")
+    : [];
+  check(
+    "one pending rent ledger entry matches the reserved award",
+    activity.status === 200
+      && rentEntries.length === 1
+      && rentEntries[0]?.state === "pending"
+      && Number(rentEntries[0]?.deltaPoints ?? 0) === awarded,
+    `entries ${rentEntries.length} state ${rentEntries[0]?.state ?? "?"}`,
+  );
+  check(
+    "acceptance creates no confirmed rent points",
+    rentEntries.every((entry) => entry?.state !== "confirmed"),
+  );
+
+  // A member token cannot invoke the OIDC-only settlement worker. Re-read the
+  // balance to prove acceptance itself cannot make the held award redeemable.
+  const settle = await call(token, "POST", "/v1/internal/rent-evidence/settle", { body: { limit: 100 } });
+  check("member cannot settle the 14-day hold", [401, 403].includes(settle.status), `status ${settle.status}`);
+  const afterSettleAttempt = await call(token, "GET", "/v1/points/balance");
+  check(
+    "settlement refusal leaves the award unavailable",
+    afterSettleAttempt.status === 200
+      && Number(afterSettleAttempt.json?.available ?? -1) === 0
+      && Number(afterSettleAttempt.json?.pending ?? -1) === awarded
+      && Number(afterSettleAttempt.json?.confirmed ?? -1) === 0,
+  );
+
+  // A different document and account that claim the same transaction must not
+  // earn again. This exercises the global privacy-safe transaction fingerprint,
+  // not merely the per-document hash or the first account's idempotency key.
+  const secondEmail = `accqui-staging+rv1-cross-${runId}@example.com`;
+  const secondPassword = randomBytes(24).toString("base64url");
+  const secondCreated = await admin.auth.admin.createUser({
+    email: secondEmail,
+    password: secondPassword,
+    email_confirm: true,
+    user_metadata: { synthetic: "rewards-v1-cross-account-acceptance" },
+  });
+  if (secondCreated.error || !secondCreated.data.user) throw new Error("second synthetic user creation failed");
+  secondUserId = secondCreated.data.user.id;
+  writeFileSync(STATE, JSON.stringify({ userId, secondUserId, runId }), { mode: 0o600 });
+  record("second synthetic renter created", true);
+  const secondClient = createClient(SUPABASE_URL, publishable, { auth: { persistSession: false, autoRefreshToken: false } });
+  const secondSignIn = await secondClient.auth.signInWithPassword({ email: secondEmail, password: secondPassword });
+  const secondToken = secondSignIn.data.session?.access_token;
+  if (!secondToken) throw new Error("second synthetic sign-in failed");
+
+  const crossAccount = await call(secondToken, "POST", "/v1/rent/evidence-submissions", {
+    raw: syntheticPdf(`${runId}-copy`, runId),
+    headers: rentHeaders(randomUUID()),
+  });
+  check(
+    "same transaction is rejected across accounts",
+    crossAccount.status === 201
+      && crossAccount.json?.status === "not_eligible"
+      && crossAccount.json?.decisionCode === "transaction_already_rewarded"
+      && Number(crossAccount.json?.pointsAwarded ?? 0) === 0,
+    `status ${crossAccount.status} state ${crossAccount.json?.status ?? "?"} decision ${crossAccount.json?.decisionCode ?? "?"}`,
+  );
+  const secondBalance = await call(secondToken, "GET", "/v1/points/balance");
+  check(
+    "cross-account replay creates no balance",
+    secondBalance.status === 200
+      && Number(secondBalance.json?.available ?? -1) === 0
+      && Number(secondBalance.json?.pending ?? -1) === 0
+      && Number(secondBalance.json?.confirmed ?? -1) === 0,
+  );
+
   const list = await call(token, "GET", "/v1/rent/evidence-submissions");
-  check("submission history lists the renter's own uploads", list.status === 200 && Array.isArray(list.json?.items) && list.json.items.length >= 1);
+  const secondList = await call(secondToken, "GET", "/v1/rent/evidence-submissions");
+  const firstItems = Array.isArray(list.json?.items) ? list.json.items : [];
+  const secondItems = Array.isArray(secondList.json?.items) ? secondList.json.items : [];
+  check("submission history lists the renter's own uploads", list.status === 200 && firstItems.some((item) => item?.id === first.json?.id));
+  check(
+    "submission histories remain isolated across renters",
+    secondList.status === 200
+      && secondItems.some((item) => item?.id === crossAccount.json?.id)
+      && !firstItems.some((item) => item?.id === crossAccount.json?.id)
+      && !secondItems.some((item) => item?.id === first.json?.id),
+  );
 
   // Discovery: catalogue read and a recent view on a published business.
   const partners = await call(token, "GET", "/v1/catalogue/partners?limit=5");
   check("catalogue readable", partners.status === 200, `status ${partners.status}`);
   const partnerId = partners.json?.items?.[0]?.id;
+  const offers = await call(token, "GET", "/v1/catalogue/offers?limit=5");
+  check("offer catalogue readable", offers.status === 200, `status ${offers.status}`);
+  const offerId = offers.json?.items?.[0]?.id;
+  if (offerId) {
+    const quote = await call(token, "GET", `/v1/offers/${offerId}/quote`);
+    check(
+      "held points cannot fund an offer",
+      quote.status === 200
+        && Number(quote.json?.availablePoints ?? -1) === 0
+        && quote.json?.canAfford === false,
+      `status ${quote.status} available ${quote.json?.availablePoints ?? "?"} canAfford ${quote.json?.canAfford ?? "?"}`,
+    );
+  } else {
+    check("held points cannot fund an offer", endAvailable === 0, "no published offer; canonical available balance is zero");
+  }
   if (partnerId) {
     const view = await call(token, "PUT", `/v1/catalogue/recent-views/${partnerId}`, { body: {}, headers: { "idempotency-key": randomUUID() } });
     check("recent view recorded", view.status >= 200 && view.status < 300, `status ${view.status}`);
@@ -163,19 +298,22 @@ try {
   );
   if (partnerId) check("renter cannot read business analytics", [401, 403, 404].includes((await call(token, "GET", `/v1/web/partners/${partnerId}/analytics`)).status));
 
-  // Account deletion: closes the account and erases evidence objects.
+  // Account deletion: closes both accounts and erases both evidence objects.
+  const secondDel = await call(secondToken, "DELETE", "/v1/member/account");
+  check("cross-account fixture deletion returns 204", secondDel.status === 204, `status ${secondDel.status} ${secondDel.json?.code ?? ""}`);
   const del = await call(token, "DELETE", "/v1/member/account");
-  deletedViaApi = del.status === 204;
+  deletedViaApi = del.status === 204 && secondDel.status === 204;
   check("account deletion returns 204", deletedViaApi, `status ${del.status} ${del.json?.code ?? ""}`);
   const retry = await call(token, "DELETE", "/v1/member/account");
   check("deletion retry is safe", [204, 401, 404].includes(retry.status), `status ${retry.status}`);
 } catch (error) {
   record("acceptance run", false, error instanceof Error ? error.message : "unexpected error");
 } finally {
-  if (userId) {
-    const removed = await admin.auth.admin.deleteUser(userId);
-    const gone = await admin.auth.admin.getUserById(userId);
-    check("synthetic Supabase identity removed", !removed.error && (gone.error || !gone.data?.user));
+  for (const [label, id] of [["synthetic Supabase identity removed", userId], ["second synthetic Supabase identity removed", secondUserId]]) {
+    if (!id) continue;
+    const removed = await admin.auth.admin.deleteUser(id);
+    const gone = await admin.auth.admin.getUserById(id);
+    check(label, !removed.error && (gone.error || !gone.data?.user));
   }
   const failed = results.filter((r) => !r.ok).length;
   writeFileSync(REPORT, JSON.stringify({ runId, api: API.replace(/^https:\/\/([a-z0-9]+)---.*/, "tag:$1"), deletedViaApi, passed: results.length - failed, failed, results }, null, 2));
