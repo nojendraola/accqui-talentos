@@ -48,6 +48,31 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
 ## 1. Current state and next steps
 
+### FINAL LAUNCH HANDOFF — owner decisions recorded (22 September 2026)
+
+**Heads (not merged, not deployed):**
+- accqui-talentos #87: `0e2b8ee`
+- staging line: `f4e8fe4`
+- accqui-mobile #19: `035b801`
+- accqui-mobile #22: `ae67f88`
+
+**Decisions:** recorded in `docs/architecture/events-production-launch.md` §8.
+
+**Still open:**
+- §11 items: the event form, review of the refund wording and the retention proposal, and confirmation of the administration and alert account
+- review of door procedure D1
+- live Stripe account access
+- deferred gates: hosted CI (billing) and Netlify
+- the approval bundles in `deploy/production/events/RELEASE.md`
+
+**First-purchase onboarding tests:**
+- website: `tests/unit/events-first-purchase-onboarding.test.ts`
+- Events: `member-identity.test.js` (409, suspended, outage)
+- Rewards: `event-points-service-routes.integration` 440/449/501/522/538/469, and `member-status.integration` (concurrent first use)
+
+**Points:** mapping risk only (a website sign-in maps to `supabase:<id>`); balances are unverified, and no
+production data was read.
+
 ### MORNING HANDOFF — launch preparation complete; only decisions and approvals remain (22 September 2026)
 
 **Heads (not merged, not deployed):**
