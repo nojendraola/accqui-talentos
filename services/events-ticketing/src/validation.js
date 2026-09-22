@@ -91,7 +91,7 @@ function conditions(value, out) {
   if (value.length > 20) { out.push({ field: "entryConditions", message: "at most 20 entry conditions" }); return undefined; }
   const cleaned = [];
   value.forEach((item, index) => {
-    const line = text(item, `entryConditions[${index}]`, { max: 300 }, out);
+    const line = text(item, `entryConditions[${index}]`, { max: 1000 }, out);
     if (line !== undefined) cleaned.push(line);
   });
   return cleaned;
