@@ -48,6 +48,28 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
 ## 1. Current state and next steps
 
+### MERGE CANDIDATES AND LAUNCH PROPOSAL — final (22 September 2026, afternoon)
+
+Nothing merged, deployed, published, charged or emailed. No live transaction is authorised.
+
+**Exact merge candidates** (main has not moved since; all draft, all MERGEABLE):
+- accqui-mobile #22 `ae67f88`, then #19 `def0c03`
+- accqui-talentos #87 `b79b283`, which contains the whole staging release line (`ccdf9cc`): Events code, release
+  files (`deploy/production/events/`) and the final launch checklist. The Events service, the release files and
+  the launch checklist are byte-identical to the staging line; the rest of the difference is main's own
+  partner and rent-evidence work.
+
+**Local checks on #87 `b79b283`:** `tsc` (app and e2e), eslint (0 errors), banned-lexicon, `vitest` 1,530/1,530,
+Events service 247/247, `npm run build` with CI's placeholder settings: all pass. Browser (Playwright) tests
+not run locally. **CI and Netlify on these exact heads remain OUTSTANDING** (GitHub billing, Netlify decision);
+run them on these SHAs once billing is resolved, and re-verify if any head changes.
+
+**ID-01:** production read-only check COMPLETE: zero members in production Rewards. App-to-website linking is
+UNFINISHED. Points support stays in the release.
+
+**Proposal:** launch checklist §14 (A1 merge, A2 production dark, A3 live soft launch). The real canary
+purchase and any refund each need separate authorisation. Event form answers and open items: §11.
+
 ### FINAL LAUNCH HANDOFF — owner decisions recorded (22 September 2026)
 
 **Heads (not merged, not deployed):**
