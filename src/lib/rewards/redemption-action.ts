@@ -1,24 +1,24 @@
 import { z } from "zod";
 
-export const redemptionInput = z.object({
-  offerId: z.string().uuid(),
-  idempotencyKey: z.string().uuid(),
+const uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+
+export const reserveInput = z.object({
+  offerId: uuid,
+  quoteToken: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  idempotencyKey: uuid,
 });
 
-export type RedemptionActionState = {
-  ok: boolean;
-  code: "idle" | "disabled" | "invalid" | "unavailable" | "insufficient" | "revealed";
-  message: string;
-  idempotencyKey: string;
-  voucher?: {
-    partnerName: string;
-    title: string;
-    pointsCost: number;
-    code: string;
-    expiresAt: string;
-  };
-};
+export const revealInput = z.object({ redemptionId: uuid });
 
-export function initialRedemptionState(idempotencyKey: string): RedemptionActionState {
-  return { ok: false, code: "idle", message: "", idempotencyKey };
+export type ReserveActionState =
+  | { status: "idle"; idempotencyKey: string }
+  | { status: "failed"; idempotencyKey: string; message: string; retryable: boolean; refreshQuote?: boolean };
+
+export type RevealActionState =
+  | { status: "idle" }
+  | { status: "revealed"; code: string; voucherExpiresAt: string; revealedAt: number }
+  | { status: "failed"; message: string; retryable: boolean; expired?: boolean };
+
+export function initialReserveState(idempotencyKey: string): ReserveActionState {
+  return { status: "idle", idempotencyKey };
 }

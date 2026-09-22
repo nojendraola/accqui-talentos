@@ -119,11 +119,28 @@ export type RevealedMemberVoucher = MemberRedemption & {
 
 export class RewardsGatewayError extends Error {
   readonly status?: number;
+  /** Stable machine code from the Rewards API error body, never its message. */
+  readonly code?: string;
 
-  constructor(message: string, status?: number) {
+  constructor(message: string, status?: number, code?: string) {
     super(message);
     this.name = "RewardsGatewayError";
     this.status = status;
+    this.code = code;
+  }
+}
+
+/**
+ * Read only the machine-readable `code` from a downstream error body. The
+ * message is discarded: renter-facing copy is owned by the web, and a
+ * downstream message may carry detail that must not reach the browser.
+ */
+async function downstreamCode(response: Response): Promise<string | undefined> {
+  try {
+    const body = (await response.json()) as { code?: unknown };
+    return typeof body.code === "string" && /^[a-z][a-z_]{2,47}$/.test(body.code) ? body.code : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -246,6 +263,7 @@ async function rewardsGet(path: string): Promise<unknown> {
     throw new RewardsGatewayError(
       response.status === 401 ? "Rewards session needs refreshing" : "Rewards service is unavailable",
       response.status,
+      await downstreamCode(response),
     );
   }
   return response.json();
@@ -272,6 +290,7 @@ async function rewardsPost(path: string, body: unknown, idempotencyKey?: string)
     throw new RewardsGatewayError(
       response.status === 401 ? "Rewards session needs refreshing" : "Reward could not be completed",
       response.status,
+      await downstreamCode(response),
     );
   }
   return response.json();
@@ -552,8 +571,19 @@ export async function reserveMemberOffer(input: {
   ));
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function getMemberRedemption(redemptionId: string): Promise<MemberRedemption> {
+  if (!isRedemptionEnabled()) throw new RewardsGatewayError("Redemption is disabled", 503);
+  if (!UUID.test(redemptionId)) throw new RewardsGatewayError("Voucher is invalid", 404, "redemption_not_found");
+  const redemption = parseRedemption(await rewardsGet(`/v1/redemptions/${redemptionId}`));
+  if (redemption.id !== redemptionId) throw new RewardsGatewayError("Voucher mismatch");
+  return redemption;
+}
+
 export async function revealMemberVoucher(redemptionId: string): Promise<RevealedMemberVoucher> {
   if (!isRedemptionEnabled()) throw new RewardsGatewayError("Redemption is disabled", 503);
+  if (!UUID.test(redemptionId)) throw new RewardsGatewayError("Voucher is invalid", 404, "redemption_not_found");
   const value = await rewardsPost(`/v1/redemptions/${redemptionId}/reveal`, {});
   const redemption = parseRedemption(value);
   const item = record(value, "revealed voucher");
