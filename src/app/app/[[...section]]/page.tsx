@@ -61,7 +61,7 @@ function BalanceCard({ rewards }: { rewards: RewardsViewModel }) {
 }
 
 function ActivityList({ items, limit = items.length }: { items: readonly PointsActivity[]; limit?: number }) {
-  if (items.length === 0) return <div className="rewards-list"><div className="rewards-list-row"><div><strong>No points activity yet</strong><span>Verified earnings and redemptions will appear here.</span></div></div></div>;
+  if (items.length === 0) return <div className="rewards-list"><div className="rewards-list-row"><div><strong>No points activity yet</strong><span>Confirmed earnings and redemptions will appear here.</span></div></div></div>;
   return <div className="rewards-list">{items.slice(0, limit).map((item) => <div className="rewards-list-row" key={item.id}><span className={item.points > 0 ? "is-positive" : "is-negative"}>{item.state === "pending" ? <Clock3 size={19} /> : <CircleCheck size={19} />}</span><div><strong>{item.title}</strong><span>{item.detail} · {item.date}</span></div><b className={item.state === "pending" ? "is-pending" : ""}>{item.points > 0 ? "+" : ""}{item.points.toLocaleString()}</b></div>)}</div>;
 }
 
@@ -70,8 +70,8 @@ function HomePage({ rewards }: { rewards: RewardsViewModel }) {
   const journeysOn = isVisitCheckInEnabled();
   return <>
     <div className="rewards-preview-bar"><BadgeCheck size={17} /><span>{rewards.mode === "live" ? "Your balance and activity are loaded from Accqui’s governed Rewards ledger." : rewards.mode === "preview" ? "Design preview: sample content is isolated from real accounts." : "The Rewards service is temporarily unavailable. No sample balance is being shown in its place."}</span></div>
-    <PageHead eyebrow="Welcome back" title="Make renting feel more rewarding." copy="Discover good places nearby, earn for verified activity and keep every point easy to understand." action={<Link className="rewards-head-link" href="/app/activity">Points activity <ChevronRight size={17} /></Link>} />
-    <div className="rewards-hero-grid"><BalanceCard rewards={rewards} /><section className="rewards-rent-card"><span className="rewards-card-icon"><Building2 size={22} /></span><div><span>Rent rewards</span><h2>Earn points for paying rent</h2><p>Add a screenshot or statement of one month’s rent. Once it’s confirmed, points go straight into your balance—no landlord or agent involvement needed.</p></div><Link href="/app/rent">Check a rent payment <ArrowRight size={17} /></Link></section></div>
+    <PageHead eyebrow="Welcome back" title="Make renting feel more rewarding." copy="Discover good places nearby, earn from eligible activity and keep every point easy to understand." action={<Link className="rewards-head-link" href="/app/activity">Points activity <ChevronRight size={17} /></Link>} />
+    <div className="rewards-hero-grid"><BalanceCard rewards={rewards} /><section className="rewards-rent-card"><span className="rewards-card-icon"><Building2 size={22} /></span><div><span>Rent rewards</span><h2>Earn points for paying rent</h2><p>Add a screenshot or statement for one month’s rent. When the document checks pass and the award is confirmed, the points become available to spend.</p></div><Link href="/app/rent">Submit rent evidence <ArrowRight size={17} /></Link></section></div>
     <div className="rewards-section-head"><div><span>Picked for your area</span><h2>Worth stepping outside for</h2></div><Link href="/app/discover">See everything <ArrowRight size={17} /></Link></div>
     {rewards.partners.length > 0 ? <div className="rewards-feature-strip">{rewards.partners.slice(0, 3).map((partner) => <Link href={`/app/partner/${partner.slug}`} key={partner.slug} className="rewards-feature-card" style={{ background: partner.tint }}><span>{partner.category}</span><h3>{partner.name}</h3><strong>{partner.headline}</strong><p>{partner.area}</p><ArrowRight size={20} /></Link>)}</div> : <section className="rewards-launch-empty rewards-launch-empty--compact"><MapPin size={22} /><div><strong>{rewards.mode === "unavailable" ? "Discovery is temporarily unavailable" : "Local partners are on the way"}</strong><p>{rewards.mode === "unavailable" ? "We could not load the live catalogue. Try again shortly." : "Published places and their verified offers will appear here."}</p></div><Link href="/app/discover">Open discovery <ArrowRight size={16} /></Link></section>}
     {journeysOn ? <><div className="rewards-section-head"><div><span>Keep coming back</span><h2>Your active journeys</h2></div><Link href="/app/journeys">View journeys <ArrowRight size={17} /></Link></div>
@@ -148,11 +148,11 @@ function JourneysPage({ rewards }: { rewards: RewardsViewModel }) {
 
 function RentPage() {
   return <>
-    <PageHead eyebrow="Rent rewards" title="Earn points for paying rent." copy="Free for every renter. Show one month’s payment and, once it is confirmed, points go straight into your balance to spend with local businesses." />
+    <PageHead eyebrow="Rent rewards" title="Earn points for paying rent." copy="Free for every renter. Submit evidence for one month’s payment. When the document checks pass and the award is confirmed, the points become available to spend with local businesses." />
     <ol className="rent-how" aria-label="How rent rewards work">
       <li><b>1</b><span><strong>Tell us about the payment</strong>Who you paid, who paid it, the month and the amount.</span></li>
       <li><b>2</b><span><strong>Add your evidence</strong>A banking screenshot, receipt or statement.</span></li>
-      <li><b>3</b><span><strong>We check it automatically</strong>Points are added only after the payment is confirmed—once per rent month.</span></li>
+      <li><b>3</b><span><strong>We check the document automatically</strong>Points become spendable only after your evidence is accepted and the award is confirmed—once per rent month.</span></li>
     </ol>
     <RentEvidencePanel />
   </>;
@@ -166,7 +166,7 @@ function ActivityPage({ rewards }: { rewards: RewardsViewModel }) {
 function AccountPage() {
   return <><PageHead eyebrow="Membership" title="Your Accqui Rewards account." copy="Free to join and free to use. Your Rewards account is separate from any Accqui Careers account." /><div className="rewards-settings-list">{[
     ["Points activity", "Every earning, voucher and correction", "/app/activity"],
-    ["Rent rewards", "Check a rent payment and see your submissions", "/app/rent"],
+    ["Rent rewards", "Submit rent evidence and see your results", "/app/rent"],
     ["Your vouchers", "Rewards you have reserved or used", "/app/rewards"],
     ["Privacy notice", "How we use and protect your information", "/privacy"],
     ["Terms", "The rules for points and rewards", "/terms"],

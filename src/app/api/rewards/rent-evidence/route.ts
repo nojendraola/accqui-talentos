@@ -4,7 +4,7 @@ import {
   RentEvidenceError,
   submitRentEvidence,
 } from "@/lib/rewards/rent-evidence";
-import { rentEvidenceCopy } from "@/lib/rewards/rent-evidence-copy";
+import { isPendingRentEvidenceAward, rentEvidenceCopy } from "@/lib/rewards/rent-evidence-copy";
 import { RENT_EVIDENCE_MAX_BYTES, validateRentEvidence } from "@/lib/rewards/rent-evidence-policy";
 import { isSameOriginRewardsRequest } from "@/lib/rewards/request-origin";
 
@@ -73,6 +73,7 @@ export async function POST(request: Request): Promise<Response> {
         tenancyMonth: result.tenancyMonth,
         status: result.status,
         pointsAwarded: result.pointsAwarded,
+        pointsState: isPendingRentEvidenceAward(result) ? "pending" : result.status === "verified" && result.pointsAwarded > 0 ? "confirmed" : "none",
         createdAt: result.createdAt,
         label: copy.label,
         detail: copy.detail,

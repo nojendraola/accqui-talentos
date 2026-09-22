@@ -162,8 +162,36 @@ export type ProductRouteDecision =
  * it prevents a valid session on one subdomain from discovering another
  * product's runtime surface.
  */
-export function productRouteDecision(surface: ProductSurface, pathname: string): ProductRouteDecision {
-  if (surface === "main") return { action: "allow" };
+export type MainRewardsRoutes = "serve" | "redirect";
+
+/**
+ * Whether the main accqui.com deployment still serves Rent Rewards routes.
+ * Only the exact string "redirect" moves them to the Rewards origin, so an
+ * unset or mistyped value keeps today's behaviour until rewards.accqui.com is
+ * live (production runbook gate P8).
+ */
+export function mainRewardsRoutes(env: ProductEnv = process.env): MainRewardsRoutes {
+  return env.ACCQUI_MAIN_REWARDS_ROUTES?.trim() === "redirect" ? "redirect" : "serve";
+}
+
+export function productRouteDecision(
+  surface: ProductSurface,
+  pathname: string,
+  options: { mainRewards?: MainRewardsRoutes; rewardsOrigin?: string; search?: string } = {},
+): ProductRouteDecision {
+  if (surface === "main") {
+    if (options.mainRewards !== "redirect") return { action: "allow" };
+    // Rewards authority lives on its own origin with its own session cookie.
+    // Once that origin is live, the main site must not run Rewards pages or
+    // APIs under the main Supabase project.
+    if (exactOrChild(pathname, "/api/rewards")) return { action: "not-found" };
+    if (REWARDS_PAGE_PREFIXES.some((prefix) => exactOrChild(pathname, prefix))) {
+      const origin = options.rewardsOrigin ?? "https://rewards.accqui.com";
+      const search = options.search?.startsWith("?") ? options.search : "";
+      return { action: "redirect", location: `${origin}${pathname}${search}` };
+    }
+    return { action: "allow" };
+  }
   if (pathname === "/") return { action: "redirect", location: productHome(surface) };
 
   if (COMMON_PAGE_PREFIXES.some((prefix) => exactOrChild(pathname, prefix))) {

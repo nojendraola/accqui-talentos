@@ -44,3 +44,24 @@ test("Careers and Rewards staging builds are isolated and default-off", async ()
     assert.doesNotMatch(config, /google-client-id\/versions\/latest/);
   }
 });
+
+test("Rewards production candidate build is isolated and every authority is off", async () => {
+  const production = await fixture("cloudbuild-rewards-web-production.yaml");
+
+  assert.match(production, /test "\$\{PROJECT_ID\}" = "accqui-rewards-production"/);
+  assert.match(production, /NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE=rewards/);
+  assert.match(production, /_SITE_URL: https:\/\/rewards\.accqui\.com/);
+  assert.match(production, /accqui-web-rewards-production-supabase-url/);
+  assert.match(production, /serviceAccounts\/accqui-rw-build-production@/);
+  assert.doesNotMatch(production, /staging/);
+  assert.doesNotMatch(production, /careers/i);
+  assert.doesNotMatch(production, /SERVICE_ROLE|service-role|secret-key/i);
+  assert.doesNotMatch(production, /gcloud run (deploy|services)|gcloud dns|domain-mappings/i);
+  for (const flag of [
+    "FINANCIAL_WRITES", "REDEMPTIONS", "RENT_EVIDENCE", "ACCOUNT_DELETION",
+    "PARTNER_INVITATIONS", "PARTNER_PROVISIONING", "VISIT_CHECKIN",
+  ]) {
+    assert.match(production, new RegExp(`_REWARDS_${flag}_ENABLED: "false"`));
+    assert.match(production, new RegExp(`test "\\$\\{_REWARDS_${flag}_ENABLED\\}" = "false"`));
+  }
+});
