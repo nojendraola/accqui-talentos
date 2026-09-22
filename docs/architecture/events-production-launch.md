@@ -49,7 +49,7 @@ Each item has one tag:
 | 2.5 | The `events` write capability is needed to **spend points** (reserve). Points stay in the agreed product, so the release includes it (bundle P2). | VERIFIED |
 | 2.6 | Rewards creates a member record the first time a signed-in customer uses a Rewards page (`/v1/points/balance`). Events only looks one up. A customer whose first page was an event could reach Events first and get a misleading 503. **Fixed:** the website makes that same Rewards call before its first Events call in each request; if the record is still missing, Events answers an honest 409 `account_setup_required`. There is no second balance and no email linking. | DEFECT-FIXED (tested); canary C2 confirms it against production |
 | 2.6a | `SUPABASE_AUTH_PROJECT_URL` and its key are empty on **all three revisions of the current production Rewards service** (00001–00003, all created 16 Sep; read-only). So today that service cannot identify a website buyer, and bundle P2 must set them. Setting them also turns on Rewards identity for the existing `/app` pages. Anything before this service, and how existing balances were created, is **unknown**. | VERIFIED (current config only); TASK (P2) |
-| 2.7 | **Existing points: the link is proved for website-subject members, and NOT proved for members stored under any other subject.** Where production's rent-earned balances sit is unknown; the approved aggregate check (§12, not yet run) answers it. Launch blocker until then. | BLOCKER (ID-01, scoped in §12) |
+| 2.7 | **Existing points: the link is proved for website-subject members, and NOT proved for members stored under any other subject.** The approved check (§12, run 22 Sep) found **zero members** in production Rewards: no existing balances anywhere, so none out of reach. Future app-earned points still need the link before they are promised on the website. | VERIFIED for existing balances; link is future work (§12) |
 
 ## 3. Production QR signing and scanner
 
@@ -252,9 +252,19 @@ provider subject).
   existing balance was created, and nothing in the deployment or audit history read so far proves either.
 - The prepared check below answers the question from the data itself, without identifiers.
 
-**Read-only check: APPROVED 22 Sep, NOT YET RUN.** The approved run was blocked because the local gcloud
-login for the authorised account has expired and needs interactive re-authentication by the owner. Nothing
-was read from production.
+**Read-only check: RUN 22 Sep 2026, 11:59 UTC. Result: production Rewards has ZERO members.**
+- How: one execution (`accqui-rewards-migrate-production-n98rd`) of the existing migration job with only its
+  arguments overridden, connecting as `accqui_worker` to the `accqui` database the production API uses.
+  The session reported `read_only = on`; the transaction was rolled back. The job definition is unchanged
+  (generation 1, migration arguments). An earlier execution (`…-7dr64`) failed before connecting (module
+  path) and read nothing.
+- Output: the query returned **no groups at all**, so there are no members, and therefore no rent credits
+  (confirmed, pending or reversed) and no available points, in any group. The self-check is trivially clean.
+  The Rewards schema has no row-level security, so nothing was hidden from the role.
+- Meaning: **no existing balance in production Rewards is out of a website sign-in's reach, because none
+  exists.** ID-01 does not block launch for existing balances. If customers are believed to hold rent-earned
+  points, those points are **not in this ledger**; where they are is an open question for the owner.
+
 `accqui-mobile/scripts/db/id01-aggregate-check.sql` (on #19).
 - It uses only existing fields:
   - `accqui.members.external_auth_subject` and `status`;
@@ -337,10 +347,11 @@ website together) is a product decision for its own review.
 ## 13. Everything still needed from the owner (one list; decisions in §8 are not reopened)
 
 **Unblock ID-01 (first)**
-- [ ] Re-authenticate the local gcloud login for ola@accqui.com (`gcloud auth login`, configuration
-      `accqui-events-readonly`) so the approved read-only check (§12) can run. No other access is needed.
-- [ ] Read the result against the §12 table. If existing spendable points sit on non-website members,
-      approve (or reject) the scoped linking ceremony in §12 before any code is written.
+- [x] Approved read-only check run 22 Sep: production Rewards has zero members, so zero balances.
+- [ ] If customers are believed to already hold rent-earned points, say where they are recorded. They are
+      not in production Rewards.
+- [ ] Decide when the §12 linking ceremony is needed: before customers earn in the mobile app and expect to
+      spend on the website. Scope approval comes before any code.
 
 **Event details (§11 form; the event stays a draft until you approve it)**
 - [ ] Title, short description, venue name, address and city
