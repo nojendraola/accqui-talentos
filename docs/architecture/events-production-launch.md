@@ -169,7 +169,7 @@ Each file is checked by `test/production-release-config.test.js`.
 
 | Bundle | What changes | Chargeable | Sells? |
 |---|---|---|---|
-| Gate | CI green, Netlify decided (deferred; owner's accounts) | — | — |
+| Gate | CI green (**done 22 Sep** on #87 `b79b283`, #19 `def0c03`, #22 `ae67f88`); Netlify decided (open) | — | — |
 | M | Merge accqui-mobile #22 → #19, then accqui-talentos #87 | no | no |
 | P1 | Events service accounts, secrets, `events_prod` database, migrations 001–016, API, worker job and Scheduler, preflight (expect exit 2), uptime check and two alert policies | **yes** | no |
 | P2 | Production Rewards from #19, with the Events line, `events` capability and allow-listed Events accounts. Diff the live service first. | no new resources | no |
@@ -406,7 +406,8 @@ website together) is a product decision for its own review.
 - [ ] Live Stripe account access for bundle L
 
 **Deferred account gates**
-- [ ] GitHub Actions billing, so CI runs on the merge heads
+- [x] GitHub Actions billing: RESOLVED 22 Sep. Cause (owner): the Actions budget was capped; the owner
+      raised it. Hosted CI then passed on all three exact candidates: #87 `b79b283`, #19 `def0c03`, #22 `ae67f88`.
 - [ ] Netlify production-branch publishing decided
 
 **Release approvals, consolidated (§14; commands in RELEASE.md)**
@@ -426,7 +427,7 @@ service is created for them, but their usage (requests, CPU, database load, stor
 
 | Approval | Bundles | Production changes | New running cost (estimate) | Sells? |
 |---|---|---|---|---|
-| **A1 Merge** | M | Merge accqui-mobile #22 → #19, then accqui-talentos #87. Only after the deferred gates (GitHub CI, Netlify). | none | no |
+| **A1 Merge** | M | Merge accqui-mobile #22 → #19, then accqui-talentos #87. Only after the Netlify gate (CI done 22 Sep; rerun if any head changes). | none | no |
 | **A2 Production, dark** | P1, P2, P3 | **New:** 2 service accounts (least privilege, per-secret access); 5 secrets; database `events_prod` and 3 users on the **existing** instance; Events image; migrations 001–016; Events API (scales to zero, max 2); worker job with a 5-minute Scheduler trigger; preflight job; 1 uptime check; 2 alert policies to the owner's email; the owner's admin grant. **Changed:** production Rewards gets the Events line, the website identity settings and the `events` capability (existing capabilities kept); production web gets the Events build and settings with the surface **off**. | roughly **£3–8 a month**: worker runs about 8,600 times a month, secrets about £0.35, Scheduler £0–0.10, monitoring and image storage pennies. The API scales to zero and fits the free tier at soft-launch traffic. | no |
 | **A3 Live soft launch** | L, C | Live Stripe webhook and 2 live secrets; the live flag and your values on the API and worker; preflight must pass; your event created from the form as a draft; then, **only on your separate go-ahead for the details**, surface on and event published. Canary C1, C2 and C4 without money. The real purchase (C3) and any refund are **not** in A3: each needs its own explicit authorisation. | per sale, Stripe's published UK price (standard UK cards about 1.5% + 20p; others higher). Refunds do not return the fee; disputes carry a fee. **Confirm on your account.** | **yes** |
 | Announce | O | Nothing to deploy. | none | yes |
