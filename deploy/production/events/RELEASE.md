@@ -90,7 +90,8 @@ Everything below is inert while there is no Stripe key and no website route to i
      - `FEATURE_MANUAL_RENT_EVIDENCE`, `RENT_EVIDENCE_BUCKET` and `RENT_DOCUMENT_AI_PROCESSOR`, rendered
        off and empty by default.
    - **Identity, the big one:** `SUPABASE_AUTH_PROJECT_URL` and `SUPABASE_AUTH_PUBLISHABLE_KEY` are **empty on
-     every production revision so far**. Production Rewards has never accepted an accqui.com sign-in.
+     all three revisions of the current production service** (00001–00003, 16 Sep). Today it cannot
+     identify an accqui.com sign-in; earlier history is unknown.
      - They must be set, through `_SUPABASE_AUTH_PROJECT_URL` / `_SUPABASE_AUTH_PUBLISHABLE_KEY`, to the
        production Supabase project that accqui.com uses (`https://kslhjgbvivxtgbeikpsr.supabase.co` and its
        publishable key).
