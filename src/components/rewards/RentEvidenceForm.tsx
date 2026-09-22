@@ -38,6 +38,7 @@ type ServerResult = {
   tenancyMonth: string;
   status: "processing" | "verified" | "more_information_required" | "duplicate" | "not_eligible" | "technical_failure";
   pointsAwarded: number;
+  pointsState: "pending" | "confirmed" | "none";
   createdAt: string;
   label: string;
   detail: string;
@@ -181,20 +182,21 @@ export function RentEvidenceForm() {
 
   if (phase.kind === "result") {
     const { result } = phase;
-    const awarded = result.status === "verified" && result.pointsAwarded > 0;
+    const confirmedAward = result.pointsState === "confirmed" && result.pointsAwarded > 0;
+    const pendingAward = result.pointsState === "pending" && result.pointsAwarded > 0;
     const needsNewDocument = result.status === "more_information_required" || result.status === "technical_failure";
-    const tone = awarded ? "is-success" : result.status === "processing" ? "is-pending" : result.status === "verified" ? "is-neutral" : "is-warning";
+    const tone = confirmedAward ? "is-success" : pendingAward || result.status === "processing" ? "is-pending" : result.status === "verified" ? "is-neutral" : "is-warning";
     return (
       <section className={`rent-result ${tone}`} aria-live="polite">
-        <span className="rent-result__icon">{awarded ? <CheckCircle2 size={26} aria-hidden /> : result.status === "processing" ? <Clock3 size={26} aria-hidden /> : <AlertCircle size={26} aria-hidden />}</span>
+        <span className="rent-result__icon">{confirmedAward ? <CheckCircle2 size={26} aria-hidden /> : pendingAward || result.status === "processing" ? <Clock3 size={26} aria-hidden /> : <AlertCircle size={26} aria-hidden />}</span>
         <div>
           <span className="rewards-kicker">{monthLabel(result.tenancyMonth)} · {result.label}</span>
-          <h2 ref={resultRef} tabIndex={-1}>{awarded ? `${result.pointsAwarded.toLocaleString("en-GB")} points confirmed` : result.status === "processing" ? "Your evidence is being checked" : result.label}</h2>
+          <h2 ref={resultRef} tabIndex={-1}>{pendingAward ? `${result.pointsAwarded.toLocaleString("en-GB")} points pending` : confirmedAward ? `${result.pointsAwarded.toLocaleString("en-GB")} points confirmed` : result.status === "processing" ? "Your evidence is being checked" : result.label}</h2>
           <p>{result.detail}</p>
-          {awarded ? <p className="rent-result__note">These points are confirmed and ready to spend with participating local businesses.</p> : null}
+          {confirmedAward ? <p className="rent-result__note">These points are confirmed and ready to spend with participating local businesses.</p> : null}
           {result.status === "processing" ? <p className="rent-result__note">You do not need to submit it again. Points are not spendable while checks are in progress; the confirmed result will appear below.</p> : null}
           <div className="rent-result__actions">
-            {awarded ? <Link className="rent-button" href="/app/rewards">Use your points <ArrowRight size={16} aria-hidden /></Link> : null}
+            {confirmedAward ? <Link className="rent-button" href="/app/rewards">Use your points <ArrowRight size={16} aria-hidden /></Link> : null}
             {needsNewDocument ? <button type="button" className="rent-button" onClick={() => startAnother(true)}><RotateCcw size={16} aria-hidden /> Try with a clearer document</button> : null}
             <Link className="rent-button rent-button--quiet" href="/app/activity">Points activity</Link>
             <button type="button" className="rent-button rent-button--quiet" onClick={() => startAnother(false)}>Submit another month</button>

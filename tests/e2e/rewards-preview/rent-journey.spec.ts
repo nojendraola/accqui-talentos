@@ -51,12 +51,12 @@ test("validates every field in the browser without uploading", async ({ page }) 
   expect(uploads).toBe(0);
 });
 
-test("uploads once, shows accepted evidence with spendable confirmed points and never infers points", async ({ page }) => {
+test("uploads once, shows accepted evidence with held points and never presents them as confirmed", async ({ page }) => {
   const requests: Request[] = [];
   await page.route("**/api/rewards/rent-evidence", async (route) => {
     requests.push(route.request());
     await new Promise((resolve) => setTimeout(resolve, 400));
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, result: { id: "550e8400-e29b-41d4-a716-446655440000", tenancyMonth: "2026-09", status: "verified", pointsAwarded: 1000, createdAt: "2026-09-22T10:00:00Z", label: "Evidence accepted", detail: "Your document checks passed and the points are confirmed in your balance." } }) });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, result: { id: "550e8400-e29b-41d4-a716-446655440000", tenancyMonth: "2026-09", status: "verified", pointsAwarded: 1000, pointsState: "pending", createdAt: "2026-09-22T10:00:00Z", label: "Evidence accepted", detail: "Evidence accepted. Your 1,000 points are pending and unavailable until the hold ends." } }) });
   });
   await page.goto("/app/rent");
   await fillValidForm(page);
@@ -64,10 +64,11 @@ test("uploads once, shows accepted evidence with spendable confirmed points and 
   await submit.click();
   await expect(page.getByRole("button", { name: "Checking…" })).toBeDisabled();
   await expect(page.getByRole("status").filter({ hasText: /Uploading securely|Checking your document/ })).toBeVisible();
-  const heading = page.getByRole("heading", { name: "1,000 points confirmed" });
+  const heading = page.getByRole("heading", { name: "1,000 points pending" });
   await expect(heading).toBeFocused();
-  await expect(page.getByText("confirmed and ready to spend", { exact: false })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Use your points" })).toHaveAttribute("href", "/app/rewards");
+  await expect(page.getByText("Evidence accepted. Your 1,000 points are pending and unavailable until the hold ends.", { exact: true })).toBeVisible();
+  await expect(page.getByText(/points confirmed|confirmed and ready to spend/i)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Use your points" })).toHaveCount(0);
   expect(requests).toHaveLength(1);
   const request = requests[0];
   expect(request.headers()["x-accqui-rewards"]).toBe("1");

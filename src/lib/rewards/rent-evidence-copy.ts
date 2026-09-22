@@ -7,6 +7,7 @@ type EvidenceCopy = {
 
 const decisionDetails: Record<string, string> = {
   automatic_checks_passed: "Your document checks passed and the points are confirmed in your balance.",
+  automatic_checks_passed_pending: "Evidence accepted. Your 1,000 points are pending and unavailable until the hold ends.",
   details_not_visible: "We could not clearly read the payment amount and date. Upload a clearer receipt, confirmation or statement.",
   recipient_not_visible: "We could not clearly read who received the rent. Upload evidence that shows the recipient name.",
   document_unreadable: "We could not read enough of this document. Upload a clearer image or the original PDF.",
@@ -15,6 +16,12 @@ const decisionDetails: Record<string, string> = {
   reward_pool_unavailable: "Your document checks passed, but rent rewards are temporarily unavailable. No points were issued.",
   verification_temporarily_unavailable: "We could not complete the document checks. Please try again later; no points were issued.",
 };
+
+export function isPendingRentEvidenceAward(
+  item: Pick<RentEvidenceResult, "decisionCode">,
+): boolean {
+  return item.decisionCode === "automatic_checks_passed_pending";
+}
 
 const statusLabels: Record<RentEvidenceResult["status"], string> = {
   processing: "Checks in progress",

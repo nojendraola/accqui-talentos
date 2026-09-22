@@ -2,6 +2,16 @@ import { describe, expect, it } from "vitest";
 import { rentEvidenceCopy } from "@/lib/rewards/rent-evidence-copy";
 
 describe("rentEvidenceCopy", () => {
+  it("keeps an accepted first award pending until the hold ends", () => {
+    const copy = rentEvidenceCopy({ status: "verified", decisionCode: "automatic_checks_passed_pending" });
+
+    expect(copy).toEqual({
+      label: "Evidence accepted",
+      detail: "Evidence accepted. Your 1,000 points are pending and unavailable until the hold ends.",
+    });
+    expect(`${copy.label} ${copy.detail}`).not.toMatch(/points (are )?confirmed|ready to spend/i);
+  });
+
   it("describes a successful result as accepted evidence, not a verified payment", () => {
     const copy = rentEvidenceCopy({ status: "verified", decisionCode: "automatic_checks_passed" });
 

@@ -27,6 +27,11 @@ const verified = {
   createdAt: "2026-09-22T10:00:00.000Z",
 };
 
+const pending = {
+  ...verified,
+  decisionCode: "automatic_checks_passed_pending",
+};
+
 function form(overrides: Record<string, string | null> = {}): FormData {
   const body = new FormData();
   const values: Record<string, string | null> = {
@@ -105,6 +110,21 @@ describe("rent evidence upload route", () => {
     expect(gateway.submit).toHaveBeenCalledWith(expect.objectContaining({ amountPounds: 725.5, recipientName: "Northside Lettings" }), expect.any(File), key);
     const body = await response.json();
     expect(body).toEqual({ ok: true, result: expect.objectContaining({ status: "verified", pointsAwarded: 1000, label: "Evidence accepted" }) });
+    expect(body.result).not.toHaveProperty("decisionCode");
+  });
+
+  it("returns an explicit pending state and never confirmed copy for a held award", async () => {
+    gateway.submit.mockResolvedValue(pending);
+    const response = await POST(request());
+    const body = await response.json();
+
+    expect(body.result).toEqual(expect.objectContaining({
+      pointsAwarded: 1000,
+      pointsState: "pending",
+      label: "Evidence accepted",
+      detail: "Evidence accepted. Your 1,000 points are pending and unavailable until the hold ends.",
+    }));
+    expect(JSON.stringify(body.result)).not.toMatch(/points (are )?confirmed|ready to spend/i);
     expect(body.result).not.toHaveProperty("decisionCode");
   });
 
