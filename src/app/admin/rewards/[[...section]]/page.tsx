@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AdminPartnerAccessStatus } from "@/components/rewards/PartnerAccessStatus";
 import { PartnerInvitationAdmin } from "@/components/rewards/PartnerInvitationAdmin";
+import { AdminAuditTrail, AdminBusinessOperations } from "@/components/rewards/AdminBusinessOperations";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, BadgePoundSterling, BookOpenCheck, Building2, CircleCheck, CircleDollarSign, Clock3, Gift, ReceiptText, ShieldAlert } from "lucide-react";
 import { rewardsAdminSections } from "@/lib/rewards/catalogue";
@@ -44,7 +45,8 @@ export default async function RewardsAdminPage({ params }: Props) {
   const raw = segments?.[0] ?? "overview";
   if ((segments?.length ?? 0) > 1 || (raw !== "overview" && !Object.hasOwn(rewardsAdminSections, raw))) notFound();
   if (!(process.env.NODE_ENV !== "production" && process.env.ACCQUI_REWARDS_DESIGN_PREVIEW === "true")) {
-    if (raw === "partners") return <PartnerInvitationAdmin />;
+    if (raw === "partners") return <><AdminBusinessOperations /><PartnerInvitationAdmin /></>;
+    if (raw === "audit") return <><h1 className="text-3xl font-bold tracking-tight">Audit trail</h1><p className="mt-2 text-sm text-[var(--brand-gray-admin)]">Every governed Rewards operation, newest first. Entries cannot be edited.</p><AdminAuditTrail /></>;
     return <AdminPartnerAccessStatus title={raw === "overview" ? "Rewards command centre" : rewardsAdminSections[raw as keyof typeof rewardsAdminSections].title} />;
   }
   if (raw === "overview") return <Overview />;
