@@ -153,6 +153,32 @@ describe("offline scanning (restricted roles)", { skip: SKIP }, () => {
     await assert.rejects(scanning.requireRole(OPERATOR, event.id, ["SCANNER_OPERATOR"]), AuthorizationError);
   });
 
+  it("stops new payments after the published close even when nobody closed sales by hand", async () => {
+    const event = await eventWithStaff();
+    const waiting = await reserve(event, 1);
+    // The event's own close passes; its status is still PUBLISHED.
+    await owner.query("update ticketing.events set sales_close_at = now() where id = $1", [event.id]);
+    await scanning.assertCheckoutOpen(waiting.order.id);
+    await assert.rejects(scanning.assertCheckoutOpen(waiting.order.id, { now: afterWindow() }),
+      (e) => e.code === "checkout_closed");
+  });
+
+  it("never takes payment for a cancelled event: not a new attempt, not an open one, not after a close", async () => {
+    const event = await eventWithStaff();
+    const fresh = await reserve(event, 1);
+    const open = await reserve(event, 1);
+    await payments.createIntent({ orderId: open.order.id, memberRef: open.m, requestId: "t" });
+    await scanning.closeSales(MANAGER, event.id);
+    await events.transition(STAFF, event.id, "CANCELLED", { requestId: "t" });
+    for (const { order, m } of [fresh, open]) {
+      await assert.rejects(payments.createIntent({ orderId: order.id, memberRef: m, requestId: "t" }),
+        (e) => e.code === "event_cancelled" && e.httpStatus === 409);
+    }
+    // Cancelling a closed event keeps its checkout deadline; it does not reopen it.
+    await assert.rejects(scanning.assertCheckoutOpen(fresh.order.id, { now: afterWindow() }),
+      (e) => e.code === "checkout_closed");
+  });
+
   it("blocks final preparation until sales close, the checkout window ends and every order is resolved — with no exclusion", async () => {
     const event = await eventWithStaff();
     await issued(event, 1);

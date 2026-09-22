@@ -428,20 +428,37 @@ export class ScanningRepository {
     return out;
   }
 
+  /**
+   * When NEW payment attempts stop: the checkout window, counted from whichever
+   * came first — staff closing sales, or the event's own `sales_close_at`. An
+   * event nobody closed by hand still stops taking new payments after its
+   * published close, and cancelling a closed event does not reopen payment.
+   * Separate from `checkoutDeadline`, which governs pack readiness and is
+   * deliberately left as it was.
+   */
+  paymentDeadline(event) {
+    if (!this.timing) return null;
+    const closes = [event.sales_closed_at, event.sales_close_at].filter(Boolean).map((d) => d.getTime());
+    if (closes.length === 0) return null;
+    return new Date(Math.min(...closes) + this.timing.checkoutWindowSeconds * 1000);
+  }
+
   /** Refuse a NEW payment attempt after the checkout deadline. */
   async assertCheckoutOpen(orderId, { now = new Date() } = {}) {
     if (!this.timing) return;
     const { rows } = await this.pool.query(`
-      select e.status, e.sales_closed_at from ticketing.orders o join ticketing.events e on e.id = o.event_id
+      select e.status, e.sales_closed_at, e.sales_close_at
+        from ticketing.orders o join ticketing.events e on e.id = o.event_id
        where o.id = $1`, [orderId]);
     const event = rows[0];
-    if (!event || event.status !== "SALES_CLOSED") return;
+    if (!event) return;
+    const deadline = this.paymentDeadline(event);
+    if (!deadline) return;
     // An attempt already open may still complete; it is reconciled, not refused.
     const live = await this.pool.query(
       "select 1 from ticketing.payment_intents where order_id = $1 and status in ('REQUIRES_PAYMENT','PROCESSING')", [orderId]);
     if (live.rowCount > 0) return;
-    const deadline = this.checkoutDeadline(event);
-    if (deadline && now >= deadline) {
+    if (now >= deadline) {
       throw new ScanningError("Sales for this event have closed and the checkout window has ended.", "checkout_closed", 409);
     }
   }

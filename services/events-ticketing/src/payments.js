@@ -118,11 +118,19 @@ export class PaymentsRepository {
     // Phase 1: decide, and claim the attempt slot, in one transaction.
     const claim = await this.#tx(async (client) => {
       const { rows } = await client.query(
-        `select id, status, payable_pence, currency, points_hold_ref, member_ref, release_requested_at
-           from ticketing.orders where id = $1 and member_ref = $2 for update`,
+        `select o.id, o.status, o.payable_pence, o.currency, o.points_hold_ref, o.member_ref,
+                o.release_requested_at, e.status as event_status
+           from ticketing.orders o join ticketing.events e on e.id = o.event_id
+          where o.id = $1 and o.member_ref = $2 for update of o`,
         [orderId, memberRef]);
       const order = rows[0];
       if (!order) throw new PaymentError("Order not found", "order_not_found", 404);
+      // A cancelled event is never paid for — not a new attempt, and not the
+      // resumption of an open one. Checked here rather than beside the checkout
+      // window, so it holds whether or not scanner timing is configured.
+      if (order.event_status === "CANCELLED") {
+        throw new PaymentError("This event has been cancelled, so it cannot be paid for.", "event_cancelled", 409);
+      }
       if (order.status === "PAID" || order.status === "REFUNDED") {
         throw new PaymentError("This order is already paid", "already_paid", 409);
       }
