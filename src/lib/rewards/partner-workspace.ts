@@ -37,6 +37,16 @@ export class PartnerWorkspaceError extends Error {
   constructor(message: string, readonly status?: number) { super(message); }
 }
 
+const redemptionReceipt = z.object({
+  id: z.uuid(), offerId: z.uuid(), offerTitle: z.string(), locationId: z.uuid(),
+  pointsCost: z.number().int().positive(), memberRef: z.string(), redeemedAt: z.string(), status: z.literal("redeemed"),
+});
+export type PartnerRedemptionReceipt = z.infer<typeof redemptionReceipt>;
+
+export function isPartnerRedemptionEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  return env.REWARDS_REDEMPTIONS_ENABLED === "true";
+}
+
 function origin(): string {
   const raw = process.env.REWARDS_API_BASE_URL?.trim();
   if (!raw) throw new PartnerWorkspaceError("Partner workspace is not configured", 503);
@@ -87,3 +97,36 @@ export async function submitPartnerCommand(partnerId: string, command: PartnerCo
   if (!result.success || result.data.status !== "authorised") throw new PartnerWorkspaceError("This change was not authorised", 403);
 }
 
+export async function validatePartnerRedemption(input: {
+  partnerId: string;
+  locationId: string;
+  code: string;
+  idempotencyKey: string;
+}): Promise<PartnerRedemptionReceipt> {
+  if (!isPartnerRedemptionEnabled()) throw new PartnerWorkspaceError("Partner redemption is disabled", 503);
+  const parsed = z.object({
+    partnerId: z.uuid(), locationId: z.uuid(), code: z.string().trim().min(8).max(64), idempotencyKey: z.uuid(),
+  }).parse(input);
+  const response = await fetch(`${origin()}/v1/web/partners/${parsed.partnerId}/redemptions/validate`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${await token()}`,
+      "content-type": "application/json", accept: "application/json", "idempotency-key": parsed.idempotencyKey,
+    },
+    body: JSON.stringify({ code: parsed.code, locationId: parsed.locationId }),
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new PartnerWorkspaceError("The reward code could not be validated", response.status);
+  return redemptionReceipt.parse(await response.json());
+}
+
+export async function getPartnerRedemptions(partnerId: string): Promise<PartnerRedemptionReceipt[]> {
+  if (!isPartnerRedemptionEnabled()) return [];
+  if (!z.uuid().safeParse(partnerId).success) throw new PartnerWorkspaceError("Business access is invalid", 403);
+  const response = await fetch(`${origin()}/v1/web/partners/${partnerId}/redemptions`, {
+    headers: { authorization: `Bearer ${await token()}`, accept: "application/json" },
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new PartnerWorkspaceError("Redemption history is unavailable", response.status);
+  return z.object({ items: z.array(redemptionReceipt) }).parse(await response.json()).items;
+}

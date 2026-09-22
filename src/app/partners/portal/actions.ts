@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { submitPartnerCommand, type PartnerCommand } from "@/lib/rewards/partner-workspace";
+import { randomUUID } from "node:crypto";
+import { partnerRedemptionInput, type PartnerRedemptionActionState } from "@/lib/rewards/partner-redemption-action";
+import { isPartnerRedemptionEnabled, submitPartnerCommand, type PartnerCommand, validatePartnerRedemption } from "@/lib/rewards/partner-workspace";
 
 const id = z.uuid();
 const optionalInt = (value: FormDataEntryValue | null) => value === null || value === "" ? undefined : Number(value);
@@ -73,3 +75,28 @@ export async function updatePartnerLocation(formData: FormData): Promise<never> 
   } }, "locations");
 }
 
+export async function validateRewardCode(
+  previous: PartnerRedemptionActionState,
+  formData: FormData,
+): Promise<PartnerRedemptionActionState> {
+  if (!isPartnerRedemptionEnabled()) {
+    return { ok: false, code: "disabled", message: "Reward validation is not available yet.", idempotencyKey: previous.idempotencyKey };
+  }
+  const parsed = partnerRedemptionInput.safeParse({
+    partnerId: formData.get("partnerId"), locationId: formData.get("locationId"),
+    code: formData.get("code"), idempotencyKey: formData.get("idempotencyKey"),
+  });
+  if (!parsed.success || parsed.data.idempotencyKey !== previous.idempotencyKey) {
+    return { ok: false, code: "invalid", message: "Check the reward code and location, then try again.", idempotencyKey: previous.idempotencyKey };
+  }
+  try {
+    const receipt = await validatePartnerRedemption(parsed.data);
+    revalidatePath("/partners/portal/validate");
+    return {
+      ok: true, code: "redeemed", message: "Reward accepted.", idempotencyKey: randomUUID(),
+      receipt: { offerTitle: receipt.offerTitle, pointsCost: receipt.pointsCost, memberRef: receipt.memberRef, redeemedAt: receipt.redeemedAt },
+    };
+  } catch {
+    return { ok: false, code: "unavailable", message: "This code is invalid, expired or already used.", idempotencyKey: randomUUID() };
+  }
+}

@@ -27,6 +27,7 @@ test("Careers and Rewards staging builds are isolated and default-off", async ()
   assert.match(rewards, /serviceAccounts\/accqui-rw-build-staging@/);
   assert.match(rewards, /_GOOGLE_CLIENT_ID: ""/);
   assert.match(rewards, /_REWARDS_FINANCIAL_WRITES_ENABLED: "false"/);
+  assert.match(rewards, /_REWARDS_REDEMPTIONS_ENABLED: "false"/);
   assert.match(rewards, /_REWARDS_PARTNER_INVITATIONS_ENABLED: "false"/);
   assert.match(rewards, /_REWARDS_PARTNER_PROVISIONING_ENABLED: "false"/);
 
