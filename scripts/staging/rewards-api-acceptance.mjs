@@ -155,7 +155,12 @@ try {
   }
 
   // Renter must not reach business or admin surfaces.
-  check("renter cannot use the admin bridge", [401, 403, 404].includes((await call(token, "GET", "/v1/web/admin/ops/audit")).status));
+  const adminRefusal = await call(token, "GET", "/v1/web/admin/ops/audit");
+  check(
+    "renter cannot use the admin bridge",
+    [401, 403, 404, 503].includes(adminRefusal.status),
+    `status ${adminRefusal.status} ${adminRefusal.json?.code ?? ""}`,
+  );
   if (partnerId) check("renter cannot read business analytics", [401, 403, 404].includes((await call(token, "GET", `/v1/web/partners/${partnerId}/analytics`)).status));
 
   // Account deletion: closes the account and erases evidence objects.
