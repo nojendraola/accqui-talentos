@@ -81,9 +81,22 @@ Everything below is inert while there is no Stripe key and no website route to i
    re-applies the grants, including the Events points tables.
 2. **Before any `_APPLY=1`:** render with `APPLY=0` and diff against
    `gcloud run services describe accqui-rewards-api-production --format=export`.
-   - Production's capability list lives in a secret and its probe is `/health/ready`. The template renders
-     both differently.
-   - Reconcile every difference first. This is the lesson of the staging incidents.
+   **Read-only comparison already done (22 Sep).** The live service and the template agree on scaling
+   (min 1, max 20), service account, Cloud SQL, VPC egress and every secret reference. The deploy changes
+   exactly this:
+   - **Startup probe:** `/health/ready` becomes `/health/deployment-contract?require=<capabilities>`.
+   - **New settings:**
+     - `EVENTS_POINTS_SERVICE_ENABLED` and the two Events accounts (the Events line);
+     - `FEATURE_MANUAL_RENT_EVIDENCE`, `RENT_EVIDENCE_BUCKET` and `RENT_DOCUMENT_AI_PROCESSOR`, rendered
+       off and empty by default.
+   - **Identity, the big one:** `SUPABASE_AUTH_PROJECT_URL` and `SUPABASE_AUTH_PUBLISHABLE_KEY` are **empty on
+     every production revision so far**. Production Rewards has never accepted an accqui.com sign-in.
+     - They must be set, through `_SUPABASE_AUTH_PROJECT_URL` / `_SUPABASE_AUTH_PUBLISHABLE_KEY`, to the
+       production Supabase project that accqui.com uses (`https://kslhjgbvivxtgbeikpsr.supabase.co` and its
+       publishable key).
+     - This also switches on Rewards identity for the existing `/app` pages on accqui.com.
+   - **Capabilities:** `SUPABASE_ALLOWED_WRITE_CAPABILITIES` is empty in production today. Set it to `events`
+     alone, which only allows points holds. Do not add `rent` or `partner-operations` as a side effect.
 3. Deploy with:
    - `_EVENTS_POINTS_SERVICE_ENABLED=true`
    - `_EVENTS_POINTS_API_SERVICE_ACCOUNT=accqui-events-api-prd@…`

@@ -48,7 +48,8 @@ Each item has one tag:
 | 2.4 | Production Rewards settings: `EVENTS_POINTS_SERVICE_ENABLED=true`; `EVENTS_POINTS_API_SERVICE_ACCOUNT` / `_WORKER_` set to the two Events service accounts (added to the allow-list automatically). The migration job must run with #19's image, which re-applies the grants for the points tables. Migrations 015 and 016 are already in Rewards `main`. | TASK |
 | 2.5 | The `events` write capability is needed to **spend points** (reserve). Points stay in the agreed product, so the release includes it (bundle P2). | VERIFIED |
 | 2.6 | Rewards creates a member record the first time a signed-in customer uses a Rewards page (`/v1/points/balance`). Events only looks one up. A customer whose first page was an event could reach Events first and get a misleading 503. **Fixed:** the website makes that same Rewards call before its first Events call in each request; if the record is still missing, Events answers an honest 409 `account_setup_required`. There is no second balance and no email linking. | DEFECT-FIXED (tested); canary C2 confirms it against production |
-| 2.7 | App (Firebase) and web (Supabase) sign-ins are separate Rewards members (ID-01), so points earned only in the app are not spendable on the web. Linking them by email would be unverified, and is not done. | DEFECT-OPEN (product-level). NEED: accept for launch, or hold launch for ID-01 |
+| 2.6a | **Production Rewards has never accepted an accqui.com sign-in.** `SUPABASE_AUTH_PROJECT_URL` and its key are empty on all three production revisions (read-only, 22 Sep). Until bundle P2 sets them, no website buyer can be identified. Setting them also turns on Rewards identity for the existing `/app` pages. | VERIFIED (config); TASK (P2) |
+| 2.7 | App (Firebase) and web (Supabase) sign-ins are separate Rewards members (ID-01). Because production Rewards has never accepted a web sign-in, **no web customer can hold points in production yet**. Existing balances belong to app members, and a web buyer starts at 0. So points at launch means a points option nobody can use until either (a) web members earn points, or (b) verified identity linking (ID-01) exists. Linking by email would be unverified, and is not done. | DEFECT-OPEN (product-level); inference from config, not from production data. NEED: decision 3 |
 
 ## 3. Production QR signing and scanner
 
@@ -132,7 +133,7 @@ could be admitted twice, once on the phone and once on paper, and neither side w
    ends. The preflight refuses production until all three are set.
 2. **Minimum card amount** (`EVENTS_PAYMENT_MINIMUM_PENCE`), and whether a points-only order with no card
    payment is allowed.
-3. **App-only points (ID-01):** launch while app-only balances are not spendable on the web, or hold launch.
+3. **Points at launch (ID-01):** web buyers start at 0 points in production, and app balances cannot be spent on the web until verified linking exists. Choose: launch with the points option available but effectively unused, or hold launch for ID-01. Card-only is not assumed either way.
 4. **Lost scanner:** (a) or (b) in D2. Also approve D1.
 5. **The public Events API model** (staging's: `--no-invoker-iam-check`, every route authenticates itself).
 6. **Soft launch:** bundle C publishes to anyone who finds the event (there is no buyer allow-list).
