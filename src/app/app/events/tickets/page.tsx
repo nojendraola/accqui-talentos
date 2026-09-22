@@ -18,11 +18,16 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { CalendarDays, MapPin, Ticket as TicketIcon } from "lucide-react";
 import { DemoQr } from "@/components/events/DemoQr";
 import { TicketQr } from "@/components/events/TicketQr";
 import { RefundContact } from "@/components/events/RefundContact";
 import { myIssuedTickets, type IssuedOrder } from "@/lib/events/tickets";
+import {
+  CustomerIdentityUnavailable,
+  CustomerSessionRequired,
+} from "@/lib/events/reservations";
 import {
   formatEventTime,
   formatPence,
@@ -31,6 +36,34 @@ import {
 } from "@/lib/events/preview-fixtures";
 
 export const metadata: Metadata = { title: "My tickets" };
+
+/**
+ * We could not establish whether they are signed in. Says so, and offers the
+ * only useful action. Deliberately shows NO tickets and no sample: an
+ * unreadable session must never become somebody else's tickets, or invented
+ * ones presented beside real ticket references.
+ */
+function IdentityUnavailable() {
+  return (
+    <>
+      <div className="ev-head">
+        <span>Partners · Events</span>
+        <h1>My tickets</h1>
+      </div>
+      <div className="ev-state" role="status">
+        <TicketIcon size={30} aria-hidden />
+        <h2>We could not check your sign-in just now</h2>
+        <p>
+          This is a problem at our end, not with your account or your tickets. Your
+          tickets are safe and nothing has changed. Try again in a moment.
+        </p>
+        <Link className="ev-cta" href="/app/events/tickets">
+          Try again
+        </Link>
+      </div>
+    </>
+  );
+}
 
 /** Two sample orders, so the grouping ("one order, several tickets") is visible
  *  rather than described. Amounts are the frozen per-ticket figures the pricing
@@ -53,8 +86,42 @@ const SAMPLE_ORDERS = [
   },
 ] as const;
 
+/** Where sign-in sends them back to. A literal, because it is OUR path and the
+ *  browser never supplies it; `safeNext` on the sign-in side is what gates
+ *  anything a caller could have chosen. */
+const RETURN_PATH = "/app/events/tickets";
+
 export default async function MyTicketsPage() {
-  const issued = await myIssuedTickets();
+  // ── THE LINK A TICKET EMAIL CARRIES ───────────────────────────────────────
+  // Opened on a new device, or after a session lapses, this page used to render
+  // the journey's generic error card: "Something went wrong on our side. Your
+  // Accqui Points have not been spent" — blaming us for a sign-in, reassuring
+  // about a purchase nobody was making, and offering a retry that could never
+  // work. Being signed out is not an error; it is a state with an obvious next
+  // step, and this is the one page a customer reaches from their email.
+  //
+  // An OUTAGE is deliberately not the same answer. If the identity authority
+  // cannot be reached we do not know whether they are signed in, and sending
+  // them to sign in would ask them to do the one thing that also cannot work,
+  // returning them here to be bounced again.
+  let issued: readonly IssuedOrder[] | undefined;
+  try {
+    issued = await myIssuedTickets();
+  } catch (error) {
+    if (error instanceof CustomerSessionRequired) {
+      // Caught deliberately narrowly, and redirect() is called OUTSIDE this
+      // block: it works by throwing, so redirecting in here would be caught by
+      // the very handler that asked for it.
+      // `reauth=1` because a cookie may well still exist: the booking service
+      // is what refused this session, and without the marker the sign-in page
+      // would send them straight back here on the strength of that cookie.
+      redirect(`/auth/signin?reauth=1&next=${encodeURIComponent(RETURN_PATH)}`);
+    }
+    if (error instanceof CustomerIdentityUnavailable) return <IdentityUnavailable />;
+    // Anything else stays unexplained on purpose and reaches the journey's
+    // error boundary, which shows a digest and no detail.
+    throw error;
+  }
   if (issued !== undefined) return <IssuedTickets orders={issued} />;
 
   const orders = SAMPLE_ORDERS.map((order) => ({

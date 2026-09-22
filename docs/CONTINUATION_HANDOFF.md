@@ -48,6 +48,851 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 
 ## 1. Current state and next steps
 
+### MERGE CANDIDATES AND LAUNCH PROPOSAL — final (22 September 2026, afternoon)
+
+Nothing merged, deployed, published, charged or emailed. No live transaction is authorised.
+
+**Exact merge candidates** (main has not moved since; all draft, all MERGEABLE):
+- accqui-mobile #22 `ae67f88`, then #19 `def0c03`
+- accqui-talentos #87 `b79b283`, which contains the whole staging release line (`ccdf9cc`): Events code, release
+  files (`deploy/production/events/`) and the final launch checklist. The Events service, the release files and
+  the launch checklist are byte-identical to the staging line; the rest of the difference is main's own
+  partner and rent-evidence work.
+
+**Local checks on #87 `b79b283`:** `tsc` (app and e2e), eslint (0 errors), banned-lexicon, `vitest` 1,530/1,530,
+Events service 247/247, `npm run build` with CI's placeholder settings: all pass. Browser (Playwright) tests
+not run locally. **CI and Netlify on these exact heads remain OUTSTANDING** (GitHub billing, Netlify decision);
+**UPDATE:** GitHub billing RESOLVED (the Actions budget was capped; the owner raised it). Hosted CI PASSED on
+all three exact heads. Local Playwright (both CI jobs) also passed on `b79b283`. Netlify remains OUTSTANDING.
+Re-verify if any head changes.
+
+**ID-01:** production read-only check COMPLETE: zero members in production Rewards. App-to-website linking is
+UNFINISHED. Points support stays in the release.
+
+**Proposal:** launch checklist §14 (A1 merge, A2 production dark, A3 live soft launch). The real canary
+purchase and any refund each need separate authorisation. Event form answers and open items: §11.
+
+### FINAL LAUNCH HANDOFF — owner decisions recorded (22 September 2026)
+
+**Heads (not merged, not deployed):**
+- accqui-talentos #87: `f08c99c`
+- staging line: `8ae49ce`
+- accqui-mobile #19: `35bc174`
+- accqui-mobile #22: `ae67f88`
+
+**Decisions:** recorded in `docs/architecture/events-production-launch.md` §8.
+
+**Still open:**
+- §11 items: the event form, review of the refund wording and the retention proposal, and confirmation of the administration and alert account
+- review of door procedure D1
+- live Stripe account access
+- deferred gates: hosted CI (billing) and Netlify
+- the approval bundles in `deploy/production/events/RELEASE.md`
+
+**First-purchase onboarding tests:**
+- website: `tests/unit/events-first-purchase-onboarding.test.ts`
+- Events: `member-identity.test.js` (409, suspended, outage)
+- Rewards: `event-points-service-routes.integration` 440/449/501/522/538/469, and `member-status.integration` (concurrent first use)
+
+**Points: ID-01 investigated (launch checklist §12).** A website sign-in reaching the same member and balance is PROVED for website-created members. A link to members created any other way (the app) is NOT implemented; the agreed rule exists only as a plan. Where production's balances sit is UNKNOWN (current config describes today only, not history). The prepared read-only, counts-only check is `accqui-mobile/scripts/db/id01-aggregate-check.sql`; running it against production needs approval. It groups by stored subject format, not provider. Stripe's 0.30 GBP minimum is verified from its docs; the live account's GBP settlement is still to confirm.
+
+**Previously:** LAUNCH BLOCKER (ID-01). Existing authorised-rent-payment points require a verified link from a
+website sign-in to the existing Rewards member. That link is not proved, and a new provider-specific member
+with no points does not satisfy it. Event prices are to be confirmed in the form. 30p needs provider and
+live-account verification.
+
+### MORNING HANDOFF — launch preparation complete; only decisions and approvals remain (22 September 2026)
+
+**Heads (not merged, not deployed):**
+- accqui-talentos #87: `105c99d`
+- staging line: `709979a`
+- accqui-mobile #19: `e37c4f9`
+- accqui-mobile #22: `ae67f88`
+
+**Where things are:**
+- Release: `deploy/production/events/RELEASE.md` (exact commands per bundle).
+- Launch checklist and decisions: `docs/architecture/events-production-launch.md`.
+
+**Done overnight (local, tested; not hosted, not production):**
+- **Production preflight** (`node src/preflight.js`): runnable versus sale-ready, by setting name, never
+  printing a value. The committed release files are checked by it in tests.
+- **First purchase by a customer Rewards has not seen:** the website creates the Rewards member through the
+  existing `/v1/points/balance` path before Events. Events answers 409 `account_setup_required` rather than a
+  misleading 503.
+- **Ticket email:** the venue-local start time (was UTC); an unmarked subject only on the live site with
+  PRODUCTION tickets.
+- **Alerts:** the worker logs "events attention required" (counts only) each pass while there is work for a
+  person. Alert policy files are prepared, not applied.
+- **Plan corrections:**
+  - Rollback is close sales server-side, then drain, then hide.
+  - The lost scanner is a decision, not a printed-list procedure.
+  - The soft launch is open to anyone.
+  - Stripe test-mode evidence from 16 Sep is cited.
+- **Verification:**
+  - service 541/541 on the integration head
+  - website unit 102 files
+  - browser: payments, tickets and pay button 13; scanner 10; production-build decoder 2
+  - production-signer pack installed and admitted by a production-built scanner
+
+**Found (read-only):** `SUPABASE_AUTH_PROJECT_URL` is empty on all three revisions of the current production
+Rewards service (16 Sep); earlier history is unknown. Bundle P2 must set it; the exact P2 difference is in
+RELEASE.md. Consequence: web buyers start at 0 points (ID-01).
+
+**Deferred gates:** hosted CI (GitHub billing) and Netlify publishing.
+
+**Decisions (the checklist's §8):**
+1. scanner timing values
+2. minimum card amount and whether points-only orders are allowed
+3. points at launch given ID-01
+4. lost scanner (a) or (b), and approve D1
+5. the public Events API model
+6. soft launch
+7. your event's details, refund terms and email retention
+8. people: administrator, door staff, alert recipient, attention-list owner
+
+**Approvals after that:** M, P1 (chargeable), P2, P3, L, C, O.
+
+### PRODUCTION LAUNCH PREPARATION (22 September 2026)
+
+**The launch checklist is `docs/architecture/events-production-launch.md`** on `claude/events-staging-deploy`. It tags every item VERIFIED / TASK / DEFECT-FIXED / DEFECT-OPEN / NEED, and gives the approval bundles A, M, S, P1, P2, P3, L, C and O.
+
+**Heads:**
+- accqui-talentos #87: `1997afe` (staging line `b36c552`)
+- accqui-mobile #19: `e37c4f9`
+- accqui-mobile #22: `ae67f88`
+
+**Defects fixed on the branches:**
+- no production ticket trust domain (migration 016 and signer)
+- the Stripe publishable key was missing from Docker builds
+- test wording on the live site
+- the ticket email linked to localhost
+- static Rewards tokens were allowed in production
+- `rk_live_` keys skipped the live guard
+- production scanner timing had no path
+- Rewards `deploy.sh` could not deploy with Events enabled
+
+**Still outstanding:**
+- CI on all heads (billing)
+- Netlify publishing
+- the owner decisions in the checklist's §8
+
+**Production today:** no Events infrastructure at all. Production Rewards has no Events routes. Production web is still the 16 September build.
+
+### RELEASE CHECKLIST — local verification complete; two checks OUTSTANDING (22 September 2026)
+
+**OUTSTANDING, deferred to the final merge gate (the owner currently has no access to either):**
+- [ ] **CI on the current heads.** Every GitHub Actions job is refused for an account billing reason. Do not retry until billing is fixed.
+- [ ] **Netlify publishing.** `accqui.netlify.app` uses the production Supabase project and serves recent `main`. Whether a `main` merge publishes there is unverified.
+
+**Heads, with local verification complete (no retries):**
+- **accqui-mobile #22 `ae67f88`** (deploy rules only): script syntax, static checks 35/35, YAML parses, merges cleanly with `main` `89eb033`.
+- **accqui-mobile #19 `acc1e1e`:**
+  - all typechecks, eslint and lint pass
+  - tests: core 41, features 91, backend 258, jest 477
+  - static checks: 35
+  - on a throwaway database: migrations 17, then 0; grants 140/140; integration suites 5+5
+  - not run locally: container smoke (no Docker)
+- **accqui-talentos #87 `9d5afb6`:**
+  - typecheck, lint (0 errors), unit tests (101 files), Rewards boundary tests (99), lexicon gate and production build pass
+  - main Playwright job: 121
+  - Events service suite: 515/515
+  - Events browser steps: journey 43, payments and tickets 13, staff 5, scanner 10, production-build decoder 2
+  - not run locally: nothing that CI runs
+
+**Release sequence (separate approvals):**
+1. **Gate.** CI green on all three heads, and Netlify production-branch publishing checked and decided. Stopping or keeping it is a production configuration decision.
+2. **Code merge.** Owner approves each: #22, then #19, then #87 (#87 only after step 1's Netlify decision). Merges deploy nothing on Google Cloud (verified).
+3. **Staging restoration.** Other workstream agrees to `infra/gcp/STAGING_DEPLOY.md`, then owner approves:
+   - pipeline build with `_APPLY=0`
+   - migration job
+   - image update, restoring the probe and `events`
+   - smoke check, then the watch goes green
+   - separate decision: IAM enforcement
+4. **Production.** Each needs its own approval:
+   - Rewards production: pipeline, migration and grants, image deploy; decide the capability list
+   - Web production: `infra/gcp/cloudbuild-web.yaml`, then deploy `accqui-web-production` with Events flags unset
+   - Events launch: only after the open launch decisions
+
+**Staging right now:** Rewards `00054-r9m` (`f70db1e`, probe removed, Events routes missing), unchanged since 21:03 UTC. Web `00014-rrg`. Not redeployed.
+
+### DEPLOYMENT TRIGGERS VERIFIED, AND THE RELEASE SEQUENCE (22 September 2026, ~00:30 BST)
+
+**Heads:**
+- Rewards #19: `acc1e1e` (main `89eb033` + Events + guard + deploy rules).
+- Rules-only PR accqui-mobile #22: `ae67f88`.
+- Website #87: `9d5afb6` (main `4a171dc` + staging line `7f73565`).
+
+**GitHub Actions is refused for the account** ("recent account payments have failed or your spending limit needs to be increased"), so these heads have no CI.
+- Local evidence, website: typecheck, lint, 101 unit files, 99 Rewards boundary tests, lexicon gate, production build.
+- Local evidence, Rewards: backend typecheck, 258 backend tests, 35 static checks, and on a throwaway database the migrations, 140 grant checks and both integration suites.
+
+**Verified triggers:**
+- `accqui.com` = Firebase Hosting → Cloud Run `accqui-web-production` (project `accqui-rewards-production`).
+  - Last revision 16 September (Cloud Build `3f26588f`, shown by `/api/health`), unchanged through about 20 `main` merges since.
+  - No Cloud Build triggers exist in the production or staging projects.
+  - Production Rewards API and worker were last deployed on 16 September.
+  - **So a merge to `main` does not deploy GCP production.**
+- **`accqui.netlify.app` is still live on the PRODUCTION Supabase project** (`kslhjgbv…`, the same as accqui.com). It serves client code from `main`'s #84 (merged 18:53 BST on 21 September), which accqui.com lacks.
+  - What republishes it (production-branch auto-publish or a manual deploy) is **NOT verified**: the Netlify dashboard needs the owner's sign-in.
+  - Treat a `main` merge as likely to publish there until that is checked.
+
+**Probe-removal mechanism and prevention:**
+- The mechanism is in accqui-mobile `infra/gcp/STAGING_DEPLOY.md` ("Preventing a repeat").
+- Prevention is three layers:
+  - an `AGENTS.md` rule for agents
+  - an hourly contract-watch workflow
+  - IAM enforcement, which is the owner's decision
+- Layers 1 and 2 take effect only once #22 is on `main`.
+
+### MERGE RECOMMENDATION — candidates final (21 September 2026, ~23:45 BST)
+
+**Candidates:**
+- **Rewards: accqui-mobile #19 at `6fb5cab`.**
+  - Contents: main `f70db1e` (#20) + Events + guard + `infra/gcp/STAGING_DEPLOY.md`.
+  - CI, Staging gate and Container smoke green on push and on pull_request.
+- **Website: accqui-talentos #87 at `cebf0a8`.**
+  - Contents: staging line `2489dfe` + main `c02cec9` (#88).
+  - Run 35657522669 all green, 0 flaky, 0 retries.
+  - #81 is closed with a pointer comment; its branch is kept.
+
+**Merge order:** #19 first, or together with #87. Neither auto-deploys Rewards.
+- The #87 merge triggers the Netlify production build of `main`. That build is assumed from the site setup and not verified from here.
+- Events stays dark there because every surface is flag-gated.
+- Production-reachable changes to review: the gateway's 503 vs 401, `lib/email`, `CookieBanner`, `lib/storage`, and the new dependencies `jsqr` and `uqr`.
+
+**Pairing flake: fixed in `2489dfe`, root cause measured.**
+- Cause: the first `GET /api/events-scanner/device` on a fresh dev server compiles the route first. CI measured 7.4 s (7.1 s compiling). The tests allowed 5 s.
+- Reproduced locally with a 6 s delay on that one request.
+- Fix: `submitPairingCode()` waits for the response. Added a regression test and `PLAYWRIGHT_SERVER_LOG` for the scanner step. No timeout or retry was raised.
+
+**Staging Rewards is regressed AGAIN (blocker for staging Events testing, not for merge):**
+- At 20:46–21:03 UTC, `codex_cli` `gcloud run services update` calls deployed a local buildx image of `f70db1e` (SLSA `vcs:revision`).
+- The probe blocked 00048 (Events routes missing) and 00049 (contract endpoint 404).
+- 00050 replaced the probe with `/health/ready`.
+- Live is `00054-r9m`: `events` capability removed, all 4 Events routes missing.
+- No migration ran; the worker is unchanged.
+- Not redeployed, per the rule not to overwrite the other deployment.
+- `6fb5cab` contains `f70db1e`, so it is the reconciled restore candidate. Deploy it only after the other workstream agrees to `STAGING_DEPLOY.md`.
+
+### MERGE PREPARATION — final state (21 September 2026, ~22:15 BST)
+
+**Scanner cleanup (done).** Phone `a4df2ff3` handed over: SURRENDERED 20:42:15Z, synced to #2, 0 conflicts,
+admissions 2 (77C42 at 17:54:39Z and 7EFD7 at 20:00:42Z, both preserved). No ACTIVE device. Temporary
+`EVENT_MANAGER` grant `78f30a00` REVOKED via the staff API (audit `event.staff_revoke`, 20:43:10Z); only
+`SCANNER_OPERATOR` `05f507e8` remains. Paid order b7b5b027 PAID/ISSUED/REDEEMED.
+
+**Candidates**
+- Rewards (accqui-mobile): **draft PR #19**, `claude/staging-combined-rent-events` at **`2c442f4`** (=
+  869aa60 + 24 Events-points grant checks). CI, Staging gate and Container smoke green (push and
+  pull_request). The verifier is 140/140 with this line's grants; the Events checks FAIL with main's
+  grants.sql (measured locally). Staging runs 869aa60 (revision 00047-5m9); 2c442f4 only adds verifier
+  checks.
+- Website (accqui-talentos): **integration candidate draft PR #87**, `claude/events-staging-main-integration`
+  at **`807439f`** = staging line + current main. CI run 35654623550 green. #81 is kept open for history,
+  with a comment pointing to #87. **CI-only PR #86 closed** with its evidence recorded in a comment
+  (branch `ci-base/events-staging-e9c17f6` kept).
+- Staging line `claude/events-staging-deploy` at **`5db5c6e`** (CI run 35654618004 green). **Staging website
+  = `a0eea47`** (revision 00014-rrg); the app code is identical to 5db5c6e, which only changes the workflow.
+
+**Deployment guard, stated precisely.** The Rewards startup probe `/health/deployment-contract` protects
+deployments that RETAIN the probe setting: `gcloud run services update --image/--update-env-vars` keeps
+it, so a revision lacking the Events routes or a required capability never becomes ready. It does NOT stop
+an authorised deploy that replaces or removes the probe (for example `services replace` with a manifest
+from an old template, or `--startup-probe` changes). Deploying from the repo template keeps it, because
+the template now contains it.
+
+**CI flakes, investigated**
+1. 6df0bfb attempt 1: all offline scanner tests found the staff scanning page as a **404** (the previous
+   "staff administration" step's environment lacks EVENTS_EVENT_STAFF_AUTH). The scanner step did start its
+   own dev server; Playwright hides its stdout, so a stale server on :3000 is the most likely mechanism but
+   is **unproven**. Mitigated: `scripts/ci/wait-port-free.sh` before each connected Playwright step (logs
+   the holder and fails if busy), plus a clear 404 assertion in closeSales. Since then every step has
+   logged "port 3000 is free".
+2. 37ffccd: the production-build step failed `next build` on a truncated `.next/dev/types/validator.ts` left
+   by the dev steps (TS1128). **Fixed** in 5db5c6e (`rm -rf .next` before the build).
+3. **Pre-existing, open:** `events-scanner-offline-first-install` pairing check (`Expected "REGISTERED"`)
+   flakes on the dev server and passes on retry. It is present in runs 35623757477, 35626862049 and
+   35644218600, BEFORE today's harness changes. Recent runs also show a turbopack HMR `ChunkLoadError` on
+   the first attempt. Root cause not established.
+
+**Signup fallback verified live (a0eea47):** /auth/signup 200 with the form present; its "Sign in" link is
+plain `/auth/signin`; no page chunk contains a `?? "/portal"` fallback; `/app/discover` is compiled in;
+browser signup → Sign in → sign-in lands on /app/discover with 2,000 pts. No account was created.
+
+### Rewards regression #2 — diagnosed, restored, and GUARDED (21 September 2026, 21:00–21:35 BST)
+
+**Mechanism (evidence, not identity).** ReplaceService audit, user agent
+`gcloud/580.0.0 agent-name/codex_cli command/gcloud.run.services.update`, macOS: an automated coding agent
+calling `gcloud run services update` directly, NOT the repo's Cloud Build pipeline, so there is no build
+record. Requested image `sha256:87e206ab…` is a BuildKit OCI index (local `docker buildx`), whose amd64
+image is `fc267ada…`. Its SLSA provenance attestation records **vcs:source accqui-mobile, vcs:revision
+`c2755dd`** (main, PR #18), context `.`. BuildKit does not record a dirty tree, so uncommitted local changes
+cannot be ruled out; that is the one evidence gap.
+- 00045 (19:56:17): image only, so the **Events routes were removed** (code). Capabilities intact.
+- 00046 (19:57:49): only `SUPABASE_ALLOWED_WRITE_CAPABILITIES` changed, to `catalogue-personalization`, so
+  **rent, partner-operations and events were removed** (config).
+- No migration ran; the DB was unchanged since `qtfrx`. `c2755dd` = 9049440's main + one commit (`b776767`,
+  5 files, no migrations).
+
+**Candidate `869aa60`** (accqui-mobile `claude/staging-combined-rent-events`) = `c2755dd` + the Events line
+(merged cleanly as `d124878`) + **the guard** (see below). Policy file and migrations identical to main. CI,
+Staging gate and Container smoke green. Build `2e7fbc1c` (`_APPLY=0` explicit, Deploy skipped), source
+byte-identical to 869aa60 (541 files), image `sha256:b3e0a877…`. Migration run `vzfw4`: 0 applied,
+17 present, grants re-applied, 116 checks passed.
+
+**Deployed `accqui-rewards-api-staging-00047-5m9`** via export → edit → `services replace`. Diff vs 00046 is
+exactly: image; `SUPABASE_ALLOWED_WRITE_CAPABILITIES=catalogue-personalization,rent,partner-operations,events`;
+startup probe → `/health/deployment-contract?require=<same list>`. 00047 became ready only by passing that
+contract. Verified: smoke 5/5; member lookup 200 (accqui:3235527a…); balance 2000; Events routes present
+(JSON 401); holds read 200 (b7b5b027 redeemed 1000); rent evidence-submissions 200 (overview 503, feature off
+as configured); **partner operations 403 `operations_forbidden`** for a non-partner on commands and
+workspace (the capability is on, so not 503 partner_mutations_unavailable). **Browser 24/24** (a synthetic
+listing `0335a0cd` was created, verified and cancelled; the first run timed out once at the staff sign-in
+return, then passed; likely sign-in rate limiting, not confirmed).
+
+**The guard (accqui-mobile `869aa60`).** `/health/deployment-contract` (runtime/deployment-contract.ts):
+readiness + every capability in `?require=` + (if `events`) the Events routes actually mounted and the Events
+service configured. The service template's startup probe calls it, rendered from the SAME token as the env
+var. The probe is part of the service, so it survives `services update --image/--update-env-vars`: a
+revision without the routes or with a capability dropped never becomes ready and the old one keeps serving.
+`scripts/rewards-deployment-smoke.mjs` reports missing ROUTES separately from missing CAPABILITIES.
+Tests 9/9 pin 00045 and 00046. **Consequence to communicate:** a staging deploy from a line WITHOUT the
+Events work (e.g. current main) will now fail its startup probe loudly instead of silently removing Events.
+The fix is to deploy from a line that includes it.
+
+**Website (accqui-talentos):**
+- `6df0bfb` on `claude/events-staging-deploy`: the older offline e2e specs are now truly offline (shared
+  goTrulyOffline/assertTrulyOffline; the reload-blocker's CI-leak reproduction opts into an open SW network),
+  and SignUpForm's fallback uses DEFAULT_NEXT, with a unit guard against a literal "/portal" fallback. 9/9
+  offline specs pass locally. CI (via PR #86): attempt 1 failed at `closeSales` (the "Close sales" button did
+  not appear within 15 s, before any offline code); the re-run of the failed job passed everything. Known
+  flake, not fixed.
+- **Integration: draft PR #87** (`claude/events-staging-main-integration`, `ee9ee69`) = staging line +
+  current main (`c598bae`). One conflict (auth/actions.ts imports), resolved by keeping main's
+  `authFlowOrigin` and the staging `DEFAULT_NEXT`. CI on the proposed merge: all green, including the
+  production-build decoder step. NOT merged.
+- Deployed staging website is still `4ff167c` (00013). `6df0bfb` adds only tests plus the SignUpForm
+  fallback; not deployed.
+
+### OFFLINE CAMERA DECODER — FIXED, deployed, re-tested on the real iPhone (21 September 2026, 20:30–21:02 BST)
+
+**Fix `4ff167c`** (branch `claude/events-staging-deploy`): jsQR is a static import in
+`src/lib/events/scanner/qr-decoder.ts`, so it is a page-referenced asset and the existing complete-copy rule
+covers it. "Offline ready" also requires `provenDecoder()` to decode a real QR drawn with the app's encoder,
+through the camera's own decode path. A failed copy save or decoder check says "tap Retry" and shows
+**Retry offline preparation**. Offline cache v2 → **v3** (activate discards older copies; IndexedDB untouched).
+Signature verification, admission and authority are unchanged.
+
+**Regression tests (e2e):** (1) fresh scanner prepared online, camera never opened (every getUserMedia call
+recorded), offline, full reload, first camera use must decode Chromium's fake-camera QR and ADMIT. Fails on
+the previous code with the exact iPhone error; passes on the fix. (2) A decoder that cannot decode blocks the
+badge, says tap Retry, still admits typed codes, and turns green on Retry.
+- Found while making (1) fail: the **dev server** references every chunk up front, so the defect cannot occur
+  there. New CI step "Offline camera decoder, production build" (`PLAYWRIGHT_PRODUCTION_SERVER=true` serves
+  `next start`).
+- Found while making (1) fail: **`setOffline()` does not cover a restarted service worker.** Offline, a
+  missing file came back 404 from the server. The test also routes the context offline, and asserts a
+  never-cached request fails with a network error before trusting the result. The older offline tests still
+  rely on `setOffline` alone and may share this blind spot. Follow-up.
+
+**CI:** PR #81 conflicts with `main` (`src/app/auth/actions.ts`; `main` moved by 9 commits), so no
+`pull_request` run was created at all. CI ran via **draft PR #86 "CI only — do not merge"** into branch
+`ci-base/events-staging-e9c17f6` (= 4ff167c's parent). Run 35644218600: both jobs green, including the
+production-build decoder step. The conflict with main is NOT resolved; it must be handled before any merge.
+
+**Deployed:** website `accqui-web-events-stg-00013-7vw` (`sha256:8e720594…`, deployment id 4ff167c). Live:
+cache v3, jsQR in `43t34wt72f_99.js` (page-referenced), old on-demand `3zi_7f5wuoi8k.js` no longer referenced.
+
+**iPhone re-test (Home Screen app, device a4df2ff3, epoch 2, pack v4):** before the reload, 0 requests for the
+new decoder. Online reopen, camera untouched: page 20:56:06, **decoder 20:56:08** (with page load), sw v3
+20:56:10, Offline ready. Aeroplane mode → fully closed → reopened offline: Offline ready. **First camera use
+on this build, offline:** no chunk error, ADMIT 7EFD7-52C6B, saved #2. Reconnect → sync.
+DB (read-only, events_api): `ticket_admissions` seq 2, ticket 7efd752c (7EFD7-52C6B), device a4df2ff3, epoch 2,
+pack v4, admitted 20:00:42Z, received 20:02:25Z; 0 conflicts; last_synced_sequence 2. Paid order b7b5b027
+PAID/ISSUED/REDEEMED.
+
+**Rewards redeployed AGAIN (not reconciled; paused as instructed):** 19:56 BST revisions 00045/00046, image
+`fc267ada…` pushed straight to Artifact Registry. No Cloud Build and no uploaded source, so the code is
+unidentifiable. `SUPABASE_ALLOWED_WRITE_CAPABILITIES` cut to `catalogue-personalization` (rent,
+partner-operations and events removed); member lookup 404; website correctly shows "Not available just now"
+(503, no loop). accqui-mobile `main` is `c2755dd` (PR #18), still without the Events line. The scanner is
+unaffected (device credential). Staff and customer pages need Rewards restored. **Needs coordination:** staging
+Rewards must be deployed from a branch that includes the Events line.
+
+Housekeeping: the obsolete local "Wait for settlement" loop from 18 Sep (reads of local `events_journey_demo`)
+was stopped, with nothing else touched. The local e2e stack (ports 3390/8390, DB events_e2e_scanner) was
+stopped. `EVENT_MANAGER` on the event is still granted (revocation needs the staff API, i.e. Rewards restored).
+
+### PHONE TEST COMPLETE — offline admission end to end on a real iPhone (21 September 2026, 18:30–18:57 BST)
+
+Device: iPhone, iOS 26.6.x, Safari **Home Screen web app** (persistent storage granted; the Google app's
+in-app browser was NOT granted it). Pairing `a4df2ff3` "Door phone new", ACTIVE, authority epoch 2
+(activated 18:12). Window (owner-agreed): event 18:45–20:45 BST, preparation from 18:30, pack valid until
+21:45; event version 6. Sales already closed (13:20), so there was no checkout wait.
+
+| Step | Result (phone, owner-observed) | Server evidence |
+|---|---|---|
+| Prepare + download pack | "Pack v4 installed, verified and acknowledged", **Offline ready** | pack v4, device a4df2ff3, epoch 2, 2 tickets, validUntil 20:45Z, scannerAcknowledged true |
+| Offline admission | ADMIT 77C42-1C39B, saved #1 | (none until sync, as designed) |
+| Duplicate rejection (offline) | DO NOT ADMIT, "Already admitted on this phone" | not recorded as an admission |
+| Offline reopen (app fully closed, reopened in Aeroplane mode) | loads; pack v4; Saved 1 / Not yet sent 1; duplicate still refused | — |
+| Reconnect sync | "Not yet sent: 0" | `ticket_admissions`: ONE row, ticket 77c421c3 (77C42-1C39B), device a4df2ff3, epoch 2, seq 1, pack v4, admitted 17:54:39Z, received 17:56:38Z; 0 conflicts; lastSyncedSequence 1 |
+
+7EFD7-52C6B unused (control). Paid order b7b5b027 unchanged.
+
+**DEFECT FOUND (open, not fixed): "Offline ready" does not cover the iPhone camera decoder.** iPhone Safari
+has no `BarcodeDetector`, so `CameraScanner.tsx:48` loads jsQR with `await import("jsqr")` the first time
+the camera opens. The offline shell caches `/scanner` plus the assets that page references
+(`offline-shell.ts` SHELL_ASSET_PATTERN), and the lazy chunk (`3zi_7f5wuoi8k.js` on build e9c17f6) is not
+referenced there. So a phone that never opened the camera online shows "Offline ready", then offline fails
+with "Failed to load chunk …". Workaround used: open the camera once online (the service worker caches any
+`/_next/` asset it fetches), then go offline. Focused fix to propose: make the decoder part of the offline
+shell (prefetch/cache the jsQR chunk as part of `ensureOfflineShell`, and have `offlineShellComplete()`
+require it on browsers without `BarcodeDetector`), with a regression test.
+
+Still granted: `EVENT_MANAGER` on this event for the synthetic account (added for the test; revoke on request).
+
+### RESTORED — shared staging Rewards + Events fixes deployed (21 September 2026, ~18:00 BST)
+
+Owner-authorised. Nothing overwritten blindly: live state was reconciled first (API 00043 = `main` af81421,
+unchanged since 17:01; no newer builds or migration runs).
+
+- **Rewards:** Cloud Build `4decd425` (repo pipeline, `_APPLY=0` explicit; build, smoke, runtime contract,
+  push; "Deploy skipped" confirmed) built `launch-lite-backend@sha256:80b2aa95…`. Its uploaded source is
+  byte-identical to **`9049440`** (538 files, 0 differ). Migration job → that image, run `qtfrx`:
+  "0 applied, 17 already present", grants re-applied (combined file, incl. Events points), 116 grant checks
+  passed. API **`accqui-rewards-api-staging-00044-bh9`** (100%): config diff vs 00043 is exactly two
+  items, the image and `SUPABASE_ALLOWED_WRITE_CAPABILITIES` += `events`
+  (`catalogue-personalization,rent,partner-operations,events`). Worker service untouched (still `34f572e7`).
+- **Verified (read-only):** Events `/v1/event-staff/me` 200, rewards-verified `accqui:3235527a…`; balance
+  2000/2000/0 via Events and Rewards; Events service routes mounted (JSON `service_authentication_required`
+  without the service credential, not an HTML 404); member holds read 200 through `accqui_api`, where
+  paid order `b7b5b027` shows hold `redeemed`, 1000 pts; rent `/v1/rent/evidence-submissions` 200;
+  `/v1/rent/overview` 503 `feature_unavailable` (automatic detection off, as configured). No 5xx or DB
+  permission errors on 00044.
+- **Events/website at `e9c17f6`** (CI green, both jobs): API `accqui-events-api-stg-00008-lcw`, worker job,
+  website `accqui-web-events-stg-00012-6zp`. Includes 66c152b (identity classification), 53d7f34 (staff
+  `reauth=1`), ac0600a (stub codes), e9c17f6 (staging default sign-in → `/app/discover` via an
+  exact-allow-list build setting; production keeps `/portal`; no service-role key).
+- **Browser (Playwright, credentials on stdin, no artefacts): 24/24.** Sign-in (no next) lands on
+  /app/discover; sign-in with next=door page returns there; no loop. Discover → Events → details; My tickets
+  on Discover/Events (desktop and mobile), absent on home/rewards/journeys; 2 QR codes plus both
+  references; 2,000 pts; staff administration and door page accessible. The phone-test event is
+  SALES_CLOSED, and the catalogue shows PUBLISHED only (SALES_CLOSED→PUBLISHED is forbidden), so the
+  listing/details step used synthetic event `318b26c8` ("[STAGING TEST] Discovery check"), created,
+  published, verified, then CANCELLED. No orders.
+- **Door state:** `8ba8b553` SURRENDERED (0 admissions); 4 pairings RETIRED; `a4df2ff3` "Door phone new"
+  REGISTERED at 16:36 (iPhone Safari UA; possibly the Home Screen app). No ACTIVE device. Blockers:
+  EVENT_OVER, NO_ACTIVE_DEVICE.
+
+### SHARED STAGING INCIDENT — Rewards redeployed without Events (21 September 2026, 16:34 BST)
+
+**Status: Events staging is BLOCKED. Nothing has been rolled back or overwritten. A combined candidate is
+ready and is waiting for coordination with the other active workstream.**
+
+**What happened.** Between 16:34 and 16:37 BST, `accqui-rewards-api-staging` was redeployed three times
+(revisions 00038 and 00039 crashed on the policy-hash check; 00040-fzg serves 100%). The audit account is
+`ola@accqui.com`, which does NOT identify which person or session did it. From 16:38:27 Rewards answers
+`POST /v1/service/events/members/resolve` with 404 (200 all day until 16:36:16), so Events can resolve no
+customer or staff identity at all. The same account also enabled Document AI, created the
+`accqui-rent-evidence-staging-872601241637` bucket and the `accquiDocumentProcessor` role, and changed
+project IAM (16:39–16:40).
+
+**Source, established by content, not by the account.** Cloud Build `4187912e` built image
+`launch-lite-backend@sha256:e41cc34e…` from an uploaded working tree with no commit recorded
+(`COMMIT_SHA:-unavailable`). Every file in that tarball is byte-identical to **accqui-mobile `origin/main`
+at `494a38b`** (PR #16, "reserve existing migration version 16"). The 16:20 build `c1c59911` matches
+`461d6b6` (PR #15) exactly. `main` contains none of the 12 Events-line commits (`dc46107` and
+ancestors): zero Events routes.
+
+**Database, read from the migration job logs.**
+- 16:24 run (`dwzzj`, image `6b4eeedd`) FAILED. Their file was `016_manual_rent_evidence.sql`, but version
+  016 was already recorded as OUR `016_event_points_service_fencing.sql` (sha256 `6a051dbe…`). The runner
+  correctly refused.
+- 16:33 run (`cwx69`, image `e41cc34e` = `494a38b`) SUCCEEDED. SKIP 001–016 (checksums verified),
+  APPLY `017_manual_rent_evidence.sql` (`d49051f4…`), grants re-applied from `main`, 116 grant checks passed.
+- 017 is additive for Events: a new table, a nullable `ledger_entries.source_rent_evidence_id`, a check
+  that constrains only `rent_evidence_earn` rows, and the event-type list rebuilt with nothing removed
+  (`event_ticket_redeem` kept, `rent_evidence_earn` added).
+- `main`'s `grants.sql` lacks the Events points grants but does not revoke them (its only REVOKE is
+  `CREATE ON SCHEMA`), so the 01:00 grants should persist. Not yet proven on the live database.
+
+**Combined candidate — `claude/staging-combined-rent-events`, first at `0aaa710`, now `9049440` (see UPDATE).** `main`
+(494a38b) merged with `dc46107`, keeping both:
+- config: both write capabilities, `partner-operations` and `events`.
+- dependencies: firebase-admin 14.4.0 (the Events bump, exact-pinned in main's style) and main's
+  google-auth-library 10.5.0. Lockfile regenerated.
+- grants.sql: the rent-evidence grants and the event-points grants.
+- routes: Events member lookup and holds (create / list / payment-attempt / clear / redeem / release),
+  plus `/v1/rent/evidence-submissions`.
+- migrations: all 17 files byte-identical to what the live database records. A deploy applies NOTHING.
+
+CI on `0aaa710`: CI, Staging gate and Container smoke all green. The Staging gate ran 001→017 fresh,
+re-ran idempotently (0 applied), passed 116 grant checks, and on real Postgres with 0 skips passed
+Events points HTTP surface (includes "resolves an existing member every time, and never creates a second
+one"), Events points holds, both partner-invitation activation suites (the race fix), and the rent reward
+lifecycle. Their manual rent evidence tests passed in CI.
+
+Known pre-existing gap (not introduced here): `scripts/db/verify-grants.mjs` has NO Events-points checks
+on either line.
+
+**UPDATE 17:10 — the other session kept deploying, and the candidate was refreshed to match.**
+- 16:52 build `e77c2996` → image `a7f9b455…` = accqui-mobile `main` **`af81421`** (PR #17, content-matched,
+  identical tree to `17298f6`). Revisions 00041/00042 (16:56/16:58). Migration run `t6fzd` at 16:55:
+  "0 applied, 17 already present", so the schema is unchanged since 16:33.
+- 17:01 revision **00043-qgq**: same image, config only. `SUPABASE_ALLOWED_WRITE_CAPABILITIES` went from
+  `catalogue-personalization,rent` to `catalogue-personalization,rent,partner-operations`.
+- **Refreshed candidate: `9049440`** = `0aaa710` + `af81421` (merged cleanly). CI, Staging gate and
+  Container smoke are green, with the same Postgres suites, 0 skips, 116 grant checks and migrations
+  17 fresh / 0 re-run. The policy file is byte-identical to live (`32afa5c5…`, which matches
+  `ACCQUI_APPROVED_POLICY_SHA256` on 00043), so no new policy approval is needed. Every file that differs
+  from the live source is one the Events line itself changes.
+- **Config the redeploy needs:** Events revision 00037 had `SUPABASE_ALLOWED_WRITE_CAPABILITIES =
+  catalogue-personalization,events`. The live value has lost `events`. The member lookup does not need it,
+  but `POST /v1/service/events/points/holds` refuses without it ("Points spending is not enabled for web
+  accounts"). A redeploy therefore needs `catalogue-personalization,rent,partner-operations,events`, a
+  value the other session is actively editing. Coordinate before setting it.
+
+**NOT deployed.** Redeploying Rewards overwrites the other session's revision, so it needs coordination
+first. Affected on redeploy: `accqui-rewards-api-staging` (and the migration job, as a no-op). Not
+affected: the Events API, the Events worker, the website.
+
+**Website defects found by this incident (fixed on `claude/events-staging-deploy`, NOT deployed):**
+1. `66c152b`: the Events identity checks (customer, staff, event staff) turned ANY Rewards refusal into
+   401 "Please sign in again". A missing route (Express's default HTML 404) therefore looked like a bad
+   session. Now only `customer_session_required` / `customer_session_invalid` (plus `_expired`) produce 401.
+   Anything else is 503 `identity_unavailable`. New test: real adapter, real HTTP server, 22 cases (fails
+   12 without the fix). Two old tests used invented codes (`not_a_session`, `nope`). They now use the real
+   contract code and keep the invented one as a separate expects-503 case. Service suite 222/222.
+2. `53d7f34`: both staff layouts redirected a service 401 to a plain sign-in URL. The sign-in page saw the
+   cookie and sent the person straight back, so they looped until "too many redirects". Now they use the
+   existing `reauth=1` loop-breaker, as My tickets already did. Test: 6 cases, fails 2 without. Web unit
+   1493/1493.
+3. Recorded only, NOT fixed: `/portal` returns 500 `SUPABASE_SERVICE_ROLE_KEY is not set` on this
+   deployment, and it is the sign-in page's default destination. Do NOT add a service-role key to hide
+   it. The fix is a staging default destination or a graceful portal. Owner to decide.
+
+**Scanner / phone-test state (preserved).** Paid order `b7b5b027` is PAID/ISSUED with 2 tickets
+(`77C42-1C39B`, `7EFD7-52C6B`) and 0 admissions. Device `8ba8b553` (Google app in-app browser) completed a
+clean handover (SURRENDERED 16:21:42, 0 admissions). Pairings `857e5f59`, `991a5397`, `7a66fb18` and
+`03f91608` are RETIRED. No active scanner. The window expired at 15:15 (`EVENT_OVER`), and the event is
+SALES_CLOSED, version 4. Leave it inactive until Rewards is restored. The Google app's in-app browser
+does NOT grant persistent storage, so the next pairing must be a Safari **Home Screen** web app. Staging
+scanner trust-domain fix `6cabcc0` is deployed (website revision `00011-pzm`).
+
+### Events staging is DEPLOYED — URL, what works, what does not (21 September 2026)
+
+**https://accqui-web-events-stg-iri6v57qwq-nw.a.run.app**
+
+Public via the staging project's established `run.googleapis.com/invoker-iam-disabled`
+annotation, the same mechanism the Rewards staging API uses. **No `allUsers` IAM binding was
+added** — `constraints/iam.allowedPolicyMemberDomains` forbids it and the policy was not
+touched. Access is **application login only**; no Google sign-in is involved.
+
+#### Test accounts
+
+`events-staging-customer-1@staging.accqui.test` and `-2@`, in Supabase project
+`jikothqjmoefpmqukeup`. Passwords in Secret Manager, never printed:
+
+```bash
+gcloud secrets versions access latest --secret=events-staging-customer-1-password --project=accqui-rewards-staging
+```
+
+User **1** additionally holds `EVENTS_ADMIN` in `ticketing.administration_grants`. User **2**
+is a plain customer, deliberately, so cross-role denial is testable.
+
+`.test` is a reserved TLD: these addresses can never receive mail.
+
+#### Deployed versions
+
+| Component | Source | Digest |
+| --- | --- | --- |
+| Website | `571489d` | `aef30f23…` |
+| Events API / worker | `288f222` → **`9969b87`** | `ae0e2245…` (image predates 9969b87; that commit is test-only) |
+| Rewards API / worker | `dc46107` | `34f572e7…` |
+
+Migrations: `events_stg` Events **001–015**; `accqui` Rewards **1–16**, grant checks 108/108,
+applied by the migrate job on the candidate image pinned to **secret version 2**.
+
+#### The worker does not run as a service
+
+The Events worker is a `setInterval` loop with no HTTP listener. As a Cloud Run service it
+cannot start, and at `minScale 0` it would never drain — silently, which is the failure its own
+header warns about. It runs as a **Cloud Run job** with `EVENTS_WORKER_ONCE`: one pass, then
+exit.
+
+**CORRECTION — overlap is POSSIBLE, and that is safe by design.** An earlier note in this
+file claimed a task timeout below the schedule interval made overlap "structurally
+impossible". **It does not.** Cloud Run Jobs has **no** max-concurrent-executions control:
+`--parallelism` governs tasks *within* one execution, not executions. Overlap can still arise
+from a Cloud Scheduler retry (`retryConfig` here has `maxRetryDuration: 0s`, i.e. no retry
+window limit), a manual `gcloud run jobs execute` alongside a scheduled one, or a delayed or
+cold start pushing a run into the next window.
+
+What actually makes concurrent drainers safe is in the application, and it is deliberate:
+`for update skip locked` **plus a lease** that pushes `next_attempt_at` forward
+(`EVENTS_OUTBOX_LEASE_SECONDS`, default 60s, capped 600s). The worker's own header states the
+intent — "Running none is the dangerous configuration, not running two." The lease exists
+precisely because `skip locked` alone is not enough: the row lock dies with the selecting
+transaction, which commits before any work runs.
+
+The timeout was still narrowed 300s → **240s**: it keeps a pass inside its window in the
+ordinary case and bounds a stuck one. It reduces the LIKELIHOOD of routine overlap; it
+guarantees nothing. Measured pass duration **18–22s**, `parallelism: 1`, `taskCount: 1`,
+`PG_POOL_MAX=1`.
+
+Automatic executions confirmed at 23:45:02, 23:50:02 and 23:55:02, all succeeded — not just
+manual triggers.
+
+**Connection budget, accounting for overlap and rollouts:** `max_connections` 25,
+`superuser_reserved` 3 → **22 usable**; 5 in use at rest, 0 of them Events (both services
+scale to zero).
+
+| Source | Worst case | Why |
+| --- | --- | --- |
+| Events API | **4** | during a rollout the old and new revisions can both serve: 2 revisions × `maxScale 1` × pool 2 |
+| Events worker | **3** | concurrent executions are possible (scheduled + scheduler retry + a manual run), each pool 1 |
+| **Events total** | **7** | against 22 usable, alongside Rewards' own pre-existing draw |
+
+The earlier figure of 3 assumed a single revision and no overlapping executions. Both
+assumptions were wrong.
+
+**Cadence effect on fulfilment: none on the happy path.** The outbox is drained INLINE per
+order after a webhook (`payments.js:832`, `drainOutbox({ orderId })`). The 5-minute worker is
+**recovery only**, so its cadence bounds recovery latency (≤ 5 min + ~22s), not ticket issuance.
+
+#### Test count reconciled — and confirmed by CI
+
+Earlier suite **470** + 3 worker tests + 1 payments test = **474 tests, 474 pass, 0 skipped**.
+
+**CI evidence:** run `35546145310` on candidate `9969b87` (PR #81) — **success**, both jobs.
+Its log records exactly `# tests 474 / # pass 474 / # fail 0 / # skipped 0` for the Events
+service, plus the Playwright suites (121, 93, 43, 12, 6, 5 passed; 1 flaky, unrelated).
+Log preserved off-repo as `CI-35546145310-events-staging.log`.
+
+The **422** figure reported earlier was an **incomplete run**: `TEST_API_DATABASE_URL` and
+`TEST_WORKER_DATABASE_URL` were unset, so the restricted-role suites skipped silently — 52
+tests, reported as "2 skipped" because whole suites skip as one. CI sets all three URLs and
+runs the full 474. **A run without those two variables must not be quoted as the suite total.**
+
+#### Payments are OFF, and fail closed
+
+No Stripe credential is configured, so the service takes no payments: the deployed webhook
+answers **`503 webhook_not_configured`**. The container pins `NODE_ENV=production`, so the
+development simulator cannot be selected even if `EVENTS_DEV_PAYMENTS=true` were set — now
+asserted directly by test.
+
+**No usable sandbox key was found.** Checked: `~/.config/stripe/config.toml` (exists, holds
+only device metadata — no API key), the macOS Keychain (no Stripe item), the documented
+`local/env/events.env` (never created), and every `sk_test_` match on disk (all `.example`
+files and test fixtures). The Stripe CLI binary is not installed.
+
+### Credential exposure, contained — and a privilege default that defeated the isolation (20–21 September 2026)
+
+Two security items from the staging deployment. Both are closed. **No secret value appears
+here, and none should be added.**
+
+#### 1. The staging `postgres` password was exposed, and has been rotated
+
+During the deployment I read `accqui-rewards-migration-db-staging` through a redaction filter
+written for a DSN. The secret is a **bare password**, so the filter matched nothing and the
+value was printed into the session transcript. My error: the redaction was never verified
+against the data's actual shape, and the value was not needed at all.
+
+It is the `PGPASSWORD` for **`postgres`** — the instance superuser — used by the
+`accqui-rewards-migrate-staging` job against `accqui`.
+
+| Containment step | Outcome |
+| --- | --- |
+| Consumers enumerated | **Exactly one** Cloud Run job. No service and no scheduler reference it; the two Rewards schedulers call API endpoints, and the API/worker connect as `accqui_api` |
+| Execution during transition | Nothing to pause and nothing faked: the job has **no scheduler**, every execution is manual, and all historical executions were `Completed`. None was invoked during the window |
+| Rotation | `openssl rand`, written to a `0600` scratch file, applied via **`--prompt-for-password` on stdin** — never argv, chat, logs or a committed file. The stdin mechanism was proved on a disposable login first. File shredded |
+| Consumer updated | Job repointed to the **explicit version 2**, verified in the job config |
+| Verified | Version 2 authenticates as `postgres` over the Cloud SQL Auth Proxy with `SELECT 1`. **No migration was run to test authentication** — the migration script has no dry-run mode |
+| Exposed version | **Disabled**, not deleted, so it cannot be used but remains auditable. No rollback to it |
+
+Service-account access to version 2 was confirmed **by policy**: `secretAccessor` is bound at
+the secret level with no per-version bindings, so it covers v2 exactly as it covered v1.
+Impersonating the job's identity would have needed `serviceAccountTokenCreator`, which
+`roles/owner` does not include — granting it merely to test would have been widening IAM, so
+it was not done.
+
+**What could not be established:** whether anyone read the secret. **Data Access audit logs
+are not configured on this project**, so `AccessSecretVersion` calls were never recorded. That
+is absent logging, not evidence of no access. Enabling Data Access logs for Secret Manager is
+a reasonable follow-up and is **not** part of the approved scope.
+
+**The exposure is not undone by rotation.** Rotating and disabling v1 is what makes the value
+useless; deleting a message would not. If the transcript is stored or synced, it still
+contains a now-dead staging password.
+
+#### 2. Cloud SQL granted the new Events logins `cloudsqlsuperuser` by default
+
+`gcloud sql users create` silently grants **`cloudsqlsuperuser`**, plus `CREATEDB` and
+`CREATEROLE`, to built-in users. Both new Events logins had it. **`cloudsqlsuperuser` owns the
+`accqui` database.** Measured before the correction:
+
+```
+inherits=true   accqui CONNECT=true   accqui CREATE=true
+member_of_dbowner=true   accqui schema USAGE=false
+```
+
+The ledger was never readable — the schema ACL held, exactly as A-verified predicted. But the
+logins could **create objects inside the Rewards database, and as members of its owner role,
+alter or drop that database.** Far outside intended operations.
+
+The A-verified analysis assumed the new logins would be plain roles. It did not anticipate the
+provider default. **This is the finding the "role memberships do not bypass the restriction"
+check existed to catch, and it caught it.**
+
+Corrected on the **two new logins only** — `REVOKE cloudsqlsuperuser`, `NOCREATEDB
+NOCREATEROLE`. `cloudsqlsuperuser` itself, `accqui`'s permissions and every Google-managed
+role are untouched.
+
+**Any future Cloud SQL login must have this checked at creation.** The privilege is not
+visible in `gcloud sql users list`.
+
+#### Post-correction verification, with the real Events credentials
+
+| Check | Result |
+| --- | --- |
+| `SELECT` / `INSERT` in `events_stg` as `events_api` | works |
+| `CREATE TABLE` / `DROP TABLE` as a runtime role | refused |
+| Ledger read and write in `accqui` | denied — "permission denied for schema accqui" |
+| Role memberships | `events_api → ticketing_api`, `events_worker → ticketing_worker`, nothing else |
+| PUBLIC-executable `SECURITY DEFINER` functions in `accqui` | **zero** |
+| `accqui` database ACL | byte-identical to the pre-work value |
+| `accqui` schema ACL | unchanged |
+
+Still **not** connection-level isolation: the Events logins retain `CONNECT` on `accqui`
+through PUBLIC, and catalog metadata stays visible. What stops them is no schema USAGE and no
+table privilege.
+
+#### Administrative authority actually used
+
+Migrations and grants ran as **`postgres` through the Cloud SQL Auth Proxy** — the same
+identity the approved migrate job uses. The `ticketing_*` roles are `NOLOGIN` by design
+("a deployment attaches credentials separately"), so the Cloud SQL logins were given
+**membership in the runtime roles only**. No migration or DDL privilege was granted to a
+runtime user to avoid the approved mechanism.
+
+#### Stale references
+
+`docs/cto/SUPABASE_REWARDS_IDENTITY.md` and `docs/architecture/rewards-web-v1.md` each mention
+`accqui-rewards-migration-db-staging:1` when describing a past authentication failure. **Version
+1 is now disabled**; those passages describe history and should be read that way. They contain
+the secret's name only — no value — and need no redaction, only the note that the live version
+is now 2.
+
+### Staging BLOCKER found and FIXED — partner-invitation activation race (20 September 2026)
+
+**Status: the blocker is resolved. The candidate moved.** Rewards candidate is now
+**`dc46107`** (`claude/partner-invitation-activation-race`, draft PR
+nojendraola/accqui-mobile#13), replacing `c85562e`. The approved staging scope, A-verified
+isolation and the revised limits are unchanged — only the SHA.
+
+#### What stopped provisioning
+
+Gate 1 said every required check had passed on `c85562e` at least once. It had — but not
+consistently. The **Staging gate passed on one branch and failed on another for the identical
+SHA**, in `partner-invitation-activation-contract`:
+
+```
+not ok 1 - converges concurrent retries, audits once, revokes immediately and never changes the ledger
+  error: 'Partner invitation could not be activated'
+```
+
+First failure in that suite's history. `c85562e` touches only the Identity Platform verifier, its
+config, composition and a new test — nothing near partner invitations. But the failing feature is
+the one **migration 014** introduces, which the approved plan applies to staging.
+
+#### Diagnosis: a real activation race, not flakiness
+
+Ruled out first: same runner image, same `postgres:16-alpine`, workflow env is literal (no
+secrets, nothing branch-dependent); each suite gets a freshly reset schema and the test seeds
+random UUIDs, so cross-suite interference is structurally impossible.
+
+In `activatePartnerInvitation`, two identical concurrent activations:
+
+1. Each transaction reads the activation its own authority already holds, to converge on it. It
+   matches no row yet — and matching no row, `FOR UPDATE OF staff` **takes no lock**.
+2. The winner commits in that gap.
+3. The loser reaches the reuse guard one statement later. Under READ COMMITTED that statement gets
+   a **fresh snapshot**, sees the activation the convergence read could not, and refuses an
+   activation that had just succeeded for this very authority.
+
+The guard cannot tell a concurrent identical retry from a replay under a stale authority — both
+look like "an activation exists".
+
+**Customer-visible, not only a flaky test.** Two concurrent submits to
+`POST /v1/web/partner-invitations/activate` both verify while the staff row is still `invited`,
+then both enter the repository, and one gets a spurious failure.
+
+#### The fix
+
+Re-read the full authority tuple before refusing: converge when the activation is ours, refuse
+otherwise. The re-read predicate is **byte-identical** (whitespace-normalised diff) to the one the
+convergence read already used, so the authorization contract is unchanged — a different subject,
+partner or role, or staff since revoked, still fails closed, and the existing wrong-role and
+revoked-replay assertions still pass. No sleeps, no skips, no weakened assertions, no ledger or
+authorization change.
+
+#### Evidence
+
+| | before | after |
+| --- | --- | --- |
+| Forced interleaving (second transaction held at a barrier after its convergence read) | fails **every** time | converges **every** time |
+| Unforced test, local | **2 / 20** failed | **0 / 60** failed |
+| Both new regression tests against the **unfixed** implementation | **fail** | pass |
+
+The last row is the one that matters: the regression tests demonstrably catch the defect rather
+than passing alongside it. Two tests were added — a no-database unit test encoding the
+interleaving directly, and a deterministic PostgreSQL test that forces it with a real barrier (the
+held transaction signals when it has parked; no timers) and asserts the activation still audits
+exactly once. The pre-existing racy test is kept as written; it is how this was found.
+
+Local: all 16 database suites pass under the gate's own per-suite isolation; `npm run typecheck`
+(app, core, features, backend) clean — `tsconfig.backend.json` covers the new test file;
+`staging-gate-contract-checks` 60/60; `staging-static-checks` 35/35.
+
+Note: `npm --prefix backend test` runs every suite against ONE shared schema and fails 4–5 suites
+with a varying set — on the unfixed baseline too. That is pre-existing cross-suite interference
+and is not how CI runs it. The gate resets the schema per suite; use that loop to judge.
+
+#### The queued workflows on `c85562e` — root cause was not runner capacity
+
+`Container smoke` 35507608983 and `Staging gate` 35507608996 were both `run_attempt: 1` with
+**`jobs: 0`** and `pending_deployments: 0`, while `CI` 35507608988 reached `run_attempt: 3` with 2
+jobs. Both were created during the billing block and never materialised a job, so
+`POST /runs/{id}/rerun` returns `{}` but cannot advance them. No approval gate, no concurrency
+group. Resolved without bypassing anything: `staging-gate.yml` declares `workflow_dispatch`, so it
+was dispatched on the real branch; `container-smoke.yml` has only `push` with a `paths` filter, and
+a **first push to a brand-new branch gives the filter no diff base**, so it never fires — pushing
+the parent commit first, then the candidate, creates a real diff. That parent-first push is how
+`dc46107` got all three checks to fire.
+
+#### Preserved evidence (off-repo, session scratchpad)
+
+`FAILING-35539189798-staging-gate.log`, `PASSING-35539137829-staging-gate.log` and
+`controlled-race.mjs` (the deterministic harness). The deterministic reproduction is now also
+encoded in the repository as a test, which is the durable form.
+
+#### Required checks on the new candidate `dc46107` — all green
+
+| Workflow | Run | Result |
+| --- | --- | --- |
+| CI | 35540593480 | success |
+| Staging gate | 35540593386 | success |
+| Container smoke | 35540593397 | success |
+
+All three fired and completed on the exact candidate SHA, in one push, with jobs materialised —
+not a rerun of a stuck run.
+
+#### Next action
+
+Proceed with the already-approved isolated Events staging deployment on candidate `dc46107`. Nothing else about the approved scope
+changed. Still outstanding: delete the temporary branch `claude/rewards-tenant-ci-rerun`.
+
 ### Current increment: payment/points reliability — draft PR #54
 
 `claude/events-points-reliability` (worktree `talentos-points`), stacked on #48. `attachPaymentAttempt`,
@@ -577,6 +1422,67 @@ any HTTP call, which is why the live credential made no difference.
 
 **Sending is off again.** The website was restarted from its own env: no `RESEND_API_KEY`
 anywhere in its process tree, no `EVENTS_MAIL_ENABLED`, and the internal route answers 503.
+
+### FIXED — draft PR, branch `claude/events-tickets-session` (base #73)
+
+**Opening My tickets without a usable session now leads to sign-in, and back.**
+`/app/events/tickets` redirects to `/auth/signin?reauth=1&next=%2Fapp%2Fevents%2Ftickets`
+through the existing `safeNext` gate, which is pinned by unit tests against
+`//evil.test`, `/\evil.test`, `/app/events/../..//evil.test`, an absolute foreign URL
+and `javascript:` — all of which fall back to `/portal`.
+
+**Three defects, not one, and two were only found by running it.**
+
+1. The page never caught `CustomerSessionRequired`, so being signed out rendered the
+   journey's generic error card.
+2. **`customerHeaders()` can only say whether a token could be BUILT.** A token this
+   process still verified against a cached key set was refused by the booking service,
+   and the page showed "something went wrong" instead of a sign-in. `myIssuedTickets`
+   now reads the service's own verdict: **401 → sign in, 503 `identity_unavailable` →
+   unavailable**, anything else → the sanitized boundary. This mirrors
+   `authorization.js`, which already separates `AuthenticationError` from
+   `IdentityUnavailableError` for exactly this reason.
+3. **A redirect loop.** The sign-in page bypasses itself when a cookie exists, so it sent
+   the customer straight back to the page that had just refused them — flicker, never a
+   form. `reauth=1` suppresses that bypass, and only that.
+
+**An outage is deliberately a different answer.** `CustomerIdentityUnavailable` renders
+"We could not check your sign-in just now" with a retry and **no redirect** — sending
+someone to sign in during an outage asks them to do the one thing that also cannot work.
+The distinction is made at both ends: `isAuthRetryableFetchError` locally (a transport
+failure, not an answer about the session) and the service's 503 remotely.
+
+**The banner no longer invents a provider.** An unreadable balance used to fall through
+to "development adapter" — a failure to ask becoming a claim about the answer, most
+misleading exactly when a reader is diagnosing. Three states now: the real Rewards
+service, a development adapter, or **unknown**.
+
+**Never a fallback.** No development identity, no sample tickets, on any of these paths.
+
+**Browser regression, `tests/e2e/events-tickets-session.spec.ts` — 5/5** against the
+running stack and the real email-test order B:
+
+| Checked | Result |
+| --- | --- |
+| Signed out → sign-in carrying `next=/app/events/tickets` → back to the tickets, real QR codes | passes |
+| A session that is no longer usable → a FORM, not a loop → fresh sign-in → tickets | passes |
+| Identity authority genuinely stopped → retryable unavailable state, no redirect | passes |
+| A second account sees none of order B (`{"items":[]}`, 404 by direct id) and no sample | passes |
+| An authentication failure never relabels the Rewards provider | passes |
+
+The outage case replays a signed-in state captured while the stack was up: an empty
+context is the "not signed in" case, which correctly redirects and would have hidden the
+behaviour under test. Found by running it.
+
+**The identity stub's signing key is now persisted** (`STUB_KEY_FILE`). It used to
+regenerate on every start, silently invalidating tokens already in a browser and
+surfacing much later as "your session is broken" — which is what cost the first
+walkthrough.
+
+**Checks:** website unit **1,207/1,207**, Events service **470/470** as the restricted
+roles, `mail-local` **7/7**, lint 0 errors, `tsc` clean. Order B is untouched — still
+`ACCEPTED` with `01a0bbf0-…` and exactly one `email_sends` row. **No email was sent, no
+Resend key is present, and the internal route is still 503.**
 
 ### A REAL DEFECT the owner found by following the link
 

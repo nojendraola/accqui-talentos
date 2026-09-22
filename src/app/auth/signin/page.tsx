@@ -23,18 +23,22 @@ export const metadata: Metadata = buildMetadata({
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; reauth?: string }>;
 }) {
-  const { next } = await searchParams;
+  const { next, reauth } = await searchParams;
   // Renamed from `safeNext` so it does not shadow the shared helper it now
   // calls; the local prefix check it replaced passed "/\evil.com" into
   // redirect() below.
   const nextPath = safeNext(next, siteOrigin());
 
-  // Bypass if already signed in.
+  // Bypass if already signed in — UNLESS the page that sent them here was told
+  // by a downstream service that the session it holds is not usable. Without
+  // that exception the two disagree in a loop: the destination redirects here
+  // because the session was refused, and this page redirects straight back
+  // because a cookie exists. The customer sees flicker and never a form.
   const supabase = await supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
-  if (user) redirect(nextPath);
+  if (user && reauth !== "1") redirect(nextPath);
 
   const signupHref = `/auth/signup${nextPath !== "/portal" ? `?next=${encodeURIComponent(nextPath)}` : ""}`;
 

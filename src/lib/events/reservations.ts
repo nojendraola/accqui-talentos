@@ -16,7 +16,7 @@ import "server-only";
 import { supabaseServer } from "@/lib/supabase/server";
 import { randomUUID } from "node:crypto";
 import { eventsApiBaseUrl } from "./catalogue";
-import { customerAccessToken } from "@/lib/rewards/gateway";
+import { customerAccessToken, RewardsGatewayError } from "@/lib/rewards/gateway";
 import { PREVIEW_AVAILABLE_POINTS } from "./preview-fixtures";
 
 export interface ReservationLine {
@@ -62,11 +62,28 @@ export class ReservationRefused extends Error {
   }
 }
 
-/** Nobody could be identified for this request. */
+/** Nobody could be identified for this request. Signing in fixes it. */
 export class CustomerSessionRequired extends Error {
   constructor(message = "Sign in to book tickets.") {
     super(message);
     this.name = "CustomerSessionRequired";
+  }
+}
+
+/**
+ * The identity authority could not be REACHED, so whether this customer is
+ * signed in is unknown.
+ *
+ * Deliberately a different class from `CustomerSessionRequired`, because the
+ * two need opposite responses. Sending someone to sign in during an outage
+ * asks them to do the one thing that also cannot work, and lands them back
+ * here the moment they try — a loop that blames the customer for our problem.
+ * This one waits and offers a retry.
+ */
+export class CustomerIdentityUnavailable extends Error {
+  constructor(message = "We could not check your sign-in just now.") {
+    super(message);
+    this.name = "CustomerIdentityUnavailable";
   }
 }
 
@@ -102,7 +119,12 @@ export async function customerHeaders(): Promise<Record<string, string>> {
   if (developmentRef) return { "x-accqui-member-ref": developmentRef };
   try {
     return { authorization: `Bearer ${await customerAccessToken()}` };
-  } catch {
+  } catch (error) {
+    // 503 means the authority could not be reached, so we do not know whether
+    // they are signed in. Anything else is an answer: they are not.
+    if (error instanceof RewardsGatewayError && error.status === 503) {
+      throw new CustomerIdentityUnavailable();
+    }
     throw new CustomerSessionRequired();
   }
 }
