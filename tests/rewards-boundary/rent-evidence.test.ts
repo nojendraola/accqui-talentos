@@ -32,8 +32,21 @@ const submission: RentEvidenceResult = {
   createdAt: "2026-09-22T10:00:00.000Z",
 };
 
-function evidence(type = "image/png", bytes = 3): File {
-  return new File([new Uint8Array(bytes)], "rent-proof", { type });
+const MAGIC: Record<string, number[]> = {
+  "image/jpeg": [0xff, 0xd8, 0xff, 0xe0],
+  "image/png": [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+  "application/pdf": [0x25, 0x50, 0x44, 0x46, 0x2d, 0x31],
+};
+const key = "2f1c6d7e-8a9b-4c0d-9e1f-203a4b5c6d7e";
+
+function evidenceBytes(type: string, bytes: number): Uint8Array<ArrayBuffer> {
+  const out = new Uint8Array(bytes);
+  out.set((MAGIC[type] ?? []).slice(0, bytes));
+  return out;
+}
+
+function evidence(type = "image/png", bytes = 16): File {
+  return new File([evidenceBytes(type, bytes)], "rent-proof", { type });
 }
 
 beforeEach(() => {
@@ -60,7 +73,7 @@ describe("rent evidence boundary", () => {
   it("fails closed for submissions and returns no history when disabled", async () => {
     vi.stubEnv("REWARDS_RENT_EVIDENCE_ENABLED", "false");
 
-    await expect(submitRentEvidence(fields, evidence())).rejects.toThrow(
+    await expect(submitRentEvidence(fields, evidence(), key)).rejects.toThrow(
       "Rent evidence is not enabled",
     );
     await expect(getRentEvidenceHistory()).resolves.toEqual([]);
@@ -74,7 +87,7 @@ describe("rent evidence boundary", () => {
       error: null,
     });
 
-    await expect(submitRentEvidence(fields, evidence())).rejects.toThrow("Sign in again");
+    await expect(submitRentEvidence(fields, evidence(), key)).rejects.toThrow("Sign in again");
     await expect(getRentEvidenceHistory()).rejects.toThrow("Sign in again");
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -83,9 +96,9 @@ describe("rent evidence boundary", () => {
     "accepts %s and constructs a bounded authenticated request",
     async (type) => {
       fetchMock.mockResolvedValue(Response.json(submission));
-      const file = evidence(type, 4);
+      const file = evidence(type, 16);
 
-      await expect(submitRentEvidence(fields, file)).resolves.toEqual(submission);
+      await expect(submitRentEvidence(fields, file, key)).resolves.toEqual(submission);
 
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -104,10 +117,8 @@ describe("rent evidence boundary", () => {
           "x-rent-recipient-name": "Accqui Student Housing",
         },
       });
-      expect((options.headers as Record<string, string>)["idempotency-key"]).toMatch(
-        /^[0-9a-f-]{36}$/i,
-      );
-      expect(new Uint8Array(options.body as ArrayBuffer)).toEqual(new Uint8Array(4));
+      expect((options.headers as Record<string, string>)["idempotency-key"]).toBe(key);
+      expect(new Uint8Array(options.body as Uint8Array)).toEqual(evidenceBytes(type, 16));
     },
   );
 
@@ -116,7 +127,7 @@ describe("rent evidence boundary", () => {
     ["empty file", "image/png", 0],
     ["file over 8 MB", "application/pdf", 8 * 1024 * 1024 + 1],
   ])("rejects an %s before authentication or transport", async (_label, type, bytes) => {
-    await expect(submitRentEvidence(fields, evidence(type, bytes))).rejects.toThrow(
+    await expect(submitRentEvidence(fields, evidence(type, bytes), key)).rejects.toThrow(
       "Choose a JPG, PNG or PDF under 8 MB",
     );
     expect(auth.getUser).not.toHaveBeenCalled();
@@ -126,13 +137,52 @@ describe("rent evidence boundary", () => {
   it("rejects malformed successful submission responses", async () => {
     fetchMock.mockResolvedValue(Response.json({ ...submission, pointsAwarded: -1 }));
 
-    await expect(submitRentEvidence(fields, evidence())).rejects.toThrow();
+    await expect(submitRentEvidence(fields, evidence(), key)).rejects.toThrow();
+  });
+
+  it("reuses the caller's idempotency key on a retry of the same payload", async () => {
+    fetchMock.mockImplementation(async () => Response.json(submission));
+    await submitRentEvidence(fields, evidence(), key);
+    await submitRentEvidence(fields, evidence(), key);
+    const keys = fetchMock.mock.calls.map(([, options]) => (options as RequestInit & { headers: Record<string, string> }).headers["idempotency-key"]);
+    expect(keys).toEqual([key, key]);
+  });
+
+  it("rejects a document whose bytes do not match its declared type", async () => {
+    const disguised = new File([evidenceBytes("application/pdf", 16)], "rent.png", { type: "image/png" });
+    await expect(submitRentEvidence(fields, disguised, key)).rejects.toMatchObject({ code: "invalid_file" });
+    expect(auth.getUser).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a malformed idempotency key before transport", async () => {
+    await expect(submitRentEvidence(fields, evidence(), "not-a-key")).rejects.toMatchObject({ code: "invalid_file" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [401, "authentication"],
+    [409, "conflict"],
+    [413, "too_large"],
+    [429, "rate_limited"],
+    [415, "invalid_file"],
+    [503, "unavailable"],
+  ])("classifies downstream %i as %s without exposing the body", async (status, code) => {
+    fetchMock.mockResolvedValue(new Response("private downstream detail", { status }));
+    const failure = await submitRentEvidence(fields, evidence(), key).catch((error: unknown) => error);
+    expect(failure).toMatchObject({ code });
+    expect(String((failure as Error).message)).not.toContain("private");
+  });
+
+  it("classifies a transport failure as unavailable", async () => {
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+    await expect(submitRentEvidence(fields, evidence(), key)).rejects.toMatchObject({ code: "unavailable" });
   });
 
   it("maps a non-successful submission to a stable error", async () => {
     fetchMock.mockResolvedValue(new Response("private downstream detail", { status: 422 }));
 
-    await expect(submitRentEvidence(fields, evidence())).rejects.toThrow(
+    await expect(submitRentEvidence(fields, evidence(), key)).rejects.toThrow(
       "Rent evidence could not be submitted",
     );
   });

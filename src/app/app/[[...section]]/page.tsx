@@ -31,7 +31,7 @@ import { listCatalogueEvents } from "@/lib/events/catalogue";
 // card, so it needs their stylesheet as well as the Events subtree does.
 import "@/app/designs/events.css";
 
-type Props = { params: Promise<{ section?: string[] }>; searchParams: Promise<{ submitted?: string; error?: string }> };
+type Props = { params: Promise<{ section?: string[] }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const section = (await params).section?.[0] ?? "home";
@@ -127,8 +127,16 @@ function JourneysPage({ rewards }: { rewards: RewardsViewModel }) {
   return <><PageHead eyebrow="Return & unlock" title="Good habits, better local places." copy="Partner-funded journeys reward repeat visits without nudging you to overspend." /><VisitCheckInForm enabled={isVisitCheckInEnabled()} initialIdempotencyKey={randomUUID()} />{rewards.journeys.length > 0 ? <div className="rewards-journeys-grid">{rewards.journeys.map((journey) => <article className="rewards-journey-detail" key={journey.id}><div className="rewards-journey-detail__top"><span>{journey.partnerName.slice(0, 1)}</span><div><small>{journey.completed ? "Completed" : "Active journey"}</small><h2>{journey.partnerName}</h2></div><Heart size={20} /></div><p>{journey.description}</p><div className="rewards-journey-track"><i style={{ width: `${Math.min(100, (journey.visits / journey.target) * 100)}%` }} /></div><div><span>{journey.visits} of {journey.target} visits</span><strong>{journey.completionBonus.toLocaleString()} bonus pts</strong></div></article>)}</div> : <section className="rewards-launch-empty"><Repeat2 size={24} /><div><strong>{rewards.mode === "unavailable" ? "Journeys are temporarily unavailable" : "No journeys to join yet"}</strong><p>{rewards.mode === "unavailable" ? "We could not load the live journey catalogue. Try again shortly." : "Participating places will publish clear visit goals and completion bonuses here."}</p></div><Link href="/app/discover">Discover places <ArrowRight size={16} /></Link></section>}</>;
 }
 
-async function RentPage({ submitted, error }: { submitted?: string; error?: string }) {
-  return <><PageHead eyebrow="Rent rewards" title="Prove rent simply—wherever it was paid from." copy="Built for UK renters and international students, with no landlord, letting agency or accommodation integration required." /><RentEvidencePanel submitted={submitted} error={error} /></>;
+function RentPage() {
+  return <>
+    <PageHead eyebrow="Rent rewards" title="Earn points for paying rent." copy="Free for every renter. Show one month’s payment and, once it is confirmed, points go straight into your balance to spend with local businesses." />
+    <ol className="rent-how" aria-label="How rent rewards work">
+      <li><b>1</b><span><strong>Tell us about the payment</strong>Who you paid, who paid it, the month and the amount.</span></li>
+      <li><b>2</b><span><strong>Add your evidence</strong>A banking screenshot, receipt or statement.</span></li>
+      <li><b>3</b><span><strong>We check it automatically</strong>Points are added only after the payment is confirmed—once per rent month.</span></li>
+    </ol>
+    <RentEvidencePanel />
+  </>;
 }
 
 function ActivityPage({ rewards }: { rewards: RewardsViewModel }) {
@@ -155,14 +163,14 @@ function PartnerPage({ slug, rewards }: { slug?: string; rewards: RewardsViewMod
   return <>{isEventsSurfaceEnabled() ? <PartnersJourneyNav active="partners" /> : null}<Link className="rewards-back" href="/app/discover">← Back to discovery</Link><section className="rewards-partner-hero" style={{ background: partner.tint }}><span>{partner.category} · {partner.distance}</span><h1>{partner.name}</h1><p>{partner.area}</p><div><MapPin size={18} /> Open today · directions available at launch</div></section><div className="rewards-partner-grid"><section><span className="rewards-kicker">Member offer</span><h2>{partner.headline}</h2><p>{partner.detail}</p><div className="rewards-offer-value"><strong>Earn {partner.points} points</strong><span>when the visit is confirmed</span></div><button disabled>Reserve after staging connection</button></section><section><span className="rewards-kicker">Come back bonus</span><Repeat2 size={26} /><h2>{partner.repeatVisit}</h2><p>Progress starts only after a staff-verified visit. The partner funds this journey.</p></section></div><section className="rewards-terms"><h2>Before you use it</h2><p>Show your Accqui membership before paying. One use per member unless the offer says otherwise. The business may exclude special events or already-discounted items. Full terms are shown again before redemption.</p></section></>;
 }
 
-export default async function RewardsPageRouter({ params, searchParams }: Props) {
+export default async function RewardsPageRouter({ params }: Props) {
   const segments = (await params).section ?? [];
   const page = segments[0] ?? "home";
   const rewards = await getRewardsViewModel();
   if (page === "discover") return <DiscoverPage rewards={rewards} />;
   if (page === "rewards") return <RewardsPage rewards={rewards} />;
   if (page === "journeys") return <JourneysPage rewards={rewards} />;
-  if (page === "rent") return <RentPage {...await searchParams} />;
+  if (page === "rent") return <RentPage />;
   if (page === "activity") return <ActivityPage rewards={rewards} />;
   if (page === "account") return <AccountPage />;
   if (page === "partner") return <PartnerPage slug={segments[1]} rewards={rewards} />;

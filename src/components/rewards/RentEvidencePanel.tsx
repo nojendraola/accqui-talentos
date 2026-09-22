@@ -1,13 +1,65 @@
-import { FileCheck2, ShieldCheck } from "lucide-react";
-import { uploadRentEvidence } from "@/app/app/rent-actions";
+import { CircleCheck, Clock3, FileCheck2, FileX2 } from "lucide-react";
+import { RentEvidenceForm } from "@/components/rewards/RentEvidenceForm";
 import { rentEvidenceCopy } from "@/lib/rewards/rent-evidence-copy";
-import { getRentEvidenceHistory, isRentEvidenceEnabled } from "@/lib/rewards/rent-evidence";
+import { getRentEvidenceHistory, isRentEvidenceEnabled, type RentEvidenceResult } from "@/lib/rewards/rent-evidence";
 
-export async function RentEvidencePanel({ submitted, error }: { submitted?: string; error?: string }) {
-  const enabled = isRentEvidenceEnabled();
-  let history = [] as Awaited<ReturnType<typeof getRentEvidenceHistory>>;
+function monthLabel(month: string): string {
+  const [year, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, m - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+function StatusIcon({ status }: { status: RentEvidenceResult["status"] }) {
+  if (status === "verified") return <CircleCheck size={19} aria-hidden />;
+  if (status === "processing") return <Clock3 size={19} aria-hidden />;
+  if (status === "duplicate" || status === "not_eligible") return <FileX2 size={19} aria-hidden />;
+  return <FileCheck2 size={19} aria-hidden />;
+}
+
+export async function RentEvidencePanel() {
+  if (!isRentEvidenceEnabled()) {
+    return (
+      <section className="rewards-rent-summary">
+        <div>
+          <span>Opening soon</span>
+          <h2>Rent checks are not open yet</h2>
+          <p>Nothing has been uploaded. When rent rewards open, you’ll be able to add a screenshot or statement here and earn points once the payment is confirmed.</p>
+        </div>
+      </section>
+    );
+  }
+  let history: RentEvidenceResult[] = [];
   let historyUnavailable = false;
-  if (enabled) try { history = await getRentEvidenceHistory(); } catch { historyUnavailable = true; }
-  if (!enabled) return <section className="rewards-rent-summary"><div><span>Opening soon</span><h2>Rent evidence is not enabled yet</h2><p>Your documents remain on your device. We’ll show the secure upload form here when the GCP verification service is enabled.</p></div></section>;
-  return <><section className="rewards-rent-upload"><div><span className="rewards-kicker">Secure GCP verification</span><h2>Upload proof of rent</h2><p>A receipt, payment confirmation or statement can work. We check the amount, date and recipient automatically—there is no routine admin approval.</p></div>{submitted === "1" && <p className="rent-notice rent-notice--success" role="status">Evidence checked. See the result below.</p>}{error && <p className="rent-notice rent-notice--error" role="alert">We couldn’t submit that evidence. Check the fields and use a JPG, PNG or PDF under 8 MB.</p>}<form action={uploadRentEvidence} className="rent-evidence-form"><label>Rent month<input name="tenancyMonth" type="month" required /></label><label>Payment date<input name="paymentDate" type="date" required /></label><label>Amount paid (£)<input name="amountPounds" type="number" min="0.01" max="100000" step="0.01" required /></label><label>Who received the rent?<select name="recipientType" required><option value="landlord">Landlord</option><option value="letting_agency">Letting agency</option><option value="student_accommodation">Student accommodation</option><option value="friend_or_housemate">Friend or housemate</option><option value="family">Family member</option><option value="other">Other</option></select></label><label>Who made the payment?<select name="payerType" required><option value="self">I paid it</option><option value="parent_or_sponsor">Parent or sponsor</option><option value="friend_or_housemate">Friend or housemate</option><option value="other">Other</option></select></label><label>Recipient name<input name="recipientName" minLength={2} maxLength={160} required /></label><label className="rent-file">Evidence document<input name="document" type="file" accept="image/jpeg,image/png,application/pdf" required /><small>JPG, PNG or PDF · maximum 8 MB</small></label><button type="submit">Check my rent payment</button></form><p className="rent-privacy"><ShieldCheck size={18} /> Partners cannot see rent evidence. Documents are private and used only for verification.</p></section><section className="rewards-evidence-history"><h2>Your submissions</h2>{historyUnavailable ? <p role="alert">Submission history is temporarily unavailable.</p> : history.length === 0 ? <p>No rent evidence submitted yet.</p> : <div className="rewards-list">{history.map((item) => { const copy = rentEvidenceCopy(item); return <div className="rewards-list-row" key={item.id}><span className={item.status === "verified" ? "is-positive" : "is-pending"}><FileCheck2 size={19} /></span><div><strong>{item.tenancyMonth}</strong><span>{copy.label} · {new Date(item.createdAt).toLocaleDateString("en-GB")}</span><small>{copy.detail}</small></div><b>{item.pointsAwarded > 0 ? `+${item.pointsAwarded.toLocaleString()} pts` : "—"}</b></div>; })}</div>}</section></>;
+  try { history = await getRentEvidenceHistory(); } catch { historyUnavailable = true; }
+  const rewardedMonths = new Set(history.filter((item) => item.status === "verified" && item.pointsAwarded > 0).map((item) => item.tenancyMonth));
+  return (
+    <>
+      <RentEvidenceForm />
+      <section className="rewards-evidence-history" aria-labelledby="rent-history-title">
+        <h2 id="rent-history-title">Your submissions</h2>
+        {rewardedMonths.size > 0 ? <p>Rent points are awarded once per rent month. Months already rewarded: {[...rewardedMonths].sort().reverse().map(monthLabel).join(", ")}.</p> : null}
+        {historyUnavailable ? (
+          <p role="alert">We can’t show your past submissions right now. Your results are safe—refresh in a moment.</p>
+        ) : history.length === 0 ? (
+          <p>No submissions yet. Your checked months will appear here.</p>
+        ) : (
+          <div className="rewards-list">
+            {history.map((item) => {
+              const copy = rentEvidenceCopy(item);
+              return (
+                <div className="rewards-list-row" key={item.id}>
+                  <span className={item.status === "verified" ? "is-positive" : "is-pending"}><StatusIcon status={item.status} /></span>
+                  <div>
+                    <strong>{monthLabel(item.tenancyMonth)}</strong>
+                    <span>{copy.label} · submitted {new Date(item.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
+                    <small>{copy.detail}</small>
+                  </div>
+                  <b>{item.pointsAwarded > 0 ? `+${item.pointsAwarded.toLocaleString("en-GB")} pts` : "No points"}</b>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </>
+  );
 }

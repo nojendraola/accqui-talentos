@@ -5,6 +5,11 @@ const nextConfig: NextConfig = {
   // between candidate and production instead of rebuilding at cutover time.
   output: "standalone",
 
+  // Test-only: the Rewards preview Playwright project runs a second dev server
+  // beside the main one, and two dev servers cannot share one build directory.
+  // Unset everywhere else, so builds and deployments keep the default `.next`.
+  ...(process.env.ACCQUI_NEXT_DIST_DIR ? { distDir: process.env.ACCQUI_NEXT_DIST_DIR } : {}),
+
   // These server-only packages open sockets and use ADC at runtime. Keep them
   // out of Turbopack's compilation graph while retaining them in standalone
   // output through Next's server dependency tracing.

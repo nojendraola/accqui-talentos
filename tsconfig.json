@@ -32,6 +32,7 @@
   ],
   "exclude": [
     "node_modules",
+    ".next-rewards-preview",
     "scripts",
     "tests/e2e",
     "playwright-report",

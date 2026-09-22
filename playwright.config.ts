@@ -20,11 +20,17 @@ import { defineConfig, devices } from "@playwright/test";
 
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || "http://localhost:3000";
 const isCI = !!process.env.CI;
+const REWARDS_PREVIEW_PORT = Number(process.env.PLAYWRIGHT_REWARDS_PREVIEW_PORT || 3100);
+const REWARDS_PREVIEW_URL = `http://localhost:${REWARDS_PREVIEW_PORT}`;
 // Serve an existing PRODUCTION build (`next build` first) instead of the dev
 // server. Some behaviour exists only in a production bundle: the dev server
 // references every chunk up front, so it could never show that an on-demand
 // chunk was missing from the scanner's offline copy (21 September 2026).
 const PRODUCTION_SERVER = process.env.PLAYWRIGHT_PRODUCTION_SERVER === "true";
+const EXCLUDE_EVENTS = process.env.PLAYWRIGHT_EXCLUDE_EVENTS === "true";
+// The Rewards preview server and projects run locally and in the general CI job
+// (the one that excludes Events). The dedicated Events jobs never start it.
+const REWARDS_PREVIEW = !isCI || EXCLUDE_EVENTS;
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -63,22 +69,56 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
+      // A project-level testIgnore REPLACES the top-level one, so the Events
+      // exclusion has to be repeated here.
+      testIgnore: EXCLUDE_EVENTS ? [/rewards-preview\//, /events-.*\.spec\.ts$/] : [/rewards-preview\//],
       use: { ...devices["Desktop Chrome"] },
     },
+    // Rewards browser journeys run against a second, development-only server
+    // with the design preview shell (no real session) and the Rewards route
+    // handlers intercepted per test. They exercise the real client components,
+    // validation, focus management and retry behaviour in a browser; they are
+    // NOT live Auth, API or ledger evidence (that is staging acceptance).
+    ...(REWARDS_PREVIEW ? [{
+      name: "rewards-preview",
+      testMatch: /rewards-preview\/.*\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], baseURL: REWARDS_PREVIEW_URL },
+    },
+    {
+      name: "rewards-preview-mobile",
+      testMatch: /rewards-preview\/.*\.spec\.ts/,
+      use: { ...devices["Pixel 7"], baseURL: REWARDS_PREVIEW_URL },
+    }] : []),
   ],
 
-  webServer: {
-    command: PRODUCTION_SERVER ? `npx next start -p ${new URL(BASE_URL).port || "3000"}` : "npm run dev",
-    url: BASE_URL,
-    // Cold-start budget for `next dev` first compile (turbopack).
-    timeout: 120_000,
-    // Reuse an already-running dev server when iterating locally.
-    reuseExistingServer: !isCI,
-    // PLAYWRIGHT_SERVER_LOG=true prints the server's request log (route, status,
-    // compile time). CI sets it for the scanner step: without it, whether a
-    // failure was a slow first compile or a server left over from an earlier
-    // step could only be inferred.
-    stdout: process.env.PLAYWRIGHT_SERVER_LOG === "true" ? "pipe" : "ignore",
-    stderr: "pipe",
-  },
+  webServer: [
+    {
+      command: PRODUCTION_SERVER ? `npx next start -p ${new URL(BASE_URL).port || "3000"}` : "npm run dev",
+      url: BASE_URL,
+      // Cold-start budget for `next dev` first compile (turbopack).
+      timeout: 120_000,
+      // Reuse an already-running dev server when iterating locally.
+      reuseExistingServer: !isCI,
+      // PLAYWRIGHT_SERVER_LOG=true prints the server's request log (route, status,
+      // compile time). CI sets it for the scanner step: without it, whether a
+      // failure was a slow first compile or a server left over from an earlier
+      // step could only be inferred.
+      stdout: process.env.PLAYWRIGHT_SERVER_LOG === "true" ? "pipe" : "ignore",
+      stderr: "pipe",
+    },
+    ...(REWARDS_PREVIEW ? [{
+      command: `npx next dev --port ${REWARDS_PREVIEW_PORT}`,
+      url: `${REWARDS_PREVIEW_URL}/app/rent`,
+      timeout: 120_000,
+      reuseExistingServer: !isCI,
+      stdout: "ignore" as const,
+      stderr: "pipe" as const,
+      env: {
+        ACCQUI_REWARDS_DESIGN_PREVIEW: "true",
+        REWARDS_RENT_EVIDENCE_ENABLED: "true",
+        REWARDS_API_BASE_URL: "http://127.0.0.1:9",
+        ACCQUI_NEXT_DIST_DIR: ".next-rewards-preview",
+      },
+    }] : []),
+  ],
 });
