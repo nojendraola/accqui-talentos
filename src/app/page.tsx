@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
-import { DesignPlay } from "@/components/marketing/designs/DesignPlay";
+import { RewardsEventsHomepage } from "@/components/marketing/rewards-home/RewardsEventsHomepage";
 import { buildMetadata } from "@/lib/seo";
 
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
   ...buildMetadata({
-    title: "Accqui: The renter intelligence platform",
+    title: "Accqui Rent Rewards and Events",
     description:
-      "Structured renter intelligence, AI-assisted talent operations, and accountable research workflows for the UK rental market.",
+      "Verify eligible rent payments, earn confirmed Accqui Points and use them with local partners or towards event tickets.",
     path: "/",
   }),
-  title: { absolute: "Accqui: The renter intelligence platform" },
+  title: { absolute: "Accqui Rent Rewards and Events" },
 };
 
 export default function Page() {
-  return <DesignPlay />;
+  return <RewardsEventsHomepage />;
 }

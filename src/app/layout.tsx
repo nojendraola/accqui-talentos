@@ -32,6 +32,7 @@ import "./designs/play/flow.css";
 import "./designs/play/waitlist.css";
 import "./designs/play/giveaway.css";
 import "./designs/rewards.css";
+import "./designs/rewards-home.css";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -60,20 +61,20 @@ export const metadata: Metadata = {
   // "TalentOS" is the internal tooling name — it never faces the public
   // (Sprint 3 truth review R3/R7). Tabs and SERPs say Accqui, full stop.
   title: {
-    default: "Accqui: The renter intelligence platform",
+    default: "Accqui Rent Rewards and Events",
     template: "%s · Accqui",
   },
   description:
-    "Structured renter intelligence, AI-assisted talent operations, and accountable research workflows for the UK rental market.",
+    "Verify eligible rent payments, earn confirmed Accqui Points and use them with local partners or towards event tickets.",
   // Phase 6 audit fix: production fallback changed to accqui.com (was the
   // legacy join.accqui.com subdomain which isn't the canonical host).
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ?? "https://accqui.com",
   ),
   openGraph: {
-    title: "Accqui: The renter intelligence platform",
+    title: "Accqui Rent Rewards and Events",
     description:
-      "Renter intelligence and human-governed AI operations for the UK rental market.",
+      "Turn eligible rent payments into confirmed points for local rewards and event tickets.",
     type: "website",
     locale: "en_GB",
   },

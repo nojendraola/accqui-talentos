@@ -165,34 +165,16 @@ test.describe("/auth/callback is in Play palette (no admin Navy leak)", () => {
   });
 });
 
-test.describe("Footer text contrast tokens (Hardening pass G3)", () => {
-  test(".cm-footer__copy uses rgba(247, 246, 243, 0.55)", async ({ page }) => {
-    // ClosingMovement — and therefore .cm-footer — renders on the canonical
-    // marketing homepage at the site root.
+test.describe("Homepage footer contrast", () => {
+  test("secondary footer text remains visibly distinct on navy", async ({ page }) => {
     await page.goto("/");
-    // Scroll the footer into view so any lazy styles apply.
-    await page.evaluate(() =>
-      document.querySelector(".cm-footer")?.scrollIntoView(),
-    );
+    await page.locator(".rh-footer").scrollIntoViewIfNeeded();
     const colour = await page.evaluate(() => {
-      const el = document.querySelector<HTMLElement>(".cm-footer__copy");
+      const el = document.querySelector<HTMLElement>(".rh-footer__legal p");
       if (!el) return null;
       return getComputedStyle(el).color;
     });
     expect(colour).toBeTruthy();
-    // Computed colour is rgba(247, 246, 243, 0.55) blended over body bg.
-    // Easier assertion: alpha is 0.55, not anything lower.
-    if (colour) {
-      const m = colour.match(/rgba?\([^)]+\)/);
-      expect(m).not.toBeNull();
-      // CSS getComputedStyle returns the same colour we set, NOT
-      // pre-composited — so the alpha = 0.55 is recoverable.
-      const parts = colour.match(/[\d.]+/g) || [];
-      // r, g, b, a — alpha is the 4th value if present.
-      if (parts.length === 4) {
-        const alpha = Number(parts[3]);
-        expect(alpha).toBeGreaterThanOrEqual(0.55);
-      }
-    }
+    expect(colour).toBe("rgb(147, 157, 178)");
   });
 });

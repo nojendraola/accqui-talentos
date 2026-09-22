@@ -7,7 +7,7 @@ import { siteOrigin } from "@/lib/seo";
 
 export const runtime = "edge";
 export const alt =
-  "Accqui. Renting in Britain is broken. We're listening first.";
+  "Accqui Rent Rewards. Your rent earns rewards. Your rewards unlock experiences.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -26,15 +26,7 @@ export default function OG() {
           fontFamily: "system-ui, -apple-system, sans-serif",
         }}
       >
-        {/* Lockup — wide horizontal logo (icon + wordmark as a single image)
-            plus a tagline. The wide lockup is the brand's authoritative
-            "press" treatment; using it here makes social shares feel like
-            posters rather than app screenshots. next/og's edge runtime
-            fetches the URL at render time; same-domain so it's CDN-warm. */}
         <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
-          {/* Derive the origin so deploy previews pull the preview's own asset
-              rather than always the production logo. (next/og renders to PNG,
-              not the DOM, so a plain <img> is correct here — not next/image.) */}
           <img
             src={`${siteOrigin()}/logo-wide-960.png`}
             alt="Accqui"
@@ -51,7 +43,7 @@ export default function OG() {
               color: "#6B675F",
             }}
           >
-            Coming · UK · 2026
+            Rent Rewards · Events
           </span>
         </div>
 
@@ -64,34 +56,12 @@ export default function OG() {
               lineHeight: 1.02,
               letterSpacing: -3,
               color: "#111",
-              maxWidth: 1000,
+              maxWidth: 1080,
               display: "flex",
               flexWrap: "wrap",
             }}
           >
-            <span>Renting in Britain is&nbsp;</span>
-            <span
-              style={{
-                position: "relative",
-                display: "flex",
-                alignItems: "center",
-              }}
-            >
-              <span style={{ color: "#111" }}>broken</span>
-              <span
-                style={{
-                  position: "absolute",
-                  left: -6,
-                  right: -6,
-                  top: "55%",
-                  height: 8,
-                  background: "#FF4D6D",
-                  transform: "rotate(-2deg)",
-                  borderRadius: 4,
-                }}
-              />
-            </span>
-            <span>.</span>
+            <span>Your rent earns rewards.</span>
           </div>
           <div
             style={{
@@ -102,7 +72,7 @@ export default function OG() {
               color: "#2D5BFF",
             }}
           >
-            We&apos;re listening first.
+            Your rewards unlock experiences.
           </div>
         </div>
 
@@ -117,7 +87,7 @@ export default function OG() {
           }}
         >
           <span style={{ fontSize: 20, color: "#6B675F" }}>
-            Tenant protection, built slowly and carefully. Listening first. UK-wide.
+            Confirm eligible rent. Earn points. Use them locally or towards event tickets.
           </span>
           <span style={{ fontSize: 18, color: "#2D5BFF", fontWeight: 700 }}>
             accqui.com
