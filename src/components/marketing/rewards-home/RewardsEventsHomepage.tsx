@@ -87,7 +87,7 @@ export function RewardsEventsHomepage() {
             </ul>
           </div>
 
-          <div className="rh-hero__visual" aria-label="Example journey from verified rent to an event ticket">
+          <div className="rh-hero__visual" aria-label="Example journey from eligible rent evidence to an event ticket">
             <p className="rh-example-label">Illustrative example</p>
             <div className="rh-rent-card">
               <span>Eligible rent</span>
@@ -205,7 +205,7 @@ export function RewardsEventsHomepage() {
           </div>
           <div>
             <p>Accqui asks for the information needed to assess a rent submission. Evidence is not shown to participating businesses, and a submission may be pending, need clearer evidence, be rejected or be identified as a duplicate.</p>
-            <p>Points are never guaranteed before confirmation. Avoid uploading information that is not requested and read the Privacy notice before submitting.</p>
+            <p>Points are not available before confirmation. Avoid uploading information that is not requested and read the Privacy notice before submitting.</p>
             <Link className="rh-inline-cta" href="/privacy">Read the Privacy notice <ArrowRight size={17} aria-hidden="true" /></Link>
           </div>
         </section>
