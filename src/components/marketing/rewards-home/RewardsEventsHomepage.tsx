@@ -57,7 +57,7 @@ export function RewardsEventsHomepage() {
 
       <header className="rh-header">
         <nav className="rh-nav" aria-label="Main navigation">
-          <Logo variant="wordmark" tone="paper" size="md" href="/" ariaLabel="Accqui home" />
+          <Logo variant="wordmark" tone="ink" size="md" href="/" ariaLabel="Accqui home" />
           <div className="rh-nav__links">
             <Link href="#how-it-works">How it works</Link>
             <Link href="/rent-rewards">Rewards</Link>

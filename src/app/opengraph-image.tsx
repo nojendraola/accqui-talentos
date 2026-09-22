@@ -21,14 +21,14 @@ export default function OG() {
           justifyContent: "space-between",
           height: "100%",
           width: "100%",
-          background: "#0F111E",
+          background: "#F8F5EE",
           padding: 72,
           fontFamily: "system-ui, -apple-system, sans-serif",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 24 }}>
           <img
-            src={`${siteOrigin()}/logo-lockup-paper.png`}
+            src={`${siteOrigin()}/logo-lockup-ink.png`}
             alt="Accqui"
             width={280}
             height={140}
@@ -40,7 +40,7 @@ export default function OG() {
               fontWeight: 700,
               letterSpacing: 3,
               textTransform: "uppercase",
-              color: "#C7CAD3",
+              color: "#26765F",
             }}
           >
             Rent Rewards · Events
@@ -55,7 +55,7 @@ export default function OG() {
               fontWeight: 800,
               lineHeight: 1.02,
               letterSpacing: -3,
-              color: "#FFFFFF",
+              color: "#0F111E",
               maxWidth: 1080,
               display: "flex",
               flexWrap: "wrap",
@@ -69,7 +69,7 @@ export default function OG() {
               fontWeight: 800,
               lineHeight: 1.02,
               letterSpacing: -3,
-              color: "#C7CAD3",
+              color: "#26765F",
             }}
           >
             Book experiences.
@@ -83,13 +83,13 @@ export default function OG() {
             justifyContent: "space-between",
             alignItems: "center",
             paddingTop: 28,
-            borderTop: "2px solid #454A5C",
+            borderTop: "2px solid #DED9CE",
           }}
         >
-          <span style={{ fontSize: 20, color: "#C7CAD3" }}>
+          <span style={{ fontSize: 20, color: "#636777" }}>
             Confirm eligible rent. Earn points. Use them locally or towards event tickets.
           </span>
-          <span style={{ fontSize: 18, color: "#FFFFFF", fontWeight: 700 }}>
+          <span style={{ fontSize: 18, color: "#26765F", fontWeight: 700 }}>
             accqui.com
           </span>
         </div>
