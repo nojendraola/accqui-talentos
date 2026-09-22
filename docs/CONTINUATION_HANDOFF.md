@@ -51,8 +51,8 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 ### FINAL LAUNCH HANDOFF — owner decisions recorded (22 September 2026)
 
 **Heads (not merged, not deployed):**
-- accqui-talentos #87: `0e2b8ee`
-- staging line: `f4e8fe4`
+- accqui-talentos #87: `3de61ff`
+- staging line: `ffc15d2`
 - accqui-mobile #19: `035b801`
 - accqui-mobile #22: `ae67f88`
 
@@ -70,8 +70,10 @@ A later PR cannot work without the earlier ones. Roll back in the reverse order.
 - Events: `member-identity.test.js` (409, suspended, outage)
 - Rewards: `event-points-service-routes.integration` 440/449/501/522/538/469, and `member-status.integration` (concurrent first use)
 
-**Points:** mapping risk only (a website sign-in maps to `supabase:<id>`); balances are unverified, and no
-production data was read.
+**Points: LAUNCH BLOCKER (ID-01).** Existing authorised-rent-payment points require a verified link from a
+website sign-in to the existing Rewards member. That link is not proved, and a new provider-specific member
+with no points does not satisfy it. Event prices are to be confirmed in the form. 30p needs provider and
+live-account verification.
 
 ### MORNING HANDOFF — launch preparation complete; only decisions and approvals remain (22 September 2026)
 
