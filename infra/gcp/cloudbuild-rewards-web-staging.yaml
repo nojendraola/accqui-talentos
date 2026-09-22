@@ -1,0 +1,82 @@
+steps:
+  - id: assert-rewards-staging-contract
+    name: gcr.io/cloud-builders/gcloud
+    entrypoint: bash
+    args:
+      - -ceu
+      - |
+        test "${PROJECT_ID}" = "accqui-rewards-staging"
+        test "${_PRODUCT_SURFACE}" = "rewards"
+        test "${_SITE_URL}" = "https://rewards-staging.accqui.com"
+        test "${_ACCQUI_BEARER_IDENTITY_MODE}" = "supabase"
+        test "${_ACCQUI_PLATFORM_REPOSITORY_MODE}" = "supabase"
+        test "${_ACCQUI_OBJECT_STORE_MODE}" = "supabase"
+        test "${_ACCQUI_AUTHORISATION_CONTEXT_MODE}" = "supabase"
+        test "${_REWARDS_FINANCIAL_WRITES_ENABLED}" = "false"
+        test "${_REWARDS_PARTNER_INVITATIONS_ENABLED}" = "false"
+        test "${_REWARDS_PARTNER_PROVISIONING_ENABLED}" = "false"
+
+  - id: build-rewards-web
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    secretEnv:
+      - PRODUCT_SUPABASE_URL
+      - PRODUCT_SUPABASE_PUBLISHABLE_KEY
+      - PRODUCT_IDENTITY_PLATFORM_API_KEY
+      - PRODUCT_GOOGLE_CLIENT_ID
+      - NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
+    args:
+      - -ceu
+      - |
+        docker build \
+          --build-arg ACCQUI_PRODUCT_SURFACE=rewards \
+          --build-arg NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE=rewards \
+          --build-arg NEXT_PUBLIC_SITE_URL="${_SITE_URL}" \
+          --build-arg NEXT_PUBLIC_REWARDS_SITE_URL="${_SITE_URL}" \
+          --build-arg NEXT_PUBLIC_REWARDS_SUPABASE_URL="$${PRODUCT_SUPABASE_URL}" \
+          --build-arg NEXT_PUBLIC_REWARDS_SUPABASE_PUBLISHABLE_KEY="$${PRODUCT_SUPABASE_PUBLISHABLE_KEY}" \
+          --build-arg NEXT_PUBLIC_ACCQUI_REWARDS_IDENTITY_PLATFORM_API_KEY="$${PRODUCT_IDENTITY_PLATFORM_API_KEY}" \
+          --build-arg NEXT_PUBLIC_ACCQUI_REWARDS_GOOGLE_CLIENT_ID="$${PRODUCT_GOOGLE_CLIENT_ID}" \
+          --build-arg NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY}" \
+          --build-arg DEPLOYMENT_VERSION="${BUILD_ID}" \
+          --tag "${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}" \
+          .
+
+  - id: push-rewards-web
+    name: gcr.io/cloud-builders/docker
+    args: [push, "${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}"]
+
+images:
+  - ${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}
+
+substitutions:
+  _AR_HOST: europe-west2-docker.pkg.dev
+  _REPO: accqui-rewards
+  _IMAGE_NAME: accqui-web-rewards-staging
+  _PRODUCT_SURFACE: rewards
+  _SITE_URL: https://rewards-staging.accqui.com
+  _ACCQUI_BEARER_IDENTITY_MODE: supabase
+  _ACCQUI_PLATFORM_REPOSITORY_MODE: supabase
+  _ACCQUI_OBJECT_STORE_MODE: supabase
+  _ACCQUI_AUTHORISATION_CONTEXT_MODE: supabase
+  _REWARDS_FINANCIAL_WRITES_ENABLED: "false"
+  _REWARDS_PARTNER_INVITATIONS_ENABLED: "false"
+  _REWARDS_PARTNER_PROVISIONING_ENABLED: "false"
+
+availableSecrets:
+  secretManager:
+    - versionName: projects/${PROJECT_ID}/secrets/accqui-web-rewards-staging-supabase-url/versions/latest
+      env: PRODUCT_SUPABASE_URL
+    - versionName: projects/${PROJECT_ID}/secrets/accqui-web-rewards-staging-supabase-publishable-key/versions/latest
+      env: PRODUCT_SUPABASE_PUBLISHABLE_KEY
+    - versionName: projects/${PROJECT_ID}/secrets/accqui-web-rewards-staging-identity-api-key/versions/latest
+      env: PRODUCT_IDENTITY_PLATFORM_API_KEY
+    - versionName: projects/${PROJECT_ID}/secrets/accqui-web-rewards-staging-google-client-id/versions/latest
+      env: PRODUCT_GOOGLE_CLIENT_ID
+    - versionName: projects/${PROJECT_ID}/secrets/accqui-web-rewards-staging-server-actions-key/versions/latest
+      env: NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+timeout: 1800s

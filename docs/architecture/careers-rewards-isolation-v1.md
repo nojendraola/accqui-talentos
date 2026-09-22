@@ -111,3 +111,25 @@ rent detection are outside this change.
 Do not copy sessions or refresh tokens. Do not infer a Rewards account from a
 Careers email, or the reverse. Keep the old shared deployment reversible until
 both product-specific acceptance matrices pass.
+
+## GCP staging build boundary
+
+The repository now contains separate image-only Cloud Build definitions:
+
+- `infra/gcp/cloudbuild-careers-web-staging.yaml`
+- `infra/gcp/cloudbuild-rewards-web-staging.yaml`
+
+They intentionally produce different images because Next.js embeds browser-safe
+`NEXT_PUBLIC_*` configuration at build time. Each build pins its product selector,
+canonical staging origin and product-scoped public credentials. The definitions
+do not deploy Cloud Run, create tenants, modify DNS or switch data authority.
+
+Both builds fail unless all four authority selectors remain `supabase`. This is
+the temporary compatibility position while application data access is still
+Supabase-backed; it is not permission to share a Supabase project between the
+two products. The five product-scoped Secret Manager entries referenced by each
+build must be created before submission. A missing entry fails the build.
+
+The Rewards build additionally asserts that financial writes, partner
+invitations and partner provisioning remain off. Those runtime switches must
+also be absent or false on the eventual Cloud Run staging service.
