@@ -2,7 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { supabaseServer } from "@/lib/supabase/server";
-import { favouriteInput, favouriteState } from "./favourites";
+import { discoveryState, favouriteInput, favouriteState } from "./favourites";
 import { type ConfirmedVisitCheckIn, visitCheckInInput } from "./visits";
 
 export type LivePointsBalance = {
@@ -236,6 +236,39 @@ function record(value: unknown, name: string): Record<string, unknown> {
 
 export async function getMemberFavourites(): Promise<string[]> {
   return favouriteState.parse(await rewardsGet("/v1/catalogue/member-state")).favourites;
+}
+
+export async function getMemberDiscoveryState(): Promise<{ favourites: string[]; recents: { partnerId: string; viewedAt: string }[] }> {
+  return discoveryState.parse(await rewardsGet("/v1/catalogue/member-state"));
+}
+
+/**
+ * Prepare a best-effort "recently viewed" write. The session token is read
+ * now (request scope) so the returned task can run after the response is sent.
+ * It never throws: a failed write must not affect the page.
+ */
+export async function prepareRecentViewWrite(partnerId: string): Promise<() => Promise<void>> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(partnerId)) return async () => undefined;
+  let token: string;
+  let origin: string;
+  try {
+    token = await rewardsAccessToken();
+    origin = apiOrigin();
+  } catch {
+    return async () => undefined;
+  }
+  return async () => {
+    try {
+      await fetch(`${origin}/v1/catalogue/recent-views/${partnerId}`, {
+        method: "PUT",
+        headers: { authorization: `Bearer ${token}`, accept: "application/json" },
+        cache: "no-store",
+        signal: AbortSignal.timeout(5_000),
+      });
+    } catch {
+      // Recently viewed is a convenience; never surface a failure.
+    }
+  };
 }
 
 export async function setMemberFavourite(input: unknown): Promise<{ partnerId: string; favourite: boolean }> {

@@ -22,7 +22,8 @@ import { RentEvidencePanel } from "@/components/rewards/RentEvidencePanel";
 import { OfferDetailPage, VoucherPage } from "@/components/rewards/RedemptionPages";
 import { DeleteAccountForm } from "@/components/rewards/DeleteAccountForm";
 import { isRewardsAccountDeletionEnabled } from "@/lib/rewards/account-deletion";
-import { getMemberFavourites, getMemberRedemptions, isRedemptionEnabled, isVisitCheckInEnabled, type MemberRedemption } from "@/lib/rewards/gateway";
+import { after } from "next/server";
+import { getMemberDiscoveryState, getMemberRedemptions, prepareRecentViewWrite, isRedemptionEnabled, isVisitCheckInEnabled, type MemberRedemption } from "@/lib/rewards/gateway";
 import { REDEMPTION_STATUS_LABEL, redemptionIsOpen } from "@/lib/rewards/redemption-copy";
 import type { PointsActivity } from "@/lib/rewards/catalogue";
 import { getRewardsViewModel, type RewardsViewModel } from "@/lib/rewards/view-model";
@@ -74,10 +75,19 @@ function HomePage({ rewards }: { rewards: RewardsViewModel }) {
 
 async function DiscoverPage({ rewards }: { rewards: RewardsViewModel }) {
   let favourites: string[] | null = null;
+  let recents: RewardsViewModel["partners"][number][] = [];
   if (rewards.mode === "live") {
-    try { favourites = await getMemberFavourites(); } catch { /* Unknown is not an empty saved list. */ }
+    try {
+      const state = await getMemberDiscoveryState();
+      favourites = state.favourites;
+      recents = state.recents.map((item) => rewards.partners.find((partner) => partner.slug === item.partnerId)).filter((partner): partner is RewardsViewModel["partners"][number] => Boolean(partner)).slice(0, 6);
+    } catch { /* Unknown is not an empty saved list. */ }
   }
-  return <><PageHead eyebrow="Local discovery" title="Find a new favourite." copy="Explore independent places, everyday offers and reasons to return." /><DiscoveryFilters partners={[...rewards.partners]} initialFavourites={favourites} /></>;
+  return <>
+    <PageHead eyebrow="Local discovery" title="Find a new favourite." copy="Explore independent places, everyday offers and reasons to return." />
+    {recents.length > 0 ? <section className="rewards-recents" aria-labelledby="recently-viewed-title"><h2 id="recently-viewed-title">Recently viewed</h2><div>{recents.map((partner) => <Link key={partner.slug} href={`/app/partner/${partner.slug}`}><strong>{partner.name}</strong><span>{partner.category}</span></Link>)}</div></section> : null}
+    <DiscoveryFilters partners={[...rewards.partners]} initialFavourites={favourites} />
+  </>;
 }
 
 async function RewardsPage({ rewards }: { rewards: RewardsViewModel }) {
@@ -127,8 +137,14 @@ function AccountPage() {
   ].map(([title, copy, href]) => <Link href={href} key={title}><div><strong>{title}</strong><span>{copy}</span></div><ChevronRight size={19} aria-hidden /></Link>)}</div><form action="/auth/signout" method="post"><button className="rewards-signout" type="submit">Sign out</button></form>{isRewardsAccountDeletionEnabled() ? <DeleteAccountForm /> : <p className="rewards-evidence-note">To delete your Rewards account, see <Link href="/account-deletion">how account deletion works</Link> or email hello@accqui.com.</p>}</>;
 }
 
-function PartnerPage({ slug, rewards }: { slug?: string; rewards: RewardsViewModel }) {
+async function PartnerPage({ slug, rewards }: { slug?: string; rewards: RewardsViewModel }) {
   const partner = rewards.partners.find((item) => item.slug === slug);
+  if (partner && rewards.mode === "live") {
+    // Recently viewed (and the business's aggregate view count) are recorded
+    // after the response so they never slow the page or fail it.
+    const write = await prepareRecentViewWrite(partner.slug);
+    after(write);
+  }
   if (!partner) return <><Link className="rewards-back" href="/app/discover">← Back to discovery</Link><PageHead eyebrow="Local discovery" title="Place unavailable" copy="This business is not currently published on Accqui Rewards." /></>;
   const offers = rewards.offers.filter((offer) => offer.partnerId === partner.slug);
   return <>
