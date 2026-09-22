@@ -1,6 +1,5 @@
 import "server-only";
 
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -17,6 +16,9 @@ const offer = z.object({
   cashbackPence: z.number().int().optional(), terms: z.string(), maxRedemptions: z.number().int().optional(),
   status: z.enum(["draft", "active", "paused", "expired"]), validFrom: z.string(), validTo: z.string(),
   pointsCost: z.number().int().optional(), redemptionLimitPerMember: z.number().int(), voucherValidityMinutes: z.number().int(),
+  // Present once Accqui has recorded who funds the offer. Publishing is refused
+  // by the Rewards database without it; the business sees why.
+  fundingAttestationId: z.string().optional(),
 });
 const workspace = z.object({
   id: z.uuid(), name: z.string(), legalName: z.string(), category: z.string(), status: z.string(),
@@ -82,13 +84,16 @@ export async function getPartnerWorkspace(partnerId: string): Promise<PartnerWor
   return parsed.data;
 }
 
-export async function submitPartnerCommand(partnerId: string, command: PartnerCommand): Promise<void> {
+export async function submitPartnerCommand(partnerId: string, command: PartnerCommand, idempotencyKey: string): Promise<void> {
   if (!z.uuid().safeParse(partnerId).success) throw new PartnerWorkspaceError("Business access is invalid", 403);
+  // The key is minted when the form renders, so a double-click or a retry of
+  // the same form replays the first result instead of creating a second offer.
+  if (!z.uuid().safeParse(idempotencyKey).success) throw new PartnerWorkspaceError("Refresh the page and try again", 400);
   const response = await fetch(`${origin()}/v1/web/partners/${partnerId}/commands`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${await token()}`,
-      "content-type": "application/json", accept: "application/json", "idempotency-key": randomUUID(),
+      "content-type": "application/json", accept: "application/json", "idempotency-key": idempotencyKey,
     },
     body: JSON.stringify(command), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
   });
@@ -129,4 +134,28 @@ export async function getPartnerRedemptions(partnerId: string): Promise<PartnerR
   });
   if (!response.ok) throw new PartnerWorkspaceError("Redemption history is unavailable", response.status);
   return z.object({ items: z.array(redemptionReceipt) }).parse(await response.json()).items;
+}
+
+const analyticsDay = z.object({
+  day: z.string(), profileViews: z.number().int().min(0), offerViews: z.number().int().min(0),
+  reservations: z.number().int().min(0), redemptions: z.number().int().min(0),
+});
+const analytics = z.object({
+  partnerId: z.uuid(), days: z.number().int().min(1).max(90), from: z.string(), to: z.string(),
+  profileViews: z.number().int().min(0), offerViews: z.number().int().min(0),
+  reservations: z.number().int().min(0), redemptions: z.number().int().min(0),
+  daily: z.array(analyticsDay).max(90),
+});
+export type PartnerAnalytics = z.infer<typeof analytics>;
+
+export async function getPartnerAnalytics(partnerId: string, days = 30): Promise<PartnerAnalytics> {
+  if (!z.uuid().safeParse(partnerId).success) throw new PartnerWorkspaceError("Business access is invalid", 403);
+  const response = await fetch(`${origin()}/v1/web/partners/${partnerId}/analytics?days=${Math.min(90, Math.max(1, Math.trunc(days)))}`, {
+    headers: { authorization: `Bearer ${await token()}`, accept: "application/json" },
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new PartnerWorkspaceError("Analytics are unavailable", response.status);
+  const parsed = analytics.parse(await response.json());
+  if (parsed.partnerId !== partnerId) throw new PartnerWorkspaceError("Analytics response is invalid", 502);
+  return parsed;
 }

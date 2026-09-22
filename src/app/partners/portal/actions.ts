@@ -13,8 +13,9 @@ const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 
 async function run(formData: FormData, command: PartnerCommand, section: string): Promise<never> {
   const partnerId = id.parse(formData.get("partnerId"));
+  const idempotencyKey = String(formData.get("idempotencyKey") ?? "");
   try {
-    await submitPartnerCommand(partnerId, command);
+    await submitPartnerCommand(partnerId, command, idempotencyKey);
   } catch {
     redirect(`/partners/portal/${section}?partner=${partnerId}&error=save`);
   }
