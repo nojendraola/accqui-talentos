@@ -534,6 +534,21 @@
 
 .ev-admin__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 
+.ev-admin__actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ev-admin__actions .ev-cta { margin-top: 0; }
+.ev-cta--ghost { background: transparent; color: var(--ev-ink); border-color: var(--ev-line); }
+.ev-cta--ghost:hover { border-color: var(--ev-blue); color: var(--ev-blue); }
+
+.ev-admin__summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ev-admin__summary article { border: 1px solid var(--ev-line); border-radius: 14px; background: var(--ev-card); padding: 16px; }
+.ev-admin__summary span,
+.ev-admin__summary small { display: block; color: var(--ev-muted); }
+.ev-admin__summary span { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.ev-admin__summary strong { display: block; margin: 7px 0 3px; font-size: 1.8rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.ev-admin__summary small { font-size: 0.76rem; line-height: 1.35; }
+.ev-admin__empty { padding: 36px 20px; }
+.ev-admin__empty .ev-cta { display: inline-flex; margin: 3px auto 0; }
+
 .ev-admin__row { display: grid; gap: 8px; }
 
 .ev-admin__rowhead {
@@ -646,6 +661,7 @@ textarea.ev-admin__input { resize: vertical; min-height: 72px; }
 @media (max-width: 560px) {
   .ev-admin__main { padding: 16px 16px 48px; }
   .ev-admin__search { align-items: stretch; }
+  .ev-admin__summary { grid-template-columns: minmax(0, 1fr); }
 }
 
 .ev-admin__confirm {
