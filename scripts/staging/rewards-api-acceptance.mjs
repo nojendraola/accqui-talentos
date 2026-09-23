@@ -12,7 +12,8 @@
 //     pass/fail lines, HTTP statuses and state names.
 //   - The synthetic identity is always removed in `finally`, whatever failed.
 //   - Rent evidence is a generated PDF; the automated check decides the outcome.
-//     The first award must stay pending and non-redeemable for its 14-day hold.
+//     A verified award must be confirmed and spendable immediately. The launch
+//     policy awards floor(verified GBP * 1 point) up to 1,500 points per month.
 //
 // Usage (the staging .command script sets these):
 //   ACCEPT_API_ORIGIN=https://rv1---accqui-rewards-api-staging-...run.app \
@@ -28,6 +29,10 @@ const SUPABASE_URL = `https://${PROJECT_REF}.supabase.co`;
 const API = process.env.ACCEPT_API_ORIGIN ?? "";
 const REPORT = process.env.ACCEPT_REPORT_PATH ?? "rewards-api-acceptance.json";
 const STATE = process.env.ACCEPT_STATE_PATH ?? "rewards-api-acceptance-state.json";
+const RENT_AMOUNT_PENCE = 72_550;
+const POINTS_PER_POUND = 1;
+const MONTHLY_POINTS_CAP = 1_500;
+const EXPECTED_RENT_AWARD = Math.min(MONTHLY_POINTS_CAP, Math.floor((RENT_AMOUNT_PENCE / 100) * POINTS_PER_POUND));
 
 if (!/^https:\/\/[a-z0-9-]+---accqui-rewards-api-staging-[a-z0-9-]+\.europe-west2\.run\.app$/.test(API)
   && !/^https:\/\/[a-z0-9-]+---accqui-rewards-api-staging-[a-z0-9]+-nw\.a\.run\.app$/.test(API)) {
@@ -87,7 +92,7 @@ function rentHeaders(key) {
     "idempotency-key": key,
     "x-rent-tenancy-month": "2026-09",
     "x-rent-payment-date": "2026-09-01",
-    "x-rent-amount-pence": "72550",
+    "x-rent-amount-pence": String(RENT_AMOUNT_PENCE),
     "x-rent-recipient-type": "letting_agency",
     "x-rent-payer-type": "self",
     "x-rent-recipient-name": "Northside Lettings",
@@ -136,19 +141,19 @@ try {
   const first = await call(token, "POST", "/v1/rent/evidence-submissions", { raw: pdf, headers: rentHeaders(key) });
   const awarded = Number(first.json?.pointsAwarded ?? 0);
   check(
-    "first rent evidence award enters the 14-day hold",
+    "verified rent award follows the launch rate and monthly cap",
     first.status === 201
       && first.json?.status === "verified"
-      && first.json?.decisionCode === "automatic_checks_passed_pending"
-      && awarded === 1_000,
+      && first.json?.decisionCode === "automatic_checks_passed"
+      && awarded === EXPECTED_RENT_AWARD,
     `status ${first.status} state ${first.json?.status ?? first.json?.code ?? "?"} decision ${first.json?.decisionCode ?? "?"} awarded ${awarded}`,
   );
   const replay = await call(token, "POST", "/v1/rent/evidence-submissions", { raw: pdf, headers: rentHeaders(key) });
   check(
-    "same key replays the same pending submission",
+    "same key replays the same confirmed submission",
     replay.status === 201
       && replay.json?.id === first.json?.id
-      && replay.json?.decisionCode === "automatic_checks_passed_pending"
+      && replay.json?.decisionCode === "automatic_checks_passed"
       && Number(replay.json?.pointsAwarded ?? 0) === awarded,
   );
   const changed = await call(token, "POST", "/v1/rent/evidence-submissions", { raw: pdf, headers: { ...rentHeaders(key), "x-rent-amount-pence": "73000" } });
@@ -156,10 +161,10 @@ try {
   const again = await call(token, "POST", "/v1/rent/evidence-submissions", { raw: pdf, headers: rentHeaders(randomUUID()) });
   const againPoints = Number(again.json?.pointsAwarded ?? 0);
   check(
-    "resubmitting the same document returns the original pending award",
+    "resubmitting the same document returns the original confirmed award",
     again.status === 201
       && again.json?.id === first.json?.id
-      && again.json?.decisionCode === "automatic_checks_passed_pending"
+      && again.json?.decisionCode === "automatic_checks_passed"
       && againPoints === awarded,
     `state ${again.json?.status ?? "?"} decision ${again.json?.decisionCode ?? "?"}`,
   );
@@ -169,16 +174,16 @@ try {
   const endPending = Number(after.json?.pending ?? 0);
   const endConfirmed = Number(after.json?.confirmed ?? 0);
   check(
-    "campaign reservation and pending ledger reconcile",
+    "confirmed award and available balance reconcile",
     after.status === 200
-      && endPending === startPending + awarded
-      && endConfirmed === startConfirmed
-      && endAvailable === startAvailable,
+      && endPending === startPending
+      && endConfirmed === startConfirmed + awarded
+      && endAvailable === startAvailable + awarded,
     `awarded ${awarded} available ${endAvailable} pending ${endPending} confirmed ${endConfirmed}`,
   );
   check(
-    "first award is unavailable and non-redeemable",
-    awarded > 0 && endAvailable === 0 && endPending === awarded && endConfirmed === 0,
+    "verified award is immediately spendable",
+    awarded > 0 && endAvailable === awarded && endPending === 0 && endConfirmed === awarded,
     `available ${endAvailable} pending ${endPending} confirmed ${endConfirmed}`,
   );
 
@@ -187,29 +192,29 @@ try {
     ? activity.json.items.filter((item) => item?.eventType === "rent_evidence_earn")
     : [];
   check(
-    "one pending rent ledger entry matches the reserved award",
+    "one confirmed rent ledger entry matches the spendable award",
     activity.status === 200
       && rentEntries.length === 1
-      && rentEntries[0]?.state === "pending"
+      && rentEntries[0]?.state === "confirmed"
       && Number(rentEntries[0]?.deltaPoints ?? 0) === awarded,
     `entries ${rentEntries.length} state ${rentEntries[0]?.state ?? "?"}`,
   );
   check(
-    "acceptance creates no confirmed rent points",
-    rentEntries.every((entry) => entry?.state !== "confirmed"),
+    "acceptance creates no new pending rent points",
+    rentEntries.every((entry) => entry?.state !== "pending"),
   );
 
-  // A member token cannot invoke the OIDC-only settlement worker. Re-read the
-  // balance to prove acceptance itself cannot make the held award redeemable.
+  // A member token cannot invoke the OIDC-only legacy settlement worker. New
+  // awards stay confirmed and spendable without using that worker.
   const settle = await call(token, "POST", "/v1/internal/rent-evidence/settle", { body: { limit: 100 } });
-  check("member cannot settle the 14-day hold", [401, 403].includes(settle.status), `status ${settle.status}`);
+  check("member cannot invoke legacy pending-award settlement", [401, 403].includes(settle.status), `status ${settle.status}`);
   const afterSettleAttempt = await call(token, "GET", "/v1/points/balance");
   check(
-    "settlement refusal leaves the award unavailable",
+    "settlement refusal does not change the confirmed award",
     afterSettleAttempt.status === 200
-      && Number(afterSettleAttempt.json?.available ?? -1) === 0
-      && Number(afterSettleAttempt.json?.pending ?? -1) === awarded
-      && Number(afterSettleAttempt.json?.confirmed ?? -1) === 0,
+      && Number(afterSettleAttempt.json?.available ?? -1) === awarded
+      && Number(afterSettleAttempt.json?.pending ?? -1) === 0
+      && Number(afterSettleAttempt.json?.confirmed ?? -1) === awarded,
   );
 
   // A different document and account that claim the same transaction must not
@@ -276,14 +281,13 @@ try {
   if (offerId) {
     const quote = await call(token, "GET", `/v1/offers/${offerId}/quote`);
     check(
-      "held points cannot fund an offer",
+      "confirmed rent points are available to an offer quote",
       quote.status === 200
-        && Number(quote.json?.availablePoints ?? -1) === 0
-        && quote.json?.canAfford === false,
+        && Number(quote.json?.availablePoints ?? -1) === awarded,
       `status ${quote.status} available ${quote.json?.availablePoints ?? "?"} canAfford ${quote.json?.canAfford ?? "?"}`,
     );
   } else {
-    check("held points cannot fund an offer", endAvailable === 0, "no published offer; canonical available balance is zero");
+    check("confirmed rent points remain spendable without a published offer", endAvailable === awarded, `no published offer; canonical available balance is ${endAvailable}`);
   }
   if (partnerId) {
     const view = await call(token, "PUT", `/v1/catalogue/recent-views/${partnerId}`, { body: {}, headers: { "idempotency-key": randomUUID() } });

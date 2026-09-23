@@ -107,12 +107,21 @@
 .rewards-chips button.is-active { color: #fff; border-color: var(--rw-navy); background: var(--rw-navy); }
 .rewards-place-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
 .rewards-place-card { display: grid; grid-template-columns: 96px 1fr 24px; gap: 16px; align-items: center; padding: 12px; border: 1px solid var(--rw-line); border-radius: 18px; background: #fff; color: var(--rw-ink); text-decoration: none; }
-.rewards-place-card__art { display: grid; place-items: center; aspect-ratio: 1; border-radius: 14px; font-size: 32px; font-weight: 800; }
+.rewards-place-card__art { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 14px; overflow: hidden; font-size: 32px; font-weight: 800; }
+.rewards-place-card__art img { width: 100%; height: 100%; object-fit: cover; }
+.rewards-place-card__art.is-logo { padding: 16px; background: #fff !important; border: 1px solid var(--rw-line); }
+.rewards-place-card__art.is-logo img { object-fit: contain; }
+.rewards-partner-wordmark { max-width: 100%; color: #10192d; font-size: clamp(12px, 2vw, 20px); font-weight: 850; line-height: 1; text-align: center; letter-spacing: -.03em; }
+.rewards-place-card__art small { position: absolute; right: 5px; bottom: 5px; padding: 2px 5px; border-radius: 4px; color: #202124; background: rgba(255,255,255,.9); font-size: 8px; font-weight: 700; }
 .rewards-place-card__body { display: grid; gap: 3px; min-width: 0; }
 .rewards-place-card__body .rewards-place-card__meta { color: var(--rw-muted); font-size: 10px; text-transform: uppercase; letter-spacing: .07em; }
 .rewards-place-card__body strong { font-size: 17px; }
 .rewards-place-card__body b { margin-top: 4px; color: #2749d2; font-size: 13px; }
 .rewards-place-card__body > span:last-child { color: var(--rw-muted); font-size: 11px; }
+.rewards-place-card__body .is-open, .rewards-google-place .is-open { color: #137333; font-weight: 750; }
+.rewards-place-card__body .is-closed, .rewards-google-place .is-closed { color: #b3261e; font-weight: 750; }
+.rewards-google-photo-credit { margin: -5px 12px 5px; color: #5f6368; font-size: 9px; }
+.rewards-google-photo-credit a { color: inherit; }
 .rewards-empty { padding: 36px; text-align: center; }
 .rewards-launch-empty { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 22px; border: 1px solid var(--rw-line); border-radius: 18px; background: linear-gradient(135deg, #fff, #f7f9fd); }
 .rewards-launch-empty--compact { margin-bottom: 22px; }
@@ -222,6 +231,45 @@
 .rewards-partner-hero h1 { margin: 8px 0 0; font-size: clamp(42px, 7vw, 72px); line-height: .95; letter-spacing: -.055em; }
 .rewards-partner-hero p { margin: 8px 0 20px; }
 .rewards-partner-hero div { display: flex; align-items: center; gap: 7px; font-size: 12px; }
+.rewards-partner-hero.has-google-photo { display: grid; grid-template-columns: minmax(260px, .9fr) minmax(0, 1.1fr); gap: clamp(24px, 5vw, 58px); align-items: end; }
+.rewards-partner-hero.has-google-photo > div { display: block; }
+.rewards-partner-hero.has-official-logo { display: grid; grid-template-columns: minmax(220px, .72fr) minmax(0, 1.28fr); gap: clamp(24px, 5vw, 58px); align-items: end; }
+.rewards-partner-hero.has-official-logo > div { display: block; }
+.rewards-official-logo { min-height: 210px; padding: clamp(24px, 4vw, 42px); border-radius: 20px; background: rgba(255,255,255,.94); box-shadow: 0 18px 50px rgba(14,29,57,.12); }
+.rewards-official-logo img { display: block; width: 100%; height: 150px; object-fit: contain; }
+.rewards-official-logo .rewards-partner-wordmark { display: grid; min-height: 150px; place-items: center; font-size: clamp(28px, 5vw, 52px); }
+.rewards-official-logo small { display: block; margin-top: 14px; text-align: center; }
+.rewards-official-logo a { color: #334155; }
+.rewards-google-photo { position: relative; align-self: stretch; min-height: 250px; border-radius: 19px; overflow: hidden; background: rgba(255,255,255,.3); }
+.rewards-google-photo img { width: 100%; height: 100%; min-height: 250px; object-fit: cover; }
+.rewards-google-photo small { position: absolute; right: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 4px 7px; border-radius: 5px; color: #202124; background: rgba(255,255,255,.92); font-size: 9px; }
+.rewards-google-photo a { color: inherit; }
+.rewards-google-attribution { display: block; margin-top: 10px; color: #5f6368; font-size: 10px; font-weight: 700; }
+.rewards-google-place { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px 30px; margin: 18px 0; padding: clamp(22px, 4vw, 34px); border: 1px solid var(--rw-line); border-radius: 20px; background: #fff; }
+.rewards-google-place > div:first-child > span { color: var(--rw-muted); font-size: 10px; font-weight: 750; text-transform: uppercase; letter-spacing: .1em; }
+.rewards-google-place h2 { margin: 7px 0; font-size: 25px; }
+.rewards-google-place__facts { display: grid; align-content: start; gap: 7px; }
+.rewards-google-place__facts p { margin: 0; color: var(--rw-muted); font-size: 13px; }
+.rewards-google-place__facts a { color: #2749d2; font-size: 13px; font-weight: 700; text-decoration: none; }
+.rewards-google-place details { padding-top: 14px; border-top: 1px solid var(--rw-line); }
+.rewards-google-place summary { cursor: pointer; font-weight: 750; }
+.rewards-google-place ul { display: grid; gap: 5px; margin: 12px 0 0; padding-left: 18px; color: var(--rw-muted); font-size: 12px; }
+.rewards-google-place__chips { display: flex; flex-wrap: wrap; align-content: start; gap: 7px; padding-top: 14px; border-top: 1px solid var(--rw-line); }
+.rewards-google-place__chips span { padding: 6px 9px; border-radius: 999px; background: #f1f3f4; color: #3c4043; font-size: 10px; }
+.rewards-google-gallery, .rewards-google-reviews { margin: 18px 0; padding: clamp(22px, 4vw, 34px); border: 1px solid var(--rw-line); border-radius: 20px; background: #fff; }
+.rewards-google-gallery > div:first-child > span, .rewards-google-reviews > div:first-child > span { color: var(--rw-muted); font-size: 10px; font-weight: 750; text-transform: uppercase; letter-spacing: .1em; }
+.rewards-google-gallery h2, .rewards-google-reviews h2 { margin: 7px 0 18px; font-size: 25px; }
+.rewards-google-gallery > div:last-child { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
+.rewards-google-gallery figure { position: relative; min-width: 0; margin: 0; border-radius: 13px; overflow: hidden; background: #f1f3f4; }
+.rewards-google-gallery img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.rewards-google-gallery figcaption { position: absolute; right: 5px; bottom: 5px; max-width: calc(100% - 10px); padding: 3px 5px; border-radius: 4px; color: #202124; background: rgba(255,255,255,.9); font-size: 8px; }
+.rewards-google-gallery a { color: inherit; }
+.rewards-google-reviews > div:nth-child(2) { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.rewards-google-reviews blockquote { margin: 0; padding: 17px; border-radius: 14px; background: #f8f9fa; }
+.rewards-google-reviews blockquote > div { display: grid; gap: 3px; }
+.rewards-google-reviews blockquote a { color: #2749d2; font-size: 11px; font-weight: 750; }
+.rewards-google-reviews blockquote span { color: var(--rw-muted); font-size: 10px; }
+.rewards-google-reviews blockquote p { display: -webkit-box; margin: 14px 0; overflow: hidden; color: #3c4043; font-size: 12px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 6; }
 .rewards-partner-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 15px; margin-top: 15px; }
 .rewards-partner-grid section, .rewards-terms { padding: 26px; border: 1px solid var(--rw-line); border-radius: 20px; background: #fff; }
 .rewards-partner-grid h2 { margin: 10px 0; font-size: 28px; }
@@ -431,6 +479,13 @@
   .partner-code-card form > div { flex-direction: column; }
 }
 
+@media (max-width: 700px) {
+  .rewards-partner-hero.has-google-photo, .rewards-partner-hero.has-official-logo, .rewards-google-place { grid-template-columns: 1fr; }
+  .rewards-google-photo { min-height: 210px; }
+  .rewards-google-gallery > div:last-child { grid-template-columns: repeat(2, 1fr); }
+  .rewards-google-reviews > div:nth-child(2) { grid-template-columns: 1fr; }
+}
+
 /* Rent evidence journey (web V1). */
 .rent-how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 6px; padding: 0; list-style: none; }
 .rent-how li { display: flex; gap: 12px; padding: 16px 18px; border: 1px solid var(--rw-line); border-radius: 16px; background: #fff; }
@@ -567,6 +622,49 @@
 .partner-funding { margin: 12px 0 4px; padding: 10px 12px; border-radius: 10px; background: #fff7e8; color: #7a4b00; font-size: 13px; }
 .partner-funding--ok { background: #eaf8f1; color: #12663f; }
 .partner-inline-form button:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Partner deal assistant. */
+.deal-assistant { overflow: hidden; border: 1px solid #cfd8ef; border-radius: 22px; background: linear-gradient(145deg, #f7f9ff 0%, #fff 42%); box-shadow: 0 16px 42px rgba(24, 44, 89, .08); }
+.deal-assistant__heading { display: grid; grid-template-columns: 48px 1fr; gap: 16px; padding: clamp(20px, 3vw, 28px); }
+.deal-assistant__heading h2 { margin: 5px 0 7px; color: var(--rw-ink); font-size: clamp(21px, 3vw, 27px); letter-spacing: -.02em; }
+.deal-assistant__heading p { max-width: 68ch; margin: 0; color: var(--rw-muted); font-size: 14px; line-height: 1.55; }
+.deal-assistant__icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 15px; background: linear-gradient(145deg, var(--rw-blue), #6947e8); color: #fff; box-shadow: 0 9px 20px rgba(55, 93, 251, .2); }
+.deal-assistant__prompt { display: grid; gap: 10px; margin: 0 12px 12px; padding: clamp(18px, 3vw, 24px); border: 1px solid var(--rw-line); border-radius: 17px; background: #fff; }
+.deal-assistant__prompt > label { color: var(--rw-ink); font-size: 14px; font-weight: 750; }
+.deal-assistant__prompt textarea { width: 100%; min-height: 142px; resize: vertical; padding: 14px 15px; border: 1px solid var(--rw-line); border-radius: 12px; background: #fbfcff; color: var(--rw-ink); font: inherit; font-size: 14px; line-height: 1.55; }
+.deal-assistant__prompt textarea:focus { border-color: var(--rw-blue); outline: 3px solid rgba(55, 93, 251, .13); }
+.deal-assistant__prompt-footer, .deal-assistant__save-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.deal-assistant__prompt-footer p, .deal-assistant__save-row p { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--rw-muted); font-size: 12px; line-height: 1.4; }
+.deal-assistant button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 17px; border: 0; border-radius: 11px; background: var(--rw-navy); color: #fff; font: inherit; font-size: 13px; font-weight: 750; cursor: pointer; }
+.deal-assistant button:disabled { opacity: .55; cursor: not-allowed; }
+.deal-assistant button:focus-visible { outline: 3px solid var(--rw-blue); outline-offset: 2px; }
+.deal-assistant__notice { display: flex; gap: 10px; margin: 0 12px 12px; padding: 14px 16px; border-radius: 13px; background: #eef3ff; color: var(--rw-ink); }
+.deal-assistant__notice svg { flex: 0 0 auto; margin-top: 1px; }
+.deal-assistant__notice strong, .deal-assistant__notice span { display: block; }
+.deal-assistant__notice span { margin-top: 2px; font-size: 13px; }
+.deal-assistant__notice--error { background: #fff1ef; color: #8e2b25; }
+.deal-assistant__result { margin-top: 5px; border-top: 1px solid #dce3f3; background: #fff; }
+.deal-assistant__review-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: clamp(20px, 3vw, 28px); background: #f8faff; }
+.deal-assistant__review-head h3 { margin: 5px 0 6px; color: var(--rw-ink); font-size: 21px; }
+.deal-assistant__review-head p { max-width: 68ch; margin: 0; color: var(--rw-muted); font-size: 13px; line-height: 1.5; }
+.deal-assistant__draft-badge { flex: 0 0 auto; padding: 6px 10px; border: 1px solid #b8c6e8; border-radius: 99px; background: #fff; color: #314f9d; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.deal-assistant__warnings { display: flex; gap: 10px; margin: 18px clamp(20px, 3vw, 28px) 0; padding: 14px 16px; border: 1px solid #e7c36d; border-radius: 13px; background: #fff9e9; color: #704800; }
+.deal-assistant__warnings > svg { flex: 0 0 auto; margin-top: 2px; }
+.deal-assistant__warnings strong { font-size: 13px; }
+.deal-assistant__warnings ul { margin: 5px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.5; }
+.deal-assistant__form { padding: clamp(20px, 3vw, 28px); }
+.deal-assistant__form label:has(.deal-assistant__signal--review) input, .deal-assistant__form label:has(.deal-assistant__signal--review) select, .deal-assistant__form label:has(.deal-assistant__signal--review) textarea { border-color: #d39b2f; background: #fffdf6; }
+.deal-assistant__signal { display: flex; align-items: flex-start; gap: 5px; margin-top: 6px; color: #5369a5; font-size: 11px; font-weight: 600; line-height: 1.35; }
+.deal-assistant__signal svg { flex: 0 0 auto; margin-top: 1px; }
+.deal-assistant__signal--review { color: #8a5a00; }
+.deal-assistant__save-row { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--rw-line); }
+.deal-assistant__save-row p { color: #315e49; font-weight: 650; }
+@media (max-width: 700px) {
+  .deal-assistant__heading { grid-template-columns: 1fr; }
+  .deal-assistant__prompt-footer, .deal-assistant__save-row, .deal-assistant__review-head { align-items: stretch; flex-direction: column; }
+  .deal-assistant__prompt-footer button, .deal-assistant__save-row button { width: 100%; }
+  .deal-assistant__draft-badge { align-self: flex-start; }
+}
 
 .rewards-recents { margin: 0 0 18px; }
 .rewards-recents h2 { margin: 0 0 10px; font-size: 16px; }

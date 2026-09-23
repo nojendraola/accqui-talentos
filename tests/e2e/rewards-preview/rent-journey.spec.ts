@@ -32,6 +32,9 @@ test("explains the journey and shows limits before upload", async ({ page }) => 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Earn points for paying rent.");
   await expect(page.getByText("JPG, PNG or PDF, up to 8 MB.", { exact: false })).toBeVisible();
   await expect(page.getByText("Businesses never see it", { exact: false })).toBeVisible();
+  const upload = page.locator(".rewards-rent-upload");
+  await expect(upload.getByText("1 point for each whole £1", { exact: false })).toBeVisible();
+  await expect(upload.getByText("1,500 points per rent month", { exact: false })).toBeVisible();
   const accessibility = await new AxeBuilder({ page }).include(".rewards-rent-upload").analyze();
   expect(accessibility.violations).toEqual([]);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -51,12 +54,12 @@ test("validates every field in the browser without uploading", async ({ page }) 
   expect(uploads).toBe(0);
 });
 
-test("uploads once, shows accepted evidence with held points and never presents them as confirmed", async ({ page }) => {
+test("uploads once and makes the amount-based award immediately spendable", async ({ page }) => {
   const requests: Request[] = [];
   await page.route("**/api/rewards/rent-evidence", async (route) => {
     requests.push(route.request());
     await new Promise((resolve) => setTimeout(resolve, 400));
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, result: { id: "550e8400-e29b-41d4-a716-446655440000", tenancyMonth: "2026-09", status: "verified", pointsAwarded: 1000, pointsState: "pending", createdAt: "2026-09-22T10:00:00Z", label: "Evidence accepted", detail: "Evidence accepted. Your 1,000 points are pending and unavailable until the hold ends." } }) });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, result: { id: "550e8400-e29b-41d4-a716-446655440000", tenancyMonth: "2026-09", status: "verified", pointsAwarded: 725, pointsState: "confirmed", createdAt: "2026-09-22T10:00:00Z", label: "Evidence accepted", detail: "Evidence accepted. Your 725 points are ready to spend." } }) });
   });
   await page.goto("/app/rent");
   await fillValidForm(page);
@@ -64,11 +67,11 @@ test("uploads once, shows accepted evidence with held points and never presents 
   await submit.click();
   await expect(page.getByRole("button", { name: "Checking…" })).toBeDisabled();
   await expect(page.getByRole("status").filter({ hasText: /Uploading securely|Checking your document/ })).toBeVisible();
-  const heading = page.getByRole("heading", { name: "1,000 points pending" });
+  const heading = page.getByRole("heading", { name: "725 points confirmed" });
   await expect(heading).toBeFocused();
-  await expect(page.getByText("Evidence accepted. Your 1,000 points are pending and unavailable until the hold ends.", { exact: true })).toBeVisible();
-  await expect(page.getByText(/points confirmed|confirmed and ready to spend/i)).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Use your points" })).toHaveCount(0);
+  await expect(page.getByText("Evidence accepted. Your 725 points are ready to spend.", { exact: true })).toBeVisible();
+  await expect(page.getByText("These points are confirmed and ready to spend with participating local businesses.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Use your points" })).toHaveAttribute("href", "/app/rewards");
   expect(requests).toHaveLength(1);
   const request = requests[0];
   expect(request.headers()["x-accqui-rewards"]).toBe("1");
@@ -76,6 +79,16 @@ test("uploads once, shows accepted evidence with held points and never presents 
   expect(fieldValue(body, "recipientType")).toBe("letting_agency");
   expect(fieldValue(body, "amountPounds")).toBe("725.50");
   expect(fieldValue(body, "idempotencyKey")).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+test("still explains legacy pending awards without making them spendable", async ({ page }) => {
+  await page.route("**/api/rewards/rent-evidence", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, result: { id: "550e8400-e29b-41d4-a716-446655440009", tenancyMonth: "2026-08", status: "verified", pointsAwarded: 725, pointsState: "pending", createdAt: "2026-09-01T10:00:00Z", label: "Evidence accepted", detail: "This earlier award is still pending." } }) }));
+  await page.goto("/app/rent");
+  await fillValidForm(page);
+  await page.getByRole("button", { name: "Submit rent evidence" }).click();
+  await expect(page.getByRole("heading", { name: "725 points pending" })).toBeFocused();
+  await expect(page.getByText("This earlier award is still pending.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Use your points" })).toHaveCount(0);
 });
 
 test("retries a dropped upload with the same idempotency key and keeps the form", async ({ page }) => {

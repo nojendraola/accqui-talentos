@@ -22,7 +22,7 @@ export async function RentEvidencePanel() {
         <div>
           <span>Opening soon</span>
           <h2>Rent checks are not open yet</h2>
-          <p>Nothing has been uploaded. When rent rewards open, you’ll be able to add a screenshot or statement here. Points become spendable only after the evidence is accepted and the award is confirmed.</p>
+          <p>Nothing has been uploaded. When rent rewards open, you’ll be able to add a screenshot or statement here. Accepted evidence earns 1 point for each whole £1 of verified rent, up to 1,500 points per rent month, ready to spend immediately.</p>
         </div>
       </section>
     );

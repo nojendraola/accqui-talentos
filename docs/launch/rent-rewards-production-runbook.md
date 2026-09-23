@@ -30,6 +30,7 @@ Target origin: `https://rewards.accqui.com` (DNS not yet created).
 | `REWARDS_REDEMPTIONS_ENABLED` | web + API | `false` until P5 |
 | `REWARDS_PARTNER_PROVISIONING_ENABLED` / `SUPABASE_PARTNER_PROVISIONING_ENABLED` | web + API | `false` until P6 |
 | `REWARDS_PARTNER_INVITATIONS_ENABLED` / `SUPABASE_PARTNER_INVITATIONS_ENABLED` | web + API | `false` |
+| `REWARDS_DEAL_ASSISTANT_ENABLED` | web | `false` until isolated Vertex acceptance |
 | `REWARDS_ACCOUNT_DELETION_ENABLED` + `account-deletion` capability | web + API | `false` until P7 |
 | `REWARDS_VISIT_CHECKIN_ENABLED` | web | `false` (out of V1) |
 | `FEATURE_OPEN_BANKING`, `FEATURE_AUTOMATED_RENT_DETECTION` | API | `false` (out of V1) |
@@ -97,6 +98,15 @@ The fund budget is the points pool cap (1,000 points ≈ £5 reference value).
 - Set provisioning flags `true`; business accounts are still created only by
   Accqui admins, never self-serve.
 - Rollback: flags off. Existing businesses keep their data.
+
+The optional Deal Assistant is a separate switch from provisioning. It uses
+Application Default Credentials to call the pinned `gemini-3.5-flash` model in
+`europe-west2`; no API key is stored. The web runtime identity needs only the
+narrow Vertex prediction permission. Before enabling it, prove in staging that
+an unassigned business is refused, hourly rate limiting occurs before model
+spend, unknown commercial terms remain blank, points cost remains blank, and
+the result can only be saved as a draft. Do not send customer information,
+payment details or confidential data in the agreement text.
 
 ### P7 — enable web account deletion
 

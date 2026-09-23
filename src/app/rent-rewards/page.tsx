@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 const steps = [
   { icon: BadgePoundSterling, title: "Show one month’s rent", copy: "Add a banking screenshot, receipt or statement. It works whoever you pay—landlord, agency, student halls or a housemate." },
-  { icon: ShieldCheck, title: "We confirm it automatically", copy: "Points are added only after the payment is confirmed, once per rent month. Your document is private and never shown to businesses." },
+  { icon: ShieldCheck, title: "We confirm it automatically", copy: "Earn 1 point for each whole £1 of verified rent, up to 1,500 points per rent month. Once accepted, the points are ready to spend immediately." },
   { icon: MapPin, title: "Discover places nearby", copy: "Find independent cafés, gyms and shops that take Accqui Points, with the exact cost and terms shown up front." },
   { icon: Ticket, title: "Use a one-time voucher", copy: "Reserve a reward, show the short code at the till, and it’s done. Unused vouchers return your points automatically." },
 ];
@@ -26,7 +26,7 @@ export default function RentRewardsLanding() {
         <div className="partner-public__hero-copy">
           <span>Accqui Rent Rewards</span>
           <h1>Your rent, finally rewarded.</h1>
-          <p>Free for every renter in England. Show that you paid your rent, earn Accqui Points once it’s confirmed, and spend them with independent local businesses.</p>
+          <p>Free for every renter in England. Show that you paid your rent, earn up to 1,500 Accqui Points per rent month and 3,000 points during the launch pilot, then spend confirmed points immediately with independent local businesses.</p>
           <div className="partner-public__hero-actions"><Link href="/auth/signup?next=/app">Create a free account</Link><Link href="/auth/signin?next=/app">I already have an account</Link></div>
         </div>
       </section>
