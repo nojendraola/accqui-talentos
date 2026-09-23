@@ -25,8 +25,10 @@
 //    preparation while it is the active device. It may still upload what it
 //    has. Nothing recovers automatically; staff escalate (migration 011).
 // 8. NO REFUND OR CANCELLATION STATE. A manual cash refund does not change a
-//    ticket's validity here; the manual admission procedure for that case is
-//    not decided and must be before live use.
+//    ticket's validity by itself. The admission procedure for it (DECISIONS,
+//    23 Sep 2026) is staff marking the ticket NOT VALID FOR ENTRY (017): the
+//    next pack leaves it out, and readiness warns while any pack the phone
+//    holds or may hold still lists it.
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { buildPack } from "./scanner-pack.js";
@@ -354,23 +356,25 @@ export class ScanningRepository {
       notes.push({ code: "PAYMENT_ESCALATIONS", message: `${escalations.rows[0].n} payment event(s) for this event were escalated for review. They do not block preparation. Refunds and disputes are handled manually; a refunded ticket stays valid until staff mark it not valid for entry.` });
     }
 
-    // A ticket marked not valid for entry AFTER the door phone's pack was
-    // prepared is still in that pack. The server record is not the phone's
-    // copy: say so until a newer pack exists. A note, not a blocker — a
-    // blocker here would stop the very pack that fixes it.
+    // A ticket marked not valid for entry is still admissible on the door phone
+    // while ANY pack the phone may hold lists it: the one it acknowledged, or a
+    // newer one prepared for it. The server record is not the phone's copy, so
+    // this clears only when the phone acknowledges a pack that leaves it out
+    // (tickets.js doorPackFor states the same rule per ticket). A note, not a
+    // blocker — a blocker here would stop the very pack that fixes it.
     const revokedInPack = await client.query(`
-      select p.pack_version, count(*)::int as n
+      select count(distinct r.ticket_id)::int as n, min(p.pack_version) as oldest,
+             max(d.acknowledged_pack_version) as acknowledged
         from ticketing.scanner_packs p
-        join ticketing.scanner_devices d on d.id = p.device_id and d.status = 'ACTIVE'
+        join ticketing.scanner_devices d
+          on d.id = p.device_id and d.status = 'ACTIVE' and d.authority_epoch = p.authority_epoch
         cross join lateral jsonb_array_elements(p.document->'tickets') as listed(entry)
         join ticketing.ticket_entry_revocations r on r.ticket_id = (listed.entry->>'ticketId')::uuid
-       where p.event_id = $1
-         and p.pack_version = (select max(pack_version) from ticketing.scanner_packs where event_id = $1)
-       group by p.pack_version`, [eventId]);
-    if (revokedInPack.rowCount > 0) {
-      const { pack_version: version, n } = revokedInPack.rows[0];
-      notes.push({ code: "PACK_LISTS_REVOKED_TICKETS", packVersion: version, count: n,
-        message: `Door pack v${version} lists ${n} ticket(s) since marked not valid for entry. Prepare a new pack and have the door phone download it; until then the phone would still admit them.` });
+       where p.event_id = $1 and p.pack_version >= coalesce(d.acknowledged_pack_version, 0)`, [eventId]);
+    if (revokedInPack.rows[0].n > 0) {
+      const { oldest, n, acknowledged } = revokedInPack.rows[0];
+      notes.push({ code: "PACK_LISTS_REVOKED_TICKETS", packVersion: oldest, count: n, phoneAcknowledgedPackVersion: acknowledged,
+        message: `${n} ticket(s) marked not valid for entry are still in a pack the door phone holds or may hold (v${oldest}). Prepare a new pack and make sure the phone downloads and acknowledges it; until then the phone would still admit them, including from a screenshot of the code.` });
     }
 
     const active = await client.query(

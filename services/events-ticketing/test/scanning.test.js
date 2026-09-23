@@ -161,27 +161,38 @@ describe("offline scanning (restricted roles)", { skip: SKIP }, () => {
     const device = await scanning.registerDevice(OPERATOR, event.id, { label: "Door phone" });
     await scanning.activateDevice(MANAGER, event.id, device.deviceId);
     assert.equal((await scanning.preparePack(MANAGER, event.id, { now: afterWindow() })).ticketCount, 2);
+    const phone = await scanning.authenticateDevice(`Scanner ${device.deviceId}.${device.deviceSecret}`);
+    await scanning.acknowledgePack(phone, { packVersion: 1 });
+    const doorPack = async () => (await tickets.listForOrderAsStaff(order.id)).find((t) => t.id === refunded).entryRevocation.doorPack;
+    const staleNote = async () => (await scanning.readiness(event.id, { now: afterWindow() })).notes
+      .find((n) => n.code === "PACK_LISTS_REVOKED_TICKETS");
 
     await assert.rejects(tickets.revokeEntry({ ticketId: refunded, note: " x ", actor: STAFF, requestId: "t" }),
       (e) => e.code === "note_required" && e.httpStatus === 422);
     const first = await tickets.revokeEntry({ ticketId: refunded, note: "Refunded by email, 23 Sep", actor: STAFF, requestId: "t" });
     assert.equal(first.alreadyRevoked, false);
-    assert.equal(first.doorPack.listedInPackVersion, 1, "the pack already prepared still lists it, and the answer says so");
+    assert.equal(first.doorPack.listedInPackVersion, 1, "the phone's pack still lists it, and the answer says so");
+    assert.match(first.doorPack.message, /door phone's pack v1 still lists this ticket.*screenshot/);
     const again = await tickets.revokeEntry({ ticketId: refunded, note: "a different note", actor: STAFF, requestId: "t" });
     assert.equal(again.alreadyRevoked, true);
     assert.equal(again.entryRevocation.note, "Refunded by email, 23 Sep", "the first record stands");
 
-    // Until a newer pack exists, staff are told on every read, and readiness says so.
-    assert.equal((await tickets.listForOrderAsStaff(order.id)).find((t) => t.id === refunded)
-      .entryRevocation.doorPack.listedInPackVersion, 1);
-    const stale = await scanning.readiness(event.id, { now: afterWindow() });
-    assert.deepEqual(stale.notes.filter((n) => n.code === "PACK_LISTS_REVOKED_TICKETS").map((n) => [n.packVersion, n.count]), [[1, 1]]);
+    // Staff are told on every read, and readiness says so.
+    assert.equal((await doorPack()).listedInPackVersion, 1);
+    assert.deepEqual([(await staleNote()).packVersion, (await staleNote()).count], [1, 1]);
     const next = await scanning.preparePack(MANAGER, event.id, { now: afterWindow() });
     assert.equal(next.ticketCount, 1);
+    // PREPARING a pack without it is not enough: the phone still holds v1 until
+    // it downloads and acknowledges v2. The warning must not clear early.
+    assert.equal((await doorPack()).listedInPackVersion, 1);
+    assert.match((await doorPack()).message, /pack v1 still lists.*Pack v2 without it is prepared; the phone must download it/);
+    assert.ok(await staleNote(), "readiness still warns while the phone is on v1");
+    await scanning.acknowledgePack(phone, { packVersion: next.packVersion });
     const { rows: [doc] } = await owner.query(
       "select document from ticketing.scanner_packs where event_id = $1 and pack_version = $2", [event.id, next.packVersion]);
     assert.deepEqual(doc.document.tickets.map((t) => t.ticketId), [kept]);
-    assert.ok(!(await scanning.readiness(event.id, { now: afterWindow() })).notes.some((n) => n.code === "PACK_LISTS_REVOKED_TICKETS"));
+    assert.equal(await staleNote(), undefined, "cleared once the phone acknowledged a pack without it");
+    assert.match((await doorPack()).message, /acknowledged pack v2, which does not list this ticket/);
 
     // The customer sees that it may not enter, not the staff note; staff see both.
     const mine = await tickets.getForOrder(order.id, m);
@@ -192,8 +203,7 @@ describe("offline scanning (restricted roles)", { skip: SKIP }, () => {
     assert.equal(mine.tickets.find((t) => t.id === kept).entryRevokedAt, null);
     const staffView = await tickets.listForOrderAsStaff(order.id);
     assert.equal(staffView.find((t) => t.id === refunded).entryRevocation.note, "Refunded by email, 23 Sep");
-    assert.equal(staffView.find((t) => t.id === refunded).entryRevocation.doorPack.listedInPackVersion, null,
-      "the newer pack leaves it out, and staff are told so");
+    assert.equal(staffView.find((t) => t.id === refunded).entryRevocation.doorPack.listedInPackVersion, null);
 
     // Insert-only: the booking service's own role cannot edit or remove it, and the ticket itself is untouched.
     await assert.rejects(apiPool.query("update ticketing.ticket_entry_revocations set note = 'x' where ticket_id = $1", [refunded]));

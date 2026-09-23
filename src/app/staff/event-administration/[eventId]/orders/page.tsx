@@ -76,7 +76,7 @@ function TicketRows({ tickets, eventId }: { tickets: readonly StaffTicket[]; eve
               {eventId && !ticket.entryRevocation ? (
                 <AdminForm action={revokeTicketEntryAction} submitLabel="Mark not valid for entry"
                   pendingLabel="Recording…" tone="ghost" testId={`revoke-${ticket.reference}`}
-                  confirm="This ticket will not be admitted once the door phone has a new pack. This cannot be undone, and it does not refund anything.">
+                  confirm="The door phone stops admitting this ticket only once it has downloaded a new pack; until then it would still admit it, even from a screenshot. This cannot be undone, and it does not refund anything.">
                   <input type="hidden" name="eventId" value={eventId} />
                   <input type="hidden" name="ticketId" value={ticket.id} />
                   <label className="ev-field__label" htmlFor={`note-${ticket.id}`}>Why (for example: refunded by email on 23 Sep)</label>

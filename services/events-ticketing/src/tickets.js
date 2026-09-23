@@ -95,22 +95,43 @@ function ticketLabel(row) {
 }
 
 /**
- * Whether the event's LATEST door pack still lists a ticket — i.e. whether a
- * door phone could still admit one that staff marked not valid for entry. The
- * server record and the phone's copy are different things; this says which.
+ * Whether the door phone could still admit a ticket staff marked not valid for
+ * entry. The server record is not the phone's copy (DECISIONS: server-recorded
+ * vs scanner-acknowledged), so this asks about the packs the ACTIVE phone may
+ * hold: the one it acknowledged, and any newer one prepared for it that it may
+ * have downloaded without the acknowledgement arriving. Only a pack the phone
+ * has ACKNOWLEDGED that leaves the ticket out clears the warning. Preparing a
+ * new pack alone does not.
+ *
+ * Hiding the customer's code changes nothing here: a screenshot of it scans
+ * exactly as the live code does, against whatever pack the phone holds.
  */
 async function doorPackFor(client, eventId, ticketId) {
-  const { rows: [pack] } = await client.query(`
-    select pack_version,
-           document->'tickets' @> jsonb_build_array(jsonb_build_object('ticketId', $2::text)) as lists_it
-      from ticketing.scanner_packs where event_id = $1
-     order by pack_version desc limit 1`, [eventId, ticketId]);
-  if (pack?.lists_it) {
-    return { listedInPackVersion: pack.pack_version,
-      message: `Door pack v${pack.pack_version} still lists this ticket: prepare a new pack and have the door `
-        + "phone download it, or the phone will still admit it." };
+  const { rows } = await client.query(`
+    select p.pack_version, d.acknowledged_pack_version as acknowledged,
+           p.document->'tickets' @> jsonb_build_array(jsonb_build_object('ticketId', $2::text)) as lists_it
+      from ticketing.scanner_packs p
+      join ticketing.scanner_devices d
+        on d.id = p.device_id and d.status = 'ACTIVE' and d.authority_epoch = p.authority_epoch
+     where p.event_id = $1 and p.pack_version >= coalesce(d.acknowledged_pack_version, 0)
+     order by p.pack_version`, [eventId, ticketId]);
+  const acknowledged = rows[0]?.acknowledged ?? null;
+  const listing = rows.filter((r) => r.lists_it).map((r) => r.pack_version);
+  if (listing.length > 0) {
+    const newest = rows[rows.length - 1];
+    const heldBy = acknowledged !== null && listing.includes(acknowledged)
+      ? `The door phone's pack v${acknowledged} still lists this ticket`
+      : `Door pack v${listing[0]} lists this ticket and may already be on the door phone`;
+    const next = !newest.lists_it && newest.pack_version !== acknowledged
+      ? `Pack v${newest.pack_version} without it is prepared; the phone must download it (it shows as acknowledged when it has).`
+      : "Prepare a new pack and have the phone download it.";
+    return { listedInPackVersion: listing[0], phoneAcknowledgedPackVersion: acknowledged,
+      message: `${heldBy}, so the phone would still admit it — including from a screenshot of its code. ${next}` };
   }
-  return { listedInPackVersion: null, message: "No current door pack lists this ticket." };
+  return { listedInPackVersion: null, phoneAcknowledgedPackVersion: acknowledged,
+    message: acknowledged !== null
+      ? `The door phone has acknowledged pack v${acknowledged}, which does not list this ticket.`
+      : "No pack for the door phone lists this ticket." };
 }
 
 /** Joined wherever a ticket's validity is read. */

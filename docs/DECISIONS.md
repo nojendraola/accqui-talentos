@@ -225,9 +225,11 @@ Accepted decisions are changed through a reviewed pull request that explains the
     required note saying why. That is all it does: no money, no points, no seat, no reinstatement,
     and nothing automatic — Stripe refund and dispute events still only escalate. The record is
     insert-only (migration 017, `ticketing.ticket_entry_revocations`; tickets stay immutable). The
-    next door pack leaves the ticket out; while an older pack still lists it, the order page and
-    pack readiness say so, because the server record and the phone's copy are different things.
-    The customer's My tickets says the ticket is not valid for entry and no longer shows its code.
+    next door pack leaves the ticket out. Until the door phone has ACKNOWLEDGED a pack without it,
+    the order page and pack readiness warn — preparing a new pack alone does not clear the warning,
+    because the server record and the phone's copy are different things. The customer's My
+    tickets says the ticket is not valid for entry and stops showing its code, but that is not
+    what stops it: a screenshot of the code scans like the code, so only the pack does.
 - Events is WEBSITE-ONLY. Mobile client screens, navigation and client code are not
   modified. The shared Rewards backend in accqui-mobile gains order-scoped points
   operations; the mobile app consumes the same balance it always did.

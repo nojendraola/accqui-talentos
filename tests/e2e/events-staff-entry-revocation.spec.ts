@@ -64,7 +64,7 @@ test("staff mark one ticket not valid for entry; the customer sees it and its co
   await expect(page.getByTestId(`revoked-${refunded.reference}`)).toContainText("Refunded by email, 23 Sep");
   await page.reload();
   await expect(page.getByTestId(`revoked-${refunded.reference}`)).toContainText("Refunded by email, 23 Sep");
-  await expect(page.getByTestId(`door-pack-${refunded.reference}`)).toHaveText(/No current door pack lists this ticket\./);
+  await expect(page.getByTestId(`door-pack-${refunded.reference}`)).toHaveText(/No pack for the door phone lists this ticket\./);
   await expect(page.getByTestId(`revoke-${refunded.reference}`)).toHaveCount(0);
   await expect(page.getByTestId(`revoke-${kept.reference}`)).toHaveCount(1);
 
