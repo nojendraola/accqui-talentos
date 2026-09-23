@@ -148,7 +148,7 @@ function JourneysPage({ rewards }: { rewards: RewardsViewModel }) {
 
 function RentPage() {
   return <>
-    <PageHead eyebrow="Rent rewards" title="Earn points for paying rent." copy="Free for every renter. Earn 1 point for each whole £1 of verified rent, up to 1,500 points per rent month. Confirmed points are ready to spend immediately." />
+    <PageHead eyebrow="Rent rewards" title="Earn points for paying rent." copy="Free for every renter. Earn 1 point for each whole £1 of verified rent, up to 1,500 points per rent month and 3,000 points during the launch pilot. Confirmed points are ready to spend immediately." />
     <ol className="rent-how" aria-label="How rent rewards work">
       <li><b>1</b><span><strong>Tell us about the payment</strong>Who you paid, who paid it, the month and the amount.</span></li>
       <li><b>2</b><span><strong>Add your evidence</strong>A banking screenshot, receipt or statement.</span></li>

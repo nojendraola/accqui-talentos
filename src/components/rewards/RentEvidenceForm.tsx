@@ -215,7 +215,7 @@ export function RentEvidenceForm() {
       <div className="rent-upload-intro">
         <span className="rewards-kicker">Free for renters · checked automatically</span>
         <h2 id={`${formId}-title`}>Submit rent evidence</h2>
-        <p>Tell us about one month’s rent and add a screenshot, receipt or statement that shows the payment. We check the document automatically, usually in a few moments. At launch, you earn 1 point for each whole £1 of verified rent, up to 1,500 points per rent month.</p>
+        <p>Tell us about one month’s rent and add a screenshot, receipt or statement that shows the payment. We check the document automatically, usually in a few moments. At launch, you earn 1 point for each whole £1 of verified rent, up to 1,500 points per rent month and 3,000 points during the pilot.</p>
       </div>
 
       {errorList.length > 0 ? (
