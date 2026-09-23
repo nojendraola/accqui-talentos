@@ -105,6 +105,36 @@ describe("public Rewards catalogue boundary", () => {
     expect(result.state === "ready" ? result.partners[0]?.offers.map((offer) => offer.id) : []).toEqual([offerId]);
   });
 
+  it("follows cursor pages for partners and offers", async () => {
+    const secondPartnerId = "8a275a4e-fb70-492c-b28c-5b0d9dd09b79";
+    const secondOfferId = "84a44c14-c4d6-46fd-8519-593010ee94db";
+    const partnerCursor = "b787c167-12fc-449e-88c5-849663dab4d8";
+    const offerCursor = "990b5e08-b199-4fbf-a638-9f207cbb8dce";
+    const request = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      void init;
+      const parsed = new URL(String(url));
+      const after = parsed.searchParams.get("after");
+      if (parsed.pathname.endsWith("/offers")) {
+        return Response.json(after
+          ? { items: [offer({ id: secondOfferId, partnerId: secondPartnerId })] }
+          : { items: [offer()], nextCursor: offerCursor });
+      }
+      return Response.json(after
+        ? { items: [partner({ id: secondPartnerId, name: "Second partner" })] }
+        : { items: [partner()], nextCursor: partnerCursor });
+    });
+    const result = await listPublicPartners(request, now);
+    expect(result.state === "ready" ? result.partners.map((item) => item.id) : []).toEqual([partnerId, secondPartnerId]);
+    expect(result.state === "ready" ? result.partners[1]?.offers.map((item) => item.id) : []).toEqual([secondOfferId]);
+  });
+
+  it("accepts the backend's maximum public text lengths and empty optional copy", async () => {
+    const request = catalogueFetcher([
+      partner({ name: "N".repeat(200), category: "C".repeat(120), description: "D".repeat(1_000) }),
+    ], [offer({ title: "T".repeat(200), description: "", terms: "" })]);
+    await expect(listPublicPartners(request, now)).resolves.toMatchObject({ state: "ready" });
+  });
+
   it("fails closed on an absent endpoint, authentication challenge or malformed publication data", async () => {
     for (const response of [
       new Response(null, { status: 404 }),

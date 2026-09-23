@@ -14,9 +14,9 @@ const openingHours = z.object({
 });
 const publicLocation = z.object({
   id: uuid,
-  name: z.string().trim().min(1).max(120),
-  address: z.string().trim().min(1).max(300),
-  postcode: z.string().trim().min(2).max(16),
+  name: z.string().min(1).max(200),
+  address: z.string().min(1).max(500),
+  postcode: z.string().min(2).max(12),
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
   primary: z.boolean(),
@@ -26,27 +26,27 @@ const publicLocation = z.object({
 const publicOffer = z.object({
   id: uuid,
   partnerId: uuid,
-  partnerName: z.string().trim().min(1).max(160),
-  category: z.string().trim().min(1).max(100),
+  partnerName: z.string().min(1).max(200),
+  category: z.string().min(1).max(120),
   tint: z.string().regex(/^#[0-9a-f]{6}$/i),
-  title: z.string().trim().min(1).max(140),
-  description: z.string().trim().min(1).max(500),
+  title: z.string().min(1).max(200),
+  description: z.string().max(2_000),
   type: z.enum(["discount", "cashback", "gift", "points_bonus"]),
   discountPercent: z.number().int().min(1).max(100).optional(),
   pointsBonus: z.number().int().positive().optional(),
   cashbackPence: z.number().int().positive().optional(),
   pointsCost: z.number().int().positive().optional(),
-  terms: z.string().trim().min(1).max(2_000),
+  terms: z.string().max(4_000),
   validTo: isoDate,
   voucherValidityMinutes: z.number().int().min(2).max(60),
 });
 
 const publicPartner = z.object({
   id: uuid,
-  name: z.string().trim().min(1).max(160),
-  category: z.string().trim().min(1).max(100),
-  description: z.string().trim().min(1).max(1_000),
-  tags: z.array(z.string().trim().min(1).max(60)).max(20),
+  name: z.string().min(1).max(200),
+  category: z.string().min(1).max(120),
+  description: z.string().max(1_000),
+  tags: z.array(z.string().min(1).max(40)).max(20),
   tint: z.string().regex(/^#[0-9a-f]{6}$/i),
   pointsPerVisit: z.number().int().min(0),
   locations: z.array(publicLocation).max(20),
@@ -80,6 +80,7 @@ export type PublicPartnerResult =
   | { state: "unavailable" };
 
 type Fetcher = typeof fetch;
+const MAX_PUBLIC_PAGES = 20;
 
 function apiOrigin(): string {
   const raw = process.env.REWARDS_API_BASE_URL?.trim();
@@ -119,6 +120,30 @@ async function publicGet(path: string, fetcher: Fetcher): Promise<Response> {
   });
 }
 
+async function collectPublicPages<T>(
+  path: string,
+  schema: z.ZodType<{ items: T[]; nextCursor?: string }>,
+  fetcher: Fetcher,
+): Promise<T[]> {
+  const items: T[] = [];
+  const seen = new Set<string>();
+  let nextPath: string | undefined = path;
+  for (let page = 0; nextPath && page < MAX_PUBLIC_PAGES; page += 1) {
+    const response = await publicGet(nextPath, fetcher);
+    if (!response.ok) throw new Error("Public catalogue is unavailable");
+    const parsed = schema.safeParse(await response.json());
+    if (!parsed.success) throw new Error("Public catalogue response is invalid");
+    items.push(...parsed.data.items);
+    const cursor = parsed.data.nextCursor;
+    if (!cursor) return items;
+    if (seen.has(cursor)) throw new Error("Public catalogue cursor repeated");
+    seen.add(cursor);
+    nextPath = `${path}&after=${encodeURIComponent(cursor)}`;
+  }
+  if (nextPath) throw new Error("Public catalogue exceeded its safe page limit");
+  return items;
+}
+
 /**
  * Read-only, anonymous catalogue boundary.
  *
@@ -133,15 +158,11 @@ export async function listPublicPartners(
 ): Promise<PublicCatalogueResult> {
   void now;
   try {
-    const [partnerResponse, offerResponse] = await Promise.all([
-      publicGet("/v1/public/catalogue/partners?limit=50", fetcher),
-      publicGet("/v1/public/catalogue/offers?limit=50", fetcher),
+    const [partnerItems, offerItems] = await Promise.all([
+      collectPublicPages("/v1/public/catalogue/partners?limit=50", publicCatalogueResponse, fetcher),
+      collectPublicPages("/v1/public/catalogue/offers?limit=50", publicOfferResponse, fetcher),
     ]);
-    if (!partnerResponse.ok || !offerResponse.ok) return { state: "unavailable" };
-    const parsedPartners = publicCatalogueResponse.safeParse(await partnerResponse.json());
-    const parsedOffers = publicOfferResponse.safeParse(await offerResponse.json());
-    if (!parsedPartners.success || !parsedOffers.success) return { state: "unavailable" };
-    const partners = parsedPartners.data.items.map((partner) => preparePartner(partner, parsedOffers.data.items));
+    const partners = partnerItems.map((partner) => preparePartner(partner, offerItems));
     return partners.length ? { state: "ready", partners } : { state: "empty", partners: [] };
   } catch {
     return { state: "unavailable" };
@@ -156,18 +177,21 @@ export async function findPublicPartner(
   void now;
   if (!uuid.safeParse(partnerId).success) return { state: "not_found" };
   try {
-    const [partnerResponse, offerResponse] = await Promise.all([
+    const [partnerResponse, offerItems] = await Promise.all([
       publicGet(`/v1/public/catalogue/partners/${encodeURIComponent(partnerId)}`, fetcher),
-      publicGet(`/v1/public/catalogue/offers?limit=50&partnerId=${encodeURIComponent(partnerId)}`, fetcher),
+      collectPublicPages(
+        `/v1/public/catalogue/offers?limit=50&partnerId=${encodeURIComponent(partnerId)}`,
+        publicOfferResponse,
+        fetcher,
+      ),
     ]);
     if (partnerResponse.status === 404) return { state: "not_found" };
-    if (!partnerResponse.ok || !offerResponse.ok) return { state: "unavailable" };
+    if (!partnerResponse.ok) return { state: "unavailable" };
     const parsedPartner = publicPartner.safeParse(await partnerResponse.json());
-    const parsedOffers = publicOfferResponse.safeParse(await offerResponse.json());
-    if (!parsedPartner.success || !parsedOffers.success || parsedPartner.data.id !== partnerId) {
+    if (!parsedPartner.success || parsedPartner.data.id !== partnerId) {
       return { state: "unavailable" };
     }
-    return { state: "ready", partner: preparePartner(parsedPartner.data, parsedOffers.data.items) };
+    return { state: "ready", partner: preparePartner(parsedPartner.data, offerItems) };
   } catch {
     return { state: "unavailable" };
   }
