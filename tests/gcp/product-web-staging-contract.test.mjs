@@ -24,6 +24,7 @@ test("Careers and Rewards staging builds are isolated and default-off", async ()
   assert.match(rewards, /NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE=rewards/);
   assert.match(rewards, /https:\/\/rewards-staging\.accqui\.com/);
   assert.match(rewards, /accqui-web-rewards-staging-supabase-url/);
+  assert.match(rewards, /NEXT_PUBLIC_REWARDS_SUPABASE_COOKIE_NAME=__session/);
   assert.match(rewards, /serviceAccounts\/accqui-rw-build-staging@/);
   assert.match(rewards, /_GOOGLE_CLIENT_ID: ""/);
   assert.match(rewards, /_REWARDS_FINANCIAL_WRITES_ENABLED: "false"/);
