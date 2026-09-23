@@ -78,6 +78,38 @@ test("mobile navigation closes with Escape and after an anchor selection", async
   await expect(page).toHaveURL(/#events$/);
 });
 
+test("mobile hero keeps its copy, navigation and 3D scene inside the viewport", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const layout = await page.evaluate(() => {
+    const heading = document.querySelector(".rh-hero h1")!.getBoundingClientRect();
+    const menu = document.querySelector(".rh-menu-toggle")!.getBoundingClientRect();
+    const world = document.querySelector(".rh-world")!.getBoundingClientRect();
+    return {
+      viewport: window.innerWidth,
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+      headingLeft: heading.left,
+      headingRight: heading.right,
+      menuLeft: menu.left,
+      menuRight: menu.right,
+      worldHeight: world.height,
+    };
+  });
+  expect(layout.overflow).toBe(0);
+  expect(layout.headingLeft).toBeGreaterThanOrEqual(0);
+  expect(layout.headingRight).toBeLessThanOrEqual(layout.viewport);
+  expect(layout.menuLeft).toBeGreaterThanOrEqual(0);
+  expect(layout.menuRight).toBeLessThanOrEqual(layout.viewport);
+  expect(layout.worldHeight).toBeGreaterThanOrEqual(740);
+  await expect(page.locator(".rh-world canvas")).toHaveCount(1);
+  await expect(page.locator(".rh-world")).toHaveAttribute(
+    "data-render-state",
+    "animated",
+  );
+});
+
 test("the core page and native FAQ work without JavaScript", async ({
   browser,
   baseURL,

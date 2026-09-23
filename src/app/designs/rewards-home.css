@@ -2129,7 +2129,7 @@ body:has(.rewards-home) .play-cookies a {
     align-items: start;
   }
   .rh-arrangements h3 {
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.4;
   }
   .rh-arrangements p {
@@ -2339,6 +2339,7 @@ body:has(.rewards-home) .play-cookies a {
   inset: 0;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   pointer-events: none;
   background:
     radial-gradient(circle at 72% 42%, rgba(66,137,111,.24), transparent 31%),
@@ -2548,24 +2549,88 @@ body:has(.rewards-home) .play-cookies a {
   .rewards-home:has(.rh-world) .rh-nav__actions > a { display: none; }
   .rewards-home:has(.rh-world) .rh-menu-toggle { display: block; color: white; }
   .rewards-home:has(.rh-world) .rh-mobile-menu { color: white; background: rgba(15,17,30,.97); }
-  .rh-chapter { min-height: 115vh; padding: 125px 20px 80px; }
+  /* Mobile is a composed portrait scene, not the desktop canvas scaled down.
+     Copy owns the upper part of each chapter and the 3D world gets an explicit
+     clear stage below it. svh keeps that stage stable while browser chrome is
+     expanding or collapsing. */
+  .rh-chapter {
+    min-height: max(940px, 118svh);
+    padding: max(104px, calc(82px + env(safe-area-inset-top))) 20px max(330px, 42svh);
+  }
   .rh-chapter::before,
   .rewards-home:has(.rh-world) .rh-how::before,
-  .rewards-home:has(.rh-world) .rh-possibilities::before { background: linear-gradient(180deg, rgba(15,17,30,.96) 0 42%, rgba(15,17,30,.4) 68%, transparent 88%); }
+  .rewards-home:has(.rh-world) .rh-possibilities::before {
+    background: linear-gradient(180deg, rgba(15,17,30,.985) 0 48%, rgba(15,17,30,.72) 58%, rgba(15,17,30,.12) 72%, transparent 82%);
+  }
   .rewards-home:has(.rh-world) .rh-hero__copy,
   .rh-how__copy,
   .rh-possibilities__copy { width: 100%; max-width: 610px; margin: 0; }
-  .rewards-home:has(.rh-world) .rh-hero h1 { font-size: clamp(58px,17vw,88px); }
-  .rewards-home:has(.rh-world) .rh-chapter h2 { font-size: clamp(52px,15vw,78px); }
-  .rh-scene-caption { right: 20px; bottom: 60px; width: calc(100% - 40px); }
+  .rewards-home:has(.rh-world) .rh-hero__copy { padding-top: 0; }
+  .rewards-home:has(.rh-world) .rh-hero h1 {
+    max-width: 100%;
+    margin: 18px 0 22px;
+    font-size: clamp(49px, 14.1vw, 60px);
+    line-height: .88;
+    letter-spacing: -.072em;
+    overflow-wrap: normal;
+  }
+  .rewards-home:has(.rh-world) .rh-hero__lede {
+    margin: 0 0 12px;
+    font-size: clamp(19px, 5.4vw, 23px);
+    line-height: 1.22;
+  }
+  .rewards-home:has(.rh-world) .rh-hero__detail {
+    max-width: 34rem;
+    margin-bottom: 22px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .rewards-home:has(.rh-world) .rh-chapter h2 { font-size: clamp(48px,13.5vw,66px); }
+  .rh-scene-caption {
+    right: 20px;
+    bottom: max(48px, calc(28px + env(safe-area-inset-bottom)));
+    width: calc(100% - 40px);
+    padding: 12px 14px 0;
+    border-top-color: rgba(255,255,255,.25);
+  }
+  .rh-scene-caption > span { font-size: 9px; }
+  .rh-scene-caption p { max-width: 280px; font-size: 13px; }
   .rewards-home:has(.rh-world) .rh-how .rh-scene-caption { display: none; }
   .rh-hero__bottom { left: 20px; right: 20px; bottom: 25px; }
   .rh-hero__bottom > span { display: none; }
-  .rh-world__fallback { right: 7vw; top: 70%; width: 86vw; }
+  .rh-world__fallback {
+    right: 20px;
+    top: auto;
+    bottom: max(82px, calc(62px + env(safe-area-inset-bottom)));
+    width: calc(100vw - 40px);
+    max-width: 390px;
+    min-height: 230px;
+    aspect-ratio: 1.46;
+    padding: 24px;
+    border-radius: 22px;
+    background:
+      radial-gradient(circle at 85% 16%, rgba(217,240,231,.24), transparent 30%),
+      linear-gradient(145deg, rgba(38,118,95,.98), rgba(15,17,30,.98));
+    box-shadow: 0 30px 70px rgba(0,0,0,.42);
+    transform: rotate(2deg);
+  }
+  .rh-world__fallback img { width: 100px !important; }
+  .rh-world__fallback span { font-size: 9px; }
+  .rh-world__fallback strong { font-size: clamp(32px,10vw,44px); }
+  .rh-hero .rh-actions { gap: 14px 18px; }
+  .rh-hero .rh-button { min-height: 50px; padding-inline: 18px; }
+  .rh-hero__assurance { margin-top: 16px; }
   .rh-reward-routes { flex-direction: column; }
   .rh-events__zero { align-items: flex-start; flex-direction: column; }
   .rh-events__zero strong { font-size: 125px; }
   .rewards-home:has(.rh-world) .rh-local { grid-template-columns: 1fr; gap: 20px; }
+}
+
+@media (max-width: 370px) {
+  .rh-chapter { padding-inline: 16px; }
+  .rewards-home:has(.rh-world) .rh-hero h1 { font-size: 47px; }
+  .rewards-home:has(.rh-world) .rh-hero__lede { font-size: 18px; }
+  .rh-world__fallback { right: 16px; width: calc(100vw - 32px); }
 }
 
 /* Partner World — public route into the real secure business workspace. */

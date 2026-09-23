@@ -10,13 +10,17 @@ export function createRentWorld(
   host: HTMLDivElement,
   initialPaused: boolean,
 ): RentWorldController {
+  const compact = window.matchMedia("(max-width: 759px)").matches;
   const renderer = new THREE.WebGLRenderer({
-    antialias: true,
+    // Mobile GPUs get a deliberately lighter scene. The page still looks
+    // dimensional, but it does not spend battery smoothing detail that is
+    // smaller than a physical pixel on a phone.
+    antialias: !compact,
     alpha: true,
     powerPreference: "low-power",
   });
   renderer.setPixelRatio(
-    Math.min(window.devicePixelRatio, window.innerWidth < 760 ? 1.25 : 1.5),
+    Math.min(window.devicePixelRatio, compact ? 1 : 1.5),
   );
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -90,9 +94,9 @@ export function createRentWorld(
       bevelEnabled: true,
       bevelSize: 0.04,
       bevelThickness: 0.035,
-      bevelSegments: 3,
+      bevelSegments: compact ? 1 : 3,
       steps: 1,
-      curveSegments: 10,
+      curveSegments: compact ? 6 : 10,
     });
     return new THREE.Mesh(geometry, material);
   }
@@ -145,9 +149,19 @@ export function createRentWorld(
   cardBack.position.z = -0.055;
   card.add(cardBack);
 
-  const coinGeometry = new THREE.CylinderGeometry(0.63, 0.63, 0.13, 64);
-  const rimGeometry = new THREE.TorusGeometry(0.54, 0.018, 8, 64);
-  for (let i = 0; i < 9; i++) {
+  const coinGeometry = new THREE.CylinderGeometry(
+    0.63,
+    0.63,
+    0.13,
+    compact ? 28 : 64,
+  );
+  const rimGeometry = new THREE.TorusGeometry(
+    0.54,
+    0.018,
+    compact ? 5 : 8,
+    compact ? 28 : 64,
+  );
+  for (let i = 0; i < (compact ? 6 : 9); i++) {
     const coin = new THREE.Group();
     const body = new THREE.Mesh(coinGeometry, i % 3 === 0 ? silver : mint);
     body.rotation.x = Math.PI / 2;
@@ -277,8 +291,11 @@ export function createRentWorld(
     const toTicket = clamp(p - 1, 0, 1);
     const toEnd = clamp(p - 2, 0, 1);
     world.position.x = mobile ? 0 : mix(2.35, -2.5, toPoints) + toTicket * 4.7;
-    world.position.y = mobile ? -2.1 : -0.05;
-    const scale = mobile ? 0.67 : 1;
+    // The mobile composition owns the lower 38% of the viewport. Keeping its
+    // centre low prevents the objects from sitting underneath the headline and
+    // CTA, while still revealing enough of the scene before the first scroll.
+    world.position.y = mobile ? -2.05 : -0.05;
+    const scale = mobile ? 0.64 : 1;
     world.scale.setScalar(scale);
     world.rotation.y = pointerX * 0.055;
     world.rotation.x = pointerY * 0.035;
@@ -324,6 +341,12 @@ export function createRentWorld(
   function tick(time: number) {
     frame = 0;
     if (disposed || lost || paused || motion.matches || document.hidden) return;
+    // 30fps is ample for slow floating objects on a phone and materially
+    // reduces heat and battery use during a long scroll narrative.
+    if (mobile && time - previousTime < 32) {
+      frame = requestAnimationFrame(tick);
+      return;
+    }
     const dt = Math.min((time - previousTime) / 1000 || 0, 0.05);
     previousTime = time;
     elapsed += dt;
