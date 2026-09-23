@@ -100,3 +100,19 @@ Events payments, financial writes or unfinished Events inventory.
 - The Rewards service still requires authentication for its catalogue. The public
   page therefore does not invent partner data; a separately reviewed sanitised
   public catalogue endpoint is the next dependency for signed-out partner teasers.
+
+## Searchable marketplace release
+
+- The sanitised public Rewards dependency is now live. It excludes exact business
+  coordinates and addresses, opening hours, points costs and earning rates,
+  numeric benefit fields, complete terms and voucher validity.
+- Rent Rewards now starts with public partner/offer discovery and search by name,
+  category or broad location area. Events can be searched and filtered by city
+  and date, and each event has a public detail route before sign-in.
+- Rewards API: build `7c10cc43-3ac8-415b-bae3-9081fd7e8421`, revision
+  `accqui-rewards-api-production-00008-zux`.
+- Web: build `92f96b18-034d-4064-b413-5f75a3b4071b`, revision
+  `accqui-web-production-00010-6t8`.
+- Candidate and production HTTPS checks passed. At release, production contained
+  no published partners/offers and no on-sale events, so both pages render their
+  real empty states until operations publishes content.
