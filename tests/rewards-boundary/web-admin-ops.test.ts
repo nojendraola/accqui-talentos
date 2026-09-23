@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRentEarningRule, getCurrentRentEarningRule, listAdminBusinesses, runAdminCommand } from "@/lib/rewards/web-admin-ops";
+import { createRentEarningRule, getAdminBusiness, getCurrentRentEarningRule, listAdminBusinesses, runAdminCommand } from "@/lib/rewards/web-admin-ops";
 
 const fetchMock = vi.fn();
 const partnerId = "62b4f614-b8ed-46f9-b46f-8ded74139b47";
@@ -18,6 +18,28 @@ describe("web admin operations client", () => {
     expect(init.headers).toMatchObject({ authorization: "Bearer tok", "idempotency-key": key });
     expect(JSON.parse(String(init.body))).toEqual({ type: "catalogue.partner.hide", resourceId: partnerId, reason: "Closed for refit" });
     expect(init.redirect).toBe("error");
+  });
+
+  it("sends validated catalogue payloads through the governed command bridge", async () => {
+    fetchMock.mockResolvedValue(Response.json({ status: "authorised", auditId: "a2", resourceId: partnerId }));
+    await runAdminCommand("tok", {
+      type: "catalogue.profile.update", resourceId: partnerId,
+      payload: { displayName: "Test Cafe", category: "Cafe", description: "A local cafe for renters.", tags: "coffee", brandTint: "#10182b" },
+    }, key, fetchMock);
+    const [, init] = fetchMock.mock.calls[0] as [URL, RequestInit];
+    expect(JSON.parse(String(init.body))).toMatchObject({ type: "catalogue.profile.update", resourceId: partnerId, payload: { displayName: "Test Cafe" } });
+  });
+
+  it("loads a complete selected-business workspace", async () => {
+    fetchMock.mockResolvedValue(Response.json({
+      id: partnerId, name: "Test Cafe", legalName: "Test Cafe Ltd", category: "Cafe", status: "active",
+      description: "A local cafe for renters.", tags: ["coffee"], brandTint: "#10182b", published: false,
+      locationCount: 0, visibleLocationCount: 0, activeOfferCount: 0, activeJourneyCount: 0, version: 1,
+      ready: false, readinessIssues: ["Approve a geocoded customer location"], locations: [], offers: [], journeys: [],
+    }));
+    const result = await getAdminBusiness("tok", partnerId, fetchMock);
+    expect(result).toMatchObject({ state: "ok", data: { id: partnerId, legalName: "Test Cafe Ltd", offers: [] } });
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe(`https://rewards.example.test/v1/web/admin/ops/local-catalogue/partners/${partnerId}`);
   });
 
   it.each([[401, "forbidden"], [403, "forbidden"], [503, "disabled"], [500, "unavailable"]])("maps HTTP %i to %s", async (status, state) => {
