@@ -143,6 +143,17 @@ passed. Web build `ff0658a8-d376-4656-84a3-fec99863d498`, image
 `accqui-web-production-00012-426` were accepted; production serves 100% of the
 new revision.
 
+23 September: HOME-01 completed the next mobile discovery pass for public Rent
+Rewards and Events. Returning members keep a visible sign-in route on small
+screens, join actions lead to the relevant authenticated task, catalogue filters
+and cards have touch-sized controls, and event detail actions stack cleanly.
+Public reward cards no longer render the offer description: only the approved
+headline remains outside authentication, with points cost and complete terms in
+the member area. Source `80c19f5`, Cloud Build `40079211-ae2a-4d52-ad79-a0fc3e83ada6`,
+candidate `accqui-web-production-candidate-00013-b7r` and production
+`accqui-web-production-00013-5wv` passed public route and copy checks. Production
+serves 100% of the new revision; financial and Events launch gates are unchanged.
+
 22 September: HOME-01 replaces the public root positioning with Rent Rewards
 and Events while preserving `DesignPlay` as unrouted source. Homepage event cards
 fail closed: they render only from the configured Events service and never from

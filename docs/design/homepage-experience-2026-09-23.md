@@ -147,3 +147,20 @@ Events payments, financial writes or unfinished Events inventory.
 - Web build `ff0658a8-d376-4656-84a3-fec99863d498`, candidate revision
   `accqui-web-production-candidate-00012-b5l` and production revision
   `accqui-web-production-00012-426` passed acceptance on 23 September 2026.
+
+## Mobile discovery release
+
+- The Rent Rewards and Events pages now preserve the signed-in entry point on
+  narrow screens, use full-width intent CTAs and provide larger touch targets
+  across filters, cards, event details and the footer.
+- Rent Rewards sign-in now returns members to discovery and sign-up continues
+  directly to rent evidence. Public cards show only the approved offer headline;
+  points cost and complete terms remain inside the authenticated member area.
+- Events now exposes an immediate route to the member's tickets alongside the
+  public catalogue. Its £0 booking-fee comparison remains visible on mobile.
+- Exact source `80c19f5` produced Cloud Build
+  `40079211-ae2a-4d52-ad79-a0fc3e83ada6` and immutable image
+  `sha256:145564b187ac2d2da324915de263ffc7359c0ab8b51472d3cdcdf34e7db898e1`.
+  Candidate revision `accqui-web-production-candidate-00013-b7r` and production
+  revision `accqui-web-production-00013-5wv` passed `/`, `/rent-rewards`,
+  `/events` and `/auth/signin` HTTPS checks on 23 September 2026.
