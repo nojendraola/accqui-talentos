@@ -11,7 +11,9 @@ describe("partner onboarding presentation (not permission enforcement)", () => {
     expect(result.title).toContain("business check required");
     expect(result.detail).toContain("each time");
   });
-  it("does not claim invitation delivery or acceptance", () => {
-    expect(partnerOnboardingStatus("invited").detail).toContain("Online acceptance is not available yet");
+  it("does not claim an invitation was delivered or that signing in activates it", () => {
+    const detail = partnerOnboardingStatus("invited").detail;
+    expect(detail).toContain("Signing in alone does not activate it");
+    expect(detail).not.toMatch(/\bsent\b|emailed/i);
   });
 });

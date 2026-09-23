@@ -4,13 +4,13 @@ export function partnerOnboardingStatus(status: string): {
 } {
   switch (status) {
     case "invited": return {
-      title: "Invitation recorded · activation pending",
-      detail: "This assignment is not active. Online acceptance is not available yet. Ask your Accqui contact to review the invitation; signing in does not activate it.",
+      title: "Access prepared · not yet accepted",
+      detail: "Your Accqui contact will tell you how to accept this access. Signing in alone does not activate it.",
       showLocationsLink: false,
     };
     case "active": return {
-      title: "Web assignment active · business check required",
-      detail: "You can request your locations. The Rewards service checks your matching business membership and role each time. This does not enable editing, rewards or payments.",
+      title: "Access active · business check required",
+      detail: "Your business dashboard is available. The Rewards service confirms your business membership each time you open it or make a change.",
       showLocationsLink: true,
     };
     case "suspended": return {

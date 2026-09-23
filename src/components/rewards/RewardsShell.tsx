@@ -32,6 +32,7 @@ export function RewardsShell({
   displayName,
   availablePoints,
   pointsLabel = "Available",
+  showJourneys = false,
 }: {
   children: React.ReactNode;
   displayName: string;
@@ -40,6 +41,7 @@ export function RewardsShell({
   availablePoints: number | null;
   /** "Sample" in the design preview, so an invented balance is labelled. */
   pointsLabel?: string;
+  showJourneys?: boolean;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -59,7 +61,7 @@ export function RewardsShell({
         </div>
         <p className="rewards-sidebar__eyebrow">Your renting advantage</p>
         <nav className="rewards-nav" aria-label="Rewards navigation">
-          {navigation.map((item) => {
+          {navigation.filter((item) => showJourneys || item.href !== "/app/journeys").map((item) => {
             const Icon = item.icon;
             const isActive = active(pathname, item.href, item.exact);
             return (

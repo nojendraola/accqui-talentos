@@ -32,7 +32,7 @@ describe("partner onboarding status rendering", () => {
     mocks.access.mockResolvedValue({ state: "ready", assignments: [{ id: partner, partner_id: partner, role: "readonly", status }], hasMore: false });
     const html = await render();
     expect(html).toContain(partner);
-    expect(html).toContain("No invitation email has been sent by this page");
+    expect(html).toContain("Accqui sets up your business");
     expect(html).not.toContain("<form");
     expect(html.includes(`/partners/portal/locations?partner=${partner}`)).toBe(status === "active");
   });

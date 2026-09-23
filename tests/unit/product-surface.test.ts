@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   assertProductSurfaceConfiguration,
+  mainRewardsRoutes,
   productCanonicalOrigin,
   productCookieName,
   productRouteDecision,
@@ -55,7 +56,35 @@ describe("product deployment isolation", () => {
     expect(productRouteDecision("rewards", "/partners/portal")).toEqual({ action: "allow" });
     expect(productRouteDecision("rewards", "/admin/rewards/partners")).toEqual({ action: "allow" });
     expect(productRouteDecision("rewards", "/portal")).toEqual({ action: "redirect", location: "/app" });
+    expect(productRouteDecision("rewards", "/rent-rewards")).toEqual({ action: "allow" });
+    expect(productRouteDecision("rewards", "/")).toEqual({ action: "redirect", location: "/rent-rewards" });
+    expect(productRouteDecision("careers", "/rent-rewards")).toEqual({ action: "redirect", location: "/careers" });
     expect(productRouteDecision("rewards", "/admin/applications")).toEqual({ action: "redirect", location: "/app" });
     expect(productRouteDecision("rewards", "/api/candidate/feedback")).toEqual({ action: "not-found" });
+  });
+});
+
+describe("main site hand-off of Rent Rewards routes", () => {
+  it("keeps serving Rewards on main unless the switch is exactly 'redirect'", () => {
+    expect(mainRewardsRoutes({})).toBe("serve");
+    expect(mainRewardsRoutes({ ACCQUI_MAIN_REWARDS_ROUTES: "true" })).toBe("serve");
+    expect(mainRewardsRoutes({ ACCQUI_MAIN_REWARDS_ROUTES: "Redirect" })).toBe("serve");
+    expect(mainRewardsRoutes({ ACCQUI_MAIN_REWARDS_ROUTES: "redirect" })).toBe("redirect");
+    expect(productRouteDecision("main", "/app")).toEqual({ action: "allow" });
+    expect(productRouteDecision("main", "/api/rewards/rent-evidence", { mainRewards: "serve" })).toEqual({ action: "allow" });
+  });
+
+  it("sends Rewards pages to the Rewards origin and refuses Rewards APIs on main", () => {
+    const options = { mainRewards: "redirect" as const, rewardsOrigin: "https://rewards.accqui.com" };
+    expect(productRouteDecision("main", "/app/rent", { ...options, search: "?from=nav" }))
+      .toEqual({ action: "redirect", location: "https://rewards.accqui.com/app/rent?from=nav" });
+    expect(productRouteDecision("main", "/partners/portal/offers", options))
+      .toEqual({ action: "redirect", location: "https://rewards.accqui.com/partners/portal/offers" });
+    expect(productRouteDecision("main", "/admin/rewards", options))
+      .toEqual({ action: "redirect", location: "https://rewards.accqui.com/admin/rewards" });
+    expect(productRouteDecision("main", "/api/rewards/rent-evidence", options)).toEqual({ action: "not-found" });
+    expect(productRouteDecision("main", "/admin/applications", options)).toEqual({ action: "allow" });
+    expect(productRouteDecision("main", "/apply", options)).toEqual({ action: "allow" });
+    expect(productRouteDecision("main", "/portal", options)).toEqual({ action: "allow" });
   });
 });

@@ -90,6 +90,7 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    ".next-rewards-preview/**",
     ".netlify/**",
     // Worker build output bundles dependencies; lint the source instead.
     "services/**/dist/**",
