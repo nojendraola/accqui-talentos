@@ -26,6 +26,7 @@ const VIEWPORTS = [
 const PUBLIC_ROUTES = [
   "/",
   "/rent-rewards",
+  "/events",
   "/review",
   "/careers",
   "/join/apply",

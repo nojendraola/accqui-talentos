@@ -26,12 +26,12 @@ export default async function RentRewardsLanding() {
     <nav className="market-nav" aria-label="Accqui Rent Rewards">
       <Logo variant="wordmark" size="md" href="/" ariaLabel="Accqui home" />
       <div className="market-nav__links"><Link aria-current="page" href="/rent-rewards">Rent rewards</Link><Link href="/events">Events</Link><Link href="/partners">For businesses</Link></div>
-      <div className="market-nav__actions"><Link href="/auth/signin?next=/rent-rewards">Sign in</Link><Link className="market-button market-button--ink" href="/auth/signup?next=/rent-rewards">Join free</Link></div>
+      <div className="market-nav__actions"><Link href="/auth/signin?next=/app/discover">Sign in</Link><Link className="market-button market-button--ink" href="/auth/signup?next=/app/rent">Join free</Link></div>
     </nav>
 
     <header className="market-work-head">
       <div><span className="market-kicker">Accqui Rent Rewards</span><h1>Rent paid.<br />Something back.</h1></div>
-      <div><p>Explore where Accqui Points can take you. Partner names, locations and offer headlines are public; points costs, full terms and redemption stay securely inside your account.</p><div className="market-actions"><Link className="market-button market-button--ink" href="/auth/signup?next=/rent-rewards">Start earning free <ArrowRight size={15} aria-hidden /></Link><Link className="market-button market-button--line" href="/auth/signin?next=/rent-rewards">Sign in</Link></div></div>
+      <div><p>Explore where Accqui Points can take you. Partner names, locations and offer headlines are public; points costs, full terms and redemption stay securely inside your account.</p><div className="market-actions"><Link className="market-button market-button--ink" href="/auth/signup?next=/app/rent">Start earning free <ArrowRight size={15} aria-hidden /></Link><Link className="market-button market-button--line" href="/auth/signin?next=/app/discover">Sign in</Link></div></div>
     </header>
 
     <section className="market-section market-section--catalogue" id="live-rewards">
@@ -41,7 +41,7 @@ export default async function RentRewardsLanding() {
 
     <section className="market-section"><div className="market-section__head"><div><span className="market-kicker">How it works</span><h2>One clear journey.</h2></div><p>Rent is verified before points are added. Businesses never receive your rent evidence.</p></div><div className="market-steps">{steps.map(({ icon: Icon, title, copy }, index) => <article key={title}><span>0{index + 1}</span><Icon size={22} aria-hidden /><h3>{title}</h3><p>{copy}</p></article>)}</div></section>
 
-    <section className="market-close"><span className="market-kicker">Your rent already leaves your account</span><h2>It might as well bring something back.</h2><p>Join free, verify an eligible rent payment and discover where your points can take you.</p><Link className="market-button market-button--mint" href="/auth/signup?next=/rent-rewards">Join Accqui free <ArrowRight size={15} aria-hidden /></Link></section>
+    <section className="market-close"><span className="market-kicker">Your rent already leaves your account</span><h2>It might as well bring something back.</h2><p>Join free, verify an eligible rent payment and discover where your points can take you.</p><Link className="market-button market-button--mint" href="/auth/signup?next=/app/rent">Join Accqui free <ArrowRight size={15} aria-hidden /></Link></section>
     <footer className="market-footer"><Logo variant="wordmark" size="sm" href="/" /><div><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/support">Support</Link><Link href="/partners">For businesses</Link></div></footer>
   </main>;
 }
