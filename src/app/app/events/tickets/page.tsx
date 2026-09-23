@@ -300,13 +300,24 @@ function IssuedTickets({ orders }: { orders: readonly IssuedOrder[] }) {
                       : ""}
                   </p>
                 </div>
-                <div className="ev-ticket__qr">
-                  <TicketQr
-                    credential={ticket.credential}
-                    reference={ticket.reference}
-                    trustDomain={ticket.trustDomain}
-                  />
-                </div>
+                {ticket.entryRevokedAt ? (
+                  // No code for a ticket staff marked not valid for entry: a door
+                  // phone still holding an older pack could otherwise admit it.
+                  <div className="ev-banner ev-banner--closed" data-testid={`ticket-revoked-${ticket.reference}`}>
+                    <div>
+                      <b>Not valid for entry.</b> Accqui marked this ticket not valid for entry on{" "}
+                      {new Date(ticket.entryRevokedAt).toLocaleDateString("en-GB", { timeZone: "Europe/London" })}.
+                    </div>
+                  </div>
+                ) : (
+                  <div className="ev-ticket__qr">
+                    <TicketQr
+                      credential={ticket.credential}
+                      reference={ticket.reference}
+                      trustDomain={ticket.trustDomain}
+                    />
+                  </div>
+                )}
                 <div className="ev-ticket__ref">{ticket.reference}</div>
               </article>
             ))}

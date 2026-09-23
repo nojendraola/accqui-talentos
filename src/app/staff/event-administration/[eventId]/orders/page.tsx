@@ -2,11 +2,11 @@
 //
 // This screen answers two questions a person actually has: "who is holding the
 // allocation I am about to change" and "a customer is on the phone with
-// reference ABCDE-12345". It has no button that releases, settles, refunds or
-// cancels anything. Those recovery operations exist in the service and are
-// deliberately not surfaced here: each one needs someone to establish first
-// that a payment cannot still succeed, and a screen that makes them one click
-// away invites the opposite.
+// reference ABCDE-12345". Its two writes are deliberately narrow: marking a
+// ticket NOT VALID FOR ENTRY after a manual refund, and safely abandoning an
+// UNPAID Stripe checkout. The latter is one server-side operation which first
+// proves every provider intent cancelled and only then releases points and
+// inventory. It is not a paid-order cancellation or refund control.
 //
 // ── WHAT IS SHOWN, AND WHAT IS NOT ─────────────────────────────────────────
 // The member reference is an OPAQUE identifier from the identity domain — the
@@ -24,6 +24,8 @@ import {
   AdministrationError, findTicketsByReference, getEvent, getOrder, listEventOrders,
   type StaffEvent, type StaffOrderSummary, type StaffTicket,
 } from "@/lib/events/administration/server";
+import { AdminForm } from "@/components/events/staff/AdminForm";
+import { abandonCheckoutAction, revokeTicketEntryAction } from "../../actions";
 
 export const metadata: Metadata = { title: "Orders and tickets" };
 export const dynamic = "force-dynamic";
@@ -45,7 +47,7 @@ function statusNote(order: StaffOrderSummary): string {
   return "In checkout. Holding tickets until it is paid or released.";
 }
 
-function TicketRows({ tickets }: { tickets: readonly StaffTicket[] }) {
+function TicketRows({ tickets, eventId }: { tickets: readonly StaffTicket[]; eventId?: string }) {
   if (tickets.length === 0) return <p className="ev-note">No tickets issued yet.</p>;
   return (
     <table className="ev-admin__table">
@@ -60,7 +62,28 @@ function TicketRows({ tickets }: { tickets: readonly StaffTicket[] }) {
             <td>{ticket.status}</td>
             <td>{time(ticket.issuedAt)}</td>
             {/* Never softened. A development ticket is not a ticket. */}
-            <td>{ticket.validForEntry ? "Yes" : `No — ${ticket.label}`}</td>
+            <td>
+              {ticket.validForEntry ? "Yes" : `No — ${ticket.label}`}
+              {ticket.entryRevocation ? (
+                <span className="ev-note" data-testid={`revoked-${ticket.reference}`}>
+                  {" "}Marked by {ticket.entryRevocation.by} on {time(ticket.entryRevocation.at)}: {ticket.entryRevocation.note}
+                  {ticket.entryRevocation.doorPack ? (
+                    <b data-testid={`door-pack-${ticket.reference}`}> {ticket.entryRevocation.doorPack.message}</b>
+                  ) : null}
+                </span>
+              ) : null}
+              {eventId && !ticket.entryRevocation ? (
+                <AdminForm action={revokeTicketEntryAction} submitLabel="Mark not valid for entry"
+                  pendingLabel="Recording…" tone="ghost" testId={`revoke-${ticket.reference}`}
+                  confirm="The door phone stops admitting this ticket only once it has downloaded a new pack; until then it would still admit it, even from a screenshot. This cannot be undone, and it does not refund anything.">
+                  <input type="hidden" name="eventId" value={eventId} />
+                  <input type="hidden" name="ticketId" value={ticket.id} />
+                  <label className="ev-field__label" htmlFor={`note-${ticket.id}`}>Why (for example: refunded by email on 23 Sep)</label>
+                  <input className="ev-admin__input" id={`note-${ticket.id}`} name="note" type="text"
+                    minLength={3} maxLength={500} required />
+                </AdminForm>
+              ) : null}
+            </td>
           </tr>
         ))}
       </tbody>
@@ -179,6 +202,22 @@ export default async function EventOrdersPage({ params, searchParams }: {
                 </div>
               </dl>
               <p className="ev-note">{statusNote(selected.order)}</p>
+              {(selected.order.status === "RESERVED" || selected.order.status === "PENDING_PAYMENT") ? (
+                <section className="ev-admin__danger" aria-labelledby="h-abandon-checkout">
+                  <h3 id="h-abandon-checkout">Abandoned checkout</h3>
+                  <p className="ev-note">
+                    Use this only when the customer left an unpaid Stripe checkout. Accqui will ask Stripe to cancel
+                    every payment, read each one back, release held points, and return the tickets only after both
+                    providers confirm. An uncertain result keeps everything held.
+                  </p>
+                  <AdminForm action={abandonCheckoutAction} submitLabel="Abandon checkout safely"
+                    pendingLabel="Checking Stripe and Rewards…" tone="ghost" testId="abandon-checkout"
+                    confirm="I confirm this is an unpaid abandoned checkout. If Stripe or Rewards is uncertain, no tickets or points will be released.">
+                    <input type="hidden" name="eventId" value={event.id} />
+                    <input type="hidden" name="orderId" value={selected.order.id} />
+                  </AdminForm>
+                </section>
+              ) : null}
               <h3>Per-ticket amounts</h3>
               <table className="ev-admin__table">
                 <thead>
@@ -198,7 +237,7 @@ export default async function EventOrdersPage({ params, searchParams }: {
                 </tbody>
               </table>
               <h3>Tickets</h3>
-              <TicketRows tickets={selected.tickets} />
+              <TicketRows tickets={selected.tickets} eventId={event.id} />
             </>
           )}
         </section>
@@ -240,8 +279,7 @@ export default async function EventOrdersPage({ params, searchParams }: {
           </table>
         )}
         <p className="ev-note">
-          Releasing, settling, refunding and cancelling are not available here. For a
-          refund or cancellation request, email{" "}
+          Paid-order refunds and cancellations are not available here. For a refund or cancellation request, email{" "}
           <a href="mailto:ola@accqui.com">ola@accqui.com</a>.
         </p>
       </section>

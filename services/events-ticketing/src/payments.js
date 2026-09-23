@@ -118,11 +118,19 @@ export class PaymentsRepository {
     // Phase 1: decide, and claim the attempt slot, in one transaction.
     const claim = await this.#tx(async (client) => {
       const { rows } = await client.query(
-        `select id, status, payable_pence, currency, points_hold_ref, member_ref, release_requested_at
-           from ticketing.orders where id = $1 and member_ref = $2 for update`,
+        `select o.id, o.status, o.payable_pence, o.currency, o.points_hold_ref, o.member_ref,
+                o.release_requested_at, e.status as event_status
+           from ticketing.orders o join ticketing.events e on e.id = o.event_id
+          where o.id = $1 and o.member_ref = $2 for update of o`,
         [orderId, memberRef]);
       const order = rows[0];
       if (!order) throw new PaymentError("Order not found", "order_not_found", 404);
+      // A cancelled event is never paid for — not a new attempt, and not the
+      // resumption of an open one. Checked here rather than beside the checkout
+      // window, so it holds whether or not scanner timing is configured.
+      if (order.event_status === "CANCELLED") {
+        throw new PaymentError("This event has been cancelled, so it cannot be paid for.", "event_cancelled", 409);
+      }
       if (order.status === "PAID" || order.status === "REFUNDED") {
         throw new PaymentError("This order is already paid", "already_paid", 409);
       }
@@ -970,6 +978,54 @@ export class PaymentsRepository {
   }
 
   /**
+   * STAFF: finish the checkout-safety sequence for an abandoned Stripe
+   * checkout as one authenticated operation.
+   *
+   * This is deliberately not an order/refund cancellation feature. It applies
+   * only to an unpaid checkout which already has a provider intent. The member
+   * reference is read from the order rather than accepted from the caller.
+   *
+   * The order of operations is the safety boundary:
+   *   1. cancel every non-terminal intent through Stripe;
+   *   2. retrieve every intent again and require `canceled`;
+   *   3. request the existing idempotent points-hold release;
+   *   4. return inventory only after Rewards confirms the points release.
+   *
+   * A partial provider cancellation, an unreadable provider outcome, or an
+   * unavailable Rewards service leaves the remaining holds in place. Replaying
+   * this method resumes the same operation; it does not cancel or release a
+   * second time.
+   */
+  async abandonCheckout({ orderId, staffRef, requestId }) {
+    const { rows } = await this.pool.query(
+      "select member_ref from ticketing.orders where id = $1", [orderId]);
+    const memberRef = rows[0]?.member_ref;
+    if (!memberRef) throw new PaymentError("Order not found", "order_not_found", 404);
+
+    const cancellation = await this.cancelOpenAttempt({ orderId, memberRef, staffRef, requestId });
+    if (cancellation.outcomes.length === 0) {
+      throw new PaymentError(
+        "This order has no Stripe checkout to abandon. Nothing was released.",
+        "payment_attempt_not_found", 409);
+    }
+
+    // Do not trust the result assembled above as the release precondition.
+    // Re-read Stripe now, immediately before recording the release request.
+    await this.assertCannotSucceed(orderId);
+    const order = await this.orders.release(orderId, memberRef, "PAYMENT_ABANDONED", { requestId });
+
+    return {
+      orderId,
+      status: order.status,
+      releasePending: order.status !== "RELEASED",
+      cancellation: cancellation.outcomes,
+      message: order.status === "RELEASED"
+        ? "Stripe confirmed the checkout cancelled. Points and ticket inventory were released."
+        : "Stripe confirmed the checkout cancelled. The points release is still pending, so ticket inventory remains held.",
+    };
+  }
+
+  /**
    * Refuse unless no payment for this order can still succeed, AS THE PROVIDER
    * REPORTS IT NOW. Local rows are not enough: a decline leaves an intent
    * payable, and a webhook may be late.
@@ -1024,9 +1080,11 @@ export class PaymentsRepository {
    */
   async attentionCounts() {
     const { rows } = await this.pool.query(`
-      select (select count(*)::int from ticketing.payment_events where outcome = 'ESCALATED') as escalations,
+      select (select count(*)::int from ticketing.payment_events e where e.outcome = 'ESCALATED'
+                 and not exists (select 1 from ticketing.attention_acknowledgements k where k.kind = 'PAYMENT_EVENT' and k.ref = e.provider_event_id)) as escalations,
              (select count(*)::int from ticketing.outbox where status = 'ABANDONED') as abandoned,
-             (select count(*)::int from ticketing.ticket_deliveries where status = 'UNKNOWN') as unresolved_deliveries`);
+             (select count(*)::int from ticketing.ticket_deliveries d where d.status = 'UNKNOWN'
+                 and not exists (select 1 from ticketing.attention_acknowledgements k where k.kind = 'TICKET_DELIVERY' and k.ref = d.order_id::text)) as unresolved_deliveries`);
     const r = rows[0];
     return { escalations: r.escalations, abandoned: r.abandoned, unresolvedDeliveries: r.unresolved_deliveries,
       total: r.escalations + r.abandoned + r.unresolved_deliveries };
@@ -1035,7 +1093,8 @@ export class PaymentsRepository {
   async attentionQueue({ limit = 50 } = {}) {
     const escalations = await this.pool.query(`
       select provider_event_id, event_type, provider_intent_id, detail, received_at
-        from ticketing.payment_events where outcome = 'ESCALATED'
+        from ticketing.payment_events e where outcome = 'ESCALATED'
+         and not exists (select 1 from ticketing.attention_acknowledgements k where k.kind = 'PAYMENT_EVENT' and k.ref = e.provider_event_id)
        order by received_at desc limit $1`, [limit]);
     const abandoned = await this.pool.query(`
       select id, kind, order_id, attempts, last_error, created_at
@@ -1049,6 +1108,7 @@ export class PaymentsRepository {
       select d.order_id, d.attempts, d.last_error, d.adapter, d.first_attempt_at, d.updated_at
         from ticketing.ticket_deliveries d
        where d.status = 'UNKNOWN'
+         and not exists (select 1 from ticketing.attention_acknowledgements k where k.kind = 'TICKET_DELIVERY' and k.ref = d.order_id::text)
        order by d.updated_at desc limit $1`, [limit]);
     return {
       escalations: escalations.rows,
@@ -1070,6 +1130,50 @@ export class PaymentsRepository {
         + "address; there is deliberately no button that resends one, because a "
         + "duplicate is the one outcome a blind retry guarantees.",
     };
+  }
+
+  /**
+   * A person acknowledges one attention item (018): they looked at it and say
+   * what they did. It resolves and changes nothing else, and is the only way an
+   * escalated payment event or an UNKNOWN ticket email leaves the queue.
+   * Abandoned work is not acknowledgeable: retry it (`retryAbandoned`).
+   * Idempotent: the first acknowledgement stands.
+   */
+  async acknowledgeAttention({ kind, ref, note, actor, requestId }) {
+    const text = typeof note === "string" ? note.trim() : "";
+    if (text.length < 3 || text.length > 500) {
+      throw new PaymentError("A note of 3 to 500 characters is required, saying what was done "
+        + "(for example: refunded manually in Stripe; ticket marked not valid for entry).", "note_required", 422);
+    }
+    const lookup = {
+      PAYMENT_EVENT: "select 1 from ticketing.payment_events where provider_event_id = $1 and outcome = 'ESCALATED'",
+      TICKET_DELIVERY: "select 1 from ticketing.ticket_deliveries where order_id::text = $1 and status = 'UNKNOWN'",
+    }[kind];
+    if (!lookup) {
+      throw new PaymentError("kind must be PAYMENT_EVENT or TICKET_DELIVERY. Abandoned work is retried, not acknowledged.",
+        "invalid_request", 422);
+    }
+    if (typeof ref !== "string" || ref.length < 1 || ref.length > 255) {
+      throw new PaymentError("ref is required", "invalid_request", 422);
+    }
+    return this.#tx(async (client) => {
+      if ((await client.query(lookup, [ref])).rowCount === 0) {
+        throw new PaymentError("No such item is waiting for attention", "attention_item_not_found", 404);
+      }
+      const inserted = await client.query(`
+        insert into ticketing.attention_acknowledgements (kind, ref, acknowledged_by, note)
+        values ($1, $2, $3, $4) on conflict (kind, ref) do nothing
+        returning acknowledged_at, acknowledged_by, note`, [kind, ref, actor.ref, text]);
+      const record = inserted.rows[0] ?? (await client.query(
+        "select acknowledged_at, acknowledged_by, note from ticketing.attention_acknowledgements where kind = $1 and ref = $2",
+        [kind, ref])).rows[0];
+      if (inserted.rowCount > 0) {
+        await this.#audit(client, { action: "payments.attention_acknowledged", resourceRef: null, requestId,
+          payload: { kind, ref, staffRef: actor.ref } });
+      }
+      return { kind, ref, alreadyAcknowledged: inserted.rowCount === 0,
+        acknowledgedAt: record.acknowledged_at.toISOString(), acknowledgedBy: record.acknowledged_by, note: record.note };
+    });
   }
 
   /**

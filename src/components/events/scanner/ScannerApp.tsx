@@ -39,6 +39,7 @@ import {
 } from "@/lib/events/scanner/store";
 import { offlineShellComplete, requestOfflineShell } from "@/lib/events/scanner/offline-shell";
 import { provenDecoder } from "@/lib/events/scanner/qr-decoder";
+import { syncBatches } from "@/lib/events/scanner/sync-batches";
 import { CameraScanner } from "./CameraScanner";
 
 const TRUST_DOMAIN: TrustDomain = scannerTrustDomain({
@@ -268,21 +269,36 @@ export function ScannerApp() {
     const unsynced = (await listJournal(db)).filter((r) => !r.syncedAt);
     if (unsynced.length === 0) return true;
     try {
-      const body = await call("admissions", { method: "POST", body: { records: unsynced.map((r) => ({
-        recordId: r.recordId, scannerId: r.scannerId, authorityEpoch: r.authorityEpoch, eventId: r.eventId, ticketId: r.ticketId,
-        packVersion: r.packVersion, sequence: r.sequence, admittedAt: r.admittedAt })) } });
-      await markSynced(db, body.results);
-      setJournal(await listJournal(db));
+      // In sequence order, one bounded batch at a time, each marked synced
+      // before the next is sent (sync-batches.ts explains the limit).
+      const results: { status: string }[] = [];
+      for (const batch of syncBatches(unsynced)) {
+        const body = await call("admissions", { method: "POST", body: { records: batch.map((r) => ({
+          recordId: r.recordId, scannerId: r.scannerId, authorityEpoch: r.authorityEpoch, eventId: r.eventId, ticketId: r.ticketId,
+          packVersion: r.packVersion, sequence: r.sequence, admittedAt: r.admittedAt })) } });
+        await markSynced(db, body.results);
+        results.push(...body.results);
+        setJournal(await listJournal(db));
+      }
       setReachable(true);
-      const rejected = body.results.filter((r: { status: string }) => r.status === "rejected").length;
-      const conflicts = body.results.filter((r: { status: string }) => r.status === "conflict").length;
+      const rejected = results.filter((r) => r.status === "rejected").length;
+      const conflicts = results.filter((r) => r.status === "conflict").length;
       setMessage(rejected || conflicts
         ? { tone: "bad", text: `Synchronised with problems: ${conflicts} conflict(s), ${rejected} rejected. Tell the event manager.` }
         : { tone: "good", text: `Synchronised ${unsynced.length} admission(s).` });
       return rejected === 0;
     } catch (error) {
-      if ((error as { status?: number }).status === undefined) setReachable(false);
-      setMessage({ tone: "info", text: "Could not reach the server. Scans stay saved on this phone." });
+      // Batches already accepted stay marked; show what is left.
+      setJournal(await listJournal(db));
+      const status = (error as { status?: number }).status;
+      if (status === undefined) {
+        setReachable(false);
+        setMessage({ tone: "info", text: "Could not reach the server. Scans stay saved on this phone." });
+      } else {
+        // The server answered and refused. "Could not reach" would send staff
+        // looking for signal that is already there.
+        setMessage({ tone: "bad", text: `The server refused the upload (${status}). Scans stay saved on this phone. Tell the event manager.` });
+      }
       return false;
     }
   }, [call, db, device]);

@@ -48,6 +48,50 @@ export interface Reservation {
   readonly reservationExpiresAt: string;
   readonly overdue: boolean;
   readonly lines: readonly ReservationLine[];
+  /** The event as it is now, whatever its status. Present on a single-order
+   *  read, so the order's own pages survive the event leaving the catalogue. */
+  readonly event?: OrderEvent;
+}
+
+export interface OrderEvent {
+  readonly id: string;
+  readonly title: string;
+  readonly venueName: string;
+  readonly venueCity: string;
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly timezone: string;
+  /** DRAFT | PUBLISHED | SALES_CLOSED | CANCELLED */
+  readonly status: string;
+}
+
+/** What an order's own pages show about its event. */
+export interface OrderPageEvent {
+  readonly id: string;
+  readonly title: string;
+  readonly venueName: string;
+  readonly city: string;
+  readonly startsAt: string;
+  /** Set only when drawn from the order (the event has left the catalogue):
+   *  SALES_CLOSED or CANCELLED. Absent for a published event. */
+  readonly status?: string;
+}
+
+/**
+ * The event for an order's confirmation or payment page. The published
+ * catalogue when the event is still in it; otherwise the summary returned with
+ * the customer's OWN order, so closing sales or cancelling an event does not
+ * turn a customer's order page into "Page not found" mid-checkout.
+ */
+export function orderPageEvent(
+  catalogue: { id: string; title: string; venueName: string; city: string; startsAt: string } | undefined,
+  reservation: Reservation | undefined,
+): OrderPageEvent | undefined {
+  if (catalogue) return catalogue;
+  const event = reservation?.event;
+  if (!event || event.id !== reservation.eventId) return undefined;
+  return { id: event.id, title: event.title, venueName: event.venueName, city: event.venueCity,
+    startsAt: event.startsAt, status: event.status };
 }
 
 /** A refusal the customer should read, as opposed to a fault. The service's

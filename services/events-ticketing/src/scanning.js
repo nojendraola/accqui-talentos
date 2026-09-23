@@ -25,8 +25,10 @@
 //    preparation while it is the active device. It may still upload what it
 //    has. Nothing recovers automatically; staff escalate (migration 011).
 // 8. NO REFUND OR CANCELLATION STATE. A manual cash refund does not change a
-//    ticket's validity here; the manual admission procedure for that case is
-//    not decided and must be before live use.
+//    ticket's validity by itself. The admission procedure for it (DECISIONS,
+//    23 Sep 2026) is staff marking the ticket NOT VALID FOR ENTRY (017): the
+//    next pack leaves it out, and readiness warns while any pack the phone
+//    holds or may hold still lists it.
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { buildPack } from "./scanner-pack.js";
@@ -347,9 +349,32 @@ export class ScanningRepository {
       select count(*)::int as n from ticketing.payment_events e
         join ticketing.payment_intents p on p.provider_intent_id = e.provider_intent_id
         join ticketing.orders o on o.id = p.order_id
-       where o.event_id = $1 and e.outcome = 'ESCALATED'`, [eventId]);
+       where o.event_id = $1 and e.outcome = 'ESCALATED'
+         and not exists (select 1 from ticketing.attention_acknowledgements k
+                          where k.kind = 'PAYMENT_EVENT' and k.ref = e.provider_event_id)`, [eventId]);
     if (escalations.rows[0].n > 0) {
-      notes.push({ code: "PAYMENT_ESCALATIONS", message: `${escalations.rows[0].n} payment event(s) for this event were escalated for review. They do not block preparation; refunds and disputes are handled manually and do not change ticket validity.` });
+      notes.push({ code: "PAYMENT_ESCALATIONS", message: `${escalations.rows[0].n} payment event(s) for this event were escalated for review. They do not block preparation. Refunds and disputes are handled manually; a refunded ticket stays valid until staff mark it not valid for entry.` });
+    }
+
+    // A ticket marked not valid for entry is still admissible on the door phone
+    // while ANY pack the phone may hold lists it: the one it acknowledged, or a
+    // newer one prepared for it. The server record is not the phone's copy, so
+    // this clears only when the phone acknowledges a pack that leaves it out
+    // (tickets.js doorPackFor states the same rule per ticket). A note, not a
+    // blocker — a blocker here would stop the very pack that fixes it.
+    const revokedInPack = await client.query(`
+      select count(distinct r.ticket_id)::int as n, min(p.pack_version) as oldest,
+             max(d.acknowledged_pack_version) as acknowledged
+        from ticketing.scanner_packs p
+        join ticketing.scanner_devices d
+          on d.id = p.device_id and d.status = 'ACTIVE' and d.authority_epoch = p.authority_epoch
+        cross join lateral jsonb_array_elements(p.document->'tickets') as listed(entry)
+        join ticketing.ticket_entry_revocations r on r.ticket_id = (listed.entry->>'ticketId')::uuid
+       where p.event_id = $1 and p.pack_version >= coalesce(d.acknowledged_pack_version, 0)`, [eventId]);
+    if (revokedInPack.rows[0].n > 0) {
+      const { oldest, n, acknowledged } = revokedInPack.rows[0];
+      notes.push({ code: "PACK_LISTS_REVOKED_TICKETS", packVersion: oldest, count: n, phoneAcknowledgedPackVersion: acknowledged,
+        message: `${n} ticket(s) marked not valid for entry are still in a pack the door phone holds or may hold (v${oldest}). Prepare a new pack and make sure the phone downloads and acknowledges it; until then the phone would still admit them, including from a screenshot of the code.` });
     }
 
     const active = await client.query(
@@ -428,20 +453,37 @@ export class ScanningRepository {
     return out;
   }
 
+  /**
+   * When NEW payment attempts stop: the checkout window, counted from whichever
+   * came first — staff closing sales, or the event's own `sales_close_at`. An
+   * event nobody closed by hand still stops taking new payments after its
+   * published close, and cancelling a closed event does not reopen payment.
+   * Separate from `checkoutDeadline`, which governs pack readiness and is
+   * deliberately left as it was.
+   */
+  paymentDeadline(event) {
+    if (!this.timing) return null;
+    const closes = [event.sales_closed_at, event.sales_close_at].filter(Boolean).map((d) => d.getTime());
+    if (closes.length === 0) return null;
+    return new Date(Math.min(...closes) + this.timing.checkoutWindowSeconds * 1000);
+  }
+
   /** Refuse a NEW payment attempt after the checkout deadline. */
   async assertCheckoutOpen(orderId, { now = new Date() } = {}) {
     if (!this.timing) return;
     const { rows } = await this.pool.query(`
-      select e.status, e.sales_closed_at from ticketing.orders o join ticketing.events e on e.id = o.event_id
+      select e.status, e.sales_closed_at, e.sales_close_at
+        from ticketing.orders o join ticketing.events e on e.id = o.event_id
        where o.id = $1`, [orderId]);
     const event = rows[0];
-    if (!event || event.status !== "SALES_CLOSED") return;
+    if (!event) return;
+    const deadline = this.paymentDeadline(event);
+    if (!deadline) return;
     // An attempt already open may still complete; it is reconciled, not refused.
     const live = await this.pool.query(
       "select 1 from ticketing.payment_intents where order_id = $1 and status in ('REQUIRES_PAYMENT','PROCESSING')", [orderId]);
     if (live.rowCount > 0) return;
-    const deadline = this.checkoutDeadline(event);
-    if (deadline && now >= deadline) {
+    if (now >= deadline) {
       throw new ScanningError("Sales for this event have closed and the checkout window has ended.", "checkout_closed", 409);
     }
   }
@@ -566,7 +608,8 @@ export class ScanningRepository {
         select t.id, (a.record_id is not null) as admitted
           from ticketing.tickets t
           left join ticketing.ticket_admissions a on a.ticket_id = t.id
-         where t.event_id = $1 and t.status = 'ACTIVE'`, [eventId])).rows
+         where t.event_id = $1 and t.status = 'ACTIVE'
+           and not exists (select 1 from ticketing.ticket_entry_revocations r where r.ticket_id = t.id)`, [eventId])).rows
         .map((t) => ({ ticketId: t.id, state: t.admitted ? "ADMITTED" : "ADMISSIBLE" }));
 
       const version = (await client.query(

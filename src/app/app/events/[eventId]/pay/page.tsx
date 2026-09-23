@@ -11,7 +11,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Info, ShieldCheck } from "lucide-react";
 import { formatEventTime, formatPence } from "@/lib/events/preview-fixtures";
 import { findCatalogueEvent } from "@/lib/events/catalogue";
-import { beginPayment, findReservation, ReservationRefused } from "@/lib/events/reservations";
+import { beginPayment, findReservation, orderPageEvent, ReservationRefused } from "@/lib/events/reservations";
 import { PaymentPanel } from "./PaymentPanel";
 import { simulatePaymentAction } from "./actions";
 
@@ -25,11 +25,15 @@ type Props = {
 export default async function PayPage({ params, searchParams }: Props) {
   const { eventId } = await params;
   const { order: orderId } = await searchParams;
-  const event = await findCatalogueEvent(eventId);
-  if (!event || !orderId) notFound();
+  if (!orderId) notFound();
 
   const reservation = await findReservation(orderId);
-  if (!reservation) notFound();
+  if (!reservation || reservation.eventId !== eventId) notFound();
+  // The catalogue while the event is published; after sales close it has left
+  // the catalogue, and a checkout already in progress may still be paid inside
+  // the checkout window, so the page is drawn from the customer's own order.
+  const event = orderPageEvent(await findCatalogueEvent(eventId), reservation);
+  if (!event) notFound();
 
   // Already paid: send them to the confirmation rather than offering to pay
   // twice. The confirmation is the only screen that describes an order's state.

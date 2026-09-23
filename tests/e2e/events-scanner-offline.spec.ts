@@ -78,8 +78,8 @@ async function phoneStorage(page: Page) {
   }));
 }
 
-/** An event with event staff grants and two issued DEVELOPMENT test tickets (simulated payment). */
-async function seedEvent() {
+/** An event with event staff grants and `quantity` issued DEVELOPMENT test tickets (simulated payment). */
+async function seedEvent({ quantity = 2 }: { quantity?: number } = {}) {
   const member = `${MEMBER}-${Math.random().toString(36).slice(2, 8)}`;
   const asMember = { "x-accqui-member-ref": member };
   const start = new Date(Date.now() + 24 * 3600 * 1000);
@@ -87,13 +87,13 @@ async function seedEvent() {
     title: `Offline Scanner E2E ${Date.now()}`, description: "Scanner end-to-end test.", venueName: "Test Hall",
     venueAddress: "1 Test Street", venueCity: "Leeds", startsAt: start.toISOString(),
     endsAt: new Date(start.getTime() + 4 * 3600 * 1000).toISOString(), timezone: "Europe/London", entryConditions: [],
-    regularPence: 1200, minimumPence: 1000, allocation: 10 }, asStaff);
+    regularPence: 1200, minimumPence: 1000, allocation: Math.max(10, quantity) }, asStaff);
   await service("POST", `/v1/staff/events/${event.id}/transitions`, { to: "PUBLISHED" }, asStaff);
   for (const role of ["EVENT_MANAGER", "SCANNER_OPERATOR"]) {
     await service("POST", `/v1/staff/events/${event.id}/staff-grants`, { staffRef: STAFF_REF, role }, asStaff);
   }
   const published = await service<{ pricingVersion: number }>("GET", `/v1/events/${event.id}`);
-  const order = await service<{ id: string }>("POST", "/v1/orders", { eventId: event.id, quantity: 2, requestedPoints: 0,
+  const order = await service<{ id: string }>("POST", "/v1/orders", { eventId: event.id, quantity, requestedPoints: 0,
     pricingVersion: published.pricingVersion }, { ...asMember, "idempotency-key": `e2e-${Date.now()}-${member}` });
   await service("POST", `/v1/orders/${order.id}/payment`, undefined, asMember);
   await service("POST", `/v1/orders/${order.id}/payment/simulate`, { outcome: "succeeded" }, asMember);
@@ -101,7 +101,7 @@ async function seedEvent() {
   await expect.poll(async () => {
     tickets = (await service<{ tickets?: typeof tickets }>("GET", `/v1/orders/${order.id}/tickets`, undefined, asMember)).tickets ?? [];
     return tickets.length;
-  }, { timeout: 30_000 }).toBe(2);
+  }, { timeout: 30_000 }).toBe(quantity);
   const overview = () => service<{ admissionsReceived: number; packs: { scannerAcknowledged: boolean }[];
     devices: { label: string; status: string; authorityEpoch: number | null }[] }>(
     "GET", `/v1/event-staff/events/${event.id}/scanning`, undefined, asEventStaff);
@@ -144,12 +144,12 @@ async function pairPhone(staff: Page, phone: Page, eventId: string, browser: Bro
 }
 
 /** Staff: activate a device and prepare the final pack once the deadline passes. */
-async function activateAndPrepare(staff: Page, eventId: string, label: string) {
+async function activateAndPrepare(staff: Page, eventId: string, label: string, ticketCount = 2) {
   await staff.goto(`/staff/events/${eventId}`);
   await staff.getByTestId(`device-${label}`).getByRole("button", { name: "Activate" }).click();
   await expect(staff.getByTestId(`device-${label}`)).toContainText(/ACTIVE \(authority \d+\)/);
   const prepare = staff.getByRole("button", { name: "Prepare pack for the active device" });
-  const answer = staff.getByText(/recorded on the server with 2 ticket|The pack cannot be prepared yet/).first();
+  const answer = staff.getByText(new RegExp(`recorded on the server with ${ticketCount} ticket|The pack cannot be prepared yet`)).first();
   await expect.poll(async () => {
     await staff.reload();
     await prepare.click();
@@ -298,6 +298,40 @@ test("prepare online, scan offline, refuse repeats across a reload, synchronise 
   // The untouched second ticket still admits (not a blanket refusal).
   await scan(tickets[1].credential);
   await expect(phone.getByTestId("scan-result")).toHaveAttribute("data-decision", "ADMIT");
+
+  await Promise.all([staffContext.close(), phoneContext.close()]);
+});
+
+// One upload used to carry the whole backlog, and the booking service reads at
+// most 32 KiB per request: ~112 records. A phone that admitted more than that
+// offline was refused (413) on every sync, for ever. Admit well past that
+// limit offline, then prove every admission reaches the server.
+test("an offline backlog larger than one upload reaches the server in full", async ({ browser }) => {
+  const COUNT = 120;
+  test.setTimeout(360_000 + WINDOW_SECONDS * 1000);
+
+  const { event, tickets, overview } = await seedEvent({ quantity: COUNT });
+  const staffContext = await browser.newContext();
+  const staff = await staffContext.newPage();
+  await closeSales(staff, event.id);
+  const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const phone = await phoneContext.newPage();
+  const label = await pairPhone(staff, phone, event.id, browser);
+  await activateAndPrepare(staff, event.id, label, COUNT);
+  await installPack(phone);
+
+  await goTrulyOffline(phoneContext, phone);
+  await assertTrulyOffline(phone);
+  for (const [i, ticket] of tickets.entries()) {
+    await scanText(phone, ticket.credential);
+    await expect(phone.getByTestId("unsynced-count")).toHaveText(String(i + 1));
+  }
+  expect((await overview()).admissionsReceived).toBe(0);
+
+  await goBackOnline(phoneContext);
+  await phone.getByRole("button", { name: "Synchronise now" }).click();
+  await expect(phone.getByTestId("unsynced-count")).toHaveText("0", { timeout: 30_000 });
+  expect((await overview()).admissionsReceived).toBe(COUNT);
 
   await Promise.all([staffContext.close(), phoneContext.close()]);
 });

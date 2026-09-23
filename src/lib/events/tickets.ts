@@ -31,6 +31,8 @@ export interface IssuedTicket {
   readonly issuedAt: string;
   readonly validForEntry: boolean;
   readonly label: string;
+  /** Set when staff marked this ticket not valid for entry (migration 017). */
+  readonly entryRevokedAt?: string | null;
 }
 
 export interface IssuedOrder {

@@ -212,6 +212,7 @@ describe("staff authorization", { skip: DATABASE_URL ? false : "TEST_DATABASE_UR
     ["POST", `/v1/staff/events/${eventId}/transitions`, { to: "PUBLISHED", expectedVersion: 1 }],
     ["GET", `/v1/staff/events/${eventId}/audit`],
     ["GET", "/v1/staff/administration"],
+    ["POST", `/v1/staff/tickets/${randomUUID()}/entry-revocation`, { note: "Refunded by email" }],
   ];
 
   describe("an authorized staff member", () => {

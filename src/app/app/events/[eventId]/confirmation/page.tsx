@@ -23,7 +23,7 @@ import {
 } from "@/lib/events/preview-fixtures";
 import { findCatalogueEvent } from "@/lib/events/catalogue";
 import { memberPointsBalance } from "@/lib/events/reservations";
-import { findReservation } from "@/lib/events/reservations";
+import { findReservation, orderPageEvent } from "@/lib/events/reservations";
 import { orderTickets } from "@/lib/events/tickets";
 import { isLiveTicketing } from "@/lib/events/live-ticketing";
 import { RefundContact } from "@/components/events/RefundContact";
@@ -44,8 +44,7 @@ function clampInt(raw: string | undefined, fallback: number, min: number, max: n
 export default async function ConfirmationPage({ params, searchParams }: Props) {
   const { eventId } = await params;
   const query = await searchParams;
-  const event = await findCatalogueEvent(eventId);
-  if (!event) notFound();
+  const catalogueEvent = await findCatalogueEvent(eventId);
 
   // A REAL reservation, when one was made. Its figures come from the row in
   // PostgreSQL, not from the URL — so a hand-edited quantity cannot change what
@@ -57,6 +56,11 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
   // "you're going" for an order they cannot see. Ownership is enforced by the
   // service; this is the page not papering over the refusal.
   if (query.order && !reservation) notFound();
+  if (reservation && reservation.eventId !== eventId) notFound();
+  // After sales close (or a cancellation) the event leaves the catalogue; a
+  // customer returning from payment still sees their order, described from it.
+  const event = orderPageEvent(catalogueEvent, reservation);
+  if (!event) notFound();
 
   const issued = reservation?.fulfilmentStatus === "ISSUED" ? await orderTickets(reservation.id) : undefined;
   const issuedCount = issued?.tickets.length ?? 0;
@@ -74,6 +78,7 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
   //
   // Without an order (sample mode only) the page draws the sample basket from
   // the URL, against the labelled sample balance.
+  let unitPence: number;
   let quote: {
     quantity: number;
     regularTotalPence: number;
@@ -83,6 +88,7 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
     lines: readonly { ordinal: number; cashPence: number; discountPence: number; appliedPoints: number }[];
   };
   if (reservation) {
+    unitPence = reservation.regularPence;
     quote = {
       quantity: reservation.quantity,
       regularTotalPence: reservation.regularPence * reservation.quantity,
@@ -97,11 +103,14 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
       })),
     };
   } else {
+    // Sample mode only: priced from the published event, which must exist.
+    if (!catalogueEvent) notFound();
+    unitPence = catalogueEvent.regularPence;
     const sampleAvailable = balance.mode === "sample" ? balance.available : 0;
     const outcome = quoteTickets({
-      quantity: clampInt(query.quantity, 1, 1, Math.max(purchasableQuantity(event), 1)),
-      regularPence: event.regularPence,
-      minimumPence: event.minimumPence,
+      quantity: clampInt(query.quantity, 1, 1, Math.max(purchasableQuantity(catalogueEvent), 1)),
+      regularPence: catalogueEvent.regularPence,
+      minimumPence: catalogueEvent.minimumPence,
       requestedPoints: clampInt(query.points, 0, 0, sampleAvailable),
       availablePoints: sampleAvailable,
     });
@@ -176,11 +185,15 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
                   + new Date(reservation.reservationExpiresAt).toISOString().slice(11, 16) + " UTC")
             : "Sample order ACQ-DEMO-0001"}
         </span>
-        <h1>You&rsquo;re going to {event.title}</h1>
+        <h1>
+          {event.status === "CANCELLED" ? <>Your order for {event.title}</> : <>You&rsquo;re going to {event.title}</>}
+        </h1>
         <p>
           {quantity} {quantity === 1 ? "ticket" : "tickets"} ·{" "}
           {formatEventTime(event.startsAt)} · {event.venueName}, {event.city}
         </p>
+        {/* A fact, not a promise: the approved refund wording is below. */}
+        {event.status === "CANCELLED" ? <p data-testid="event-cancelled"><b>This event has been cancelled.</b></p> : null}
       </div>
 
       <div className="ev-detail">
@@ -190,7 +203,7 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
             <div className="ev-summary" style={{ borderTop: 0, paddingTop: 0 }}>
               <div className="ev-summary__row">
                 <span>
-                  {quantity} × {formatPence(reservation ? reservation.regularPence : event.regularPence)}
+                  {quantity} × {formatPence(unitPence)}
                 </span>
                 <span>{formatPence(quote.regularTotalPence)}</span>
               </div>
