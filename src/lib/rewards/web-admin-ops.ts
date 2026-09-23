@@ -5,7 +5,19 @@ import { z } from "zod";
 // independently re-checks the Supabase super_admin profile AND an active Cloud
 // SQL staff membership on every call; nothing here is authority on its own.
 
-export const WEB_ADMIN_COMMANDS = ["catalogue.partner.publish", "catalogue.partner.hide", "partner.suspend", "partner.reinstate"] as const;
+export const WEB_ADMIN_COMMANDS = [
+  "catalogue.profile.update",
+  "catalogue.location.create",
+  "catalogue.location.update",
+  "catalogue.offer.create",
+  "catalogue.offer.update",
+  "catalogue.partner.publish",
+  "catalogue.partner.hide",
+  "partner.suspend",
+  "partner.reinstate",
+  "campaign.approve",
+  "campaign.pause",
+] as const;
 export type WebAdminCommand = (typeof WEB_ADMIN_COMMANDS)[number];
 export const COMMANDS_REQUIRING_REASON: ReadonlySet<WebAdminCommand> = new Set(["catalogue.partner.hide", "partner.suspend", "partner.reinstate"]);
 
@@ -21,8 +33,52 @@ const business = z.object({
   activeOfferCount: z.number().int().min(0),
   ready: z.boolean(),
   readinessIssues: z.array(z.string()).max(20),
+  description: z.string().optional().default(""),
+  tags: z.array(z.string()).max(20).optional().default([]),
+  brandTint: z.string().optional().default("#10182b"),
+  version: z.number().int().min(0).optional().default(0),
+  activeJourneyCount: z.number().int().min(0).optional().default(0),
 });
 export type AdminBusiness = z.infer<typeof business>;
+
+const openingHour = z.object({
+  day: z.number().int().min(0).max(6),
+  opens: z.string().regex(/^\d{2}:\d{2}$/),
+  closes: z.string().regex(/^\d{2}:\d{2}$/),
+});
+
+const location = z.object({
+  id: z.uuid(), name: z.string(), address: z.string(), postcode: z.string(),
+  status: z.string(), latitude: z.number().optional(), longitude: z.number().optional(),
+  openingHours: z.array(openingHour).max(7), visible: z.boolean(), primary: z.boolean(),
+});
+
+const offer = z.object({
+  id: z.uuid(), title: z.string(), description: z.string(),
+  type: z.enum(["discount", "cashback", "gift", "points_bonus"]),
+  discountPercent: z.number().int().min(1).max(100).optional(),
+  pointsBonus: z.number().int().min(1).optional(), cashbackPence: z.number().int().min(1).optional(),
+  terms: z.string(), maxRedemptions: z.number().int().min(1).optional(),
+  status: z.enum(["draft", "active", "paused", "expired"]),
+  validFrom: z.string(), validTo: z.string(), pointsCost: z.number().int().min(1).optional(),
+  redemptionLimitPerMember: z.number().int().min(1).max(100),
+  voucherValidityMinutes: z.number().int().min(2).max(60),
+  fundingAttestationId: z.uuid().optional(), benefitSummary: z.string().optional(),
+  benefitValuePence: z.number().int().min(1).optional(),
+  benefitValueKind: z.enum(["fixed", "up_to"]).optional(), restrictionsSummary: z.string().optional(),
+});
+
+const journey = z.object({
+  id: z.uuid(), name: z.string(), status: z.string(), fundingStatus: z.string(),
+  visitsRequired: z.number().int().min(1), rewardPoints: z.number().int().min(0),
+  pointsPerVisit: z.number().int().min(0), windowDays: z.number().int().min(1),
+});
+
+const businessDetail = business.extend({
+  legalName: z.string(), locations: z.array(location).max(100), offers: z.array(offer).max(100),
+  journeys: z.array(journey).max(100),
+});
+export type AdminBusinessDetail = z.infer<typeof businessDetail>;
 
 const auditEntry = z.object({
   id: z.string(),
@@ -93,6 +149,10 @@ export function listAdminBusinesses(token: string, fetcher?: typeof fetch) {
   return call("/v1/web/admin/ops/local-catalogue/partners?limit=100", token, z.object({ items: z.array(business).max(100) }).transform((v) => v.items), {}, fetcher);
 }
 
+export function getAdminBusiness(token: string, partnerId: string, fetcher?: typeof fetch) {
+  return call(`/v1/web/admin/ops/local-catalogue/partners/${encodeURIComponent(partnerId)}`, token, businessDetail, {}, fetcher);
+}
+
 export function listAdminAudit(token: string, fetcher?: typeof fetch) {
   return call("/v1/web/admin/ops/audit?limit=50", token, z.object({ items: z.array(auditEntry).max(100) }).transform((v) => v.items), {}, fetcher);
 }
@@ -116,13 +176,18 @@ export function createRentEarningRule(
 
 export function runAdminCommand(
   token: string,
-  input: { type: WebAdminCommand; resourceId: string; reason?: string },
+  input: { type: WebAdminCommand; resourceId: string; reason?: string; payload?: Record<string, unknown> },
   idempotencyKey: string,
   fetcher?: typeof fetch,
 ) {
   return call("/v1/web/admin/ops/commands", token, outcome, {
     method: "POST",
     headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
-    body: JSON.stringify({ type: input.type, resourceId: input.resourceId, ...(input.reason ? { reason: input.reason } : {}) }),
+    body: JSON.stringify({
+      type: input.type,
+      resourceId: input.resourceId,
+      ...(input.reason ? { reason: input.reason } : {}),
+      ...(input.payload ? { payload: input.payload } : {}),
+    }),
   }, fetcher);
 }
