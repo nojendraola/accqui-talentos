@@ -52,7 +52,7 @@ function EventCard({ event }: { event: PreviewEvent }) {
         </dl>
         <div className="rh-event-card__foot">
           <span>From <strong>{formatPrice(event.regularPence)}</strong></span>
-          <Link href={`/app/events/${event.id}`}>View event <span aria-hidden="true">→</span></Link>
+          <Link href="/events">View live events <span aria-hidden="true">→</span></Link>
         </div>
       </div>
     </article>
@@ -68,7 +68,7 @@ export async function HomepageEvents() {
           <h3>The events are coming. The booking fee isn’t.</h3>
           <p>Every published Accqui ticket comes with a £0 Accqui booking fee.</p>
         </div>
-        <Link href="/auth/signup?next=/app/events">Join to hear first</Link>
+        <Link href="/events">View events</Link>
       </div>
     );
   }
@@ -88,7 +88,7 @@ export async function HomepageEvents() {
           <h3>Events are taking a moment to load.</h3>
           <p>The rest of Accqui is available. Try the events page again shortly.</p>
         </div>
-        <Link href="/app/events">Try events</Link>
+        <Link href="/events">Try events</Link>
       </div>
     );
   }
@@ -101,7 +101,7 @@ export async function HomepageEvents() {
           <h3>No events are on sale right now.</h3>
           <p>Published Accqui events will appear here as soon as tickets are available.</p>
         </div>
-        <Link href="/auth/signup?next=/app/events">Join to hear first</Link>
+        <Link href="/events">View events</Link>
       </div>
     );
   }

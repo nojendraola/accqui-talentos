@@ -116,7 +116,7 @@ export function HomeNavigation() {
         />
         <div className="rh-nav__links">
           <Link href="/rent-rewards">Rent rewards</Link>
-          <Link href="#events">Events</Link>
+          <Link href="/events">Events</Link>
           <Link href="#how-it-works">How it works</Link>
           <Link href="/partners">For businesses</Link>
         </div>
@@ -145,7 +145,7 @@ export function HomeNavigation() {
           <Link href="/rent-rewards" onClick={() => setOpen(false)}>
             Rent rewards
           </Link>
-          <Link href="#events" onClick={() => setOpen(false)}>
+          <Link href="/events" onClick={() => setOpen(false)}>
             Events · £0 booking fee
           </Link>
           <Link href="#how-it-works" onClick={() => setOpen(false)}>

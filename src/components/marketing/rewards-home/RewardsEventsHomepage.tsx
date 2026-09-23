@@ -188,7 +188,7 @@ export function RewardsEventsHomepage() {
             </Link>
             <div className="rh-reward-routes">
               <span>Or keep it closer to home.</span>
-              <Link href="/app/discover">
+              <Link href="/rent-rewards#live-rewards">
                 Explore local rewards{" "}
                 <ArrowRight size={16} aria-hidden="true" />
               </Link>
@@ -236,7 +236,7 @@ export function RewardsEventsHomepage() {
                 Pay for the ticket. Not the privilege of booking it. Use
                 eligible points to bring the ticket price down, too.
               </p>
-              <Link className="rh-button rh-button--mint" href="/app/events">
+              <Link className="rh-button rh-button--mint" href="/events">
                 Explore events <ArrowRight size={18} aria-hidden="true" />
               </Link>
               <span className="rh-events__note">
@@ -248,7 +248,7 @@ export function RewardsEventsHomepage() {
           <div className="rh-events__catalogue rh-section" data-reveal>
             <div className="rh-catalogue-heading">
               <h3>What’s on.</h3>
-              <Link href="/app/events">
+              <Link href="/events">
                 All events <ArrowRight size={17} aria-hidden="true" />
               </Link>
             </div>
@@ -399,8 +399,8 @@ export function RewardsEventsHomepage() {
           <div>
             <h2>For renters</h2>
             <Link href="/rent-rewards">Rent rewards</Link>
-            <Link href="/app/discover">Local rewards</Link>
-            <Link href="/app/events">Events</Link>
+            <Link href="/rent-rewards#live-rewards">Local rewards</Link>
+            <Link href="/events">Events</Link>
           </div>
           <div>
             <h2>Accqui</h2>
