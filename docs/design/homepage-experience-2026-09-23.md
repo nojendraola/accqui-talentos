@@ -131,3 +131,19 @@ Events payments, financial writes or unfinished Events inventory.
 - Web build `55290ffc-27e5-4cb0-8e3f-5a23b5fb3683`, candidate revision
   `accqui-web-production-candidate-00011-v67` and production revision
   `accqui-web-production-00011-4gp` passed acceptance on 23 September 2026.
+
+## Mobile 3D composition release
+
+- Phones no longer receive a scaled desktop stage. The copy is constrained to
+  the upper viewport and the animated reward card, points and ticket occupy a
+  deliberate lower portrait stage with a faster fade from copy to object.
+- The mobile renderer uses simplified bevels, lower radial geometry, six rather
+  than nine coins, a capped pixel ratio and 30fps motion. Desktop quality remains
+  unchanged.
+- The no-WebGL fallback now uses the same lower mobile stage, safe-area offsets
+  and Accqui brand treatment instead of appearing underneath the copy.
+- Exact 390×844 browser acceptance confirmed zero horizontal overflow, an
+  in-bounds headline and menu, an active canvas and all three scene transitions.
+- Web build `ff0658a8-d376-4656-84a3-fec99863d498`, candidate revision
+  `accqui-web-production-candidate-00012-b5l` and production revision
+  `accqui-web-production-00012-426` passed acceptance on 23 September 2026.

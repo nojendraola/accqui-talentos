@@ -19,7 +19,7 @@ Claim an owner and branch before changing code. One person owns a workstream at 
 | WALLET-01 | Apple and Google Wallet membership pass | Planned | Mobile/service repository branch | Identity bridge, ledger read API | Pass issuance and server-pushed balance updates |
 | GIFTCARD-01 | Authorised supplier integration | Commercial dependency | Separate service branch | Supplier contract | Catalogue, purchase, fulfilment, reconciliation and refund handling |
 | RELEASE-01 | Production launch and monitoring | Blocked | Integration/release branch | All launch gates | Feature flags, rollback, alerts, support and store/web release evidence |
-| HOME-01 | Public Rent Rewards + Events homepage and business journey (owner: Codex) | Public marketplace plus partner/event launch workspaces released in production build `55290ffc` on 23 September | Web: `ola/homepage-rent-rewards-events`, PR #104; API: `ola/public-catalogue-api` | Production currently has zero published partners and zero on-sale events; real launch content is the remaining dependency | Public partner/offer teasers and event facts; full offer terms, points costs, personal balances, redemption and checkout remain protected |
+| HOME-01 | Public Rent Rewards + Events homepage and business journey (owner: Codex) | Mobile-composed 3D homepage, public marketplace and launch workspaces released in production build `ff0658a8` on 23 September | Web: `ola/homepage-rent-rewards-events`, PR #104; API: `ola/public-catalogue-api` | Production currently has zero published partners and zero on-sale events; real launch content is the remaining dependency | Public partner/offer teasers and event facts; full offer terms, points costs, personal balances, redemption and checkout remain protected |
 | GCP-01 | Web hosting and platform consolidation (owner: Codex) | Production foundation and object baseline complete. All 261 private objects (185,232,055 bytes) reconcile by checksum; production Supabase remains authoritative | `ola/gcp-production-cutover`, PR #66 | Clean transformed production database snapshot and approved maintenance window | `accqui.com` and `www` use Firebase Hosting → Cloud Run. The GCP platform target remains isolated from the authoritative Rewards ledger. |
 | GCP-02 | Supabase application strangler — identity (owner: Codex) | Tenant import and Google/reset/disabled-user acceptance passed. Browser guards plus password, reset, callback and registration flows are provider-neutral and default-off; founder existing-password acceptance remains | `ola/gcp-production-cutover`, PR #66 | Founder-entered password acceptance, candidate email-action configuration and remaining application seams | Supabase default, exact-UID dual mode, then Identity Platform. Dual reset and non-Supabase registration fail closed to prevent split identities. The imported staging cohort has 302 accounts with only the founder active. |
 | GCP-03 | Supabase application strangler — platform repository (owner: Codex) | Waitlist reconciliation accepted. Community, recruitment, property, applicant portal, renter record, member and candidate-booking read shadows plus recruitment/record photo observations are implemented; secure direct-export transformation replaces the rejected managed-import path | `ola/gcp-production-cutover`, PR #66 | Approved source access; clean shadow restore; SQL application, reconciliation and remaining direct call sites | Cloud SQL and GCS adapters are observation-only and explicitly gated. Supabase remains sole writer; production activation, financial, rent and banking authority remain disabled. |
@@ -128,6 +128,19 @@ routes passed. Web build `55290ffc-27e5-4cb0-8e3f-5a23b5fb3683`, image
 `sha256:45ffff23…0dae1`, candidate revision
 `accqui-web-production-candidate-00011-v67` and production revision
 `accqui-web-production-00011-4gp` were accepted; production serves 100% of the
+new revision.
+
+23 September: HOME-01 replaced the scaled desktop WebGL treatment on phones
+with a portrait composition. Mobile copy now owns the upper viewport and the 3D
+card, points and ticket have a clear lower stage; the heading, menu and canvas
+fit without horizontal overflow at the accepted 390px viewport. Mobile rendering
+uses reduced geometry, six coins, a one-device-pixel ratio and a 30fps cap, with
+a branded fallback when WebGL is unavailable. The full 1,573-test suite,
+TypeScript, scoped lint, exact mobile browser checks and candidate/public routes
+passed. Web build `ff0658a8-d376-4656-84a3-fec99863d498`, image
+`sha256:a1244944…7f5df`, candidate revision
+`accqui-web-production-candidate-00012-b5l` and production revision
+`accqui-web-production-00012-426` were accepted; production serves 100% of the
 new revision.
 
 22 September: HOME-01 replaces the public root positioning with Rent Rewards
