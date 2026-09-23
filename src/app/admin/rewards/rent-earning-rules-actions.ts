@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireSuperAdmin } from "@/lib/admin/guards";
 import { createRentEarningRule } from "@/lib/rewards/web-admin-ops";
 import { supabaseServer } from "@/lib/supabase/server";
+import { isSuperAdminOperationsEnabled } from "@/app/admin/rewards/config";
 
 export type RentEarningRuleState = {
   status: "idle" | "done" | "failed";
@@ -23,6 +24,13 @@ export async function updateRentEarningRuleAction(
   previous: RentEarningRuleState,
   formData: FormData,
 ): Promise<RentEarningRuleState> {
+  if (!isSuperAdminOperationsEnabled()) {
+    return {
+      status: "failed",
+      message: "Super Admin operations are switched off in this environment.",
+      idempotencyKey: previous.idempotencyKey,
+    };
+  }
   const parsed = input.safeParse({
     pointsPerPound: formData.get("pointsPerPound"),
     monthlyMaxPoints: formData.get("monthlyMaxPoints"),

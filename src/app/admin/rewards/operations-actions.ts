@@ -7,6 +7,7 @@ import { requireSuperAdmin } from "@/lib/admin/guards";
 import { COMMANDS_REQUIRING_REASON, runAdminCommand, WEB_ADMIN_COMMANDS } from "@/lib/rewards/web-admin-ops";
 import type { WebAdminCommand } from "@/lib/rewards/web-admin-ops";
 import { supabaseServer } from "@/lib/supabase/server";
+import { isSuperAdminOperationsEnabled } from "@/app/admin/rewards/config";
 
 export type AdminCommandState = { status: "idle" | "done" | "pending" | "failed"; message: string; idempotencyKey: string };
 
@@ -18,6 +19,9 @@ const input = z.object({
 });
 
 export async function adminCommandAction(previous: AdminCommandState, formData: FormData): Promise<AdminCommandState> {
+  if (!isSuperAdminOperationsEnabled()) {
+    return { status: "failed", message: "Super Admin operations are switched off in this environment.", idempotencyKey: previous.idempotencyKey };
+  }
   const parsed = input.safeParse({
     type: formData.get("type"),
     resourceId: formData.get("resourceId"),
@@ -72,6 +76,9 @@ async function runCatalogueCommand(
   command: { type: WebAdminCommand; resourceId: string; payload?: Record<string, unknown> },
   idempotencyKey: string,
 ): Promise<never> {
+  if (!isSuperAdminOperationsEnabled()) {
+    redirect("/admin/rewards/partners?error=disabled");
+  }
   let saved = false;
   try {
     const token = await currentAdminToken();
@@ -85,6 +92,7 @@ async function runCatalogueCommand(
 }
 
 export async function updateAdminBusinessProfile(formData: FormData): Promise<never> {
+  if (!isSuperAdminOperationsEnabled()) redirect("/admin/rewards/partners?error=disabled");
   const parsed = z.object({
     partnerId: adminId, idempotencyKey: adminId,
     displayName: z.string().trim().min(1).max(200), category: z.string().trim().min(1).max(120),
@@ -109,6 +117,7 @@ function openingHours(formData: FormData): string {
 }
 
 export async function saveAdminLocation(formData: FormData): Promise<never> {
+  if (!isSuperAdminOperationsEnabled()) redirect("/admin/rewards/partners?error=disabled");
   const partnerId = adminId.parse(formData.get("partnerId"));
   const existingId = formData.get("locationId");
   const locationId = typeof existingId === "string" && existingId ? adminId.parse(existingId) : crypto.randomUUID();
@@ -127,6 +136,7 @@ export async function saveAdminLocation(formData: FormData): Promise<never> {
 }
 
 export async function saveAdminOffer(formData: FormData): Promise<never> {
+  if (!isSuperAdminOperationsEnabled()) redirect("/admin/rewards/partners?error=disabled");
   const partnerId = adminId.parse(formData.get("partnerId"));
   const existingId = formData.get("offerId");
   const offerId = typeof existingId === "string" && existingId ? adminId.parse(existingId) : crypto.randomUUID();

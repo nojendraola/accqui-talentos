@@ -1,0 +1,93 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  requireSuperAdmin: vi.fn(),
+  server: vi.fn(),
+  runAdminCommand: vi.fn(),
+  revalidate: vi.fn(),
+  redirect: vi.fn((destination: string) => {
+    throw new Error(`redirect:${destination}`);
+  }),
+}));
+
+vi.mock("@/lib/admin/guards", () => ({ requireSuperAdmin: mocks.requireSuperAdmin }));
+vi.mock("@/lib/supabase/server", () => ({ supabaseServer: mocks.server }));
+vi.mock("@/lib/rewards/web-admin-ops", () => ({
+  WEB_ADMIN_COMMANDS: ["catalogue.partner.publish", "catalogue.profile.update"],
+  COMMANDS_REQUIRING_REASON: new Set<string>(),
+  runAdminCommand: mocks.runAdminCommand,
+}));
+vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
+vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
+
+import {
+  adminCommandAction,
+  updateAdminBusinessProfile,
+} from "@/app/admin/rewards/operations-actions";
+
+const actorId = "00000000-0000-4000-8000-000000000010";
+const partnerId = "00000000-0000-4000-8000-000000000012";
+const key = "9f3a7489-74ca-4ca0-96ed-c6f81f09ad24";
+const initial = { status: "idle" as const, message: "", idempotencyKey: key };
+
+function commandForm() {
+  const form = new FormData();
+  form.set("type", "catalogue.partner.publish");
+  form.set("resourceId", partnerId);
+  form.set("idempotencyKey", key);
+  return form;
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubEnv("REWARDS_SUPER_ADMIN_OPERATIONS_ENABLED", "true");
+  mocks.requireSuperAdmin.mockResolvedValue({ userId: actorId, email: "founder@example.test", role: "super_admin" });
+  mocks.server.mockResolvedValue({ auth: { getSession: vi.fn(async () => ({ data: { session: {
+    access_token: "live-session",
+    user: { id: actorId },
+  } } })) } });
+  mocks.runAdminCommand.mockResolvedValue({ state: "ok", data: {
+    status: "authorised",
+    auditId: "audit-1",
+    resourceId: partnerId,
+  } });
+});
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe("Super Admin catalogue operation actions", () => {
+  it("fails closed before authentication and downstream calls when disabled", async () => {
+    vi.stubEnv("REWARDS_SUPER_ADMIN_OPERATIONS_ENABLED", "false");
+    await expect(adminCommandAction(initial, commandForm())).resolves.toMatchObject({
+      status: "failed",
+      message: expect.stringContaining("switched off"),
+    });
+    expect(mocks.requireSuperAdmin).not.toHaveBeenCalled();
+    expect(mocks.server).not.toHaveBeenCalled();
+    expect(mocks.runAdminCommand).not.toHaveBeenCalled();
+  });
+
+  it("preserves the existing super-admin session and downstream authorization when enabled", async () => {
+    await expect(adminCommandAction(initial, commandForm())).resolves.toMatchObject({ status: "done" });
+    expect(mocks.requireSuperAdmin).toHaveBeenCalledOnce();
+    expect(mocks.runAdminCommand).toHaveBeenCalledWith(
+      "live-session",
+      { type: "catalogue.partner.publish", resourceId: partnerId, reason: undefined },
+      key,
+    );
+  });
+
+  it.each(["ordinary admin", "renter"])("denies a %s before the downstream API", async () => {
+    mocks.requireSuperAdmin.mockRejectedValue(new Error("forbidden"));
+    await expect(adminCommandAction(initial, commandForm())).resolves.toMatchObject({ status: "failed" });
+    expect(mocks.runAdminCommand).not.toHaveBeenCalled();
+  });
+
+  it("blocks a forged direct editor action before parsing or downstream access", async () => {
+    vi.stubEnv("REWARDS_SUPER_ADMIN_OPERATIONS_ENABLED", "false");
+    await expect(updateAdminBusinessProfile(new FormData())).rejects.toThrow("redirect:/admin/rewards/partners?error=disabled");
+    expect(mocks.requireSuperAdmin).not.toHaveBeenCalled();
+    expect(mocks.server).not.toHaveBeenCalled();
+    expect(mocks.runAdminCommand).not.toHaveBeenCalled();
+  });
+});
