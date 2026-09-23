@@ -183,7 +183,7 @@ export function normalizeDealAnalysis(value: unknown): DealAnalysisResult {
         DEAL_ASSISTANT_ELIGIBLE_DAYS.includes(day as DealAssistantEligibleDay))
       .sort((a, b) => DEAL_ASSISTANT_ELIGIBLE_DAYS.indexOf(a) - DEAL_ASSISTANT_ELIGIBLE_DAYS.indexOf(b));
 
-  if (parsed.eligibleDays !== null && eligibleDays.length !== new Set(parsed.eligibleDays.map((day) => day.trim().toLowerCase())).size) {
+  if (eligibleDays !== null && parsed.eligibleDays !== null && eligibleDays.length !== new Set(parsed.eligibleDays.map((day) => day.trim().toLowerCase())).size) {
     warnings.push("One or more unrecognised eligible days were omitted.");
   }
 

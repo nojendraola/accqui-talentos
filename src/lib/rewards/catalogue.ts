@@ -9,6 +9,47 @@ export type RewardPartner = {
   points: number;
   tint: string;
   repeatVisit: string;
+  google?: GooglePlaceEnrichment;
+};
+
+export type GooglePlaceAttribution = {
+  displayName: string;
+  uri: string;
+};
+
+export type GooglePlacePhoto = {
+  url: string;
+  attributions: readonly GooglePlaceAttribution[];
+};
+
+export type GooglePlaceReview = {
+  authorName: string;
+  authorUri: string;
+  rating: number;
+  relativeTime: string;
+  text: string;
+  googleMapsUri?: string;
+};
+
+export type GooglePlaceEnrichment = {
+  placeId: string;
+  displayName: string;
+  formattedAddress: string;
+  phone?: string;
+  websiteUri?: string;
+  googleMapsUri: string;
+  primaryType?: string;
+  priceLevel?: string;
+  rating?: number;
+  userRatingCount?: number;
+  openNow?: boolean;
+  weekdayDescriptions: readonly string[];
+  serviceOptions: readonly string[];
+  accessibilityOptions: readonly string[];
+  photoUrl?: string;
+  photoAttributions: readonly GooglePlaceAttribution[];
+  photos: readonly GooglePlacePhoto[];
+  reviews: readonly GooglePlaceReview[];
 };
 
 export type PointsActivity = {

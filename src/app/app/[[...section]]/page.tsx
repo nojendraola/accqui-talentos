@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- Google Place photo URLs are short-lived, signed and deliberately not optimised or cached. */
 import type { Metadata } from "next";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
@@ -31,6 +32,7 @@ import { EventsEntryCard } from "@/components/events/EventsEntryCard";
 import { PartnersJourneyNav } from "@/components/events/PartnersJourneyNav";
 import { isEventsSurfaceEnabled, isOnSale } from "@/lib/events/preview-fixtures";
 import { listCatalogueEvents } from "@/lib/events/catalogue";
+import { enrichPartnersWithGoogle } from "@/lib/rewards/google-places";
 // The Partners area renders the shared journey navigation and Events entry
 // card, so it needs their stylesheet as well as the Events subtree does.
 import "@/app/designs/events.css";
@@ -90,13 +92,14 @@ function HomePage({ rewards }: { rewards: RewardsViewModel }) {
 // shared journey navigation (including My tickets) and an entry into Events.
 // With the preview off, this renders exactly as main does.
 async function DiscoverPage({ rewards }: { rewards: RewardsViewModel }) {
+  const partners = await enrichPartnersWithGoogle(rewards.partners);
   let favourites: string[] | null = null;
   let recents: RewardsViewModel["partners"][number][] = [];
   if (rewards.mode === "live") {
     try {
       const state = await getMemberDiscoveryState();
       favourites = state.favourites;
-      recents = state.recents.map((item) => rewards.partners.find((partner) => partner.slug === item.partnerId)).filter((partner): partner is RewardsViewModel["partners"][number] => Boolean(partner)).slice(0, 6);
+      recents = state.recents.map((item) => partners.find((partner) => partner.slug === item.partnerId)).filter((partner): partner is RewardsViewModel["partners"][number] => Boolean(partner)).slice(0, 6);
     } catch { /* Unknown is not an empty saved list. */ }
   }
   // ENABLEMENT, not preview. The journey navigation and the Events entry point
@@ -122,7 +125,7 @@ async function DiscoverPage({ rewards }: { rewards: RewardsViewModel }) {
       <PageHead eyebrow="Local discovery" title="Find a new favourite." copy="Explore independent places, everyday offers and reasons to return." />
       {eventsEnabled ? <EventsEntryCard count={onSaleCount} /> : null}
       {recents.length > 0 ? <section className="rewards-recents" aria-labelledby="recently-viewed-title"><h2 id="recently-viewed-title">Recently viewed</h2><div>{recents.map((partner) => <Link key={partner.slug} href={`/app/partner/${partner.slug}`}><strong>{partner.name}</strong><span>{partner.category}</span></Link>)}</div></section> : null}
-      <DiscoveryFilters partners={[...rewards.partners]} initialFavourites={favourites} />
+      <DiscoveryFilters partners={partners} initialFavourites={favourites} />
     </>
   );
 }
@@ -178,7 +181,8 @@ function AccountPage() {
 // navigation (including My tickets) belongs here too. The partner itself comes
 // from the live catalogue.
 async function PartnerPage({ slug, rewards }: { slug?: string; rewards: RewardsViewModel }) {
-  const partner = rewards.partners.find((item) => item.slug === slug);
+  const basePartner = rewards.partners.find((item) => item.slug === slug);
+  const partner = basePartner ? (await enrichPartnersWithGoogle([basePartner]))[0] : undefined;
   if (partner && rewards.mode === "live") {
     // Recently viewed (and the business's aggregate view count) are recorded
     // after the response so they never slow the page or fail it.
@@ -190,7 +194,13 @@ async function PartnerPage({ slug, rewards }: { slug?: string; rewards: RewardsV
   return <>
     {isEventsSurfaceEnabled() ? <PartnersJourneyNav active="partners" /> : null}
     <Link className="rewards-back" href="/app/discover">← Back to discovery</Link>
-    <section className="rewards-partner-hero" style={{ background: partner.tint }}><span>{partner.category}</span><h1>{partner.name}</h1><p>{partner.detail}</p><div><MapPin size={18} aria-hidden /> {partner.area}</div></section>
+    <section className={`rewards-partner-hero${partner.google?.photoUrl ? " has-google-photo" : ""}`} style={{ background: partner.tint }}>
+      {partner.google?.photoUrl ? <div className="rewards-google-photo"><img src={partner.google.photoUrl} alt={`${partner.name} from Google`} />{partner.google.photoAttributions.length ? <small>Photo: {partner.google.photoAttributions.map((item, index) => <span key={item.uri}>{index ? ", " : ""}<a href={item.uri} target="_blank" rel="noreferrer">{item.displayName}</a></span>)}</small> : null}</div> : null}
+      <div><span>{partner.category}</span><h1>{partner.name}</h1><p>{partner.detail}</p><div><MapPin size={18} aria-hidden /> {partner.google?.formattedAddress ?? partner.area}</div>{partner.google ? <small className="rewards-google-attribution">Details from Google</small> : null}</div>
+    </section>
+    {partner.google ? <section className="rewards-google-place" aria-labelledby="google-place-title"><div><span>Google business details</span><h2 id="google-place-title">Plan your visit</h2>{partner.google.openNow !== undefined ? <strong className={partner.google.openNow ? "is-open" : "is-closed"}>{partner.google.openNow ? "Open now" : "Closed now"}</strong> : null}</div><div className="rewards-google-place__facts">{partner.google.rating !== undefined ? <p><b>{partner.google.rating.toFixed(1)} ★</b>{partner.google.userRatingCount ? ` from ${partner.google.userRatingCount.toLocaleString("en-GB")} Google reviews` : " on Google"}</p> : null}{partner.google.primaryType ? <p><b>{partner.google.primaryType}</b>{partner.google.priceLevel ? ` · ${partner.google.priceLevel}` : ""}</p> : null}{partner.google.phone ? <a href={`tel:${partner.google.phone}`}>{partner.google.phone}</a> : null}<a href={partner.google.googleMapsUri} target="_blank" rel="noreferrer">Directions in Google Maps ↗</a>{partner.google.websiteUri ? <a href={partner.google.websiteUri} target="_blank" rel="noreferrer">Visit website ↗</a> : null}</div>{partner.google.weekdayDescriptions.length ? <details><summary>Opening hours</summary><ul>{partner.google.weekdayDescriptions.map((day) => <li key={day}>{day}</li>)}</ul></details> : null}{partner.google.serviceOptions.length ? <div className="rewards-google-place__chips">{partner.google.serviceOptions.map((item) => <span key={item}>{item}</span>)}</div> : null}{partner.google.accessibilityOptions.length ? <div><h3>Accessibility</h3><ul>{partner.google.accessibilityOptions.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}<small className="rewards-google-attribution">Google</small></section> : null}
+    {partner.google?.photos.length && partner.google.photos.length > 1 ? <section className="rewards-google-gallery" aria-labelledby="google-gallery-title"><div><span>From Google</span><h2 id="google-gallery-title">Inside the place</h2></div><div>{partner.google.photos.slice(1, 5).map((photo) => <figure key={photo.url}><img src={photo.url} alt="" />{photo.attributions.length ? <figcaption>Photo: {photo.attributions.map((item, index) => <span key={item.uri}>{index ? ", " : ""}<a href={item.uri} target="_blank" rel="noreferrer">{item.displayName}</a></span>)}</figcaption> : <figcaption>Google</figcaption>}</figure>)}</div></section> : null}
+    {partner.google?.reviews.length ? <section className="rewards-google-reviews" aria-labelledby="google-reviews-title"><div><span>Google reviews</span><h2 id="google-reviews-title">What visitors say</h2></div><div>{partner.google.reviews.map((review) => <blockquote key={`${review.authorUri}-${review.relativeTime}`}><div><a href={review.authorUri} target="_blank" rel="noreferrer">{review.authorName}</a><span>{review.rating.toFixed(1)} ★ · {review.relativeTime}</span></div><p>{review.text}</p>{review.googleMapsUri ? <a href={review.googleMapsUri} target="_blank" rel="noreferrer">Read on Google Maps ↗</a> : null}</blockquote>)}</div><small className="rewards-google-attribution">Reviews from Google</small></section> : null}
     <section className="rewards-partner-offers" aria-labelledby="partner-offers-title">
       <h2 id="partner-offers-title">Rewards here</h2>
       {offers.length > 0 ? offers.map((offer) => <Link key={offer.id} href={`/app/offer/${offer.id}`}><span><strong>{offer.title}</strong><small>{offer.description}</small></span><b>{offer.pointsCost !== undefined ? `${offer.pointsCost.toLocaleString("en-GB")} pts` : "Member offer"}</b></Link>) : <p>No rewards are published here right now. Save this place to find it again.</p>}

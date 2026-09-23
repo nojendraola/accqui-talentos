@@ -107,12 +107,18 @@
 .rewards-chips button.is-active { color: #fff; border-color: var(--rw-navy); background: var(--rw-navy); }
 .rewards-place-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
 .rewards-place-card { display: grid; grid-template-columns: 96px 1fr 24px; gap: 16px; align-items: center; padding: 12px; border: 1px solid var(--rw-line); border-radius: 18px; background: #fff; color: var(--rw-ink); text-decoration: none; }
-.rewards-place-card__art { display: grid; place-items: center; aspect-ratio: 1; border-radius: 14px; font-size: 32px; font-weight: 800; }
+.rewards-place-card__art { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 14px; overflow: hidden; font-size: 32px; font-weight: 800; }
+.rewards-place-card__art img { width: 100%; height: 100%; object-fit: cover; }
+.rewards-place-card__art small { position: absolute; right: 5px; bottom: 5px; padding: 2px 5px; border-radius: 4px; color: #202124; background: rgba(255,255,255,.9); font-size: 8px; font-weight: 700; }
 .rewards-place-card__body { display: grid; gap: 3px; min-width: 0; }
 .rewards-place-card__body .rewards-place-card__meta { color: var(--rw-muted); font-size: 10px; text-transform: uppercase; letter-spacing: .07em; }
 .rewards-place-card__body strong { font-size: 17px; }
 .rewards-place-card__body b { margin-top: 4px; color: #2749d2; font-size: 13px; }
 .rewards-place-card__body > span:last-child { color: var(--rw-muted); font-size: 11px; }
+.rewards-place-card__body .is-open, .rewards-google-place .is-open { color: #137333; font-weight: 750; }
+.rewards-place-card__body .is-closed, .rewards-google-place .is-closed { color: #b3261e; font-weight: 750; }
+.rewards-google-photo-credit { margin: -5px 12px 5px; color: #5f6368; font-size: 9px; }
+.rewards-google-photo-credit a { color: inherit; }
 .rewards-empty { padding: 36px; text-align: center; }
 .rewards-launch-empty { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 22px; border: 1px solid var(--rw-line); border-radius: 18px; background: linear-gradient(135deg, #fff, #f7f9fd); }
 .rewards-launch-empty--compact { margin-bottom: 22px; }
@@ -222,6 +228,38 @@
 .rewards-partner-hero h1 { margin: 8px 0 0; font-size: clamp(42px, 7vw, 72px); line-height: .95; letter-spacing: -.055em; }
 .rewards-partner-hero p { margin: 8px 0 20px; }
 .rewards-partner-hero div { display: flex; align-items: center; gap: 7px; font-size: 12px; }
+.rewards-partner-hero.has-google-photo { display: grid; grid-template-columns: minmax(260px, .9fr) minmax(0, 1.1fr); gap: clamp(24px, 5vw, 58px); align-items: end; }
+.rewards-partner-hero.has-google-photo > div { display: block; }
+.rewards-google-photo { position: relative; align-self: stretch; min-height: 250px; border-radius: 19px; overflow: hidden; background: rgba(255,255,255,.3); }
+.rewards-google-photo img { width: 100%; height: 100%; min-height: 250px; object-fit: cover; }
+.rewards-google-photo small { position: absolute; right: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 4px 7px; border-radius: 5px; color: #202124; background: rgba(255,255,255,.92); font-size: 9px; }
+.rewards-google-photo a { color: inherit; }
+.rewards-google-attribution { display: block; margin-top: 10px; color: #5f6368; font-size: 10px; font-weight: 700; }
+.rewards-google-place { display: grid; grid-template-columns: 1.1fr 1fr; gap: 18px 30px; margin: 18px 0; padding: clamp(22px, 4vw, 34px); border: 1px solid var(--rw-line); border-radius: 20px; background: #fff; }
+.rewards-google-place > div:first-child > span { color: var(--rw-muted); font-size: 10px; font-weight: 750; text-transform: uppercase; letter-spacing: .1em; }
+.rewards-google-place h2 { margin: 7px 0; font-size: 25px; }
+.rewards-google-place__facts { display: grid; align-content: start; gap: 7px; }
+.rewards-google-place__facts p { margin: 0; color: var(--rw-muted); font-size: 13px; }
+.rewards-google-place__facts a { color: #2749d2; font-size: 13px; font-weight: 700; text-decoration: none; }
+.rewards-google-place details { padding-top: 14px; border-top: 1px solid var(--rw-line); }
+.rewards-google-place summary { cursor: pointer; font-weight: 750; }
+.rewards-google-place ul { display: grid; gap: 5px; margin: 12px 0 0; padding-left: 18px; color: var(--rw-muted); font-size: 12px; }
+.rewards-google-place__chips { display: flex; flex-wrap: wrap; align-content: start; gap: 7px; padding-top: 14px; border-top: 1px solid var(--rw-line); }
+.rewards-google-place__chips span { padding: 6px 9px; border-radius: 999px; background: #f1f3f4; color: #3c4043; font-size: 10px; }
+.rewards-google-gallery, .rewards-google-reviews { margin: 18px 0; padding: clamp(22px, 4vw, 34px); border: 1px solid var(--rw-line); border-radius: 20px; background: #fff; }
+.rewards-google-gallery > div:first-child > span, .rewards-google-reviews > div:first-child > span { color: var(--rw-muted); font-size: 10px; font-weight: 750; text-transform: uppercase; letter-spacing: .1em; }
+.rewards-google-gallery h2, .rewards-google-reviews h2 { margin: 7px 0 18px; font-size: 25px; }
+.rewards-google-gallery > div:last-child { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
+.rewards-google-gallery figure { position: relative; min-width: 0; margin: 0; border-radius: 13px; overflow: hidden; background: #f1f3f4; }
+.rewards-google-gallery img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.rewards-google-gallery figcaption { position: absolute; right: 5px; bottom: 5px; max-width: calc(100% - 10px); padding: 3px 5px; border-radius: 4px; color: #202124; background: rgba(255,255,255,.9); font-size: 8px; }
+.rewards-google-gallery a { color: inherit; }
+.rewards-google-reviews > div:nth-child(2) { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.rewards-google-reviews blockquote { margin: 0; padding: 17px; border-radius: 14px; background: #f8f9fa; }
+.rewards-google-reviews blockquote > div { display: grid; gap: 3px; }
+.rewards-google-reviews blockquote a { color: #2749d2; font-size: 11px; font-weight: 750; }
+.rewards-google-reviews blockquote span { color: var(--rw-muted); font-size: 10px; }
+.rewards-google-reviews blockquote p { display: -webkit-box; margin: 14px 0; overflow: hidden; color: #3c4043; font-size: 12px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 6; }
 .rewards-partner-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 15px; margin-top: 15px; }
 .rewards-partner-grid section, .rewards-terms { padding: 26px; border: 1px solid var(--rw-line); border-radius: 20px; background: #fff; }
 .rewards-partner-grid h2 { margin: 10px 0; font-size: 28px; }
@@ -429,6 +467,13 @@
   .partner-metrics { grid-template-columns: 1fr; }
   .partner-code-card { padding: 25px; }
   .partner-code-card form > div { flex-direction: column; }
+}
+
+@media (max-width: 700px) {
+  .rewards-partner-hero.has-google-photo, .rewards-google-place { grid-template-columns: 1fr; }
+  .rewards-google-photo { min-height: 210px; }
+  .rewards-google-gallery > div:last-child { grid-template-columns: repeat(2, 1fr); }
+  .rewards-google-reviews > div:nth-child(2) { grid-template-columns: 1fr; }
 }
 
 /* Rent evidence journey (web V1). */

@@ -136,7 +136,7 @@ describe("Vertex Gemini deal adapter", () => {
   it("aborts a stalled request at the configured timeout", async () => {
     vi.useFakeTimers();
     const transport: DealAssistantGeminiTransport = {
-      generate: vi.fn((_prompt, signal) => new Promise((_resolve, reject) => {
+      generate: vi.fn((_prompt, signal) => new Promise<never>((_resolve, reject) => {
         signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
       })),
     };
