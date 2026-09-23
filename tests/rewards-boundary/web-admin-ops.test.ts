@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { listAdminBusinesses, runAdminCommand } from "@/lib/rewards/web-admin-ops";
+import { createRentEarningRule, getCurrentRentEarningRule, listAdminBusinesses, runAdminCommand } from "@/lib/rewards/web-admin-ops";
 
 const fetchMock = vi.fn();
 const partnerId = "62b4f614-b8ed-46f9-b46f-8ded74139b47";
@@ -40,5 +40,25 @@ describe("web admin operations client", () => {
     vi.stubEnv("REWARDS_API_BASE_URL", "");
     await expect(listAdminBusinesses("tok", fetchMock)).resolves.toEqual({ state: "unavailable" });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("reads and creates immutable rent earning-rule versions", async () => {
+    const rule = { version: 3, pointsPerPound: 2, monthlyMaxPoints: 1800, effectiveAt: "2026-09-23T01:00:00.000Z", createdAt: "2026-09-23T01:00:00.000Z" };
+    fetchMock.mockResolvedValueOnce(Response.json(rule)).mockResolvedValueOnce(Response.json({ ...rule, version: 4 }, { status: 201 }));
+
+    await expect(getCurrentRentEarningRule("tok", fetchMock)).resolves.toEqual({ state: "ok", data: rule });
+    await expect(createRentEarningRule("tok", { pointsPerPound: 2, monthlyMaxPoints: 1800, reason: "Launch economics adjustment" }, key, fetchMock))
+      .resolves.toEqual({ state: "ok", data: { ...rule, version: 4 } });
+
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("https://rewards.example.test/v1/web/admin/ops/rent-earning-rules/current");
+    const [url, init] = fetchMock.mock.calls[1] as [URL, RequestInit & { headers: Record<string, string> }];
+    expect(String(url)).toBe("https://rewards.example.test/v1/web/admin/ops/rent-earning-rules");
+    expect(init.headers).toMatchObject({ authorization: "Bearer tok", "idempotency-key": key, "content-type": "application/json" });
+    expect(JSON.parse(String(init.body))).toEqual({ pointsPerPound: 2, monthlyMaxPoints: 1800, reason: "Launch economics adjustment" });
+  });
+
+  it("rejects earning rules outside the super-admin contract", async () => {
+    fetchMock.mockResolvedValue(Response.json({ version: 1, pointsPerPound: 1, monthlyMaxPoints: 3001, effectiveAt: "2026-09-23T01:00:00.000Z", createdAt: "2026-09-23T01:00:00.000Z" }));
+    await expect(getCurrentRentEarningRule("tok", fetchMock)).resolves.toEqual({ state: "unavailable" });
   });
 });

@@ -37,6 +37,15 @@ const auditEntry = z.object({
 });
 export type AdminAuditEntry = z.infer<typeof auditEntry>;
 
+const rentEarningRule = z.object({
+  version: z.number().int().min(1),
+  pointsPerPound: z.number().int().min(1).max(10),
+  monthlyMaxPoints: z.number().int().min(100).max(3_000),
+  effectiveAt: z.iso.datetime(),
+  createdAt: z.iso.datetime(),
+});
+export type RentEarningRule = z.infer<typeof rentEarningRule>;
+
 const outcome = z.discriminatedUnion("status", [
   z.object({ status: z.literal("authorised"), auditId: z.string(), resourceId: z.string() }),
   z.object({ status: z.literal("pending_server_authorisation"), auditId: z.string(), requestId: z.string(), serverContract: z.string(), resourceId: z.string() }),
@@ -86,6 +95,23 @@ export function listAdminBusinesses(token: string, fetcher?: typeof fetch) {
 
 export function listAdminAudit(token: string, fetcher?: typeof fetch) {
   return call("/v1/web/admin/ops/audit?limit=50", token, z.object({ items: z.array(auditEntry).max(100) }).transform((v) => v.items), {}, fetcher);
+}
+
+export function getCurrentRentEarningRule(token: string, fetcher?: typeof fetch) {
+  return call("/v1/web/admin/ops/rent-earning-rules/current", token, rentEarningRule, {}, fetcher);
+}
+
+export function createRentEarningRule(
+  token: string,
+  input: { pointsPerPound: number; monthlyMaxPoints: number; reason: string },
+  idempotencyKey: string,
+  fetcher?: typeof fetch,
+) {
+  return call("/v1/web/admin/ops/rent-earning-rules", token, rentEarningRule, {
+    method: "POST",
+    headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
+    body: JSON.stringify(input),
+  }, fetcher);
 }
 
 export function runAdminCommand(

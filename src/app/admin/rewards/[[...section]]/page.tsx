@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { AdminPartnerAccessStatus } from "@/components/rewards/PartnerAccessStatus";
 import { PartnerInvitationAdmin } from "@/components/rewards/PartnerInvitationAdmin";
 import { AdminAuditTrail, AdminBusinessOperations } from "@/components/rewards/AdminBusinessOperations";
+import { RentEarningRulesAdmin } from "@/components/rewards/RentEarningRulesAdmin";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, BadgePoundSterling, BookOpenCheck, Building2, CircleCheck, CircleDollarSign, Clock3, Gift, ReceiptText, ShieldAlert } from "lucide-react";
 import { rewardsAdminSections } from "@/lib/rewards/catalogue";
@@ -46,6 +47,7 @@ export default async function RewardsAdminPage({ params }: Props) {
   if ((segments?.length ?? 0) > 1 || (raw !== "overview" && !Object.hasOwn(rewardsAdminSections, raw))) notFound();
   if (!(process.env.NODE_ENV !== "production" && process.env.ACCQUI_REWARDS_DESIGN_PREVIEW === "true")) {
     if (raw === "partners") return <><AdminBusinessOperations /><PartnerInvitationAdmin /></>;
+    if (raw === "economics") return <><h1 className="text-3xl font-bold tracking-tight">Reward economics</h1><p className="mt-2 text-sm text-[var(--brand-gray-admin)]">Control how verified rent earns points, within governed launch limits.</p><RentEarningRulesAdmin /></>;
     if (raw === "audit") return <><h1 className="text-3xl font-bold tracking-tight">Audit trail</h1><p className="mt-2 text-sm text-[var(--brand-gray-admin)]">Every governed Rewards operation, newest first. Entries cannot be edited.</p><AdminAuditTrail /></>;
     return <AdminPartnerAccessStatus title={raw === "overview" ? "Rewards command centre" : rewardsAdminSections[raw as keyof typeof rewardsAdminSections].title} />;
   }
