@@ -214,6 +214,60 @@ describe("offline scanning (restricted roles)", { skip: SKIP }, () => {
     assert.deepEqual(audit.map((a) => a.actor_ref), [STAFF.ref], "audited once, not on the repeat");
   });
 
+  it("acknowledging attention items changes no payment, points, ticket, admission, delivery or readiness state", async () => {
+    const event = await eventWithStaff();
+    const paid = await issued(event, 2);
+    const unpaid = await reserve(event, 1); // an unresolved reservation: a readiness BLOCKER after close
+    const { rows: [intent] } = await owner.query(
+      "select provider_intent_id from ticketing.payment_intents where order_id = $1", [paid.order.id]);
+    const refund = signedEvent("charge.refunded", "unused");
+    const refundBody = JSON.parse(refund.rawBody.toString());
+    refundBody.data.object = { id: `ch_${randomUUID().slice(0, 12)}`, object: "charge", payment_intent: intent.provider_intent_id,
+      refunded: true, amount_refunded: paid.order.payablePence };
+    const raw = Buffer.from(JSON.stringify(refundBody)); const t = Math.floor(Date.now() / 1000);
+    const escalated = await payments.handleWebhook({ rawBody: raw,
+      signatureHeader: `t=${t},v1=${createHmac("sha256", SECRET).update(Buffer.concat([Buffer.from(`${t}.`), raw])).digest("hex")}` });
+    assert.equal(escalated.status, "escalated");
+    // An email whose outcome nobody can state (as the worker records after the provider window).
+    await owner.query("update ticketing.ticket_deliveries set status = 'UNKNOWN', last_error = 'outcome unknown past the provider window' where order_id = $1", [paid.order.id]);
+    await scanning.closeSales(MANAGER, event.id);
+    const device = await scanning.registerDevice(OPERATOR, event.id, { label: "Door phone" });
+    await scanning.activateDevice(MANAGER, event.id, device.deviceId);
+
+    const snapshot = async () => {
+      const q = async (sql) => (await owner.query(sql, [event.id])).rows;
+      return {
+        orders: await q("select id, status, points_hold_status, fulfilment_status, released_reason from ticketing.orders where event_id = $1 order by id"),
+        tickets: await q("select id, status from ticketing.tickets where event_id = $1 order by id"),
+        revocations: await q("select r.ticket_id from ticketing.ticket_entry_revocations r join ticketing.tickets t on t.id = r.ticket_id where t.event_id = $1"),
+        admissions: await q("select record_id from ticketing.ticket_admissions where event_id = $1"),
+        paymentEvents: await q(`select e.provider_event_id, e.outcome from ticketing.payment_events e
+          join ticketing.payment_intents p on p.provider_intent_id = e.provider_intent_id
+          join ticketing.orders o on o.id = p.order_id where o.event_id = $1 order by 1`),
+        intents: await q("select p.provider_intent_id, p.status from ticketing.payment_intents p join ticketing.orders o on o.id = p.order_id where o.event_id = $1 order by 1"),
+        deliveries: await q("select d.order_id, d.status, d.attempts from ticketing.ticket_deliveries d join ticketing.orders o on o.id = d.order_id where o.event_id = $1 order by 1"),
+        outbox: await q("select x.id, x.kind, x.status from ticketing.outbox x join ticketing.orders o on o.id = x.order_id where o.event_id = $1 order by 1"),
+      };
+    };
+    const blockers = async () => (await scanning.readiness(event.id, { now: afterWindow() })).blockers;
+    const before = await snapshot();
+    const blockedBefore = await blockers();
+    assert.ok(blockedBefore.some((b) => b.code === "RESERVATION_UNRESOLVED" && b.orderId === unpaid.order.id));
+
+    await payments.acknowledgeAttention({ kind: "PAYMENT_EVENT", ref: `${escalated.eventId}:ESCALATED`,
+      note: "Refunded manually in Stripe", actor: STAFF, requestId: "t" });
+    await payments.acknowledgeAttention({ kind: "TICKET_DELIVERY", ref: paid.order.id,
+      note: "Customer confirmed they have the email", actor: STAFF, requestId: "t" });
+    await payments.drainOutbox({ orderId: paid.order.id }); // the worker runs; nothing is resent or resolved
+
+    assert.deepEqual(await snapshot(), before, "no underlying state moved");
+    assert.deepEqual(await blockers(), blockedBefore, "readiness blockers are exactly as they were");
+    await assert.rejects(scanning.preparePack(MANAGER, event.id, { now: afterWindow() }), (e) => e.code === "pack_not_ready",
+      "an acknowledgement is not a way past readiness");
+    // The refunded tickets are still valid for entry: acknowledging is not revoking.
+    assert.equal((await tickets.getForOrder(paid.order.id, paid.m)).tickets.filter((t) => t.entryRevokedAt).length, 0);
+  });
+
   it("stops new payments after the published close even when nobody closed sales by hand", async () => {
     const event = await eventWithStaff();
     const waiting = await reserve(event, 1);
