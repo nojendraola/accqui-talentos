@@ -63,7 +63,7 @@ test("reduced motion disables decorative movement and leaves content visible", a
   ).toBeHidden();
   await expect(
     page.getByRole("heading", {
-      name: /Your rewards\.\s*Your peace of mind\./,
+      name: /Your rent\.\s*Your rewards\.\s*Your business\./,
     }),
   ).toBeVisible();
 });
@@ -97,7 +97,7 @@ test("the core page and native FAQ work without JavaScript", async ({
   await page.goto(baseURL ?? "http://localhost:3000");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Find your rewarding side" }),
+    page.getByRole("link", { name: "Join Accqui for free" }).first(),
   ).toHaveAttribute("href", "/auth/signup?next=/app");
   await page
     .locator("summary", { hasText: "Are booking fees really £0?" })
@@ -106,4 +106,36 @@ test("the core page and native FAQ work without JavaScript", async ({
     page.getByText("Yes. Accqui adds no booking fee.", { exact: false }),
   ).toBeVisible();
   await context.close();
+});
+
+test("uses one editorial type system and explains the booking-fee distinction", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText(/Rent paid\.\s*Plans made\./);
+  await expect(heading).toHaveCSS("font-family", /Archivo/i);
+  await expect(page.locator(".rh-hero__image")).toHaveCSS(
+    "position",
+    "relative",
+  );
+  await expect
+    .poll(() =>
+      page
+        .locator(".rh-hero__image img")
+        .evaluate((image) => (image as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await expect(page.locator(".rh-demo-ticket__total")).toHaveCSS(
+    "font-family",
+    /Archivo/i,
+  );
+  await expect(page.locator(".rewards-home em")).toHaveCount(0);
+  await expect(page.locator(".rh-fee-question")).toContainText("£1.20 or £2.");
+  await expect(
+    page.getByRole("heading", { name: "Why pay a booking fee?" }),
+  ).toBeVisible();
+  await expect(page.locator(".rh-events__note")).toHaveText(
+    "£0 Accqui booking fee. With or without points.",
+  );
 });

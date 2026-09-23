@@ -2,6 +2,52 @@
 
 23 September 2026 · HOME-01 · PR #104
 
+## Current revision: typography and editorial hierarchy
+
+The founder liked the dimensional artwork, subtle motion, interactive pricing and
+£0 booking-fee message, but rejected the generic appearance—specifically the
+Outfit / italic-serif type pairing. The decisions below supersede that pairing
+and the first revision's repeated illustrated feature-card layout.
+
+- **One family:** Archivo, variable-weight, self-hosted through Next Font and scoped
+  to the homepage. Headings, navigation, body copy, artwork and ticket pricing use
+  the same family. No italic serif emphasis or arbitrary display-font switching.
+- **Hierarchy:** restrained 500–560 display weights, tighter headline spacing,
+  readable 16px body text, short purposeful labels, consistent section alignment.
+  Large type is reserved for the opening proposition and the £0 benefit.
+- **Positioning:** “Rent paid. Plans made.” connects an existing expense to a
+  tangible experience. Eligibility and points—not an invented cashback rate—are
+  explained immediately beneath the headline.
+- **Art direction:** real licensed nightlife photography leads with the outcome.
+  The retained floating card/coins/ticket now sits beside the actual three-step
+  explanation. Removed the CSS house/coffee illustrations, ornamental orbits,
+  oversized footer slogan and repeated generic benefit panels.
+- **Narrative:** emotional outcome → payment/evidence/points process → fee-free
+  booking and illustrative price → local rewards → privacy → practical questions.
+- **Owner-requested fee copy:** “£1.20 or £2. Just to book a ticket?” leads into
+  “Why pay a booking fee?” and “With Accqui, it’s £0.” The numbers are rhetorical
+  examples supplied by the owner, not a researched competitor comparison or a
+  guaranteed per-order saving. The ticket itself is not advertised as free.
+- **Preserved:** official logo; ink, green, cream and mint identity; exact existing
+  product/auth routes; interactive example; motion pause/reduced-motion handling;
+  native FAQs; live-only catalogue; unrouted old homepage; no backend changes.
+
+Photo provenance and restrictions: `homepage-photography.md`. The photo is
+atmosphere, not an Accqui customer testimonial or an event being sold.
+The existing social sharing image is intentionally unchanged in this revision.
+
+Current verification: production build passed; 20 targeted browser checks passed
+against development and production, including the new Archivo-family check,
+photograph loading/positioning and the £1.20/£2 copy. All 1,573 unit tests passed;
+application/test type checks, banned-lexicon and diff checks passed. Full lint has
+0 errors and the same 24 existing warnings. No new third-party dependency, live
+catalogue fixture, production configuration or financial behavior was introduced.
+
+## Earlier revision record
+
+The remainder records the first dimensional-artwork pass and its verification,
+before the founder's typography feedback above.
+
 ## Direction
 
 The founder requested a premium, established-company presentation with dimensional

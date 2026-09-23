@@ -20,7 +20,13 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
 
-export function HomeMotion({ children }: { children: ReactNode }) {
+export function HomeMotion({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   const root = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(false);
   useEffect(() => {
@@ -77,7 +83,7 @@ export function HomeMotion({ children }: { children: ReactNode }) {
   }, [paused]);
   return (
     <div
-      className="rewards-home"
+      className={`rewards-home ${className}`}
       ref={root}
       data-motion={paused ? "paused" : "playing"}
     >
@@ -119,9 +125,7 @@ export function HomeNavigation() {
         <Logo variant="wordmark" tone="ink" size="lg" ariaLabel="Accqui home" />
         <div className="rh-nav__links">
           <Link href="/rent-rewards">Rent rewards</Link>
-          <Link href="#events">
-            Events <span>£0 fees</span>
-          </Link>
+          <Link href="#events">Events</Link>
           <Link href="#how-it-works">How it works</Link>
           <Link href="/partners">For businesses</Link>
         </div>
@@ -200,16 +204,6 @@ export function RewardsSculpture() {
       onPointerLeave={reset}
       aria-label="Illustration of rent becoming rewards and event savings"
     >
-      <div className="rh-sculpture__grid" aria-hidden="true" />
-      <div
-        className="rh-sculpture__orbit rh-sculpture__orbit--one"
-        aria-hidden="true"
-      />
-      <div
-        className="rh-sculpture__orbit rh-sculpture__orbit--two"
-        aria-hidden="true"
-      />
-      <span className="rh-sculpture__caption">A LITTLE MORE. ALL YOURS.</span>
       <div className="rh-sculpture__depth">
         <div className="rh-member-card">
           <div className="rh-member-card__shine" aria-hidden="true" />
@@ -224,15 +218,15 @@ export function RewardsSculpture() {
             <span>RENT REWARDS</span>
           </div>
           <div className="rh-member-card__body">
-            <span>Your everyday, upgraded.</span>
+            <span>FROM YOUR RENT. FOR YOUR PLANS.</span>
             <strong>
-              More starts
+              Rent paid.
               <br />
-              at home.
+              Plans made.
             </strong>
           </div>
           <div className="rh-member-card__bottom">
-            <span>MEMBER POSSIBILITIES</span>
+            <span>ACCQUI POINTS</span>
             <Sparkles size={21} aria-hidden="true" />
           </div>
         </div>
@@ -242,7 +236,7 @@ export function RewardsSculpture() {
           </span>
           <div>
             <strong>Rent confirmed</strong>
-            <small>Your next good thing starts here.</small>
+            <small>Eligible payment. Points earned.</small>
           </div>
         </div>
         <div className="rh-coin rh-coin--back" aria-hidden="true">
@@ -254,12 +248,12 @@ export function RewardsSculpture() {
         <div className="rh-mini-ticket">
           <div>
             <Ticket size={19} aria-hidden="true" />
-            <span>LESS FEE. MORE FEELING.</span>
+            <span>RENT REWARDS → EVENT TICKETS</span>
           </div>
           <strong>
-            Good times
+            Next stop:
             <br />
-            are calling.
+            your next plan.
           </strong>
           <footer>
             <span>ACCQUI / EVENTS</span>
@@ -268,12 +262,9 @@ export function RewardsSculpture() {
             </b>
           </footer>
         </div>
-        <div className="rh-sculpture__spark" aria-hidden="true">
-          ✳
-        </div>
       </div>
       <p className="rh-sculpture__note">
-        A world of possibilities. Illustration, not an account balance.
+        Product illustration. Not an account balance or a ticket for sale.
       </p>
     </div>
   );
@@ -283,26 +274,20 @@ export function TicketExample() {
   const [usePoints, setUsePoints] = useState(true);
   return (
     <div className="rh-ticket-demo" data-reveal>
-      <div className="rh-ticket-demo__halo" aria-hidden="true" />
-      <div className="rh-ticket-demo__label">
-        <span /> SEE WHAT YOUR POINTS COULD DO
-      </div>
+      <div className="rh-ticket-demo__label">THE DIFFERENCE, IN NUMBERS</div>
       <div className="rh-demo-ticket">
         <div className="rh-demo-ticket__poster">
-          <span>ACCQUI / AFTER HOURS</span>
+          <Logo variant="wordmark" tone="ink" size="md" asLink={false} />
+          <span>EVENTS / PRICE EXAMPLE</span>
           <strong>
-            Make it
+            Your ticket.
             <br />
-            <em>a night.</em>
+            Your points.
           </strong>
-          <div className="rh-poster-orb" aria-hidden="true" />
-          <span className="rh-poster-caption">
-            GOOD COMPANY. GREAT MEMORIES.
-          </span>
         </div>
         <div className="rh-demo-ticket__stub">
           <span>ILLUSTRATIVE TICKET</span>
-          <span>01 / ADMIT GOOD TIMES</span>
+          <span>NOT FOR ENTRY</span>
         </div>
         <div className="rh-demo-ticket__price">
           <div>

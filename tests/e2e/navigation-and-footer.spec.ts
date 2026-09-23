@@ -9,7 +9,7 @@ test.describe("Rent Rewards and Events homepage", () => {
     await expect(
       page.getByRole("heading", {
         level: 1,
-        name: /Your rent\.\s*More possibilities\./i,
+        name: /Rent paid\.\s*Plans made\./i,
       }),
     ).toBeVisible();
     await expect(
@@ -46,7 +46,9 @@ test.describe("Rent Rewards and Events homepage", () => {
       "£19.00",
     );
     await expect(
-      page.getByRole("heading", { name: "Glad you asked." }),
+      page.getByRole("heading", {
+        name: /Fair questions\.\s*Straight answers\./,
+      }),
     ).toBeVisible();
   });
 
