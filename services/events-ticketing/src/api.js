@@ -569,6 +569,17 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
         if (seg.length >= 5 && UUID.test(seg[3])) {
           const orderId = seg[3];
           const body = await readJson(req);
+          // Checkout safety, not a refund or customer-order cancellation. The
+          // service derives the member from the order, confirms every Stripe
+          // intent cancelled, then releases points and inventory idempotently.
+          if (req.method === "POST" && seg[4] === "checkout" && seg[5] === "abandon" && seg.length === 6) {
+            const actor = await staff(req, { action: "order.checkout.abandon", resourceRef: orderId, requestId });
+            if (!payments) {
+              return send(res, 503, { code: "payments_unavailable", message: "Payments are not available", requestId }, requestId);
+            }
+            const result = await payments.abandonCheckout({ orderId, staffRef: actor.ref, requestId });
+            return send(res, result.releasePending ? 202 : 200, result, requestId);
+          }
           if (!body.memberRef) {
             return send(res, 422, { code: "invalid_request",
               message: "memberRef is required", requestId }, requestId);

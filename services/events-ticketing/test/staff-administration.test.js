@@ -143,6 +143,22 @@ describe("staff administration read surface", { skip: DATABASE_URL ? false : "TE
         { memberRef: "dev:not-staff" });
       assert.equal(r.status, 401);
     });
+
+    it("keeps the abandoned-checkout mutation behind staff authorization", async () => {
+      const { orderId, memberRef } = await eventWithOrder();
+      const path = `/v1/staff/orders/${orderId}/checkout/abandon`;
+      assert.equal((await call(app(), "POST", path, { body: {} })).status, 401);
+      assert.equal((await call(app(), "POST", path, { body: {}, auth: "x".repeat(40) })).status, 403);
+
+      // This test app deliberately has no payment provider. An authorised
+      // person therefore reaches the provider gate and fails closed; the order
+      // remains held. The payment suite covers the configured-provider path.
+      const authorised = await call(app(), "POST", path, { body: {}, auth: TOKEN });
+      assert.equal(authorised.status, 503);
+      const order = await call(app(), "GET", `/v1/orders/${orderId}`, { memberRef });
+      assert.equal(order.status, 200);
+      assert.equal(order.body.status, "RESERVED");
+    });
   });
 
   /* ── The orders holding an event's allocation ───────────────────────────── */

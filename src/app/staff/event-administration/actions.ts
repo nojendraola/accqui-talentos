@@ -8,12 +8,10 @@
 // refusals, none of them relying on a link being hidden.
 //
 // ── WHAT THESE ACTIONS DO NOT DO ───────────────────────────────────────────
-// No refund, no cancellation of a customer's order, no release of somebody
-// else's reservation, no event cancellation. Those are excluded from this
-// increment; refund and cancellation requests remain manual, by email to
-// ola@accqui.com. The only lifecycle changes offered here are publish and close
-// sales — the two the approved design lists as explicit staff actions and the
-// only two that this screen can perform.
+// No refund, paid-order cancellation or event cancellation. Those remain
+// manual, by email to ola@accqui.com. In addition to publishing and closing
+// sales, staff can safely abandon an UNPAID Stripe checkout: the Events service
+// must prove every intent cancelled before it releases points or inventory.
 //
 // ── EXPECTED VERSION IS NOT OPTIONAL ───────────────────────────────────────
 // Every mutation carries the version the form was rendered from. Two
@@ -366,6 +364,47 @@ export async function revokeTicketEntryAction(
     status: "ok",
     message: `${answer.alreadyRevoked ? "Already marked not valid for entry." : "Marked not valid for entry."} `
       + `Recorded on the server. ${answer.doorPack.message}`,
+  };
+}
+
+/**
+ * Safely abandon an unpaid Stripe checkout.
+ *
+ * This is not a refund or a paid-order cancellation. The Events service looks
+ * the customer up from the order, cancels and re-reads every Stripe intent,
+ * then releases the points hold and ticket inventory in that order. If either
+ * provider is uncertain, the holds remain in place and the action fails closed.
+ */
+export async function abandonCheckoutAction(
+  _previous: AdminFormState, form: FormData,
+): Promise<AdminFormState> {
+  guard();
+  const eventId = text(form, "eventId");
+  const orderId = text(form, "orderId");
+  if (!eventId || !UUID.test(eventId) || !orderId || !UUID.test(orderId)) {
+    return { status: "error", message: "That form is out of date. Reload the page and try again.", values: submitted(form) };
+  }
+  if (form.get("acknowledged") !== "yes") {
+    return {
+      status: "error",
+      message: "Confirm that this is an unpaid abandoned checkout and that Stripe must report every payment cancelled.",
+    };
+  }
+
+  let result: { status: string; releasePending: boolean; message: string };
+  try {
+    result = await staffCall(`orders/${orderId}/checkout/abandon`, { method: "POST", body: {} });
+  } catch (error) {
+    return failure(error, form);
+  }
+
+  revalidatePath(`/staff/event-administration/${eventId}/orders`);
+  revalidatePath(`/staff/event-administration/${eventId}`);
+  return {
+    status: "ok",
+    message: result.releasePending
+      ? "Stripe confirmed cancellation, but the release is not complete and the tickets remain held. Review the payment attention status before retrying."
+      : "Checkout abandoned safely. Stripe confirmed cancellation; points and tickets were released once.",
   };
 }
 

@@ -1206,9 +1206,86 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
       assert.equal((await rewards.balance(m)).spendable, heldPoints + 400, "a repeated release returns nothing twice");
     });
 
+    it("abandons an unpaid checkout as one staff operation and replays without double release", async () => {
+      const m = member();
+      const { event, order, intentId } = await payable(m, { requestedPoints: 400 });
+      const heldPoints = (await rewards.balance(m)).spendable;
+
+      const first = await payments.abandonCheckout({
+        orderId: order.id, staffRef: "dev:staff", requestId: "abandon-1",
+      });
+      assert.equal(first.status, "RELEASED");
+      assert.equal(first.releasePending, false);
+      assert.deepEqual(first.cancellation, [{ paymentIntentId: intentId, outcome: "cancelled" }]);
+      assert.deepEqual(await held(event.id), { held: 0, committed: 0 });
+      assert.equal((await rewards.balance(m)).spendable, heldPoints + 400);
+
+      const replay = await payments.abandonCheckout({
+        orderId: order.id, staffRef: "dev:staff", requestId: "abandon-2",
+      });
+      assert.equal(replay.status, "RELEASED");
+      assert.equal(replay.releasePending, false);
+      assert.deepEqual(replay.cancellation, [{ paymentIntentId: intentId, outcome: "already_cancelled" }]);
+      assert.deepEqual(await held(event.id), { held: 0, committed: 0 }, "inventory returned once");
+      assert.equal((await rewards.balance(m)).spendable, heldPoints + 400, "points returned once");
+    });
+
+    it("keeps inventory held when Stripe is uncertain and resumes a pending Rewards release", async () => {
+      const m = member();
+      const { event, order } = await payable(m, { requestedPoints: 400 });
+      const heldPoints = (await rewards.balance(m)).spendable;
+      const uncertain = scripted({
+        cancelPaymentIntent: async () => { throw new PaymentError("cannot cancel", "provider_unavailable", 503); },
+        getPaymentIntent: async (id) => ({ id, status: "processing" }),
+      });
+
+      await assert.rejects(
+        () => uncertain.abandonCheckout({ orderId: order.id, staffRef: "dev:staff", requestId: "uncertain" }),
+        (error) => error.code === "payment_outcome_uncertain",
+      );
+      assert.deepEqual(await held(event.id), { held: 1, committed: 0 });
+      assert.equal((await rewards.balance(m)).spendable, heldPoints);
+      assert.equal((await orders.get(order.id, m)).status, "PENDING_PAYMENT");
+
+      const unavailableRewards = {
+        ...rewards,
+        async release() { throw new RewardsUnavailableError("Rewards is unavailable"); },
+      };
+      const pendingOrders = new OrdersRepository(pool, unavailableRewards, { NODE_ENV: "test" });
+      const pendingPayments = new PaymentsRepository(pool, {
+        provider, webhookSecret: SECRET, orders: pendingOrders, rewards: unavailableRewards,
+        env: { NODE_ENV: "test" },
+      });
+      const pending = await pendingPayments.abandonCheckout({
+        orderId: order.id, staffRef: "dev:staff", requestId: "pending-release",
+      });
+      assert.equal(pending.status, "RESERVED");
+      assert.equal(pending.releasePending, true);
+      assert.deepEqual(await held(event.id), { held: 1, committed: 0 }, "seat stays held until Rewards confirms");
+      assert.equal((await rewards.balance(m)).spendable, heldPoints, "points are not guessed released");
+
+      const resumed = await payments.abandonCheckout({
+        orderId: order.id, staffRef: "dev:staff", requestId: "resume-release",
+      });
+      assert.equal(resumed.status, "RELEASED");
+      assert.equal(resumed.releasePending, false);
+      assert.deepEqual(await held(event.id), { held: 0, committed: 0 });
+      assert.equal((await rewards.balance(m)).spendable, heldPoints + 400);
+    });
+
+    it("refuses the abandoned-checkout control when no Stripe attempt exists", async () => {
+      const m = member();
+      const { order } = await reservedOrder(m);
+      await assert.rejects(
+        () => payments.abandonCheckout({ orderId: order.id, staffRef: "dev:staff", requestId: "no-attempt" }),
+        (error) => error.code === "payment_attempt_not_found",
+      );
+      assert.equal((await orders.get(order.id, m)).status, "RESERVED");
+    });
+
     it("loses the race to a success: settles it, releases nothing, and release is refused", async () => {
       const m = member();
-      const { event, order, intentId } = await payable(m);
+      const { event, order } = await payable(m);
       const racing = scripted({
         cancelPaymentIntent: async () => { throw new PaymentError("cannot cancel a succeeded intent", "payment_intent_unexpected_state", 502); },
         getPaymentIntent: async (id) => ({ id, status: "succeeded", amountReceivedPence: order.payablePence }),

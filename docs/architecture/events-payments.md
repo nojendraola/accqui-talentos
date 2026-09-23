@@ -151,6 +151,23 @@ and the correct response to that is never to give the seat away.
 arrived at all: it asks Stripe, which is authoritative about its own payments,
 and settles from the answer. It never releases anything.
 
+### Staff control for an abandoned unpaid checkout
+
+`POST /v1/staff/orders/:id/checkout/abandon` is the single staff operation for
+an unpaid Stripe checkout a customer has left behind. It is not a refund or a
+paid-order cancellation. The staff identity and administration grant are
+rechecked by the Events service; the member is derived from the order and is
+never accepted from the browser.
+
+The operation cancels every non-terminal PaymentIntent through Stripe, retrieves
+every intent again, and proceeds only when every one reports `canceled`. It then
+uses the existing generation-fenced points release. Ticket inventory returns
+only after Rewards confirms the hold released. A Stripe uncertainty fails with
+all holds retained. A Rewards outage, refusal or order-state contradiction
+returns a pending result with inventory still held and requires attention before
+retry. Replays resume the same cancellation/release and cannot return points or
+inventory twice.
+
 ## 6. Paid is not fulfilled
 
 A settled order is `PAID` with `fulfilment_status = 'PENDING'`, and the customer

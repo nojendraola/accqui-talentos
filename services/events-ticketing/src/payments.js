@@ -978,6 +978,54 @@ export class PaymentsRepository {
   }
 
   /**
+   * STAFF: finish the checkout-safety sequence for an abandoned Stripe
+   * checkout as one authenticated operation.
+   *
+   * This is deliberately not an order/refund cancellation feature. It applies
+   * only to an unpaid checkout which already has a provider intent. The member
+   * reference is read from the order rather than accepted from the caller.
+   *
+   * The order of operations is the safety boundary:
+   *   1. cancel every non-terminal intent through Stripe;
+   *   2. retrieve every intent again and require `canceled`;
+   *   3. request the existing idempotent points-hold release;
+   *   4. return inventory only after Rewards confirms the points release.
+   *
+   * A partial provider cancellation, an unreadable provider outcome, or an
+   * unavailable Rewards service leaves the remaining holds in place. Replaying
+   * this method resumes the same operation; it does not cancel or release a
+   * second time.
+   */
+  async abandonCheckout({ orderId, staffRef, requestId }) {
+    const { rows } = await this.pool.query(
+      "select member_ref from ticketing.orders where id = $1", [orderId]);
+    const memberRef = rows[0]?.member_ref;
+    if (!memberRef) throw new PaymentError("Order not found", "order_not_found", 404);
+
+    const cancellation = await this.cancelOpenAttempt({ orderId, memberRef, staffRef, requestId });
+    if (cancellation.outcomes.length === 0) {
+      throw new PaymentError(
+        "This order has no Stripe checkout to abandon. Nothing was released.",
+        "payment_attempt_not_found", 409);
+    }
+
+    // Do not trust the result assembled above as the release precondition.
+    // Re-read Stripe now, immediately before recording the release request.
+    await this.assertCannotSucceed(orderId);
+    const order = await this.orders.release(orderId, memberRef, "PAYMENT_ABANDONED", { requestId });
+
+    return {
+      orderId,
+      status: order.status,
+      releasePending: order.status !== "RELEASED",
+      cancellation: cancellation.outcomes,
+      message: order.status === "RELEASED"
+        ? "Stripe confirmed the checkout cancelled. Points and ticket inventory were released."
+        : "Stripe confirmed the checkout cancelled. The points release is still pending, so ticket inventory remains held.",
+    };
+  }
+
+  /**
    * Refuse unless no payment for this order can still succeed, AS THE PROVIDER
    * REPORTS IT NOW. Local rows are not enough: a decline leaves an intent
    * payable, and a webhook may be late.

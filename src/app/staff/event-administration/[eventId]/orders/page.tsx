@@ -2,12 +2,11 @@
 //
 // This screen answers two questions a person actually has: "who is holding the
 // allocation I am about to change" and "a customer is on the phone with
-// reference ABCDE-12345". It has no button that releases, settles, refunds or
-// cancels anything. Its one write is marking a ticket NOT VALID FOR ENTRY after
-// a manual refund (017): that moves no money and no points. Those recovery operations exist in the service and are
-// deliberately not surfaced here: each one needs someone to establish first
-// that a payment cannot still succeed, and a screen that makes them one click
-// away invites the opposite.
+// reference ABCDE-12345". Its two writes are deliberately narrow: marking a
+// ticket NOT VALID FOR ENTRY after a manual refund, and safely abandoning an
+// UNPAID Stripe checkout. The latter is one server-side operation which first
+// proves every provider intent cancelled and only then releases points and
+// inventory. It is not a paid-order cancellation or refund control.
 //
 // ── WHAT IS SHOWN, AND WHAT IS NOT ─────────────────────────────────────────
 // The member reference is an OPAQUE identifier from the identity domain — the
@@ -26,7 +25,7 @@ import {
   type StaffEvent, type StaffOrderSummary, type StaffTicket,
 } from "@/lib/events/administration/server";
 import { AdminForm } from "@/components/events/staff/AdminForm";
-import { revokeTicketEntryAction } from "../../actions";
+import { abandonCheckoutAction, revokeTicketEntryAction } from "../../actions";
 
 export const metadata: Metadata = { title: "Orders and tickets" };
 export const dynamic = "force-dynamic";
@@ -203,6 +202,22 @@ export default async function EventOrdersPage({ params, searchParams }: {
                 </div>
               </dl>
               <p className="ev-note">{statusNote(selected.order)}</p>
+              {(selected.order.status === "RESERVED" || selected.order.status === "PENDING_PAYMENT") ? (
+                <section className="ev-admin__danger" aria-labelledby="h-abandon-checkout">
+                  <h3 id="h-abandon-checkout">Abandoned checkout</h3>
+                  <p className="ev-note">
+                    Use this only when the customer left an unpaid Stripe checkout. Accqui will ask Stripe to cancel
+                    every payment, read each one back, release held points, and return the tickets only after both
+                    providers confirm. An uncertain result keeps everything held.
+                  </p>
+                  <AdminForm action={abandonCheckoutAction} submitLabel="Abandon checkout safely"
+                    pendingLabel="Checking Stripe and Rewards…" tone="ghost" testId="abandon-checkout"
+                    confirm="I confirm this is an unpaid abandoned checkout. If Stripe or Rewards is uncertain, no tickets or points will be released.">
+                    <input type="hidden" name="eventId" value={event.id} />
+                    <input type="hidden" name="orderId" value={selected.order.id} />
+                  </AdminForm>
+                </section>
+              ) : null}
               <h3>Per-ticket amounts</h3>
               <table className="ev-admin__table">
                 <thead>
@@ -264,8 +279,7 @@ export default async function EventOrdersPage({ params, searchParams }: {
           </table>
         )}
         <p className="ev-note">
-          Releasing, settling, refunding and cancelling are not available here. For a
-          refund or cancellation request, email{" "}
+          Paid-order refunds and cancellations are not available here. For a refund or cancellation request, email{" "}
           <a href="mailto:ola@accqui.com">ola@accqui.com</a>.
         </p>
       </section>
