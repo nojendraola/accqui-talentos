@@ -215,7 +215,7 @@ export function RentEvidenceForm() {
       <div className="rent-upload-intro">
         <span className="rewards-kicker">Free for renters · checked automatically</span>
         <h2 id={`${formId}-title`}>Submit rent evidence</h2>
-        <p>Tell us about one month’s rent and add a screenshot, receipt or statement that shows the payment. We check the document automatically, usually in a few moments.</p>
+        <p>Tell us about one month’s rent and add a screenshot, receipt or statement that shows the payment. We check the document automatically, usually in a few moments. At launch, you earn 1 point for each whole £1 of verified rent, up to 1,500 points per rent month.</p>
       </div>
 
       {errorList.length > 0 ? (
@@ -314,7 +314,7 @@ export function RentEvidenceForm() {
 
       <div className="rent-privacy">
         <ShieldCheck size={18} aria-hidden />
-        <p>Your document is stored privately and used only to run eligibility checks and prevent misuse. Businesses never see it, and it is never shared publicly. Points become spendable only after the evidence is accepted and the award is confirmed.</p>
+        <p>Your document is stored privately and used only to run eligibility checks and prevent misuse. Businesses never see it, and it is never shared publicly. Once the automatic checks accept your evidence, the confirmed points are ready to spend immediately. Earlier pending awards remain unavailable until they are settled.</p>
       </div>
     </section>
   );

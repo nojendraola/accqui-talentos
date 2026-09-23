@@ -13,8 +13,10 @@ The hosted staging surface passed all three launch journeys with isolated
 synthetic identities and complete cleanup:
 
 - renter: password sign-in, real PDF rent-evidence upload, automatic verified
-  decision, 1,000 points held as pending, zero spendable points, ledger and
-  submission-history persistence, governed account/evidence deletion;
+  decision, the former fixed 1,000-point award held as pending, zero spendable
+  points, ledger and submission-history persistence, governed account/evidence
+  deletion. This proves the journey but predates the founder decision below;
+  amount-based immediate spending still requires a fresh acceptance run;
 - business: activation, profile editing, discovery tags, location and opening
   hours, draft-offer creation, funding-required publish refusal, analytics and
   cross-business isolation;
@@ -51,15 +53,25 @@ foundation, not as a blank project and not as a Rent Rewards launch.
 
 ## Founder decisions required before a production candidate
 
-### 1. First manual-evidence hold
+### 1. Rent award calculation and availability — decided
 
-The proposed policy currently says `pendingDays: 3`, while the implemented V1
-manual-evidence flow and database enforce an immutable **14-day first-award
-hold**. Staging passed with 14 days.
+The founder decision for launch is:
 
-Recommendation: approve **14 days for manual document evidence** in V1. Keep
-open-banking policy separate and disabled. The policy file and public copy must
-state the same rule before its version is approved.
+- award `floor(verified rent amount in GBP × points-per-pound)`;
+- launch `points-per-pound`: **1 point per £1**;
+- launch monthly maximum: **1,500 points per member per rent month**;
+- an automatically verified award is confirmed and spendable immediately;
+- processing or rejected evidence earns nothing, and historical pending awards
+  stay pending until the legacy settlement path resolves them;
+- the rate and monthly cap are governed server-side settings. The browser may
+  explain or estimate them but never decides the authoritative award.
+
+Example: verified rent of £725.50 earns 725 points. Verified rent of £1,850
+earns the capped maximum of 1,500 points.
+
+Open banking remains separate and disabled. Before a production candidate, the
+backend policy, database enforcement, API contract and this customer copy must
+agree, and staging must pass the revised acceptance journey.
 
 ### 2. Initial `rent-v1` pool
 
@@ -68,7 +80,7 @@ Recommended controlled-beta tranche:
 | Control | Recommended launch value |
 | --- | ---: |
 | Funded points | 100,000 points |
-| Maximum full 1,000-point awards | 100 |
+| Maximum full 1,500-point awards | 66, with 1,000 points remaining |
 | Reference customer value | £500 |
 | 1.10 forecast coverage planning amount | £550 |
 | Fund duration | 30 days |
@@ -83,8 +95,8 @@ recorded budget decision.
 Each gate needs separate approval. Never combine authority changes into a
 single generic approval.
 
-1. **Policy gate:** reconcile the 14-day rule, approve a non-proposed policy
-   version and record its SHA-256.
+1. **Policy gate:** encode 1 point/£1, the 1,500-point monthly cap and immediate
+   confirmation in a non-proposed policy version; record its SHA-256.
 2. **Budget gate:** approve the exact `rent-v1` points cap, duration and planning
    coverage.
 3. **Candidate gate:** build fresh API and dedicated Rewards-web images from
@@ -97,8 +109,9 @@ single generic approval.
 6. **Real-partner data gate:** manually create the first business, verified
    location, funding attestation and offer. No self-service onboarding.
 7. **Rent pilot gate:** activate the approved pool and manual evidence only;
-   run one founder-controlled production submission and confirm it remains
-   pending and unavailable.
+   run one founder-controlled production submission and confirm the award is
+   floored from the verified GBP amount, capped at 1,500, and available to spend
+   immediately.
 8. **Redemption pilot gate:** enable redemptions only after a funded offer is
    published; reserve, reveal, validate and reject replay with founder-controlled
    accounts.
@@ -131,8 +144,8 @@ can access rent documents, renter balances, ledger entries or another business.
 4. keep account deletion and retention cleanup available;
 5. remove the public Rewards DNS route or return traffic to the accepted prior
    revision;
-6. reconcile pending awards, reservations and evidence cleanup before any
-   further authority change.
+6. reconcile confirmed awards, any legacy pending awards, reservations and
+   evidence cleanup before any further authority change.
 
 Never delete ledger history, evidence audit records or the previous immutable
 images during the rollback window.
