@@ -25,12 +25,36 @@ export async function AdminBusinessOperations() {
   const token = await adminToken();
   if (!token) return <section className="mt-8"><h2 className="text-xl font-bold">Businesses</h2><Notice state="no-session" /></section>;
   const result = await listAdminBusinesses(token);
+  const businesses = result.state === "ok" ? result.data : [];
+  const visible = businesses.filter((item) => item.published).length;
+  const ready = businesses.filter((item) => !item.published && item.ready).length;
+  const blocked = businesses.filter((item) => !item.published && !item.ready).length;
   return (
     <section className="mt-8" aria-labelledby="admin-businesses-title">
-      <h2 id="admin-businesses-title" className="text-xl font-bold">Businesses</h2>
-      <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">Publishing makes a business visible to renters. It is refused until the business is active, described, tagged, has an approved location and at least one funded offer.</p>
+      <div className="grid gap-3 sm:grid-cols-3" aria-label="Partner publication summary">
+        {[
+          ["Live", visible, "Visible in public rewards"],
+          ["Ready", ready, "Can be published now"],
+          ["Needs work", blocked, "Missing launch requirements"],
+        ].map(([label, value, note]) => <article key={label} className="rounded-[var(--radius-lg)] border border-[var(--brand-navy)]/10 bg-white p-5 shadow-sm">
+          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--brand-gray-admin)]">{label}</span>
+          <strong className="mt-2 block text-3xl tabular-nums text-[var(--brand-navy)]">{value}</strong>
+          <small className="mt-1 block text-xs text-[var(--brand-gray-admin)]">{note}</small>
+        </article>)}
+      </div>
+      <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 id="admin-businesses-title" className="text-xl font-bold">Publication queue</h2>
+          <p className="mt-1 max-w-3xl text-sm text-[var(--brand-gray-admin)]">A business reaches public discovery only after its profile, approved location and funded live offer are complete. Detailed offer terms remain inside member accounts.</p>
+        </div>
+        <a href="#new-partner" className="text-sm font-semibold text-[var(--brand-navy)] underline decoration-[var(--brand-gold)] underline-offset-4">Add a business</a>
+      </div>
       {result.state !== "ok" ? <Notice state={result.state} /> : result.data.length === 0 ? (
-        <p className="mt-4 text-sm">No businesses yet. Create one below.</p>
+        <div className="mt-4 rounded-[var(--radius-lg)] border border-dashed border-[var(--brand-navy)]/20 bg-white p-6">
+          <h3 className="text-base font-bold text-[var(--brand-navy)]">Start with the first launch partner</h3>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--brand-gray-admin)]">Create the business privately below. Its team can then complete the profile, location and offer before anything appears to renters.</p>
+          <a href="#new-partner" className="mt-4 inline-flex rounded-xl bg-[var(--brand-navy)] px-4 py-2.5 text-sm font-semibold text-white">Create private business</a>
+        </div>
       ) : (
         <div className="mt-4 grid gap-3">
           {result.data.map((item) => (

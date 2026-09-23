@@ -17,6 +17,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Logo } from "@/components/ui/Logo";
 
 interface PortalTopBarProps {
   /** Small caption to the right of the wordmark, e.g. "Your application", "Your data". */
@@ -46,18 +47,7 @@ export function PortalTopBar({
           caption used to unexpectedly navigate to /. */}
       <div className="play-portal__topbar-brand">
         <Link href="/" aria-label="Accqui platform home" className="play-portal__brand">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/icon.svg"
-            alt=""
-            aria-hidden
-            width={28}
-            height={28}
-            style={{ display: "block", borderRadius: 6 }}
-          />
-          <span>
-            accqui<span className="play-portal__brand-dot">.</span>
-          </span>
+          <Logo variant="wordmark" size="md" asLink={false} />
         </Link>
         {contextLabel ? (
           <span className="play-portal__brand-sub">{contextLabel}</span>

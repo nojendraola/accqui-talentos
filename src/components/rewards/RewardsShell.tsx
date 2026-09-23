@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
+import { Logo } from "@/components/ui/Logo";
 
 const navigation = [
   { href: "/app", label: "Home", icon: House, exact: true },
@@ -52,8 +53,7 @@ export function RewardsShell({
       <aside className={open ? "rewards-sidebar is-open" : "rewards-sidebar"}>
         <div className="rewards-sidebar__head">
           <Link className="rewards-brand" href="/app" aria-label="Accqui Rewards home">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo-lockup-paper.png" alt="Accqui" />
+            <Logo variant="wordmark" tone="paper" size="md" asLink={false} ariaLabel="Accqui" />
           </Link>
           <button className="rewards-sidebar__close" onClick={() => setOpen(false)} aria-label="Close navigation">
             <X size={20} />
@@ -88,7 +88,7 @@ export function RewardsShell({
       <div className="rewards-stage">
         <header className="rewards-topbar">
           <button className="rewards-menu" onClick={() => setOpen(true)} aria-label="Open navigation"><Menu size={22} /></button>
-          <Link href="/app" className="rewards-mobile-brand">Accqui</Link>
+          <Logo variant="wordmark" size="sm" href="/app" ariaLabel="Accqui Rewards home" className="rewards-mobile-brand" />
           <Link className="rewards-points-pill" href="/app/activity"><span>{pointsLabel}</span><strong>{availablePoints === null ? "—" : availablePoints.toLocaleString("en-GB")} pts</strong></Link>
         </header>
         <main id="rewards-main" className="rewards-main">{children}</main>

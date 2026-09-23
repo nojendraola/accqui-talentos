@@ -11,6 +11,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { AdminMobileNav } from "@/components/admin/AdminMobileNav";
 import { NotificationBell } from "@/components/NotificationBell";
+import { Logo } from "@/components/ui/Logo";
 import { productHome, productLabel, productSurface } from "@/lib/product-surface";
 
 // Server-rendered on demand. This page reads Supabase, so prerendering it at
@@ -122,15 +123,9 @@ export default async function AdminLayout({
               aria-label={`${productLabel(surface)} home`}
               className="flex items-center gap-2.5 rounded-md transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] focus-visible:outline-offset-2"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/icon.svg"
-                alt=""
-                aria-hidden
-                className="h-7 w-7 rounded-[8px] shadow-[0_2px_8px_rgba(0,0,0,0.25)]"
-              />
+              <Logo variant="wordmark" tone="paper" size="sm" asLink={false} />
               <span className="text-sm font-semibold tracking-tight">
-                {surface === "rewards" ? "Accqui Rent Rewards" : "Accqui Careers"}
+                {surface === "rewards" ? "Rent Rewards" : "Careers"}
               </span>
             </Link>
             <p className="mt-1 text-[11px] uppercase tracking-[0.18em] text-[var(--brand-gold)]/80">
@@ -170,13 +165,7 @@ export default async function AdminLayout({
           aria-label="Admin dashboard"
           className="flex items-center gap-2 rounded-md transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] focus-visible:outline-offset-2"
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/icon.svg"
-            alt=""
-            aria-hidden
-            className="h-6 w-6 rounded-[6px]"
-          />
+          <Logo variant="wordmark" tone="paper" size="xs" asLink={false} />
           <span className="text-sm font-semibold text-white">
             {surface === "rewards" ? "Rewards Admin" : "Careers Admin"}
           </span>

@@ -1,6 +1,6 @@
 # Accqui workstreams
 
-Last updated: 18 September 2026
+Last updated: 23 September 2026
 
 Claim an owner and branch before changing code. One person owns a workstream at a time. Work may run concurrently only when file and contract boundaries are clear.
 
@@ -19,6 +19,7 @@ Claim an owner and branch before changing code. One person owns a workstream at 
 | WALLET-01 | Apple and Google Wallet membership pass | Planned | Mobile/service repository branch | Identity bridge, ledger read API | Pass issuance and server-pushed balance updates |
 | GIFTCARD-01 | Authorised supplier integration | Commercial dependency | Separate service branch | Supplier contract | Catalogue, purchase, fulfilment, reconciliation and refund handling |
 | RELEASE-01 | Production launch and monitoring | Blocked | Integration/release branch | All launch gates | Feature flags, rollback, alerts, support and store/web release evidence |
+| HOME-01 | Public Rent Rewards + Events homepage and business journey (owner: Codex) | Mobile-composed 3D homepage, public marketplace and launch workspaces released in production build `ff0658a8` on 23 September | Web: `ola/homepage-rent-rewards-events`, PR #104; API: `ola/public-catalogue-api` | Production currently has zero published partners and zero on-sale events; real launch content is the remaining dependency | Public partner/offer teasers and event facts; full offer terms, points costs, personal balances, redemption and checkout remain protected |
 | GCP-01 | Web hosting and platform consolidation (owner: Codex) | Production foundation and object baseline complete. All 261 private objects (185,232,055 bytes) reconcile by checksum; production Supabase remains authoritative | `ola/gcp-production-cutover`, PR #66 | Clean transformed production database snapshot and approved maintenance window | `accqui.com` and `www` use Firebase Hosting → Cloud Run. The GCP platform target remains isolated from the authoritative Rewards ledger. |
 | GCP-02 | Supabase application strangler — identity (owner: Codex) | Tenant import and Google/reset/disabled-user acceptance passed. Browser guards plus password, reset, callback and registration flows are provider-neutral and default-off; founder existing-password acceptance remains | `ola/gcp-production-cutover`, PR #66 | Founder-entered password acceptance, candidate email-action configuration and remaining application seams | Supabase default, exact-UID dual mode, then Identity Platform. Dual reset and non-Supabase registration fail closed to prevent split identities. The imported staging cohort has 302 accounts with only the founder active. |
 | GCP-03 | Supabase application strangler — platform repository (owner: Codex) | Waitlist reconciliation accepted. Community, recruitment, property, applicant portal, renter record, member and candidate-booking read shadows plus recruitment/record photo observations are implemented; secure direct-export transformation replaces the rejected managed-import path | `ola/gcp-production-cutover`, PR #66 | Approved source access; clean shadow restore; SQL application, reconciliation and remaining direct call sites | Cloud SQL and GCS adapters are observation-only and explicitly gated. Supabase remains sole writer; production activation, financial, rent and banking authority remain disabled. |
@@ -63,6 +64,102 @@ read-only inventory
 ```
 
 ## Coordination updates
+
+23 September (Rent World recovered): the founder clarified that the requested
+full animated version was the later uncommitted WebGL build, not `28802fd`. Its
+original source was recovered from local development source maps. A fixed Three.js
+scene transforms a rent card into points and then an event ticket across the scroll
+chapters, with static and context-loss fallbacks, reduced-motion support and a
+manual pause control. Nine focused browser checks pass. Review/release remain
+separate.
+
+23 September (typography feedback): the founder identified the rounded/italic
+font pairing as the source of the template-like appearance. HOME-01 now uses
+one homepage-scoped Archivo system and an editorial rent-to-plans composition.
+The four positively reviewed interaction/product features are retained. Added
+the requested “£1.20 or £2. Just to book a ticket?” hook without inventing a
+competitor comparison. Photo licensing/provenance is checked in. The social
+image, backend and release gates are unchanged. Next: founder design review.
+
+23 September: HOME-01 receives the founder-requested premium visual redesign:
+official Accqui artwork, ink/cream/green palette, dimensional rewards scene,
+pausable/reduced-motion-safe animation, responsive navigation, and an interactive
+illustrative ticket with a persistent £0 Accqui booking fee. No animation or 3D
+authority was added. Legacy source and live-only event boundaries are unchanged.
+Design handoff and verification: `docs/design/homepage-experience-2026-09-23.md`.
+The founder explicitly approved production publication on 23 September 2026.
+Immutable image `sha256:316c61df…f86ab8d` was candidate-tested and promoted to
+Cloud Run production revision `accqui-web-production-00008-628`; accqui.com health,
+homepage, Rent Rewards, sign-up and www redirect checks passed.
+
+23 September: public `/events` now lists only service-published, on-sale events
+with date, venue, indicative availability, normal ticket price and the £0 Accqui
+booking-fee promise. Ticket checkout and points savings require sign-in and return
+the member to the selected event. `/rent-rewards` now provides a dedicated live
+catalogue surface for authenticated members without exposing offer terms or points
+costs publicly. Build `18d184ae-f3b8-4575-ba59-223c14c196c8`, immutable image
+`sha256:45aee26a…3d910a`, candidate revision
+`accqui-web-production-candidate-00009-px2` and production revision
+`accqui-web-production-00009-q58` all passed route, navigation and sign-in hand-off
+checks. The homepage edge cache was explicitly revalidated after promotion.
+
+23 September: HOME-01 added the read-only `/v1/public/catalogue` API projection
+and public search/filter controls. The projection exposes approved business names,
+categories, consumer descriptions, broad outward-postcode areas and live offer
+headlines only. Exact addresses/coordinates, opening hours, points economics,
+numeric benefits, terms and voucher validity are excluded by an explicit mapper
+and tests. Rewards API build `7c10cc43-3ac8-415b-bae3-9081fd7e8421`, image
+`sha256:a840bc07…1032b` and revision `accqui-rewards-api-production-00008-zux`
+passed no-traffic production-data checks before promotion. Web build
+`92f96b18-034d-4064-b413-5f75a3b4071b`, image `sha256:d8618f5f…70462e`,
+candidate revision `accqui-web-production-candidate-00010-755` and production
+revision `accqui-web-production-00010-6t8` passed public route, honest empty-state
+and unknown-event 404 checks. Production data contained zero published partners,
+zero offers and zero on-sale events at acceptance.
+
+23 September: HOME-01 completed the operational activation layer without adding
+a second publishing path. Rewards administration now shows live, ready and
+blocked business totals, explains the publication boundary and leads an operator
+from private business creation into the existing governed partner workflow.
+Events administration now shows on-sale, draft and remaining-allocation totals,
+links to the public listing and gives an empty catalogue one clear first action.
+The full 1,573-test suite, TypeScript, scoped lint, candidate routes and production
+routes passed. Web build `55290ffc-27e5-4cb0-8e3f-5a23b5fb3683`, image
+`sha256:45ffff23…0dae1`, candidate revision
+`accqui-web-production-candidate-00011-v67` and production revision
+`accqui-web-production-00011-4gp` were accepted; production serves 100% of the
+new revision.
+
+23 September: HOME-01 replaced the scaled desktop WebGL treatment on phones
+with a portrait composition. Mobile copy now owns the upper viewport and the 3D
+card, points and ticket have a clear lower stage; the heading, menu and canvas
+fit without horizontal overflow at the accepted 390px viewport. Mobile rendering
+uses reduced geometry, six coins, a one-device-pixel ratio and a 30fps cap, with
+a branded fallback when WebGL is unavailable. The full 1,573-test suite,
+TypeScript, scoped lint, exact mobile browser checks and candidate/public routes
+passed. Web build `ff0658a8-d376-4656-84a3-fec99863d498`, image
+`sha256:a1244944…7f5df`, candidate revision
+`accqui-web-production-candidate-00012-b5l` and production revision
+`accqui-web-production-00012-426` were accepted; production serves 100% of the
+new revision.
+
+23 September: HOME-01 completed the next mobile discovery pass for public Rent
+Rewards and Events. Returning members keep a visible sign-in route on small
+screens, join actions lead to the relevant authenticated task, catalogue filters
+and cards have touch-sized controls, and event detail actions stack cleanly.
+Public reward cards no longer render the offer description: only the approved
+headline remains outside authentication, with points cost and complete terms in
+the member area. Source `80c19f5`, Cloud Build `40079211-ae2a-4d52-ad79-a0fc3e83ada6`,
+candidate `accqui-web-production-candidate-00013-b7r` and production
+`accqui-web-production-00013-5wv` passed public route and copy checks. Production
+serves 100% of the new revision; financial and Events launch gates are unchanged.
+
+22 September: HOME-01 replaces the public root positioning with Rent Rewards
+and Events while preserving `DesignPlay` as unrouted source. Homepage event cards
+fail closed: they render only from the configured Events service and never from
+preview fixtures. No schema, Rewards authority, payment, auth or deployment
+change is included. Next: maintainer design and code review, then separate merge
+and release approval. Rollback notes: `docs/architecture/legacy-homepage-2026-09-22.md`.
 
 SEC-01: local audits report zero vulnerabilities across all three dependency
 trees; 899 unit tests, six dispatcher tests, lint/type/build and 23 production

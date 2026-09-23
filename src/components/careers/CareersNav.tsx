@@ -6,7 +6,7 @@ export function CareersNav() {
     <nav className="careers-nav" aria-label="Careers navigation">
       <div className="careers-nav__inner">
         <Logo
-          variant="lockup"
+          variant="wordmark"
           size="sm"
           href="/"
           ariaLabel="Accqui platform home"

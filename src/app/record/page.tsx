@@ -61,7 +61,7 @@ function LoadFailedScreen() {
         <div className="play-flow__top">
           <div className="play-flow__top-row">
             <div aria-hidden="true" />
-            <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui home" />
+            <Logo variant="wordmark" size="sm" href="/" ariaLabel="Accqui home" />
             <div aria-hidden="true" />
           </div>
         </div>
@@ -100,7 +100,7 @@ function HoldingScreen() {
         <div className="play-flow__top">
           <div className="play-flow__top-row">
             <div aria-hidden="true" />
-            <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui home" />
+            <Logo variant="wordmark" size="sm" href="/" ariaLabel="Accqui home" />
             <div aria-hidden="true" />
           </div>
         </div>

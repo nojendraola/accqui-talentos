@@ -7,7 +7,8 @@ export function CareersFooter() {
       <div className="careers-footer__top">
         <div className="careers-footer__brand">
           <Logo
-            variant="lockup"
+            variant="wordmark"
+            tone="paper"
             size="md"
             href="/"
             ariaLabel="Accqui platform home"

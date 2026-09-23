@@ -23,7 +23,7 @@ export function PublicNav({
   return (
     <nav className="play-publicnav" aria-label="Site navigation">
       <div className="play-publicnav__inner">
-        <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui platform home" hideMark />
+        <Logo variant="wordmark" size="sm" href="/" ariaLabel="Accqui platform home" />
         <div className="play-publicnav__links">
           <Link href="/app">Rewards</Link>
           <Link href="/partners">For partners</Link>

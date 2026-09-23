@@ -19,6 +19,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { browserIdentityMode } from "@/lib/auth/browser-identity-mode";
 import { identityPlatformCallbackDecision } from "@/lib/auth/end-user-auth-flow";
+import { Logo } from "@/components/ui/Logo";
 
 export const metadata: Metadata = {
   title: "Signing you in…",
@@ -64,8 +65,6 @@ export default async function AuthCallbackPage({
           padding: "32px 20px",
         }}
       >
-        {/* Brand mark — icon + wordmark lockup, on-brand with the rest of
-            the public + auth surface. */}
         <div
           style={{
             display: "inline-flex",
@@ -74,26 +73,7 @@ export default async function AuthCallbackPage({
             marginBottom: 8,
           }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/icon.svg"
-            alt=""
-            aria-hidden
-            width={32}
-            height={32}
-            style={{ display: "block", borderRadius: 7 }}
-          />
-          <span
-            style={{
-              fontSize: 22,
-              fontWeight: 800,
-              letterSpacing: "-0.02em",
-              color: "var(--ink)",
-            }}
-          >
-            accqui
-            <span style={{ color: "var(--blue)" }}>.</span>
-          </span>
+          <Logo variant="wordmark" size="lg" asLink={false} ariaLabel="Accqui" />
         </div>
 
         {/* Pulsing dot — Play blue */}

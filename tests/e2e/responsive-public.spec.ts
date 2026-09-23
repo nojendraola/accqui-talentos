@@ -15,6 +15,7 @@
 import { test, expect } from "@playwright/test";
 
 const VIEWPORTS = [
+  { name: "320 (small mobile)", width: 320, height: 740 },
   { name: "360 (iPhone SE)", width: 360, height: 740 },
   { name: "390 (iPhone 14)", width: 390, height: 844 },
   { name: "768 (iPad portrait)", width: 768, height: 1024 },
@@ -24,6 +25,8 @@ const VIEWPORTS = [
 
 const PUBLIC_ROUTES = [
   "/",
+  "/rent-rewards",
+  "/events",
   "/review",
   "/careers",
   "/join/apply",

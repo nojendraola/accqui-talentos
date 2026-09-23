@@ -222,7 +222,7 @@ export function StoryFlow() {
               <span className="play-flow__back__arrow" aria-hidden="true">‹</span>
               Back
             </button>
-            <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui platform home" />
+            <Logo variant="wordmark" size="sm" href="/" ariaLabel="Accqui platform home" />
             <div aria-hidden="true" />
           </div>
           <div

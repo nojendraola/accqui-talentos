@@ -37,11 +37,11 @@ export function PartnerInvitationAdminClient({ enabled, loadFailed, invitations 
   const [createState, createAction, creating] = useActionState(provisionPartnerInvitation, initial);
   const [revokeState, revokeAction, revoking] = useActionState(revokePartnerInvitation, initial);
   const [copied, setCopied] = useState(false);
-  return <div className="grid gap-6">
+  return <div className="mt-10 grid gap-6 border-t border-[var(--brand-navy)]/10 pt-10" id="new-partner">
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--brand-gold)]">Partner access</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">Invitation operations</h1>
+        <h2 className="mt-2 text-2xl font-bold tracking-tight">Set up a new partner</h2>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--brand-gray-admin)]">Bind a confirmed Accqui account to one business. Every invitation receives the same editable business access and is checked in both access systems.</p>
       </div>
       <span className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${enabled ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}>

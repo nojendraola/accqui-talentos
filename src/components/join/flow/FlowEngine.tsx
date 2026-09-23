@@ -450,7 +450,7 @@ function FlowEngine({ initialRoleId }: { initialRoleId?: string }) {
                 </button>
                 <SaveDot saving={basicsSaveError ? "error" : saving} />
               </div>
-              <Logo variant="lockup" size="sm" href="/" ariaLabel="Accqui, home" hideMark={false} />
+              <Logo variant="wordmark" size="sm" href="/" ariaLabel="Accqui home" />
               <div aria-hidden="true" />
             </div>
             <div
