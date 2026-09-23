@@ -67,7 +67,7 @@ try {
 
   const cookiesAfterLogin = await context.cookies(BASE_URL);
   console.log(`INFO  auth cookies after login: ${cookiesAfterLogin.map(({ name, secure, httpOnly, sameSite }) => `${name}[secure=${secure},httpOnly=${httpOnly},sameSite=${sameSite}]`).join(", ") || "none"}`);
-  const authCookie = cookiesAfterLogin.find(({ name }) => name.includes("accqui_rewards_supabase"));
+  const authCookie = cookiesAfterLogin.find(({ name }) => name === "__session" || name.includes("accqui_rewards_supabase"));
   let cookieSessionValid = false;
   if (authCookie?.value.startsWith("base64-")) {
     try {
@@ -86,7 +86,7 @@ try {
     const url = new URL(request.url());
     if (url.origin !== BASE_URL || url.pathname !== "/app" || !request.isNavigationRequest()) return;
     const headers = await request.allHeaders();
-    console.log(`INFO  reload request carries Rewards auth cookie: ${headers.cookie?.includes("accqui_rewards_supabase") === true}`);
+    console.log(`INFO  reload request carries Rewards auth cookie: ${headers.cookie?.includes("__session=") === true || headers.cookie?.includes("accqui_rewards_supabase") === true}`);
   });
   page.on("response", (response) => {
     const url = new URL(response.url());
