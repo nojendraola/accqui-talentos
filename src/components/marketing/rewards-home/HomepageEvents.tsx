@@ -52,7 +52,7 @@ function EventCard({ event }: { event: PreviewEvent }) {
         </dl>
         <div className="rh-event-card__foot">
           <span>From <strong>{formatPrice(event.regularPence)}</strong></span>
-          <Link href="/events">View live events <span aria-hidden="true">→</span></Link>
+          <Link href={`/events/${event.id}`}>View event <span aria-hidden="true">→</span></Link>
         </div>
       </div>
     </article>
