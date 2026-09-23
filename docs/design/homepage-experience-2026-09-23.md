@@ -79,3 +79,12 @@ production site's asset (which can still belong to the old release).
 The founder explicitly approved publication to accqui.com on 23 September 2026.
 The release preserves all Supabase authority defaults and does not activate live
 Events payments, financial writes or unfinished Events inventory.
+
+## Production release
+
+- Cloud Build: `b3cade20-44bf-4e5f-bdd0-4678eac1f17d` (successful).
+- Immutable image digest: `sha256:316c61dfed8c34632b229ad9bee96d9a12150334880e4e081fe772b00f86ab8d`.
+- Candidate passed health, homepage, Rent Rewards and sign-in smoke checks.
+- Production revision: `accqui-web-production-00008-628`, serving 100% of traffic.
+- Public checks passed through `https://accqui.com`; `www` continues to redirect
+  to the apex domain.
