@@ -88,3 +88,15 @@ Events payments, financial writes or unfinished Events inventory.
 - Production revision: `accqui-web-production-00008-628`, serving 100% of traffic.
 - Public checks passed through `https://accqui.com`; `www` continues to redirect
   to the apex domain.
+
+## Rewards and Events discovery release
+
+- Cloud Build: `18d184ae-f3b8-4575-ba59-223c14c196c8` (successful).
+- Immutable image digest: `sha256:45aee26a0ab3520e258aa147aa24a9a6e5f9ade23d6ae79ca4a14b4c453d910a`.
+- Candidate revision: `accqui-web-production-candidate-00009-px2`.
+- Production revision: `accqui-web-production-00009-q58`, serving 100% of traffic.
+- Candidate and public checks passed for `/`, `/rent-rewards`, `/events`, homepage
+  discovery links and the event-specific sign-in return path.
+- The Rewards service still requires authentication for its catalogue. The public
+  page therefore does not invent partner data; a separately reviewed sanitised
+  public catalogue endpoint is the next dependency for signed-out partner teasers.

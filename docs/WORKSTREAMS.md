@@ -19,7 +19,7 @@ Claim an owner and branch before changing code. One person owns a workstream at 
 | WALLET-01 | Apple and Google Wallet membership pass | Planned | Mobile/service repository branch | Identity bridge, ledger read API | Pass issuance and server-pushed balance updates |
 | GIFTCARD-01 | Authorised supplier integration | Commercial dependency | Separate service branch | Supplier contract | Catalogue, purchase, fulfilment, reconciliation and refund handling |
 | RELEASE-01 | Production launch and monitoring | Blocked | Integration/release branch | All launch gates | Feature flags, rollback, alerts, support and store/web release evidence |
-| HOME-01 | Public Rent Rewards + Events homepage and business journey (owner: Codex) | Live on accqui.com from production build `b3cade20` on 23 September | `ola/homepage-rent-rewards-events`, PR #104; base `codex/rewards-launch-polish-v1` | Live Events configuration for real cards remains independent | Three.js rent-card → points → ticket narrative; animated business landing; real protected portal workflows retained; no backend authority changes |
+| HOME-01 | Public Rent Rewards + Events homepage and business journey (owner: Codex) | Public rewards catalogue shell and live Events discovery released in production build `18d184ae` on 23 September | `ola/homepage-rent-rewards-events`, PR #104; base `codex/rewards-launch-polish-v1` | A sanitised public Rewards API is required before signed-out visitors can see live partner names; account data remains authenticated | Cohesive public homepage, Rent Rewards, Events and business journeys; full offer terms, points costs, redemption and checkout remain protected; no backend authority changes |
 | GCP-01 | Web hosting and platform consolidation (owner: Codex) | Production foundation and object baseline complete. All 261 private objects (185,232,055 bytes) reconcile by checksum; production Supabase remains authoritative | `ola/gcp-production-cutover`, PR #66 | Clean transformed production database snapshot and approved maintenance window | `accqui.com` and `www` use Firebase Hosting → Cloud Run. The GCP platform target remains isolated from the authoritative Rewards ledger. |
 | GCP-02 | Supabase application strangler — identity (owner: Codex) | Tenant import and Google/reset/disabled-user acceptance passed. Browser guards plus password, reset, callback and registration flows are provider-neutral and default-off; founder existing-password acceptance remains | `ola/gcp-production-cutover`, PR #66 | Founder-entered password acceptance, candidate email-action configuration and remaining application seams | Supabase default, exact-UID dual mode, then Identity Platform. Dual reset and non-Supabase registration fail closed to prevent split identities. The imported staging cohort has 302 accounts with only the founder active. |
 | GCP-03 | Supabase application strangler — platform repository (owner: Codex) | Waitlist reconciliation accepted. Community, recruitment, property, applicant portal, renter record, member and candidate-booking read shadows plus recruitment/record photo observations are implemented; secure direct-export transformation replaces the rejected managed-import path | `ola/gcp-production-cutover`, PR #66 | Approved source access; clean shadow restore; SQL application, reconciliation and remaining direct call sites | Cloud SQL and GCS adapters are observation-only and explicitly gated. Supabase remains sole writer; production activation, financial, rent and banking authority remain disabled. |
@@ -91,6 +91,17 @@ The founder explicitly approved production publication on 23 September 2026.
 Immutable image `sha256:316c61df…f86ab8d` was candidate-tested and promoted to
 Cloud Run production revision `accqui-web-production-00008-628`; accqui.com health,
 homepage, Rent Rewards, sign-up and www redirect checks passed.
+
+23 September: public `/events` now lists only service-published, on-sale events
+with date, venue, indicative availability, normal ticket price and the £0 Accqui
+booking-fee promise. Ticket checkout and points savings require sign-in and return
+the member to the selected event. `/rent-rewards` now provides a dedicated live
+catalogue surface for authenticated members without exposing offer terms or points
+costs publicly. Build `18d184ae-f3b8-4575-ba59-223c14c196c8`, immutable image
+`sha256:45aee26a…3d910a`, candidate revision
+`accqui-web-production-candidate-00009-px2` and production revision
+`accqui-web-production-00009-q58` all passed route, navigation and sign-in hand-off
+checks. The homepage edge cache was explicitly revalidated after promotion.
 
 22 September: HOME-01 replaces the public root positioning with Rent Rewards
 and Events while preserving `DesignPlay` as unrouted source. Homepage event cards
