@@ -116,3 +116,18 @@ Events payments, financial writes or unfinished Events inventory.
 - Candidate and production HTTPS checks passed. At release, production contained
   no published partners/offers and no on-sale events, so both pages render their
   real empty states until operations publishes content.
+
+## Launch operations release
+
+- The partner administration surface now presents the real publication pipeline:
+  live, ready and blocked businesses, one publication queue, and an explicit path
+  into private business setup. Existing audited API commands remain the only way
+  to publish or hide a business.
+- Event administration now presents live and draft counts plus remaining Accqui
+  ticket allocation, with direct links to create a private draft and inspect the
+  public listing. Existing event lifecycle actions remain authoritative.
+- No offer terms, points costs, balances or redemption data moved to the public
+  pages. No synthetic partner or event content was added.
+- Web build `55290ffc-27e5-4cb0-8e3f-5a23b5fb3683`, candidate revision
+  `accqui-web-production-candidate-00011-v67` and production revision
+  `accqui-web-production-00011-4gp` passed acceptance on 23 September 2026.
