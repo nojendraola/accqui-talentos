@@ -4,6 +4,12 @@ import { MapPin, RefreshCw } from "lucide-react";
 import { PublicCatalogueBrowser } from "@/components/rewards/PublicCatalogueBrowser";
 import { listPublicPartners } from "@/lib/rewards/public-catalogue";
 
+// Partner publication and offer validity are operational data. Rendering on
+// every request prevents a build-time empty catalogue from remaining cached
+// after a partner is published or an offer reaches its start date.
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 export const metadata: Metadata = {
   title: "Discover local rewards",
   description: "Browse published Accqui partners and active local offers. Join free to earn points from verified rent and use a reward.",

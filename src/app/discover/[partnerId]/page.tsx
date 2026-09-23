@@ -5,6 +5,9 @@ import { notFound } from "next/navigation";
 import { PublicPartnerLogo } from "@/components/rewards/PublicPartnerLogo";
 import { getPublicPartner } from "@/lib/rewards/public-catalogue";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 type Props = { params: Promise<{ partnerId: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
