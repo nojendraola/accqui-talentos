@@ -89,12 +89,26 @@ function revokeForm() {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubEnv("REWARDS_SUPER_ADMIN_OPERATIONS_ENABLED", "true");
   vi.stubEnv("REWARDS_PARTNER_PROVISIONING_ENABLED", "true");
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://accqui.example.test");
 });
 afterEach(() => vi.unstubAllEnvs());
 
 describe("partner invitation admin actions", () => {
+  it("keeps every partner mutation off before authentication or privileged access", async () => {
+    vi.stubEnv("REWARDS_SUPER_ADMIN_OPERATIONS_ENABLED", "false");
+    await expect(provisionPartnerBusiness(initial, businessForm())).resolves.toMatchObject({ ok: false, code: "disabled" });
+    await expect(provisionPartnerInvitation(initial, provisionForm())).resolves.toMatchObject({ ok: false, code: "disabled" });
+    await expect(revokePartnerInvitation(initial, revokeForm())).resolves.toMatchObject({ ok: false, code: "disabled" });
+    expect(mocks.requireSuperAdmin).not.toHaveBeenCalled();
+    expect(mocks.server).not.toHaveBeenCalled();
+    expect(mocks.admin).not.toHaveBeenCalled();
+    expect(mocks.business).not.toHaveBeenCalled();
+    expect(mocks.prebind).not.toHaveBeenCalled();
+    expect(mocks.revokeApi).not.toHaveBeenCalled();
+  });
+
   it("creates a private business before invitation access and returns its exact IDs", async () => {
     fixture();
     const result = await provisionPartnerBusiness(initial, businessForm());

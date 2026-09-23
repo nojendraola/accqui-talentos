@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ requireSuperAdmin: vi.fn(), server: vi.fn(), create: vi.fn(), revalidate: vi.fn() }));
 vi.mock("@/lib/admin/guards", () => ({ requireSuperAdmin: mocks.requireSuperAdmin }));
@@ -23,12 +23,25 @@ function form(overrides: Record<string, string> = {}) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubEnv("REWARDS_SUPER_ADMIN_OPERATIONS_ENABLED", "true");
   mocks.requireSuperAdmin.mockResolvedValue({ userId: actorId, email: "founder@example.test", role: "super_admin" });
   mocks.server.mockResolvedValue({ auth: { getSession: vi.fn(async () => ({ data: { session: { access_token: "live-session", user: { id: actorId } } } })) } });
   mocks.create.mockResolvedValue({ state: "ok", data: { version: 2, pointsPerPound: 2, monthlyMaxPoints: 1800, effectiveAt: "2026-09-23T01:00:00.000Z", createdAt: "2026-09-23T01:00:00.000Z" } });
 });
+afterEach(() => vi.unstubAllEnvs());
 
 describe("rent earning-rule admin action", () => {
+  it("fails closed before authentication or downstream calls when operations are disabled", async () => {
+    vi.stubEnv("REWARDS_SUPER_ADMIN_OPERATIONS_ENABLED", "false");
+    await expect(updateRentEarningRuleAction(initial, form())).resolves.toMatchObject({
+      status: "failed",
+      message: expect.stringContaining("switched off"),
+    });
+    expect(mocks.requireSuperAdmin).not.toHaveBeenCalled();
+    expect(mocks.server).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
   it("creates a new version through the exact super-admin session", async () => {
     const result = await updateRentEarningRuleAction(initial, form());
     expect(result).toMatchObject({ status: "done", message: expect.stringContaining("Version 2") });
@@ -52,6 +65,12 @@ describe("rent earning-rule admin action", () => {
   it("does not call the Rewards API when super-admin authority fails", async () => {
     mocks.requireSuperAdmin.mockRejectedValue(new Error("forbidden"));
     await expect(updateRentEarningRuleAction(initial, form())).resolves.toMatchObject({ status: "failed", message: expect.stringContaining("super-admin") });
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it.each(["ordinary admin", "renter"])("denies a %s without calling the Rewards API", async () => {
+    mocks.requireSuperAdmin.mockRejectedValue(new Error("forbidden"));
+    await expect(updateRentEarningRuleAction(initial, form())).resolves.toMatchObject({ status: "failed" });
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
