@@ -35,6 +35,28 @@ describe("product-specific Supabase configuration", () => {
     expect(productSupabaseServiceRoleKey(env)).toBe("rewards-secret");
   });
 
+  it("uses Firebase Hosting's forwarded cookie only when explicitly selected", () => {
+    const env = {
+      NODE_ENV: "production",
+      ACCQUI_PRODUCT_SURFACE: "rewards",
+      NEXT_PUBLIC_REWARDS_SUPABASE_URL: "https://rewards-ref.supabase.co",
+      NEXT_PUBLIC_REWARDS_SUPABASE_PUBLISHABLE_KEY: "rewards-public",
+      NEXT_PUBLIC_REWARDS_SUPABASE_COOKIE_NAME: "__session",
+    } as NodeJS.ProcessEnv;
+    expect(productSupabasePublicConfig(env).cookieName).toBe("__session");
+  });
+
+  it("rejects arbitrary cookie-name overrides", () => {
+    const env = {
+      NODE_ENV: "production",
+      ACCQUI_PRODUCT_SURFACE: "rewards",
+      NEXT_PUBLIC_REWARDS_SUPABASE_URL: "https://rewards-ref.supabase.co",
+      NEXT_PUBLIC_REWARDS_SUPABASE_PUBLISHABLE_KEY: "rewards-public",
+      NEXT_PUBLIC_REWARDS_SUPABASE_COOKIE_NAME: "shared-auth",
+    } as NodeJS.ProcessEnv;
+    expect(() => productSupabasePublicConfig(env)).toThrow(/must be __session/);
+  });
+
   it("fails closed rather than borrowing the combined deployment credentials", () => {
     const env = {
       NODE_ENV: "production",
