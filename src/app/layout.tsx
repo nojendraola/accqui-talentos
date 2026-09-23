@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, DM_Serif_Display, Outfit } from "next/font/google";
+import { Archivo, Inter, DM_Serif_Display, Outfit } from "next/font/google";
 import { CookieBanner } from "@/components/CookieBanner";
 import { HashSessionHandler } from "@/components/portal/HashSessionHandler";
 import { organizationLD, websiteLD, jsonLd } from "@/lib/seo";
@@ -54,6 +54,15 @@ const outfit = Outfit({
   variable: "--font-outfit",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
+});
+
+// The public Rewards and Events product uses the same editorial grotesk as
+// the new Accqui homepage. Exposing it as a variable keeps Careers and the
+// legacy product tools visually untouched until they are deliberately moved.
+const archivo = Archivo({
+  variable: "--font-accqui-site",
+  subsets: ["latin"],
   display: "swap",
 });
 
@@ -124,7 +133,7 @@ export default function RootLayout({
   return (
     <html
       lang="en-GB"
-      className={`${inter.variable} ${dmSerif.variable} ${outfit.variable} h-full antialiased`}
+      className={`${inter.variable} ${dmSerif.variable} ${outfit.variable} ${archivo.variable} h-full antialiased`}
       data-brand="mission"
       data-scroll-behavior="smooth"
     >

@@ -1,6 +1,6 @@
 # Accqui decision register
 
-Last updated: 18 September 2026
+Last updated: 23 September 2026
 
 Accepted decisions are changed through a reviewed pull request that explains the reason, migration and rollback. Do not silently replace them in implementation.
 
@@ -25,6 +25,14 @@ Accepted decisions are changed through a reviewed pull request that explains the
 | ACC-017 | The non-financial platform production boundary is the separate `accqui-platform-production` PostgreSQL instance/database plus three private GCS data-class buckets. Provisioning and data-copy work must keep browser identity, repository, object-store and authorisation authority defaulted to Supabase until acceptance and rollback gates pass. | Accepted |
 
 | ACC-016 | GCP is the destination for TalentOS databases and authentication. Events ticketing uses Cloud SQL PostgreSQL for events, inventory, reservations, orders, payments, tickets, admissions, audit and outbox; Cloud Run for booking, webhook and scanner services; Cloud Storage for assets; Secret Manager and service identities for credentials and signing keys. The Rewards Cloud SQL ledger remains the sole authority for points. No Events table and no second mutable points balance in Supabase. The frontend stays in TalentOS; browsers never receive database access or service credentials. Does not authorize moving existing production data or users; existing domains keep working through a phased transition. | Accepted 14 Sep 2026 |
+
+## Homepage positioning clarification — 23 September 2026
+
+The founder confirmed that rent rewards are points spent on eligible rewards and
+event tickets, not withdrawable cash. Rent earning rates and caps are not yet set.
+HOME-01 must not promise a fixed percentage, monthly award or cash payout. ACC-002
+is a redemption reference, not a rent-earning rate. This clarification changes
+homepage messaging only; it does not enable or change financial behavior.
 
 ## Open decisions
 

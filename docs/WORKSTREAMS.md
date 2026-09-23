@@ -19,7 +19,7 @@ Claim an owner and branch before changing code. One person owns a workstream at 
 | WALLET-01 | Apple and Google Wallet membership pass | Planned | Mobile/service repository branch | Identity bridge, ledger read API | Pass issuance and server-pushed balance updates |
 | GIFTCARD-01 | Authorised supplier integration | Commercial dependency | Separate service branch | Supplier contract | Catalogue, purchase, fulfilment, reconciliation and refund handling |
 | RELEASE-01 | Production launch and monitoring | Blocked | Integration/release branch | All launch gates | Feature flags, rollback, alerts, support and store/web release evidence |
-| HOME-01 | Public Rent Rewards + Events homepage (owner: Codex) | In review; editorial typography revision, 20 homepage browser checks pass | `ola/homepage-rent-rewards-events`, PR #104; base `codex/rewards-launch-polish-v1` | Founder design/code review and separate merge/release approval; live Events configuration for real cards | Homepage-only components/styles, official logo, Archivo type system, licensed photography, retained 3D/motion/pricing; no backend or deployment changes |
+| HOME-01 | Public Rent Rewards + Events homepage and business journey (owner: Codex) | Founder approved production release on 23 September; deployment in progress | `ola/homepage-rent-rewards-events`, PR #104; base `codex/rewards-launch-polish-v1` | Live Events configuration for real cards remains independent | Three.js rent-card → points → ticket narrative; animated business landing; real protected portal workflows retained; no backend authority changes |
 | GCP-01 | Web hosting and platform consolidation (owner: Codex) | Production foundation and object baseline complete. All 261 private objects (185,232,055 bytes) reconcile by checksum; production Supabase remains authoritative | `ola/gcp-production-cutover`, PR #66 | Clean transformed production database snapshot and approved maintenance window | `accqui.com` and `www` use Firebase Hosting → Cloud Run. The GCP platform target remains isolated from the authoritative Rewards ledger. |
 | GCP-02 | Supabase application strangler — identity (owner: Codex) | Tenant import and Google/reset/disabled-user acceptance passed. Browser guards plus password, reset, callback and registration flows are provider-neutral and default-off; founder existing-password acceptance remains | `ola/gcp-production-cutover`, PR #66 | Founder-entered password acceptance, candidate email-action configuration and remaining application seams | Supabase default, exact-UID dual mode, then Identity Platform. Dual reset and non-Supabase registration fail closed to prevent split identities. The imported staging cohort has 302 accounts with only the founder active. |
 | GCP-03 | Supabase application strangler — platform repository (owner: Codex) | Waitlist reconciliation accepted. Community, recruitment, property, applicant portal, renter record, member and candidate-booking read shadows plus recruitment/record photo observations are implemented; secure direct-export transformation replaces the rejected managed-import path | `ola/gcp-production-cutover`, PR #66 | Approved source access; clean shadow restore; SQL application, reconciliation and remaining direct call sites | Cloud SQL and GCS adapters are observation-only and explicitly gated. Supabase remains sole writer; production activation, financial, rent and banking authority remain disabled. |
@@ -65,6 +65,14 @@ read-only inventory
 
 ## Coordination updates
 
+23 September (Rent World recovered): the founder clarified that the requested
+full animated version was the later uncommitted WebGL build, not `28802fd`. Its
+original source was recovered from local development source maps. A fixed Three.js
+scene transforms a rent card into points and then an event ticket across the scroll
+chapters, with static and context-loss fallbacks, reduced-motion support and a
+manual pause control. Nine focused browser checks pass. Review/release remain
+separate.
+
 23 September (typography feedback): the founder identified the rounded/italic
 font pairing as the source of the template-like appearance. HOME-01 now uses
 one homepage-scoped Archivo system and an editorial rent-to-plans composition.
@@ -77,9 +85,9 @@ image, backend and release gates are unchanged. Next: founder design review.
 official Accqui artwork, ink/cream/green palette, dimensional rewards scene,
 pausable/reduced-motion-safe animation, responsive navigation, and an interactive
 illustrative ticket with a persistent £0 Accqui booking fee. No animation or 3D
-dependency was added. Legacy source and live-only event boundaries are unchanged.
+authority was added. Legacy source and live-only event boundaries are unchanged.
 Design handoff and verification: `docs/design/homepage-experience-2026-09-23.md`.
-Next reviewer: founder/maintainer on PR #104; no merge or deployment authorized.
+The founder explicitly approved production publication on 23 September 2026.
 
 22 September: HOME-01 replaces the public root positioning with Rent Rewards
 and Events while preserving `DesignPlay` as unrouted source. Homepage event cards

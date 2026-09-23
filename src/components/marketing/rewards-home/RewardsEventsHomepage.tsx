@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Archivo } from "next/font/google";
 import {
@@ -10,12 +9,7 @@ import {
 } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
 import { HomepageEvents } from "./HomepageEvents";
-import {
-  HomeMotion,
-  HomeNavigation,
-  RewardsSculpture,
-  TicketExample,
-} from "./HomeExperience";
+import { HomeMotion, HomeNavigation, TicketExample } from "./HomeExperience";
 
 const archivo = Archivo({
   subsets: ["latin"],
@@ -26,7 +20,7 @@ const archivo = Archivo({
 const faqs = [
   [
     "How do I earn rewards from my rent?",
-    "Keep paying rent as usual. Add the requested rent details and payment evidence to Accqui. Once your submission is confirmed as eligible, your Accqui Points are added to your account. Award amounts depend on the current reward policy.",
+    "Keep paying rent as usual. Add the requested rent details and payment evidence to Accqui. Once your submission is confirmed as eligible, your Accqui Points are added to your account. The earning rate is still being finalised. Points are for eligible rewards and tickets, not cash withdrawals.",
   ],
   [
     "Is Accqui free to join?",
@@ -58,100 +52,84 @@ export function RewardsEventsHomepage() {
       </a>
       <HomeNavigation />
       <main id="main-content">
-        <section className="rh-hero" aria-labelledby="rh-hero-title">
+        <section
+          className="rh-hero rh-chapter"
+          data-world-stage="0"
+          aria-labelledby="rh-hero-title"
+        >
           <div className="rh-hero__copy">
             <p className="rh-eyebrow">
-              <span className="rh-index">01 —</span> Rent rewards. Real life.
+              <span className="rh-status-dot" /> A return on the rent you
+              already pay.
             </p>
             <h1 id="rh-hero-title">
               Rent paid.
               <br />
-              <span>Plans made.</span>
+              <span>Life opens up.</span>
             </h1>
             <p className="rh-hero__lede">
-              You pay enough to live here.
-              <br />
-              Get something back for living a little.
+              Your biggest monthly payment.
+              <br />A new way to get something back.
             </p>
             <p className="rh-hero__detail">
-              Earn Accqui Points on eligible rent. Use them for local rewards
-              and event tickets—with £0 Accqui booking fees.
+              Earn Accqui Points on eligible rent. Spend them on local rewards
+              and event tickets. More from rent. More for you.
             </p>
             <div className="rh-actions">
               <Link className="rh-button" href="/auth/signup?next=/app">
                 Join Accqui for free <ArrowRight size={18} aria-hidden="true" />
               </Link>
               <Link className="rh-link" href="#how-it-works">
-                See how it works <ArrowDown size={16} aria-hidden="true" />
+                Follow your rent <ArrowDown size={16} aria-hidden="true" />
               </Link>
             </div>
             <p className="rh-hero__assurance">
-              <Check size={15} aria-hidden="true" /> Same rent payment. No
-              membership fee.
+              <Check size={15} aria-hidden="true" /> Free to join. Same rent
+              payment.
             </p>
           </div>
-          <figure className="rh-hero__image">
-            <Image
-              src="/accqui-nightlife.jpg"
-              alt="People dancing together under the lights at an outdoor night event"
-              fill
-              sizes="(max-width: 800px) 100vw, 50vw"
-              preload
-            />
-            <div className="rh-photo-heading" aria-hidden="true">
-              Life beyond
+          <div className="rh-scene-caption">
+            <span>01 / THE EVERYDAY</span>
+            <p>
+              It starts with the rent.
               <br />
-              the rent.
-            </div>
-            <figcaption>
-              <span>For the “you had to be there” moments.</span>
-              <a href="#events" aria-label="Explore Accqui's zero booking fee">
-                <ArrowDown size={20} />
-              </a>
-            </figcaption>
-          </figure>
+              <strong>It doesn’t have to end there.</strong>
+            </p>
+          </div>
+          <div className="rh-hero__bottom">
+            <span>RENT → POINTS → POSSIBILITIES</span>
+            <a href="#how-it-works">
+              Scroll to see it unfold <ArrowDown size={15} aria-hidden="true" />
+            </a>
+          </div>
         </section>
-        <div
-          className="rh-principle"
-          aria-label="How Accqui connects rent to rewards"
-        >
-          <p>
-            One payment you already make.
-            <br />
-            <strong>A few more reasons to go out.</strong>
-          </p>
-          <ol>
-            <li>
-              <span>01</span> Pay rent
-            </li>
-            <li>
-              <ArrowRight aria-hidden="true" size={18} />
-              <span>02</span> Earn points
-            </li>
-            <li>
-              <ArrowRight aria-hidden="true" size={18} />
-              <span>03</span> Make plans
-            </li>
-          </ol>
-        </div>
 
         <section
-          className="rh-section rh-how"
+          className="rh-section rh-how rh-chapter"
           id="how-it-works"
+          data-world-stage="1"
           aria-labelledby="how-heading"
         >
-          <div className="rh-how__copy">
-            <p className="rh-kicker">The rent-to-rewards part</p>
-            <h2 id="how-heading" data-reveal>
-              Keep your routine.
+          <div className="rh-scene-caption">
+            <span>02 / THE SOMETHING BACK</span>
+            <p>
+              Not another payment.
               <br />
-              Change the return.
+              <strong>More from the one you make.</strong>
+            </p>
+          </div>
+          <div className="rh-how__copy">
+            <p className="rh-kicker">YOUR RENT HAS MORE TO GIVE</p>
+            <h2 id="how-heading" data-reveal>
+              Same rent.
+              <br />
+              <span>New possibilities.</span>
             </h2>
             <ol className="rh-steps">
               <li data-reveal>
                 <span>01</span>
                 <div>
-                  <h3>Pay rent the way you do now.</h3>
+                  <h3>Pay rent as you do now.</h3>
                   <p>
                     Your landlord. Your usual payment method. Nothing to switch.
                   </p>
@@ -160,20 +138,20 @@ export function RewardsEventsHomepage() {
               <li data-reveal>
                 <span>02</span>
                 <div>
-                  <h3>Show us it’s been paid.</h3>
+                  <h3>Get your rent confirmed.</h3>
                   <p>
-                    Submit your rent details and the requested evidence.
-                    Eligible submissions earn points once confirmed.
+                    Submit the requested details and payment evidence. Eligible,
+                    confirmed rent earns Accqui Points.
                   </p>
                 </div>
               </li>
               <li data-reveal>
                 <span>03</span>
                 <div>
-                  <h3>Put your points to work.</h3>
+                  <h3>Spend points on a little more life.</h3>
                   <p>
-                    Use available points with local partners or towards eligible
-                    event tickets. See the saving before you confirm.
+                    Choose eligible local rewards or put points towards event
+                    tickets. See the saving before you confirm.
                   </p>
                 </div>
               </li>
@@ -181,33 +159,55 @@ export function RewardsEventsHomepage() {
             <Link className="rh-inline-cta" href="/rent-rewards">
               Explore rent rewards <ArrowRight size={18} aria-hidden="true" />
             </Link>
-          </div>
-          <div className="rh-how__visual">
-            <div className="rh-visual-label">
-              <span>THE ACCQUI CONNECTION</span>
-              <span>RENT → REWARDS</span>
-            </div>
-            <RewardsSculpture />
-            <div className="rh-visual-caption">
-              <span>Your rent starts it.</span>
-              <strong>You decide where it takes you.</strong>
-            </div>
-          </div>
-          <div className="rh-arrangements">
-            <p>
-              <strong>Not every renter pays the same way.</strong> Housemates,
-              parents, sponsors and student accommodation can be considered,
-              with the right evidence.
+            <p className="rh-policy-note">
+              Points, not cash withdrawals. Earning rates are being finalised.
             </p>
-            <Link className="rh-inline-cta" href="/rent-rewards">
-              Find your route <ArrowRight size={17} aria-hidden="true" />
+          </div>
+        </section>
+
+        <section
+          className="rh-section rh-possibilities rh-chapter"
+          data-world-stage="2"
+          aria-labelledby="possibilities-heading"
+        >
+          <div className="rh-possibilities__copy">
+            <p className="rh-kicker">03 / THE GOOD PART</p>
+            <h2 id="possibilities-heading" data-reveal>
+              From paying
+              <br />
+              for your place.
+              <br />
+              <span>To being there.</span>
+            </h2>
+            <p>
+              That night you talked about. The plans that finally leave the
+              group chat. Put your rent points towards an eligible ticket.
+            </p>
+            <Link className="rh-inline-cta" href="#events">
+              And the booking fee? <ArrowDown size={18} aria-hidden="true" />
             </Link>
+            <div className="rh-reward-routes">
+              <span>Or keep it closer to home.</span>
+              <Link href="/app/discover">
+                Explore local rewards{" "}
+                <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+          <div className="rh-scene-caption">
+            <span>REWARDS WITH SOMEWHERE TO GO</span>
+            <p>
+              Your points. Your plans.
+              <br />
+              <strong>That’s the Accqui connection.</strong>
+            </p>
           </div>
         </section>
 
         <section
           className="rh-events"
           id="events"
+          data-world-stage="3"
           aria-labelledby="events-heading"
         >
           <div className="rh-events__topline">
@@ -390,7 +390,7 @@ export function RewardsEventsHomepage() {
           <div className="rh-footer__brand">
             <Logo
               variant="wordmark"
-              tone="ink"
+              tone="paper"
               size="lg"
               ariaLabel="Accqui home"
             />

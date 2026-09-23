@@ -11,8 +11,8 @@ export const metadata: Metadata = {
 const steps = [
   { icon: BadgePoundSterling, title: "Show one month’s rent", copy: "Add a banking screenshot, receipt or statement. It works whoever you pay—landlord, agency, student halls or a housemate." },
   { icon: ShieldCheck, title: "We confirm it automatically", copy: "Points are added only after the payment is confirmed, once per rent month. Your document is private and never shown to businesses." },
-  { icon: MapPin, title: "Discover places nearby", copy: "Find independent cafés, gyms and shops that take Accqui Points, with the exact cost and terms shown up front." },
-  { icon: Ticket, title: "Use a one-time voucher", copy: "Reserve a reward, show the short code at the till, and it’s done. Unused vouchers return your points automatically." },
+  { icon: MapPin, title: "Choose what feels worth it", copy: "Use confirmed points with participating local businesses or put them towards an eligible event ticket. Costs and terms are shown up front." },
+  { icon: Ticket, title: "Spend with no surprises", copy: "Redeem a local reward or apply points at event checkout. Accqui’s event booking fee stays at £0—with or without points." },
 ];
 
 export default function RentRewardsLanding() {
@@ -26,11 +26,11 @@ export default function RentRewardsLanding() {
         <div className="partner-public__hero-copy">
           <span>Accqui Rent Rewards</span>
           <h1>Your rent, finally rewarded.</h1>
-          <p>Free for every renter in England. Show that you paid your rent, earn Accqui Points once it’s confirmed, and spend them with independent local businesses.</p>
+          <p>Free for every renter in England. Show that you paid your rent, earn Accqui Points once it’s confirmed, and spend them on local rewards or eligible event tickets.</p>
           <div className="partner-public__hero-actions"><Link href="/auth/signup?next=/app">Create a free account</Link><Link href="/auth/signin?next=/app">I already have an account</Link></div>
         </div>
       </section>
-      <div className="partner-public__band">No card, no bank connection and no landlord involvement needed.</div>
+      <div className="partner-public__band">Pay rent as usual. Get something back. Pay £0 in Accqui event booking fees.</div>
       <section className="partner-public__section" id="how">
         <div className="partner-public__section-head"><span>How it works</span><h2>Four simple steps.</h2></div>
         <div className="partner-public__model">

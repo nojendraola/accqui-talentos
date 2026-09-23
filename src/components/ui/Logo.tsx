@@ -1,23 +1,13 @@
 // Single source of truth for the Accqui logo.
 //
-// Two physical assets in /public/:
-//   - /icon.svg       — full square mark (A on navy rounded square). Self-
-//                       contained; works on light AND dark backgrounds. Use
-//                       this when the logo is the focal element (favicon,
-//                       app icon, OG image, splash, large hero presence).
-//   - /icon-mark.svg  — JUST the A shape, no background. Uses currentColor
-//                       so it inherits text colour — perfect for inline
-//                       wordmark-style usage (nav bars, footers, email
-//                       headers) where the design system's typography
-//                       palette should drive it.
-//   - /accqui-logo.svg — the official horizontal vector lockup supplied by
-//                       Accqui. Paper tone is produced with a lossless white
-//                       CSS filter so both modes share one source of truth.
+// Customer-facing lockups always render /accqui-logo.svg — the supplied
+// horizontal vector. Paper tone is produced with a lossless white CSS filter
+// so dark and light surfaces still share one source of truth.
 //
 // Use <Logo variant="square" /> for the full app icon, <Logo variant="mark" />
 // for the standalone A glyph that picks up the parent's `color`, or
-// <Logo variant="lockup" /> for the icon + "accqui" wordmark combo we use
-// across nav / auth / portal chrome.
+// <Logo variant="lockup" /> is retained as a backwards-compatible alias for
+// that exact horizontal vector; it no longer builds a substitute from text.
 
 import Link from "next/link";
 
@@ -71,12 +61,6 @@ export function Logo({
   asLink,
   href = "/",
   ariaLabel,
-  wordmark = "Accqui",
-  hideDot = true,
-  // Chrome lockups are wordmark-only by default (the brand mark is reserved
-  // for the favicon / app icon / auth badge). Pass hideMark={false} to bring
-  // the square mark back for a specific lockup.
-  hideMark = true,
   tone = "ink",
   style,
   className,
@@ -84,7 +68,7 @@ export function Logo({
   const px = SIZE_PX[size];
   const label = ariaLabel ?? "Accqui, home";
 
-  if (variant === "wordmark") {
+  if (variant === "wordmark" || variant === "lockup") {
     // Horizontal brand lockup as a flat image. `size` sets the rendered
     // height; the width keeps the asset's natural aspect ratio.
     const height = Math.round(px * 1.1);
@@ -167,66 +151,5 @@ export function Logo({
     );
   }
 
-  // Lockup: square icon + wordmark + dot.
-  const linkify = asLink ?? true;
-  const inner = (
-    <>
-      {!hideMark && (
-        <img
-          src="/apple-touch-icon.png"
-          alt=""
-          width={px}
-          height={px}
-          style={{ display: "inline-block", borderRadius: Math.round(px * 0.22) }}
-        />
-      )}
-      <span
-        style={{
-          fontWeight: 800,
-          fontSize: Math.round(px * 0.72),
-          letterSpacing: "-0.025em",
-          lineHeight: 1,
-          color: "var(--ink, currentColor)",
-          textTransform: "none",
-        }}
-      >
-        {wordmark}
-        {!hideDot && (
-          <span
-            aria-hidden
-            style={{ color: "var(--blue, #2D5BFF)" }}
-          >
-            .
-          </span>
-        )}
-      </span>
-    </>
-  );
-
-  const wrapperStyle: React.CSSProperties = {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: Math.round(px * 0.3),
-    textDecoration: "none",
-    color: "var(--ink, currentColor)",
-    ...style,
-  };
-
-  if (linkify) {
-    return (
-      <Link
-        href={href}
-        aria-label={label}
-        className={className}
-        style={wrapperStyle}
-      >
-        {inner}
-      </Link>
-    );
-  }
-  return (
-    <span aria-label={label} role="img" className={className} style={wrapperStyle}>
-      {inner}
-    </span>
-  );
+  return null;
 }

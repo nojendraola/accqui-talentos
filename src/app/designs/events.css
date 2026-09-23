@@ -14,16 +14,23 @@
  */
 
 :where(.ev-journey, .ev-header, .ev-entry) {
-  --ev-blue: var(--rw-blue, #375dfb);
-  --ev-blue-soft: var(--rw-blue-soft, #e9eeff);
-  --ev-ink: var(--rw-ink, #101425);
-  --ev-muted: var(--rw-muted, #667085);
-  --ev-line: var(--rw-line, #e4e7ec);
-  --ev-card: var(--rw-card, #fff);
-  --ev-green: var(--rw-green, #16794a);
+  --ev-blue: var(--rw-blue, #26765f);
+  --ev-blue-soft: var(--rw-blue-soft, #d9f0e7);
+  --ev-ink: var(--rw-ink, #0f111e);
+  --ev-muted: var(--rw-muted, #5f6470);
+  --ev-line: var(--rw-line, #d8d7cf);
+  --ev-card: var(--rw-card, #fffdf8);
+  --ev-green: var(--rw-green, #1f684f);
   --ev-amber: #96590a;
   --ev-red: #b42318;
   color: var(--ev-ink);
+}
+
+.ev-journey {
+  min-height: 100%;
+  color: var(--ev-ink);
+  background: var(--rw-paper, #f8f5ee);
+  font-family: var(--font-accqui-site), var(--font-inter), sans-serif;
 }
 
 .ev-journey *,

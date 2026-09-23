@@ -22,10 +22,13 @@ for (const [path, destination] of [
 test("public partner page retains its sign-in destination", async ({ page }) => {
   await page.goto("/partners");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "New customers. More reasons to come back.",
+    "Be where renters decide what’s next.",
   );
   await expect(page.getByRole("link", { name: "Partner sign in" })).toHaveAttribute(
     "href", "/auth/signin?next=/partners/portal",
+  );
+  await expect(page.getByRole("link", { name: "Open partner portal" })).toHaveAttribute(
+    "href", "/partners/portal",
   );
 });
 

@@ -88,7 +88,7 @@ export function RewardsShell({
       <div className="rewards-stage">
         <header className="rewards-topbar">
           <button className="rewards-menu" onClick={() => setOpen(true)} aria-label="Open navigation"><Menu size={22} /></button>
-          <Link href="/app" className="rewards-mobile-brand">Accqui</Link>
+          <Logo variant="wordmark" size="sm" href="/app" ariaLabel="Accqui Rewards home" className="rewards-mobile-brand" />
           <Link className="rewards-points-pill" href="/app/activity"><span>{pointsLabel}</span><strong>{availablePoints === null ? "—" : availablePoints.toLocaleString("en-GB")} pts</strong></Link>
         </header>
         <main id="rewards-main" className="rewards-main">{children}</main>

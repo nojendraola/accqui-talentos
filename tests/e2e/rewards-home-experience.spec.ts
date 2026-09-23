@@ -21,22 +21,16 @@ test("ticket illustration responds to keyboard without changing the booking fee"
   );
 });
 
-test("motion can be paused and pointer tilt resets when paused", async ({
-  page,
-}) => {
+test("motion can be paused and the 3D renderer stops", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Pause page animations" }).click();
   await expect(page.locator(".rewards-home")).toHaveAttribute(
     "data-motion",
     "paused",
   );
-  await expect(page.locator(".rh-member-card")).toHaveCSS(
-    "animation-play-state",
-    "paused",
-  );
-  await expect(page.locator(".rh-sculpture__depth")).toHaveCSS(
-    "transform",
-    "none",
+  await expect(page.locator(".rh-world")).toHaveAttribute(
+    "data-render-state",
+    "static",
   );
   await page.getByRole("button", { name: "Resume page animations" }).click();
   await expect(page.locator(".rewards-home")).toHaveAttribute(
@@ -50,13 +44,9 @@ test("reduced motion disables decorative movement and leaves content visible", a
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.locator(".rh-member-card")).toHaveCSS(
-    "animation-name",
-    "none",
-  );
-  await expect(page.locator(".rh-sculpture__depth")).toHaveCSS(
-    "transform",
-    "none",
+  await expect(page.locator(".rh-world")).toHaveAttribute(
+    "data-render-state",
+    "static",
   );
   await expect(
     page.getByRole("button", { name: "Pause page animations" }),
@@ -113,19 +103,16 @@ test("uses one editorial type system and explains the booking-fee distinction", 
 }) => {
   await page.goto("/");
   const heading = page.getByRole("heading", { level: 1 });
-  await expect(heading).toHaveText(/Rent paid\.\s*Plans made\./);
+  await expect(heading).toHaveText(/Rent paid\.\s*Life opens up\./);
   await expect(heading).toHaveCSS("font-family", /Archivo/i);
-  await expect(page.locator(".rh-hero__image")).toHaveCSS(
-    "position",
-    "relative",
+  await expect(page.locator(".rh-world canvas")).toHaveCount(1);
+  await expect(page.locator(".rh-world")).toHaveAttribute(
+    "data-render-state",
+    "animated",
   );
-  await expect
-    .poll(() =>
-      page
-        .locator(".rh-hero__image img")
-        .evaluate((image) => (image as HTMLImageElement).naturalWidth),
-    )
-    .toBeGreaterThan(0);
+  await expect(page.locator(".rh-policy-note")).toContainText(
+    "Points, not cash withdrawals",
+  );
   await expect(page.locator(".rh-demo-ticket__total")).toHaveCSS(
     "font-family",
     /Archivo/i,
@@ -138,4 +125,75 @@ test("uses one editorial type system and explains the booking-fee distinction", 
   await expect(page.locator(".rh-events__note")).toHaveText(
     "£0 Accqui booking fee. With or without points.",
   );
+});
+
+test("3D scene follows the rent, points and ticket chapters without page errors", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  const scene = page.locator(".rh-world");
+  await expect(scene).toHaveAttribute("data-render-state", "animated");
+  await expect(scene).toHaveAttribute("data-chapter", "0");
+  await page.locator('[data-world-stage="1"]').scrollIntoViewIfNeeded();
+  await expect(scene).toHaveAttribute("data-chapter", "1");
+  await page.locator('[data-world-stage="2"]').scrollIntoViewIfNeeded();
+  await expect(scene).toHaveAttribute("data-chapter", "2");
+  expect(errors).toEqual([]);
+});
+
+test("the page remains usable when WebGL is unavailable", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      ...args: Parameters<typeof original>
+    ) {
+      if (String(args[0]).startsWith("webgl")) return null;
+      return original.apply(this, args);
+    } as typeof original;
+  });
+  await page.goto("/");
+  await expect(page.locator(".rh-world")).toHaveAttribute(
+    "data-render-state",
+    "fallback",
+  );
+  await expect(page.locator(".rh-world__fallback")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page
+    .getByRole("switch", { name: "Apply 1,000 example points" })
+    .click();
+  await expect(page.locator(".rh-demo-ticket__total")).toContainText("£24.00");
+});
+
+test("context loss keeps the product journey and fallback available", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".rh-world")).toHaveAttribute(
+    "data-render-state",
+    "animated",
+  );
+  await page.locator(".rh-world canvas").evaluate((canvas) => {
+    const gl = (canvas as HTMLCanvasElement).getContext("webgl2");
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  });
+  await expect(page.locator(".rh-world")).toHaveAttribute(
+    "data-render-state",
+    "fallback",
+  );
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+});
+
+test("event fee message remains separated and readable", async ({ page }) => {
+  await page.goto("/#events");
+  const heading = await page
+    .getByRole("heading", { name: "Why pay a booking fee?" })
+    .boundingBox();
+  const zero = await page.locator(".rh-events__zero").boundingBox();
+  expect(heading).not.toBeNull();
+  expect(zero).not.toBeNull();
+  expect(zero!.y).toBeGreaterThanOrEqual(heading!.y + heading!.height);
+  await expect(page.locator(".rh-events__description")).toBeVisible();
 });

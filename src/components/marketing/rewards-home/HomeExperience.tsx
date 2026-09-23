@@ -1,24 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type PointerEvent,
-} from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
-  Check,
   Menu,
   Pause,
   Play,
   Sparkles,
-  Ticket,
   X,
 } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
+import { RentWorld } from "./RentWorld";
 
 export function HomeMotion({
   children,
@@ -64,14 +57,6 @@ export function HomeMotion({
         .querySelectorAll("[data-reveal]")
         .forEach((node) => reveals.observe(node));
       observers.push(reveals);
-      const scene = element.querySelector(".rh-sculpture");
-      if (scene) {
-        const visibility = new IntersectionObserver(([entry]) =>
-          scene.classList.toggle("is-offscreen", !entry.isIntersecting),
-        );
-        visibility.observe(scene);
-        observers.push(visibility);
-      }
     }
     setup();
     preference.addEventListener("change", setup);
@@ -87,6 +72,7 @@ export function HomeMotion({
       ref={root}
       data-motion={paused ? "paused" : "playing"}
     >
+      <RentWorld paused={paused} />
       {children}
       <button
         className="rh-motion-toggle"
@@ -122,7 +108,12 @@ export function HomeNavigation() {
   return (
     <header className="rh-header">
       <nav className="rh-nav" aria-label="Main navigation">
-        <Logo variant="wordmark" tone="ink" size="lg" ariaLabel="Accqui home" />
+        <Logo
+          variant="wordmark"
+          tone="paper"
+          size="lg"
+          ariaLabel="Accqui home"
+        />
         <div className="rh-nav__links">
           <Link href="/rent-rewards">Rent rewards</Link>
           <Link href="#events">Events</Link>
@@ -167,106 +158,6 @@ export function HomeNavigation() {
         </div>
       )}
     </header>
-  );
-}
-
-export function RewardsSculpture() {
-  const scene = useRef<HTMLDivElement>(null);
-  const frame = useRef<number>(0);
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
-  function tilt(event: PointerEvent<HTMLDivElement>) {
-    if (
-      event.pointerType !== "mouse" ||
-      !scene.current ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      scene.current.closest('[data-motion="paused"]')
-    )
-      return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) / rect.width - 0.5) * 9;
-    const y = ((event.clientY - rect.top) / rect.height - 0.5) * -7;
-    cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(() => {
-      scene.current?.style.setProperty("--scene-x", `${x}deg`);
-      scene.current?.style.setProperty("--scene-y", `${y}deg`);
-    });
-  }
-  function reset() {
-    cancelAnimationFrame(frame.current);
-    scene.current?.style.setProperty("--scene-x", "0deg");
-    scene.current?.style.setProperty("--scene-y", "0deg");
-  }
-  return (
-    <div
-      className="rh-sculpture"
-      ref={scene}
-      onPointerMove={tilt}
-      onPointerLeave={reset}
-      aria-label="Illustration of rent becoming rewards and event savings"
-    >
-      <div className="rh-sculpture__depth">
-        <div className="rh-member-card">
-          <div className="rh-member-card__shine" aria-hidden="true" />
-          <div className="rh-member-card__top">
-            <Logo
-              variant="wordmark"
-              tone="paper"
-              size="md"
-              asLink={false}
-              ariaLabel="Accqui"
-            />
-            <span>RENT REWARDS</span>
-          </div>
-          <div className="rh-member-card__body">
-            <span>FROM YOUR RENT. FOR YOUR PLANS.</span>
-            <strong>
-              Rent paid.
-              <br />
-              Plans made.
-            </strong>
-          </div>
-          <div className="rh-member-card__bottom">
-            <span>ACCQUI POINTS</span>
-            <Sparkles size={21} aria-hidden="true" />
-          </div>
-        </div>
-        <div className="rh-sculpture__confirmation">
-          <span>
-            <Check size={17} aria-hidden="true" />
-          </span>
-          <div>
-            <strong>Rent confirmed</strong>
-            <small>Eligible payment. Points earned.</small>
-          </div>
-        </div>
-        <div className="rh-coin rh-coin--back" aria-hidden="true">
-          <span>✦</span>
-        </div>
-        <div className="rh-coin rh-coin--front" aria-hidden="true">
-          <span>✦</span>
-        </div>
-        <div className="rh-mini-ticket">
-          <div>
-            <Ticket size={19} aria-hidden="true" />
-            <span>RENT REWARDS → EVENT TICKETS</span>
-          </div>
-          <strong>
-            Next stop:
-            <br />
-            your next plan.
-          </strong>
-          <footer>
-            <span>ACCQUI / EVENTS</span>
-            <b>
-              £0 <small>booking fee</small>
-            </b>
-          </footer>
-        </div>
-      </div>
-      <p className="rh-sculpture__note">
-        Product illustration. Not an account balance or a ticket for sale.
-      </p>
-    </div>
   );
 }
 
