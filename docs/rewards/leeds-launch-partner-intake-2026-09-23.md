@@ -4,6 +4,13 @@ Working intake for the first Accqui Rewards partner cohort. These are draft
 commercial records, not published offers. A human must confirm the items marked
 `Needs confirmation` before a business or offer is made visible.
 
+Unless a partner section says otherwise, the launch terms confirmed by Accqui
+are:
+
+- Valid from: 26 September 2026
+- Valid to: 26 October 2026
+- Maximum redemptions: 50 per offer
+
 ## UYARE
 
 - Category: South Indian restaurant and rooftop bar
@@ -13,9 +20,10 @@ commercial records, not published offers. A human must confirm the items marked
 - Email: info@uyare.co.uk
 - Restaurant hours: Monday–Friday 12:00–14:00 and 17:00–22:00; Saturday
   12:00–22:00; Sunday 12:00–20:00
-- Draft offer: 25% off, Sunday–Thursday, for 30 days
-- Needs confirmation: start date, eligible menu/items, maximum redemptions,
-  uses per member, minimum spend and whether the rooftop/bar is included
+- Draft offer: 25% off, Sunday–Thursday, 26 September–26 October 2026, maximum
+  50 redemptions
+- Needs confirmation: eligible menu/items, uses per member, minimum spend and
+  whether the rooftop/bar is included
 - Source: https://uyare.co.uk/contact/
 
 ## Tharavadu
@@ -27,9 +35,9 @@ commercial records, not published offers. A human must confirm the items marked
 - Email: info@tharavadurestaurants.com
 - Hours: Monday–Friday 12:00–14:00 and 17:00–22:00; Saturday 12:00–22:00;
   Sunday closed
-- Draft offer: 10% off, Monday–Wednesday, for 30 days
-- Needs confirmation: start date, eligible menu/items, maximum redemptions,
-  uses per member and minimum spend
+- Draft offer: 10% off, Monday–Wednesday, 26 September–26 October 2026, maximum
+  50 redemptions
+- Needs confirmation: eligible menu/items, uses per member and minimum spend
 - Source: https://www.tharavadurestaurants.com/contact-us.html
 
 ## The Med Greek Street Food — Hyde Park
@@ -38,11 +46,10 @@ commercial records, not published offers. A human must confirm the items marked
 - Address: 1 The Crescent, Woodhouse, Leeds, LS6 2NW
 - Phone: 0113 531 6179
 - Hours: 12:00–22:00 daily (third-party directory; reconfirm with business)
-- Draft offer: 10% off the whole menu, Monday–Sunday, supplied as a spin-the-wheel
-  prize
-- Needs confirmation: whether this is only for winners or a normal Accqui offer,
-  voucher quantity, validity dates, uses per member, dine-in/takeaway/delivery
-  eligibility and whether other offers can be combined
+- Draft offer: 10% off the whole menu, Monday–Sunday, 26 September–26 October
+  2026, maximum 50 redemptions, available only as a spin-the-wheel prize
+- Needs confirmation: uses per member, dine-in/takeaway/delivery eligibility
+  and whether other offers can be combined
 - Source: https://discoverleeds.co.uk/things-to-see-and-do/food-and-drink/the-med-greek-street-food/
 
 ## Punjabi Heaven
@@ -54,43 +61,46 @@ commercial records, not published offers. A human must confirm the items marked
 - Email: info@punjabiheaven.co.uk
 - Hours: Monday 17:00–22:00; Tuesday closed; Wednesday–Thursday 17:00–22:00;
   Friday 17:00–22:30; Saturday 13:00–22:30; Sunday 13:00–22:00
-- Draft offer: unresolved. Raw agreement says “10 people — 20%” and “10 people —
-  25 to 30%”.
-- Needs confirmation: whether these are two separate offers, the exact second
-  percentage (25% or 30%), eligible items, dates and selection method
+- Draft offer 1: 20% off, 26 September–26 October 2026, maximum 50 redemptions
+- Draft offer 2: 25–30% off, 26 September–26 October 2026, maximum 50
+  redemptions
+- Confirmed: these are separate offers
+- Needs confirmation: the exact second percentage (25% or 30%), eligible items
+  and selection method. Draft offer 2 must not be entered or published until
+  one exact percentage is confirmed.
 - Source: https://punjabiheaven.co.uk/contact/
 
-## Crumb
+## Crumbb
 
-- Draft offer: 20% off for 20–30 people
-- Needs confirmation: exact Leeds business. Search results point to **Crust &
-  Crumb**, 110B Harrogate Road, Chapel Allerton, but the supplied name was
-  “Crumb”; do not merge these without confirmation. Also confirm exact cap (20
-  or 30), eligible items, dates and uses per member.
+- Address: 154 Hyde Park Road, Woodhouse, Leeds, LS6 1AF
+- Draft offer: 20% off, 26 September–26 October 2026, maximum 50 redemptions
+- Needs confirmation: category, website/contact details, opening hours,
+  eligible items and uses per member
 
 ## M Plus Matcha
 
 - Category: Matcha drinks and gelato
 - Website: https://mplusmatcha.com/
 - Publicly reported hours: 09:00–20:00 daily (reconfirm with business)
-- Draft offer: 50% off selected drinks
-- Needs confirmation: exact store address, eligible drink list, dates, maximum
-  redemptions and uses per member. The official website still says the address
-  is to be announced, while local coverage says the store is opposite the
-  University of Leeds Parkinson Building.
+- Draft offer: 50% off selected drinks, 26 September–26 October 2026, maximum
+  50 redemptions
+- Needs confirmation: exact store address, eligible drink list and uses per
+  member. The official website still says the address is to be announced,
+  while local coverage says the store is opposite the University of Leeds
+  Parkinson Building.
 - Sources: https://mplusmatcha.com/store and
   https://welcometoleeds.co.uk/article/leeds-in-bloom-new-openings-part-15/
 
-## Sooraj / Suraj Store
+## Suraj (Sweet, Savouries & Groceries)
 
-- Possible match: Suraj Store, Woodsley Green, Woodhouse, Leeds, LS6 1SD
+- Address: Woodsley Green, Woodhouse, Leeds, LS6 1SD
 - Website: https://www.surajstore.co.uk/
 - Phone: 07821 734502
 - Email: info@surajstore.co.uk
-- Draft offer: 15% off food
-- Needs confirmation: confirm “Sooraj” means Suraj Store, exact street number,
-  opening hours, eligible food range, dates, maximum redemptions and uses per
-  member
+- Draft offer: 15% off food, 26 September–26 October 2026, maximum 50
+  redemptions
+- Needs confirmation: exact street number, opening hours, eligible food range
+  and uses per member
 - Source: https://www.surajstore.co.uk/locate-store
 
 ## Indian Kirana
@@ -100,7 +110,8 @@ commercial records, not published offers. A human must confirm the items marked
 - Website: https://indiankirana.co.uk/
 - Phone: 07774 443533
 - Hours: Monday–Saturday 10:30–22:00; Sunday 11:00–22:00
-- Draft offer: 20% off food
-- Needs confirmation: whether groceries are excluded, dates, maximum
-  redemptions, uses per member, minimum spend and dine-in/takeaway eligibility
+- Draft offer: 20% off food, 26 September–26 October 2026, maximum 50
+  redemptions
+- Needs confirmation: whether groceries are excluded, uses per member, minimum
+  spend and dine-in/takeaway eligibility
 - Source: https://indiankirana.co.uk/
