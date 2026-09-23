@@ -3,6 +3,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import type { GooglePlaceEnrichment, RewardPartner } from "./catalogue";
+import { attachOfficialPartnerBrands } from "./official-partner-brands";
 
 const PLACES_ORIGIN = "https://places.googleapis.com";
 const TEXT_SEARCH_PATH = "/v1/places:searchText";
@@ -245,8 +246,9 @@ export async function enrichPartnersWithGoogle(
   partners: readonly RewardPartner[],
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): Promise<RewardPartner[]> {
-  if (!config(env)) return [...partners];
-  const selected = partners.slice(0, MAX_PARTNERS_PER_PAGE);
+  const branded = attachOfficialPartnerBrands(partners);
+  if (!config(env)) return branded;
+  const selected = branded.slice(0, MAX_PARTNERS_PER_PAGE);
   const enriched = await Promise.all(selected.map(async (partner) => {
     try {
       const google = await findGooglePlace(partner, env);
@@ -255,7 +257,7 @@ export async function enrichPartnersWithGoogle(
       return partner;
     }
   }));
-  return [...enriched, ...partners.slice(MAX_PARTNERS_PER_PAGE)];
+  return [...enriched, ...branded.slice(MAX_PARTNERS_PER_PAGE)];
 }
 
 export async function resolveGooglePhoto(

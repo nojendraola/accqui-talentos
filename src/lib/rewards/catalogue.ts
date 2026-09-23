@@ -9,7 +9,14 @@ export type RewardPartner = {
   points: number;
   tint: string;
   repeatVisit: string;
+  officialBrand?: OfficialPartnerBrand;
   google?: GooglePlaceEnrichment;
+};
+
+export type OfficialPartnerBrand = {
+  key: string;
+  logoUrl?: string;
+  sourceUrl: string;
 };
 
 export type GooglePlaceAttribution = {

@@ -140,6 +140,24 @@ are:
 
 ## Media acquisition status
 
+### Official identity used in the Rewards UI
+
+Partner cards and detail pages use only a logo served by the business's owned
+website. Accqui proxies the approved URL through a fixed server-side allowlist;
+customers cannot supply a URL and the proxy does not persist the image. Google
+gallery photos are not used as partner logos or page artwork.
+
+- Uyare: `uyare.co.uk/wp-content/uploads/2026/06/uyare-logo.png`
+- Tharavadu: `tharavadurestaurants.com/images/logo.png`
+- The Med: `medgreekfood.uk/images/meedgreekfood-1.jpeg`
+- Punjabi Heaven: `punjabiheaven.co.uk/wp-content/uploads/2021/06/ph-logo.png`
+- CRUMBB: the `Main_Logo.png` asset served by `crumbb.co.uk`
+- M Plus Matcha: `mplusmatcha.com/icon.svg`
+- Suraj/Sooraj Store: `surajstore.co.uk/logo.png`
+- Indian Kirana: its owned website currently returns a Cloudflare origin error.
+  Use the official business name as a text wordmark until the partner supplies
+  an approved logo; do not substitute a Google photo or third-party image.
+
 Google Maps confirms that every business above has a photo gallery, including
 owner-uploaded images for several listings. Those photos must not be downloaded
 and re-hosted as if Accqui owns them. For launch, use one of these two compliant
