@@ -21,6 +21,6 @@
   "regularPence": 900,
   "minimumPence": 900,
   "allocation": 50,
-  "salesOpenAt": "FILL_IN: when Accqui sales should open",
-  "salesCloseAt": "FILL_IN: when Accqui sales should close"
+  "salesOpenAt": null,
+  "salesCloseAt": "2026-09-26T18:00:00.000Z"
 }
