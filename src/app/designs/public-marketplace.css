@@ -104,3 +104,23 @@
   .market-event-copy section{padding:1.5rem 1.25rem;border-radius:1.15rem}
   .market-event-copy h2{font-size:2.25rem}
 }
+
+/* Navigation contrast is intentionally independent of page artwork and scroll
+   position. The opaque paper surface and explicit ink foreground keep every
+   public marketplace link readable on both desktop and mobile. */
+.market-nav{
+  color:var(--mi);
+  border-bottom-color:#0f111e3d;
+  background:rgba(247,245,239,.98);
+}
+.market-nav__links a,.market-nav__actions>a:first-child{
+  text-decoration-thickness:2px;
+  text-underline-offset:8px;
+}
+.market-nav__links a:hover,.market-nav__actions>a:first-child:hover{
+  color:#174b3a;
+  text-decoration:underline;
+}
+@media(max-width:560px){
+  .market-nav{background:#f7f5ef}
+}
