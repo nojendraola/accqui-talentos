@@ -194,7 +194,7 @@ describe("what the message says", () => {
   it("names the approved support address and promises nothing about refunds", () => {
     const vars = ticketEmailVars(facts);
     assert.equal(vars.supportEmail, REFUND_CONTACT_EMAIL);
-    assert.equal(REFUND_CONTACT_EMAIL, "ola@accqui.com");
+    assert.equal(REFUND_CONTACT_EMAIL, "support@accqui.com");
     const rendered = renderTicketEmail(facts);
     assert.ok(!/eligib|within \d+ days|refunded automatically/i.test(rendered.text));
   });

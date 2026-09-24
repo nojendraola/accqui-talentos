@@ -1250,10 +1250,10 @@ const eventsTickets: EmailTemplate = {
     "Sent by the Events booking service's delivery worker after tickets are issued for a paid order. "
     + "No customer session is involved; the recipient was verified at checkout.",
   criticality: "best-effort",
-  // The body tells the reader to email ola@accqui.com about this booking, or a
+  // The body tells the reader to email support@accqui.com about this booking, or a
   // refund or cancellation. Replies must land there rather than in the general
   // mailbox, so someone hitting Reply reaches the address the message named.
-  replyTo: "ola@accqui.com",
+  replyTo: "support@accqui.com",
   variables: [
     { name: "eventTitle", description: "The event's title.", sample: "Leicester Jazz Nights: Opening Set" },
     { name: "eventWhen", description: "When it starts, already formatted.", sample: "Fri, 20 Nov 2026 19:00:00 GMT" },
@@ -1262,7 +1262,7 @@ const eventsTickets: EmailTemplate = {
     { name: "ticketReferences", description: "The short reference printed on each ticket.", sample: ["C1AE9-ADE1C", "FFA0A-37E58"] },
     { name: "myTicketsUrl", description: "Link to My tickets, behind sign-in.", sample: "https://accqui.com/app/events/tickets" },
     { name: "orderReference", description: "The order id, for support.", sample: "02deb7e9-3d2d-4b8d-b20e-9e092bd87351" },
-    { name: "supportEmail", description: "Where to write about this booking.", sample: "ola@accqui.com" },
+    { name: "supportEmail", description: "Where to write about this booking.", sample: "support@accqui.com" },
     { name: "environmentLabel", description: 'Empty in production; "[TEST] " elsewhere.', sample: "[TEST] " },
   ],
   render: (vars) => {
@@ -1271,7 +1271,7 @@ const eventsTickets: EmailTemplate = {
     const venue = String(vars.venueName ?? "");
     const url = String(vars.myTicketsUrl ?? "https://accqui.com/app/events/tickets");
     const order = String(vars.orderReference ?? "");
-    const support = String(vars.supportEmail ?? "ola@accqui.com");
+    const support = String(vars.supportEmail ?? "support@accqui.com");
     const prefix = String(vars.environmentLabel ?? "");
     const references = Array.isArray(vars.ticketReferences)
       ? vars.ticketReferences.map((r) => String(r))

@@ -160,7 +160,7 @@ async function sendCore(
   // replies are routed to a monitored mailbox and never bounce. Which mailbox
   // is the template's to choose: most invite replies to hello@accqui.com and
   // take the default, while a template whose copy names a different address
-  // (events-tickets says "email ola@accqui.com") sets `replyTo` so a reply
+  // (events-tickets says "email support@accqui.com") sets `replyTo` so a reply
   // reaches the address the reader was actually given.
   const payload = {
     from,

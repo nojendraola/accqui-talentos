@@ -280,7 +280,7 @@ export default async function EventOrdersPage({ params, searchParams }: {
         )}
         <p className="ev-note">
           Paid-order refunds and cancellations are not available here. For a refund or cancellation request, email{" "}
-          <a href="mailto:ola@accqui.com">ola@accqui.com</a>.
+          <a href="mailto:support@accqui.com">support@accqui.com</a>.
         </p>
       </section>
     </main>

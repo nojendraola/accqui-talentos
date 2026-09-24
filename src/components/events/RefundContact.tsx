@@ -2,7 +2,7 @@
 // 2026). There is no refund or cancellation feature, so this line only says where
 // to write. It must not promise eligibility, amounts or timelines. The address was
 // confirmed by the product owner; do not substitute another one.
-export const EVENTS_REFUND_CONTACT_EMAIL = "ola@accqui.com";
+export const EVENTS_REFUND_CONTACT_EMAIL = "support@accqui.com";
 
 export function RefundContact() {
   return (
