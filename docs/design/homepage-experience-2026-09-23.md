@@ -164,3 +164,18 @@ Events payments, financial writes or unfinished Events inventory.
   Candidate revision `accqui-web-production-candidate-00013-b7r` and production
   revision `accqui-web-production-00013-5wv` passed `/`, `/rent-rewards`,
   `/events` and `/auth/signin` HTTPS checks on 23 September 2026.
+
+## Approved design restoration — 25 September 2026
+
+- The approved frontend was rebuilt from integration source `6e04257`, which
+  contains both current merged backend `8365ec6` and approved design source
+  `80c19f5`.
+- Cloud Build `67207db0-655a-4b8f-b5fc-3affbc147033` produced immutable image
+  `sha256:ddb3a4274bbff592dddb09a9c3c638ad46d4a625908403811b3522e03d9d1f02`.
+- Candidate revision `accqui-web-production-candidate-00014-v96` passed the
+  public homepage, Rent Rewards, Events, sign-in, sign-up, business and partner
+  portal route checks.
+- Tagged production revision `accqui-web-production-approved-0925b` passed the
+  same direct checks and now receives 100% of Cloud Run production traffic.
+  The previous Events revisions remain tagged for rollback and receive no
+  untagged production traffic.

@@ -154,6 +154,15 @@ candidate `accqui-web-production-candidate-00013-b7r` and production
 `accqui-web-production-00013-5wv` passed public route and copy checks. Production
 serves 100% of the new revision; financial and Events launch gates are unchanged.
 
+25 September: HOME-01 restored the founder-approved Rent Rewards and Events
+design without rebuilding from the stale pre-design branch. Integration source
+`6e04257` contains current merged backend `8365ec6` and approved design source
+`80c19f5`. Build `67207db0-655a-4b8f-b5fc-3affbc147033`, candidate
+`accqui-web-production-candidate-00014-v96` and tagged production revision
+`accqui-web-production-approved-0925b` passed public route and approved-copy
+checks. Cloud Run directs 100% of production traffic to the restored revision;
+previous Events revisions remain tagged only for rollback.
+
 22 September: HOME-01 replaces the public root positioning with Rent Rewards
 and Events while preserving `DesignPlay` as unrouted source. Homepage event cards
 fail closed: they render only from the configured Events service and never from
