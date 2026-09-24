@@ -367,10 +367,10 @@ test.describe("The approved design, held to in the real application", () => {
     for (const path of ["/app/discover", "/app/events", "/app/events/tickets"]) {
       await page.goto(path);
       await dismissCookieBanner(page);
-      const lockup = page.locator('header.ev-header img[src*="logo-lockup"]');
+      const lockup = page.locator('header.ev-header img[src="/accqui-logo.svg"]');
       await expect(lockup, `${path} must render the official lockup`).toBeVisible();
       const src = await lockup.getAttribute("src");
-      expect(src).toMatch(/logo-lockup-(ink|paper)\.png/);
+      expect(src).toBe("/accqui-logo.svg");
       // The asset must load, not 404 into a broken image.
       const natural = await lockup.evaluate((img: HTMLImageElement) => img.naturalWidth);
       expect(natural, "the logo asset must actually load").toBeGreaterThan(0);
@@ -379,12 +379,12 @@ test.describe("The approved design, held to in the real application", () => {
 
   test("keeps the logo's natural proportions rather than distorting it", async ({ page }) => {
     await page.goto("/app/events");
-    const box = await page.locator('header.ev-header img[src*="logo-lockup"]').boundingBox();
+    const box = await page.locator('header.ev-header img[src="/accqui-logo.svg"]').boundingBox();
     expect(box).not.toBeNull();
-    // 965:268 is the asset's natural ratio. A squashed logo is a brand defect
+    // 490:154 is the approved SVG asset's natural ratio. A squashed logo is a brand defect
     // that no other test would notice.
     const ratio = box!.width / box!.height;
-    expect(Math.abs(ratio - 965 / 268)).toBeLessThan(0.25);
+    expect(Math.abs(ratio - 490 / 154)).toBeLessThan(0.25);
   });
 
   test("the journey navigation offers the three approved destinations, in order", async ({ page }) => {
