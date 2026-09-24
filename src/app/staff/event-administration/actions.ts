@@ -9,7 +9,7 @@
 //
 // ── WHAT THESE ACTIONS DO NOT DO ───────────────────────────────────────────
 // No refund, paid-order cancellation or event cancellation. Those remain
-// manual, by email to ola@accqui.com. In addition to publishing and closing
+// manual, by email to support@accqui.com. In addition to publishing and closing
 // sales, staff can safely abandon an UNPAID Stripe checkout: the Events service
 // must prove every intent cancelled before it releases points or inventory.
 //

@@ -15,9 +15,9 @@ const message = renderTicketEmail({
 
 describe("ticket email refund contact", () => {
   it("names the confirmed address in both parts", () => {
-    assert.equal(REFUND_CONTACT_EMAIL, "ola@accqui.com");
-    assert.ok(message.text.includes("For refund or cancellation requests, please email ola@accqui.com."));
-    assert.ok(message.html.includes('For refund or cancellation requests, please email <a href="mailto:ola@accqui.com">ola@accqui.com</a>.'));
+    assert.equal(REFUND_CONTACT_EMAIL, "support@accqui.com");
+    assert.ok(message.text.includes("For refund or cancellation requests, please email support@accqui.com."));
+    assert.ok(message.html.includes('For refund or cancellation requests, please email <a href="mailto:support@accqui.com">support@accqui.com</a>.'));
   });
 
   it("promises no eligibility, amount or timeline", () => {
