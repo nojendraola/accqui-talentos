@@ -148,7 +148,9 @@ function deliveryContact(value, actor, headers, env) {
   // The caller must be a verified individual...
   if (actor?.source !== "rewards-verified") return null;
   // ...AND must be the website, asserting what it read from that session.
-  const expected = env?.EVENTS_CONTACT_ASSERTION_TOKEN;
+  // Trimmed, as the website trims its copy and the preflight measures it: a
+  // secret stored with a trailing newline must not silently drop every address.
+  const expected = env?.EVENTS_CONTACT_ASSERTION_TOKEN?.trim();
   if (typeof expected !== "string" || expected.length < 24) return null;
   const presented = headers?.["x-accqui-contact-assertion"];
   if (typeof presented !== "string" || presented.length !== expected.length) return null;
@@ -413,7 +415,10 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
           }
           if (req.method === "GET" && seg.length === 3) {
             const actor = await member(req, { action: "order.read", resourceRef: orderId, requestId });
-            return send(res, 200, await orders.get(orderId, actor.ref), requestId);
+            // `get` is the ownership check (404 for anyone else's order); only
+            // then is the event summary read.
+            const order = await orders.get(orderId, actor.ref);
+            return send(res, 200, { ...order, event: await orders.eventSummary(order.eventId) }, requestId);
           }
           if (req.method === "GET" && seg[3] === "tickets" && seg.length === 4) {
             const actor = await member(req, { action: "order.tickets.read", resourceRef: orderId, requestId });
@@ -528,6 +533,17 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
           return send(res, 200, await payments.retryAbandoned({
             outboxId: seg[4], staffRef: actor.ref, requestId }), requestId);
         }
+        // A person acknowledges one attention item (018). Changes nothing else.
+        if (req.method === "POST" && seg[3] === "attention" && seg[4] === "acknowledgements" && seg.length === 5) {
+          const actor = await staff(req, { action: "payments.attention.acknowledge", requestId });
+          if (!payments) {
+            return send(res, 503, { code: "payments_unavailable",
+              message: "Payments are not available on this instance", requestId }, requestId);
+          }
+          const body = await readJson(req);
+          return send(res, 200, await payments.acknowledgeAttention({
+            kind: body.kind, ref: body.ref, note: body.note, actor, requestId }), requestId);
+        }
         // Payments needing a person. A READ.
         if (req.method === "GET" && seg[3] === "attention" && seg.length === 4) {
           await staff(req, { action: "payments.attention.read", requestId });
@@ -553,6 +569,17 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
         if (seg.length >= 5 && UUID.test(seg[3])) {
           const orderId = seg[3];
           const body = await readJson(req);
+          // Checkout safety, not a refund or customer-order cancellation. The
+          // service derives the member from the order, confirms every Stripe
+          // intent cancelled, then releases points and inventory idempotently.
+          if (req.method === "POST" && seg[4] === "checkout" && seg[5] === "abandon" && seg.length === 6) {
+            const actor = await staff(req, { action: "order.checkout.abandon", resourceRef: orderId, requestId });
+            if (!payments) {
+              return send(res, 503, { code: "payments_unavailable", message: "Payments are not available", requestId }, requestId);
+            }
+            const result = await payments.abandonCheckout({ orderId, staffRef: actor.ref, requestId });
+            return send(res, result.releasePending ? 202 : 200, result, requestId);
+          }
           if (!body.memberRef) {
             return send(res, 422, { code: "invalid_request",
               message: "memberRef is required", requestId }, requestId);
@@ -630,6 +657,23 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
         }
         return send(res, 200, await tickets.verifyForStaff({
           credential: body.credential, eventId: body.eventId.toLowerCase() }), requestId);
+      }
+
+      // Staff: mark one ticket NOT VALID FOR ENTRY, with a note (017). The
+      // refunded-ticket admission procedure; it moves no money and no points.
+      if (req.method === "POST" && seg[0] === "v1" && seg[1] === "staff" && seg[2] === "tickets"
+          && seg.length === 5 && seg[4] === "entry-revocation") {
+        const ticketId = seg[3];
+        const actor = await staff(req, { action: "ticket.entry.revoke", resourceRef: ticketId, requestId });
+        if (!tickets) {
+          return send(res, 503, { code: "tickets_unavailable", message: "Tickets are not available", requestId }, requestId);
+        }
+        if (!UUID.test(ticketId)) {
+          return send(res, 404, { code: "ticket_not_found", message: "Ticket not found", requestId }, requestId);
+        }
+        const body = await readJson(req);
+        return send(res, 200, await tickets.revokeEntry({
+          ticketId: ticketId.toLowerCase(), note: body.note, actor, requestId }), requestId);
       }
 
       if (seg[0] === "v1" && seg[1] === "staff" && seg[2] === "events") {

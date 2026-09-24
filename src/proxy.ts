@@ -5,7 +5,12 @@ import {
   platformWritesFrozen,
 } from "@/lib/platform/write-freeze";
 import { browserIdentityMode } from "@/lib/auth/browser-identity-mode";
-import { assertProductSurfaceConfiguration, productRouteDecision } from "@/lib/product-surface";
+import {
+  assertProductSurfaceConfiguration,
+  mainRewardsRoutes,
+  productCanonicalOrigin,
+  productRouteDecision,
+} from "@/lib/product-surface";
 import { productSupabasePublicConfig } from "@/lib/supabase/product-config";
 
 // Refresh Supabase auth cookies on every request so server components
@@ -13,7 +18,11 @@ import { productSupabasePublicConfig } from "@/lib/supabase/product-config";
 // (Next.js 15 renamed `middleware` → `proxy`.)
 export async function proxy(request: NextRequest) {
   const surface = assertProductSurfaceConfiguration(process.env);
-  const route = productRouteDecision(surface, request.nextUrl.pathname);
+  const route = productRouteDecision(surface, request.nextUrl.pathname, {
+    mainRewards: mainRewardsRoutes(process.env),
+    rewardsOrigin: productCanonicalOrigin({ ACCQUI_PRODUCT_SURFACE: "rewards", NEXT_PUBLIC_REWARDS_SITE_URL: process.env.NEXT_PUBLIC_REWARDS_SITE_URL }),
+    search: request.nextUrl.search,
+  });
   if (route.action === "not-found") {
     return NextResponse.json({ error: "not_found" }, { status: 404, headers: { "Cache-Control": "no-store" } });
   }

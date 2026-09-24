@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- Official partner logos are served through Accqui's strict allowlisted proxy. */
 "use client";
 
 import Link from "next/link";
@@ -54,12 +55,13 @@ export function DiscoveryFilters({ partners, initialFavourites = null }: { partn
         {filtered.map((partner) => (
           <article key={partner.slug}>
           <Link className="rewards-place-card" href={`/app/partner/${partner.slug}`}>
-            <span className="rewards-place-card__art" style={{ background: partner.tint }}><span>{partner.name.slice(0, 1)}</span></span>
+            <span className="rewards-place-card__art is-logo" style={{ background: partner.tint }}>{partner.officialBrand?.logoUrl ? <img src={partner.officialBrand.logoUrl} alt={`${partner.name} official logo`} /> : <span className="rewards-partner-wordmark">{partner.name}</span>}</span>
             <span className="rewards-place-card__body">
               <span className="rewards-place-card__meta">{partner.category} · {partner.distance}</span>
               <strong>{partner.name}</strong>
               <b>{partner.headline}</b>
               <span>{partner.area}</span>
+              {partner.google?.openNow !== undefined ? <span className={partner.google.openNow ? "is-open" : "is-closed"}>{partner.google.openNow ? "Open now" : "Closed now"}{partner.google.rating ? ` · ${partner.google.rating.toFixed(1)} ★` : ""}</span> : null}
             </span>
             <ArrowUpRight size={20} />
           </Link>

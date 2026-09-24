@@ -5,7 +5,7 @@
 // is the TEMPLATE's business: its own copy tells the reader where to write, and
 // a reply that lands somewhere else is a question nobody answers.
 //
-// `events-tickets` says "email ola@accqui.com" for a booking, refund or
+// `events-tickets` says "email support@accqui.com" for a booking, refund or
 // cancellation, so it overrides. Everything else takes hello@accqui.com.
 // Both directions are asserted here, because an override that silently applied
 // to all 22 templates would be the more dangerous bug.
@@ -55,7 +55,7 @@ describe("Reply-To selection", () => {
 
   afterEach(() => vi.unstubAllEnvs());
 
-  it("sends a ticket email replying to ola@accqui.com, the address its body names", async () => {
+  it("sends a ticket email replying to support@accqui.com, the address its body names", async () => {
     await sendTemplateWithResult("events-tickets", "customer@example.test", {
       eventTitle: "Leicester Jazz Nights: Opening Set",
       eventWhen: "Fri, 20 Nov 2026 19:00:00 GMT",
@@ -64,10 +64,10 @@ describe("Reply-To selection", () => {
       ticketReferences: ["C1AE9-ADE1C"],
       myTicketsUrl: "https://accqui.com/app/events/tickets",
       orderReference: "order-1",
-      supportEmail: "ola@accqui.com",
+      supportEmail: "support@accqui.com",
     });
 
-    expect(replyToOfSentMessage()).toBe("ola@accqui.com");
+    expect(replyToOfSentMessage()).toBe("support@accqui.com");
   });
 
   it("leaves every other template replying to hello@accqui.com", async () => {

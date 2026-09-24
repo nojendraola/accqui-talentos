@@ -1,18 +1,26 @@
 {
-  "_comment": "Owner's launch event, to be CREATED AS A DRAFT through staff administration (POST /v1/staff/events) and left unpublished. Every FILL_IN, including both prices, comes from the owner's form and is confirmed before publication.",
-  "title": "garba",
-  "description": "CONFIRM: owner gave 'danciong event'",
-  "venueName": "CONFIRM: owner gave 'stadium'",
-  "venueAddress": "FILL_IN",
-  "venueCity": "FILL_IN",
-  "startsAt": "CONFIRM: 2026-09-25T19:00:00Z if 8 pm BST",
-  "endsAt": "CONFIRM: 2026-09-26T00:00:00+01:00 = 2026-09-25T23:00:00Z if midnight BST",
+  "_comment": "Create this as an unpublished draft through staff administration (POST /v1/staff/events). The factual listing is adapted from the organiser's FIXR page. Points are intentionally unavailable at launch because minimumPence equals regularPence; lower minimumPence only after Rent Rewards launches.",
+  "title": "Chiragi's Navratri Garba 2026",
+  "description": "Yorkshire's Garba celebration returns for its 2026 kickoff at South Leeds Stadium. Join Chiragi @ Bollywood for an all-ages evening of Garba, Dandiya, DJ music, food and shopping, with special guest Arif Mir performing live with Desi Dholida. No Garba experience is needed and free parking is available on site. Tickets cover entry only; food, shopping and other vendor purchases are paid separately. For refund enquiries, contact support@accqui.com. Refund eligibility is subject to the organiser's event terms and your statutory rights.",
+  "venueName": "South Leeds Stadium",
+  "venueAddress": "John Charles Centre, Middleton Grove, Leeds, LS11 5DJ, United Kingdom",
+  "venueCity": "Leeds",
+  "startsAt": "2026-09-26T18:00:00.000Z",
+  "endsAt": "2026-09-26T23:00:00.000Z",
   "timezone": "Europe/London",
   "entryConditions": [
-    "Cultural dress"
+    "All ages welcome",
+    "One valid ticket admits one person",
+    "By entering, guests consent to event photography and recording that may be used by the organiser",
+    "Tickets cover entry only; food, shopping and other vendor purchases are charged separately",
+    "The organiser may refuse admission or remove anyone who threatens safety or other guests' enjoyment, refuses a lawful search, or breaches venue rules",
+    "Prohibited or dangerous items may be confiscated",
+    "The organiser accepts no responsibility for lost, stolen or damaged personal property",
+    "Refund enquiries: support@accqui.com"
   ],
-  "regularPence": 1500,
-  "minimumPence": 1000,
-  "allocation": "FILL_IN (whole number of tickets)",
-  "salesCloseAt": "2026-09-25T18:15:00Z (19:15 BST; valid if the start is confirmed as 20:00 BST)"
+  "regularPence": 900,
+  "minimumPence": 900,
+  "allocation": 50,
+  "salesOpenAt": null,
+  "salesCloseAt": "2026-09-26T18:00:00.000Z"
 }

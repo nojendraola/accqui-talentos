@@ -1,6 +1,6 @@
 import { CircleCheck, Clock3, FileCheck2, FileX2 } from "lucide-react";
 import { RentEvidenceForm } from "@/components/rewards/RentEvidenceForm";
-import { rentEvidenceCopy } from "@/lib/rewards/rent-evidence-copy";
+import { isPendingRentEvidenceAward, rentEvidenceCopy } from "@/lib/rewards/rent-evidence-copy";
 import { getRentEvidenceHistory, isRentEvidenceEnabled, type RentEvidenceResult } from "@/lib/rewards/rent-evidence";
 
 function monthLabel(month: string): string {
@@ -22,7 +22,7 @@ export async function RentEvidencePanel() {
         <div>
           <span>Opening soon</span>
           <h2>Rent checks are not open yet</h2>
-          <p>Nothing has been uploaded. When rent rewards open, you’ll be able to add a screenshot or statement here and earn points once the payment is confirmed.</p>
+          <p>Nothing has been uploaded. When rent rewards open, you’ll be able to add a screenshot or statement here. Accepted evidence earns 1 point for each whole £1 of verified rent, up to 1,500 points per rent month, ready to spend immediately.</p>
         </div>
       </section>
     );
@@ -30,7 +30,7 @@ export async function RentEvidencePanel() {
   let history: RentEvidenceResult[] = [];
   let historyUnavailable = false;
   try { history = await getRentEvidenceHistory(); } catch { historyUnavailable = true; }
-  const rewardedMonths = new Set(history.filter((item) => item.status === "verified" && item.pointsAwarded > 0).map((item) => item.tenancyMonth));
+  const rewardedMonths = new Set(history.filter((item) => item.status === "verified" && item.pointsAwarded > 0 && !isPendingRentEvidenceAward(item)).map((item) => item.tenancyMonth));
   return (
     <>
       <RentEvidenceForm />
@@ -45,6 +45,7 @@ export async function RentEvidencePanel() {
           <div className="rewards-list">
             {history.map((item) => {
               const copy = rentEvidenceCopy(item);
+              const pendingAward = isPendingRentEvidenceAward(item) && item.pointsAwarded > 0;
               return (
                 <div className="rewards-list-row" key={item.id}>
                   <span className={item.status === "verified" ? "is-positive" : "is-pending"}><StatusIcon status={item.status} /></span>
@@ -53,7 +54,7 @@ export async function RentEvidencePanel() {
                     <span>{copy.label} · submitted {new Date(item.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
                     <small>{copy.detail}</small>
                   </div>
-                  <b>{item.pointsAwarded > 0 ? `+${item.pointsAwarded.toLocaleString("en-GB")} pts` : "No points"}</b>
+                  <b>{pendingAward ? `${item.pointsAwarded.toLocaleString("en-GB")} pts pending` : item.status === "verified" && item.pointsAwarded > 0 ? `+${item.pointsAwarded.toLocaleString("en-GB")} pts` : item.status === "processing" ? "Pending" : "No points added"}</b>
                 </div>
               );
             })}

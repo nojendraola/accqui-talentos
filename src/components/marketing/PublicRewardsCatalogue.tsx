@@ -12,7 +12,7 @@ export function PublicRewardsCatalogue({ catalogue }: { catalogue: PublicCatalog
   const results = useMemo(() => catalogue.partners.filter((partner) => {
     const q = query.trim().toLowerCase();
     const matchesCategory = category === "All" || partner.category === category;
-    const haystack = [partner.name, partner.category, partner.description, ...partner.tags, ...partner.locations.map((location) => location.area)].join(" ").toLowerCase();
+    const haystack = [partner.name, partner.category, ...partner.locations.map((location) => location.area)].join(" ").toLowerCase();
     return matchesCategory && (!q || haystack.includes(q));
   }), [catalogue.partners, category, query]);
 
@@ -28,7 +28,7 @@ export function PublicRewardsCatalogue({ catalogue }: { catalogue: PublicCatalog
         const location = partner.locations.find((item) => item.primary) ?? partner.locations[0];
         return <article className="market-partner-card" key={partner.id}>
           <div className="market-partner-card__top" style={{ backgroundColor: partner.tint }}><span>{partner.category}</span><Store size={24} aria-hidden /></div>
-          <div className="market-partner-card__body"><div><h3>{partner.name}</h3><p className="market-location"><MapPin size={14} aria-hidden /> {location.name}, {location.area}</p><p>{partner.description}</p></div>
+          <div className="market-partner-card__body"><div><h3>{partner.name}</h3><p className="market-location"><MapPin size={14} aria-hidden /> {location.name}, {location.area}</p></div>
             <div className="market-offer-list">{offers.length ? offers.map((offer) => <div key={offer.id}><span>Live member offer</span><strong>{offer.title}</strong><p className="market-offer-list__privacy">Points cost and complete terms are available to members.</p><Link href={`/auth/signin?next=${encodeURIComponent(`/app/offer/${offer.id}`)}`}>Sign in to see the offer <ArrowRight size={14} aria-hidden /></Link></div>) : <div className="market-offer-list__quiet"><span>Participating partner</span><strong>No offer published today</strong><p>New offers will appear here automatically when they go live.</p></div>}</div>
             <Link className="market-partner-card__link" href={`/auth/signin?next=${encodeURIComponent(`/app/partner/${partner.id}`)}`}>View {partner.name} in the portal <ArrowRight size={15} aria-hidden /></Link>
           </div>

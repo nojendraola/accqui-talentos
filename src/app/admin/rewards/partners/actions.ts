@@ -12,6 +12,7 @@ import {
 import { mintPartnerInvitationToken } from "@/lib/rewards/partner-invitation-token";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
+import { isSuperAdminOperationsEnabled } from "@/app/admin/rewards/config";
 
 export type PartnerInvitationAdminState = {
   ok: boolean;
@@ -90,6 +91,9 @@ export async function provisionPartnerBusiness(
   _previous: PartnerInvitationAdminState,
   formData: FormData,
 ): Promise<PartnerInvitationAdminState> {
+  if (!isSuperAdminOperationsEnabled()) {
+    return failed("Super Admin operations are switched off in this environment.", "disabled");
+  }
   if (process.env.REWARDS_PARTNER_PROVISIONING_ENABLED !== "true") {
     return failed("Business creation is currently disabled.", "disabled");
   }
@@ -132,6 +136,9 @@ export async function provisionPartnerInvitation(
   _previous: PartnerInvitationAdminState,
   formData: FormData,
 ): Promise<PartnerInvitationAdminState> {
+  if (!isSuperAdminOperationsEnabled()) {
+    return failed("Super Admin operations are switched off in this environment.", "disabled");
+  }
   if (process.env.REWARDS_PARTNER_PROVISIONING_ENABLED !== "true") {
     return failed("Partner invitation creation is currently disabled.", "disabled");
   }
@@ -222,6 +229,9 @@ export async function revokePartnerInvitation(
   _previous: PartnerInvitationAdminState,
   formData: FormData,
 ): Promise<PartnerInvitationAdminState> {
+  if (!isSuperAdminOperationsEnabled()) {
+    return failed("Super Admin operations are switched off in this environment.", "disabled");
+  }
   const parsed = revokeInput.safeParse({
     invitationId: formData.get("invitationId"), userId: formData.get("userId"),
     partnerId: formData.get("partnerId"), role: formData.get("role"), reason: formData.get("reason"),

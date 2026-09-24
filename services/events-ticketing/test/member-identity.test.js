@@ -370,6 +370,26 @@ describe("customer identity", { skip: SKIP }, () => {
       assert.equal(paying.http, 200);
       assert.ok(paying.body.clientSecret);
     });
+
+    it("still shows the owner their order and its event after the event leaves the catalogue", async () => {
+      const mine = signIn();
+      const theirs = signIn();
+      const { event, order: created } = await ordered(mine);
+      const cancelled = await call("POST", `/v1/staff/events/${event.id}/transitions`,
+        { staff: true, body: { to: "CANCELLED" } });
+      assert.equal(cancelled.http, 200, JSON.stringify(cancelled.body));
+      assert.equal((await call("GET", `/v1/events/${event.id}`, {})).http, 404, "it has left the published catalogue");
+
+      // The confirmation and payment pages draw the event from here instead.
+      const read = await call("GET", `/v1/orders/${created.id}`, { token: mine.token });
+      assert.equal(read.http, 200);
+      assert.deepEqual(read.body.event, {
+        id: event.id, title: "Identity Test Event", venueName: "Test Venue", venueCity: "Leicester",
+        startsAt: "2026-12-01T19:00:00.000Z", endsAt: "2026-12-01T23:00:00.000Z",
+        timezone: "Europe/London", status: "CANCELLED" });
+      assert.equal((await call("GET", `/v1/orders/${created.id}`, { token: theirs.token })).http, 404,
+        "and still to nobody else");
+    });
   });
 
   // ── Life after the session ────────────────────────────────────────────────

@@ -7,11 +7,23 @@
 // nojendraola/accqui-mobile.
 
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
 import {
-  createHttpRewardsAdapter, resolveRewardsAdapter,
-  RewardsUnavailableError, RewardsRefusedError,
+  createDevelopmentRewardsAdapter, createHttpRewardsAdapter, resolveRewardsAdapter,
+  RewardsUnavailableError, RewardsRefusedError, REWARDS_RELEASE_REASONS, rewardsReleaseReason,
 } from "../src/rewards-adapter.js";
+
+/** Every release reason the database can hold, read from the migrations
+ *  themselves, plus the one the order code sends for an unrecorded release. */
+function eventsReleaseReasons() {
+  const dir = new URL("../db/", import.meta.url);
+  const sql = readdirSync(dir).filter((f) => f.endsWith(".sql")).map((f) => readFileSync(new URL(f, dir), "utf8")).join("\n");
+  const created = /create type ticketing\.order_release_reason as enum \(([^;]*?)\);/s.exec(sql)[1];
+  const labels = [...created.matchAll(/'([A-Z_]+)'/g)].map((m) => m[1]);
+  for (const m of sql.matchAll(/alter type ticketing\.order_release_reason add value '([A-Z_]+)'/g)) labels.push(m[1]);
+  return [...new Set([...labels, "ORDER_ABANDONED"])];
+}
 
 /** A fetch stub that records what it was asked and answers what it was told. */
 function transport(responses) {
@@ -171,6 +183,34 @@ describe("the HTTP Rewards client", () => {
     // and back again, so the order code never learns which adapter it holds.
     assert.equal(view.status, "RELEASED");
     assert.equal(view.releasedReason, "PAYMENT_FAILED");
+  });
+
+  it("sends Rewards only a release reason it accepts, for every reason Events can hold", async () => {
+    const reasons = eventsReleaseReasons();
+    assert.ok(reasons.includes("POINTS_HOLD_FAILED") && reasons.length >= 7, `read ${reasons}`);
+    for (const reason of reasons) {
+      const { calls, fetchStub } = transport([{ body: { holdId: "h1", status: "released" } }]);
+      await withFetch(fetchStub, () => adapter([]).release({
+        memberRef: "m", holdId: "h1", orderRef: "o1", reason, sourceGeneration: 1 }));
+      assert.ok(REWARDS_RELEASE_REASONS.map((r) => r.toLowerCase()).includes(calls[0].body.reason),
+        `${reason} was sent as ${calls[0].body.reason}, which Rewards answers 400 on every retry`);
+    }
+    assert.equal(rewardsReleaseReason("POINTS_HOLD_FAILED"), "PAYMENT_ABANDONED");
+    assert.equal(rewardsReleaseReason("ORDER_ABANDONED"), "PAYMENT_ABANDONED");
+  });
+
+  it("refuses to send a reason with no Rewards equivalent, rather than one Rewards will refuse", async () => {
+    assert.throws(() => rewardsReleaseReason("SOMETHING_NEW"), /no Rewards equivalent/);
+    const { calls, fetchStub } = transport([]);
+    await assert.rejects(() => withFetch(fetchStub, () => adapter([]).release({
+      memberRef: "m", holdId: "h1", orderRef: "o1", reason: "SOMETHING_NEW", sourceGeneration: 1 })));
+    assert.equal(calls.length, 0, "nothing was sent");
+  });
+
+  it("the development stand-in translates reasons the same way, so tests see what Rewards would", async () => {
+    const dev = createDevelopmentRewardsAdapter({ NODE_ENV: "test", EVENTS_DEV_REWARDS_ADAPTER: "true" });
+    await assert.rejects(() => dev.release({ memberRef: "dev:m", holdId: "h", orderRef: "o", reason: "SOMETHING_NEW", sourceGeneration: 1 }),
+      /no Rewards equivalent/);
   });
 
   it("addresses a hold by a path-encoded id", async () => {

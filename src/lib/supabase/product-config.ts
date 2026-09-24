@@ -14,6 +14,18 @@ function required(value: string | undefined, name: string): string {
   return clean;
 }
 
+function firebaseHostingCookieName(
+  value: string | undefined,
+  variable: string,
+): string | null {
+  const clean = value?.trim();
+  if (!clean) return null;
+  if (clean !== "__session") {
+    throw new Error(`${variable} must be __session when Firebase Hosting forwards authentication cookies`);
+  }
+  return clean;
+}
+
 export function productSupabasePublicConfig(env: SupabaseProductEnv = process.env): ProductSupabasePublicConfig {
   const surface = productSurfaceFromEnv(env);
   const url = surface === "careers"
@@ -33,6 +45,18 @@ export function productSupabasePublicConfig(env: SupabaseProductEnv = process.en
       : "NEXT_PUBLIC_SUPABASE";
   const resolvedUrl = required(url, `${prefix}_URL`);
   let cookieName = productCookieName(surface, "supabase", env.NODE_ENV === "production");
+  const hostingCookieName = surface === "careers"
+    ? firebaseHostingCookieName(
+        env.NEXT_PUBLIC_CAREERS_SUPABASE_COOKIE_NAME,
+        "NEXT_PUBLIC_CAREERS_SUPABASE_COOKIE_NAME",
+      )
+    : surface === "rewards"
+      ? firebaseHostingCookieName(
+          env.NEXT_PUBLIC_REWARDS_SUPABASE_COOKIE_NAME,
+          "NEXT_PUBLIC_REWARDS_SUPABASE_COOKIE_NAME",
+        )
+      : null;
+  if (hostingCookieName) cookieName = hostingCookieName;
   if (surface === "main") {
     // Preserve Supabase's established default storage key on the existing
     // accqui.com deployment so this isolation release does not sign out its

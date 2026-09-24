@@ -179,7 +179,7 @@ const escape = (value) => String(value).replace(/[&<>"']/g, (c) => (
 // Refunds and cancellations are handled manually; the message only says where to
 // write, never eligibility or timelines. Same address as the website
 // (src/components/events/RefundContact.tsx).
-export const REFUND_CONTACT_EMAIL = "ola@accqui.com";
+export const REFUND_CONTACT_EMAIL = "support@accqui.com";
 const REFUND_CONTACT_LINE = `For refund or cancellation requests, please email ${REFUND_CONTACT_EMAIL}.`;
 
 /**

@@ -138,7 +138,7 @@ export default async function ManageEventPage({ params, searchParams }: {
 
         <p className="ev-note">
           Cancelling an event is not available here. For a cancellation or a refund,
-          email <a href="mailto:ola@accqui.com">ola@accqui.com</a>.
+          email <a href="mailto:support@accqui.com">support@accqui.com</a>.
         </p>
       </section>
 
