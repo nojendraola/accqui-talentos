@@ -170,8 +170,9 @@
   text-decoration: none;
 }
 
-.ev-header__nav a:hover { border-color: var(--ev-blue); color: var(--ev-blue); }
+.ev-header__nav a:hover { border-color: var(--ev-blue); color: #174b3a; background: var(--ev-blue-soft); }
 .ev-header__nav a.is-active { background: var(--ev-blue); border-color: var(--ev-blue); color: #fff; }
+.ev-header__nav a:focus-visible { outline: 3px solid #26765f; outline-offset: 3px; }
 
 /* ── Page furniture ──────────────────────────────────────────────────────── */
 

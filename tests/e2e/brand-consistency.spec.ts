@@ -165,16 +165,26 @@ test.describe("/auth/callback is in Play palette (no admin Navy leak)", () => {
   });
 });
 
-test.describe("Homepage footer contrast", () => {
-  test("secondary footer text remains visibly distinct on navy", async ({ page }) => {
+test.describe("Homepage dark-surface contrast", () => {
+  test("navigation and secondary copy use stable high-contrast colours", async ({ page }) => {
     await page.goto("/");
-    await page.locator(".rh-footer").scrollIntoViewIfNeeded();
-    const colour = await page.evaluate(() => {
-      const el = document.querySelector<HTMLElement>(".rh-footer__legal p");
-      if (!el) return null;
-      return getComputedStyle(el).color;
+    const colours = await page.evaluate(() => {
+      const read = (selector: string) => {
+        const element = document.querySelector<HTMLElement>(selector);
+        return element ? getComputedStyle(element).color : null;
+      };
+      return {
+        nav: read(".rh-nav__links"),
+        detail: read(".rh-hero__detail"),
+        assurance: read(".rh-hero__assurance"),
+        chapterMeta: read(".rh-hero__bottom"),
+      };
     });
-    expect(colour).toBeTruthy();
-    expect(colour).toBe("rgb(147, 157, 178)");
+    expect(colours).toEqual({
+      nav: "rgb(247, 248, 246)",
+      detail: "rgb(201, 207, 204)",
+      assurance: "rgb(201, 207, 204)",
+      chapterMeta: "rgb(180, 189, 184)",
+    });
   });
 });
