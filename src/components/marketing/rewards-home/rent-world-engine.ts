@@ -443,6 +443,10 @@ export function createRentWorld(
       textures.forEach((texture) => texture.dispose());
       environmentTarget.dispose();
       renderer.dispose();
+      // Release the browser's scarce WebGL context immediately. This matters
+      // on mobile GPUs and during repeated page navigation, where waiting for
+      // garbage collection can otherwise force the intentional HTML fallback.
+      renderer.forceContextLoss();
       canvas.remove();
     },
   };

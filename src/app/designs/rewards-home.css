@@ -2408,7 +2408,7 @@ body:has(.rewards-home) .play-cookies a {
 .rewards-home:has(.rh-world) .rh-hero { display: block; }
 .rewards-home:has(.rh-world) .rh-hero__copy { width: min(610px, 46vw); padding-top: 2vh; }
 .rewards-home:has(.rh-world) .rh-eyebrow,
-.rewards-home:has(.rh-world) .rh-kicker { color: #a7c6b8; }
+.rewards-home:has(.rh-world) .rh-chapter .rh-kicker { color: #a7c6b8; }
 .rh-status-dot { width: 8px; height: 8px; border-radius: 50%; background: #8ff0c5; box-shadow: 0 0 0 7px rgba(143,240,197,.12); }
 .rewards-home:has(.rh-world) .rh-hero h1 {
   max-width: 700px;
@@ -2513,6 +2513,9 @@ body:has(.rewards-home) .play-cookies a {
 .rewards-home:has(.rh-world) .rh-local .rh-inline-cta,
 .rewards-home:has(.rh-world) .rh-faq .rh-inline-cta,
 .rewards-home:has(.rh-world) .rh-faq summary {
+  color: var(--rh-ink);
+}
+.rewards-home:has(.rh-world) .rh-partners .rh-inline-cta {
   color: var(--rh-ink);
 }
 .rewards-home:has(.rh-world) .rh-trust {

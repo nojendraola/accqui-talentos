@@ -20,14 +20,19 @@ test.describe("Sign-in entry from the marketing homepage", () => {
 
   test('"Sign in" link exists in the marketing homepage nav', async ({ page }) => {
     await page.goto("/");
-    const signInLink = page.getByRole("link", { name: /^Sign in$/ });
+    const signInLink = page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name: /^Sign in$/ });
     await expect(signInLink).toBeVisible();
     await expect(signInLink).toHaveAttribute("href", "/auth/signin?next=/app");
   });
 
   test("a returning applicant can reach /auth/signin from the marketing homepage", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: /^Sign in$/ }).click();
+    await page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name: /^Sign in$/ })
+      .click();
     await expect(page).toHaveURL(/\/auth\/signin(\?.*)?$/);
     // Page is the SignInForm — find the email input by label.
     await expect(page.getByLabel("Email")).toBeVisible();

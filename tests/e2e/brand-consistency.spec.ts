@@ -166,15 +166,15 @@ test.describe("/auth/callback is in Play palette (no admin Navy leak)", () => {
 });
 
 test.describe("Homepage footer contrast", () => {
-  test("secondary footer text remains visibly distinct on navy", async ({ page }) => {
+  test("secondary footer text remains visibly distinct on the animated-design footer", async ({ page }) => {
     await page.goto("/");
     await page.locator(".rh-footer").scrollIntoViewIfNeeded();
     const colour = await page.evaluate(() => {
-      const el = document.querySelector<HTMLElement>(".rh-footer__legal p");
+      const el = document.querySelector<HTMLElement>(".rh-footer__bottom");
       if (!el) return null;
       return getComputedStyle(el).color;
     });
     expect(colour).toBeTruthy();
-    expect(colour).toBe("rgb(147, 157, 178)");
+    expect(colour).toBe("rgba(255, 255, 255, 0.66)");
   });
 });
