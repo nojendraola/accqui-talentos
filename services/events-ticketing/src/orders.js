@@ -26,6 +26,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { PricingRefusedError, assessChargeability, paymentMinimumPence, priceOrder } from "./order-pricing.js";
 import { RewardsRefusedError, RewardsUnavailableError } from "./rewards-adapter.js";
+import { assertGuestQuantity } from "./guest-access.js";
 
 export class OrderError extends Error {
   constructor(message, code, httpStatus = 409) {
@@ -214,10 +215,12 @@ export class OrdersRepository {
    *   7. insert and commit.
    */
   async reserve({ memberRef, memberToken, eventId, quantity, requestedPoints = 0, pricingVersion,
-    idempotencyKey, requestId, deliveryEmail = null, now = new Date() }) {
+    idempotencyKey, requestId, deliveryEmail = null, guestContact = null, guest = false,
+    now = new Date() }) {
     if (typeof idempotencyKey !== "string" || idempotencyKey.length < 16 || idempotencyKey.length > 128) {
       throw new OrderError("An Idempotency-Key of 16 to 128 characters is required", "invalid_request", 400);
     }
+    if (guest) assertGuestQuantity(quantity, this.env);
     const print = fingerprint({ eventId, quantity, requestedPoints, pricingVersion });
     const orderId = randomUUID();
 
@@ -232,7 +235,12 @@ export class OrdersRepository {
     // The customer's own session reads their own balance. A service identity
     // cannot ask on their behalf, and does not need to: this read only happens
     // inside the request they made.
-    const balance = await this.rewards.balance(memberRef, { memberToken });
+    if (guest && requestedPoints !== 0) {
+      throw new OrderError("Accqui Points require a signed-in Rewards account", "guest_points_not_available", 422);
+    }
+    const balance = guest
+      ? { confirmed: 0, spendable: 0 }
+      : await this.rewards.balance(memberRef, { memberToken });
     const priced = priceOrder({
       quantity,
       regularPence: event.regular_pence,
@@ -288,15 +296,23 @@ export class OrdersRepository {
       // the attention queue. Refusing the booking instead would make an email
       // address a condition of buying a ticket.
       if (deliveryEmail) {
-        await client.query(`
-          insert into ticketing.order_delivery_contacts (order_id, email)
-          values ($1,$2)
-          -- Bare ON CONFLICT, with no inference clause: naming the conflict
-          -- target would require SELECT on this table, and the API role
-          -- deliberately has INSERT only. It writes the recipient and can never
-          -- read one back.
-          on conflict do nothing
-        `, [orderId, deliveryEmail]);
+        if (guest) {
+          await client.query(`
+            insert into ticketing.order_delivery_contacts
+              (order_id, email, source, full_name, mobile, terms_accepted_at, terms_version)
+            values ($1,$2,'website-guest-supplied',$3,$4,now(),'events-v1')
+            on conflict do nothing
+          `, [orderId, deliveryEmail, guestContact?.fullName ?? null, guestContact?.mobile ?? null]);
+        } else {
+          // Keep the pre-019 account path schema-compatible. This means a dark
+          // candidate with guest checkout OFF cannot break existing member
+          // bookings before the additive guest migration is applied.
+          await client.query(`
+            insert into ticketing.order_delivery_contacts (order_id, email)
+            values ($1,$2)
+            on conflict do nothing
+          `, [orderId, deliveryEmail]);
+        }
       }
 
       for (const line of priced.lines) {

@@ -23,6 +23,7 @@ import { resolvePaymentProvider, resolveWebhookSecret } from "./stripe.js";
 import { resolveTicketSigner } from "./ticket-credentials.js";
 import { resolveTicketMailer } from "./ticket-mail.js";
 import { paymentMinimumPence } from "./order-pricing.js";
+import { guestTicketLimit } from "./guest-access.js";
 
 const https = (value) => {
   try { return new URL(value).protocol === "https:"; } catch { return false; }
@@ -52,6 +53,21 @@ export function productionPreflight(env = process.env) {
     return dev.length + other.length === 0 || fail(`remove: ${[...dev, ...other].join(", ")}`);
   });
   check("database is configured", "run", () => Boolean(env.DATABASE_URL?.trim()) || fail("DATABASE_URL is missing"));
+  check("guest checkout is either off or fully configured", "run", () => {
+    const enabled = env.EVENTS_GUEST_CHECKOUT_ENABLED === "true";
+    const runtime = env.EVENTS_RUNTIME_KIND?.trim() || "api";
+    if (!new Set(["api", "worker"]).has(runtime)) return fail("EVENTS_RUNTIME_KIND must be api or worker");
+    guestTicketLimit(env);
+    if (!enabled) return true;
+    if (runtime === "worker") return true;
+    if ((env.EVENTS_GUEST_WEBSITE_TOKEN?.trim().length ?? 0) < 32) {
+      return fail("EVENTS_GUEST_WEBSITE_TOKEN is missing or shorter than 32 characters");
+    }
+    if ((env.EVENTS_GUEST_ACCESS_SECRET?.trim().length ?? 0) < 48) {
+      return fail("EVENTS_GUEST_ACCESS_SECRET is missing or shorter than 48 characters");
+    }
+    return true;
+  });
 
   check("Rewards is the production identity and points authority", "run", () => {
     const adapter = resolveRewardsAdapter(env);

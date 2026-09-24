@@ -13,13 +13,17 @@ import { Toolkit } from "../play/Toolkit";
 import { VoicesWall } from "../play/VoicesWall";
 import { ClosingMovement } from "../play/ClosingMovement";
 
-export function DesignPlay() {
+interface DesignPlayProps {
+  eventsEnabled?: boolean;
+}
+
+export function DesignPlay({ eventsEnabled = false }: DesignPlayProps) {
   return (
     <div className="dsgn-play">
       <a href="#hero-content" className="play-skip">
         Skip to content
       </a>
-      <HeroPlay />
+      <HeroPlay eventsEnabled={eventsEnabled} />
       <main id="main">
         <VoicesWall />
         <TheStakes />

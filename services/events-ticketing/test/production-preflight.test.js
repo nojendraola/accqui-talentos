@@ -30,6 +30,7 @@ const SALE_READY = {
   EVENTS_SCANNER_CHECKOUT_WINDOW_SECONDS: "1",
   EVENTS_SCANNER_EARLIEST_PREPARATION_SECONDS_BEFORE_START: "1",
   EVENTS_SCANNER_PACK_GRACE_AFTER_END_SECONDS: "1",
+  EVENTS_RUNTIME_KIND: "api",
 };
 const failed = (report) => report.checks.filter((c) => !c.ok).map((c) => c.name);
 
@@ -62,6 +63,17 @@ describe("production preflight", () => {
       "payments use a live Stripe key",
       "the door can be prepared (production scanner timing)",
     ].sort());
+  });
+
+  it("allows complete guest secrets on a dark API candidate and requires them only when the API is enabled", () => {
+    const configuredDark = { ...SALE_READY, EVENTS_GUEST_CHECKOUT_ENABLED: "false",
+      EVENTS_GUEST_WEBSITE_TOKEN: "w".repeat(32), EVENTS_GUEST_ACCESS_SECRET: "a".repeat(48) };
+    assert.equal(productionPreflight(configuredDark).runnable, true);
+    const enabledApi = { ...configuredDark, EVENTS_GUEST_CHECKOUT_ENABLED: "true" };
+    assert.equal(productionPreflight(enabledApi).runnable, true);
+    assert.equal(productionPreflight({ ...enabledApi, EVENTS_GUEST_ACCESS_SECRET: undefined }).runnable, false);
+    const worker = { ...SALE_READY, EVENTS_RUNTIME_KIND: "worker", EVENTS_GUEST_CHECKOUT_ENABLED: "true" };
+    assert.equal(productionPreflight(worker).runnable, true);
   });
 
   it("names every sale gap on a staging-shaped configuration", () => {

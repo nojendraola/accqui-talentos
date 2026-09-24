@@ -25,6 +25,7 @@
 
 import { randomUUID } from "node:crypto";
 import { MailAttemptError, renderTicketEmail, ticketEmailVars } from "./ticket-mail.js";
+import { createGuestAccessExchange } from "./guest-access.js";
 import { verifyCredential } from "./ticket-credentials.js";
 
 export class TicketError extends Error {
@@ -558,9 +559,14 @@ export class TicketsRepository {
           "website_url_missing", 503);
       }
       const base = (configuredBase || "http://localhost:3000").replace(/\/+$/, "");
+      const guestAccess = delivery.member_ref.startsWith("guest:")
+        ? await createGuestAccessExchange(this.pool, { orderId, guestRef: delivery.member_ref }, this.env)
+        : null;
       const facts = {
         order: { id: orderId }, event: view.event, tickets: view.tickets,
-        myTicketsUrl: `${base}/app/events/tickets`,
+        myTicketsUrl: guestAccess
+          ? `${base}/events/tickets/access#order=${encodeURIComponent(orderId)}&code=${encodeURIComponent(guestAccess)}`
+          : `${base}/app/events/tickets`,
       };
       // Both: `vars` for the website's template registry, the local render for
       // the development capture, which has no templates.

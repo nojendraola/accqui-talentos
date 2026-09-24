@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { DesignPlay } from "@/components/marketing/designs/DesignPlay";
+import { isEventsSurfaceEnabled } from "@/lib/events/preview-fixtures";
 import { buildMetadata } from "@/lib/seo";
 
 export const revalidate = 3600;
@@ -14,6 +16,7 @@ export const metadata: Metadata = {
   title: { absolute: "Accqui: The renter intelligence platform" },
 };
 
-export default function Page() {
-  return <DesignPlay />;
+export default async function Page() {
+  await connection();
+  return <DesignPlay eventsEnabled={isEventsSurfaceEnabled()} />;
 }

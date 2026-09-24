@@ -93,8 +93,8 @@ export default function NotFound() {
               Back to home
               <span className="play-btn__arrow" aria-hidden>→</span>
             </Link>
-            <Link href="/careers" className="play-btn play-btn-ghost">
-              Explore careers
+            <Link href="/discover" className="play-btn play-btn-ghost">
+              Discover offers
             </Link>
           </div>
 
@@ -107,7 +107,7 @@ export default function NotFound() {
           >
             Or{" "}
             <Link
-              href="/story"
+              href="/support"
               style={{
                 color: "var(--blue-ink)",
                 textDecoration: "underline",
@@ -116,7 +116,7 @@ export default function NotFound() {
                 fontWeight: "var(--fw-medium)",
               }}
             >
-              share your renting story
+              contact support
             </Link>
             .
           </p>

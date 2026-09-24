@@ -5,6 +5,7 @@ import { getOwnProfile } from "@/lib/account/profile";
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
 import { memberPointsBalance } from "@/lib/events/reservations";
 import { isVisitCheckInEnabled } from "@/lib/rewards/gateway";
+import { isEventsSurfaceEnabled } from "@/lib/events/preview-fixtures";
 import { getRewardsViewModel } from "@/lib/rewards/view-model";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export default async function RewardsLayout({ children }: { children: React.Reac
         availablePoints={points.mode === "unavailable" ? null : points.available}
         pointsLabel={points.mode === "sample" ? "Sample" : "Available"}
         showJourneys={isVisitCheckInEnabled()}
+        showEvents={isEventsSurfaceEnabled()}
       >
         {children}
       </RewardsShell>
@@ -42,5 +44,5 @@ export default async function RewardsLayout({ children }: { children: React.Reac
   // A SIGNED-IN member sees the authoritative Rewards balance (WEB-01), or "—"
   // when it cannot be read. Never a sample figure.
   const rewards = await getRewardsViewModel();
-  return <RewardsShell displayName={displayName} availablePoints={rewards.mode === "unavailable" ? null : rewards.balance.available} showJourneys={isVisitCheckInEnabled()}>{children}</RewardsShell>;
+  return <RewardsShell displayName={displayName} availablePoints={rewards.mode === "unavailable" ? null : rewards.balance.available} showJourneys={isVisitCheckInEnabled()} showEvents={isEventsSurfaceEnabled()}>{children}</RewardsShell>;
 }
