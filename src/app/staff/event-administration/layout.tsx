@@ -40,6 +40,7 @@ import {
   developmentActor, type AdministrationActor,
 } from "@/lib/events/administration/server";
 import { artworkStoreAvailable } from "@/lib/events/administration/artwork";
+import { EventsAtmosphere } from "@/components/events/EventsAtmosphere";
 import "@/app/designs/events.css";
 
 export const metadata: Metadata = {
@@ -86,7 +87,8 @@ export default async function EventAdministrationLayout({ children }: { children
   const development = actor.source === "development";
 
   return (
-    <div className="ev-journey ev-admin">
+    <div className="dsgn-play ev-journey ev-admin">
+      <EventsAtmosphere />
       <header className="ev-header">
         <div className="ev-header__brand">
           <Logo variant="wordmark" size="sm" href="/app" ariaLabel="Accqui home" />
@@ -135,7 +137,8 @@ export default async function EventAdministrationLayout({ children }: { children
 /** Signed in, and not an administrator. Said plainly rather than hidden. */
 function NoGrant({ message }: { message: string }) {
   return (
-    <div className="ev-journey ev-admin">
+    <div className="dsgn-play ev-journey ev-admin">
+      <EventsAtmosphere />
       <main className="ev-admin__main">
         <div className="ev-head">
           <span>Accqui event administration</span>
@@ -160,7 +163,8 @@ function NoGrant({ message }: { message: string }) {
 /** The identity authority could not be reached. Never phrased as a refusal. */
 function Unavailable({ message }: { message: string }) {
   return (
-    <div className="ev-journey ev-admin">
+    <div className="dsgn-play ev-journey ev-admin">
+      <EventsAtmosphere />
       <main className="ev-admin__main">
         <div className="ev-head">
           <span>Accqui event administration</span>

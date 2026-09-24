@@ -40,7 +40,6 @@ export function PartnersJourneyNav({ active }: { active: JourneyStep }) {
   return (
     <header className="ev-header">
       <div className="ev-header__brand">
-        {/* The official lockup asset through the shared Logo component. */}
         <Logo variant="wordmark" size="sm" href="/app" ariaLabel="Accqui home" />
       </div>
       <nav className="ev-header__nav" aria-label="Partners and Events navigation">

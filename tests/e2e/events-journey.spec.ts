@@ -409,6 +409,24 @@ test.describe("The approved design, held to in the real application", () => {
       expect(box!.height, `navigation target ${i} is too small to tap`).toBeGreaterThanOrEqual(44);
     }
   });
+
+  test("the mobile product menu opens, identifies the active route and navigates", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/app/events");
+    await dismissCookieBanner(page);
+
+    const open = page.getByRole("button", { name: "Open navigation" });
+    await expect(open).toHaveAttribute("aria-expanded", "false");
+    await open.click();
+    await expect(open).toHaveAttribute("aria-expanded", "true");
+
+    const navigation = page.getByRole("navigation", { name: "Rewards navigation" });
+    await expect(navigation).toBeVisible();
+    await expect(navigation.getByRole("link", { name: "Events" })).toHaveClass(/is-active/);
+    await navigation.getByRole("link", { name: "Discover" }).click();
+    await expect(page).toHaveURL(/\/app\/discover$/);
+    await expect(navigation).not.toHaveClass(/is-open/);
+  });
 });
 
 test.describe("Responsive layout", () => {

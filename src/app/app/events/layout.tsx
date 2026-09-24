@@ -30,6 +30,7 @@ import { isEventsSurfaceEnabled } from "@/lib/events/preview-fixtures";
 import { catalogueSource } from "@/lib/events/catalogue";
 import { memberPointsBalance } from "@/lib/events/reservations";
 import { isLiveTicketing } from "@/lib/events/live-ticketing";
+import { EventsAtmosphere } from "@/components/events/EventsAtmosphere";
 import "@/app/designs/events.css";
 
 export const metadata: Metadata = {
@@ -57,7 +58,8 @@ export default async function EventsJourneyLayout({ children }: { children: Reac
     pointsSource === "rewards-service" ? "rewards" : pointsSource ? "adapter" : "unknown";
 
   return (
-    <div className="ev-journey">
+    <div className="dsgn-play ev-journey">
+      <EventsAtmosphere />
       <PartnersJourneyNav active="events" />
 
       {/* The banner has to match what is actually on the page. Once the booking
