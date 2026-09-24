@@ -209,15 +209,21 @@ export function productRouteDecision(
   }
 
   if (surface === "careers") {
-    // Rewards administration is nested below /admin in the current route
-    // tree, so deny it before accepting the Careers admin prefix.
-    if (exactOrChild(pathname, "/admin/rewards")) return { action: "not-found" };
+    // A route owned by the other product is not a navigation mistake. Refuse
+    // it so one product cannot disclose or proxy the other's surface.
+    if (REWARDS_PAGE_PREFIXES.some((prefix) => exactOrChild(pathname, prefix))) {
+      return { action: "not-found" };
+    }
     return CAREERS_PAGE_PREFIXES.some((prefix) => exactOrChild(pathname, prefix))
       ? { action: "allow" }
       : { action: "redirect", location: "/careers" };
   }
 
-  return REWARDS_PAGE_PREFIXES.some((prefix) => exactOrChild(pathname, prefix))
-    ? { action: "allow" }
-    : { action: "redirect", location: "/app" };
+  if (REWARDS_PAGE_PREFIXES.some((prefix) => exactOrChild(pathname, prefix))) {
+    return { action: "allow" };
+  }
+  if (CAREERS_PAGE_PREFIXES.some((prefix) => exactOrChild(pathname, prefix))) {
+    return { action: "not-found" };
+  }
+  return { action: "redirect", location: "/app" };
 }

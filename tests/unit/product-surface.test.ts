@@ -45,7 +45,7 @@ describe("product deployment isolation", () => {
     expect(productRouteDecision("careers", "/api/health")).toEqual({ action: "allow" });
     expect(productRouteDecision("careers", "/portal")).toEqual({ action: "allow" });
     expect(productRouteDecision("careers", "/admin/applications")).toEqual({ action: "allow" });
-    expect(productRouteDecision("careers", "/app")).toEqual({ action: "redirect", location: "/careers" });
+    expect(productRouteDecision("careers", "/app")).toEqual({ action: "not-found" });
     expect(productRouteDecision("careers", "/admin/rewards")).toEqual({ action: "not-found" });
     expect(productRouteDecision("careers", "/api/rewards/overview")).toEqual({ action: "not-found" });
   });
@@ -57,11 +57,12 @@ describe("product deployment isolation", () => {
     expect(productRouteDecision("rewards", "/admin/rewards/partners")).toEqual({ action: "allow" });
     expect(productRouteDecision("rewards", "/discover")).toEqual({ action: "allow" });
     expect(productRouteDecision("rewards", "/discover/partner-id")).toEqual({ action: "allow" });
-    expect(productRouteDecision("rewards", "/portal")).toEqual({ action: "redirect", location: "/app" });
+    expect(productRouteDecision("rewards", "/portal")).toEqual({ action: "not-found" });
     expect(productRouteDecision("rewards", "/rent-rewards")).toEqual({ action: "allow" });
     expect(productRouteDecision("rewards", "/")).toEqual({ action: "redirect", location: "/rent-rewards" });
-    expect(productRouteDecision("careers", "/rent-rewards")).toEqual({ action: "redirect", location: "/careers" });
-    expect(productRouteDecision("rewards", "/admin/applications")).toEqual({ action: "redirect", location: "/app" });
+    expect(productRouteDecision("careers", "/rent-rewards")).toEqual({ action: "not-found" });
+    expect(productRouteDecision("rewards", "/careers")).toEqual({ action: "not-found" });
+    expect(productRouteDecision("rewards", "/admin/applications")).toEqual({ action: "not-found" });
     expect(productRouteDecision("rewards", "/api/candidate/feedback")).toEqual({ action: "not-found" });
   });
 });
