@@ -179,3 +179,21 @@ Events payments, financial writes or unfinished Events inventory.
   same direct checks and now receives 100% of Cloud Run production traffic.
   The previous Events revisions remain tagged for rollback and receive no
   untagged production traffic.
+
+## Navigation and homepage contrast release — 25 September 2026
+
+- The approved design remains unchanged. Dark-surface navigation and secondary
+  homepage copy now use opaque Accqui foreground tokens instead of translucent
+  white, so legibility no longer depends on the active 3D frame.
+- The homepage header and mobile drawer use a stable ink surface with stronger
+  separators. Public marketplace, Events, business, renter and partner portal
+  navigation received matching hover, focus and inactive-state contrast fixes.
+- Browser acceptance passed at desktop and `390×844`; the homepage navigation,
+  body copy, assurance copy, chapter metadata and mobile drawer all resolved to
+  the expected high-contrast colours.
+- Source `103bb4f` produced Cloud Build
+  `0c90cea2-33ed-4b4d-ae1e-59643fb038fb` and immutable image
+  `sha256:8b4b79c14dc38cf718ca8746355cf39f8c299ac7665630c9a4e0e6c676176701`.
+  Candidate revision `accqui-web-production-candidate-00015-2ns` and tagged
+  production revision `accqui-web-production-contrast-0925` passed public route
+  checks. Production now directs 100% of traffic to the contrast revision.

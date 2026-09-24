@@ -163,6 +163,17 @@ design without rebuilding from the stale pre-design branch. Integration source
 checks. Cloud Run directs 100% of production traffic to the restored revision;
 previous Events revisions remain tagged only for rollback.
 
+25 September (contrast): HOME-01 keeps the approved composition and strengthens
+legibility across the homepage and every customer-facing navigation system.
+Opaque on-ink foreground tokens replace scene-dependent translucent text; the
+homepage and business headers, mobile drawer, public marketplace, Events,
+renter and partner portal navigation now share explicit hover/focus/inactive
+contrast states. Source `103bb4f`, build
+`0c90cea2-33ed-4b4d-ae1e-59643fb038fb`, candidate
+`accqui-web-production-candidate-00015-2ns` and production
+`accqui-web-production-contrast-0925` passed route plus desktop/390×844 browser
+acceptance. Production traffic is 100% on the contrast revision.
+
 22 September: HOME-01 replaces the public root positioning with Rent Rewards
 and Events while preserving `DesignPlay` as unrouted source. Homepage event cards
 fail closed: they render only from the configured Events service and never from
