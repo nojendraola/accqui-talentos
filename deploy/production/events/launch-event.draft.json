@@ -1,12 +1,12 @@
 {
-  "_comment": "Create this as an unpublished draft through staff administration (POST /v1/staff/events). The factual listing is adapted from the organiser's FIXR page. Confirm every FILL_IN and commercial field before publishing.",
+  "_comment": "Create this as an unpublished draft through staff administration (POST /v1/staff/events). The factual listing is adapted from the organiser's FIXR page. Points are intentionally unavailable at launch because minimumPence equals regularPence; lower minimumPence only after Rent Rewards launches.",
   "title": "Chiragi's Navratri Garba 2026",
   "description": "Yorkshire's Garba celebration returns for its 2026 kickoff at South Leeds Stadium. Join Chiragi @ Bollywood for an all-ages evening of Garba, Dandiya, DJ music, food and shopping, with special guest Arif Mir performing live with Desi Dholida. No Garba experience is needed and free parking is available on site. Tickets cover entry only; food, shopping and other vendor purchases are paid separately. For refund enquiries, contact support@accqui.com. Refund eligibility is subject to the organiser's event terms and your statutory rights.",
   "venueName": "South Leeds Stadium",
   "venueAddress": "John Charles Centre, Middleton Grove, Leeds, LS11 5DJ, United Kingdom",
   "venueCity": "Leeds",
   "startsAt": "2026-09-26T18:00:00.000Z",
-  "endsAt": "FILL_IN: exact finish time for the 26 September kickoff",
+  "endsAt": "2026-09-26T23:00:00.000Z",
   "timezone": "Europe/London",
   "entryConditions": [
     "All ages welcome",
@@ -18,9 +18,9 @@
     "The organiser accepts no responsibility for lost, stolen or damaged personal property",
     "Refund enquiries: support@accqui.com"
   ],
-  "regularPence": 1499,
-  "minimumPence": "CONFIRM: 1000 for an Accqui member price of £10.00, or 1499 if points will not discount this ticket",
-  "allocation": "FILL_IN (whole number of tickets)",
+  "regularPence": 900,
+  "minimumPence": 900,
+  "allocation": 50,
   "salesOpenAt": "FILL_IN: when Accqui sales should open",
   "salesCloseAt": "FILL_IN: when Accqui sales should close"
 }
