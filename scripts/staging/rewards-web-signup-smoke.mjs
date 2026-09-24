@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { execFileSync } from "node:child_process";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { chromium } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
@@ -37,8 +37,7 @@ function check(name, condition) {
 const admin = createClient(SUPABASE_URL, serviceKey(), {
   auth: { persistSession: false, autoRefreshToken: false },
 });
-const runId = randomUUID();
-const email = `accqui-staging+signup-${runId}@example.com`;
+const email = "delivered@resend.dev";
 const password = `${randomBytes(24).toString("base64url")}aA1!`;
 let userId;
 let browser;
@@ -46,7 +45,9 @@ let browser;
 async function removeSyntheticUsers() {
   const users = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
   if (users.error) throw users.error;
-  const synthetic = users.data.users.filter((user) => user.email?.startsWith("accqui-staging+signup-") && user.email.endsWith("@example.com"));
+  const synthetic = users.data.users.filter((user) =>
+    user.email?.startsWith("accqui-staging+signup-") && user.email.endsWith("@example.com")
+  );
   for (const user of synthetic) {
     const removed = await admin.auth.admin.deleteUser(user.id);
     if (removed.error) throw removed.error;
@@ -55,6 +56,11 @@ async function removeSyntheticUsers() {
 
 try {
   await removeSyntheticUsers();
+  const usersBeforeSignup = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+  if (usersBeforeSignup.error) throw usersBeforeSignup.error;
+  if (usersBeforeSignup.data.users.some((user) => user.email === email)) {
+    throw new Error("Resend's delivery-test address already belongs to a staging account; refusing to modify it.");
+  }
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
 
@@ -91,6 +97,10 @@ try {
   check("new renter identity exists in staging", Boolean(userId));
 } finally {
   await browser?.close();
+  if (userId) {
+    const removed = await admin.auth.admin.deleteUser(userId);
+    if (removed.error) throw removed.error;
+  }
   await removeSyntheticUsers();
 }
 
