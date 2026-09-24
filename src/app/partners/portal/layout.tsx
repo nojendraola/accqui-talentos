@@ -27,7 +27,7 @@ export default async function PartnerPortalLayout({ children }: { children: Reac
 }
 
 function PartnerPortalFrame({ children, preview = false }: { children: React.ReactNode; preview?: boolean }) {
-  return <div className="partner-portal">
+  return <div className="dsgn-play partner-portal">
     <header className="partner-portal__top"><Logo variant="wordmark" size="md" href="/partners" ariaLabel="Accqui partner home" /><div><span>{preview ? "Green Room Kitchen · Design preview" : "Secure partner workspace"}</span><form action="/auth/signout" method="post"><button type="submit">Sign out</button></form></div></header>
     <div className="partner-portal__body"><PartnerPortalNav links={links} /><main className="partner-portal__content">{children}</main></div>
   </div>;

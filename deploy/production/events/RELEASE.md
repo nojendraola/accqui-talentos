@@ -148,6 +148,31 @@ can buy. "Canary" here means unannounced, not restricted.
 
 Announce. Nothing to deploy.
 
+## Bundle G: guest checkout (after migration 019 and private acceptance)
+
+Guest checkout is a separate gate. It never enables Accqui Points for guests.
+
+1. Back up `events_prod`, verify 001–018 are already registered, then apply only
+   additive migration `019_guest_checkout.sql`. Verify the two nullable contact
+   columns, the source constraint and the narrow `ticketing_api` INSERT grant.
+2. Create the two G secrets in `secrets.txt`; never print or download them.
+3. Mount `EVENTS_GUEST_WEBSITE_TOKEN` on the API and web only. Mount
+   `EVENTS_GUEST_ACCESS_SECRET` on the API only. The worker stores only a hash
+   of each random 30-minute email exchange code; the raw code is carried in a
+   URL fragment and can be consumed once.
+4. Deploy the immutable API, worker and web candidates with
+   `EVENTS_GUEST_CHECKOUT_ENABLED=false`. Re-run member checkout to prove the
+   existing signed-in path still works against the additive schema.
+5. In an isolated production-candidate environment, enable the flag on all three
+   runtimes and test: mandatory name/email/mobile/versioned terms; the six-ticket
+   guest cap; reservation replay; consumed/expired/wrong-order code refusal;
+   Stripe payment; webhook settlement;
+   email delivery; private ticket-link access; QR display; scanner acceptance.
+6. For launch, switch the same flag to `true` on API, worker and web together.
+   A guest order is cash-only; any non-zero points request must be refused.
+7. Rollback: close event sales first, keep API/worker/webhooks running until
+   in-flight orders settle, then return the guest flag to `false` everywhere.
+
 ## Rollback (stop selling without stranding money)
 
 Turning the website flag off alone is **not** a rollback. The server must stop new bookings, while webhooks

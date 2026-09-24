@@ -28,6 +28,14 @@ import { AuthenticationError, AuthorizationError, IdentityUnavailableError, Memb
 import { AdministrationGrants } from "./administration.js";
 import { ScanningError, ScanningRepository } from "./scanning.js";
 import { ValidationError } from "./validation.js";
+import {
+  assertGuestQuantity,
+  consumeGuestAccessExchange,
+  issueGuestAccessToken,
+  requireGuestWebsite,
+  validateGuestCheckout,
+  verifyGuestAccessToken,
+} from "./guest-access.js";
 
 const MAX_BODY_BYTES = 32 * 1024;
 
@@ -363,6 +371,90 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
           signatureHeader: req.headers["stripe-signature"],
         });
         return send(res, 200, { received: true, ...result }, requestId);
+      }
+
+      // ── Guest checkout ─────────────────────────────────────────────────
+      // Public browsing remains unauthenticated, but writing an order is only
+      // accepted from the website service over its private shared assertion.
+      // The customer receives an order-scoped signed token: it can read and pay
+      // this order only, never a member profile, points balance or another order.
+      if (req.method === "POST" && path === "/v1/guest/access/exchange") {
+        requireGuestWebsite(req.headers, env);
+        const body = await readJson(req);
+        const guest = await consumeGuestAccessExchange(pool, {
+          orderId: body.orderId,
+          code: body.code,
+        }, env);
+        return send(res, 200, {
+          accessToken: issueGuestAccessToken({ orderId: body.orderId, guestRef: guest.ref }, env),
+        }, requestId);
+      }
+
+      if (seg[0] === "v1" && seg[1] === "guest" && seg[2] === "orders") {
+        if (!orders) {
+          return send(res, 503, { code: "orders_unavailable",
+            message: "Ordering is not available on this instance", requestId }, requestId);
+        }
+        if (req.method === "POST" && seg.length === 3) {
+          requireGuestWebsite(req.headers, env);
+          const body = await readJson(req);
+          const contact = validateGuestCheckout(body);
+          assertGuestQuantity(body.quantity, env);
+          const idempotencyKey = req.headers["idempotency-key"];
+          const { order, replayed } = await orders.reserve({
+            memberRef: contact.guestRef,
+            memberToken: null,
+            eventId: body.eventId,
+            quantity: body.quantity,
+            requestedPoints: 0,
+            pricingVersion: body.pricingVersion,
+            idempotencyKey,
+            requestId,
+            deliveryEmail: contact.email,
+            guestContact: contact,
+            guest: true,
+          });
+          return send(res, replayed ? 200 : 201, {
+            order,
+            accessToken: issueGuestAccessToken({ orderId: order.id, guestRef: contact.guestRef }, env),
+          }, requestId);
+        }
+
+        if (seg.length >= 4) {
+          const orderId = seg[3];
+          if (!UUID.test(orderId)) {
+            return send(res, 404, { code: "order_not_found", message: "Order not found", requestId }, requestId);
+          }
+          const guest = verifyGuestAccessToken(req.headers.authorization, orderId, env);
+          if (req.method === "GET" && seg.length === 4) {
+            const order = await orders.get(orderId, guest.ref);
+            return send(res, 200, { ...order, event: await orders.eventSummary(order.eventId) }, requestId);
+          }
+          if (req.method === "GET" && seg[4] === "tickets" && seg.length === 5) {
+            if (!tickets) return send(res, 503, { code: "tickets_unavailable",
+              message: "Tickets are not available on this instance", requestId }, requestId);
+            return send(res, 200, await tickets.getForOrder(orderId, guest.ref), requestId);
+          }
+          if (req.method === "POST" && seg[4] === "payment" && seg.length === 5) {
+            if (!payments) {
+              return send(res, 503, { code: "payments_unavailable",
+                message: "Payments are not available on this instance", requestId }, requestId);
+            }
+            if (scanning) await scanning.assertCheckoutOpen(orderId);
+            return send(res, 200, await payments.createIntent({
+              orderId, memberRef: guest.ref, requestId,
+            }), requestId);
+          }
+          if (req.method === "POST" && seg[4] === "payment" && seg[5] === "reconcile" && seg.length === 6) {
+            if (!payments) {
+              return send(res, 503, { code: "payments_unavailable",
+                message: "Payments are not available on this instance", requestId }, requestId);
+            }
+            return send(res, 200, await payments.reconcile({
+              orderId, memberRef: guest.ref, requestId,
+            }), requestId);
+          }
+        }
       }
 
       // ── Member orders ────────────────────────────────────────────────────

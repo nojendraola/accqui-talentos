@@ -143,13 +143,6 @@
   font-size: 0.85rem;
   padding: 10px 22px;
 }
-/* On very narrow phones, hide the sign-in TEXT but keep the CTA + brand
-   visible. We surface sign-in via the PublicNav pattern on other pages
-   anyway; the homepage nav's sign-in is a secondary entry point. */
-@media (max-width: 480px) {
-  .dsgn-play .play-nav__signin { display: none; }
-}
-
 /* ══════════════════════════════════════════════════════════════
    HERO SECTION
 ══════════════════════════════════════════════════════════════ */
@@ -378,12 +371,50 @@
    RESPONSIVE
 ══════════════════════════════════════════════════════════════ */
 @media (max-width: 768px) {
+  .dsgn-play .play-nav {
+    height: auto;
+    min-height: 64px;
+    align-items: flex-start;
+    padding: 8px 16px 0;
+    background: rgba(246, 246, 248, 0.92);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 1px 0 var(--line);
+  }
+  .dsgn-play .play-nav__inner {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
   .dsgn-play .play-nav__links {
-    display: none; /* collapsed on mobile */
+    order: 3;
+    display: flex;
+    width: calc(100% + 32px);
+    margin: 0 -16px;
+    padding: 0 16px 10px;
+    gap: 18px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+  }
+  .dsgn-play .play-nav__links::-webkit-scrollbar { display: none; }
+  .dsgn-play .play-nav__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+    white-space: nowrap;
+  }
+  .dsgn-play .play-nav__actions { gap: 4px; }
+  .dsgn-play .play-nav__signin { padding-inline: 8px; }
+  .dsgn-play .play-nav__cta { padding: 9px 13px; }
+
+  .dsgn-play .play-nav__brand img {
+    width: auto !important;
+    height: 23px !important;
   }
 
   .dsgn-play .play-hero {
     min-height: 88svh;
+    padding-top: 112px;
   }
 
   .dsgn-play .play-hero__inner {

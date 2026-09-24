@@ -10,13 +10,14 @@
 export const NAV = {
   brand: "Accqui",
   links: [
-    { label: "Rewards", href: "/app" },
-    { label: "Why Accqui", href: "#why" },
-    { label: "Platform", href: "#product" },
-    { label: "Research", href: "#voices" },
+    { label: "Rent Rewards", href: "/rent-rewards" },
+    { label: "Discover", href: "/discover" },
+    { label: "Events", href: "/events" },
+    { label: "For businesses", href: "/partners" },
+    { label: "Careers", href: "/careers" },
   ],
-  signIn: { label: "Sign in", href: "/auth/signin?next=/portal" },
-  cta: { label: "Open roles", href: "/careers" },
+  signIn: { label: "Sign in", href: "/auth/signin?next=/app" },
+  cta: { label: "Join free", href: "/auth/signup?next=/app" },
 };
 
 export const HERO = {

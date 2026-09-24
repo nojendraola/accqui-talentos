@@ -21,6 +21,7 @@
 import { useRef, useEffect, useCallback, type PointerEvent as ReactPointerEvent } from "react";
 import { motion, useMotionValue, useSpring, useReducedMotion } from "motion/react";
 import Link from "next/link";
+import { Logo } from "@/components/ui/Logo";
 import { CursorGlow } from "../extreme/CursorGlow";
 import { NAV, HERO } from "../landingContent";
 import { HeroDepthScene } from "./HeroDepthScene";
@@ -280,7 +281,11 @@ function MagneticLink({ href, className = "", children }: MagProps) {
    Scroll state tracked via DOM ref (no setState).
 ══════════════════════════════════════════════════════════════════ */
 
-function PlayNav() {
+interface EventsNavigationProps {
+  eventsEnabled?: boolean;
+}
+
+function PlayNav({ eventsEnabled = false }: EventsNavigationProps) {
   const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -305,13 +310,11 @@ function PlayNav() {
       <div className="play-nav__inner">
         {/* Wordmark — icon + lockup. The icon is a tiny app-style square
             so the nav reads as a real brand mark, not just typography. */}
-        <Link href="/" className="play-nav__brand" aria-label="Accqui home" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
-          <span>{NAV.brand}</span>
-        </Link>
+        <Logo variant="wordmark" size="sm" href="/" ariaLabel="Accqui home" className="play-nav__brand" />
 
         {/* Links */}
         <ul className="play-nav__links" role="list">
-          {NAV.links.map((link) => (
+          {NAV.links.filter((link) => eventsEnabled || link.href !== "/events").map((link) => (
             <li key={link.label}>
               <a href={link.href} className="play-nav__link">
                 {link.label}
@@ -494,11 +497,11 @@ function PlayHero() {
    ROOT EXPORT — fragment: CursorGlow + Nav + Hero
 ══════════════════════════════════════════════════════════════════ */
 
-export function HeroPlay() {
+export function HeroPlay({ eventsEnabled = false }: EventsNavigationProps) {
   return (
     <>
       <CursorGlow color="var(--blue)" />
-      <PlayNav />
+      <PlayNav eventsEnabled={eventsEnabled} />
       <PlayHero />
     </>
   );
