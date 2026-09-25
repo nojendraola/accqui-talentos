@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ReviewFlow } from "./ReviewFlow";
+import { Logo } from "@/components/ui/Logo";
 
 // Renting-reviews waitlist landing (`/review`). Light Play design ported
 // from the approved mockup. Server Component: all the marketing copy renders
@@ -18,7 +19,7 @@ export function WaitlistLanding() {
   return (
     <div className="dsgn-play wl">
       <div className="nav">
-        <Link href="/" className="brand">Accqui</Link>
+        <Logo variant="wordmark" size="md" href="/" ariaLabel="Accqui home" className="brand" />
         <div className="nav-links">
           <Link href="/story">Research</Link>
           <Link href="/careers">Careers</Link>

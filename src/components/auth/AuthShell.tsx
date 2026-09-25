@@ -13,6 +13,14 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { Archivo } from "next/font/google";
+import { Logo } from "@/components/ui/Logo";
+
+const archivo = Archivo({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-accqui-auth",
+});
 
 interface AuthShellProps {
   /** H1 — usually "Sign in to accqui." or "Pick a new password." etc. */
@@ -33,35 +41,77 @@ interface AuthShellProps {
 
 export function AuthShell({ title, subtitle, children, legalNote }: AuthShellProps) {
   return (
-    <div className="dsgn-play">
+    <div className={`dsgn-play ${archivo.variable}`}>
       <a href="#main" className="play-skip">Skip to content</a>
       <main id="main" className="play-auth">
-        <div className="play-auth__container">
-          {/* Top-left: subtle Home link (Resend pattern) */}
+        <aside className="play-auth__story" aria-label="What Accqui unlocks">
+          <Link href="/" className="play-auth__story-logo" aria-label="Accqui home">
+            <Logo variant="wordmark" tone="paper" size="lg" asLink={false} />
+          </Link>
+
+          <div className="play-auth__story-copy">
+            <p className="play-auth__eyebrow">
+              <span aria-hidden="true" /> Rent rewards + events
+            </p>
+            <h2>Your rent.<br /><em>More possibilities.</em></h2>
+            <p>
+              Earn points on eligible rent, use them with local partners and
+              put them towards event tickets—with £0 Accqui booking fees.
+            </p>
+          </div>
+
+          <div className="play-auth__product-preview" aria-hidden="true">
+            <div className="play-auth__member-card">
+              <div className="play-auth__member-topline">
+                <Logo variant="wordmark" tone="paper" size="sm" asLink={false} />
+                <span>MEMBER</span>
+              </div>
+              <div className="play-auth__member-copy">
+                <small>Rent status</small>
+                <strong>Points confirmed</strong>
+              </div>
+              <div className="play-auth__member-track"><span /></div>
+            </div>
+
+            <div className="play-auth__ticket-card">
+              <span className="play-auth__ticket-label">EVENT BOOKING</span>
+              <strong><small>£</small>0</strong>
+              <span>Accqui booking fee</span>
+              <small>Ticket price still applies</small>
+            </div>
+
+            <span className="play-auth__coin play-auth__coin--one">A</span>
+            <span className="play-auth__coin play-auth__coin--two">A</span>
+          </div>
+
+          <p className="play-auth__story-note">
+            Points are for eligible rewards and tickets, not cash withdrawal.
+          </p>
+        </aside>
+
+        <section className="play-auth__form-panel">
           <header className="play-auth__topbar">
             <Link href="/" className="play-auth__home-link">
               <span aria-hidden="true" className="play-auth__home-link__arrow">←</span>
-              <span>Home</span>
+              <span>Back to Accqui</span>
             </Link>
           </header>
 
-          {/* Centred brand mark + headline */}
-          <div className="play-auth__hero">
-            <div className="play-auth__brand-mark" aria-hidden="true">
-              {/* New app-icon mark (flattened square → clean rounded chip). */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/apple-touch-icon.png" alt="" width={64} height={64} style={{ display: "block", width: 64, height: 64 }} />
+          <div className="play-auth__container">
+            <div className="play-auth__hero">
+              <Link href="/" className="play-auth__mobile-logo" aria-label="Accqui home">
+                <Logo variant="wordmark" size="lg" asLink={false} />
+              </Link>
+              <p className="play-auth__form-kicker">Your Accqui account</p>
+              <h1 className="play-auth__h1">{title}</h1>
+              {subtitle ? <p className="play-auth__subtitle">{subtitle}</p> : null}
             </div>
-            <h1 className="play-auth__h1">{title}</h1>
-            {subtitle ? <p className="play-auth__subtitle">{subtitle}</p> : null}
+
+            <div className="play-auth__body">{children}</div>
+
+            {legalNote ? <p className="play-auth__legal">{legalNote}</p> : null}
           </div>
-
-          {/* Form */}
-          <div className="play-auth__body">{children}</div>
-
-          {/* Legal note (small, muted, centred) */}
-          {legalNote ? <p className="play-auth__legal">{legalNote}</p> : null}
-        </div>
+        </section>
       </main>
     </div>
   );

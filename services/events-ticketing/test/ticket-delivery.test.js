@@ -19,7 +19,7 @@ import { after, before, describe, it } from "node:test";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import {
-  createWebsiteMailer, createDevelopmentMailCapture, resolveTicketMailer, ticketEmailVars,
+  createWebsiteMailer, resolveTicketMailer, ticketEmailVars,
   renderTicketEmail, REFUND_CONTACT_EMAIL,
 } from "../src/ticket-mail.js";
 
@@ -55,7 +55,7 @@ async function issueOneTicket(pool, { orderId, eventId, memberRef, intentId, key
       `ACQT1.DEV.${randomUUID().replace(/-/g, "")}`]);
     await client.query("commit");
     return true;
-  } catch (error) {
+  } catch {
     await client.query("rollback").catch(() => {});
     return false;
   } finally {

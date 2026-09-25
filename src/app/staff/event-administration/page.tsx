@@ -7,7 +7,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarDays, Clock, MapPin, Plus } from "lucide-react";
+import { ArrowRight, CalendarDays, Clock, MapPin, Plus, Ticket } from "lucide-react";
 import { formatEventWhen, formatPence } from "@/lib/events/preview-fixtures";
 import { AdministrationError, listEvents, type StaffEvent } from "@/lib/events/administration/server";
 
@@ -43,27 +43,45 @@ export default async function EventAdministrationListPage() {
     );
   }
 
+  const onSale = events.filter((event) => event.status === "PUBLISHED").length;
+  const drafts = events.filter((event) => event.status === "DRAFT").length;
+  const available = events
+    .filter((event) => event.status === "PUBLISHED")
+    .reduce((total, event) => total + event.remaining, 0);
+
   return (
     <main className="ev-admin__main">
       <div className="ev-head">
         <span>Accqui event administration</span>
         <h1>Events</h1>
-        <p>
-          Every event, in every state. Customers only ever see the ones on sale.
-        </p>
+        <p>Prepare each event privately, check its allocation and details, then put it on sale when it is ready.</p>
       </div>
 
-      <p>
+      <div className="ev-admin__actions">
         <Link className="ev-cta" href="/staff/event-administration/new">
           <Plus size={16} aria-hidden /> Create an event
         </Link>{" "}
         <Link className="ev-cta ev-cta--ghost" href="/staff/event-administration/attention">
           Needs attention
         </Link>
-      </p>
+        <Link className="ev-cta ev-cta--ghost" href="/events">
+          View public events <ArrowRight size={16} aria-hidden />
+        </Link>
+      </div>
+
+      <section className="ev-admin__summary" aria-label="Event publication summary">
+        <article><span>On sale</span><strong>{onSale}</strong><small>Visible to customers</small></article>
+        <article><span>Drafts</span><strong>{drafts}</strong><small>Private until published</small></article>
+        <article><span>Tickets left</span><strong>{available}</strong><small>Across live Accqui allocations</small></article>
+      </section>
 
       {events.length === 0 ? (
-        <p className="ev-state">No events yet. Create the first one.</p>
+        <section className="ev-state ev-admin__empty">
+          <Ticket size={25} aria-hidden />
+          <h2>Create the first live experience</h2>
+          <p>Add the customer-facing details and ticket allocation as a private draft. Nothing appears publicly until you publish it.</p>
+          <Link className="ev-cta" href="/staff/event-administration/new"><Plus size={16} aria-hidden /> Create event draft</Link>
+        </section>
       ) : (
         <ul className="ev-admin__list">
           {events.map((event) => {

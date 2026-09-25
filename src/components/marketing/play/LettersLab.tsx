@@ -16,6 +16,7 @@
 
 import { useRef, useEffect, useState, useCallback, useSyncExternalStore } from "react";
 import { motion, AnimatePresence, MotionConfig } from "motion/react";
+import { Logo } from "@/components/ui/Logo";
 
 /* ─── Problem definitions ──────────────────────────────────────── */
 
@@ -540,7 +541,7 @@ export function LettersLab() {
               {/* Letterhead */}
               <div className="ll-letterhead">
                 <div className="ll-letterhead-brand">
-                  <span className="ll-letterhead-wordmark">accqui</span>
+                  <Logo variant="wordmark" size="xs" asLink={false} className="ll-letterhead-wordmark" />
                   <span className="ll-letterhead-sub">Letter drafter · tool 02</span>
                 </div>
                 <div className="ll-letterhead-badge">

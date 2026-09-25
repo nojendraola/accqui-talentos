@@ -58,7 +58,22 @@ export default async function RewardsAdminPage({ params, searchParams }: Props) 
     if (raw === "partners") {
       const query = await searchParams;
       const business = typeof query.business === "string" ? query.business : undefined;
-      return <><AdminBusinessOperations selectedBusinessId={business} saved={query.saved === "1"} error={query.error === "save"} />{business ? null : <PartnerInvitationAdmin />}</>;
+      return <>
+      <div className="flex flex-wrap items-start justify-between gap-5">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--brand-gold)]">Rewards operations</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight md:text-4xl">Partner launches</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--brand-gray-admin)]">
+            Prepare a business privately, give its team access, then publish it only when its location and funded offer are ready.
+          </p>
+        </div>
+        <Link className="inline-flex items-center gap-2 rounded-xl border border-[var(--brand-navy)]/15 bg-white px-4 py-2.5 text-sm font-semibold text-[var(--brand-navy)] shadow-sm" href="/rent-rewards">
+          View public rewards <ArrowRight size={16} aria-hidden />
+        </Link>
+      </div>
+      <AdminBusinessOperations selectedBusinessId={business} saved={query.saved === "1"} error={query.error === "save"} />
+      {business ? null : <PartnerInvitationAdmin />}
+    </>;
     }
     if (raw === "economics") return <><h1 className="text-3xl font-bold tracking-tight">Reward economics</h1><p className="mt-2 text-sm text-[var(--brand-gray-admin)]">Control how verified rent earns points, within governed launch limits.</p><RentEarningRulesAdmin /></>;
     if (raw === "audit") return <><h1 className="text-3xl font-bold tracking-tight">Audit trail</h1><p className="mt-2 text-sm text-[var(--brand-gray-admin)]">Every governed Rewards operation, newest first. Entries cannot be edited.</p><AdminAuditTrail /></>;

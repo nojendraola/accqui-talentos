@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Accqui scanner", statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#101425" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0f111e" };
 
 // The gate below reads the ENVIRONMENT, so it has to run per request. This
 // layout is not async, so Next renders it statically and bakes in whatever the

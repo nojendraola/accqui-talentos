@@ -3,21 +3,21 @@
  * at arm's length in a dark doorway. */
 
 .sc-page {
-  --sc-ink: #101425;
-  --sc-muted: #525a6b;
-  --sc-line: #d6dae3;
-  --sc-card: #ffffff;
-  --sc-bg: #f3f5f9;
-  --sc-blue: #2f52e0;
-  --sc-green: #0e6b3d;
-  --sc-green-soft: #dff5e8;
+  --sc-ink: #0f111e;
+  --sc-muted: #5f6470;
+  --sc-line: #d8d7cf;
+  --sc-card: #fffdf8;
+  --sc-bg: #f8f5ee;
+  --sc-blue: #26765f;
+  --sc-green: #1f684f;
+  --sc-green-soft: #d9f0e7;
   --sc-red: #a61b12;
   --sc-red-soft: #fde6e3;
   --sc-amber-soft: #fff2d6;
   min-height: 100vh;
   background: var(--sc-bg);
   color: var(--sc-ink);
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-accqui-site), var(--font-inter), sans-serif;
 }
 .sc-page *, .sc-page *::before, .sc-page *::after { box-sizing: border-box; }
 .sc-banner { margin: 0; padding: 8px 16px; background: var(--sc-amber-soft); border-bottom: 1px solid #e0b64a; font-size: 14px; }

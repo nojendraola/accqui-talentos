@@ -90,12 +90,16 @@ describe("public Rewards catalogue boundary", () => {
       partners: [{
         id: partnerId,
         officialBrand: { key: "uyare", logoUrl: "/api/rewards/partner-logo?brand=uyare" },
-        locations: [{ id: locationId }],
+        locations: [{ name: "Victoria Gate", area: "LS2", primary: true }],
         offers: [{ id: offerId }],
       }],
     });
     expect(JSON.stringify(result)).not.toContain("privateContact");
     expect(JSON.stringify(result)).not.toContain("fundingReference");
+    expect(JSON.stringify(result)).not.toContain("George Street");
+    expect(JSON.stringify(result)).not.toContain("pointsCost");
+    expect(JSON.stringify(result)).not.toContain("Selected items only");
+    expect(JSON.stringify(result)).not.toContain("2026-10-26");
   });
 
   it("keeps only offers tied to the published partner", async () => {

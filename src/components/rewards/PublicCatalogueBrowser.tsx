@@ -16,9 +16,9 @@ export function PublicCatalogueBrowser({ partners }: { partners: readonly Public
   const filtered = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("en-GB");
     return partners.filter((partner) => {
-      const locationText = partner.locations.map((location) => `${location.address} ${location.postcode}`).join(" ");
-      const offerText = partner.offers.map((offer) => `${offer.title} ${offer.description}`).join(" ");
-      const haystack = `${partner.name} ${partner.category} ${partner.tags.join(" ")} ${locationText} ${offerText}`.toLocaleLowerCase("en-GB");
+      const locationText = partner.locations.map((location) => `${location.name} ${location.area}`).join(" ");
+      const offerText = partner.offers.map((offer) => offer.title).join(" ");
+      const haystack = `${partner.name} ${partner.category} ${locationText} ${offerText}`.toLocaleLowerCase("en-GB");
       return (category === "All" || partner.category === category) && (!needle || haystack.includes(needle));
     });
   }, [category, partners, query]);
@@ -57,9 +57,8 @@ export function PublicCatalogueBrowser({ partners }: { partners: readonly Public
                 <div className="public-partner-card__body">
                   <span>{partner.category}</span>
                   <h2>{partner.name}</h2>
-                  <p>{partner.description}</p>
                   {offer ? <strong>{offer.title}</strong> : <strong>Member benefits available</strong>}
-                  {location ? <small><MapPin size={14} aria-hidden />{location.address}, {location.postcode}</small> : null}
+                  {location ? <small><MapPin size={14} aria-hidden />{location.name}, {location.area}</small> : null}
                 </div>
                 <Link href={`/discover/${partner.id}`} aria-label={`View ${partner.name} and its offers`}>
                   View place <ArrowUpRight size={16} aria-hidden />

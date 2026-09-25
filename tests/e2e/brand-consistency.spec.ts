@@ -165,34 +165,35 @@ test.describe("/auth/callback is in Play palette (no admin Navy leak)", () => {
   });
 });
 
-test.describe("Footer text contrast tokens (Hardening pass G3)", () => {
-  test(".cm-footer__copy uses rgba(247, 246, 243, 0.55)", async ({ page }) => {
-    // ClosingMovement — and therefore .cm-footer — renders on the canonical
-    // marketing homepage at the site root.
+test.describe("Homepage dark-surface contrast", () => {
+  test("navigation and secondary copy use stable high-contrast colours", async ({ page }) => {
     await page.goto("/");
-    // Scroll the footer into view so any lazy styles apply.
-    await page.evaluate(() =>
-      document.querySelector(".cm-footer")?.scrollIntoView(),
-    );
-    const colour = await page.evaluate(() => {
-      const el = document.querySelector<HTMLElement>(".cm-footer__copy");
-      if (!el) return null;
-      return getComputedStyle(el).color;
+    const colours = await page.evaluate(() => {
+      const read = (selector: string) => {
+        const element = document.querySelector<HTMLElement>(selector);
+        return element ? getComputedStyle(element).color : null;
+      };
+      return {
+        nav: read(".rh-nav__links"),
+        detail: read(".rh-hero__detail"),
+        assurance: read(".rh-hero__assurance"),
+        chapterMeta: read(".rh-hero__bottom"),
+      };
     });
-    expect(colour).toBeTruthy();
-    // Computed colour is rgba(247, 246, 243, 0.55) blended over body bg.
-    // Easier assertion: alpha is 0.55, not anything lower.
-    if (colour) {
-      const m = colour.match(/rgba?\([^)]+\)/);
-      expect(m).not.toBeNull();
-      // CSS getComputedStyle returns the same colour we set, NOT
-      // pre-composited — so the alpha = 0.55 is recoverable.
-      const parts = colour.match(/[\d.]+/g) || [];
-      // r, g, b, a — alpha is the 4th value if present.
-      if (parts.length === 4) {
-        const alpha = Number(parts[3]);
-        expect(alpha).toBeGreaterThanOrEqual(0.55);
-      }
-    }
+    expect(colours).toEqual({
+      nav: "rgb(247, 248, 246)",
+      detail: "rgb(201, 207, 204)",
+      assurance: "rgb(201, 207, 204)",
+      chapterMeta: "rgb(180, 189, 184)",
+    });
+  });
+
+  test("secondary footer text remains visibly distinct", async ({ page }) => {
+    await page.goto("/");
+    await page.locator(".rh-footer").scrollIntoViewIfNeeded();
+    await expect(page.locator(".rh-footer__bottom")).toHaveCSS(
+      "color",
+      "rgb(201, 207, 204)",
+    );
   });
 });

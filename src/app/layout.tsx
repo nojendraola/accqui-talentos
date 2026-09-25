@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, DM_Serif_Display, Outfit } from "next/font/google";
+import { Archivo, Inter, DM_Serif_Display, Outfit } from "next/font/google";
 import { CookieBanner } from "@/components/CookieBanner";
 import { HashSessionHandler } from "@/components/portal/HashSessionHandler";
 import { organizationLD, websiteLD, jsonLd } from "@/lib/seo";
@@ -32,6 +32,8 @@ import "./designs/play/flow.css";
 import "./designs/play/waitlist.css";
 import "./designs/play/giveaway.css";
 import "./designs/rewards.css";
+import "./designs/rewards-home.css";
+import "./designs/public-marketplace.css";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -56,24 +58,33 @@ const outfit = Outfit({
   display: "swap",
 });
 
+// The public Rewards and Events product uses the same editorial grotesk as
+// the new Accqui homepage. Exposing it as a variable keeps Careers and the
+// legacy product tools visually untouched until they are deliberately moved.
+const archivo = Archivo({
+  variable: "--font-accqui-site",
+  subsets: ["latin"],
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   // "TalentOS" is the internal tooling name — it never faces the public
   // (Sprint 3 truth review R3/R7). Tabs and SERPs say Accqui, full stop.
   title: {
-    default: "Accqui: The renter intelligence platform",
+    default: "Accqui Rent Rewards and Events",
     template: "%s · Accqui",
   },
   description:
-    "Structured renter intelligence, AI-assisted talent operations, and accountable research workflows for the UK rental market.",
+    "Verify eligible rent payments, earn confirmed Accqui Points and use them with local partners or towards event tickets.",
   // Phase 6 audit fix: production fallback changed to accqui.com (was the
   // legacy join.accqui.com subdomain which isn't the canonical host).
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL ?? "https://accqui.com",
   ),
   openGraph: {
-    title: "Accqui: The renter intelligence platform",
+    title: "Accqui Rent Rewards and Events",
     description:
-      "Renter intelligence and human-governed AI operations for the UK rental market.",
+      "Turn eligible rent payments into confirmed points for local rewards and event tickets.",
     type: "website",
     locale: "en_GB",
   },
@@ -123,7 +134,7 @@ export default function RootLayout({
   return (
     <html
       lang="en-GB"
-      className={`${inter.variable} ${dmSerif.variable} ${outfit.variable} h-full antialiased`}
+      className={`${inter.variable} ${dmSerif.variable} ${outfit.variable} ${archivo.variable} h-full antialiased`}
       data-brand="mission"
       data-scroll-behavior="smooth"
     >

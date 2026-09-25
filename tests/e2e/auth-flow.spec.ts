@@ -3,8 +3,8 @@
 // Verifies the Phase 1 fix (homepage NAV had no Sign-in link before) and the
 // Phase 5 fix (form inputs get aria-invalid on validation failure).
 //
-// The canonical marketing homepage lives at `/`; the renter review journey
-// begins at `/review`.
+// The canonical marketing homepage lives at `/`; its sign-in entry targets
+// the isolated Rewards product surface under `/app`.
 //
 // Does NOT test real magic-link delivery — that involves Resend + Supabase
 // admin API and is exercised manually. We stop at the point where the server
@@ -15,19 +15,24 @@ import { test, expect } from "@playwright/test";
 test.describe("Sign-in entry from the marketing homepage", () => {
   test("marketing homepage loads", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator(".play-hero")).toBeVisible();
+    await expect(page.locator(".rewards-home")).toBeVisible();
   });
 
   test('"Sign in" link exists in the marketing homepage nav', async ({ page }) => {
     await page.goto("/");
-    const signInLink = page.getByRole("link", { name: /^Sign in$/ });
+    const signInLink = page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name: /^Sign in$/ });
     await expect(signInLink).toBeVisible();
-    await expect(signInLink).toHaveAttribute("href", "/auth/signin?next=/portal");
+    await expect(signInLink).toHaveAttribute("href", "/auth/signin?next=/app");
   });
 
   test("a returning applicant can reach /auth/signin from the marketing homepage", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: /^Sign in$/ }).click();
+    await page
+      .getByRole("navigation", { name: "Main navigation" })
+      .getByRole("link", { name: /^Sign in$/ })
+      .click();
     await expect(page).toHaveURL(/\/auth\/signin(\?.*)?$/);
     // Page is the SignInForm — find the email input by label.
     await expect(page.getByLabel("Email")).toBeVisible();
@@ -72,11 +77,11 @@ test.describe("Sign-in entry from the marketing homepage", () => {
     expect(hasNoValidate).toBe(true);
   });
 
-  test("marketing homepage skip-link targets the hero (Group 8 A10 — landing-above-h1 bug)", async ({ page }) => {
+  test("marketing homepage skip-link targets the main content", async ({ page }) => {
     await page.goto("/");
-    const skipLink = page.locator(".play-skip").first();
-    await expect(skipLink).toHaveAttribute("href", "#hero-content");
+    const skipLink = page.locator(".rh-skip").first();
+    await expect(skipLink).toHaveAttribute("href", "#main-content");
     // The target id must exist in the DOM.
-    await expect(page.locator("#hero-content")).toBeVisible();
+    await expect(page.locator("#main-content")).toBeVisible();
   });
 });

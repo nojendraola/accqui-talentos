@@ -10,6 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
   const urls = [
     { url: "/",            priority: 1.0,  freq: "weekly"  as const },
+    { url: "/rent-rewards", priority: 0.95, freq: "weekly" as const },
     { url: "/review",      priority: 0.95, freq: "weekly"  as const },
     { url: "/partners",    priority: 0.9,  freq: "weekly"  as const },
     { url: "/waitlist",    priority: 0.9,  freq: "weekly"  as const },
