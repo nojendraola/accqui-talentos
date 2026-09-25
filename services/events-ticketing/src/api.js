@@ -409,6 +409,7 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
             pricingVersion: body.pricingVersion,
             idempotencyKey,
             requestId,
+            anonymous: actor.source === "guest-web",
             // Where to send the tickets. The WEBSITE verified this server-side
             // from the signed-in session before calling; there is no browser
             // field for it and none may be added.
