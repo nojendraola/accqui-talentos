@@ -378,10 +378,14 @@ export function formatPence(pence: number): string {
  *  a broken-image icon. */
 export function artworkStyle(event: PreviewEvent): CSSProperties {
   const gradient = `linear-gradient(135deg, ${event.artwork[0]}, ${event.artwork[1]})`;
-  if (!event.artworkUrl) return { background: gradient };
+  const launchArtwork: Readonly<Record<string, string>> = {
+    "261715fd-dcdb-4808-a8b9-ef9aa9842c35": "/events/261715fd-dcdb-4808-a8b9-ef9aa9842c35/hero.png",
+  };
+  const artworkUrl = event.artworkUrl ?? launchArtwork[event.id];
+  if (!artworkUrl) return { background: gradient };
   return {
     background: gradient,
-    backgroundImage: `url("${event.artworkUrl}"), ${gradient}`,
+    backgroundImage: `url("${artworkUrl}"), ${gradient}`,
     backgroundSize: "cover",
     backgroundPosition: "center",
   };
