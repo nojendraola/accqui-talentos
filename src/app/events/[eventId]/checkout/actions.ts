@@ -19,10 +19,10 @@ export async function guestReserveAction(formData: FormData): Promise<void> {
   if (!guestCheckoutEnabled() || invalid) {
     redirect(`/events/${encodeURIComponent(eventId)}/checkout?error=details`);
   }
+  let order: Awaited<ReturnType<typeof reserveGuestTickets>>;
   try {
-    const order = await reserveGuestTickets({ eventId, fullName, email, mobile, quantity,
+    order = await reserveGuestTickets({ eventId, fullName, email, mobile, quantity,
       pricingVersion: Number.isSafeInteger(pricingVersion) ? pricingVersion : undefined, idempotencyKey });
-    redirect(`/events/${encodeURIComponent(eventId)}/pay?order=${encodeURIComponent(order.id)}`);
   } catch (error) {
     if (error instanceof ReservationRefused) {
       redirect(`/events/${encodeURIComponent(eventId)}/checkout?error=${encodeURIComponent(error.code)}`);
@@ -35,4 +35,8 @@ export async function guestReserveAction(formData: FormData): Promise<void> {
     });
     redirect(`/events/${encodeURIComponent(eventId)}/checkout?error=unavailable`);
   }
+  // `redirect()` intentionally throws Next's internal navigation signal. Keep
+  // it outside the dependency-error boundary so a successful reservation is
+  // never mistaken for an unavailable checkout.
+  redirect(`/events/${encodeURIComponent(eventId)}/pay?order=${encodeURIComponent(order.id)}`);
 }
