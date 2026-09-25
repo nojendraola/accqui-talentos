@@ -40,9 +40,9 @@ export function GuestCheckoutForm({ eventId, pricingVersion, idempotencyKey, pri
     <div className="market-checkout-fields">
       <label>Full name<input required name="fullName" autoComplete="name" minLength={2} maxLength={120} placeholder="Your full name" /></label>
       <label>Email for your tickets<input required name="email" type="email" autoComplete="email" placeholder="you@example.com" /></label>
-      <label>Mobile number<input required name="mobile" type="tel" inputMode="tel" autoComplete="tel" placeholder="+44 7700 900000" pattern="\+[1-9][0-9 ()-]{7,18}" /></label>
+      <label>Mobile number<input required name="mobile" type="tel" inputMode="tel" autoComplete="tel" placeholder="07700 900000 or +44 7700 900000" pattern="(?:\+|00)?[0-9][0-9 ()-]{7,18}" /></label>
     </div>
-    <p className="market-form-help">Use international format, beginning with +44 in the UK. We use these details for this booking, service messages and ticket delivery.</p>
+    <p className="market-form-help">UK numbers can begin 07 or +44. We use these details for this booking, service messages and ticket delivery.</p>
     <button className="market-button market-button--ink market-checkout-form__submit" type="submit"><LockKeyhole size={16} aria-hidden /> Continue to payment · {money(total)}</button>
     <p className="market-checkout-form__secure"><LockKeyhole size={14} aria-hidden /> Secure checkout powered by Stripe. Your card details never touch Accqui servers.</p>
   </form>;
