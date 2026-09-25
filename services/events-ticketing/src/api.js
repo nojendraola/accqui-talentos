@@ -435,6 +435,20 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
             await buyer(req, { action: "order.read", requestId });
             return send(res, 404, { code: "order_not_found", message: "Order not found", requestId }, requestId);
           }
+          if (req.method === "GET" && seg[3] === "confirmation" && seg.length === 4) {
+            const expected = env?.EVENTS_GUEST_CHECKOUT_TOKEN?.trim();
+            const presented = req.headers["x-accqui-guest-assertion"];
+            if (!expected || expected.length < 32 || !safeEqual(presented, expected)) {
+              throw new AuthenticationError("Booking confirmation could not be verified");
+            }
+            if (!payments) {
+              return send(res, 503, { code: "payments_unavailable",
+                message: "Booking confirmation is temporarily unavailable", requestId }, requestId);
+            }
+            return send(res, 200, await payments.confirmationForHostedCheckout({
+              orderId, sessionId: url.searchParams.get("session_id"),
+            }), requestId);
+          }
           if (req.method === "GET" && seg.length === 3) {
             const actor = await buyer(req, { action: "order.read", resourceRef: orderId, requestId });
             // `get` is the ownership check (404 for anyone else's order); only

@@ -43,6 +43,7 @@
 //   DATABASE_URL                     required
 //   EVENTS_WORKER_INTERVAL_MS        default 5000, minimum 500
 //   EVENTS_WORKER_BATCH              default 20, 1..100
+//   EVENTS_WORKER_DRAIN_PASSES       default 8, 1..20
 //   EVENTS_OUTBOX_LEASE_SECONDS      default 60, capped at 600
 //   plus whatever the Rewards and payment seams need — the same variables the
 //   API process uses, because it performs the same operations.
@@ -65,6 +66,7 @@ if (!connectionString) {
 
 const intervalMs = Math.max(Number(process.env.EVENTS_WORKER_INTERVAL_MS ?? 5000), 500);
 const batch = Math.min(Math.max(Number(process.env.EVENTS_WORKER_BATCH ?? 20), 1), 100);
+const drainPasses = Math.min(Math.max(Number(process.env.EVENTS_WORKER_DRAIN_PASSES ?? 8), 1), 20);
 
 const pool = new pg.Pool({ connectionString, max: Number(process.env.PG_POOL_MAX ?? 5) });
 const rewards = resolveRewardsAdapter(process.env);
@@ -89,7 +91,7 @@ const log = (fields) => console.log(JSON.stringify({ severity: "INFO", ...fields
 // Every seam names which implementation it resolved to, so one log line tells a
 // development worker from a production one.
 log({
-  message: "events-ticketing worker starting", intervalMs, batch,
+  message: "events-ticketing worker starting", intervalMs, batch, drainPasses,
   rewards: rewards.kind, payments: provider ? provider.kind : "none",
   tickets: ticketSigner ? `${ticketSigner.kind} (${ticketSigner.trustDomain}, ${ticketSigner.keyId})` : "none",
   ticketMail: ticketMailer ? ticketMailer.kind : "none",
@@ -106,14 +108,18 @@ async function tick() {
   if (inFlight || !running) return;
   inFlight = true;
   try {
-    const processed = await payments.drainOutbox({ limit: batch });
-    // Silent when there is nothing to do. A worker that logs every idle tick
-    // buries the one line that mattered.
-    for (const item of processed) {
-      log({
-        message: "outbox item processed", outboxId: item.id, kind: item.kind,
-        outcome: item.outcome, ...(item.error ? { error: item.error } : {}),
-      });
+    // One payment creates a short durable chain: settle → issue → deliver.
+    // Drain bounded consecutive passes so a single Cloud Run job can complete
+    // that chain instead of making the buyer wait for three scheduler ticks.
+    for (let pass = 0; pass < drainPasses; pass += 1) {
+      const processed = await payments.drainOutbox({ limit: batch });
+      for (const item of processed) {
+        log({
+          message: "outbox item processed", outboxId: item.id, kind: item.kind,
+          outcome: item.outcome, ...(item.error ? { error: item.error } : {}),
+        });
+      }
+      if (processed.length === 0) break;
     }
     for (const pass of await scanning.reconcileDueCheckouts()) {
       log({ message: "checkout deadline checked with the payment provider", ...pass, results: undefined });
@@ -146,7 +152,7 @@ async function tick() {
 // background work needs CPU always allocated, or it is frozen.
 //
 // So the hosted worker runs as a Cloud Run JOB. `EVENTS_WORKER_ONCE` makes it
-// perform ONE pass and exit, which is what a job execution and its scheduler
+// perform ONE bounded drain cycle and exit, which is what a job execution and its scheduler
 // expect. Nothing else changes — same `tick()`, same lease, same idempotency.
 // A pass that ends early strands nothing, because a claim is held by
 // `next_attempt_at` in the database, not by this process being alive.
