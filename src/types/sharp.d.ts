@@ -22,6 +22,7 @@ declare module "sharp" {
     rotate(): SharpPipeline;
     resize(options: ResizeOptions): SharpPipeline;
     jpeg(options?: { quality?: number }): SharpPipeline;
+    png(options?: { compressionLevel?: number }): SharpPipeline;
     webp(options?: { quality?: number }): SharpPipeline;
     toBuffer(): Promise<Buffer>;
     toBuffer(options: { resolveWithObject: true }): Promise<{

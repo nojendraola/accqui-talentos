@@ -18,6 +18,7 @@ vi.mock("@/lib/email/resend", () => ({ sendTemplateWithResult: sendMock }));
 import { POST } from "@/app/api/internal/events-ticket-delivery/route";
 
 const TOKEN = "a-local-internal-token-of-sufficient-length";
+const CREDENTIAL = `ACQT1.PRD.prd-0123456789abcdef.11111111-1111-4111-8111-111111111111.22222222-2222-4222-8222-222222222222.${"A".repeat(86)}`;
 
 function post(body: unknown) {
   return POST(
@@ -32,7 +33,11 @@ function post(body: unknown) {
 const ORDER = {
   to: "ola@accqui.com",
   orderId: "11111111-1111-4111-8111-111111111111",
-  vars: { eventTitle: "Leicester Jazz Nights: Opening Set" },
+  vars: {
+    eventTitle: "Leicester Jazz Nights: Opening Set",
+    ticketReferences: ["C1AE9-ADE1C"],
+    ticketCredentials: [CREDENTIAL],
+  },
   idempotencyKey: "events-ticket:11111111-1111-4111-8111-111111111111",
 };
 
@@ -75,6 +80,16 @@ describe("ticket delivery and the suppression list", () => {
     const res = await post(ORDER);
 
     expect(sendMock).toHaveBeenCalledTimes(1);
+    const [, , sentVars, sentOptions] = sendMock.mock.calls[0];
+    expect(sentVars.ticketCredentials).toBeUndefined();
+    expect(sentVars.ticketQrs).toEqual([{ reference: "C1AE9-ADE1C", contentId: "accqui-ticket-1" }]);
+    expect(sentOptions.attachments).toHaveLength(1);
+    expect(sentOptions.attachments[0]).toMatchObject({
+      filename: "accqui-ticket-1.png",
+      contentType: "image/png",
+      contentId: "accqui-ticket-1",
+    });
+    expect(Buffer.isBuffer(sentOptions.attachments[0].content)).toBe(true);
     expect(sendMock).toHaveBeenCalledWith(
       "events-tickets",
       "ola@accqui.com",

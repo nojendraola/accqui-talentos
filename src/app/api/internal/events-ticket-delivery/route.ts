@@ -37,9 +37,11 @@
 
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
+import sharp from "sharp";
 import { sendTemplateWithResult } from "@/lib/email/resend";
 import { suppressionStatus } from "@/lib/email/suppression";
 import { isLiveTicketing, ticketEmailLabel } from "@/lib/events/live-ticketing";
+import { ticketQrMatrix } from "@/components/events/ticket-qr-matrix";
 
 // Uses node:crypto and the provider SDK.
 export const runtime = "nodejs";
@@ -61,6 +63,7 @@ function tokenMatches(presented: string, expected: string): boolean {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const TICKET_CREDENTIAL = /^ACQT1\.(?:DEV|PRD)\.(?:dev|prd)-[0-9a-f]{16}\.[0-9a-f-]{36}\.[0-9a-f-]{36}\.[A-Za-z0-9_-]{86}$/;
 
 export async function POST(request: Request) {
   const expected = process.env.EVENTS_MAIL_INTERNAL_TOKEN?.trim();
@@ -98,6 +101,34 @@ export async function POST(request: Request) {
     );
   }
 
+  const references = Array.isArray(vars.ticketReferences)
+    ? vars.ticketReferences.map((value) => String(value)) : [];
+  const credentials = Array.isArray(vars.ticketCredentials)
+    ? vars.ticketCredentials.filter((value): value is string => typeof value === "string") : [];
+  if (credentials.length === 0 || credentials.length > 10 || credentials.length !== references.length
+    || credentials.some((value) => !TICKET_CREDENTIAL.test(value))) {
+    return NextResponse.json(
+      { outcome: "invalid", message: "Issued ticket credentials are required for email delivery." },
+      { status: 422 },
+    );
+  }
+
+  const ticketQrs = credentials.map((_, index) => ({
+    reference: references[index], contentId: `accqui-ticket-${index + 1}`,
+  }));
+  const attachments = await Promise.all(credentials.map(async (credential, index) => {
+    const qr = ticketQrMatrix(credential);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${qr.size} ${qr.size}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${qr.path}" fill="#101425"/></svg>`;
+    return {
+      filename: `accqui-ticket-${index + 1}.png`,
+      content: await sharp(Buffer.from(svg)).resize({ width: 720, height: 720, fit: "fill" }).png().toBuffer(),
+      contentType: "image/png",
+      contentId: ticketQrs[index].contentId,
+    };
+  }));
+  const safeVars: Record<string, unknown> = { ...vars, ticketQrs };
+  delete safeVars.ticketCredentials;
+
   // The suppression list wins. A previous bounce or complaint means this
   // address does not get mail, and a ticket email is not an exception —
   // continuing to send to a dead or complaining address is how a sending
@@ -127,7 +158,7 @@ export async function POST(request: Request) {
     TEMPLATE,
     to,
     {
-      ...vars,
+      ...safeVars,
       // Never claim production by accident. Unmarked only on the live site AND
       // only when the service says every ticket is PRODUCTION; an explicit
       // EVENTS_MAIL_ENVIRONMENT_LABEL still overrides. (It used to default to
@@ -143,6 +174,7 @@ export async function POST(request: Request) {
       // within the provider's own window; it is NOT an unlimited guarantee, and
       // the caller's delivery state is what prevents a much later repeat.
       idempotencyKey,
+      attachments,
     },
   );
 

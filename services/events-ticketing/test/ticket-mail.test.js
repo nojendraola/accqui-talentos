@@ -69,6 +69,7 @@ describe("guest ticket confirmation facts", () => {
     assert.equal(vars.venueCity, "Leeds");
     assert.equal(vars.amountPaid, "£18.00");
     assert.deepEqual(vars.ticketReferences, ["ONE-111"]);
+    assert.deepEqual(vars.ticketCredentials, [undefined]);
     assert.equal(vars.ticketUrl, "https://accqui.com/events/event-1");
     assert.equal(vars.isGuest, true);
   });

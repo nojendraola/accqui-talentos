@@ -26,6 +26,7 @@ vi.mock("resend", () => ({
 const STUB = "http://127.0.0.1:8340";
 const ORDER_ID = "11111111-1111-4111-8111-111111111111";
 const TOKEN = "a-local-internal-token-of-sufficient-length";
+const TICKET_CREDENTIAL = `ACQT1.PRD.prd-0123456789abcdef.11111111-1111-4111-8111-111111111111.22222222-2222-4222-8222-222222222222.${"A".repeat(86)}`;
 
 const db = new pg.Pool({ host: "127.0.0.1", port: 55433, database: "accqui_email_local" });
 
@@ -55,6 +56,7 @@ async function post(to: string) {
           venueName: "The Cookie",
           ticketCount: 1,
           ticketReferences: ["C1AE9-ADE1C"],
+          ticketCredentials: [TICKET_CREDENTIAL],
           myTicketsUrl: "http://127.0.0.1:3240/app/events/tickets",
           orderReference: ORDER_ID,
           supportEmail: "ola@accqui.com",

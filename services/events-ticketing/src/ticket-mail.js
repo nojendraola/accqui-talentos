@@ -190,8 +190,9 @@ const REFUND_CONTACT_LINE = `For refund or cancellation requests, please email $
  * admin-editable copy as every other Accqui email. The local render below is
  * kept for the development capture, which has no template system.
  *
- * No QR credential is included, for the same reason it is absent from the
- * rendered message: a forwarded email must not be a set of tickets.
+ * The buyer asked for their issued tickets by email. Each production ticket's
+ * signed credential is sent only to the internal website mail route, which
+ * turns it into a CID-bound QR attachment; it is never printed in copy or logs.
  */
 /** The start time as the venue's clock shows it. A buyer reads "19:00" for a
  *  19:00 event, not "18:00 GMT" because it is summer (toUTCString did that). */
@@ -237,6 +238,7 @@ export function ticketEmailVars({ order, event, tickets, ticketUrl, myTicketsUrl
     venueCity: event.venueCity ?? "",
     ticketCount: tickets.length,
     ticketReferences: tickets.map((t) => t.reference),
+    ticketCredentials: tickets.map((t) => t.credential),
     ticketUrl: destination,
     // Compatibility for older website templates during a rolling deployment.
     myTicketsUrl: destination,
@@ -247,8 +249,8 @@ export function ticketEmailVars({ order, event, tickets, ticketUrl, myTicketsUrl
   };
 }
 
-/** Render the message from STORED tickets. It deliberately carries no QR
- *  credential: a forwarded email must not be a set of tickets. */
+/** Render the development-capture copy from stored tickets. Hosted delivery
+ * renders scannable QR attachments in the website mail route. */
 export function renderTicketEmail({ order, event, tickets, ticketUrl, myTicketsUrl, attendeeName, isGuest = false }) {
   const when = eventWhenText(event);
   const destination = ticketUrl || myTicketsUrl;

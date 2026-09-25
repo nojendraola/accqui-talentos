@@ -230,6 +230,7 @@ describe("the hosted Checkout request", () => {
     assert.equal(call.params["payment_method_types[0]"], "card");
     assert.equal(call.params["metadata[order_ref]"], "order-42");
     assert.equal(call.params["payment_intent_data[metadata][order_ref]"], "order-42");
+    assert.equal(call.params["payment_intent_data[receipt_email]"], "buyer@example.test");
     assert.equal(call.headers["idempotency-key"], "events-checkout:order-42:3");
     assert.equal(result.url, checkout.url);
     assert.equal(result.amountPence, 900);
