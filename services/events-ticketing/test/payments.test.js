@@ -276,6 +276,64 @@ describe("payment orchestration", { skip: !DATABASE_URL && "TEST_DATABASE_URL is
       await assert.rejects(() => bare.createIntent({ orderId: order.id, memberRef: m, requestId: "t" }),
         (e) => e.code === "payments_unavailable");
     });
+
+    it("keeps inventory held while a hosted Checkout Session can still accept payment", async () => {
+      const m = member();
+      const { event, order } = await reservedOrder(m);
+      const sessionId = `cs_test_${randomUUID().replace(/-/g, "").slice(0, 20)}`;
+      const hostedProvider = {
+        kind: "stripe",
+        async createCheckoutSession(input) {
+          return {
+            id: sessionId,
+            url: `https://checkout.stripe.com/c/pay/${sessionId}`,
+            status: "open",
+            paymentStatus: "unpaid",
+            paymentIntentId: null,
+            expiresAt: input.expiresAt.toISOString(),
+            amountPence: input.amountPence,
+            currency: input.currency,
+          };
+        },
+        async getCheckoutSession() { throw new Error("not used"); },
+        async expireCheckoutSession() { return { id: sessionId, status: "expired" }; },
+      };
+      const hostedPayments = new PaymentsRepository(pool, {
+        provider: hostedProvider, webhookSecret: SECRET, orders, rewards,
+        env: { NODE_ENV: "test", EVENTS_WEBSITE_BASE_URL: "https://accqui.example" },
+      });
+
+      await hostedPayments.createHostedCheckout({ orderId: order.id, memberRef: m, requestId: "t" });
+      await assert.rejects(
+        () => orders.clearPaymentAttempt(order.id, m, { requestId: "t" }),
+        (error) => error.code === "payment_in_flight");
+      await assert.rejects(
+        () => hostedPayments.assertCannotSucceed(order.id),
+        (error) => error.code === "payment_outcome_uncertain");
+      await assert.rejects(
+        () => orders.release(order.id, m, "CUSTOMER_CANCELLED", { requestId: "t" }),
+        (error) => error.code === "payment_in_flight");
+      await assert.rejects(
+        () => pool.query(`update ticketing.orders
+             set status = 'RELEASED', payment_attempt_ref = null,
+                 released_reason = 'CUSTOMER_CANCELLED', released_at = now()
+           where id = $1`, [order.id]),
+        /open hosted checkout/);
+      assert.deepEqual(await held(event.id), { held: 1, committed: 0 });
+
+      const expiredEvent = {
+        id: `evt_${randomUUID().replace(/-/g, "").slice(0, 20)}`,
+        type: "checkout.session.expired",
+        created: Math.floor(Date.now() / 1000),
+        data: { object: { id: sessionId } },
+      };
+      const { raw, header } = signed(expiredEvent);
+      await hostedPayments.handleWebhook({ rawBody: raw, signatureHeader: header });
+      await hostedPayments.drainOutbox({ orderId: order.id });
+      const released = await orders.release(order.id, m, "CUSTOMER_CANCELLED", { requestId: "t" });
+      assert.equal(released.status, "RELEASED");
+      assert.deepEqual(await held(event.id), { held: 0, committed: 0 });
+    });
   });
 
   describe("the webhook matrix", () => {

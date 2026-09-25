@@ -1229,9 +1229,9 @@ const applicationFollowUp: EmailTemplate = {
  * ── WHAT IT DELIBERATELY DOES NOT CONTAIN ──────────────────────────────────
  * The QR credentials. A ticket's credential is a bearer capability, so an
  * email carrying them would BE the tickets — forwardable, screenshot-able,
- * lost with the mailbox. It carries the short references and a link to My
- * tickets, which is behind sign-in, so the tickets stay where ownership is
- * checked.
+ * lost with the mailbox. It carries the short check-in references. Signed-in
+ * buyers get a link to My tickets; guest buyers get the public event page and
+ * use the references from this confirmation at check-in.
  *
  * The subject is prefixed [TEST] outside production, because every ticket this
  * system can currently issue is signed with a development key and is not valid
@@ -1255,21 +1255,32 @@ const eventsTickets: EmailTemplate = {
   // mailbox, so someone hitting Reply reaches the address the message named.
   replyTo: "support@accqui.com",
   variables: [
+    { name: "attendeeName", description: "Name entered by the buyer at checkout.", sample: "Ola" },
     { name: "eventTitle", description: "The event's title.", sample: "Leicester Jazz Nights: Opening Set" },
     { name: "eventWhen", description: "When it starts, already formatted.", sample: "Fri, 20 Nov 2026 19:00:00 GMT" },
+    { name: "eventEnds", description: "When it ends, already formatted.", sample: "Sat, 21 Nov 2026 00:00:00 GMT" },
     { name: "venueName", description: "Where it is.", sample: "The Cookie" },
+    { name: "venueAddress", description: "Venue street address.", sample: "1 Example Street" },
+    { name: "venueCity", description: "Venue city.", sample: "Leeds" },
     { name: "ticketCount", description: "How many tickets.", sample: 2 },
     { name: "ticketReferences", description: "The short reference printed on each ticket.", sample: ["C1AE9-ADE1C", "FFA0A-37E58"] },
-    { name: "myTicketsUrl", description: "Link to My tickets, behind sign-in.", sample: "https://accqui.com/app/events/tickets" },
+    { name: "ticketUrl", description: "My tickets for members, or the public event page for guests.", sample: "https://accqui.com/events/example" },
+    { name: "isGuest", description: "Whether checkout was completed without an account.", sample: true },
+    { name: "amountPaid", description: "The final amount paid, already formatted.", sample: "£18.00" },
     { name: "orderReference", description: "The order id, for support.", sample: "02deb7e9-3d2d-4b8d-b20e-9e092bd87351" },
     { name: "supportEmail", description: "Where to write about this booking.", sample: "support@accqui.com" },
     { name: "environmentLabel", description: 'Empty in production; "[TEST] " elsewhere.', sample: "[TEST] " },
   ],
   render: (vars) => {
+    const attendee = String(vars.attendeeName ?? "").trim();
     const title = String(vars.eventTitle ?? "your event");
     const when = String(vars.eventWhen ?? "");
-    const venue = String(vars.venueName ?? "");
-    const url = String(vars.myTicketsUrl ?? "https://accqui.com/app/events/tickets");
+    const ends = String(vars.eventEnds ?? "");
+    const venue = [vars.venueName, vars.venueAddress, vars.venueCity]
+      .map((value) => String(value ?? "").trim()).filter(Boolean).join(", ");
+    const isGuest = vars.isGuest === true;
+    const url = String(vars.ticketUrl ?? vars.myTicketsUrl ?? "https://accqui.com/events");
+    const amountPaid = String(vars.amountPaid ?? "");
     const order = String(vars.orderReference ?? "");
     const support = String(vars.supportEmail ?? "support@accqui.com");
     const prefix = String(vars.environmentLabel ?? "");
@@ -1281,20 +1292,24 @@ const eventsTickets: EmailTemplate = {
 
     const subject = `${prefix}Your tickets for ${title}`;
     const text = [
-      "Hi,",
+      attendee ? `Hi ${attendee},` : "Hi,",
       "",
       `Your ${noun} for ${title} ${count === 1 ? "is" : "are"} ready.`,
       "",
-      when ? `When: ${when}` : "",
+      when ? `Starts: ${when}` : "",
+      ends ? `Ends: ${ends}` : "",
       venue ? `Where: ${venue}` : "",
       `${count} ${noun}`,
+      amountPaid ? `Paid: ${amountPaid}` : "",
       "",
       ...(references.length ? ["Ticket references:", ...references.map((r) => `  ${r}`), ""] : []),
-      "Open My tickets to show the QR code at the door:",
+      isGuest ? "View the event details:" : "Open My tickets to show the QR code at the door:",
       url,
       "",
-      "Your ticket codes are not in this email. They live in My tickets, behind your sign-in,",
-      "so a forwarded email is never a set of tickets.",
+      ...(isGuest
+        ? ["Keep this email and the ticket references above for check-in."]
+        : ["Your ticket codes are not in this email. They live in My tickets, behind your sign-in,",
+          "so a forwarded email is never a set of tickets."]),
       "",
       order ? `Order reference: ${order}` : "",
       "",
@@ -1311,13 +1326,15 @@ const eventsTickets: EmailTemplate = {
         ${escapeHtml(title)}
       </h1>
       <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
-        Hi, your ${noun} ${count === 1 ? "is" : "are"} ready.
+        ${attendee ? `Hi ${escapeHtml(attendee)}, your` : `Your`} ${noun} ${count === 1 ? "is" : "are"} ready.
       </p>
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 24px;border:1px solid #E4E0D8;border-radius:12px;">
         <tr><td style="padding:16px 18px;font-size:15px;line-height:1.7;color:${PLAY_INK};">
-          ${when ? `<div><b>When</b> &nbsp;${escapeHtml(when)}</div>` : ""}
+          ${when ? `<div><b>Starts</b> &nbsp;${escapeHtml(when)}</div>` : ""}
+          ${ends ? `<div><b>Ends</b> &nbsp;${escapeHtml(ends)}</div>` : ""}
           ${venue ? `<div><b>Where</b> &nbsp;${escapeHtml(venue)}</div>` : ""}
           <div><b>Tickets</b> &nbsp;${count}</div>
+          ${amountPaid ? `<div><b>Paid</b> &nbsp;${escapeHtml(amountPaid)}</div>` : ""}
           ${references.length
             ? `<div style="margin-top:8px;"><b>References</b> &nbsp;${references.map((r) => escapeHtml(r)).join(", ")}</div>`
             : ""}
@@ -1325,12 +1342,13 @@ const eventsTickets: EmailTemplate = {
       </table>
       <p style="margin:0 0 28px;">
         <a href="${escapeHtml(url)}" style="display:inline-block;background:${PLAY_BLUE};color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 22px;border-radius:10px;">
-          Open My tickets
+          ${isGuest ? "View event details" : "Open My tickets"}
         </a>
       </p>
       <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
-        Your ticket codes are not in this email. They live in My tickets, behind your sign-in, so a
-        forwarded email is never a set of tickets.
+        ${isGuest
+          ? "Keep this email and the ticket references above for check-in. The references identify your issued tickets."
+          : "Your ticket codes are not in this email. They live in My tickets, behind your sign-in, so a forwarded email is never a set of tickets."}
       </p>
       ${order ? `<p style="margin:0 0 18px;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">Order reference: ${escapeHtml(order)}</p>` : ""}
       <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">

@@ -157,6 +157,17 @@ export class PaymentsRepository {
           "fulfilment_unavailable", 503);
       }
 
+      // Hosted Checkout is also a payable attempt, even before Stripe creates
+      // its PaymentIntent. Never create a second direct intent beside it.
+      const hosted = await client.query(`
+        select 1 from ticketing.checkout_sessions
+         where order_id = $1 and status = 'OPEN' limit 1`, [orderId]);
+      if (hosted.rowCount > 0) {
+        throw new PaymentError(
+          "A Stripe checkout is already open for this order. Finish it or return to checkout.",
+          "payment_attempt_conflict", 409);
+      }
+
       // Reuse a live intent rather than creating a second one the customer
       // could also pay. The partial unique index enforces this independently.
       const live = await client.query(
@@ -237,6 +248,18 @@ export class PaymentsRepository {
       }
     });
     if (opened) {
+      // Another payment surface may have won the order lock while Stripe was
+      // creating this intent. The secret is never returned. Cancel it now; if
+      // Stripe cannot prove cancellation, keep the live row so inventory stays
+      // held and recovery can reconcile it safely.
+      try {
+        const cancelled = await this.provider.cancelPaymentIntent(intent.id);
+        if (cancelled.status === "canceled") {
+          await this.pool.query(`update ticketing.payment_intents
+             set status = 'CANCELLED', updated_at = now()
+           where provider_intent_id = $1 and status = 'REQUIRES_PAYMENT'`, [intent.id]);
+        }
+      } catch { /* fail closed: the recorded live intent continues blocking release */ }
       throw new PaymentError(`The payment could not be started: ${opened.message}`, opened.code, 409);
     }
     await this.#faultHook("createIntent:after-local-commit");
@@ -251,6 +274,249 @@ export class PaymentsRepository {
       currency: claim.order.currency,
       reused: false,
     };
+  }
+
+  /**
+   * Start Stripe's hosted Checkout for the same frozen order.
+   *
+   * The hosted Session is itself the open payment attempt until Stripe tells
+   * us, through a signed webhook, which PaymentIntent it created. The checkout
+   * URL is returned but never stored: it is a bearer URL and does not belong in
+   * the database or logs.
+   */
+  async createHostedCheckout({ orderId, memberRef, requestId }) {
+    if (!this.provider || this.provider.kind !== "stripe"
+      || typeof this.provider.createCheckoutSession !== "function") {
+      throw new PaymentError("Stripe hosted checkout is not available on this instance",
+        "hosted_checkout_unavailable", 503);
+    }
+    const configuredBase = this.env.EVENTS_WEBSITE_BASE_URL?.trim();
+    if (!configuredBase || !/^https:\/\//i.test(configuredBase)) {
+      throw new PaymentError("The secure website return address is not configured",
+        "website_url_missing", 503);
+    }
+    const base = configuredBase.replace(/\/+$/, "");
+
+    const claim = await this.#tx(async (client) => {
+      const { rows } = await client.query(`
+        select o.id, o.event_id, o.status, o.quantity, o.payable_pence, o.currency,
+               o.points_hold_ref, o.member_ref, o.release_requested_at,
+               e.status as event_status, e.title as event_title, c.email as contact_email
+          from ticketing.orders o
+          join ticketing.events e on e.id = o.event_id
+          left join ticketing.order_delivery_contacts c on c.order_id = o.id
+         where o.id = $1 and o.member_ref = $2 for update of o`, [orderId, memberRef]);
+      const order = rows[0];
+      if (!order) throw new PaymentError("Order not found", "order_not_found", 404);
+      if (order.event_status === "CANCELLED") {
+        throw new PaymentError("This event has been cancelled, so it cannot be paid for.",
+          "event_cancelled", 409);
+      }
+      if (order.status === "PAID" || order.status === "REFUNDED") {
+        throw new PaymentError("This order is already paid", "already_paid", 409);
+      }
+      if (order.status === "RELEASED") {
+        throw new PaymentError("This order was cancelled and its tickets returned",
+          "order_released", 409);
+      }
+      if (order.release_requested_at) {
+        throw new PaymentError("This order is being cancelled, so it cannot be paid",
+          "release_in_progress", 409);
+      }
+      if (this.tickets && this.tickets.issuerKind === "none") {
+        throw new PaymentError("Tickets cannot be issued on this instance, so payment is not accepted.",
+          "fulfilment_unavailable", 503);
+      }
+
+      const existing = await client.query(`
+        select provider_session_id from ticketing.checkout_sessions
+         where order_id = $1 and status = 'OPEN'`, [orderId]);
+      if (existing.rowCount > 0) {
+        await this.orders.openPaymentAttempt(client, orderId, memberRef,
+          existing.rows[0].provider_session_id, { requestId });
+        return { order, reuse: existing.rows[0].provider_session_id };
+      }
+      const liveIntent = await client.query(`
+        select 1 from ticketing.payment_intents
+         where order_id = $1 and status in ('REQUIRES_PAYMENT','PROCESSING')`, [orderId]);
+      if (liveIntent.rowCount > 0) {
+        throw new PaymentError(
+          "A wallet or card payment is already open for this order. Finish it or return to checkout.",
+          "payment_attempt_conflict", 409);
+      }
+      const { rows: attempts } = await client.query(`
+        select (select count(*) from ticketing.payment_intents where order_id = $1)
+             + (select count(*) from ticketing.checkout_sessions where order_id = $1) as count`, [orderId]);
+      return { order, reuse: null, attempt: Number(attempts[0].count) + 1 };
+    });
+
+    if (claim.reuse) {
+      const existing = await this.provider.getCheckoutSession(claim.reuse);
+      if (existing.status === "open" && existing.url) {
+        await this.#requirePointsAttached(orderId, memberRef, requestId);
+        return { provider: "stripe", checkoutSessionId: existing.id, url: existing.url,
+          amountPence: claim.order.payable_pence, currency: claim.order.currency, reused: true };
+      }
+      throw new PaymentError("This hosted checkout has closed. Return to the event and try again.",
+        "checkout_session_closed", 409);
+    }
+
+    // Stripe requires hosted Sessions to remain open for at least 30 minutes.
+    // Use 31 so request latency cannot take the value below Stripe's floor.
+    const expiresAt = new Date(Date.now() + 31 * 60 * 1000);
+    const session = await this.provider.createCheckoutSession({
+      amountPence: claim.order.payable_pence,
+      currency: claim.order.currency,
+      orderRef: orderId,
+      attempt: claim.attempt,
+      description: `${claim.order.quantity} × ${claim.order.event_title} ticket${claim.order.quantity === 1 ? "" : "s"}`,
+      customerEmail: claim.order.contact_email,
+      successUrl: `${base}/events/${encodeURIComponent(claim.order.event_id)}/confirmation?order=${encodeURIComponent(orderId)}&session_id={CHECKOUT_SESSION_ID}`,
+      cancelUrl: `${base}/events/${encodeURIComponent(claim.order.event_id)}/pay?order=${encodeURIComponent(orderId)}`,
+      expiresAt,
+    });
+    if (session.amountPence !== claim.order.payable_pence || session.currency !== claim.order.currency) {
+      await this.provider.expireCheckoutSession(session.id).catch(() => {});
+      throw new PaymentError("Stripe created hosted checkout for a different amount than the order",
+        "amount_mismatch", 502);
+    }
+
+    const opened = await this.#tx(async (client) => {
+      await client.query(`
+        insert into ticketing.checkout_sessions
+          (order_id, provider_session_id, amount_pence, currency, expires_at)
+        values ($1, $2, $3, $4, $5)
+        on conflict (provider_session_id) do nothing`,
+      [orderId, session.id, claim.order.payable_pence, claim.order.currency, session.expiresAt]);
+      await this.#audit(client, { action: "payment.checkout_session_created", resourceRef: orderId,
+        requestId, payload: { amountPence: claim.order.payable_pence, provider: "stripe" } });
+      try {
+        await this.orders.openPaymentAttempt(client, orderId, memberRef, session.id, { requestId });
+        return null;
+      } catch (error) {
+        if (error instanceof OrderError) return error;
+        throw error;
+      }
+    });
+    if (opened) {
+      // The URL is not handed out when the order moved on. Expire the orphaned
+      // hosted session so it cannot later be discovered and paid.
+      const expired = await this.provider.expireCheckoutSession(session.id).catch(() => null);
+      if (expired?.status === "expired") {
+        await this.pool.query(`update ticketing.checkout_sessions
+           set status = 'EXPIRED', updated_at = now()
+         where provider_session_id = $1 and status = 'OPEN'`, [session.id]);
+      }
+      throw new PaymentError(`Hosted checkout could not be started: ${opened.message}`,
+        opened.code, 409);
+    }
+    await this.#requirePointsAttached(orderId, memberRef, requestId);
+    return { provider: "stripe", checkoutSessionId: session.id, url: session.url,
+      amountPence: claim.order.payable_pence, currency: claim.order.currency, reused: false };
+  }
+
+  async #handleCheckoutSessionWebhook({ eventId, eventType, object, providerCreatedAt }) {
+    const sessionId = typeof object.id === "string" ? object.id : null;
+    const intentId = typeof object.payment_intent === "string"
+      ? object.payment_intent : object.payment_intent?.id ?? null;
+    return this.#tx(async (client) => {
+      const claimed = await client.query(`
+        insert into ticketing.payment_events
+          (provider_event_id, event_type, provider_intent_id, provider_created_at, outcome)
+        values ($1, $2, $3, $4, 'APPLIED')
+        on conflict (provider_event_id) do nothing returning id`,
+      [eventId, eventType, intentId, providerCreatedAt.toISOString()]);
+      if (claimed.rowCount === 0) return { status: "duplicate", eventId, eventType };
+      const record = async (outcome, detail) => {
+        if (outcome === "APPLIED") return;
+        await client.query(`
+          insert into ticketing.payment_events
+            (provider_event_id, event_type, provider_intent_id, provider_created_at, outcome, detail)
+          values ($1, $2, $3, $4, $5, $6)`,
+        [`${eventId}:${outcome}`, eventType, intentId, providerCreatedAt.toISOString(), outcome, detail]);
+      };
+      if (!sessionId) {
+        await record("ESCALATED", "checkout event carries no session id");
+        return { status: "escalated", eventId, eventType };
+      }
+      const { rows } = await client.query(`
+        select s.*, o.member_ref, o.payable_pence, o.currency as order_currency,
+               o.status as order_status, o.payment_attempt_ref
+          from ticketing.checkout_sessions s
+          join ticketing.orders o on o.id = s.order_id
+         where s.provider_session_id = $1 for update of s, o`, [sessionId]);
+      const session = rows[0];
+      if (!session) {
+        await record("ESCALATED", "no hosted checkout row for this provider session");
+        return { status: "escalated", eventId, eventType };
+      }
+
+      if (eventType === "checkout.session.expired") {
+        if (session.status === "OPEN") {
+          await client.query(`update ticketing.checkout_sessions
+             set status = 'EXPIRED', updated_at = now() where id = $1`, [session.id]);
+          await client.query(`
+            insert into ticketing.outbox (kind, order_id, dedupe_key, payload)
+            values ('RELEASE_POINTS_HOLD', $1, $2, $3)
+            on conflict (dedupe_key) do nothing`,
+          [session.order_id, `clear-checkout:${sessionId}`,
+            JSON.stringify({ memberRef: session.member_ref, paymentIntentId: sessionId })]);
+        }
+        return { status: "applied", eventId, eventType, action: "attempt_cleared" };
+      }
+
+      if (eventType !== "checkout.session.completed" && eventType !== "checkout.session.async_payment_succeeded") {
+        await record("IGNORED", "checkout event type is not part of this integration");
+        return { status: "ignored", eventId, eventType };
+      }
+      const orderRef = object.client_reference_id ?? object.metadata?.order_ref;
+      const received = Number(object.amount_total);
+      const currency = String(object.currency ?? "").toUpperCase();
+      if (orderRef !== session.order_id || !intentId || object.payment_status !== "paid") {
+        await record("ESCALATED", "hosted checkout completion is missing its paid order or PaymentIntent");
+        return { status: "escalated", eventId, eventType };
+      }
+      if (!Number.isSafeInteger(received) || received !== session.payable_pence
+        || received !== session.amount_pence || currency !== session.order_currency) {
+        await record("ESCALATED", `hosted checkout amount or currency does not match order ${session.order_id}`);
+        return { status: "escalated", eventId, eventType };
+      }
+
+      await client.query(`
+        insert into ticketing.payment_intents
+          (order_id, provider, provider_intent_id, status, amount_pence, currency,
+           amount_received_pence, last_event_at)
+        values ($1, 'STRIPE', $2, 'SUCCEEDED', $3, $4, $3, $5)
+        on conflict (provider_intent_id) do update
+          set status = 'SUCCEEDED', amount_received_pence = excluded.amount_received_pence,
+              last_event_at = greatest(
+                coalesce(ticketing.payment_intents.last_event_at, excluded.last_event_at),
+                excluded.last_event_at),
+              updated_at = now()`,
+      [session.order_id, intentId, received, currency, providerCreatedAt.toISOString()]);
+      await client.query(`update ticketing.checkout_sessions
+         set status = 'COMPLETE', provider_intent_id = $2, updated_at = now() where id = $1`,
+      [session.id, intentId]);
+      // The hosted Session was the attempt reference before Stripe created the
+      // intent. Repoint it atomically so settlement and recovery now name the
+      // actual payment. A different reference is a contradiction, not a row to
+      // overwrite.
+      const rewired = await client.query(`update ticketing.orders
+         set payment_attempt_ref = $2
+       where id = $1 and status = 'PENDING_PAYMENT' and payment_attempt_ref = $3`,
+      [session.order_id, intentId, sessionId]);
+      if (rewired.rowCount === 0 && session.order_status !== "PAID"
+        && session.payment_attempt_ref !== intentId) {
+        await record("ESCALATED", "order no longer names this hosted checkout attempt");
+        return { status: "escalated", eventId, eventType };
+      }
+      await client.query(`
+        insert into ticketing.outbox (kind, order_id, dedupe_key, payload)
+        values ('SETTLE_ORDER', $1, $2, $3) on conflict (dedupe_key) do nothing`,
+      [session.order_id, `settle:${intentId}`,
+        JSON.stringify({ memberRef: session.member_ref, paymentIntentId: intentId })]);
+      return { status: "applied", eventId, eventType, action: "settle_enqueued" };
+    });
   }
 
   /**
@@ -308,6 +574,10 @@ export class PaymentsRepository {
     const isChargeLike = family === "charge" || family === "refund" || family === "dispute";
     const providerCreatedAt = new Date((Number(event.created) || Math.floor(now.getTime() / 1000)) * 1000);
 
+    if (type.startsWith("checkout.session.")) {
+      return this.#handleCheckoutSessionWebhook({ eventId, eventType, object, providerCreatedAt });
+    }
+
     return this.#tx(async (client) => {
       // DUPLICATE DELIVERY. Providers retry, and they retry the same event id.
       // Winning this insert is the right to process; losing it means somebody
@@ -356,6 +626,21 @@ export class PaymentsRepository {
           where p.provider_intent_id = $1 for update of p`, [intentId]);
       const intent = rows[0];
       if (!intent) {
+        // Checkout creates its PaymentIntent after Accqui opens the Session. In
+        // the normal Stripe delivery order, payment_intent.succeeded can arrive
+        // before checkout.session.completed has supplied that id to us. The
+        // completed Session is the event that binds the provider intent to the
+        // exact frozen Accqui order, so defer rather than producing a false
+        // incident. Its signed webhook will insert and settle the intent.
+        if (family === "intent" && typeof object.metadata?.order_ref === "string") {
+          const pendingCheckout = await client.query(`
+            select 1 from ticketing.checkout_sessions
+             where order_id = $1 and status = 'OPEN' limit 1`, [object.metadata.order_ref]);
+          if (pendingCheckout.rowCount > 0) {
+            await record("IGNORED", "awaiting checkout.session.completed to bind this intent to its order");
+            return { status: "ignored", eventId, eventType };
+          }
+        }
         // A payment we have no record of. Possibly another integration on the
         // same account. Recorded and escalated rather than guessed at.
         await record("ESCALATED", "no payment intent row for this provider id");
@@ -1031,6 +1316,15 @@ export class PaymentsRepository {
    * payable, and a webhook may be late.
    */
   async assertCannotSucceed(orderId) {
+    const hosted = await this.pool.query(
+      "select provider_session_id from ticketing.checkout_sessions where order_id = $1 and status = 'OPEN'",
+      [orderId]);
+    if (hosted.rowCount > 0) {
+      throw new PaymentError(
+        "A Stripe checkout for this order is still open and can accept payment. "
+        + "Wait for Stripe to confirm that it expired. Nothing was released.",
+        "payment_outcome_uncertain", 409);
+    }
     const { rows } = await this.pool.query(
       "select provider_intent_id, status from ticketing.payment_intents where order_id = $1", [orderId]);
     for (const row of rows) {

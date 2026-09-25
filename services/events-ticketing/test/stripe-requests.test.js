@@ -194,6 +194,52 @@ describe("reading and cancelling an intent", () => {
   });
 });
 
+describe("the hosted Checkout request", () => {
+  const checkout = {
+    id: "cs_test_123", url: "https://checkout.stripe.com/c/pay/cs_test_123",
+    status: "open", payment_status: "unpaid", payment_intent: null,
+    expires_at: 1_800_000_000, amount_total: 900, currency: "gbp",
+  };
+
+  it("creates one exact, order-bound line item and a stable idempotency key", async () => {
+    const { calls, fetchStub } = transport([{ body: checkout }]);
+    const result = await withFetch(fetchStub, () => client().createCheckoutSession({
+      amountPence: 900, currency: "GBP", orderRef: "order-42", attempt: 3,
+      description: "1 × Garba ticket", customerEmail: "buyer@example.test",
+      successUrl: "https://accqui.com/events/e/confirmation?session_id={CHECKOUT_SESSION_ID}",
+      cancelUrl: "https://accqui.com/events/e/pay?order=order-42",
+      expiresAt: new Date(1_800_000_000_000),
+    }));
+    const call = calls[0];
+    assert.equal(call.url, "https://api.stripe.test/v1/checkout/sessions");
+    assert.equal(call.params.mode, "payment");
+    assert.equal(call.params.client_reference_id, "order-42");
+    assert.equal(call.params["line_items[0][quantity]"], "1");
+    assert.equal(call.params["line_items[0][price_data][unit_amount]"], "900");
+    assert.equal(call.params["line_items[0][price_data][currency]"], "gbp");
+    assert.equal(call.params["payment_method_types[0]"], "card");
+    assert.equal(call.params["metadata[order_ref]"], "order-42");
+    assert.equal(call.params["payment_intent_data[metadata][order_ref]"], "order-42");
+    assert.equal(call.headers["idempotency-key"], "events-checkout:order-42:3");
+    assert.equal(result.url, checkout.url);
+    assert.equal(result.amountPence, 900);
+    assert.equal(result.currency, "GBP");
+  });
+
+  it("retrieves and expires a session using path-encoded ids", async () => {
+    const { calls, fetchStub } = transport([
+      { body: checkout }, { body: { ...checkout, status: "expired" } },
+    ]);
+    await withFetch(fetchStub, async () => {
+      await client().getCheckoutSession("cs_test/a");
+      await client().expireCheckoutSession("cs_test/a");
+    });
+    assert.ok(calls[0].url.endsWith("/v1/checkout/sessions/cs_test%2Fa"));
+    assert.ok(calls[1].url.endsWith("/v1/checkout/sessions/cs_test%2Fa/expire"));
+    assert.equal(calls[1].headers["idempotency-key"], "events-checkout-expire:cs_test/a");
+  });
+});
+
 describe("how the client treats Stripe's failures", () => {
   it("separates a refusal from an outage", async () => {
     // A 402 is Stripe declining; a 500 is Stripe being unwell. Telling a

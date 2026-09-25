@@ -65,3 +65,13 @@ export async function reserveGuestTickets(input: {
 }
 export const findGuestReservation = (orderId: string) => call<Reservation>(`/v1/orders/${encodeURIComponent(orderId)}`);
 export const beginGuestPayment = (orderId: string) => call<PaymentSession>(`/v1/orders/${encodeURIComponent(orderId)}/payment`, { method: "POST" });
+export type HostedCheckoutSession = {
+  provider: "stripe";
+  checkoutSessionId: string;
+  url: string;
+  amountPence: number;
+  currency: string;
+  reused: boolean;
+};
+export const beginGuestHostedCheckout = (orderId: string) =>
+  call<HostedCheckoutSession>(`/v1/orders/${encodeURIComponent(orderId)}/payment/hosted`, { method: "POST" });

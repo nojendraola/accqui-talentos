@@ -790,6 +790,18 @@ export class OrdersRepository {
     return rows[0]?.status ?? null;
   }
 
+  /** A hosted Checkout Session can accept money before Stripe creates its
+   *  PaymentIntent. Treat that provider object as a live payment everywhere
+   *  the older PaymentIntent-only flow protects release and attempt clearing. */
+  async #openHostedCheckoutCount(client, orderId) {
+    const { rows } = await client.query(`
+      select count(*)::int as open
+        from ticketing.checkout_sessions
+       where order_id = $1 and status = 'OPEN'
+    `, [orderId]);
+    return rows[0].open;
+  }
+
   async #enqueueSync(client, orderId, memberRef, generation, { delaySeconds = 0, suffix = "" } = {}) {
     await client.query(`
       insert into ticketing.outbox (kind, order_id, dedupe_key, payload, next_attempt_at)
@@ -908,6 +920,11 @@ export class OrdersRepository {
         throw new OrderError(
           "A payment for this order can still complete with the provider, so the attempt stays open. "
           + "Cancel it with the provider first.", "payment_in_flight");
+      }
+      if (await this.#openHostedCheckoutCount(client, orderId) > 0) {
+        throw new OrderError(
+          "A Stripe checkout for this order can still accept payment, so the attempt stays open. "
+          + "Wait for Stripe to confirm that checkout has expired.", "payment_in_flight");
       }
       const { rows } = await client.query(`
         update ticketing.orders
@@ -1095,6 +1112,11 @@ export class OrdersRepository {
           "A payment for this order can still complete with the provider. Cancel it first; nothing was released.",
           "payment_in_flight");
       }
+      if (await this.#openHostedCheckoutCount(client, orderId) > 0) {
+        throw new OrderError(
+          "A Stripe checkout for this order can still accept payment. Wait for Stripe to confirm it expired; "
+          + "nothing was released.", "payment_in_flight");
+      }
 
       if (row.release_requested_at) {
         if (row.release_requested_reason !== reason) {
@@ -1184,6 +1206,9 @@ export class OrdersRepository {
     const counts = await this.#intentCounts(this.pool, orderId);
     if (counts.live > 0 || counts.succeeded > 0) {
       throw new OrderError("A payment for this order can still complete or already has", "payment_in_flight");
+    }
+    if (await this.#openHostedCheckoutCount(this.pool, orderId) > 0) {
+      throw new OrderError("A hosted checkout for this order can still complete", "payment_in_flight");
     }
   }
 
@@ -1446,7 +1471,8 @@ export class OrdersRepository {
         return { action: "superseded", generation, current: fresh.points_sync_generation };
       }
       const counts = await this.#intentCounts(client, orderId);
-      if (fresh.payment_attempt_ref || counts.live > 0 || counts.succeeded > 0) {
+      const openHosted = await this.#openHostedCheckoutCount(client, orderId);
+      if (fresh.payment_attempt_ref || counts.live > 0 || counts.succeeded > 0 || openHosted > 0) {
         throw new OrderError("A payment for this order can still complete or already has; nothing was released",
           "payment_in_flight");
       }
