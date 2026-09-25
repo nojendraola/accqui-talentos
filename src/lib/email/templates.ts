@@ -1227,11 +1227,9 @@ const applicationFollowUp: EmailTemplate = {
  * The only email the Events booking service sends.
  *
  * ── WHAT IT DELIBERATELY DOES NOT CONTAIN ──────────────────────────────────
- * The QR credentials. A ticket's credential is a bearer capability, so an
- * email carrying them would BE the tickets — forwardable, screenshot-able,
- * lost with the mailbox. It carries the short check-in references. Signed-in
- * buyers get a link to My tickets; guest buyers get the public event page and
- * use the references from this confirmation at check-in.
+ * Each QR image is an issued ticket and is intentionally delivered to the
+ * checkout email as a CID attachment. References remain underneath as a door
+ * fallback. The raw signed credential never appears in the message copy.
  *
  * The subject is prefixed [TEST] outside production, because every ticket this
  * system can currently issue is signed with a development key and is not valid
@@ -1245,7 +1243,7 @@ const eventsTickets: EmailTemplate = {
   key: "events-tickets",
   name: "Event tickets",
   description:
-    "Confirms an Accqui event booking and links to My tickets. Carries ticket references, never QR credentials.",
+    "Confirms payment and delivers one scannable QR code for every issued Accqui event ticket.",
   when:
     "Sent by the Events booking service's delivery worker after tickets are issued for a paid order. "
     + "No customer session is involved; the recipient was verified at checkout.",
@@ -1264,6 +1262,7 @@ const eventsTickets: EmailTemplate = {
     { name: "venueCity", description: "Venue city.", sample: "Leeds" },
     { name: "ticketCount", description: "How many tickets.", sample: 2 },
     { name: "ticketReferences", description: "The short reference printed on each ticket.", sample: ["C1AE9-ADE1C", "FFA0A-37E58"] },
+    { name: "ticketQrs", description: "CID references for QR images attached by the trusted delivery route.", sample: [{ reference: "C1AE9-ADE1C", contentId: "accqui-ticket-1" }] },
     { name: "ticketUrl", description: "My tickets for members, or the public event page for guests.", sample: "https://accqui.com/events/example" },
     { name: "isGuest", description: "Whether checkout was completed without an account.", sample: true },
     { name: "amountPaid", description: "The final amount paid, already formatted.", sample: "£18.00" },
@@ -1275,10 +1274,8 @@ const eventsTickets: EmailTemplate = {
     const attendee = String(vars.attendeeName ?? "").trim();
     const title = String(vars.eventTitle ?? "your event");
     const when = String(vars.eventWhen ?? "");
-    const ends = String(vars.eventEnds ?? "");
     const venue = [vars.venueName, vars.venueAddress, vars.venueCity]
       .map((value) => String(value ?? "").trim()).filter(Boolean).join(", ");
-    const isGuest = vars.isGuest === true;
     const url = String(vars.ticketUrl ?? vars.myTicketsUrl ?? "https://accqui.com/events");
     const amountPaid = String(vars.amountPaid ?? "");
     const order = String(vars.orderReference ?? "");
@@ -1287,29 +1284,32 @@ const eventsTickets: EmailTemplate = {
     const references = Array.isArray(vars.ticketReferences)
       ? vars.ticketReferences.map((r) => String(r))
       : [];
+    const qrs = Array.isArray(vars.ticketQrs)
+      ? vars.ticketQrs.flatMap((value) => {
+          if (!value || typeof value !== "object") return [];
+          const record = value as Record<string, unknown>;
+          const reference = String(record.reference ?? "");
+          const contentId = String(record.contentId ?? "");
+          return reference && /^accqui-ticket-\d+$/.test(contentId) ? [{ reference, contentId }] : [];
+        })
+      : [];
     const count = Number(vars.ticketCount ?? references.length) || references.length;
     const noun = count === 1 ? "ticket" : "tickets";
 
-    const subject = `${prefix}Your tickets for ${title}`;
+    const subject = `${prefix}Booking confirmed — ${title}`;
     const text = [
       attendee ? `Hi ${attendee},` : "Hi,",
       "",
       `Your ${noun} for ${title} ${count === 1 ? "is" : "are"} ready.`,
       "",
-      when ? `Starts: ${when}` : "",
-      ends ? `Ends: ${ends}` : "",
-      venue ? `Where: ${venue}` : "",
-      `${count} ${noun}`,
-      amountPaid ? `Paid: ${amountPaid}` : "",
+      when ? `Date and start time: ${when}` : "",
+      venue ? `Location: ${venue}` : "",
+      amountPaid ? `Stripe payment confirmed: ${amountPaid}` : "Payment confirmed by Stripe.",
       "",
+      "Your QR ticket images are attached to this email. Show one QR per attendee at the door.",
       ...(references.length ? ["Ticket references:", ...references.map((r) => `  ${r}`), ""] : []),
-      isGuest ? "View the event details:" : "Open My tickets to show the QR code at the door:",
-      url,
       "",
-      ...(isGuest
-        ? ["Keep this email and the ticket references above for check-in."]
-        : ["Your ticket codes are not in this email. They live in My tickets, behind your sign-in,",
-          "so a forwarded email is never a set of tickets."]),
+      `Event details: ${url}`,
       "",
       order ? `Order reference: ${order}` : "",
       "",
@@ -1330,25 +1330,23 @@ const eventsTickets: EmailTemplate = {
       </p>
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 24px;border:1px solid #E4E0D8;border-radius:12px;">
         <tr><td style="padding:16px 18px;font-size:15px;line-height:1.7;color:${PLAY_INK};">
-          ${when ? `<div><b>Starts</b> &nbsp;${escapeHtml(when)}</div>` : ""}
-          ${ends ? `<div><b>Ends</b> &nbsp;${escapeHtml(ends)}</div>` : ""}
-          ${venue ? `<div><b>Where</b> &nbsp;${escapeHtml(venue)}</div>` : ""}
-          <div><b>Tickets</b> &nbsp;${count}</div>
-          ${amountPaid ? `<div><b>Paid</b> &nbsp;${escapeHtml(amountPaid)}</div>` : ""}
-          ${references.length
-            ? `<div style="margin-top:8px;"><b>References</b> &nbsp;${references.map((r) => escapeHtml(r)).join(", ")}</div>`
-            : ""}
+          ${when ? `<div><b>Date &amp; start time</b> &nbsp;${escapeHtml(when)}</div>` : ""}
+          ${venue ? `<div><b>Location</b> &nbsp;${escapeHtml(venue)}</div>` : ""}
+          <div><b>Payment</b> &nbsp;Stripe confirmed${amountPaid ? ` · ${escapeHtml(amountPaid)}` : ""}</div>
         </td></tr>
       </table>
+      ${qrs.map((qr, index) => `<div style="margin:0 0 22px;padding:20px;text-align:center;background:#fff;border:1px solid #E4E0D8;border-radius:12px;">
+        <div style="font-size:13px;font-weight:700;margin-bottom:12px;">Ticket ${index + 1} of ${qrs.length}</div>
+        <img src="cid:${escapeHtml(qr.contentId)}" width="240" height="240" alt="QR code for ticket ${escapeHtml(qr.reference)}" style="display:block;width:240px;height:240px;margin:0 auto 10px;" />
+        <div style="font-size:13px;color:${PLAY_MUTED};">Reference ${escapeHtml(qr.reference)}</div>
+      </div>`).join("")}
       <p style="margin:0 0 28px;">
         <a href="${escapeHtml(url)}" style="display:inline-block;background:${PLAY_BLUE};color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 22px;border-radius:10px;">
-          ${isGuest ? "View event details" : "Open My tickets"}
+          View event details
         </a>
       </p>
       <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
-        ${isGuest
-          ? "Keep this email and the ticket references above for check-in. The references identify your issued tickets."
-          : "Your ticket codes are not in this email. They live in My tickets, behind your sign-in, so a forwarded email is never a set of tickets."}
+        Show one QR code per attendee at the door. The reference beneath each code is the check-in fallback.
       </p>
       ${order ? `<p style="margin:0 0 18px;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">Order reference: ${escapeHtml(order)}</p>` : ""}
       <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">

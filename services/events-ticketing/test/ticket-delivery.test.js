@@ -175,10 +175,9 @@ describe("what the message says", () => {
     myTicketsUrl: "https://accqui.com/app/events/tickets",
   };
 
-  it("never carries a QR credential, in either form", () => {
-    // A forwarded email must not be a set of tickets.
+  it("carries issued credentials only as structured mail facts", () => {
     const vars = ticketEmailVars(facts);
-    assert.ok(!JSON.stringify(vars).includes("ACQT1"));
+    assert.deepEqual(vars.ticketCredentials, ["ACQT1.DEV.secret", "ACQT1.DEV.secret2"]);
     const rendered = renderTicketEmail(facts);
     assert.ok(!rendered.html.includes("ACQT1"));
     assert.ok(!rendered.text.includes("ACQT1"));

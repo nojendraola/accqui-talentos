@@ -27,6 +27,13 @@ export interface SendContext {
   entityId?: string;
   /** Stable provider key for a durable business transition. */
   idempotencyKey?: string;
+  /** Inline/ordinary files already produced by a trusted server route. */
+  attachments?: Array<{
+    filename: string;
+    content: Buffer;
+    contentType: string;
+    contentId?: string;
+  }>;
 }
 
 interface SendOpts extends SendContext {
@@ -169,6 +176,7 @@ async function sendCore(
     subject: rendered.subject,
     text: rendered.text,
     html: rendered.html,
+    ...(context.attachments?.length ? { attachments: context.attachments } : {}),
     ...(unsubHeaders ? { headers: unsubHeaders } : {}),
   };
 

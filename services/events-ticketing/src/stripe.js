@@ -251,6 +251,7 @@ export function createStripeClient(options = {}) {
         custom_text: customText ? { submit: { message: customText } } : undefined,
         metadata: { accqui_product: "events", order_ref: orderRef, attempt: String(attempt) },
         payment_intent_data: {
+          receipt_email: customerEmail || undefined,
           metadata: { accqui_product: "events", order_ref: orderRef, attempt: String(attempt) },
         },
       }, `events-checkout:${orderRef}:${attempt}`);
