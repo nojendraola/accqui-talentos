@@ -101,6 +101,34 @@ export class PaymentsRepository {
   }
 
   /**
+   * Resolve Stripe's hosted-checkout return to its order. This is deliberately
+   * bound to BOTH ids: an order UUID alone is not a bearer credential, and the
+   * Checkout Session id must be the one recorded for that order.
+   */
+  async confirmationForHostedCheckout({ orderId, sessionId }) {
+    if (typeof sessionId !== "string" || !/^cs_[A-Za-z0-9_]{10,255}$/.test(sessionId)) {
+      throw new PaymentError("Booking confirmation was not found", "confirmation_not_found", 404);
+    }
+    const { rows: [match] } = await this.pool.query(`
+      select o.member_ref
+        from ticketing.checkout_sessions s
+        join ticketing.orders o on o.id = s.order_id
+       where s.order_id = $1 and s.provider_session_id = $2`, [orderId, sessionId]);
+    if (!match) throw new PaymentError("Booking confirmation was not found", "confirmation_not_found", 404);
+    const order = await this.orders.get(orderId, match.member_ref);
+    return {
+      id: order.id,
+      eventId: order.eventId,
+      status: order.status,
+      fulfilmentStatus: order.fulfilmentStatus,
+      quantity: order.quantity,
+      payablePence: order.payablePence,
+      currency: order.currency,
+      event: await this.orders.eventSummary(order.eventId),
+    };
+  }
+
+  /**
    * Begin a payment for an order.
    *
    * The order must be payable and must still hold its inventory. The amount is
@@ -301,7 +329,8 @@ export class PaymentsRepository {
       const { rows } = await client.query(`
         select o.id, o.event_id, o.status, o.quantity, o.payable_pence, o.currency,
                o.points_hold_ref, o.member_ref, o.release_requested_at,
-               e.status as event_status, e.title as event_title, c.email as contact_email
+               e.status as event_status, e.title as event_title, e.starts_at, e.ends_at,
+               e.timezone, e.venue_name, e.venue_city, c.email as contact_email
           from ticketing.orders o
           join ticketing.events e on e.id = o.event_id
           left join ticketing.order_delivery_contacts c on c.order_id = o.id
@@ -364,12 +393,20 @@ export class PaymentsRepository {
     // Stripe requires hosted Sessions to remain open for at least 30 minutes.
     // Use 31 so request latency cannot take the value below Stripe's floor.
     const expiresAt = new Date(Date.now() + 31 * 60 * 1000);
+    const start = new Intl.DateTimeFormat("en-GB", {
+      weekday: "short", day: "numeric", month: "short", year: "numeric",
+      hour: "2-digit", minute: "2-digit", timeZone: claim.order.timezone,
+    }).format(claim.order.starts_at);
+    const venue = [claim.order.venue_name, claim.order.venue_city].filter(Boolean).join(", ");
     const session = await this.provider.createCheckoutSession({
       amountPence: claim.order.payable_pence,
       currency: claim.order.currency,
       orderRef: orderId,
       attempt: claim.attempt,
-      description: `${claim.order.quantity} × ${claim.order.event_title} ticket${claim.order.quantity === 1 ? "" : "s"}`,
+      productName: claim.order.event_title,
+      description: `${claim.order.quantity} × Standard ticket · ${start} · ${venue}`,
+      imageUrl: `${base}/events/${encodeURIComponent(claim.order.event_id)}/hero.png`,
+      customText: "Your Accqui ticket confirmation will be emailed immediately after payment. Refund support: support@accqui.com",
       customerEmail: claim.order.contact_email,
       successUrl: `${base}/events/${encodeURIComponent(claim.order.event_id)}/confirmation?order=${encodeURIComponent(orderId)}&session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl: `${base}/events/${encodeURIComponent(claim.order.event_id)}/pay?order=${encodeURIComponent(orderId)}`,

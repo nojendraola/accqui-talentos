@@ -221,11 +221,13 @@ export function createStripeClient(options = {}) {
      * points-discounted basket back into per-ticket prices.
      */
     async createCheckoutSession({
-      amountPence, currency, orderRef, attempt, description, customerEmail,
+      amountPence, currency, orderRef, attempt, productName, description, imageUrl, customText, customerEmail,
       successUrl, cancelUrl, expiresAt,
     }) {
       const session = await request("POST", "/v1/checkout/sessions", {
         mode: "payment",
+        locale: "en-GB",
+        submit_type: "book",
         client_reference_id: orderRef,
         success_url: successUrl,
         cancel_url: cancelUrl,
@@ -238,10 +240,15 @@ export function createStripeClient(options = {}) {
             price_data: {
               currency: (currency ?? "GBP").toLowerCase(),
               unit_amount: amountPence,
-              product_data: { name: description },
+              product_data: {
+                name: productName,
+                description,
+                images: imageUrl ? { 0: imageUrl } : undefined,
+              },
             },
           },
         },
+        custom_text: customText ? { submit: { message: customText } } : undefined,
         metadata: { accqui_product: "events", order_ref: orderRef, attempt: String(attempt) },
         payment_intent_data: {
           metadata: { accqui_product: "events", order_ref: orderRef, attempt: String(attempt) },

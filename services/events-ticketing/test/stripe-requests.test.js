@@ -205,7 +205,11 @@ describe("the hosted Checkout request", () => {
     const { calls, fetchStub } = transport([{ body: checkout }]);
     const result = await withFetch(fetchStub, () => client().createCheckoutSession({
       amountPence: 900, currency: "GBP", orderRef: "order-42", attempt: 3,
-      description: "1 × Garba ticket", customerEmail: "buyer@example.test",
+      productName: "Yorkshire's Biggest Garba",
+      description: "1 × Standard ticket · Sat, 26 Sept 2026, 19:00 · South Leeds Stadium, Leeds",
+      imageUrl: "https://accqui.com/events/e/hero.png",
+      customText: "Tickets are emailed immediately. Refund support: support@accqui.com",
+      customerEmail: "buyer@example.test",
       successUrl: "https://accqui.com/events/e/confirmation?session_id={CHECKOUT_SESSION_ID}",
       cancelUrl: "https://accqui.com/events/e/pay?order=order-42",
       expiresAt: new Date(1_800_000_000_000),
@@ -217,6 +221,12 @@ describe("the hosted Checkout request", () => {
     assert.equal(call.params["line_items[0][quantity]"], "1");
     assert.equal(call.params["line_items[0][price_data][unit_amount]"], "900");
     assert.equal(call.params["line_items[0][price_data][currency]"], "gbp");
+    assert.equal(call.params["line_items[0][price_data][product_data][name]"], "Yorkshire's Biggest Garba");
+    assert.match(call.params["line_items[0][price_data][product_data][description]"], /South Leeds Stadium/);
+    assert.equal(call.params["line_items[0][price_data][product_data][images][0]"], "https://accqui.com/events/e/hero.png");
+    assert.match(call.params["custom_text[submit][message]"], /support@accqui\.com/);
+    assert.equal(call.params.submit_type, "book");
+    assert.equal(call.params.locale, "en-GB");
     assert.equal(call.params["payment_method_types[0]"], "card");
     assert.equal(call.params["metadata[order_ref]"], "order-42");
     assert.equal(call.params["payment_intent_data[metadata][order_ref]"], "order-42");
