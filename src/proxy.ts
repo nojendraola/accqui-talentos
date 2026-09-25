@@ -54,6 +54,12 @@ export async function proxy(request: NextRequest) {
 
   let response = NextResponse.next({ request });
 
+  // The OAuth callback owns the one-time PKCE verifier cookie. Refreshing an
+  // incomplete session before the callback exchanges its code can consume or
+  // clear that verifier and send the customer back to sign-in. The callback
+  // route performs the verified exchange itself.
+  if (request.nextUrl.pathname === "/auth/callback") return response;
+
   // In the final Identity Platform mode there is no Supabase cookie to
   // refresh. Dual mode intentionally keeps the existing refresh path until
   // application data access has moved away from Supabase RLS sessions.

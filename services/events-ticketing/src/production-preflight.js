@@ -100,6 +100,9 @@ export function productionPreflight(env = process.env) {
   check("the buyer's email address is recorded for delivery", "sale", () =>
     (env.EVENTS_CONTACT_ASSERTION_TOKEN?.trim().length ?? 0) >= 24
       || fail("EVENTS_CONTACT_ASSERTION_TOKEN is missing or shorter than 24 characters"));
+  check("guest checkout is authenticated server to server", "sale", () =>
+    (env.EVENTS_GUEST_CHECKOUT_TOKEN?.trim().length ?? 0) >= 32
+      || fail("EVENTS_GUEST_CHECKOUT_TOKEN is missing or shorter than 32 characters"));
   check("an unknown email outcome is retried within the provider's window", "sale", () => {
     const raw = env.EVENTS_MAIL_IDEMPOTENCY_WINDOW_SECONDS;
     return (raw !== undefined && /^\d+$/.test(raw.trim()) && Number(raw) > 0)

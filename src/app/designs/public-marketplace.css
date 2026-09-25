@@ -33,13 +33,17 @@
 .market-detail-facts b{color:var(--mi);font-size:1rem}
 .market-event-detail__actions{display:flex;flex-wrap:wrap;gap:.65rem}
 .market-event-detail__note{margin:1rem 0 0;color:#6d737e;font-size:.85rem;line-height:1.5}
+.market-checkout-form{display:grid;gap:1rem;margin:2rem 0;padding:clamp(1.25rem,3vw,2rem);border:1px solid #0f111e20;border-radius:1.5rem;background:#fff;box-shadow:0 18px 50px #0f111e0d}
+.market-checkout-form label{display:grid;gap:.45rem;font-weight:700}
+.market-checkout-form input,.market-checkout-form select{width:100%;border:1px solid #0f111e38;border-radius:14px;padding:.9rem 1rem;background:#fff;color:inherit;font:inherit}
+.market-checkout-form input:focus,.market-checkout-form select:focus{outline:3px solid #2a5cff38;border-color:#2a5cff}
 .market-event-copy{display:grid;grid-template-columns:1.2fr .8fr;gap:1.25rem;margin-top:1.25rem}
 .market-event-copy section{padding:clamp(2rem,4vw,3.5rem);border:1px solid #0f111e26;border-radius:1.5rem;background:var(--mc)}
 .market-event-copy h2{margin:.75rem 0 1.25rem;font-size:clamp(2rem,4vw,3.6rem);letter-spacing:-.055em;line-height:1}
 .market-event-copy p,.market-event-copy li{color:#5e6570;font-size:1rem;line-height:1.7}
 .market-event-copy ul{display:grid;gap:.7rem;margin:0;padding-left:1.25rem}
 @media(max-width:900px){.market-work-head,.market-event-detail__grid,.market-event-copy{grid-template-columns:1fr}.market-toolbar{grid-template-columns:1fr 1fr}.market-toolbar label,.market-chips{grid-column:1/-1}.market-result-count{justify-self:start}.market-event-detail__art{min-height:27rem}}
-@media(max-width:560px){.market-work-head,.market-event-detail{width:calc(100% - 28px)}.market-work-head{padding:3.5rem 0}.market-work-head h1{font-size:clamp(3rem,15vw,4.6rem)}.market-toolbar{grid-template-columns:1fr}.market-toolbar label,.market-chips{grid-column:auto}.market-toolbar select{width:100%}.market-result-count{justify-self:start}.market-event-detail{padding-top:1.25rem}.market-event-detail__art{min-height:21rem}.market-event-detail__body{padding:1.5rem}}
+@media(max-width:560px){.market-work-head,.market-event-detail{width:calc(100% - 28px)}.market-work-head{padding:3.5rem 0}.market-work-head h1{font-size:clamp(3rem,15vw,4.6rem)}.market-toolbar{grid-template-columns:1fr}.market-toolbar label,.market-chips{grid-column:auto}.market-toolbar select{width:100%}.market-result-count{justify-self:start}.market-event-detail{padding-top:1.25rem}.market-event-detail__art{min-height:21rem}.market-event-detail__body{padding:1.5rem}.market-event-detail__actions{position:sticky;bottom:.75rem;z-index:4;padding:.65rem;border-radius:1rem;background:#fffffff2;box-shadow:0 12px 36px #0f111e24;backdrop-filter:blur(14px)}}
 @media(max-width:860px){.market-nav{padding-top:.65rem}.market-nav__links{display:flex;grid-column:1/-1;order:3;width:100%;overflow:auto;padding:.7rem 0 .9rem}.market-nav__links a{white-space:nowrap}}
 
 /* Mobile discovery is a working surface: keep account access obvious, controls

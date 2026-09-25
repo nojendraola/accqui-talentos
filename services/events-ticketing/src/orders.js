@@ -214,7 +214,10 @@ export class OrdersRepository {
    *   7. insert and commit.
    */
   async reserve({ memberRef, memberToken, eventId, quantity, requestedPoints = 0, pricingVersion,
-    idempotencyKey, requestId, deliveryEmail = null, now = new Date() }) {
+    idempotencyKey, requestId, deliveryContact = null, deliveryEmail = null, now = new Date() }) {
+    const contact = deliveryContact ?? (deliveryEmail
+      ? { email: deliveryEmail, source: "website-account-verified" }
+      : null);
     if (typeof idempotencyKey !== "string" || idempotencyKey.length < 16 || idempotencyKey.length > 128) {
       throw new OrderError("An Idempotency-Key of 16 to 128 characters is required", "invalid_request", 400);
     }
@@ -232,7 +235,12 @@ export class OrdersRepository {
     // The customer's own session reads their own balance. A service identity
     // cannot ask on their behalf, and does not need to: this read only happens
     // inside the request they made.
-    const balance = await this.rewards.balance(memberRef, { memberToken });
+    // A zero-points purchase needs no Rewards read. This is both faster for
+    // members and the boundary that lets a guest buy at full price without a
+    // Rewards identity. Points remain account-only.
+    const balance = requestedPoints === 0
+      ? { spendable: 0 }
+      : await this.rewards.balance(memberRef, { memberToken });
     const priced = priceOrder({
       quantity,
       regularPence: event.regular_pence,
@@ -287,16 +295,17 @@ export class OrdersRepository {
       // and the tickets are still owned; delivery is what suffers, visibly, in
       // the attention queue. Refusing the booking instead would make an email
       // address a condition of buying a ticket.
-      if (deliveryEmail) {
+      if (contact?.email) {
         await client.query(`
-          insert into ticketing.order_delivery_contacts (order_id, email)
-          values ($1,$2)
+          insert into ticketing.order_delivery_contacts (order_id, email, source, full_name, mobile)
+          values ($1,$2,$3,$4,$5)
           -- Bare ON CONFLICT, with no inference clause: naming the conflict
           -- target would require SELECT on this table, and the API role
           -- deliberately has INSERT only. It writes the recipient and can never
           -- read one back.
           on conflict do nothing
-        `, [orderId, deliveryEmail]);
+        `, [orderId, contact.email, contact.source,
+          contact.fullName ?? null, contact.mobile ?? null]);
       }
 
       for (const line of priced.lines) {
