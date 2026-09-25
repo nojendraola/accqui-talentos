@@ -212,6 +212,80 @@ export function createStripeClient(options = {}) {
       };
     },
 
+    /**
+     * Create an order-bound Stripe-hosted Checkout Session.
+     *
+     * Checkout creates its own PaymentIntent, so the caller records the
+     * session as the open attempt until a signed webhook supplies that intent
+     * id. One line item at the exact frozen order total avoids rounding a
+     * points-discounted basket back into per-ticket prices.
+     */
+    async createCheckoutSession({
+      amountPence, currency, orderRef, attempt, description, customerEmail,
+      successUrl, cancelUrl, expiresAt,
+    }) {
+      const session = await request("POST", "/v1/checkout/sessions", {
+        mode: "payment",
+        client_reference_id: orderRef,
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+        customer_email: customerEmail || undefined,
+        expires_at: Math.floor(new Date(expiresAt).getTime() / 1000),
+        payment_method_types: ENABLED_PAYMENT_METHOD_TYPES,
+        line_items: {
+          0: {
+            quantity: 1,
+            price_data: {
+              currency: (currency ?? "GBP").toLowerCase(),
+              unit_amount: amountPence,
+              product_data: { name: description },
+            },
+          },
+        },
+        metadata: { accqui_product: "events", order_ref: orderRef, attempt: String(attempt) },
+        payment_intent_data: {
+          metadata: { accqui_product: "events", order_ref: orderRef, attempt: String(attempt) },
+        },
+      }, `events-checkout:${orderRef}:${attempt}`);
+      if (typeof session.id !== "string" || typeof session.url !== "string") {
+        throw new PaymentError("Stripe did not return a usable Checkout Session", "provider_invalid_response", 502);
+      }
+      return {
+        id: session.id,
+        url: session.url,
+        status: session.status,
+        paymentStatus: session.payment_status,
+        paymentIntentId: typeof session.payment_intent === "string"
+          ? session.payment_intent : session.payment_intent?.id ?? null,
+        expiresAt: new Date(Number(session.expires_at) * 1000).toISOString(),
+        amountPence: Number(session.amount_total ?? amountPence),
+        currency: String(session.currency ?? currency ?? "GBP").toUpperCase(),
+      };
+    },
+
+    async getCheckoutSession(id) {
+      const session = await request("GET", `/v1/checkout/sessions/${encodeURIComponent(id)}`);
+      return {
+        id: session.id,
+        url: session.url ?? null,
+        status: session.status,
+        paymentStatus: session.payment_status,
+        paymentIntentId: typeof session.payment_intent === "string"
+          ? session.payment_intent : session.payment_intent?.id ?? null,
+        expiresAt: new Date(Number(session.expires_at) * 1000).toISOString(),
+        amountPence: Number(session.amount_total),
+        currency: String(session.currency ?? "gbp").toUpperCase(),
+      };
+    },
+
+    async expireCheckoutSession(id) {
+      const session = await request(
+        "POST", `/v1/checkout/sessions/${encodeURIComponent(id)}/expire`, undefined,
+        `events-checkout-expire:${id}`,
+      );
+      return { id: session.id, status: session.status };
+    },
+
     /** Read an intent back from the provider. The recovery primitive when a
      *  webhook never arrived: Stripe is authoritative about its own payments. */
     async getPaymentIntent(id) {

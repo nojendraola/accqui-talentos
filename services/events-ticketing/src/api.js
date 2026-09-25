@@ -469,6 +469,19 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
             return send(res, 200, await payments.createIntent({
               orderId, memberRef: actor.ref, requestId }), requestId);
           }
+          // Stripe-hosted Checkout is the accessible fallback to the direct
+          // Apple Pay / Google Pay wallet buttons. It is bound to the same
+          // frozen order and can never accept an amount from the browser.
+          if (req.method === "POST" && seg[3] === "payment" && seg[4] === "hosted" && seg.length === 5) {
+            const actor = await buyer(req, { action: "order.payment_hosted", resourceRef: orderId, requestId });
+            if (!payments) {
+              return send(res, 503, { code: "payments_unavailable",
+                message: "Payments are not available on this instance", requestId }, requestId);
+            }
+            if (scanning) await scanning.assertCheckoutOpen(orderId);
+            return send(res, 200, await payments.createHostedCheckout({
+              orderId, memberRef: actor.ref, requestId }), requestId);
+          }
           // DEVELOPMENT ONLY. Drives the simulated provider to an outcome and
           // emits the SIGNED webhook a real provider would send, so signature
           // verification, duplicate detection, ordering, the amount check and

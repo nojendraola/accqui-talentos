@@ -21,8 +21,8 @@ export default async function GuestConfirmation({ params, searchParams }: {
     <span className="market-kicker">Order {order.slice(0, 8).toUpperCase()}</span>
     <h1>{paid ? "You’re going!" : "We’re confirming your payment"}</h1>
     <p>{paid ? "Your booking is confirmed and your tickets are on their way by email." : "Stripe is still confirming the payment. Refresh this page in a moment—do not pay again."}</p>
-    <div className="market-confirmation__receipt"><div><TicketCheck size={20} aria-hidden /><span><small>Event</small><b>{event.title}</b></span></div><div><Mail size={20} aria-hidden /><span><small>Delivery</small><b>Email ticket with QR code</b></span></div><div><span><small>Tickets</small><b>{reservation.quantity} × Standard</b></span><strong>{formatPence(reservation.payablePence)}</strong></div><div><span><small>Booking fee</small><b>Accqui</b></span><strong className="market-ticket-summary__free">£0.00</strong></div></div>
-    <p className="market-confirmation__help">Keep the QR code ready at the door. For refund enquiries, contact <a href="mailto:support@accqui.com">support@accqui.com</a>.</p>
+    <div className="market-confirmation__receipt"><div><TicketCheck size={20} aria-hidden /><span><small>Event</small><b>{event.title}</b></span></div><div><Mail size={20} aria-hidden /><span><small>Delivery</small><b>Accqui confirmation and ticket references by email</b></span></div><div><span><small>Tickets</small><b>{reservation.quantity} × Standard</b></span><strong>{formatPence(reservation.payablePence)}</strong></div><div><span><small>Booking fee</small><b>Accqui</b></span><strong className="market-ticket-summary__free">£0.00</strong></div></div>
+    <p className="market-confirmation__help">Keep the confirmation email and ticket references for check-in. For refund enquiries, contact <a href="mailto:support@accqui.com">support@accqui.com</a>.</p>
     <div className="market-actions"><Link className="market-button market-button--ink" href="/events">Discover more events</Link><Link className="market-button market-button--line" href={`/events/${eventId}`}>Event details</Link></div>
   </div></main>;
 }

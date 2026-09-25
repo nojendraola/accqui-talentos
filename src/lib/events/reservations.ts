@@ -41,6 +41,7 @@ export interface Reservation {
   readonly pointsApplied: number;
   readonly discountPence: number;
   readonly payablePence: number;
+  readonly currency?: string;
   /** NOT_REQUIRED | PENDING | HELD | FAILED | REDEEMED */
   readonly pointsHoldStatus?: string;
   readonly paymentAttemptRef?: string | null;
