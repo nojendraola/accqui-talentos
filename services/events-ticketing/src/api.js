@@ -140,12 +140,24 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
  * and delivery is honestly undeliverable rather than quietly sent somewhere
  * nobody verified.
  */
+function safeEqual(presented, expected) {
+  if (typeof presented !== "string" || typeof expected !== "string" || presented.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < presented.length; i += 1) diff |= presented.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+
 function deliveryContact(value, actor, headers, env) {
-  if (typeof value !== "string") return null;
-  const email = value.trim();
+  if (!value || typeof value !== "object" || typeof value.email !== "string") return null;
+  const email = value.email.trim().toLowerCase();
   if (email.length < 3 || email.length > 320) return null;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
-  // The caller must be a verified individual...
+  if (actor?.source === "guest-web") {
+    const fullName = typeof value.fullName === "string" ? value.fullName.trim().replace(/\s+/g, " ") : "";
+    const mobile = typeof value.mobile === "string" ? value.mobile.replace(/[\s()-]/g, "") : "";
+    if (fullName.length < 2 || fullName.length > 120 || !/^\+[1-9][0-9]{7,14}$/.test(mobile)) return null;
+    return { email, fullName, mobile, source: "guest-checkout" };
+  }
   if (actor?.source !== "rewards-verified") return null;
   // ...AND must be the website, asserting what it read from that session.
   // Trimmed, as the website trims its copy and the preflight measures it: a
@@ -153,13 +165,8 @@ function deliveryContact(value, actor, headers, env) {
   const expected = env?.EVENTS_CONTACT_ASSERTION_TOKEN?.trim();
   if (typeof expected !== "string" || expected.length < 24) return null;
   const presented = headers?.["x-accqui-contact-assertion"];
-  if (typeof presented !== "string" || presented.length !== expected.length) return null;
-  let diff = 0;
-  for (let i = 0; i < presented.length; i += 1) {
-    diff |= presented.charCodeAt(i) ^ expected.charCodeAt(i);
-  }
-  if (diff !== 0) return null;
-  return email;
+  if (!safeEqual(presented, expected)) return null;
+  return { email, source: "website-account-verified" };
 }
 
 export function createApp({ pool, authorizer, memberAuthorizer, rewards, paymentProvider,
@@ -271,6 +278,20 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
     }
   }
 
+  async function buyer(req, context) {
+    const guestRef = req.headers["x-accqui-guest-ref"];
+    if (guestRef !== undefined) {
+      const expected = env?.EVENTS_GUEST_CHECKOUT_TOKEN?.trim();
+      const presented = req.headers["x-accqui-guest-assertion"];
+      if (!expected || expected.length < 32 || !safeEqual(presented, expected)
+        || typeof guestRef !== "string" || !/^guest:[0-9a-f-]{36}$/i.test(guestRef)) {
+        throw new AuthenticationError("Guest checkout could not be verified");
+      }
+      return { ref: guestRef, source: "guest-web", token: null };
+    }
+    return member(req, context);
+  }
+
   return async function handle(req, res) {
     const requestId = req.headers["x-request-id"] || randomUUID();
     const url = new URL(req.url, "http://service.invalid");
@@ -372,7 +393,7 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
       // ownership after loading, so a mismatched id is a 404 and not a leak.
       if (seg[0] === "v1" && seg[1] === "orders") {
         if (req.method === "POST" && seg.length === 2) {
-          const actor = await member(req, { action: "order.reserve", requestId });
+          const actor = await buyer(req, { action: "order.reserve", requestId });
           const body = await readJson(req);
           const idempotencyKey = req.headers["idempotency-key"];
           const { order, replayed } = await orders.reserve({
@@ -388,6 +409,7 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
             pricingVersion: body.pricingVersion,
             idempotencyKey,
             requestId,
+            anonymous: actor.source === "guest-web",
             // Where to send the tickets. The WEBSITE verified this server-side
             // from the signed-in session before calling; there is no browser
             // field for it and none may be added.
@@ -397,47 +419,47 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
             // so an address from that path is refused rather than stored —
             // otherwise the one field the whole delivery rests on would be the
             // one field anybody could assert.
-            deliveryEmail: deliveryContact(body.deliveryEmail, actor, req.headers, env),
+            deliveryContact: deliveryContact(body.deliveryContact ?? { email: body.deliveryEmail }, actor, req.headers, env),
           });
           // A replay is 200, a new reservation 201: a caller that retried after
           // a lost response can tell which happened without guessing.
           return send(res, replayed ? 200 : 201, order, requestId);
         }
         if (req.method === "GET" && seg.length === 2) {
-          const actor = await member(req, { action: "order.list", requestId });
+          const actor = await buyer(req, { action: "order.list", requestId });
           return send(res, 200, { items: await orders.listForMember(actor.ref) }, requestId);
         }
         if (seg.length >= 3) {
           const orderId = seg[2];
           if (!UUID.test(orderId)) {
-            await member(req, { action: "order.read", requestId });
+            await buyer(req, { action: "order.read", requestId });
             return send(res, 404, { code: "order_not_found", message: "Order not found", requestId }, requestId);
           }
           if (req.method === "GET" && seg.length === 3) {
-            const actor = await member(req, { action: "order.read", resourceRef: orderId, requestId });
+            const actor = await buyer(req, { action: "order.read", resourceRef: orderId, requestId });
             // `get` is the ownership check (404 for anyone else's order); only
             // then is the event summary read.
             const order = await orders.get(orderId, actor.ref);
             return send(res, 200, { ...order, event: await orders.eventSummary(order.eventId) }, requestId);
           }
           if (req.method === "GET" && seg[3] === "tickets" && seg.length === 4) {
-            const actor = await member(req, { action: "order.tickets.read", resourceRef: orderId, requestId });
+            const actor = await buyer(req, { action: "order.tickets.read", resourceRef: orderId, requestId });
             return send(res, 200, await tickets.getForOrder(orderId, actor.ref), requestId);
           }
           if (req.method === "POST" && seg[3] === "payment-attempt" && seg.length === 4) {
-            const actor = await member(req, { action: "order.payment_attempt", resourceRef: orderId, requestId });
+            const actor = await buyer(req, { action: "order.payment_attempt", resourceRef: orderId, requestId });
             const body = await readJson(req);
             return send(res, 200, await orders.attachPaymentAttempt(
               orderId, actor.ref, body.paymentAttemptRef, { requestId }), requestId);
           }
           if (req.method === "POST" && seg[3] === "payment-attempt" && seg[4] === "clear" && seg.length === 5) {
-            const actor = await member(req, { action: "order.payment_attempt_clear", resourceRef: orderId, requestId });
+            const actor = await buyer(req, { action: "order.payment_attempt_clear", resourceRef: orderId, requestId });
             return send(res, 200, await orders.clearPaymentAttempt(orderId, actor.ref, { requestId }), requestId);
           }
           // Begin paying. The amount is NEVER read from this request: it comes
           // from the order's frozen pricing inside the service.
           if (req.method === "POST" && seg[3] === "payment" && seg.length === 4) {
-            const actor = await member(req, { action: "order.payment", resourceRef: orderId, requestId });
+            const actor = await buyer(req, { action: "order.payment", resourceRef: orderId, requestId });
             if (!payments) {
               return send(res, 503, { code: "payments_unavailable",
                 message: "Payments are not available on this instance", requestId }, requestId);
@@ -467,7 +489,7 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
           // Ask the provider what actually happened. The recovery path when a
           // webhook never arrived; it never releases anything.
           if (req.method === "POST" && seg[3] === "payment" && seg[4] === "reconcile" && seg.length === 5) {
-            const actor = await member(req, { action: "order.payment_reconcile", resourceRef: orderId, requestId });
+            const actor = await buyer(req, { action: "order.payment_reconcile", resourceRef: orderId, requestId });
             if (!payments) {
               return send(res, 503, { code: "payments_unavailable",
                 message: "Payments are not available on this instance", requestId }, requestId);
@@ -476,7 +498,7 @@ export function createApp({ pool, authorizer, memberAuthorizer, rewards, payment
               orderId, memberRef: actor.ref, requestId }), requestId);
           }
           if (req.method === "POST" && seg[3] === "release" && seg.length === 4) {
-            const actor = await member(req, { action: "order.release", resourceRef: orderId, requestId });
+            const actor = await buyer(req, { action: "order.release", resourceRef: orderId, requestId });
             // A customer may only state their OWN reason. The operational
             // reasons — a failed payment, an abandoned attempt — are assertions
             // about the provider and belong to staff, who can check.

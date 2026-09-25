@@ -1,10 +1,10 @@
 // Orders and durable inventory reservations.
 //
-// THE ONE RULE THIS FILE EXISTS FOR: a reservation is never released because
-// time passed. Nothing here reads the clock to decide whether inventory goes
-// back on sale. `reservation_expires_at` is written, reported and used to sort
-// a staff queue — and never, anywhere, to release anything. There is no
-// sweeper, no cron target and no `expireOrders()`, deliberately.
+// A reservation is released for expiry only when the database proves that no
+// payment attempt was ever opened and no provider intent can still succeed.
+// Elapsed time alone is never enough. Guest checkout reclaims only that narrow
+// ORDER_EXPIRED_UNPAID set while the event inventory row is locked; anything
+// that reached payment remains a staff/provider decision at any age.
 //
 // Overselling is prevented by ONE conditional UPDATE, not by a read followed by
 // a write:
@@ -58,6 +58,7 @@ const ORDER_COLUMNS = ORDER_FIELDS.join(", ");
  *  anything is released — see the header. It is how long the customer is told
  *  they have, and how a staff queue is ordered. */
 const RESERVATION_WINDOW_MS = 15 * 60 * 1000;
+const GUEST_ACTIVE_TICKET_LIMIT = 10;
 
 /** The request fingerprint an idempotency key is bound to. A replayed key with
  *  a different request is refused rather than quietly answering a question
@@ -214,7 +215,11 @@ export class OrdersRepository {
    *   7. insert and commit.
    */
   async reserve({ memberRef, memberToken, eventId, quantity, requestedPoints = 0, pricingVersion,
-    idempotencyKey, requestId, deliveryEmail = null, now = new Date() }) {
+    idempotencyKey, requestId, deliveryContact = null, deliveryEmail = null,
+    anonymous = false, now = new Date() }) {
+    const contact = deliveryContact ?? (deliveryEmail
+      ? { email: deliveryEmail, source: "website-account-verified" }
+      : null);
     if (typeof idempotencyKey !== "string" || idempotencyKey.length < 16 || idempotencyKey.length > 128) {
       throw new OrderError("An Idempotency-Key of 16 to 128 characters is required", "invalid_request", 400);
     }
@@ -232,7 +237,12 @@ export class OrdersRepository {
     // The customer's own session reads their own balance. A service identity
     // cannot ask on their behalf, and does not need to: this read only happens
     // inside the request they made.
-    const balance = await this.rewards.balance(memberRef, { memberToken });
+    // A zero-points purchase needs no Rewards read. This is both faster for
+    // members and the boundary that lets a guest buy at full price without a
+    // Rewards identity. Points remain account-only.
+    const balance = requestedPoints === 0
+      ? { spendable: 0 }
+      : await this.rewards.balance(memberRef, { memberToken });
     const priced = priceOrder({
       quantity,
       regularPence: event.regular_pence,
@@ -256,6 +266,60 @@ export class OrdersRepository {
     // the window between this step and the next safe.
     const created = await this.#tx(async (client) => {
       const current = await this.#readOnSale(client, eventId, pricingVersion, now);
+
+      // Serialize every reservation for this event before reclaiming or checking
+      // the guest cap. This closes the race where two concurrent requests both
+      // observe zero active tickets and then each reserve ten.
+      const inventory = await client.query(
+        "select allocation, held, committed from ticketing.event_inventory where event_id = $1 for update",
+        [eventId]);
+      if (inventory.rowCount === 0) throw new OrderError("This event has no ticket inventory", "sold_out");
+
+      // Public guest checkout needs ordinary basket expiry. Reclaim only orders
+      // that never reached payment and never used points. The order lock makes a
+      // concurrent payment start wait; after this commit it sees RELEASED and is
+      // refused. A live/succeeded provider intent is an absolute exclusion.
+      const expired = await client.query(`
+        select o.id, o.member_ref, o.quantity
+          from ticketing.orders o
+         where o.event_id = $1
+           and o.member_ref like 'guest:%'
+           and o.status = 'RESERVED'
+           and o.points_applied = 0
+           and o.payment_attempt_ref is null
+           and o.reservation_expires_at <= $2
+           and not exists (
+             select 1 from ticketing.payment_intents p
+              where p.order_id = o.id
+                and p.status in ('REQUIRES_PAYMENT','PROCESSING','SUCCEEDED')
+           )
+         for update of o
+      `, [eventId, now.toISOString()]);
+      for (const stale of expired.rows) {
+        await this.#returnInventory(client, { event_id: eventId, quantity: stale.quantity });
+        await client.query(`
+          update ticketing.orders
+             set status = 'RELEASED', released_reason = 'ORDER_EXPIRED_UNPAID', released_at = now()
+           where id = $1
+        `, [stale.id]);
+        await this.#audit(client, { action: "order.released", resourceRef: stale.id,
+          outcome: "AUTHORISED", reason: "ORDER_EXPIRED_UNPAID", requestId,
+          payload: { source: "guest-checkout-reclamation" } });
+      }
+
+      if (anonymous) {
+        const active = await client.query(`
+          select coalesce(sum(quantity), 0)::int as tickets
+            from ticketing.orders
+           where event_id = $1 and member_ref = $2
+             and status in ('RESERVED','PENDING_PAYMENT')
+        `, [eventId, memberRef]);
+        if (active.rows[0].tickets + quantity > GUEST_ACTIVE_TICKET_LIMIT) {
+          throw new OrderError(
+            `Guest checkout is limited to ${GUEST_ACTIVE_TICKET_LIMIT} active tickets per event`,
+            "guest_ticket_limit", 409);
+        }
+      }
 
       const held = await client.query(`
         update ticketing.event_inventory
@@ -287,16 +351,17 @@ export class OrdersRepository {
       // and the tickets are still owned; delivery is what suffers, visibly, in
       // the attention queue. Refusing the booking instead would make an email
       // address a condition of buying a ticket.
-      if (deliveryEmail) {
+      if (contact?.email) {
         await client.query(`
-          insert into ticketing.order_delivery_contacts (order_id, email)
-          values ($1,$2)
+          insert into ticketing.order_delivery_contacts (order_id, email, source, full_name, mobile)
+          values ($1,$2,$3,$4,$5)
           -- Bare ON CONFLICT, with no inference clause: naming the conflict
           -- target would require SELECT on this table, and the API role
           -- deliberately has INSERT only. It writes the recipient and can never
           -- read one back.
           on conflict do nothing
-        `, [orderId, deliveryEmail]);
+        `, [orderId, contact.email, contact.source,
+          contact.fullName ?? null, contact.mobile ?? null]);
       }
 
       for (const line of priced.lines) {

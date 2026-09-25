@@ -28,13 +28,14 @@ type Props = {
   amountLabel: string;
   returnPath: string;
   simulate?: (outcome: string) => Promise<void>;
+  customerFacing?: boolean;
 };
 
 declare global {
   interface Window { Stripe?: (key: string) => unknown }
 }
 
-export function PaymentPanel({ provider, clientSecret, publishableKey, amountLabel, returnPath, simulate }: Props) {
+export function PaymentPanel({ provider, clientSecret, publishableKey, amountLabel, returnPath, simulate, customerFacing = false }: Props) {
   const mount = useRef<HTMLDivElement>(null);
   const realStripe = provider === "stripe" && Boolean(clientSecret) && Boolean(publishableKey);
   // The initial state is DERIVED, not set from inside the effect: setting state
@@ -125,12 +126,11 @@ export function PaymentPanel({ provider, clientSecret, publishableKey, amountLab
   }
 
   return (
-    <section className="ev-panel">
-      <h2>Payment</h2>
-      <p className="ev-note" style={{ marginTop: 0 }}>
+    <section className={customerFacing ? "market-payment-panel" : "ev-panel"}>
+      <h2>{customerFacing ? "Choose how to pay" : "Payment"}</h2>
+      <p className={customerFacing ? "market-payment-panel__intro" : "ev-note"} style={{ marginTop: 0 }}>
         <CreditCard size={13} style={{ verticalAlign: -2, marginRight: 5 }} aria-hidden />
-        {amountLabel} — card details go directly into Stripe&rsquo;s own fields. Accqui
-        never sees or stores a card number.
+        {customerFacing ? `${amountLabel} total. Card and any available wallet options are shown securely by Stripe.` : <>{amountLabel} — card details go directly into Stripe&rsquo;s own fields. Accqui never sees or stores a card number.</>}
       </p>
       <div ref={mount} style={{ minHeight: 120, marginTop: 12 }} />
       {state === "ready" || (state === "busy" && realStripe) ? (
@@ -142,7 +142,7 @@ export function PaymentPanel({ provider, clientSecret, publishableKey, amountLab
           ) : null}
           <button
             type="button"
-            className="ev-cta"
+            className={customerFacing ? "market-button market-button--ink market-payment-panel__pay" : "ev-cta"}
             style={{ width: "100%", border: 0, marginTop: 14 }}
             disabled={state === "busy"}
             aria-busy={state === "busy"}
@@ -185,9 +185,8 @@ export function PaymentPanel({ provider, clientSecret, publishableKey, amountLab
           </div>
         </div>
       ) : null}
-      <p className="ev-note" style={{ marginTop: 10 }}>
-        You will return to <code>{returnPath}</code>. Arriving there issues nothing — the
-        order is confirmed only once Stripe tells our server directly, server to server.
+      <p className={customerFacing ? "market-payment-panel__secure" : "ev-note"} style={{ marginTop: 10 }}>
+        {customerFacing ? "Your booking is confirmed only after Stripe verifies the payment. We never store your card number." : <>You will return to <code>{returnPath}</code>. Arriving there issues nothing — the order is confirmed only once Stripe tells our server directly, server to server.</>}
       </p>
     </section>
   );

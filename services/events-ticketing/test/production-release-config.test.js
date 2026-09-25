@@ -22,6 +22,7 @@ const pem = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export
 const P1_SECRETS = {
   PGPASSWORD: "stand-in", EVENTS_TICKET_SIGNING_KEY: pem,
   EVENTS_MAIL_INTERNAL_TOKEN: "x".repeat(32), EVENTS_CONTACT_ASSERTION_TOKEN: "y".repeat(32),
+  EVENTS_GUEST_CHECKOUT_TOKEN: "g".repeat(32),
 };
 const L_SECRETS = { STRIPE_SECRET_KEY: "sk_live_stand_in", STRIPE_WEBHOOK_SECRET: "whsec_stand_in" };
 const failed = (r) => r.checks.filter((c) => !c.ok).map((c) => c.name).sort();

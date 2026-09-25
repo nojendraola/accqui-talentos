@@ -343,6 +343,108 @@ describe("orders against real PostgreSQL", { skip: !DATABASE_URL && "TEST_DATABA
   });
 
   describe("reserving", () => {
+    it("stores a complete guest delivery contact atomically and replays the same order", async () => {
+      const event = await published();
+      const guestRef = `guest:${randomUUID()}`;
+      const idempotencyKey = key();
+      const request = {
+        memberRef: guestRef, eventId: event.id, quantity: 2, requestedPoints: 0,
+        pricingVersion: event.pricingVersion, idempotencyKey, requestId: "guest-test",
+        anonymous: true,
+        deliveryContact: {
+          email: "guest@example.com", fullName: "Guest Buyer",
+          mobile: "+447700900000", source: "guest-checkout",
+        },
+      };
+      const first = await orders.reserve(request);
+      const replay = await orders.reserve(request);
+      assert.equal(replay.replayed, true);
+      assert.equal(replay.order.id, first.order.id);
+      assert.equal(first.order.pointsApplied, 0, "guest checkout never consumes points");
+
+      const { rows } = await pool.query(
+        "select email, source, full_name, mobile from ticketing.order_delivery_contacts where order_id = $1",
+        [first.order.id],
+      );
+      assert.deepEqual(rows, [{
+        email: "guest@example.com", source: "guest-checkout",
+        full_name: "Guest Buyer", mobile: "+447700900000",
+      }]);
+    });
+
+    it("rolls inventory back when an incomplete guest contact is refused by the database", async () => {
+      const event = await published({ allocation: 3 });
+      await assert.rejects(orders.reserve({
+        memberRef: `guest:${randomUUID()}`, eventId: event.id, quantity: 2, requestedPoints: 0,
+        pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "guest-invalid",
+        anonymous: true,
+        deliveryContact: {
+          email: "guest@example.com", fullName: "Guest Buyer",
+          mobile: null, source: "guest-checkout",
+        },
+      }), (error) => error?.code === "23514");
+      const { rows } = await pool.query(
+        "select held, committed from ticketing.event_inventory where event_id = $1", [event.id],
+      );
+      assert.deepEqual(rows[0], { held: 0, committed: 0 });
+    });
+
+    it("limits one guest session to ten active tickets per event", async () => {
+      const event = await published({ allocation: 25 });
+      const guest = `guest:${randomUUID()}`;
+      const base = {
+        memberRef: guest, eventId: event.id, requestedPoints: 0,
+        pricingVersion: event.pricingVersion, requestId: "guest-cap", anonymous: true,
+        deliveryContact: {
+          email: "cap@example.com", fullName: "Guest Buyer",
+          mobile: "+447700900001", source: "guest-checkout",
+        },
+      };
+      await orders.reserve({ ...base, quantity: 6, idempotencyKey: key() });
+      await orders.reserve({ ...base, quantity: 4, idempotencyKey: key() });
+      await assert.rejects(
+        orders.reserve({ ...base, quantity: 1, idempotencyKey: key() }),
+        (error) => error instanceof OrderError && error.code === "guest_ticket_limit",
+      );
+      const { rows } = await pool.query(
+        "select held from ticketing.event_inventory where event_id = $1", [event.id]);
+      assert.equal(rows[0].held, 10);
+    });
+
+    it("reclaims only expired guest orders that never reached payment", async () => {
+      const event = await published({ allocation: 4 });
+      const firstGuest = `guest:${randomUUID()}`;
+      const first = await orders.reserve({
+        memberRef: firstGuest, eventId: event.id, quantity: 4, requestedPoints: 0,
+        pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "guest-expire",
+        anonymous: true,
+        deliveryContact: {
+          email: "expired@example.com", fullName: "Expired Guest",
+          mobile: "+447700900002", source: "guest-checkout",
+        },
+      });
+      await pool.query(
+        "update ticketing.orders set reservation_expires_at = now() - interval '1 minute' where id = $1",
+        [first.order.id]);
+
+      const replacement = await orders.reserve({
+        memberRef: `guest:${randomUUID()}`, eventId: event.id, quantity: 4, requestedPoints: 0,
+        pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "guest-replace",
+        anonymous: true,
+        deliveryContact: {
+          email: "replacement@example.com", fullName: "Replacement Guest",
+          mobile: "+447700900003", source: "guest-checkout",
+        },
+      });
+      assert.equal(replacement.order.quantity, 4);
+      const released = await orders.get(first.order.id, firstGuest);
+      assert.equal(released.status, "RELEASED");
+      assert.equal(released.releasedReason, "ORDER_EXPIRED_UNPAID");
+      const { rows } = await pool.query(
+        "select held, committed from ticketing.event_inventory where event_id = $1", [event.id]);
+      assert.deepEqual(rows[0], { held: 4, committed: 0 });
+    });
+
     it("freezes the accepted per-ticket amounts on the order", async () => {
       const event = await published();
       const m = member();

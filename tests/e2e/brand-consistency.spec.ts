@@ -148,20 +148,24 @@ test.describe("Favicons + brand assets", () => {
   });
 });
 
-test.describe("/auth/callback is in Play palette (no admin Navy leak)", () => {
-  test("HTML uses .dsgn-play scope + .play-bootstrap-dot (no #0c1f2e)", async ({
+test.describe("/auth/callback completes OAuth on the server", () => {
+  test("an invalid code redirects safely without reflecting the code", async ({
     request,
   }) => {
-    const r = await request.get("/auth/callback?code=__regression__");
-    expect(r.status()).toBe(200);
-    const body = await r.text();
-    // Regression: must NOT contain the old admin-palette navy/gold hex
-    // values that were leaking before Phase 1.
-    expect(body).not.toContain("#0c1f2e");
-    expect(body).not.toContain("#c9a84c");
-    // Must contain Play scope wrapper + the bootstrap-dot class.
-    expect(body).toContain('class="dsgn-play"');
-    expect(body).toContain("play-bootstrap-dot");
+    const r = await request.get(
+      "/auth/callback?code=__regression__&next=%2Fapp%2Fevents",
+      { maxRedirects: 0 },
+    );
+
+    // The callback is deliberately a server route now. Rendering an
+    // intermediary client page could lose the PKCE verifier while middleware
+    // refreshed the incomplete auth cookie, causing Google sign-in loops.
+    expect(r.status()).toBe(307);
+    const location = r.headers().location ?? "";
+    expect(location).toContain("/auth/signin?");
+    expect(location).toContain("next=%2Fapp%2Fevents");
+    expect(location).toContain("error=auth");
+    expect(location).not.toContain("__regression__");
   });
 });
 
