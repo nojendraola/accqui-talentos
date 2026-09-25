@@ -21,7 +21,7 @@ export default async function GuestCheckout({ params, searchParams }: {
     <Link className="market-back" href={`/events/${event.id}`}>← Back to event</Link>
     <div className="market-checkout-progress" aria-label="Checkout progress"><b aria-current="step"><span>1</span> Tickets &amp; details</b><i></i><b><span>2</span> Payment</b><i></i><b><span>3</span> Confirmation</b></div>
     <div className="market-checkout-title"><span className="market-kicker">Secure guest checkout</span><h1>Complete your booking</h1><p>No account needed. Your tickets are emailed after payment.</p></div>
-    {error ? <p role="alert" className="ev-note ev-note--error">Please check your details or ticket availability and try again. Nothing has been charged.</p> : null}
+    {error ? <p role="alert" className="ev-note ev-note--error">Please enter a valid name, email and mobile number. UK mobile numbers can start 07 or +44. Nothing has been charged.</p> : null}
     <div className="market-checkout-grid">
       <GuestCheckoutForm eventId={event.id} pricingVersion={event.pricingVersion} idempotencyKey={newIdempotencyKey()} pricePence={event.regularPence} available={remaining(event)} initialQuantity={initialQuantity} />
       <aside className="market-order-card" aria-label="Order summary">
