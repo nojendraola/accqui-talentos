@@ -6,9 +6,10 @@ test.describe("public Rewards catalogue", () => {
 
   test("is signed-out accessible and fits a mobile viewport", async ({ page }) => {
     await page.goto("/discover");
-    await expect(page).toHaveURL(/\/discover$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Find your next favourite place." })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+    await expect(page).toHaveURL(/\/rent-rewards#live-rewards$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Rent paid. Something back." })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Live partners and offers." })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
@@ -21,7 +22,8 @@ test.describe("public Rewards catalogue", () => {
 
   test("invalid partner identifiers reveal no catalogue data", async ({ page }) => {
     await page.goto("/discover/not-a-partner");
-    await expect(page.getByRole("heading", { name: "Partner not found" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Browse published partners" })).toHaveAttribute("href", "/discover");
+    await expect(page).toHaveURL(/\/auth\/signin\?next=%2Fapp%2Fpartner%2Fnot-a-partner$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Sign in to Accqui" })).toBeVisible();
+    await expect(page.locator("main").getByText("not-a-partner", { exact: false })).toHaveCount(0);
   });
 });
