@@ -343,6 +343,50 @@ describe("orders against real PostgreSQL", { skip: !DATABASE_URL && "TEST_DATABA
   });
 
   describe("reserving", () => {
+    it("stores a complete guest delivery contact atomically and replays the same order", async () => {
+      const event = await published();
+      const guestRef = `guest:${randomUUID()}`;
+      const idempotencyKey = key();
+      const request = {
+        memberRef: guestRef, eventId: event.id, quantity: 2, requestedPoints: 0,
+        pricingVersion: event.pricingVersion, idempotencyKey, requestId: "guest-test",
+        deliveryContact: {
+          email: "guest@example.com", fullName: "Guest Buyer",
+          mobile: "+447700900000", source: "guest-checkout",
+        },
+      };
+      const first = await orders.reserve(request);
+      const replay = await orders.reserve(request);
+      assert.equal(replay.replayed, true);
+      assert.equal(replay.order.id, first.order.id);
+      assert.equal(first.order.pointsApplied, 0, "guest checkout never consumes points");
+
+      const { rows } = await pool.query(
+        "select email, source, full_name, mobile from ticketing.order_delivery_contacts where order_id = $1",
+        [first.order.id],
+      );
+      assert.deepEqual(rows, [{
+        email: "guest@example.com", source: "guest-checkout",
+        full_name: "Guest Buyer", mobile: "+447700900000",
+      }]);
+    });
+
+    it("rolls inventory back when an incomplete guest contact is refused by the database", async () => {
+      const event = await published({ allocation: 3 });
+      await assert.rejects(orders.reserve({
+        memberRef: `guest:${randomUUID()}`, eventId: event.id, quantity: 2, requestedPoints: 0,
+        pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "guest-invalid",
+        deliveryContact: {
+          email: "guest@example.com", fullName: "Guest Buyer",
+          mobile: null, source: "guest-checkout",
+        },
+      }), (error) => error?.code === "23514");
+      const { rows } = await pool.query(
+        "select held, committed from ticketing.event_inventory where event_id = $1", [event.id],
+      );
+      assert.deepEqual(rows[0], { held: 0, committed: 0 });
+    });
+
     it("freezes the accepted per-ticket amounts on the order", async () => {
       const event = await published();
       const m = member();
