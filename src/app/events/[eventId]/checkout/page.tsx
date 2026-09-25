@@ -25,7 +25,7 @@ export default async function GuestCheckout({ params, searchParams }: {
     <div className="market-checkout-grid">
       <GuestCheckoutForm eventId={event.id} pricingVersion={event.pricingVersion} idempotencyKey={newIdempotencyKey()} pricePence={event.regularPence} available={remaining(event)} initialQuantity={initialQuantity} />
       <aside className="market-order-card" aria-label="Order summary">
-        <div className="market-order-card__art" style={artworkStyle(event)}></div>
+        <div className="market-order-card__art" style={{ ...artworkStyle(event), backgroundSize: "contain", backgroundRepeat: "no-repeat", backgroundColor: "#090000" }}></div>
         <div className="market-order-card__body"><span className="market-kicker">Your order</span><h2>{event.title}</h2><p><CalendarDays size={16} aria-hidden /> <span><b>{when.date}</b>{when.time}</span></p><p><MapPin size={16} aria-hidden /> <span><b>{event.venueName}</b>{event.city}</span></p><div className="market-order-card__price"><span>Standard ticket</span><b>{formatPence(event.regularPence)} each</b><span>Accqui booking fee</span><b className="market-ticket-summary__free">£0.00</b></div><small><ShieldCheck size={14} aria-hidden /> Availability and price are confirmed before payment.</small></div>
       </aside>
     </div>
