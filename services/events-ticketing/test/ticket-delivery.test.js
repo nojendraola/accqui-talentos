@@ -290,7 +290,7 @@ describe("the delivery contact", { skip: DATABASE_URL ? false : "TEST_DATABASE_U
   });
 
   describe("access is restricted to the components that need it", () => {
-    it("lets the API write one and the worker read one, and neither update", async function () {
+    it("lets the API write and read only Stripe's contact columns, while the worker can deliver", async function () {
       const apiUrl = process.env.TEST_API_DATABASE_URL;
       const workerUrl = process.env.TEST_WORKER_DATABASE_URL;
       if (!apiUrl || !workerUrl) return this.skip("restricted role URLs are not set");
@@ -302,9 +302,20 @@ describe("the delivery contact", { skip: DATABASE_URL ? false : "TEST_DATABASE_U
         await api.query(
           "insert into ticketing.order_delivery_contacts (order_id, email) values ($1,$2)",
           [orderId, "checkout@example.test"]);
-        // …and cannot read it back. It has no reason to.
+        // Hosted Checkout may prefill only the order id and email. The API
+        // still cannot read the buyer's name or mobile number.
+        const apiContact = await api.query(
+          "select order_id, email from ticketing.order_delivery_contacts where order_id = $1", [orderId]);
+        assert.equal(apiContact.rows[0].email, "checkout@example.test");
         await assert.rejects(
-          api.query("select email from ticketing.order_delivery_contacts"), /permission denied/);
+          api.query("select full_name from ticketing.order_delivery_contacts where order_id = $1", [orderId]),
+          /permission denied/);
+        await assert.rejects(
+          api.query("select mobile from ticketing.order_delivery_contacts where order_id = $1", [orderId]),
+          /permission denied/);
+        await assert.rejects(
+          api.query("update ticketing.order_delivery_contacts set email = 'x@example.test' where order_id = $1", [orderId]),
+          /permission denied|immutable/);
 
         // The worker reads it to address a delivery…
         const { rows } = await worker.query(

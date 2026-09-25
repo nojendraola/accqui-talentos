@@ -27,6 +27,12 @@ export async function guestReserveAction(formData: FormData): Promise<void> {
     if (error instanceof ReservationRefused) {
       redirect(`/events/${encodeURIComponent(eventId)}/checkout?error=${encodeURIComponent(error.code)}`);
     }
-    throw error;
+    // A server dependency failure must not surface as React's opaque production
+    // Server Components error. Log only the error class (never checkout PII),
+    // then return the customer to a recoverable, branded checkout state.
+    console.error("Guest reservation could not be started", {
+      errorType: error instanceof Error ? error.name : "unknown",
+    });
+    redirect(`/events/${encodeURIComponent(eventId)}/checkout?error=unavailable`);
   }
 }
