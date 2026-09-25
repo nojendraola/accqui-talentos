@@ -17,7 +17,7 @@ export function PublicTicketPicker({ eventId, pricePence, available }: {
   const [quantity, setQuantity] = useState(1);
   const total = quantity * pricePence;
 
-  return <section className="market-ticket-picker" aria-labelledby="choose-tickets">
+  return <section className="market-ticket-picker" id="tickets" aria-labelledby="choose-tickets">
     <div className="market-ticket-picker__head">
       <div><span className="market-kicker">Tickets</span><h2 id="choose-tickets">Choose your tickets</h2></div>
       <span className="market-ticket-picker__stock">{available <= 10 ? `Only ${available} left` : `${available} available`}</span>
