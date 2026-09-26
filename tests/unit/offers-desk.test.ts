@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { getTemplate } from "@/lib/email/templates";
-import { DESK_OFFERS, DESK_RETENTION_MONTHS, VOUCHER_RULES, VOUCHER_VALID_UNTIL, findDeskOffer, findDeskPartner, offerSlug } from "@/lib/offers-desk/catalogue";
+import { DESK_OFFERS, DESK_RETENTION_MONTHS, VOUCHER_RULES, VOUCHER_VALID_UNTIL, findDeskOffer, findDeskPartner, offerSlug, passDetails } from "@/lib/offers-desk/catalogue";
 import { VOUCHER_ALPHABET, VOUCHER_CODE_PATTERN, voucherCode } from "@/lib/offers-desk/codes";
 import { duplicateIds, normalisePhone, sameContact } from "@/lib/offers-desk/contact";
 import { voucherEmailKey } from "@/lib/offers-desk/email-key";
@@ -50,6 +50,27 @@ describe("offers desk catalogue", () => {
       website: "https://uyare.co.uk/", logo: { src: "/partner-logos/uyare.png", width: 183, height: 84 },
     });
     expect(findDeskPartner("not-a-partner")).toBeUndefined();
+  });
+
+  it("gives Indian Tiffin Room's pilot as two vouchers with its hours and exclusions in the terms", () => {
+    const offers = DESK_OFFERS.filter((offer) => offer.partnerId === "indian-tiffin-room");
+    expect(offers.map((offer) => [offer.key, offer.limit])).toEqual([
+      ["indian-tiffin-room:gbp12-off-your-first-visit", 100],
+      ["indian-tiffin-room:gbp8-off-your-return-visit", 100],
+    ]);
+    for (const offer of offers) {
+      expect(offer.terms).toMatch(/^Monday to Friday, 12pm to 5pm\. Minimum spend £30\. Food only, dine-in only: not drinks, takeaway or delivery\. Not with any other discount or promotion\. Limited to 100 people\./);
+    }
+  });
+
+  it("shows an offer's days and conditions on the pass only while they match the voucher's saved terms", () => {
+    const key = "indian-tiffin-room:gbp12-off-your-first-visit";
+    const expected = { when: "Monday to Friday, 12pm to 5pm", conditions: findDeskOffer(key)!.conditions };
+    expect(passDetails(key)).toEqual(expected);
+    expect(passDetails(key, findDeskOffer(key)!.terms)).toEqual(expected);
+    expect(passDetails(key, "Terms as they were when this voucher was given.")).toBeUndefined();
+    expect(passDetails("hyde-park-cafe:free-coffee")).toEqual({ conditions: "The business confirms how it is claimed." });
+    expect(passDetails("indian-kirana:20pc-off-food-plus-a-free-paan")).toBeUndefined();
   });
 
   it("keeps people's details for 12 months", () => {
@@ -128,6 +149,17 @@ describe("voucher email", () => {
     expect(html).toContain('<img src="https://accqui.com/partner-logos/uyare.png" alt="" width="105" height="48"');
     expect(html).toContain('<img src="https://accqui.com/partner-logos/the-med.png" alt="" width="48" height="48"');
     expect(html).toContain("PARTNER BRAND");
+  });
+
+  it("states when a voucher can be used and its conditions in full-size text, not only in the small print", () => {
+    const rendered = template.render({ vouchers: [{ ...pass, when: "Monday to Friday, 12pm to 5pm", conditions: "Minimum spend £30. Not with <any> other offer." }] });
+    expect(rendered.html).toContain("<b>When:</b> Monday to Friday, 12pm to 5pm</p>");
+    expect(rendered.html).toContain("<b>Conditions:</b> Minimum spend £30. Not with &lt;any&gt; other offer.</p>");
+    expect(rendered.text).toContain("  When: Monday to Friday, 12pm to 5pm");
+    expect(rendered.text).toContain("  Conditions: Minimum spend £30. Not with <any> other offer.");
+    const plain = template.render({ vouchers: [pass] });
+    expect(plain.html).not.toContain("<b>When:</b>");
+    expect(plain.html).not.toContain("<b>Conditions:</b>");
   });
 
   it("shows no partner logo unless it is Accqui's own PNG copy", () => {

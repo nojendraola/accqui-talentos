@@ -1,7 +1,7 @@
 import "server-only";
 
 import { sendTemplateWithResult } from "@/lib/email/resend";
-import { DESK_RETENTION_MONTHS, VOUCHER_VALID_UNTIL_LABEL, findDeskOffer, findDeskPartner } from "./catalogue";
+import { DESK_RETENTION_MONTHS, VOUCHER_VALID_UNTIL_LABEL, findDeskOffer, findDeskPartner, passDetails } from "./catalogue";
 import { voucherEmailKey } from "./email-key";
 import { setEmailStatus, type IssuedVoucher } from "./repository";
 
@@ -43,6 +43,7 @@ export async function emailVouchers(recipient: {
         validUntil: VOUCHER_VALID_UNTIL_LABEL,
         where: partner?.where ?? "",
         terms: voucher.terms ?? offer?.terms ?? "",
+        ...passDetails(voucher.offerKey, voucher.terms),
         ...(partner?.website ? { website: partner.website } : {}),
         ...(partner?.logo ? { logo: { url: `${SITE}${partner.logo.src}`, width: partner.logo.width, height: partner.logo.height } } : {}),
       };

@@ -1423,7 +1423,7 @@ const eventsTickets: EmailTemplate = {
 };
 
 type OfferVoucherLogo = { url: string; width: number; height: number };
-type OfferVoucherVar = { code: string; partnerName: string; offerTitle: string; validUntil: string; where: string; terms: string; website?: string; logo?: OfferVoucherLogo };
+type OfferVoucherVar = { code: string; partnerName: string; offerTitle: string; validUntil: string; where: string; terms: string; when?: string; conditions?: string; website?: string; logo?: OfferVoucherLogo };
 
 /** Only Accqui's own copies of partner logos: PNG, because Gmail and Outlook do not show SVG. */
 const PARTNER_LOGO_URL = /^https:\/\/accqui\.com\/partner-logos\/[a-z0-9-]+\.png$/;
@@ -1449,6 +1449,8 @@ function offerVoucherList(value: unknown): OfferVoucherVar[] {
     const code = String(record.code ?? "");
     if (!/^ACV-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$/.test(code)) return [];
     const website = String(record.website ?? "");
+    const when = String(record.when ?? "").trim();
+    const conditions = String(record.conditions ?? "").trim();
     const logo = offerVoucherLogo(record.logo);
     return [{
       code,
@@ -1457,6 +1459,8 @@ function offerVoucherList(value: unknown): OfferVoucherVar[] {
       validUntil: String(record.validUntil ?? ""),
       where: String(record.where ?? ""),
       terms: String(record.terms ?? ""),
+      ...(when ? { when } : {}),
+      ...(conditions ? { conditions } : {}),
       ...(website.startsWith("https://") ? { website } : {}),
       ...(logo ? { logo } : {}),
     }];
@@ -1478,7 +1482,7 @@ const offerVouchers: EmailTemplate = {
   variables: [
     { name: "recipientName", description: "The name given at the desk, if any.", sample: "Ola" },
     { name: "recipientEmail", description: "The address this email goes to, used to sign in to Rent Rewards.", sample: "ola@example.com" },
-    { name: "vouchers", description: "One boarding pass per offer given.", sample: [{ code: "ACV-7K3P2Q", partnerName: "UYARE", offerTitle: "25% off", validUntil: "26 October 2026", where: "UYARE, Victoria Gate, 3rd Floor, George Street, Leeds LS2 7AU", terms: "Sunday to Thursday. The business confirms eligible items. Limited to 30 people. Valid until 26 October 2026.", website: "https://uyare.co.uk/", logo: { url: "https://accqui.com/partner-logos/uyare.png", width: 183, height: 84 } }] },
+    { name: "vouchers", description: "One boarding pass per offer given.", sample: [{ code: "ACV-7K3P2Q", partnerName: "UYARE", offerTitle: "25% off", validUntil: "26 October 2026", where: "UYARE, Victoria Gate, 3rd Floor, George Street, Leeds LS2 7AU", terms: "Sunday to Thursday. The business confirms eligible items. Limited to 30 people. Valid until 26 October 2026.", when: "Sunday to Thursday", conditions: "The business confirms eligible items.", website: "https://uyare.co.uk/", logo: { url: "https://accqui.com/partner-logos/uyare.png", width: 183, height: 84 } }] },
     { name: "portalUrl", description: "Where the vouchers also appear once signed in.", sample: "https://accqui.com/app" },
     { name: "retentionNote", description: "How long the details are kept.", sample: "We keep your details for 12 months from the day you gave them to us." },
     { name: "supportEmail", description: "Where to write about a voucher.", sample: "support@accqui.com" },
@@ -1503,6 +1507,8 @@ const offerVouchers: EmailTemplate = {
       ...vouchers.flatMap((v) => [
         `${v.partnerName}: ${v.offerTitle}`,
         `  Voucher no. ${v.code} · valid until ${v.validUntil}`,
+        ...(v.when ? [`  When: ${v.when}`] : []),
+        ...(v.conditions ? [`  Conditions: ${v.conditions}`] : []),
         `  Where: ${v.where}`,
         `  Terms: ${v.terms}`,
         "",
@@ -1558,6 +1564,8 @@ const offerVouchers: EmailTemplate = {
           </table>
         </td></tr>
         <tr><td style="padding:4px 20px 18px;">
+          ${v.when ? `<p style="margin:0 0 8px;font-size:14px;line-height:1.55;color:${PLAY_INK};"><b>When:</b> ${escapeHtml(v.when)}</p>` : ""}
+          ${v.conditions ? `<p style="margin:0 0 8px;font-size:14px;line-height:1.55;color:${PLAY_INK};"><b>Conditions:</b> ${escapeHtml(v.conditions)}</p>` : ""}
           <p style="margin:0 0 8px;font-size:14px;line-height:1.55;color:${PLAY_INK};"><b>Where:</b> ${escapeHtml(v.where)}${v.website ? ` · <a href="${escapeHtml(v.website)}" style="color:${PLAY_BLUE};">website</a>` : ""}</p>
           <p style="margin:0;font-size:12px;line-height:1.55;color:${PLAY_MUTED};"><b>Terms:</b> ${escapeHtml(v.terms)}</p>
         </td></tr>

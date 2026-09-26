@@ -65,6 +65,13 @@ const weekdaysSplit = daily("12:00", "14:00", [1, 2, 3, 4, 5]).concat(daily("17:
 const ELIGIBLE = "The business confirms eligible items.";
 const FOOD_ONLY = "Food only. The business confirms eligible items.";
 const EXCEPT_TUESDAY: readonly Weekday[] = [0, 1, 3, 4, 5, 6];
+/** Indian Tiffin Room's pilot, agreed 26 Sep 2026: 100 winners, each with both vouchers. */
+const TIFFIN_ROOM_PILOT = {
+  when: "Monday to Friday, 12pm to 5pm",
+  days: [1, 2, 3, 4, 5] as readonly Weekday[],
+  limit: 100,
+  conditions: "Minimum spend £30. Food only, dine-in only: not drinks, takeaway or delivery. Not with any other discount or promotion.",
+} as const;
 
 const DEFINITIONS: readonly Definition[] = [
   {
@@ -194,7 +201,10 @@ const DEFINITIONS: readonly Definition[] = [
   {
     id: "indian-tiffin-room", name: "Indian Tiffin Room", category: "Indian restaurant", group: "Restaurants", tint: "#1F6F78",
     area: "Leeds city centre", address: "31-32 Park Row, Leeds", postcode: "LS1 5JD",
-    offers: [{ title: "30% off", days: EVERY_DAY, conditions: ELIGIBLE }],
+    offers: [
+      { title: "£12 off your first visit", ...TIFFIN_ROOM_PILOT },
+      { title: "£8 off your return visit", ...TIFFIN_ROOM_PILOT },
+    ],
   },
 ];
 
