@@ -7,14 +7,12 @@ import type { DeskRole } from "@/lib/offers-desk/access";
 import { sameContact } from "@/lib/offers-desk/contact";
 import type { DeskStaff, RecipientRow } from "@/lib/offers-desk/repository";
 import type { DeskStats } from "@/lib/offers-desk/stats";
-import { nextRotation, pointAt, segmentArc, wheelOffers } from "@/lib/offers-desk/wheel";
 import {
   grantDesk,
   issueToExistingPerson,
   resendPersonVouchers,
   revokeDesk,
   saveAtDesk,
-  spinWheel,
   updatePersonDetails,
   voidDeskVoucher,
   type DeskActionState,
@@ -33,7 +31,6 @@ export type DeskOfferView = {
 };
 
 const EMPTY: DeskActionState = { ok: false, message: "" };
-const SPIN_MS = 4800;
 const REFRESH_SECONDS = 20;
 
 function left(offer: DeskOfferView): number | undefined {
@@ -69,12 +66,11 @@ function IssuedCodes({ state }: { state: DeskActionState }) {
   </div>;
 }
 
-function OfferPicker({ offers, chosen, onToggle, excluded = [], won }: {
+function OfferPicker({ offers, chosen, onToggle, excluded = [] }: {
   offers: readonly DeskOfferView[];
   chosen: readonly string[];
   onToggle: (key: string, checked: boolean) => void;
   excluded?: readonly string[];
-  won?: string | undefined;
 }) {
   const partners = useMemo(() => [...new Set(offers.map((offer) => offer.partnerName))], [offers]);
   const selected = offers.filter((offer) => chosen.includes(offer.key));
@@ -87,107 +83,19 @@ function OfferPicker({ offers, chosen, onToggle, excluded = [], won }: {
         const isChosen = chosen.includes(offer.key);
         const full = remaining === 0;
         const already = excluded.includes(offer.key);
-        // A ticked offer stays tickable even if this page's count says full:
-        // the wheel picked it from fresher counts, and the save checks again.
+        // A ticked offer stays ticked (and is sent) if a refresh shows it has
+        // just filled up, so the save refuses it by name instead of dropping it.
         const disabled = already || (full && !isChosen);
         return <label key={offer.key} className={disabled ? "is-disabled" : undefined}>
           <input type="checkbox" name="offer" value={offer.key} disabled={disabled} checked={isChosen && !already}
             onChange={(event) => onToggle(offer.key, event.target.checked)} />
-          <span>{offer.title}{won === offer.key ? <em className="desk-won">Won on the wheel</em> : null}</span>
+          <span>{offer.title}</span>
           <small>{already ? "Already given" : remaining === undefined ? "No limit" : full ? "Limit reached" : `${remaining} left of ${offer.limit}`}</small>
         </label>;
       })}
     </div>)}
     {selected.length ? <div className="desk-terms"><span>Terms they are given</span>{selected.map((offer) => <p key={offer.key}><b>{offer.partnerName}, {offer.title}:</b> {offer.terms}</p>)}</div> : null}
   </fieldset>;
-}
-
-function wedge(index: number, count: number, radius = 96): string {
-  const { start, end } = segmentArc(index, count);
-  const a = pointAt(start, radius);
-  const b = pointAt(end, radius);
-  return `M100 100 L${a.x.toFixed(3)} ${a.y.toFixed(3)} A${radius} ${radius} 0 ${end - start > 180 ? 1 : 0} 1 ${b.x.toFixed(3)} ${b.y.toFixed(3)} Z`;
-}
-
-function shorten(name: string, max: number): string {
-  return name.length > max ? `${name.slice(0, max - 1).trimEnd()}…` : name;
-}
-
-/**
- * The wheel. The server picks the winner (equal odds across offers with
- * places left) and this only turns the wheel to it. The form is filled on a
- * timer, not on the animation's end event, which never fires when motion is
- * reduced or the tab is in the background.
- */
-function SpinWheel({ offers, disabled, onWin }: { offers: readonly DeskOfferView[]; disabled: boolean; onWin: (key: string) => void }) {
-  const [spin, setSpin] = useState<{ segments: string[]; winner: string } | null>(null);
-  const [rotation, setRotation] = useState(0);
-  const [phase, setPhase] = useState<"ready" | "asking" | "spinning" | "landed">("ready");
-  const [message, setMessage] = useState("");
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-
-  const byKey = useMemo(() => new Map(offers.map((offer) => [offer.key, offer])), [offers]);
-  // Once spun, the wheel keeps the segments the server spun, so a background
-  // refresh can never redraw it under the pointer mid-spin.
-  const segments = spin?.segments ?? wheelOffers(offers).map((offer) => offer.key);
-  const count = segments.length;
-  const fontSize = Math.min(9, Math.max(5.5, 115 / Math.max(count, 1)));
-  const busy = phase === "asking" || phase === "spinning";
-
-  async function start() {
-    window.clearTimeout(timer.current);
-    setPhase("asking");
-    setMessage("");
-    const result = await spinWheel().catch(() => ({ ok: false as const, message: "The wheel could not reach the desk. Check the connection and spin again." }));
-    if (!result.ok) {
-      setPhase("ready");
-      setMessage(result.message);
-      return;
-    }
-    const index = result.segments.indexOf(result.winner);
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setSpin(result);
-    setRotation((current) => nextRotation(current, index, result.segments.length, 6, Math.random() * 0.7 - 0.35));
-    setPhase("spinning");
-    timer.current = window.setTimeout(() => {
-      const offer = byKey.get(result.winner);
-      setPhase("landed");
-      setMessage(offer ? `${offer.partnerName}: ${offer.title}` : "An offer");
-      onWin(result.winner);
-    }, reduced ? 0 : SPIN_MS + 120);
-  }
-
-  return <div className="desk-wheel">
-    <div className="desk-wheel__stage">
-      <div className="desk-wheel__disc" style={{ transform: `rotate(${rotation}deg)`, transitionDuration: `${SPIN_MS}ms` }}>
-        <svg viewBox="0 0 200 200" aria-hidden focusable="false">
-          {count === 0 ? <circle cx="100" cy="100" r="96" fill="#d9dce3" /> : segments.map((key, index) => {
-            const offer = byKey.get(key);
-            const tint = offer?.tint ?? "#0f111e";
-            const middle = segmentArc(index, count).middle;
-            return <g key={`${key}-${index}`}>
-              {count === 1 ? <circle cx="100" cy="100" r="96" fill={tint} /> : <path d={wedge(index, count)} fill={tint} stroke="#fff" strokeWidth="0.8" />}
-              <text x="190" y="100" transform={`rotate(${middle - 90} 100 100)`} textAnchor="end" dominantBaseline="central"
-                fontSize={fontSize} fontWeight="800" fill={offer?.ink ?? "#fff"}>{shorten(offer?.partnerName ?? "", 17)}</text>
-            </g>;
-          })}
-          <circle cx="100" cy="100" r="96" fill="none" stroke="#0f111e" strokeWidth="2" />
-        </svg>
-      </div>
-      <span className="desk-wheel__hub" aria-hidden />
-      <span className="desk-wheel__pointer" aria-hidden />
-    </div>
-    <div className="desk-wheel__side">
-      <p className="desk-hint">Equal chance for every offer that still has places. Full offers are left off the wheel.</p>
-      <button className="market-button market-button--ink" type="button" onClick={start} disabled={disabled || busy || count === 0}>
-        {phase === "asking" ? "Spinning…" : phase === "spinning" ? "Spinning…" : phase === "landed" ? "Spin again" : "Spin the wheel"}
-      </button>
-      <p className={phase === "landed" ? "desk-wheel__result" : "desk-hint"} role="status" aria-live="polite">
-        {phase === "landed" ? <>Won <b>{message}</b>. It is ticked in the form below.</> : message || (count === 0 ? "Every offer has reached its limit." : "")}
-      </p>
-    </div>
-  </div>;
 }
 
 function DuplicateWarning({ matches, chosen, pending, differentPerson, onDifferentPerson, onAdd, serverSaysDuplicate }: {
@@ -212,7 +120,7 @@ function DuplicateWarning({ matches, chosen, pending, differentPerson, onDiffere
         <span>{[person.email, person.phone].filter(Boolean).join(" · ")}</span>
         {active.length ? <ul>{active.map((voucher) => <li key={voucher.id}><code>{voucher.code}</code> {voucher.partnerName}: {voucher.offerTitle}</li>)}</ul> : <span>No vouchers yet.</span>}
         <small>{person.email && person.emailConsent ? `New vouchers are emailed to ${person.email}.` : "Nothing is emailed: their record has no email agreement. Use Edit details on their card to fix that."}</small>
-        {clash.length ? <small className="desk-error">They already have {clash.length === 1 ? "one of the ticked offers" : "some of the ticked offers"}. Untick it, or spin again.</small> : null}
+        {clash.length ? <small className="desk-error">They already have {clash.length === 1 ? "one of the ticked offers" : "some of the ticked offers"}. Untick it.</small> : null}
         <button className="market-button market-button--ink" type="button" disabled={pending || chosen.length === 0 || clash.length > 0} onClick={() => onAdd(person.id)}>
           {chosen.length === 0 ? "Tick an offer to add it to them" : `Add the ticked offer${chosen.length === 1 ? "" : "s"} to ${person.fullName ?? "them"}`}
         </button>
@@ -233,17 +141,13 @@ function NewPersonForm({ submissionKey, offers, people, state, dispatch, pending
   const formRef = useRef<HTMLFormElement>(null);
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [picked, setPicked] = useState<string[]>([]);
-  const [won, setWon] = useState<string | undefined>();
-  const [spun, setSpun] = useState(false);
+  const [chosen, setChosen] = useState<string[]>([]);
   const [differentPerson, setDifferentPerson] = useState(false);
-  const chosen = useMemo(() => (won && !picked.includes(won) ? [...picked, won] : picked), [picked, won]);
   const matches = useMemo(() => people.filter((person) => sameContact({ email, phone }, person)).slice(0, 3), [people, email, phone]);
   const blocked = matches.length > 0 && !differentPerson;
 
   function toggle(key: string, checked: boolean) {
-    if (!checked && key === won) setWon(undefined);
-    setPicked((items) => (checked ? [...items.filter((item) => item !== key), key] : items.filter((item) => item !== key)));
+    setChosen((items) => (checked ? [...items.filter((item) => item !== key), key] : items.filter((item) => item !== key)));
   }
 
   function addToExisting(personId: string) {
@@ -257,7 +161,6 @@ function NewPersonForm({ submissionKey, offers, people, state, dispatch, pending
 
   return <form ref={formRef} className="desk-form" onSubmit={blocked ? (event) => event.preventDefault() : submitWith(dispatch, () => ({ intent: "new" }))}>
     <input type="hidden" name="submissionKey" value={submissionKey} />
-    <SpinWheel offers={offers} disabled={pending} onWin={(key) => { setWon(key); setSpun(true); }} />
     <div className="desk-fields">
       <label>Name<input name="fullName" autoComplete="off" maxLength={200} /></label>
       <label>Email<input name="email" type="email" inputMode="email" autoComplete="off" maxLength={320} value={email} onChange={(event) => setEmail(event.target.value)} /></label>
@@ -267,12 +170,12 @@ function NewPersonForm({ submissionKey, offers, people, state, dispatch, pending
     <DuplicateWarning matches={matches} chosen={chosen} pending={pending} differentPerson={differentPerson}
       onDifferentPerson={setDifferentPerson} onAdd={addToExisting} serverSaysDuplicate={Boolean(state.duplicate)} />
     <div className="desk-ticks">
-      <label><input type="checkbox" name="spunWheel" checked={spun} onChange={(event) => setSpun(event.target.checked)} /> Spun the wheel</label>
+      <label><input type="checkbox" name="spunWheel" /> Spun the wheel</label>
       <label><input type="checkbox" name="gaveFeedback" /> Gave feedback</label>
       <label><input type="checkbox" name="emailConsent" /> Agreed to get their voucher by email</label>
       <label><input type="checkbox" name="marketingConsent" /> Happy to hear about Rent Rewards</label>
     </div>
-    <OfferPicker offers={offers} chosen={chosen} onToggle={toggle} won={won} />
+    <OfferPicker offers={offers} chosen={chosen} onToggle={toggle} />
     <label className="desk-notes">Notes (optional)<textarea name="notes" rows={2} maxLength={1000} /></label>
     <button className="market-button market-button--ink" type="submit" disabled={pending || blocked}>
       {pending ? "Saving…" : blocked ? "Already on the desk: add to them above" : "Save and issue vouchers"}

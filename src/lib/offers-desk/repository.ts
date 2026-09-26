@@ -175,11 +175,6 @@ async function activeVoucherFacts(): Promise<VoucherFact[]> {
 const OFFER_KEYS = DESK_OFFERS.map((offer) => offer.key);
 const PARTNERS = [...new Map(DESK_OFFERS.map((offer) => [offer.partnerId, { id: offer.partnerId, name: offer.partnerName }])).values()];
 
-/** Vouchers given per offer (void ones excluded), for the limit counters and the wheel. */
-export async function issuedCounts(): Promise<Map<string, number>> {
-  return countByOffer(await activeVoucherFacts(), OFFER_KEYS);
-}
-
 async function countPeople(flag?: "spun_wheel" | "gave_feedback"): Promise<number> {
   const query = deskDb().from("offer_recipients").select("id", { count: "exact", head: true });
   const { count, error } = await (flag ? query.eq(flag, true) : query);

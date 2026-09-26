@@ -1,9 +1,9 @@
 "use server";
 
-import { randomInt, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { DeskAccessError, requireDeskSuperAdmin, requireOffersDesk } from "@/lib/offers-desk/access";
-import { DESK_OFFERS, findDeskOffer } from "@/lib/offers-desk/catalogue";
+import { findDeskOffer } from "@/lib/offers-desk/catalogue";
 import { emailVouchers, type EmailOutcome } from "@/lib/offers-desk/email";
 import {
   DeskError,
@@ -12,7 +12,6 @@ import {
   findDuplicateRecipients,
   getRecipient,
   grantDeskAccess,
-  issuedCounts,
   markRecipientFlags,
   revokeDeskAccess,
   updateRecipientContact,
@@ -27,7 +26,6 @@ import {
   parseSubmissionKey,
   parseUuid,
 } from "@/lib/offers-desk/validation";
-import { wheelOffers } from "@/lib/offers-desk/wheel";
 
 // Every action re-checks desk access itself: a server action can be called
 // without ever loading the page, so the page's own check protects nothing here.
@@ -225,26 +223,6 @@ export async function resendPersonVouchers(_previous: DeskActionState, form: For
     return { ok: email === "sent", message: resendMessage[email], email, nextResendKey: email === "failed" ? retryKey : randomUUID() };
   } catch (error) {
     return { ...failure(error), nextResendKey: retryKey };
-  }
-}
-
-export type SpinResult = { ok: true; segments: string[]; winner: string } | { ok: false; message: string };
-
-/**
- * Spins the desk wheel. The winner is picked here, from counts read now, with
- * equal odds across every offer that still has places, so the wheel cannot
- * land on a full offer and a browser cannot choose its own prize.
- */
-export async function spinWheel(): Promise<SpinResult> {
-  try {
-    await requireOffersDesk();
-    const counts = await issuedCounts();
-    const open = wheelOffers(DESK_OFFERS.map((offer) => ({ key: offer.key, limit: offer.limit, issued: counts.get(offer.key) ?? 0 })));
-    const winner = open[randomInt(Math.max(open.length, 1))];
-    if (!winner) return { ok: false, message: "Every offer has reached its limit, so there is nothing left to win." };
-    return { ok: true, segments: open.map((offer) => offer.key), winner: winner.key };
-  } catch (error) {
-    return { ok: false, message: failure(error).message };
   }
 }
 

@@ -8,7 +8,6 @@ import { duplicateIds, normalisePhone, sameContact } from "@/lib/offers-desk/con
 import { voucherEmailKey } from "@/lib/offers-desk/email-key";
 import { countByOffer, summariseVouchers } from "@/lib/offers-desk/stats";
 import { parseContact, parseFlags, parseOffers, parseRecipient, parseResendKey, parseSubmissionKey, parseUuid } from "@/lib/offers-desk/validation";
-import { nextRotation, pointAt, restingAngle, segmentArc, segmentAt, wheelOffers } from "@/lib/offers-desk/wheel";
 import { LEEDS_PARTNER_SHOWCASE } from "@/lib/rewards/partner-showcase";
 
 const form = (entries: Record<string, string | string[]>) => {
@@ -179,54 +178,6 @@ describe("fixing details and resending", () => {
     expect(voucherEmailKey("person", ids, "ola@exmaple.com", "resend-1")).toBe(voucherEmailKey("person", ids, "ola@exmaple.com", "resend-1"));
     expect(voucherEmailKey("person", ids, "ola@exmaple.com", "resend-2")).not.toBe(voucherEmailKey("person", ids, "ola@exmaple.com", "resend-1"));
     expect(first).toMatch(/^offer-vouchers:person:[0-9a-f]{24}$/);
-  });
-});
-
-describe("spin the wheel", () => {
-  it("only puts offers with places left on the wheel", () => {
-    const offers = [
-      { key: "full", limit: 10, issued: 10 },
-      { key: "open", limit: 10, issued: 9 },
-      { key: "unlimited", issued: 500 },
-      { key: "over", limit: 5, issued: 7 },
-    ];
-    expect(wheelOffers(offers).map((offer) => offer.key)).toEqual(["open", "unlimited"]);
-  });
-
-  it("draws in clock degrees: 0 at 12 o'clock, 90 at 3 o'clock", () => {
-    const top = pointAt(0, 96);
-    const right = pointAt(90, 96);
-    const bottom = pointAt(180, 96);
-    expect([top.x, top.y].map((n) => Math.round(n))).toEqual([100, 4]);
-    expect([right.x, right.y].map((n) => Math.round(n))).toEqual([196, 100]);
-    expect([bottom.x, bottom.y].map((n) => Math.round(n))).toEqual([100, 196]);
-    expect(segmentArc(1, 4)).toEqual({ start: 90, end: 180, middle: 135 });
-  });
-
-  it("always stops with the server's winner under the pointer, wherever it started", () => {
-    for (let count = 1; count <= 25; count += 1) {
-      for (let index = 0; index < count; index += 1) {
-        for (const offset of [-0.35, 0, 0.35, -2, 2]) {
-          expect(segmentAt(restingAngle(index, count, offset), count)).toBe(index);
-          for (const start of [0, 37.5, 359.9, 2193.4, -45]) {
-            const rotation = nextRotation(start, index, count, 6, offset);
-            expect(rotation).toBeGreaterThan(start + 5 * 360);
-            expect(segmentAt(rotation, count)).toBe(index);
-          }
-        }
-      }
-    }
-  });
-
-  it("puts the middle of the segment it draws under the pointer", () => {
-    // The drawing places segment i between segmentArc(i).start and .end; turning
-    // the wheel by restingAngle(i) must bring that arc's middle to 12 o'clock.
-    for (const count of [2, 7, 19]) {
-      for (let index = 0; index < count; index += 1) {
-        const settled = (segmentArc(index, count).middle + restingAngle(index, count)) % 360;
-        expect(Math.min(settled, 360 - settled)).toBeCloseTo(0, 9);
-      }
-    }
   });
 });
 
