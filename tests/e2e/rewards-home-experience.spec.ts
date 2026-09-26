@@ -103,13 +103,36 @@ test("mobile hero keeps its copy, navigation and 3D scene inside the viewport", 
   expect(layout.menuLeft).toBeGreaterThanOrEqual(0);
   expect(layout.menuRight).toBeLessThanOrEqual(layout.viewport);
   expect(layout.worldHeight).toBeGreaterThanOrEqual(740);
-  const renderState = await page.locator(".rh-world").getAttribute("data-render-state");
-  expect(renderState).toMatch(/^(animated|fallback)$/);
-  if (renderState === "animated") {
-    await expect(page.locator(".rh-world canvas")).toHaveCount(1);
-  } else {
-    await expect(page.locator(".rh-world__fallback")).toBeVisible();
-  }
+  // The scene is server-rendered as "fallback" (a card) and switches to
+  // "animated", or "static" for reduced motion or a hidden tab, once WebGL is
+  // ready. The engine starts in one long synchronous task, and Playwright's
+  // page commands queue behind page tasks, so two separate reads can straddle
+  // it: the state read as "fallback", then the card checked after the switch
+  // hid it. Read the state and what it shows in ONE evaluate, and retry until
+  // the snapshot shows either the scene or the card.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const world = document.querySelector<HTMLElement>(".rh-world");
+          const state = world?.dataset.renderState;
+          const canvases = world?.querySelectorAll("canvas").length ?? 0;
+          const card = world?.querySelector<HTMLElement>(".rh-world__fallback");
+          const box = card?.getBoundingClientRect();
+          const cardShown = Boolean(
+            card && box && box.width > 0 && box.height > 0 &&
+              getComputedStyle(card).display !== "none" &&
+              getComputedStyle(card).visibility !== "hidden",
+          );
+          if (state === "animated" || state === "static") {
+            return canvases === 1 ? "scene" : `${state} with ${canvases} canvases`;
+          }
+          if (state === "fallback") return cardShown ? "fallback card" : "fallback card hidden";
+          return `unexpected render state: ${state}`;
+        }),
+      { message: "the hero shows its 3D scene or its fallback card", timeout: 10_000 },
+    )
+    .toMatch(/^(scene|fallback card)$/);
 });
 
 test("the core page and native FAQ work without JavaScript", async ({
