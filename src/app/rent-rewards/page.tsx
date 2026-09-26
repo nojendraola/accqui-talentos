@@ -2,14 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BadgePoundSterling, ShieldCheck, Store, Ticket } from "lucide-react";
 import { PartnerShowcase } from "@/components/marketing/PartnerShowcase";
+import { OfferSteps } from "@/components/marketing/PartnerShowcaseParts";
+import { ShareLinkButton } from "@/components/marketing/ShareLinkButton";
 import { Logo } from "@/components/ui/Logo";
-import { LEEDS_PARTNER_SHOWCASE, SHOWCASE_OFFER_WINDOW_LABEL, londonToday } from "@/lib/rewards/partner-showcase";
+import { LEEDS_PARTNER_SHOWCASE, SHOWCASE_OFFER_WINDOW_LABEL, SHOWCASE_PATH, londonNow } from "@/lib/rewards/partner-showcase";
 
-// Dynamic so "Available today" follows the venue's own calendar day.
+// Dynamic so "Offer today" and "Open now" follow the venue's own clock.
 export const dynamic = "force-dynamic";
+const description = "See what Accqui's Leeds partners are offering, open to everyone, and earn rewards on the rent you already pay.";
 export const metadata: Metadata = {
   title: "Rent Rewards and local offers",
-  description: "See what Accqui's Leeds partners are offering, open to everyone, and earn rewards on the rent you already pay.",
+  description,
+  openGraph: { title: "Leeds partner offers · Accqui", description, type: "website", url: SHOWCASE_PATH },
+  twitter: { card: "summary_large_image", title: "Leeds partner offers · Accqui", description },
 };
 
 const steps = [
@@ -20,7 +25,7 @@ const steps = [
 ];
 
 export default function RentRewardsLanding() {
-  const today = londonToday();
+  const now = londonNow();
 
   return <main className="marketplace">
     <nav className="market-nav" aria-label="Accqui Rent Rewards">
@@ -31,17 +36,23 @@ export default function RentRewardsLanding() {
 
     <header className="market-work-head">
       <div><span className="market-kicker">Accqui Rent Rewards</span><h1>Rent paid.<br />Something back.</h1></div>
-      <div><p>Explore where Accqui Points can take you. The Leeds partner offers below are open to everyone, with no account or points needed.</p><div className="market-actions"><Link className="market-button market-button--ink" href="/auth/signup?next=/app/rent">Start earning free <ArrowRight size={15} aria-hidden /></Link><Link className="market-button market-button--line" href="/auth/signin?next=/app/discover">Sign in</Link></div></div>
+      <div><p>Explore where Accqui Points can take you. The Leeds partner offers below are open to everyone, with no account or points needed. Rent checks open soon.</p><div className="market-actions"><Link className="market-button market-button--ink" href="/auth/signup?next=/app/rent">Join free <ArrowRight size={15} aria-hidden /></Link><Link className="market-button market-button--line" href="/auth/signin?next=/app/discover">Sign in</Link></div></div>
     </header>
 
     <section className="market-section market-section--catalogue" id="live-rewards">
       <div className="market-section__head"><div><span className="market-kicker">Participating places</span><h2>Live partners and offers.</h2></div><p>Open to everyone from {SHOWCASE_OFFER_WINDOW_LABEL}. Mention Accqui when you pay; each business confirms which items are included.</p></div>
-      <PartnerShowcase partners={LEEDS_PARTNER_SHOWCASE} today={today} />
+      <OfferSteps />
+      <div className="market-showcase-share"><ShareLinkButton path={`${SHOWCASE_PATH}#live-rewards`} title="Leeds partner offers · Accqui" text={`Open offers at ${LEEDS_PARTNER_SHOWCASE.length} Leeds places. Mention Accqui when you pay.`} label="Share these offers" /></div>
+      <PartnerShowcase partners={LEEDS_PARTNER_SHOWCASE} now={now} />
+      <aside className="market-showcase-cta" aria-label="For businesses">
+        <div><span>Run a Leeds business?</span><h3>Be where renters decide what’s next.</h3><p>Offer terms and limits are agreed with you before anything goes live.</p></div>
+        <Link className="market-button market-button--mint" href="/partners">Become a partner <ArrowRight size={15} aria-hidden /></Link>
+      </aside>
     </section>
 
     <section className="market-section"><div className="market-section__head"><div><span className="market-kicker">How it works</span><h2>One clear journey.</h2></div><p>Rent is verified before points are added. Businesses never receive your rent evidence.</p></div><div className="market-steps">{steps.map(({ icon: Icon, title, copy }, index) => <article key={title}><span>0{index + 1}</span><Icon size={22} aria-hidden /><h3>{title}</h3><p>{copy}</p></article>)}</div></section>
 
-    <section className="market-close"><span className="market-kicker">Your rent already leaves your account</span><h2>It might as well bring something back.</h2><p>Join free, verify an eligible rent payment and discover where your points can take you.</p><Link className="market-button market-button--mint" href="/auth/signup?next=/app/rent">Join Accqui free <ArrowRight size={15} aria-hidden /></Link></section>
+    <section className="market-close"><span className="market-kicker">Your rent already leaves your account</span><h2>It might as well bring something back.</h2><p>Join free today. Rent checks open soon, and the partner offers above are open to everyone now.</p><Link className="market-button market-button--mint" href="/auth/signup?next=/app/rent">Join Accqui free <ArrowRight size={15} aria-hidden /></Link></section>
     <footer className="market-footer"><Logo variant="wordmark" size="sm" href="/" /><div><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/support">Support</Link><Link href="/partners">For businesses</Link></div></footer>
   </main>;
 }
