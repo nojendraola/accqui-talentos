@@ -96,6 +96,11 @@ describe("Leeds partner showcase", () => {
     expect(hoursLabel(byId("kesar"), 1)).toBe("Closed");
     expect(hoursLabel(byId("haute-dolci"), 5)).toBe("12:00–midnight");
     expect(hoursLabel(byId("dastaan"), 6)).toBe("12:30–22:30");
+    expect(hoursLabel(byId("hyde-park-cafe"), 3)).toBe("08:00–17:00");
+    expect(hoursLabel(byId("hyde-park-cafe"), 4)).toBe("08:00–22:30");
+    expect(byId("hyde-park-cafe")).toMatchObject({ address: "6 Headingley Lane, Hyde Park, Leeds", postcode: "LS6 2AS" });
+    expect(byId("habibi")).toMatchObject({ address: "Victoria Gate, 3rd Floor Rooftop, George Street, Leeds", postcode: "LS2 7AU" });
+    expect(byId("habibi").hours).toBeUndefined();
     for (const partner of LEEDS_PARTNER_SHOWCASE.filter((item) => !item.hours?.length)) {
       expect(hoursLabel(partner, 1)).toBeUndefined();
       expect(openStatus(partner, londonNow())).toBeUndefined();
@@ -116,7 +121,7 @@ describe("Leeds partner showcase", () => {
     expect(LEEDS_PARTNER_SHOWCASE.filter((partner) => partner.logo).map((partner) => partner.id)).toEqual(
       expect.arrayContaining([
         "uyare", "tharavadu", "the-med", "punjabi-heaven", "crumbb", "m-plus-matcha", "suraj", "indian-kirana",
-        "kesar", "haute-dolci", "yed-care", "dastaan", "akshar-supermarket", "indian-tiffin-room",
+        "kesar", "haute-dolci", "yed-care", "dastaan", "akshar-supermarket", "indian-tiffin-room", "hyde-park-cafe", "habibi",
       ]),
     );
   });
