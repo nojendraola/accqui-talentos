@@ -1,6 +1,8 @@
+import type { PartnerLogo } from "@/lib/rewards/partner-logos";
 import {
   LEEDS_PARTNER_SHOWCASE,
   SHOWCASE_OFFER_WINDOW,
+  findShowcasePartner,
   offerLimitLabel,
   partnerPath,
   type ShowcaseOffer,
@@ -14,6 +16,13 @@ import {
 
 export const VOUCHER_VALID_UNTIL = SHOWCASE_OFFER_WINDOW.to;
 export const VOUCHER_VALID_UNTIL_LABEL = "26 October 2026";
+
+/**
+ * How long the desk keeps a person's details, counted from the day they gave
+ * them. Stated in the voucher email and the privacy notice. People emailed
+ * before this went live on 26 September 2026 were told 26 November 2026.
+ */
+export const DESK_RETENTION_MONTHS = 12;
 
 /** Accqui's own voucher rules, added to every partner offer's conditions. */
 export const VOUCHER_RULES = "Show this voucher on paper or in the email, and mention Accqui before you pay. One voucher per offer per person. Single use, with no cash alternative.";
@@ -62,4 +71,25 @@ export const DESK_OFFERS: readonly DeskOffer[] = LEEDS_PARTNER_SHOWCASE.flatMap(
 
 export function findDeskOffer(key: string): DeskOffer | undefined {
   return DESK_OFFERS.find((offer) => offer.key === key);
+}
+
+export type DeskPartner = {
+  readonly id: string;
+  readonly name: string;
+  readonly where: string;
+  readonly website?: string;
+  readonly logo?: PartnerLogo;
+};
+
+/** A partner's redemption details by id, so a voucher still finds them after its offer is renamed or split. */
+export function findDeskPartner(partnerId: string): DeskPartner | undefined {
+  const partner = findShowcasePartner(partnerId);
+  if (!partner) return undefined;
+  return {
+    id: partner.id,
+    name: partner.name,
+    where: whereToRedeem(partner),
+    ...(partner.link ? { website: partner.link.href } : {}),
+    ...(partner.logo ? { logo: partner.logo } : {}),
+  };
 }

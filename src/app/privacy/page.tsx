@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { RETENTION_POLICY } from "@/lib/constants/uploads";
+import { DESK_RETENTION_MONTHS } from "@/lib/offers-desk/catalogue";
 import { LEGAL, legalLine } from "@/lib/legal";
 import { buildMetadata } from "@/lib/seo";
 import { PublicNav } from "@/components/marketing/PublicNav";
@@ -143,6 +144,7 @@ export default function PrivacyPage() {
             <li><strong>Research data</strong>: anonymised after {RETENTION_POLICY.research_anonymise_months} months.</li>
             <li><strong>Audit logs</strong>: up to {RETENTION_POLICY.audit_logs_years} years. This is our chosen limit so security incidents and disputes about decisions can be investigated long after the fact.</li>
             <li><strong>Rewards account preferences</strong>: while your account is active, then deleted or anonymised after account closure.</li>
+            <li><strong>Details you give at an Accqui stand for a partner-offer voucher</strong>: {DESK_RETENTION_MONTHS} months from the day you gave them, unless you asked to hear about Rent Rewards, in which case until you ask us to stop.</li>
             <li><strong>Rewards ledger, voucher and validation records</strong>: only for the approved reconciliation, fraud-prevention, dispute and legal retention period, then deleted or anonymised. We will confirm that schedule before the public Rewards launch and update this notice if the period changes.</li>
           </ul>
 

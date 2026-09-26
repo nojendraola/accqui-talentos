@@ -31,7 +31,7 @@ export const LEGAL = {
   documentsUpdated: "5 September 2026",
   /** Privacy notice version date; separate because privacy can change without
       silently re-versioning the terms. */
-  privacyUpdated: "5 September 2026",
+  privacyUpdated: "26 September 2026",
 } as const;
 
 /**

@@ -1,4 +1,4 @@
-import { officialPartnerLogoAsset } from "./official-partner-brands";
+import { partnerLogo, type PartnerLogo } from "./partner-logos";
 
 // The Leeds partner offers shown on /rent-rewards. These are OPEN offers:
 // anyone can use one by mentioning Accqui when they pay, with no account and
@@ -50,14 +50,14 @@ export type ShowcasePartner = {
   readonly address?: string;
   readonly postcode?: string;
   readonly link?: { readonly href: string; readonly label: string };
-  readonly logoUrl?: string;
+  readonly logo?: PartnerLogo;
   readonly hours?: readonly OpeningPeriod[];
   readonly services?: readonly string[];
   readonly access?: string;
   readonly offers: readonly ShowcaseOffer[];
 };
 
-type Definition = Omit<ShowcasePartner, "logoUrl"> & { readonly brand?: string };
+type Definition = Omit<ShowcasePartner, "logo">;
 
 const daily = (opens: string, closes: string, days: readonly Weekday[] = EVERY_DAY): OpeningPeriod[] =>
   days.map((day) => ({ day, opens, closes }));
@@ -68,7 +68,7 @@ const EXCEPT_TUESDAY: readonly Weekday[] = [0, 1, 3, 4, 5, 6];
 
 const DEFINITIONS: readonly Definition[] = [
   {
-    id: "uyare", brand: "uyare", name: "UYARE", category: "South Indian restaurant & rooftop bar", group: "Restaurants", tint: "#16324F",
+    id: "uyare", name: "UYARE", category: "South Indian restaurant & rooftop bar", group: "Restaurants", tint: "#16324F",
     area: "Leeds city centre", address: "Victoria Gate, 3rd Floor, George Street, Leeds", postcode: "LS2 7AU",
     link: { href: "https://uyare.co.uk/", label: "Website" },
     hours: [...weekdaysSplit, ...daily("12:00", "22:00", [6]), ...daily("12:00", "20:00", [0])],
@@ -76,7 +76,7 @@ const DEFINITIONS: readonly Definition[] = [
     offers: [{ title: "25% off", when: "Sunday to Thursday", days: [0, 1, 2, 3, 4], limit: 30, conditions: ELIGIBLE }],
   },
   {
-    id: "tharavadu", brand: "tharavadu", name: "Tharavadu", category: "Keralan restaurant", group: "Restaurants", tint: "#B8492F",
+    id: "tharavadu", name: "Tharavadu", category: "Keralan restaurant", group: "Restaurants", tint: "#B8492F",
     area: "Leeds city centre", address: "7–8 Mill Hill, Leeds", postcode: "LS1 5DQ",
     link: { href: "https://www.tharavadurestaurants.com/", label: "Website" },
     hours: [...weekdaysSplit, ...daily("12:00", "22:00", [6])],
@@ -85,7 +85,7 @@ const DEFINITIONS: readonly Definition[] = [
     offers: [{ title: "10% off", when: "Monday to Wednesday", days: [1, 2, 3], limit: 30, conditions: ELIGIBLE }],
   },
   {
-    id: "the-med", brand: "the-med", name: "The Med Greek Street Food", category: "Greek & Mediterranean street food", group: "Restaurants", tint: "#227C9D",
+    id: "the-med", name: "The Med Greek Street Food", category: "Greek & Mediterranean street food", group: "Restaurants", tint: "#227C9D",
     area: "Hyde Park", address: "1 The Crescent, Woodhouse, Leeds", postcode: "LS6 2NW",
     link: { href: "https://medgreekfood.uk/", label: "Website" },
     hours: daily("12:00", "22:00"),
@@ -93,7 +93,7 @@ const DEFINITIONS: readonly Definition[] = [
     offers: [{ title: "10% off the whole menu", when: "Every day", days: EVERY_DAY, forEveryone: true, conditions: ELIGIBLE }],
   },
   {
-    id: "punjabi-heaven", brand: "punjabi-heaven", name: "Punjabi Heaven", category: "Punjabi restaurant", group: "Restaurants", tint: "#E07A2D",
+    id: "punjabi-heaven", name: "Punjabi Heaven", category: "Punjabi restaurant", group: "Restaurants", tint: "#E07A2D",
     area: "Roundhay Road", address: "629 Roundhay Road, Leeds", postcode: "LS8 4AR",
     link: { href: "https://punjabiheaven.co.uk/", label: "Website" },
     hours: [...daily("17:00", "22:00", [1, 3, 4]), ...daily("17:00", "22:30", [5]), ...daily("13:00", "22:30", [6]), ...daily("13:00", "22:00", [0])],
@@ -104,14 +104,14 @@ const DEFINITIONS: readonly Definition[] = [
     ],
   },
   {
-    id: "crumbb", brand: "crumbb", name: "Crumbb", category: "Bakery & café", group: "Cafés & desserts", tint: "#C9876A",
+    id: "crumbb", name: "Crumbb", category: "Bakery & café", group: "Cafés & desserts", tint: "#C9876A",
     area: "Hyde Park", address: "154 Hyde Park Road, Woodhouse, Leeds", postcode: "LS6 1AF",
     link: { href: "https://www.instagram.com/crumbbbakehouse/", label: "Instagram" },
     hours: [...daily("10:00", "22:00", [2, 3, 4, 0]), ...daily("10:00", "23:00", [5]), ...daily("08:30", "23:00", [6])],
     offers: [{ title: "20% off", when: "Every day except Monday, when the café is closed", days: [0, 2, 3, 4, 5, 6], limit: 30, conditions: ELIGIBLE }],
   },
   {
-    id: "m-plus-matcha", brand: "m-plus-matcha", name: "M Plus Matcha", category: "Matcha drinks & gelato", group: "Cafés & desserts", tint: "#7DAA62",
+    id: "m-plus-matcha", name: "M Plus Matcha", category: "Matcha drinks & gelato", group: "Cafés & desserts", tint: "#7DAA62",
     area: "Woodhouse", address: "26 Blenheim Terrace, Woodhouse, Leeds", postcode: "LS2 9HD",
     link: { href: "https://mplusmatcha.com/", label: "Website" },
     hours: daily("10:30", "20:00"),
@@ -122,7 +122,7 @@ const DEFINITIONS: readonly Definition[] = [
     ],
   },
   {
-    id: "suraj", brand: "suraj", name: "Suraj", category: "Indian sweets, savouries & groceries", group: "Food & groceries", tint: "#D95D39",
+    id: "suraj", name: "Suraj", category: "Indian sweets, savouries & groceries", group: "Food & groceries", tint: "#D95D39",
     area: "Woodhouse", address: "1 Woodsley Green, Woodhouse, Leeds", postcode: "LS6 1SD",
     link: { href: "https://www.surajstore.co.uk/", label: "Website" },
     hours: [...daily("09:00", "20:00", [1, 2, 3, 4]), ...daily("09:00", "21:00", [5, 6, 0])],
@@ -130,10 +130,13 @@ const DEFINITIONS: readonly Definition[] = [
   },
   {
     // The owned website is not reliably reachable, so only directions are linked.
-    id: "indian-kirana", brand: "indian-kirana", name: "Indian Kirana", category: "Indian grocery & street food", group: "Food & groceries", tint: "#F0A13E",
+    id: "indian-kirana", name: "Indian Kirana", category: "Indian grocery & street food", group: "Food & groceries", tint: "#F0A13E",
     area: "Burley", address: "234 Cardigan Road, Burley, Leeds", postcode: "LS6 1QL",
     hours: [...daily("10:30", "22:00", [1, 2, 3, 4, 5, 6]), ...daily("11:00", "22:00", [0])],
-    offers: [{ title: "20% off food, plus a free paan", when: "Every day", days: EVERY_DAY, conditions: FOOD_ONLY }],
+    offers: [
+      { title: "20% off food", when: "Every day", days: EVERY_DAY, conditions: FOOD_ONLY },
+      { title: "Free paan", when: "Every day", days: EVERY_DAY, conditions: "The business confirms how it is claimed." },
+    ],
   },
   // Partners added from the owner's list of 26 Sep 2026. Address, hours and
   // website appear only where the business's own website confirms them;
@@ -190,11 +193,11 @@ const DEFINITIONS: readonly Definition[] = [
   },
 ];
 
-/** The brand key selects the logo, never the display name, so a renamed card keeps its logo. */
-export const LEEDS_PARTNER_SHOWCASE: readonly ShowcasePartner[] = DEFINITIONS.map(({ brand, ...partner }) => ({
-  ...partner,
-  ...(brand && officialPartnerLogoAsset(brand) ? { logoUrl: `/api/rewards/partner-logo?brand=${encodeURIComponent(brand)}` } : {}),
-}));
+/** The partner id selects the logo, never the display name, so a renamed card keeps its logo. */
+export const LEEDS_PARTNER_SHOWCASE: readonly ShowcasePartner[] = DEFINITIONS.map((partner) => {
+  const logo = partnerLogo(partner.id);
+  return logo ? { ...partner, logo } : partner;
+});
 
 export function findShowcasePartner(id: string): ShowcasePartner | undefined {
   return LEEDS_PARTNER_SHOWCASE.find((partner) => partner.id === id);
