@@ -136,12 +136,22 @@ Dual mode (Identity Platform plus a mirrored Supabase session) is **ruled out**:
    - Google: the browser gets a Google ID token from Google Identity Services, and the server verifies it (`google-auth-library`, audience = the OAuth client ID). It then finds the user by Google subject, else links a **Google-verified** email to the existing user, else creates a new registry user. Finally it mints a custom token and exchanges it (`accounts:signInWithCustomToken`) for the ID token that `createSessionCookie` needs.
    - The response sets `__session`. Server Actions keep Next.js's Origin check, so there is **no CSRF cookie and no session endpoint**. The browser never needs an Identity Platform API key.
 3. **Emails go through the app's working Resend path.** The Admin SDK generates the verification and password-reset action links, and the app sends them with new Accqui-branded templates in `EMAIL_TEMPLATES`. Identity Platform's own sender would be unbranded, and a custom SMTP sender would hit the same Resend-domain rejection as Supabase.
-4. **Blocker: the Rewards API.** `src/lib/rewards/gateway.ts` sends the user's **Supabase access token** to the separate Rewards service, which verifies Supabase JWTs. After the switch there is no Supabase session. Options, to agree before Phase 3:
-   - **(i)** The Rewards service also accepts Identity Platform ID tokens for the web tenant, checking issuer, audience and tenant.
-   - **(ii)** The gateway calls the Rewards service with its own service identity and asserts the user id. Every Rewards endpoint must then trust the gateway for identity.
-   - **(iii)** The web server mints a short-lived Supabase-format JWT for the Rewards call only.
-
-   Recommendation: (i). It keeps the Rewards service verifying end-user tokens itself, which matters for a financial service (ACC-003 and ACC-013). **The switch waits for this.**
+4. **The Rewards API. Owner chose option (i) on 26 September: the Rewards service also accepts Identity Platform tokens from the web tenant.**
+   - **What already exists.** The Rewards service (repository `accqui-mobile`, `backend/src/runtime/auth.ts` on `main`) has a population-aware Identity Platform verifier, `createIdentityPlatformVerifier(projectId, tenantId)`, which refuses tokens from any other tenant. It sits beside the Supabase verifier, and each token is routed by its issuer.
+   - **Requirements for the Rewards change** (a separate PR in `accqui-mobile`, with its own tests and staging acceptance; it is a financial service):
+     - **R1. Member continuity.**
+       - Web ledgers are keyed `supabase:<uuid>` (`memberSubjectRef`). A web-tenant identity must resolve to that same key, which the registry invariant makes safe because the UID is the Supabase UUID. Mobile Firebase UIDs stay unprefixed, and they are never UUIDs, so the two namespaces cannot collide.
+       - A test must show the same member before and after the switch, and that a mobile token with the same subject resolves differently.
+     - **R2. Web gating still applies.**
+       - `requireSupabaseWriteCapability`, the web account-deletion gate and every `provider === 'supabase'` branch are web-account policy (ACC-014 kill switches). Web-tenant identities must be classified as web accounts, never as mobile Firebase ones.
+       - The classification comes from the token's tenant, not from the provider name.
+     - **R3. The real sign-in time.**
+       - The web server holds a session cookie, not an ID token. To call Rewards it mints a custom token and exchanges it for a 1-hour ID token, cached per user for about 50 minutes.
+       - That ID token's `auth_time` is the minting time, so the custom token carries the session's real `auth_time` as a developer claim. The Rewards service uses that claim, for web-tenant tokens only, in `assertRecentAuthentication`.
+       - Email verification comes from the `email_verified` claim, which is required for mutations as today.
+     - **R4. Two Identity Platform populations.** Mobile, which is project-level today, and the web tenant `Accqui-Web-kh3gz`. `IDENTITY_PLATFORM_TENANT_ID` is single-valued today, so this becomes explicit configuration and fails closed.
+     - **R5. The gateway.** `src/lib/rewards/gateway.ts` sends the minted web-tenant ID token when `ACCQUI_BROWSER_IDENTITY_MODE=identity-platform`, and the Supabase access token otherwise. The Rewards service keeps accepting Supabase tokens until phase 4.
+   - **The switch waits for this change** to be deployed to Rewards production and accepted on staging.
 
 ## Data-access inventory by query (26 September, from `main` at `2b13be9`)
 
