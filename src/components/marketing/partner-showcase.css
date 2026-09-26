@@ -1,5 +1,5 @@
 /* Leeds partner showcase on /rent-rewards and its partner pages. Everything else comes from public-marketplace.css. */
-.market-showcase-logo{display:grid;flex:none;place-items:center;width:64px;height:64px;padding:8px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px #0f111e1f}
+.market-showcase-logo{display:grid;flex:none;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;width:64px;height:64px;padding:8px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px #0f111e1f}
 .market-showcase-logo--large{width:104px;height:104px;padding:12px;border-radius:22px}
 .market-showcase-logo img{display:block;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain}
 .market-showcase-logo strong{color:var(--mi);font-size:10px;font-weight:800;line-height:1.15;text-align:center}
