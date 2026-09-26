@@ -5,7 +5,8 @@ import { randomUUID } from "node:crypto";
 import { Logo } from "@/components/ui/Logo";
 import { authorizeOffersDesk } from "@/lib/offers-desk/access";
 import { DESK_OFFERS } from "@/lib/offers-desk/catalogue";
-import { issuedCounts, listDeskStaff, listRecipients, type DeskStaff, type RecipientRow } from "@/lib/offers-desk/repository";
+import { findShowcasePartner, inkFor } from "@/lib/rewards/partner-showcase";
+import { deskOverview, listDeskStaff, listRecipients, type DeskStaff, type RecipientRow } from "@/lib/offers-desk/repository";
 import { OffersDesk, type DeskOfferView } from "./OffersDesk";
 import "./offers-desk.css";
 
@@ -30,12 +31,12 @@ export default async function OffersDeskPage() {
     return <Shell><section className="desk-card desk-empty"><h1>No access to the offers desk</h1><p>Ask an Accqui super admin to give your account desk access.</p></section></Shell>;
   }
 
-  let counts: Map<string, number>;
+  let overview: Awaited<ReturnType<typeof deskOverview>>;
   let people: RecipientRow[];
   let staff: DeskStaff[] = [];
   try {
-    [counts, people, staff] = await Promise.all([
-      issuedCounts(),
+    [overview, people, staff] = await Promise.all([
+      deskOverview(),
       listRecipients(),
       auth.ctx.role === "super_admin" ? listDeskStaff() : Promise.resolve([]),
     ]);
@@ -43,17 +44,22 @@ export default async function OffersDeskPage() {
     return <Shell role={auth.ctx.role}><section className="desk-card desk-empty"><h1>The desk could not load</h1><p>Nothing has been lost. Please refresh in a moment; if it keeps happening, tell an Accqui admin.</p></section></Shell>;
   }
 
-  const offers: DeskOfferView[] = DESK_OFFERS.map((offer) => ({
-    key: offer.key,
-    partnerId: offer.partnerId,
-    partnerName: offer.partnerName,
-    title: offer.title,
-    terms: offer.terms,
-    ...(offer.limit ? { limit: offer.limit } : {}),
-    issued: counts.get(offer.key) ?? 0,
-  }));
+  const offers: DeskOfferView[] = DESK_OFFERS.map((offer) => {
+    const tint = findShowcasePartner(offer.partnerId)?.tint ?? "#0f111e";
+    return {
+      key: offer.key,
+      partnerId: offer.partnerId,
+      partnerName: offer.partnerName,
+      title: offer.title,
+      terms: offer.terms,
+      ...(offer.limit ? { limit: offer.limit } : {}),
+      issued: overview.counts.get(offer.key) ?? 0,
+      tint,
+      ink: inkFor(tint),
+    };
+  });
 
   return <Shell role={auth.ctx.role}>
-    <OffersDesk offers={offers} people={people} staff={staff} role={auth.ctx.role} submissionKey={randomUUID()} />
+    <OffersDesk offers={offers} people={people} staff={staff} stats={overview.stats} role={auth.ctx.role} submissionKey={randomUUID()} />
   </Shell>;
 }

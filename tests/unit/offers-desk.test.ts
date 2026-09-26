@@ -4,7 +4,11 @@ import { describe, expect, it } from "vitest";
 import { getTemplate } from "@/lib/email/templates";
 import { DESK_OFFERS, VOUCHER_RULES, VOUCHER_VALID_UNTIL, findDeskOffer, offerSlug } from "@/lib/offers-desk/catalogue";
 import { VOUCHER_ALPHABET, VOUCHER_CODE_PATTERN, voucherCode } from "@/lib/offers-desk/codes";
-import { parseOffers, parseRecipient, parseSubmissionKey, parseUuid } from "@/lib/offers-desk/validation";
+import { duplicateIds, normalisePhone, sameContact } from "@/lib/offers-desk/contact";
+import { voucherEmailKey } from "@/lib/offers-desk/email-key";
+import { countByOffer, summariseVouchers } from "@/lib/offers-desk/stats";
+import { parseContact, parseFlags, parseOffers, parseRecipient, parseResendKey, parseSubmissionKey, parseUuid } from "@/lib/offers-desk/validation";
+import { nextRotation, pointAt, restingAngle, segmentArc, segmentAt, wheelOffers } from "@/lib/offers-desk/wheel";
 import { LEEDS_PARTNER_SHOWCASE } from "@/lib/rewards/partner-showcase";
 
 const form = (entries: Record<string, string | string[]>) => {
@@ -119,5 +123,136 @@ describe("offers desk migration", () => {
     expect(sql).toContain("submission_key text not null unique");
     expect(sql).toMatch(/^begin;$/m);
     expect(sql).toMatch(/^commit;$/m);
+  });
+});
+
+describe("duplicate warning", () => {
+  it("reads every common way of writing a UK mobile as the same number", () => {
+    for (const phone of ["07700 900123", "07700-900-123", "+44 7700 900123", "+447700900123", "0044 7700 900123", "+44 (0)7700 900123", "0044 (0) 7700 900123"]) {
+      expect(normalisePhone(phone)).toBe("07700900123");
+    }
+    expect(normalisePhone("0113 496 0000")).toBe("01134960000");
+    expect(normalisePhone("+44 113 496 0000")).toBe("01134960000");
+    expect(normalisePhone("")).toBeUndefined();
+    expect(normalisePhone(null)).toBeUndefined();
+  });
+
+  it("matches a person by email (any case) or phone, never by blanks or fragments", () => {
+    expect(sameContact({ email: "Ola@Example.com" }, { email: "ola@example.com" })).toBe(true);
+    expect(sameContact({ phone: "+44 7700 900123" }, { phone: "07700 900123" })).toBe(true);
+    expect(sameContact({ email: "ola@example.co" }, { email: "ola@example.com" })).toBe(false);
+    expect(sameContact({ phone: "0770" }, { phone: "0770" })).toBe(false);
+    expect(sameContact({}, { email: null, phone: null })).toBe(false);
+    expect(sameContact({ email: "", phone: "" }, { email: "", phone: "" })).toBe(false);
+  });
+
+  it("does not treat a replay of the same save as a duplicate of itself", () => {
+    const rows = [
+      { id: "a", email: "ola@example.com", phone: null, submission_key: "key-a" },
+      { id: "b", email: null, phone: "07700 900123", submission_key: "key-b" },
+      { id: "c", email: "someone@example.com", phone: "07700 900999", submission_key: "key-c" },
+    ];
+    expect(duplicateIds(rows, { email: "ola@example.com", phone: "+44 7700 900123" }, "key-new")).toEqual(["a", "b"]);
+    expect(duplicateIds(rows, { email: "ola@example.com" }, "key-a")).toEqual([]);
+    expect(duplicateIds(rows, { email: "new@example.com", phone: "07700 900000" }, "key-new")).toEqual([]);
+  });
+});
+
+describe("fixing details and resending", () => {
+  it("parses the edit form with the same rules as a new person", () => {
+    expect(parseContact(form({ fullName: " Ola ", email: " OLA@EXAMPLE.COM ", emailConsent: "on" }))).toEqual({
+      ok: true, value: { fullName: "Ola", email: "ola@example.com", emailConsent: true, marketingConsent: false },
+    });
+    expect(parseContact(form({ emailConsent: "on" })).ok).toBe(false);
+    expect(parseContact(form({ email: "ola@example" })).ok).toBe(false);
+    expect(parseFlags(form({ spunWheel: "on" }))).toEqual({ spunWheel: true, gaveFeedback: false });
+    expect(parseResendKey(form({ resendKey: "1b4e28ba-2fa1-11d2-883f-0016d3cca427" })).ok).toBe(true);
+    expect(parseResendKey(form({})).ok).toBe(false);
+  });
+
+  it("gives a corrected address or a new resend its own email, and a double tap the same one", () => {
+    const ids = ["v2", "v1"];
+    const first = voucherEmailKey("person", ids, "ola@exmaple.com");
+    expect(voucherEmailKey("person", ["v1", "v2"], "OLA@exmaple.com ")).toBe(first);
+    expect(voucherEmailKey("person", ids, "ola@example.com")).not.toBe(first);
+    expect(voucherEmailKey("person", ids, "ola@exmaple.com", "resend-1")).not.toBe(first);
+    expect(voucherEmailKey("person", ids, "ola@exmaple.com", "resend-1")).toBe(voucherEmailKey("person", ids, "ola@exmaple.com", "resend-1"));
+    expect(voucherEmailKey("person", ids, "ola@exmaple.com", "resend-2")).not.toBe(voucherEmailKey("person", ids, "ola@exmaple.com", "resend-1"));
+    expect(first).toMatch(/^offer-vouchers:person:[0-9a-f]{24}$/);
+  });
+});
+
+describe("spin the wheel", () => {
+  it("only puts offers with places left on the wheel", () => {
+    const offers = [
+      { key: "full", limit: 10, issued: 10 },
+      { key: "open", limit: 10, issued: 9 },
+      { key: "unlimited", issued: 500 },
+      { key: "over", limit: 5, issued: 7 },
+    ];
+    expect(wheelOffers(offers).map((offer) => offer.key)).toEqual(["open", "unlimited"]);
+  });
+
+  it("draws in clock degrees: 0 at 12 o'clock, 90 at 3 o'clock", () => {
+    const top = pointAt(0, 96);
+    const right = pointAt(90, 96);
+    const bottom = pointAt(180, 96);
+    expect([top.x, top.y].map((n) => Math.round(n))).toEqual([100, 4]);
+    expect([right.x, right.y].map((n) => Math.round(n))).toEqual([196, 100]);
+    expect([bottom.x, bottom.y].map((n) => Math.round(n))).toEqual([100, 196]);
+    expect(segmentArc(1, 4)).toEqual({ start: 90, end: 180, middle: 135 });
+  });
+
+  it("always stops with the server's winner under the pointer, wherever it started", () => {
+    for (let count = 1; count <= 25; count += 1) {
+      for (let index = 0; index < count; index += 1) {
+        for (const offset of [-0.35, 0, 0.35, -2, 2]) {
+          expect(segmentAt(restingAngle(index, count, offset), count)).toBe(index);
+          for (const start of [0, 37.5, 359.9, 2193.4, -45]) {
+            const rotation = nextRotation(start, index, count, 6, offset);
+            expect(rotation).toBeGreaterThan(start + 5 * 360);
+            expect(segmentAt(rotation, count)).toBe(index);
+          }
+        }
+      }
+    }
+  });
+
+  it("puts the middle of the segment it draws under the pointer", () => {
+    // The drawing places segment i between segmentArc(i).start and .end; turning
+    // the wheel by restingAngle(i) must bring that arc's middle to 12 o'clock.
+    for (const count of [2, 7, 19]) {
+      for (let index = 0; index < count; index += 1) {
+        const settled = (segmentArc(index, count).middle + restingAngle(index, count)) % 360;
+        expect(Math.min(settled, 360 - settled)).toBeCloseTo(0, 9);
+      }
+    }
+  });
+});
+
+describe("desk stats", () => {
+  const facts = [
+    { offerKey: "uyare:25pc-off", partnerId: "uyare", recipientId: "p1", emailStatus: "sent" },
+    { offerKey: "the-med:10pc-off-the-whole-menu", partnerId: "the-med", recipientId: "p1", emailStatus: "sent" },
+    { offerKey: "uyare:25pc-off", partnerId: "uyare", recipientId: "p2", emailStatus: "failed" },
+    { offerKey: "the-med:10pc-off-the-whole-menu", partnerId: "the-med", recipientId: "p3", emailStatus: "skipped" },
+    { offerKey: "kesar:15pc-off", partnerId: "kesar", recipientId: "p4", emailStatus: "sent" },
+  ];
+  const partners = [{ id: "uyare", name: "UYARE" }, { id: "the-med", name: "The Med" }, { id: "kesar", name: "Kesar" }];
+
+  it("counts vouchers, people emailed (not emails) and the most popular partner", () => {
+    expect(summariseVouchers(facts, partners)).toEqual({ vouchers: 5, emailed: 2, topPartner: { id: "uyare", name: "UYARE", count: 2 } });
+  });
+
+  it("breaks a tie by showcase order and shows no top partner before any voucher", () => {
+    expect(summariseVouchers(facts, [...partners].reverse()).topPartner?.id).toBe("the-med");
+    expect(summariseVouchers([], partners)).toEqual({ vouchers: 0, emailed: 0 });
+  });
+
+  it("counts per offer, starting every catalogue offer at zero", () => {
+    const counts = countByOffer(facts, ["uyare:25pc-off", "habibi:x"]);
+    expect(counts.get("uyare:25pc-off")).toBe(2);
+    expect(counts.get("habibi:x")).toBe(0);
+    expect(counts.get("kesar:15pc-off")).toBe(1);
   });
 });

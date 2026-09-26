@@ -1,14 +1,15 @@
 import "server-only";
 
-import { createHash } from "node:crypto";
 import { sendTemplateWithResult } from "@/lib/email/resend";
 import { VOUCHER_VALID_UNTIL_LABEL, findDeskOffer } from "./catalogue";
+import { voucherEmailKey } from "./email-key";
 import { setEmailStatus, type IssuedVoucher } from "./repository";
 
-// Emails a person the vouchers they were just given. Sent only after the
-// vouchers are saved, only when there is an address and the person agreed,
-// and with a provider idempotency key per person and batch so a retry can
-// never send the same vouchers twice. The outcome is recorded per voucher.
+// Emails a person the vouchers they were just given, or resends them. Sent only
+// after the vouchers are saved, only when there is an address and the person
+// agreed, and with a provider idempotency key per person, batch, address and
+// resend key, so a retry never sends twice but a corrected address or a
+// deliberate resend does send. The outcome is recorded per voucher.
 
 export type EmailOutcome = "sent" | "failed" | "skipped";
 
@@ -19,13 +20,12 @@ export async function emailVouchers(recipient: {
   fullName?: string | null;
   email?: string | null;
   emailConsent: boolean;
-}, vouchers: readonly IssuedVoucher[]): Promise<EmailOutcome> {
+}, vouchers: readonly IssuedVoucher[], resendKey?: string): Promise<EmailOutcome> {
   const ids = vouchers.map((voucher) => voucher.id);
   if (!recipient.email || !recipient.emailConsent || vouchers.length === 0) {
     await setEmailStatus(ids, "skipped");
     return "skipped";
   }
-  const batch = createHash("sha256").update([...ids].sort().join(",")).digest("hex").slice(0, 16);
   const result = await sendTemplateWithResult("offer-vouchers", recipient.email, {
     recipientName: recipient.fullName ?? "",
     recipientEmail: recipient.email,
@@ -33,11 +33,11 @@ export async function emailVouchers(recipient: {
       const offer = findDeskOffer(voucher.offerKey);
       return {
         code: voucher.code,
-        partnerName: offer?.partnerName ?? "",
-        offerTitle: offer?.title ?? "",
+        partnerName: voucher.partnerName ?? offer?.partnerName ?? "",
+        offerTitle: voucher.offerTitle ?? offer?.title ?? "",
         validUntil: VOUCHER_VALID_UNTIL_LABEL,
         where: offer?.where ?? "",
-        terms: offer?.terms ?? "",
+        terms: voucher.terms ?? offer?.terms ?? "",
         ...(offer?.website ? { website: offer.website } : {}),
       };
     }),
@@ -47,7 +47,7 @@ export async function emailVouchers(recipient: {
   }, {
     entityType: "offer_recipient",
     entityId: recipient.id,
-    idempotencyKey: `offer-vouchers:${recipient.id}:${batch}`,
+    idempotencyKey: voucherEmailKey(recipient.id, ids, recipient.email, resendKey),
   }).catch(() => ({ outcome: "failed" as const }));
   const outcome: EmailOutcome = result.outcome === "sent" ? "sent" : result.outcome === "skipped" ? "skipped" : "failed";
   await setEmailStatus(ids, outcome);

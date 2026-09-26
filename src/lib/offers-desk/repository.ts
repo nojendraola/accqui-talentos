@@ -3,13 +3,23 @@ import "server-only";
 import { deskDb, type DeskContext } from "./access";
 import { DESK_OFFERS, VOUCHER_VALID_UNTIL, findDeskOffer, type DeskOffer } from "./catalogue";
 import { voucherCode } from "./codes";
-import type { RecipientInput } from "./validation";
+import { countByOffer, summariseVouchers, type DeskStats, type VoucherFact } from "./stats";
+import { duplicateIds } from "./contact";
+import type { ContactInput, RecipientInput } from "./validation";
 
 // All desk reads and writes. Callers have already passed requireOffersDesk();
 // this module never decides who may act. Error messages never contain a
 // person's details, only offer names.
 
-export type IssuedVoucher = { readonly id: string; readonly code: string; readonly offerKey: string };
+export type IssuedVoucher = {
+  readonly id: string;
+  readonly code: string;
+  readonly offerKey: string;
+  /** The snapshot saved with the voucher, when known; otherwise the catalogue is used. */
+  readonly partnerName?: string;
+  readonly offerTitle?: string;
+  readonly terms?: string;
+};
 export type VoucherRow = {
   readonly id: string;
   readonly code: string;
@@ -153,13 +163,71 @@ export async function listRecipients(limit = 500): Promise<RecipientRow[]> {
   return ((data ?? []) as RawRecipient[]).map(recipient);
 }
 
-/** Vouchers given per offer (void ones excluded), for the limit counters. */
-export async function issuedCounts(): Promise<Map<string, number>> {
-  const { data, error } = await deskDb().from("offer_vouchers").select("offer_key").neq("status", "void").limit(20_000);
+/** Every voucher that is not void, reduced to what the counters and stats need. */
+async function activeVoucherFacts(): Promise<VoucherFact[]> {
+  const { data, error } = await deskDb().from("offer_vouchers")
+    .select("offer_key, partner_id, recipient_id, email_status").neq("status", "void").limit(20_000);
   if (error) throw new DeskError("The offer counts could not be loaded.");
-  const counts = new Map<string, number>(DESK_OFFERS.map((offer) => [offer.key, 0]));
-  for (const row of (data ?? []) as { offer_key: string }[]) counts.set(row.offer_key, (counts.get(row.offer_key) ?? 0) + 1);
-  return counts;
+  return ((data ?? []) as { offer_key: string; partner_id: string; recipient_id: string; email_status: string }[])
+    .map((row) => ({ offerKey: row.offer_key, partnerId: row.partner_id, recipientId: row.recipient_id, emailStatus: row.email_status }));
+}
+
+const OFFER_KEYS = DESK_OFFERS.map((offer) => offer.key);
+const PARTNERS = [...new Map(DESK_OFFERS.map((offer) => [offer.partnerId, { id: offer.partnerId, name: offer.partnerName }])).values()];
+
+/** Vouchers given per offer (void ones excluded), for the limit counters and the wheel. */
+export async function issuedCounts(): Promise<Map<string, number>> {
+  return countByOffer(await activeVoucherFacts(), OFFER_KEYS);
+}
+
+async function countPeople(flag?: "spun_wheel" | "gave_feedback"): Promise<number> {
+  const query = deskDb().from("offer_recipients").select("id", { count: "exact", head: true });
+  const { count, error } = await (flag ? query.eq(flag, true) : query);
+  if (error) throw new DeskError("The desk totals could not be loaded.");
+  return count ?? 0;
+}
+
+/** The limit counters and the stats bar, counted in the database rather than from the (capped) people list. */
+export async function deskOverview(): Promise<{ counts: Map<string, number>; stats: DeskStats }> {
+  const [facts, people, spun, feedback] = await Promise.all([
+    activeVoucherFacts(), countPeople(), countPeople("spun_wheel"), countPeople("gave_feedback"),
+  ]);
+  return { counts: countByOffer(facts, OFFER_KEYS), stats: { people, spun, feedback, ...summariseVouchers(facts, PARTNERS) } };
+}
+
+/** Ids of people already on the desk with this email or phone (a replay of the same save is not a duplicate). */
+export async function findDuplicateRecipients(contact: { email?: string; phone?: string }, submissionKey: string): Promise<string[]> {
+  if (!contact.email && !contact.phone) return [];
+  const { data, error } = await deskDb().from("offer_recipients")
+    .select("id, email, phone, submission_key").or("email.not.is.null,phone.not.is.null").limit(10_000);
+  if (error) throw new DeskError("The desk could not check for duplicates. Nothing was saved; please try again.");
+  return duplicateIds((data ?? []) as { id: string; email: string | null; phone: string | null; submission_key: string }[], contact, submissionKey);
+}
+
+/** Corrects a person's contact details. Agreement times follow the ticks, as the table's checks require. */
+export async function updateRecipientContact(current: RecipientRow, contact: ContactInput): Promise<RecipientRow> {
+  const now = new Date().toISOString();
+  const { error } = await deskDb().from("offer_recipients").update({
+    full_name: contact.fullName ?? null,
+    email: contact.email ?? null,
+    phone: contact.phone ?? null,
+    address: contact.address ?? null,
+    email_consent: contact.emailConsent,
+    ...(contact.emailConsent !== current.emailConsent ? { email_consent_at: contact.emailConsent ? now : null } : {}),
+    marketing_consent: contact.marketingConsent,
+    ...(contact.marketingConsent !== current.marketingConsent ? { marketing_consent_at: contact.marketingConsent ? now : null } : {}),
+  }).eq("id", current.id);
+  if (error) throw new DeskError("The details could not be saved. Please try again.");
+  const updated = await getRecipient(current.id);
+  if (!updated) throw new DeskError("That person could not be found. Reload the page.");
+  return updated;
+}
+
+/** Records that someone already on the desk spun the wheel or gave feedback. Only ever sets a tick, never clears one. */
+export async function markRecipientFlags(recipientId: string, flags: { spunWheel: boolean; gaveFeedback: boolean }): Promise<void> {
+  const update = { ...(flags.spunWheel ? { spun_wheel: true } : {}), ...(flags.gaveFeedback ? { gave_feedback: true } : {}) };
+  if (Object.keys(update).length === 0) return;
+  await deskDb().from("offer_recipients").update(update).eq("id", recipientId);
 }
 
 export async function voidVoucher(ctx: DeskContext, voucherId: string): Promise<void> {
