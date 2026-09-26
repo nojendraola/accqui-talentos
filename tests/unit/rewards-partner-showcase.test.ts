@@ -34,13 +34,14 @@ function contrast(foreground: string, background: string): number {
 }
 
 describe("Leeds partner showcase", () => {
-  it("lists all fifteen partners once each, in every filter group", () => {
+  it("lists all sixteen partners once each, in every filter group", () => {
     expect(LEEDS_PARTNER_SHOWCASE.map((partner) => partner.name)).toEqual([
       "UYARE", "Tharavadu", "The Med Greek Street Food", "Punjabi Heaven",
       "Crumbb", "M Plus Matcha", "Suraj", "Indian Kirana",
       "Hyde Park Cafe", "Kesar", "Haute Dolci", "Yed Care", "Habibi", "Dastaan", "Akshar Supermarket",
+      "Indian Tiffin Room",
     ]);
-    expect(new Set(LEEDS_PARTNER_SHOWCASE.map((partner) => partner.id)).size).toBe(15);
+    expect(new Set(LEEDS_PARTNER_SHOWCASE.map((partner) => partner.id)).size).toBe(16);
     for (const group of SHOWCASE_GROUPS) {
       expect(LEEDS_PARTNER_SHOWCASE.some((partner) => partner.group === group)).toBe(true);
     }
@@ -63,6 +64,8 @@ describe("Leeds partner showcase", () => {
     expect(byId("habibi").offers[0]?.when).toBe("Monday to Thursday, 5pm to 10pm");
     expect(offersOf("dastaan")).toEqual([["10% off food", "Limited to 15 people"]]);
     expect(offersOf("akshar-supermarket")).toEqual([["10% off", "Limited to 30 people"]]);
+    expect(offersOf("indian-tiffin-room")).toEqual([["30% off", null]]);
+    expect(byId("indian-tiffin-room")).toMatchObject({ address: "31-32 Park Row, Leeds", postcode: "LS1 5JD" });
     expect(byId("uyare").offers[0]?.days).toEqual([0, 1, 2, 3, 4]);
     expect(byId("tharavadu").offers[0]?.days).toEqual([1, 2, 3]);
   });

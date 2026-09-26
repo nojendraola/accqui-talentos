@@ -183,6 +183,11 @@ const DEFINITIONS: readonly Definition[] = [
     area: "Leeds",
     offers: [{ title: "10% off", days: EVERY_DAY, limit: 30, conditions: ELIGIBLE }],
   },
+  {
+    id: "indian-tiffin-room", name: "Indian Tiffin Room", category: "Indian restaurant", group: "Restaurants", tint: "#1F6F78",
+    area: "Leeds city centre", address: "31-32 Park Row, Leeds", postcode: "LS1 5JD",
+    offers: [{ title: "30% off", days: EVERY_DAY, conditions: ELIGIBLE }],
+  },
 ];
 
 /** The brand key selects the logo, never the display name, so a renamed card keeps its logo. */
