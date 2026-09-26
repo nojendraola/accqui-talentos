@@ -48,7 +48,7 @@ describe("Leeds partner showcase", () => {
   });
 
   it("shows every offer and people limit from the owner's partner list", () => {
-    expect(offersOf("indian-kirana")).toEqual([["20% off food, plus a free paan", null]]);
+    expect(offersOf("indian-kirana")).toEqual([["20% off food", null], ["Free paan", null]]);
     expect(offersOf("m-plus-matcha")).toEqual([["50% off selected drinks", "Limited to 1,500 people"], ["Free matcha giveaway", "Limited to 25 people"]]);
     expect(offersOf("hyde-park-cafe")).toEqual([["Free coffee", "Limited to 10 people"], ["10% off food", "Limited to 10 people"], ["2 cocktails for £14", "Limited to 10 people"]]);
     expect(offersOf("crumbb")).toEqual([["20% off", "Limited to 30 people"]]);
@@ -109,14 +109,16 @@ describe("Leeds partner showcase", () => {
     expect(LEEDS_PARTNER_SHOWCASE.filter((partner) => partner.access)).toHaveLength(1);
   });
 
-  it("serves logos only through Accqui's allowlisted proxy, and a wordmark otherwise", () => {
-    for (const partner of LEEDS_PARTNER_SHOWCASE.filter((item) => item.logoUrl)) {
-      expect(partner.logoUrl).toMatch(/^\/api\/rewards\/partner-logo\?brand=[a-z-]+$/);
+  it("serves logos only from Accqui's own copies, keyed by partner id, and a wordmark otherwise", () => {
+    for (const partner of LEEDS_PARTNER_SHOWCASE.filter((item) => item.logo)) {
+      expect(partner.logo).toEqual({ src: `/partner-logos/${partner.id}.png`, width: expect.any(Number), height: expect.any(Number) });
     }
-    expect(LEEDS_PARTNER_SHOWCASE.filter((partner) => partner.logoUrl).map((partner) => partner.id)).toEqual(
-      expect.arrayContaining(["uyare", "tharavadu", "the-med", "punjabi-heaven", "crumbb", "m-plus-matcha", "suraj"]),
+    expect(LEEDS_PARTNER_SHOWCASE.filter((partner) => partner.logo).map((partner) => partner.id)).toEqual(
+      expect.arrayContaining([
+        "uyare", "tharavadu", "the-med", "punjabi-heaven", "crumbb", "m-plus-matcha", "suraj", "indian-kirana",
+        "kesar", "haute-dolci", "yed-care", "dastaan", "akshar-supermarket", "indian-tiffin-room",
+      ]),
     );
-    expect(byId("indian-kirana").logoUrl).toBeUndefined();
   });
 
   it("claims nothing the partners did not confirm and says nothing about points", () => {

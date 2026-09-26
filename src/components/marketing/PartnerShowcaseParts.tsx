@@ -26,7 +26,7 @@ export function OfferList({ partner, now }: { partner: ShowcasePartner; now: Pic
 
 export function PartnerLogo({ partner, large = false }: { partner: ShowcasePartner; large?: boolean }) {
   return <div className={large ? "market-showcase-logo market-showcase-logo--large" : "market-showcase-logo"}>
-    {partner.logoUrl ? <img src={partner.logoUrl} alt={`${partner.name} logo`} loading={large ? "eager" : "lazy"} /> : <strong>{partner.name}</strong>}
+    {partner.logo ? <img src={partner.logo.src} width={partner.logo.width} height={partner.logo.height} alt={`${partner.name} logo`} loading={large ? "eager" : "lazy"} /> : <strong>{partner.name}</strong>}
   </div>;
 }
 

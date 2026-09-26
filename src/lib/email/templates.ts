@@ -23,6 +23,8 @@ const PLAY_INK = "#111111";
 const PLAY_BLUE = "#2D5BFF";
 const PLAY_MUTED = "#6B675F";
 const BRAND_LOCKUP_URL = "https://accqui.com/logo-wide-1200.png";
+/** The horizontal lockup flattened onto white, so it stays visible when an email app darkens the message. 448×124. */
+const BRAND_LOCKUP_ON_WHITE_URL = "https://accqui.com/logo-lockup-ink-on-white.png";
 
 /** Standard email header with the wide horizontal Accqui lockup. */
 function emailHeader(eyebrow: string, accentColor: string = PLAY_BLUE): string {
@@ -1420,7 +1422,24 @@ const eventsTickets: EmailTemplate = {
   },
 };
 
-type OfferVoucherVar = { code: string; partnerName: string; offerTitle: string; validUntil: string; where: string; terms: string; website?: string };
+type OfferVoucherLogo = { url: string; width: number; height: number };
+type OfferVoucherVar = { code: string; partnerName: string; offerTitle: string; validUntil: string; where: string; terms: string; website?: string; logo?: OfferVoucherLogo };
+
+/** Only Accqui's own copies of partner logos: PNG, because Gmail and Outlook do not show SVG. */
+const PARTNER_LOGO_URL = /^https:\/\/accqui\.com\/partner-logos\/[a-z0-9-]+\.png$/;
+
+function offerVoucherLogo(value: unknown): OfferVoucherLogo | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const { url, width, height } = value as Record<string, unknown>;
+  const size = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n > 0 && n <= 4000;
+  return typeof url === "string" && PARTNER_LOGO_URL.test(url) && size(width) && size(height) ? { url, width, height } : undefined;
+}
+
+/** Scales a logo down to fit a box, never up. Outlook needs the result as width and height attributes. */
+function fitLogo(logo: OfferVoucherLogo, maxWidth: number, maxHeight: number): { width: number; height: number } {
+  const scale = Math.min(maxWidth / logo.width, maxHeight / logo.height, 1);
+  return { width: Math.max(1, Math.round(logo.width * scale)), height: Math.max(1, Math.round(logo.height * scale)) };
+}
 
 function offerVoucherList(value: unknown): OfferVoucherVar[] {
   if (!Array.isArray(value)) return [];
@@ -1430,6 +1449,7 @@ function offerVoucherList(value: unknown): OfferVoucherVar[] {
     const code = String(record.code ?? "");
     if (!/^ACV-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$/.test(code)) return [];
     const website = String(record.website ?? "");
+    const logo = offerVoucherLogo(record.logo);
     return [{
       code,
       partnerName: String(record.partnerName ?? ""),
@@ -1438,6 +1458,7 @@ function offerVoucherList(value: unknown): OfferVoucherVar[] {
       where: String(record.where ?? ""),
       terms: String(record.terms ?? ""),
       ...(website.startsWith("https://") ? { website } : {}),
+      ...(logo ? { logo } : {}),
     }];
   });
 }
@@ -1457,9 +1478,9 @@ const offerVouchers: EmailTemplate = {
   variables: [
     { name: "recipientName", description: "The name given at the desk, if any.", sample: "Ola" },
     { name: "recipientEmail", description: "The address this email goes to, used to sign in to Rent Rewards.", sample: "ola@example.com" },
-    { name: "vouchers", description: "One boarding pass per offer given.", sample: [{ code: "ACV-7K3P2Q", partnerName: "UYARE", offerTitle: "25% off", validUntil: "26 October 2026", where: "UYARE, Victoria Gate, 3rd Floor, George Street, Leeds LS2 7AU", terms: "Sunday to Thursday. The business confirms eligible items. Limited to 30 people. Valid until 26 October 2026.", website: "https://uyare.co.uk/" }] },
+    { name: "vouchers", description: "One boarding pass per offer given.", sample: [{ code: "ACV-7K3P2Q", partnerName: "UYARE", offerTitle: "25% off", validUntil: "26 October 2026", where: "UYARE, Victoria Gate, 3rd Floor, George Street, Leeds LS2 7AU", terms: "Sunday to Thursday. The business confirms eligible items. Limited to 30 people. Valid until 26 October 2026.", website: "https://uyare.co.uk/", logo: { url: "https://accqui.com/partner-logos/uyare.png", width: 183, height: 84 } }] },
     { name: "portalUrl", description: "Where the vouchers also appear once signed in.", sample: "https://accqui.com/app" },
-    { name: "retentionNote", description: "How long the details are kept.", sample: "We keep your details until 26 November 2026." },
+    { name: "retentionNote", description: "How long the details are kept.", sample: "We keep your details for 12 months from the day you gave them to us." },
     { name: "supportEmail", description: "Where to write about a voucher.", sample: "support@accqui.com" },
   ],
   render: (vars) => {
@@ -1496,11 +1517,13 @@ const offerVouchers: EmailTemplate = {
       "The Accqui team",
     ].join("\n");
 
-    const passes = vouchers.map((v) => `
+    const passes = vouchers.map((v) => {
+      const logo = v.logo ? { url: v.logo.url, ...fitLogo(v.logo, 120, 48) } : undefined;
+      return `
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 22px;background:#ffffff;border:1px solid #E4E0D8;border-radius:16px;">
         <tr><td style="padding:16px 20px;border-bottom:1px solid #E4E0D8;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-            <td style="font-size:20px;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">Accqui</td>
+            <td style="line-height:0;font-size:0;"><img src="${BRAND_LOCKUP_ON_WHITE_URL}" alt="Accqui" width="112" height="31" style="width:112px;height:31px;border:0;outline:none;text-decoration:none;" /></td>
             <td align="right" style="font-size:12px;font-weight:800;letter-spacing:0.14em;color:${PLAY_INK};">BOARDING PASS &#9992;</td>
           </tr></table>
         </td></tr>
@@ -1516,6 +1539,7 @@ const offerVouchers: EmailTemplate = {
             <td valign="middle" align="center" style="width:20%;font-size:22px;color:${PLAY_INK};">&#9992;</td>
             <td valign="bottom" align="right" style="width:40%;">
               <div style="${PASS_LABEL}">To</div>
+              ${logo ? `<div style="margin:6px 0 6px;line-height:0;font-size:0;"><img src="${escapeHtml(logo.url)}" alt="" width="${logo.width}" height="${logo.height}" style="width:${logo.width}px;height:${logo.height}px;border:0;outline:none;text-decoration:none;" /></div>` : ""}
               <div style="font-size:18px;font-weight:800;line-height:1.2;color:${PLAY_INK};">${escapeHtml(v.partnerName)}</div>
               <div style="font-size:12px;color:${PLAY_MUTED};">PARTNER BRAND</div>
             </td>
@@ -1537,7 +1561,8 @@ const offerVouchers: EmailTemplate = {
           <p style="margin:0 0 8px;font-size:14px;line-height:1.55;color:${PLAY_INK};"><b>Where:</b> ${escapeHtml(v.where)}${v.website ? ` · <a href="${escapeHtml(v.website)}" style="color:${PLAY_BLUE};">website</a>` : ""}</p>
           <p style="margin:0;font-size:12px;line-height:1.55;color:${PLAY_MUTED};"><b>Terms:</b> ${escapeHtml(v.terms)}</p>
         </td></tr>
-      </table>`).join("");
+      </table>`;
+    }).join("");
 
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">

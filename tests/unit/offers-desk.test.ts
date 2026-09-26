@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { getTemplate } from "@/lib/email/templates";
-import { DESK_OFFERS, VOUCHER_RULES, VOUCHER_VALID_UNTIL, findDeskOffer, offerSlug } from "@/lib/offers-desk/catalogue";
+import { DESK_OFFERS, DESK_RETENTION_MONTHS, VOUCHER_RULES, VOUCHER_VALID_UNTIL, findDeskOffer, findDeskPartner, offerSlug } from "@/lib/offers-desk/catalogue";
 import { VOUCHER_ALPHABET, VOUCHER_CODE_PATTERN, voucherCode } from "@/lib/offers-desk/codes";
 import { duplicateIds, normalisePhone, sameContact } from "@/lib/offers-desk/contact";
 import { voucherEmailKey } from "@/lib/offers-desk/email-key";
@@ -33,6 +33,27 @@ describe("offers desk catalogue", () => {
     }
     expect(findDeskOffer("habibi:20pc-off-when-you-spend-over-gbp50")?.terms).toMatch(/^Monday to Thursday, 5pm to 10pm\./);
     expect(VOUCHER_VALID_UNTIL).toBe("2026-10-26");
+  });
+
+  it("gives Indian Kirana's food discount and free paan as two separate offers", () => {
+    expect(DESK_OFFERS.filter((offer) => offer.partnerId === "indian-kirana").map((offer) => [offer.key, offer.title])).toEqual([
+      ["indian-kirana:20pc-off-food", "20% off food"],
+      ["indian-kirana:free-paan", "Free paan"],
+    ]);
+    expect(findDeskOffer("indian-kirana:20pc-off-food-plus-a-free-paan")).toBeUndefined();
+  });
+
+  it("still finds where to use a voucher by partner once its offer has been split or renamed", () => {
+    expect(findDeskPartner("indian-kirana")).toMatchObject({ name: "Indian Kirana", where: "Indian Kirana, 234 Cardigan Road, Burley, Leeds LS6 1QL" });
+    expect(findDeskPartner("uyare")).toEqual({
+      id: "uyare", name: "UYARE", where: "UYARE, Victoria Gate, 3rd Floor, George Street, Leeds LS2 7AU",
+      website: "https://uyare.co.uk/", logo: { src: "/partner-logos/uyare.png", width: 183, height: 84 },
+    });
+    expect(findDeskPartner("not-a-partner")).toBeUndefined();
+  });
+
+  it("keeps people's details for 12 months", () => {
+    expect(DESK_RETENTION_MONTHS).toBe(12);
   });
 });
 
@@ -80,6 +101,7 @@ describe("desk form validation", () => {
 describe("voucher email", () => {
   const template = getTemplate("offer-vouchers");
   const pass = { code: "ACV-7K3P2Q", partnerName: "UYARE", offerTitle: "25% off", validUntil: "26 October 2026", where: "UYARE, Victoria Gate, Leeds LS2 7AU", terms: "Sunday to Thursday.", website: "https://uyare.co.uk/" };
+  const logo = { url: "https://accqui.com/partner-logos/uyare.png", width: 183, height: 84 };
 
   it("names the offer for one voucher and counts several", () => {
     expect(template.render({ vouchers: [pass] }).subject).toBe("You've won: 25% off at UYARE");
@@ -87,12 +109,42 @@ describe("voucher email", () => {
   });
 
   it("shows each boarding pass and how to find it in Rent Rewards", () => {
-    const rendered = template.render({ recipientName: "Ola", recipientEmail: "ola@example.com", vouchers: [pass], portalUrl: "https://accqui.com/app", retentionNote: "We keep your details until 26 November 2026." });
-    for (const part of ["ACV-7K3P2Q", "UYARE", "25% off", "26 October 2026", "FIRST CLASS", "BOARDING PASS", "https://accqui.com/app", "ola@example.com", "26 November 2026"]) {
+    const rendered = template.render({ recipientName: "Ola", recipientEmail: "ola@example.com", vouchers: [pass], portalUrl: "https://accqui.com/app", retentionNote: "We keep your details for 12 months from the day you gave them to us." });
+    for (const part of ["ACV-7K3P2Q", "UYARE", "25% off", "26 October 2026", "FIRST CLASS", "BOARDING PASS", "https://accqui.com/app", "ola@example.com", "for 12 months"]) {
       expect(rendered.html).toContain(part);
     }
     expect(rendered.text).toContain("Voucher no. ACV-7K3P2Q");
     expect(rendered.text).toContain("with ola@example.com");
+  });
+
+  it("puts Accqui's logo at the top of every pass, in place of the plain-text name", () => {
+    const { html } = template.render({ vouchers: [pass, { ...pass, code: "ACV-8L4R3S" }] });
+    expect(html.match(/<img src="https:\/\/accqui\.com\/logo-lockup-ink-on-white\.png" alt="Accqui" width="112" height="31"/g)).toHaveLength(2);
+    expect(html).not.toContain(">Accqui</td>");
+  });
+
+  it("shows the partner's logo, sized for Outlook, beside the partner's name", () => {
+    const { html } = template.render({ vouchers: [{ ...pass, logo }, { ...pass, code: "ACV-8L4R3S", partnerName: "The Med", logo: { url: "https://accqui.com/partner-logos/the-med.png", width: 240, height: 240 } }] });
+    expect(html).toContain('<img src="https://accqui.com/partner-logos/uyare.png" alt="" width="105" height="48"');
+    expect(html).toContain('<img src="https://accqui.com/partner-logos/the-med.png" alt="" width="48" height="48"');
+    expect(html).toContain("PARTNER BRAND");
+  });
+
+  it("shows no partner logo unless it is Accqui's own PNG copy", () => {
+    for (const bad of [
+      { ...logo, url: "https://example.com/partner-logos/uyare.png" },
+      { ...logo, url: "https://accqui.com/partner-logos/uyare.svg" },
+      { ...logo, url: "javascript:alert(1)" },
+      { ...logo, url: "https://accqui.com/partner-logos/../secret.png" },
+      { ...logo, width: 0 },
+      { ...logo, height: 1.5 },
+      { ...logo, width: "183" },
+      "https://accqui.com/partner-logos/uyare.png",
+    ]) {
+      const { html } = template.render({ vouchers: [{ ...pass, logo: bad }] });
+      expect(html).not.toContain("partner-logos");
+      expect(html).toContain("ACV-7K3P2Q");
+    }
   });
 
   it("escapes what staff typed and drops anything that is not a real voucher", () => {

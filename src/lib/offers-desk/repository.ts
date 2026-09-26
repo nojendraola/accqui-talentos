@@ -16,6 +16,7 @@ export type IssuedVoucher = {
   readonly code: string;
   readonly offerKey: string;
   /** The snapshot saved with the voucher, when known; otherwise the catalogue is used. */
+  readonly partnerId?: string;
   readonly partnerName?: string;
   readonly offerTitle?: string;
   readonly terms?: string;
@@ -24,6 +25,7 @@ export type VoucherRow = {
   readonly id: string;
   readonly code: string;
   readonly offerKey: string;
+  readonly partnerId: string;
   readonly partnerName: string;
   readonly offerTitle: string;
   readonly terms: string;
@@ -50,7 +52,7 @@ export type RecipientRow = {
 export class DeskError extends Error {}
 
 type RawVoucher = {
-  id: string; code: string; offer_key: string; partner_name: string; offer_title: string; terms: string;
+  id: string; code: string; offer_key: string; partner_id: string; partner_name: string; offer_title: string; terms: string;
   valid_until: string; status: VoucherRow["status"]; email_status: VoucherRow["emailStatus"]; issued_at: string;
 };
 type RawRecipient = {
@@ -59,12 +61,12 @@ type RawRecipient = {
   notes: string | null; created_at: string; offer_vouchers?: RawVoucher[];
 };
 
-const VOUCHER_COLUMNS = "id, code, offer_key, partner_name, offer_title, terms, valid_until, status, email_status, issued_at";
+const VOUCHER_COLUMNS = "id, code, offer_key, partner_id, partner_name, offer_title, terms, valid_until, status, email_status, issued_at";
 const RECIPIENT_COLUMNS = `id, full_name, email, phone, address, spun_wheel, gave_feedback, email_consent, marketing_consent, notes, created_at, offer_vouchers(${VOUCHER_COLUMNS})`;
 
 function voucher(raw: RawVoucher): VoucherRow {
   return {
-    id: raw.id, code: raw.code, offerKey: raw.offer_key, partnerName: raw.partner_name, offerTitle: raw.offer_title,
+    id: raw.id, code: raw.code, offerKey: raw.offer_key, partnerId: raw.partner_id, partnerName: raw.partner_name, offerTitle: raw.offer_title,
     terms: raw.terms, validUntil: raw.valid_until, status: raw.status, emailStatus: raw.email_status, issuedAt: raw.issued_at,
   };
 }
