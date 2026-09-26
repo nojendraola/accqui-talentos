@@ -2,8 +2,9 @@
 //
 // Mirrors /accept-invite/[token] (the proven admin invite flow):
 //   1. Invalid / expired / revoked / already-used → honest copy + mailto.
-//   2. Valid, signed out → sign up / sign in CTAs with ?next= back here
-//      and ?email= prefilled from the invite.
+//   2. Valid, signed out → sign up / sign in CTAs with ?next= back here,
+//      pre-filled with the invite's email (handed over in session storage,
+//      never the URL).
 //   3. Valid, signed in → one-click "Unlock my record" (AcceptInviteClient
 //      calls acceptBetaInviteAction, then redirects to /record).
 //
@@ -12,6 +13,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EmailHandoffLink } from "@/components/auth/EmailHandoffLink";
 import { supabaseServer } from "@/lib/supabase/server";
 import { hashBetaInviteToken } from "@/lib/record/access";
 import { recordReadRepository } from "@/lib/record";
@@ -128,8 +130,9 @@ export default async function AcceptBetaInvitePage({
             <p style={{ color: "var(--muted)", fontSize: 14, margin: 0 }}>
               If that was you, sign in and your record will be there.
             </p>
-            <Link
-              href={`/auth/signin?next=${encodeURIComponent("/record")}&email=${encodeURIComponent(invite.email)}`}
+            <EmailHandoffLink
+              email={invite.email}
+              href={`/auth/signin?next=${encodeURIComponent("/record")}`}
               className="play-btn play-btn-primary play-auth__submit"
               style={{
                 display: "inline-flex",
@@ -140,7 +143,7 @@ export default async function AcceptBetaInvitePage({
               }}
             >
               Sign in
-            </Link>
+            </EmailHandoffLink>
             <p style={{ color: "var(--muted)", fontSize: 14, margin: 0 }}>
               If it wasn&apos;t you, email <ContactLink /> and we&apos;ll look
               into it.
@@ -196,7 +199,7 @@ export default async function AcceptBetaInvitePage({
   // Valid, signed out — sign up / sign in, then come back here.
   if (!user) {
     const next = `/record/accept/${encodeURIComponent(token)}`;
-    const authQuery = `?next=${encodeURIComponent(next)}&email=${encodeURIComponent(invite.email)}`;
+    const authQuery = `?next=${encodeURIComponent(next)}`;
     return (
       <AuthShell
         title={<>You&apos;re one of the first in London.</>}
@@ -212,7 +215,8 @@ export default async function AcceptBetaInvitePage({
             Your record is where you keep photos of your new place from day
             one. Photos you add are timestamped the moment they reach us.
           </p>
-          <Link
+          <EmailHandoffLink
+            email={invite.email}
             href={`/auth/signup${authQuery}`}
             className="play-btn play-btn-primary play-auth__submit"
             style={{
@@ -224,14 +228,15 @@ export default async function AcceptBetaInvitePage({
             }}
           >
             Create my account
-          </Link>
-          <Link
+          </EmailHandoffLink>
+          <EmailHandoffLink
+            email={invite.email}
             href={`/auth/signin${authQuery}`}
             className="play-auth__textlink"
             style={{ textAlign: "center" }}
           >
             Already have an account? Sign in →
-          </Link>
+          </EmailHandoffLink>
         </div>
       </AuthShell>
     );

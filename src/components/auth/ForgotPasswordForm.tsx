@@ -7,6 +7,7 @@
 import { useState, useTransition } from "react";
 import { useSearchParams } from "next/navigation";
 import { requestPasswordResetAction } from "@/app/auth/actions";
+import { useAuthEmailPrefill } from "@/lib/auth/email-handoff";
 import type { BrowserIdentityBootstrap } from "@/lib/auth/browser-identity-types";
 import { passwordResetAuthority } from "@/lib/auth/end-user-auth-flow";
 import { requestIdentityPlatformPasswordReset } from "@/lib/auth/identity-platform-browser";
@@ -23,10 +24,13 @@ export function ForgotPasswordForm({
   identity?: BrowserIdentityBootstrap;
 }) {
   const params = useSearchParams();
-  const initialEmail = params.get("email") || "";
   const initialError = params.get("error");
 
-  const [email, setEmail] = useState(initialEmail);
+  // Pre-filled from the sign-in page's "Forgot?" link through this tab's
+  // session storage, never the URL: see email-handoff.ts.
+  const prefill = useAuthEmailPrefill();
+  const [typedEmail, setEmail] = useState<string | null>(null);
+  const email = typedEmail ?? prefill;
   const [status, setStatus] = useState<Status>(() => {
     if (initialError === "invalid-reset-link") {
       return {

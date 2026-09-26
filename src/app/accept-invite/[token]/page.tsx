@@ -5,12 +5,13 @@
 //      AcceptInviteClient calls acceptAdminInviteAction).
 //   2. Signed in, email does NOT match → show error + link to sign out.
 //   3. Signed out → show "sign in or sign up" CTA pre-filled with the
-//      invite's email.
+//      invite's email (handed over in session storage, never the URL).
 //
 // Token is opaque + 64-hex-chars; we never decrypt — only hash and look up.
 
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EmailHandoffLink } from "@/components/auth/EmailHandoffLink";
 import { createHash } from "node:crypto";
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -134,9 +135,10 @@ export default async function AcceptInvitePage({
   // Path 3 — signed out.
   if (!current.ok) {
     // Pre-fill the email on signup/signin so the invitee doesn't have to
-    // retype (SignInForm/SignUpForm read ?email= via useSearchParams).
+    // retype it. The links hand it over in session storage on click, never in
+    // the URL, which would put it in request logs (lib/auth/email-handoff.ts).
     const next = `/accept-invite/${encodeURIComponent(token)}`;
-    const authQuery = `?next=${encodeURIComponent(next)}&email=${encodeURIComponent(invite.email)}`;
+    const authQuery = `?next=${encodeURIComponent(next)}`;
     return (
       <AuthShell
         title={<>You&apos;ve been invited to be an admin.</>}
@@ -148,7 +150,8 @@ export default async function AcceptInvitePage({
         }
       >
         <div style={{ display: "grid", gap: 10 }}>
-          <Link
+          <EmailHandoffLink
+            email={invite.email}
             href={`/auth/signin${authQuery}`}
             className="play-auth__submit"
             style={{
@@ -160,14 +163,15 @@ export default async function AcceptInvitePage({
             }}
           >
             Sign in to accept
-          </Link>
-          <Link
+          </EmailHandoffLink>
+          <EmailHandoffLink
+            email={invite.email}
             href={`/auth/signup${authQuery}`}
             className="play-auth__textlink"
             style={{ textAlign: "center" }}
           >
             New here? Create an account →
-          </Link>
+          </EmailHandoffLink>
         </div>
       </AuthShell>
     );
