@@ -38,7 +38,7 @@ describe("Leeds partner showcase", () => {
     expect(LEEDS_PARTNER_SHOWCASE.map((partner) => partner.name)).toEqual([
       "UYARE", "Tharavadu", "The Med Greek Street Food", "Punjabi Heaven",
       "Crumbb", "M Plus Matcha", "Suraj", "Indian Kirana",
-      "Hyde Park Cafe", "Kesar", "Haute Dolci", "Yed Care", "Habibi", "Dastaan", "Akshar Supermarket",
+      "Hyde Cafe + Bar", "Kesar", "Haute Dolci", "Yed Care", "Habbibi", "Dastaan", "Akshar Supermarket",
       "Indian Tiffin Room",
     ]);
     expect(new Set(LEEDS_PARTNER_SHOWCASE.map((partner) => partner.id)).size).toBe(16);
@@ -59,7 +59,7 @@ describe("Leeds partner showcase", () => {
     expect(offersOf("haute-dolci")).toEqual([["15% off", "For everyone"]]);
     expect(offersOf("the-med")).toEqual([["10% off the whole menu", "For everyone"]]);
     expect(offersOf("punjabi-heaven")).toEqual([["30% off", "Limited to 10 people"], ["20% off", "Limited to 10 people"]]);
-    expect(offersOf("yed-care")).toEqual([["15% off", null]]);
+    expect(offersOf("yed-care")).toEqual([["30% off", null]]);
     expect(offersOf("habibi")).toEqual([["20% off when you spend over £50", null]]);
     expect(byId("habibi").offers[0]?.when).toBe("Monday to Thursday, 5pm to 10pm");
     expect(offersOf("dastaan")).toEqual([["10% off food", "Limited to 15 people"]]);
@@ -105,6 +105,7 @@ describe("Leeds partner showcase", () => {
     expect(byId("hyde-park-cafe")).toMatchObject({ address: "6 Headingley Lane, Hyde Park, Leeds", postcode: "LS6 2AS" });
     expect(byId("habibi")).toMatchObject({ address: "Victoria Gate, 3rd Floor Rooftop, George Street, Leeds", postcode: "LS2 7AU" });
     expect(byId("habibi").hours).toBeUndefined();
+    expect(directionsUrl(byId("hyde-park-cafe"))).toBe("https://www.google.com/maps/search/?api=1&query=Hyde%20Cafe%20%2B%20Bar%2C%206%20Headingley%20Lane%2C%20Hyde%20Park%2C%20Leeds%2C%20LS6%202AS");
     for (const partner of LEEDS_PARTNER_SHOWCASE.filter((item) => !item.hours?.length)) {
       expect(hoursLabel(partner, 1)).toBeUndefined();
       expect(openStatus(partner, londonNow())).toBeUndefined();

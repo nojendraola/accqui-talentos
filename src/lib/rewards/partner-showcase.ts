@@ -149,8 +149,9 @@ const DEFINITIONS: readonly Definition[] = [
   // website appear only where the business's own website confirms them;
   // otherwise the card shows the name and the offers alone.
   {
-    // Hyde Cafe + Bar, confirmed by the owner on 26 Sep 2026; address and hours from its website.
-    id: "hyde-park-cafe", name: "Hyde Park Cafe", category: "Café", group: "Cafés & desserts", tint: "#3F5E4A",
+    // Listed as "Hyde Park Cafe"; the owner confirmed it is Hyde Cafe + Bar and renamed it on 26 Sep 2026.
+    // The id keeps the old name so links and offer keys stay the same. Address and hours from its website.
+    id: "hyde-park-cafe", name: "Hyde Cafe + Bar", category: "Café", group: "Cafés & desserts", tint: "#3F5E4A",
     area: "Hyde Park", address: "6 Headingley Lane, Hyde Park, Leeds", postcode: "LS6 2AS",
     link: { href: "https://hydeleeds.co.uk/", label: "Website" },
     hours: [...daily("08:00", "17:00", [0, 1, 2, 3]), ...daily("08:00", "22:30", [4, 5, 6])],
@@ -177,11 +178,13 @@ const DEFINITIONS: readonly Definition[] = [
   {
     id: "yed-care", name: "Yed Care", category: "Leeds partner", group: "More places", tint: "#4A6FA5",
     area: "Leeds",
-    offers: [{ title: "15% off", days: EVERY_DAY, conditions: ELIGIBLE }],
+    // Raised from 15% by the owner on 26 Sep 2026, before any 15% voucher was issued.
+    offers: [{ title: "30% off", days: EVERY_DAY, conditions: ELIGIBLE }],
   },
   {
-    // Habbibi at Victoria Gate, confirmed by the owner on 26 Sep 2026; its website gives the address but no hours.
-    id: "habibi", name: "Habibi", category: "Restaurant", group: "Restaurants", tint: "#8C2F39",
+    // Listed as "Habibi"; the owner confirmed it is Habbibi at Victoria Gate and renamed it on 26 Sep 2026.
+    // The id keeps the old spelling so links and offer keys stay the same. Its website gives the address but no hours.
+    id: "habibi", name: "Habbibi", category: "Restaurant", group: "Restaurants", tint: "#8C2F39",
     area: "Leeds city centre", address: "Victoria Gate, 3rd Floor Rooftop, George Street, Leeds", postcode: "LS2 7AU",
     link: { href: "https://www.habbibi.co.uk/leeds", label: "Website" },
     offers: [{ title: "20% off when you spend over £50", when: "Monday to Thursday, 5pm to 10pm", days: [1, 2, 3, 4], conditions: ELIGIBLE }],
