@@ -139,6 +139,10 @@ export function productCanonicalOrigin(env: ProductEnv): string {
 
 export function productCookieName(surface: ProductSurface, kind: "supabase" | "identity-session" | "identity-csrf", production: boolean): string {
   if (surface === "main" && kind !== "supabase") {
+    // accqui.com is served through Firebase Hosting, which forwards exactly one
+    // cookie to the app: `__session`. The main site's server session must use
+    // that name, with no __Host- prefix, or it never arrives.
+    if (kind === "identity-session" && production) return "__session";
     const legacy = kind === "identity-session" ? "accqui_identity_session" : "accqui_identity_csrf";
     return production ? `__Host-${legacy}` : legacy;
   }
