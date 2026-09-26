@@ -1,6 +1,6 @@
 # Web sign-in on Firebase Authentication, behind Firebase Hosting
 
-Status: **proposed**, 26 September 2026. Nothing in this document is deployed.
+Status: **accepted by the owner, in progress**, 26 September 2026. Phase 0 has partly started (see below); nothing is deployed and traffic is unchanged.
 Decision owner: Accqui owner (proposes ACC-018 in `docs/DECISIONS.md`, superseding the first half of ACC-010).
 
 ## Why
@@ -97,6 +97,51 @@ Dual mode (Identity Platform plus a mirrored Supabase session) is **ruled out**:
 **Phase 4: clean-up**, after two weeks stable.
 - Remove `PRODUCTION_DIRECT_ORIGIN` (PR #133) and the Supabase auth dependencies.
 - Decide whether Supabase `auth.users` becomes a read-only archive or is deleted, under the retention policy.
+
+## Owner decisions (26 September 2026, afternoon)
+
+1. **Data access:** by the server itself, option (b). The service role plus an explicit in-code check keyed on the signed-in identity.
+2. **Password hashes:** export approved, for the import only. Streamed, with no copies, and taken in Phase 2 immediately before cutover so the snapshot cannot drift.
+3. **Setup commands:** the agent may run the Identity Platform setup.
+4. **Emails:** Accqui-branded.
+
+## Progress
+
+**Phase 0, done 26 September**:
+- **Tenant `Accqui-Web-kh3gz`** created in `accqui-rewards-production`:
+  - email/password on;
+  - email-link sign-in off;
+  - **end-user sign-up and self-deletion disabled**, so only the server creates accounts (see the registry invariant below).
+- **Server API key** `Accqui web sign-in (server)`, restricted to `identitytoolkit.googleapis.com`. Stored as the secret `accqui-web-identity-platform-server-key-production`, never printed.
+- **Authorized domains:** `accqui-web-production-piczaj4d5q-nw.a.run.app` added at project level. Additive only; the existing five are unchanged.
+- **Not touched:** the project-level sign-in settings, the project-level user, and the `Accqui-Staging-fwi9x` tenant.
+
+**Phase 0, still open**:
+- **Owner, console only (there is no API for it):** create a Google OAuth client, Web application type, with authorised JavaScript origins `https://accqui.com` and `https://accqui-web-production-piczaj4d5q-nw.a.run.app`. The client ID is public; the secret is not needed.
+- **Deferred until the acceptance run, so no standing privilege is created early:** grant the runtime identity `accqui-web-production@accqui-rewards-production.iam.gserviceaccount.com`:
+  - Firebase Authentication admin on the project, to create users and session cookies and to generate email action links;
+  - Service Account Token Creator on itself, so `createCustomToken` can sign without a key;
+  - Secret Accessor on the server key secret.
+
+## Design changes found while starting
+
+1. **Registry invariant.** Every web-tenant UID is a UUID that also exists in Supabase `auth.users`.
+   - **Why:** 44 foreign keys reference `auth.users(id)` (`user_id`, `created_by`, `issued_by` and others), and the `on_auth_user_created` trigger creates each `profiles` row. Keeping `auth.users` as the user registry keeps all of them valid with **no schema change**.
+   - **Imported users** keep their UUID.
+   - **New users** are created by the server: first a Supabase registry row with a new UUID and no password, then the Identity Platform user with the same UID.
+   - **Session creation fails closed** if a UID is not a UUID or has no registry row.
+   - **`verifiedEmail` comes only from Identity Platform's `email_verified` claim.**
+2. **Sign-in runs in server actions, not the browser.**
+   - Password sign-in: `accounts:signInWithPassword` with the server key.
+   - Google: the browser gets a Google ID token from Google Identity Services, and the server verifies it (`google-auth-library`, audience = the OAuth client ID). It then finds the user by Google subject, else links a **Google-verified** email to the existing user, else creates a new registry user. Finally it mints a custom token and exchanges it (`accounts:signInWithCustomToken`) for the ID token that `createSessionCookie` needs.
+   - The response sets `__session`. Server Actions keep Next.js's Origin check, so there is **no CSRF cookie and no session endpoint**. The browser never needs an Identity Platform API key.
+3. **Emails go through the app's working Resend path.** The Admin SDK generates the verification and password-reset action links, and the app sends them with new Accqui-branded templates in `EMAIL_TEMPLATES`. Identity Platform's own sender would be unbranded, and a custom SMTP sender would hit the same Resend-domain rejection as Supabase.
+4. **Blocker: the Rewards API.** `src/lib/rewards/gateway.ts` sends the user's **Supabase access token** to the separate Rewards service, which verifies Supabase JWTs. After the switch there is no Supabase session. Options, to agree before Phase 3:
+   - **(i)** The Rewards service also accepts Identity Platform ID tokens for the web tenant, checking issuer, audience and tenant.
+   - **(ii)** The gateway calls the Rewards service with its own service identity and asserts the user id. Every Rewards endpoint must then trust the gateway for identity.
+   - **(iii)** The web server mints a short-lived Supabase-format JWT for the Rewards call only.
+
+   Recommendation: (i). It keeps the Rewards service verifying end-user tokens itself, which matters for a financial service (ACC-003 and ACC-013). **The switch waits for this.**
 
 ## Estimate
 
