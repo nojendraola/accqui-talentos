@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BadgePoundSterling, ShieldCheck, Store, Ticket } from "lucide-react";
-import { PublicRewardsCatalogue } from "@/components/marketing/PublicRewardsCatalogue";
+import { PartnerShowcase } from "@/components/marketing/PartnerShowcase";
 import { Logo } from "@/components/ui/Logo";
-import { getPublicCatalogue, type PublicCatalogue } from "@/lib/rewards/public-catalogue";
+import { LEEDS_PARTNER_SHOWCASE, SHOWCASE_OFFER_WINDOW_LABEL, londonToday } from "@/lib/rewards/partner-showcase";
 
+// Dynamic so "Available today" follows the venue's own calendar day.
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Rent Rewards and local offers",
-  description: "Discover participating partners and live offer headlines, then sign in to see points costs and complete terms.",
+  description: "See what Accqui's Leeds partners are offering, open to everyone, and earn rewards on the rent you already pay.",
 };
 
 const steps = [
@@ -18,9 +19,8 @@ const steps = [
   { icon: Ticket, title: "Use points your way", copy: "Sign in for points costs, complete terms and secure redemption." },
 ];
 
-export default async function RentRewardsLanding() {
-  let catalogue: PublicCatalogue | null = null;
-  try { catalogue = await getPublicCatalogue(); } catch { /* honest unavailable state below */ }
+export default function RentRewardsLanding() {
+  const today = londonToday();
 
   return <main className="marketplace">
     <nav className="market-nav" aria-label="Accqui Rent Rewards">
@@ -31,12 +31,12 @@ export default async function RentRewardsLanding() {
 
     <header className="market-work-head">
       <div><span className="market-kicker">Accqui Rent Rewards</span><h1>Rent paid.<br />Something back.</h1></div>
-      <div><p>Explore where Accqui Points can take you. Partner names, locations and offer headlines are public; points costs, full terms and redemption stay securely inside your account.</p><div className="market-actions"><Link className="market-button market-button--ink" href="/auth/signup?next=/app/rent">Start earning free <ArrowRight size={15} aria-hidden /></Link><Link className="market-button market-button--line" href="/auth/signin?next=/app/discover">Sign in</Link></div></div>
+      <div><p>Explore where Accqui Points can take you. The Leeds partner offers below are open to everyone, with no account or points needed.</p><div className="market-actions"><Link className="market-button market-button--ink" href="/auth/signup?next=/app/rent">Start earning free <ArrowRight size={15} aria-hidden /></Link><Link className="market-button market-button--line" href="/auth/signin?next=/app/discover">Sign in</Link></div></div>
     </header>
 
     <section className="market-section market-section--catalogue" id="live-rewards">
-      <div className="market-section__head"><div><span className="market-kicker">Participating places</span><h2>Live partners and offers.</h2></div><p>Browse without an account. Sign in only when you want to see a points price, read the complete terms or use an offer.</p></div>
-      {catalogue === null ? <div className="market-state" role="status"><Store size={26} aria-hidden /><h3>Today’s partners are taking a moment to load.</h3><p>Nothing inaccurate is shown while the live catalogue is unavailable. Please try again shortly.</p></div> : catalogue.partners.length === 0 ? <div className="market-state"><Store size={26} aria-hidden /><h3>No participating places are live right now.</h3><p>Approved partners and offer headlines will appear automatically when they are published.</p></div> : <PublicRewardsCatalogue catalogue={catalogue} />}
+      <div className="market-section__head"><div><span className="market-kicker">Participating places</span><h2>Live partners and offers.</h2></div><p>Open to everyone from {SHOWCASE_OFFER_WINDOW_LABEL}. Mention Accqui when you pay; each business confirms which items are included.</p></div>
+      <PartnerShowcase partners={LEEDS_PARTNER_SHOWCASE} today={today} />
     </section>
 
     <section className="market-section"><div className="market-section__head"><div><span className="market-kicker">How it works</span><h2>One clear journey.</h2></div><p>Rent is verified before points are added. Businesses never receive your rent evidence.</p></div><div className="market-steps">{steps.map(({ icon: Icon, title, copy }, index) => <article key={title}><span>0{index + 1}</span><Icon size={22} aria-hidden /><h3>{title}</h3><p>{copy}</p></article>)}</div></section>
