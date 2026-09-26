@@ -1,0 +1,79 @@
+/* Offers desk: a staff tool used on phones at the stand, so it is mobile first. */
+.offers-desk{padding-bottom:64px}
+.desk-top{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;width:min(1080px,calc(100% - 28px));margin:auto;padding:18px 0;border-bottom:1px solid #0f111e1f}
+.desk-top>div{display:flex;align-items:center;gap:10px;font-size:15px}
+.desk-top a:last-child{color:var(--mi);font-size:14px;font-weight:800}
+.desk-role{padding:3px 9px;border-radius:999px;background:var(--mm);color:var(--mg);font-size:12px;font-weight:800}
+.desk-layout{display:grid;gap:18px;width:min(1080px,calc(100% - 28px));margin:22px auto 0}
+.desk-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.desk-stats div{display:grid;padding:14px 16px;border:1px solid #0f111e26;border-radius:16px;background:var(--mc)}
+.desk-stats strong{font-size:28px;letter-spacing:-.04em}
+.desk-stats span{color:#646a75;font-size:13px;font-weight:700}
+.desk-card{padding:22px;border:1px solid #0f111e26;border-radius:22px;background:var(--mc)}
+.desk-card h2{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:22px;letter-spacing:-.03em}
+.desk-card h2 small{color:#646a75;font-size:14px}
+.desk-empty{width:min(640px,calc(100% - 28px));margin:40px auto}
+.desk-empty h1{margin:0 0 8px;font-size:26px;letter-spacing:-.03em}
+.desk-hint{margin:0 0 14px;color:#646a75;font-size:14px;line-height:1.5}
+.desk-form{display:grid;gap:16px}
+.desk-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.desk-fields label,.desk-notes{display:grid;gap:6px;font-size:13px;font-weight:800}
+.desk-fields input,.desk-notes textarea,.desk-row input,.desk-search input{width:100%;min-height:2.9rem;padding:0 12px;border:1px solid #0f111e33;border-radius:12px;background:#fff;color:var(--mi);font:inherit;font-size:16px;font-weight:500}
+.desk-notes textarea{padding:10px 12px;resize:vertical}
+.desk-ticks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.desk-ticks label{display:flex;align-items:center;gap:10px;min-height:2.9rem;padding:0 12px;border:1px solid #0f111e1f;border-radius:12px;background:#fff;font-size:14px;font-weight:700}
+.desk-ticks input,.desk-offers input{width:20px;height:20px;accent-color:var(--mi)}
+.desk-offers{display:grid;gap:12px;margin:0;padding:0;border:0}
+.desk-offers legend{margin-bottom:8px;font-size:13px;font-weight:800}
+.desk-offer-group{display:grid;gap:6px;padding:12px;border:1px solid #0f111e1f;border-radius:14px;background:#fff}
+.desk-offer-group>b{font-size:14px}
+.desk-offer-group label{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;min-height:2.75rem;font-size:15px}
+.desk-offer-group small{color:#646a75;font-size:12px;font-weight:700}
+.desk-offer-group label.is-disabled{opacity:.5}
+.desk-terms{display:grid;gap:6px;padding:12px 14px;border-radius:14px;background:#eff7f3}
+.desk-terms span{color:var(--mg);font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.desk-terms p{margin:0;color:#3d424c;font-size:13px;line-height:1.5}
+.desk-status{margin:0;padding:10px 12px;border-radius:12px;font-size:14px;font-weight:700}
+.desk-status--ok{background:#eff7f3;color:#1f6b52}
+.desk-status--error{background:#fdecec;color:#9b1c1c}
+.desk-codes{display:grid;gap:8px;padding:16px;border-radius:16px;background:var(--mi);color:#fff}
+.desk-codes>span{color:var(--mm);font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.desk-codes div{display:grid;gap:2px}
+.desk-codes strong{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:30px;letter-spacing:.08em}
+.desk-codes em{font-style:normal;color:#d9dce3;font-size:14px}
+.desk-search{display:flex;align-items:center;gap:8px;margin-bottom:14px;padding-left:12px;border:1px solid #0f111e33;border-radius:12px;background:#fff}
+.desk-search input{border:0;padding-left:0}
+.desk-people{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.desk-people>li{display:grid;gap:10px;padding:14px;border:1px solid #0f111e1f;border-radius:16px;background:#fff}
+.desk-person{display:grid;gap:3px}
+.desk-person strong{font-size:17px}
+.desk-person span{color:#4e5560;font-size:14px;overflow-wrap:anywhere}
+.desk-flags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.desk-flags em{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:#f0f0ec;color:#646a75;font-size:12px;font-style:normal;font-weight:800}
+.desk-flags em.is-yes{background:#eff7f3;color:#1f6b52}
+.desk-vouchers{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.desk-vouchers li{display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:#f7f5ef;font-size:14px}
+.desk-vouchers li.is-void{opacity:.55;text-decoration:line-through}
+.desk-vouchers code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;font-weight:800;letter-spacing:.06em}
+.desk-vouchers small{color:#646a75;font-size:12px;font-weight:700}
+.desk-add{display:grid;gap:12px}
+.desk-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.desk-grow{flex:1 1 220px}
+.desk-inline{display:inline-flex;align-items:center;gap:6px;margin:0}
+.desk-link{min-height:2.75rem;padding:0;border:0;background:none;color:var(--mi);font:inherit;font-size:14px;font-weight:800;cursor:pointer;justify-self:start}
+.desk-link--danger{color:#9b1c1c}
+.desk-error{color:#9b1c1c}
+.desk-table{display:grid}
+.desk-table div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #0f111e14;font-size:14px}
+.desk-table div.is-full{color:#9b1c1c}
+.desk-staff{display:grid;gap:6px;margin:12px 0 0;padding:0;list-style:none}
+.desk-staff li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 10px;border-radius:12px;background:#fff;font-size:14px;overflow-wrap:anywhere}
+.offers-desk .market-button{justify-self:start}
+@media(max-width:640px){
+  .desk-top{grid-template-columns:1fr auto;padding:14px 0}
+  .desk-top>div{grid-column:1/-1;grid-row:2}
+  .desk-fields,.desk-ticks{grid-template-columns:1fr}
+  .desk-card{padding:16px}
+  .desk-vouchers li{grid-template-columns:1fr auto}
+  .offers-desk .market-button{width:100%;justify-self:stretch}
+}

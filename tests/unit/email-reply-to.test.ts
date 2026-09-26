@@ -6,7 +6,8 @@
 // a reply that lands somewhere else is a question nobody answers.
 //
 // `events-tickets` says "email support@accqui.com" for a booking, refund or
-// cancellation, so it overrides. Everything else takes hello@accqui.com.
+// cancellation, and `offer-vouchers` says the same for a voucher question, so
+// both override. Everything else takes hello@accqui.com.
 // Both directions are asserted here, because an override that silently applied
 // to all 22 templates would be the more dangerous bug.
 
@@ -78,12 +79,12 @@ describe("Reply-To selection", () => {
     expect(replyToOfSentMessage()).toBe("hello@accqui.com");
   });
 
-  it("overrides exactly one template, so the default is not quietly moved", () => {
+  it("overrides only the templates that name support, so the default is not quietly moved", () => {
     const overriding = Object.values(EMAIL_TEMPLATES)
       .filter((t) => t.replyTo)
       .map((t) => t.key);
 
-    expect(overriding).toEqual(["events-tickets"]);
+    expect(overriding).toEqual(["events-tickets", "offer-vouchers"]);
   });
 
   it("only ever names a monitored accqui.com mailbox", () => {

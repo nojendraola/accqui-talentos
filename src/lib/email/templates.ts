@@ -70,6 +70,7 @@ export type EmailTemplateKey =
   | "renting-review-thanks"
   | "story-thanks"
   | "events-tickets"
+  | "offer-vouchers"
   | "application-not-selected"
   | "application-waitlisted"
   | "beta-invite"
@@ -1362,6 +1363,155 @@ const eventsTickets: EmailTemplate = {
   },
 };
 
+type OfferVoucherVar = { code: string; partnerName: string; offerTitle: string; validUntil: string; where: string; terms: string; website?: string };
+
+function offerVoucherList(value: unknown): OfferVoucherVar[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const record = item as Record<string, unknown>;
+    const code = String(record.code ?? "");
+    if (!/^ACV-[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$/.test(code)) return [];
+    const website = String(record.website ?? "");
+    return [{
+      code,
+      partnerName: String(record.partnerName ?? ""),
+      offerTitle: String(record.offerTitle ?? ""),
+      validUntil: String(record.validUntil ?? ""),
+      where: String(record.where ?? ""),
+      terms: String(record.terms ?? ""),
+      ...(website.startsWith("https://") ? { website } : {}),
+    }];
+  });
+}
+
+const PASS_LABEL = "font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#7A7F8A;";
+
+const offerVouchers: EmailTemplate = {
+  key: "offer-vouchers",
+  name: "Partner offer vouchers",
+  description:
+    "Sends the Accqui boarding-pass vouchers a person was given at the offers desk, with where to redeem each one and its terms.",
+  when:
+    "Sent by the offers desk the moment staff save a person, or add an offer to them, but only when an email address was given "
+    + "and the person agreed to receive their voucher by email.",
+  criticality: "best-effort",
+  replyTo: "support@accqui.com",
+  variables: [
+    { name: "recipientName", description: "The name given at the desk, if any.", sample: "Ola" },
+    { name: "recipientEmail", description: "The address this email goes to, used to sign in to Rent Rewards.", sample: "ola@example.com" },
+    { name: "vouchers", description: "One boarding pass per offer given.", sample: [{ code: "ACV-7K3P2Q", partnerName: "UYARE", offerTitle: "25% off", validUntil: "26 October 2026", where: "UYARE, Victoria Gate, 3rd Floor, George Street, Leeds LS2 7AU", terms: "Sunday to Thursday. The business confirms eligible items. Limited to 30 people. Valid until 26 October 2026.", website: "https://uyare.co.uk/" }] },
+    { name: "portalUrl", description: "Where the vouchers also appear once signed in.", sample: "https://accqui.com/app" },
+    { name: "retentionNote", description: "How long the details are kept.", sample: "We keep your details until 26 November 2026." },
+    { name: "supportEmail", description: "Where to write about a voucher.", sample: "support@accqui.com" },
+  ],
+  render: (vars) => {
+    const name = String(vars.recipientName ?? "").trim();
+    const email = String(vars.recipientEmail ?? "").trim();
+    const vouchers = offerVoucherList(vars.vouchers);
+    const portal = String(vars.portalUrl ?? "https://accqui.com/app");
+    const retention = String(vars.retentionNote ?? "");
+    const support = String(vars.supportEmail ?? "support@accqui.com");
+    const first = vouchers[0];
+    const subject = vouchers.length === 1 && first
+      ? `You've won: ${first.offerTitle} at ${first.partnerName}`
+      : `You've won ${vouchers.length} Accqui partner offers`;
+
+    const text = [
+      name ? `Hi ${name},` : "Hi,",
+      "",
+      vouchers.length === 1 ? "Here is the Accqui voucher you won." : `Here are the ${vouchers.length} Accqui vouchers you won.`,
+      "",
+      ...vouchers.flatMap((v) => [
+        `${v.partnerName}: ${v.offerTitle}`,
+        `  Voucher no. ${v.code} · valid until ${v.validUntil}`,
+        `  Where: ${v.where}`,
+        `  Terms: ${v.terms}`,
+        "",
+      ]),
+      "Present this pass, on paper or in this email, and mention Accqui before you pay.",
+      "",
+      `Your vouchers are also in your Rent Rewards portal. Sign in or join free at ${portal}${email ? ` with ${email}` : ""} to see them.`,
+      "",
+      retention,
+      `Questions about a voucher? Email ${support}.`,
+      "",
+      "The Accqui team",
+    ].join("\n");
+
+    const passes = vouchers.map((v) => `
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 22px;background:#ffffff;border:1px solid #E4E0D8;border-radius:16px;">
+        <tr><td style="padding:16px 20px;border-bottom:1px solid #E4E0D8;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td style="font-size:20px;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">Accqui</td>
+            <td align="right" style="font-size:12px;font-weight:800;letter-spacing:0.14em;color:${PLAY_INK};">BOARDING PASS &#9992;</td>
+          </tr></table>
+        </td></tr>
+        <tr><td style="padding:18px 20px 6px;">
+          <div style="${PASS_LABEL}">Pass</div>
+          <div style="font-size:15px;font-weight:700;margin:2px 0 14px;color:${PLAY_INK};">RENT REWARDS</div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td valign="bottom" style="width:40%;">
+              <div style="${PASS_LABEL}">From</div>
+              <div style="font-size:30px;font-weight:800;line-height:1.1;color:${PLAY_INK};">ACV</div>
+              <div style="font-size:12px;color:${PLAY_MUTED};">ACCQUI</div>
+            </td>
+            <td valign="middle" align="center" style="width:20%;font-size:22px;color:${PLAY_INK};">&#9992;</td>
+            <td valign="bottom" align="right" style="width:40%;">
+              <div style="${PASS_LABEL}">To</div>
+              <div style="font-size:18px;font-weight:800;line-height:1.2;color:${PLAY_INK};">${escapeHtml(v.partnerName)}</div>
+              <div style="font-size:12px;color:${PLAY_MUTED};">PARTNER BRAND</div>
+            </td>
+          </tr></table>
+        </td></tr>
+        <tr><td style="padding:14px 20px 4px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+            <tr>
+              <td valign="top" style="width:50%;padding:0 8px 12px 0;"><div style="${PASS_LABEL}">Discount</div><div style="font-size:16px;font-weight:800;color:${PLAY_INK};">${escapeHtml(v.offerTitle)}</div></td>
+              <td valign="top" style="width:50%;padding:0 0 12px 8px;"><div style="${PASS_LABEL}">Valid until</div><div style="font-size:16px;font-weight:700;color:${PLAY_INK};">${escapeHtml(v.validUntil)}</div></td>
+            </tr>
+            <tr>
+              <td valign="top" style="width:50%;padding:0 8px 12px 0;"><div style="${PASS_LABEL}">Voucher no.</div><div style="font-size:18px;font-weight:800;letter-spacing:0.06em;font-family:Menlo,Consolas,monospace;color:${PLAY_INK};">${escapeHtml(v.code)}</div></td>
+              <td valign="top" style="width:50%;padding:0 0 12px 8px;"><div style="${PASS_LABEL}">Class</div><div style="font-size:16px;font-weight:700;color:${PLAY_INK};">FIRST CLASS</div></td>
+            </tr>
+          </table>
+        </td></tr>
+        <tr><td style="padding:4px 20px 18px;">
+          <p style="margin:0 0 8px;font-size:14px;line-height:1.55;color:${PLAY_INK};"><b>Where:</b> ${escapeHtml(v.where)}${v.website ? ` · <a href="${escapeHtml(v.website)}" style="color:${PLAY_BLUE};">website</a>` : ""}</p>
+          <p style="margin:0;font-size:12px;line-height:1.55;color:${PLAY_MUTED};"><b>Terms:</b> ${escapeHtml(v.terms)}</p>
+        </td></tr>
+      </table>`).join("");
+
+    const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:560px;margin:0 auto;padding:44px 22px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · Rent Rewards", PLAY_BLUE)}
+      <h1 style="margin:0 0 14px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        ${vouchers.length === 1 ? "You've won a partner offer" : `You've won ${vouchers.length} partner offers`}
+      </h1>
+      <p style="margin:0 0 22px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        ${name ? `Hi ${escapeHtml(name)}, present` : "Present"} ${vouchers.length === 1 ? "this pass" : "these passes"}, on paper or in this email, and mention Accqui before you pay.
+      </p>
+      ${passes}
+      <p style="margin:0 0 22px;">
+        <a href="${escapeHtml(portal)}" style="display:inline-block;background:${PLAY_BLUE};color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 22px;border-radius:10px;">
+          See it in Rent Rewards
+        </a>
+      </p>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        Your ${vouchers.length === 1 ? "voucher is" : "vouchers are"} also in your Rent Rewards portal. Sign in or join free${email ? ` with <b>${escapeHtml(email)}</b>` : ""} to see ${vouchers.length === 1 ? "it" : "them"}.
+      </p>
+      ${retention ? `<p style="margin:0 0 18px;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">${escapeHtml(retention)} <a href="https://accqui.com/privacy" style="color:${PLAY_BLUE};">Privacy notice</a>.</p>` : ""}
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        Questions about a voucher? Email <a href="mailto:${escapeHtml(support)}" style="color:${PLAY_BLUE};">${escapeHtml(support)}</a>.
+      </p>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">The Accqui team</p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
 const storyThanks: EmailTemplate = {
   key: "story-thanks",
   name: "Story thanks",
@@ -2037,6 +2187,7 @@ export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
   "renting-review-thanks": rentingReviewThanks,
   "story-thanks": storyThanks,
   "events-tickets": eventsTickets,
+  "offer-vouchers": offerVouchers,
   "application-not-selected": applicationNotSelected,
   "application-waitlisted": applicationWaitlisted,
   "beta-invite": betaInvite,

@@ -18,6 +18,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { DiscoveryFilters } from "@/components/rewards/DiscoveryFilters";
+import { WonVouchers } from "@/components/rewards/WonVouchers";
 import { VisitCheckInForm } from "@/components/rewards/VisitCheckInForm";
 import { RentEvidencePanel } from "@/components/rewards/RentEvidencePanel";
 import { OfferDetailPage, VoucherPage } from "@/components/rewards/RedemptionPages";
@@ -67,12 +68,13 @@ function ActivityList({ items, limit = items.length }: { items: readonly PointsA
   return <div className="rewards-list">{items.slice(0, limit).map((item) => <div className="rewards-list-row" key={item.id}><span className={item.points > 0 ? "is-positive" : "is-negative"}>{item.state === "pending" ? <Clock3 size={19} /> : <CircleCheck size={19} />}</span><div><strong>{item.title}</strong><span>{item.detail} · {item.date}</span></div><b className={item.state === "pending" ? "is-pending" : ""}>{item.points > 0 ? "+" : ""}{item.points.toLocaleString()}</b></div>)}</div>;
 }
 
-function HomePage({ rewards }: { rewards: RewardsViewModel }) {
+function HomePage({ rewards, won }: { rewards: RewardsViewModel; won?: React.ReactNode }) {
   const activeJourney = rewards.journeys.find((journey) => !journey.completed);
   const journeysOn = isVisitCheckInEnabled();
   return <>
     <div className="rewards-preview-bar"><BadgeCheck size={17} /><span>{rewards.mode === "live" ? "Your balance and activity are loaded from Accqui’s governed Rewards ledger." : rewards.mode === "preview" ? "Design preview: sample content is isolated from real accounts." : "The Rewards service is temporarily unavailable. No sample balance is being shown in its place."}</span></div>
     <PageHead eyebrow="Welcome back" title="Make renting feel more rewarding." copy="Discover good places nearby, earn from eligible activity and keep every point easy to understand." action={<Link className="rewards-head-link" href="/app/activity">Points activity <ChevronRight size={17} /></Link>} />
+    {won}
     <div className="rewards-hero-grid"><BalanceCard rewards={rewards} /><section className="rewards-rent-card"><span className="rewards-card-icon"><Building2 size={22} /></span><div><span>Rent rewards</span><h2>Earn points for paying rent</h2><p>Add evidence for one month’s rent. Earn 1 point for each whole £1 verified, up to 1,500 points per month, ready to spend when the checks pass.</p></div><Link href="/app/rent">Submit rent evidence <ArrowRight size={17} /></Link></section></div>
     <div className="rewards-section-head"><div><span>Picked for your area</span><h2>Worth stepping outside for</h2></div><Link href="/app/discover">See everything <ArrowRight size={17} /></Link></div>
     {rewards.partners.length > 0 ? <div className="rewards-feature-strip">{rewards.partners.slice(0, 3).map((partner) => <Link href={`/app/partner/${partner.slug}`} key={partner.slug} className="rewards-feature-card" style={{ background: partner.tint }}><span>{partner.category}</span><h3>{partner.name}</h3><strong>{partner.headline}</strong><p>{partner.area}</p><ArrowRight size={20} /></Link>)}</div> : <section className="rewards-launch-empty rewards-launch-empty--compact"><MapPin size={22} /><div><strong>{rewards.mode === "unavailable" ? "Discovery is temporarily unavailable" : "Local partners are on the way"}</strong><p>{rewards.mode === "unavailable" ? "We could not load the live catalogue. Try again shortly." : "Published places and their verified offers will appear here."}</p></div><Link href="/app/discover">Open discovery <ArrowRight size={16} /></Link></section>}
@@ -220,5 +222,5 @@ export default async function RewardsPageRouter({ params }: Props) {
   if (page === "partner") return <PartnerPage slug={segments[1]} rewards={rewards} />;
   if (page === "offer") return <OfferDetailPage offerId={segments[1]} rewards={rewards} />;
   if (page === "vouchers") return <VoucherPage redemptionId={segments[1]} />;
-  return <HomePage rewards={rewards} />;
+  return <HomePage rewards={rewards} won={<WonVouchers />} />;
 }
