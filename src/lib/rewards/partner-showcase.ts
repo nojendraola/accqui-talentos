@@ -185,7 +185,7 @@ const DEFINITIONS: readonly Definition[] = [
   },
   {
     id: "indian-tiffin-room", name: "Indian Tiffin Room", category: "Indian restaurant", group: "Restaurants", tint: "#1F6F78",
-    area: "Leeds",
+    area: "Leeds city centre", address: "31-32 Park Row, Leeds", postcode: "LS1 5JD",
     offers: [{ title: "30% off", days: EVERY_DAY, conditions: ELIGIBLE }],
   },
 ];

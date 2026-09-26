@@ -65,6 +65,7 @@ describe("Leeds partner showcase", () => {
     expect(offersOf("dastaan")).toEqual([["10% off food", "Limited to 15 people"]]);
     expect(offersOf("akshar-supermarket")).toEqual([["10% off", "Limited to 30 people"]]);
     expect(offersOf("indian-tiffin-room")).toEqual([["30% off", null]]);
+    expect(byId("indian-tiffin-room")).toMatchObject({ address: "31-32 Park Row, Leeds", postcode: "LS1 5JD" });
     expect(byId("uyare").offers[0]?.days).toEqual([0, 1, 2, 3, 4]);
     expect(byId("tharavadu").offers[0]?.days).toEqual([1, 2, 3]);
   });
