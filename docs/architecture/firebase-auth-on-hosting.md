@@ -180,6 +180,19 @@ Dual mode (Identity Platform plus a mirrored Supabase session) is **ruled out**:
 - **Verify with an integration test against a local database,** with synthetic users (the owner, another user and an admin) showing the same rows before and after. Unit fakes cannot show row parity.
 - **This changes live behaviour even in Supabase mode, because it replaces RLS.** Deploy it in batches, each with an owner click-through checklist, and never on an event night.
 
+## Scope change: careers skipped (owner, 26 September 2026)
+
+**Careers and hiring are out of this migration.** That means the public careers page, the application flow (`/join/apply`), the applicant portal (`/portal`), and the admin pages for applications, interviews and candidates.
+
+- **31 of the 48 session queries go:** those on `applicants`, `candidate_*`, `interviews`, `interview_scorecards`, `uploads`, `audit_logs` and `email_sends`, and those in `admin/applications`, `admin/interviews` and `api/candidate`.
+- **17 remain, in 8 files:**
+  - `admin/ambassadors`, `admin/bugs`, `admin/contributors`, and the non-careers parts of `admin/intelligence`;
+  - `admin/community`, whose tables are public, so no change is needed;
+  - `record/photo-actions` (frozen V1);
+  - `lib/rewards/partner-access.ts` and `lib/rewards/account-deletion.ts`.
+- **Browser clients still to check** (outside careers): `HashSessionHandler`, retired in Identity Platform mode; the Move-In capture (`LiveCamera`, `LiveVideoWalkthrough`), which already uploads to server-minted signed URLs; `record/PhotoUploader`, `record/RecordBuilder` and `waitlist/ReviewPhotoUploader`.
+- **At the switch,** careers pages on accqui.com would lose their Supabase session. They are turned off there rather than left half-working, **pending the owner's confirmation**. Careers can move later to its own surface and tenant (the careers/rewards isolation design).
+
 ## Estimate
 
 | Phase | Effort |
