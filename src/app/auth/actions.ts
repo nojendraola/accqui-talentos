@@ -44,6 +44,9 @@ import {
   identityPlatformSessionConfig,
 } from "@/lib/auth/identity-platform-config";
 import { verifyIdentityPlatformSession } from "@/lib/auth/identity-platform-session";
+import { webSessionStoreEnabled } from "@/lib/supabase/web-session";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { sendTemplateWithResult } from "@/lib/email/resend";
 import {
   passwordResetAuthority,
   registrationAllowed,
@@ -121,6 +124,28 @@ async function dualIdentityMatches(supabaseUserId: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+// ─── SESSION FROM AN EMAIL LINK ─────────────────────────────────────────────
+// Sign-up confirmation and password-recovery links return their tokens in
+// the URL fragment, which only the browser sees. HashSessionHandler posts them
+// here so the session is set on the server: on accqui.com it must land in the
+// server-side store (lib/supabase/web-session.ts), which browser cookies
+// cannot reach. setSession verifies the tokens with Supabase before storing.
+
+export async function establishSessionFromLinkAction(
+  rawAccessToken: string,
+  rawRefreshToken: string,
+): Promise<ActionResult> {
+  const expired: ActionResult = { ok: false, message: "That link has expired. Please request a new one." };
+  if (!browserIdentityUsesSupabase(browserIdentityMode())) return expired;
+  const access_token = typeof rawAccessToken === "string" ? rawAccessToken.trim() : "";
+  const refresh_token = typeof rawRefreshToken === "string" ? rawRefreshToken.trim() : "";
+  if (access_token.split(".").length !== 3 || access_token.length > 16_384 || !refresh_token || refresh_token.length > 1_024) {
+    return expired;
+  }
+  const { error } = await (await supabaseServer()).auth.setSession({ access_token, refresh_token });
+  return error ? expired : { ok: true, message: "Signed in." };
 }
 
 // ─── GOOGLE OAUTH ───────────────────────────────────────────────────────────
@@ -355,6 +380,32 @@ export async function signUpAction(
     };
   }
   const next = safeNext(rawNext, getOrigin(), getDefaultNext());
+  // The confirmation email goes through the app's own Resend path, like
+  // password reset: Supabase's SMTP sender is refused by Resend ("domain is
+  // not verified"), which made Supabase cancel every sign-up.
+  if (webSessionStoreEnabled()) {
+    const { data: link, error: linkError } = await supabaseAdmin().auth.admin.generateLink({
+      type: "signup",
+      email,
+      password,
+      options: {
+        data: { full_name: fullName },
+        redirectTo: `${getOrigin()}/auth/signin?next=${encodeURIComponent(next)}`,
+      },
+    });
+    const actionLink = link?.properties?.action_link;
+    if (linkError || !actionLink) {
+      if (linkError && !/already.*registered|exists/i.test(linkError.message)) {
+        console.error("[auth] signup link failed:", linkError.message);
+        return { ok: false, message: "We couldn't create your account. Please try again." };
+      }
+      // An existing address gets the same answer, so sign-up is not an email oracle.
+      return { ok: true, message: "Account created. Check your inbox for a confirmation link to finish signing in." };
+    }
+    await sendTemplateWithResult("verify-email", email, { linkUrl: actionLink }, { entityType: "auth", entityId: "signup" }).catch(() => null);
+    return { ok: true, message: "Account created. Check your inbox for a confirmation link to finish signing in." };
+  }
+
   const supabase = await supabaseServer();
 
   const { data, error } = await supabase.auth.signUp({

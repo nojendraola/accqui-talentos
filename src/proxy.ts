@@ -12,6 +12,8 @@ import {
   productRouteDecision,
 } from "@/lib/product-surface";
 import { productSupabasePublicConfig } from "@/lib/supabase/product-config";
+import { createSessionBridge, WEB_SESSION_COOKIE, webSessionStoreEnabled } from "@/lib/supabase/web-session";
+import { supabaseWebSessionStore } from "@/lib/supabase/web-session-store";
 
 // Refresh Supabase auth cookies on every request so server components
 // always see a valid session. Required by @supabase/ssr.
@@ -76,25 +78,54 @@ export async function proxy(request: NextRequest) {
     throw error;
   }
 
+  const secure = process.env.NODE_ENV === "production";
+  // accqui.com behind Firebase Hosting keeps the session server-side, keyed by
+  // the opaque ID in `__session` (lib/supabase/web-session.ts). Same adapter as
+  // supabaseServer(), so accqui.com and the direct address behave identically.
+  const bridge = webSessionStoreEnabled()
+    ? createSessionBridge({
+        storageKey: supabaseConfig.cookieName,
+        store: supabaseWebSessionStore(),
+        jar: {
+          get: () => request.cookies.get(WEB_SESSION_COOKIE)?.value,
+          set: (id, maxAge) => {
+            request.cookies.set(WEB_SESSION_COOKIE, id);
+            response = NextResponse.next({ request });
+            response.cookies.set(WEB_SESSION_COOKIE, id, { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge });
+          },
+          clear: () => {
+            request.cookies.delete(WEB_SESSION_COOKIE);
+            response = NextResponse.next({ request });
+            response.cookies.set(WEB_SESSION_COOKIE, "", { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: 0 });
+          },
+        },
+      })
+    : null;
+
   const supabase = createServerClient(
     supabaseConfig.url,
     supabaseConfig.publishableKey,
     {
-      cookieOptions: { name: supabaseConfig.cookieName, path: "/", sameSite: "lax", secure: process.env.NODE_ENV === "production" },
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(toSet) {
-          toSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value),
-          );
-          response = NextResponse.next({ request });
-          toSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options),
-          );
-        },
-      },
+      cookieOptions: { name: supabaseConfig.cookieName, path: "/", sameSite: "lax", secure },
+      cookies: bridge
+        ? {
+            getAll: () => bridge.getAll(),
+            setAll: (toSet) => bridge.setAll(toSet),
+          }
+        : {
+            getAll() {
+              return request.cookies.getAll();
+            },
+            setAll(toSet) {
+              toSet.forEach(({ name, value }) =>
+                request.cookies.set(name, value),
+              );
+              response = NextResponse.next({ request });
+              toSet.forEach(({ name, value, options }) =>
+                response.cookies.set(name, value, options),
+              );
+            },
+          },
     },
   );
 

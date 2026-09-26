@@ -882,3 +882,21 @@ page and nothing else in `/admin`.
 | Change class | additive: 3 new tables, 2 functions, 5 indexes; nothing existing altered |
 | Verified live | `offers_desk_staff` **6 columns**, `offer_recipients` **15**, `offer_vouchers` **17**; RLS enabled on all three with **0 policies**; `anon` and `authenticated` have no SELECT and no EXECUTE on `offers_desk_issue` / `offers_desk_create_recipient`; `service_role` has both |
 | Behaviour verified | in a transaction rolled back by design: a first save issued 2 vouchers; replaying its `submission_key` returned the same 2 (`replayed = true`), not a second person; a second person was refused an offer at its limit (`offers_desk_limit_reached`); the same offer twice to one person was refused by `offer_vouchers_one_per_person_idx`. Row counts afterwards: 0 / 0 / 0 |
+
+### `20260926170000_web_sessions`: server-side web sessions for accqui.com
+
+accqui.com is served through Firebase Hosting, which forwards only the `__session` cookie, so Supabase's
+`sb-*` session cookies never reached the app and no sign-in persisted. With `ACCQUI_WEB_SESSION_STORE=true`
+the web app keeps the @supabase/ssr session in this table and puts only an opaque random ID in `__session`
+(`src/lib/supabase/web-session.ts`). It is a bridge until web sign-in moves to Firebase Authentication.
+
+| | value |
+|---|---|
+| Applied | **YES**: project `Accqui_hiring` (`kslhjgbvivxtgbeikpsr`), ledger `20260926150535` (`web_sessions`), 26 Sep 2026 |
+| Applied via | `apply_migration` (transaction wrapper omitted so the tool owns the tx and the ledger registers; the wrapper stays in the file for local replay) |
+| Verified live | `web_sessions` **7 columns**; RLS enabled with **0 policies**; `anon` and `authenticated` have no SELECT and no EXECUTE on either function; `service_role` has read/write and EXECUTE; 0 rows |
+| Migration sha256 (file) | `ea114792355dd5d87ce759000245a2405931a4aa7dde0005883094fb1864b0b9` |
+| Change class | additive: 1 new table (`web_sessions`, **7 columns**), 2 functions (`web_session_save_pre_auth`, `web_session_save`), 2 indexes; nothing existing altered |
+| Security | RLS enabled with **0 policies**; `public`, `anon` and `authenticated` revoked on the table and both functions; `service_role` only. Rows are keyed by `sha256(cookie ID)`, never the ID |
+| Behaviour verified | 26 Sep 2026, against the live database in a block that raised on purpose so nothing persisted (checked afterwards: no table, no function): a pre-sign-in row was created; a first session was saved; an **older** session was ignored (data unchanged); a newer one was saved; **another user's** write was ignored; a pre-sign-in save could not overwrite a signed-in row; a half-signed-in row was refused by `web_sessions_signed_in_complete`; `anon` and `authenticated` had no SELECT; RLS on |
+
