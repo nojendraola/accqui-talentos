@@ -71,3 +71,9 @@
   .market-showcase-cta{padding:22px}
   .market-showcase-cta .market-button{width:100%}
 }
+
+/* Several offers per partner, each with its people limit. */
+.market-offer-list .market-showcase-limit{margin-top:6px;color:var(--mg);font-size:12px;font-weight:800}
+.market-partner-offers{display:grid;gap:14px;align-content:start}
+.market-partner-offers .market-offer-list strong{font-size:clamp(1.4rem,3vw,1.9rem);letter-spacing:-.03em;line-height:1.05}
+.market-partner-offers .market-offer-list p{color:#4e5560;line-height:1.5}

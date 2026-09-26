@@ -15,7 +15,7 @@ import {
   type ShowcaseGroup,
   type ShowcasePartner,
 } from "@/lib/rewards/partner-showcase";
-import { OpenStatusBadge, PartnerLogo, ServiceBadges } from "./PartnerShowcaseParts";
+import { OfferList, OpenStatusBadge, PartnerLogo, ServiceBadges } from "./PartnerShowcaseParts";
 import "./partner-showcase.css";
 
 type Filter = "All" | ShowcaseGroup;
@@ -27,10 +27,10 @@ export function PartnerShowcase({ partners, now }: { partners: readonly Showcase
   const [openNow, setOpenNow] = useState(false);
   const results = useMemo(() => partners.filter((partner) => {
     const q = query.trim().toLowerCase();
-    const haystack = [partner.name, partner.category, partner.area, partner.postcode, partner.offer.title].join(" ").toLowerCase();
+    const haystack = [partner.name, partner.category, partner.area, partner.postcode ?? "", ...partner.offers.map((offer) => offer.title)].join(" ").toLowerCase();
     return (group === "All" || partner.group === group)
       && (!offerToday || isOfferAvailable(partner, now))
-      && (!openNow || openStatus(partner, now).open)
+      && (!openNow || openStatus(partner, now)?.open === true)
       && (!q || haystack.includes(q));
   }), [partners, group, offerToday, openNow, query, now]);
 
@@ -50,8 +50,9 @@ export function PartnerShowcase({ partners, now }: { partners: readonly Showcase
     </div>
     {results.length === 0 ? <div className="market-state"><Search size={26} aria-hidden /><h3>No places match those filters.</h3><p>Try another area, partner name or filter.</p><button className="market-button market-button--line" type="button" onClick={clearFilters}>Clear filters</button></div> :
       <div className="market-partner-grid" data-catalogue-state="showcase">{results.map((partner) => {
-        const available = isOfferAvailable(partner, now);
         const status = openStatus(partner, now);
+        const today = hoursLabel(partner, now.weekday);
+        const directions = directionsUrl(partner);
         return <article className="market-partner-card" key={partner.id}>
           <div className="market-partner-card__top" style={{ backgroundColor: partner.tint, color: inkFor(partner.tint) }}>
             <span>{partner.category}</span>
@@ -60,19 +61,15 @@ export function PartnerShowcase({ partners, now }: { partners: readonly Showcase
           <div className="market-partner-card__body">
             <div>
               <h3><Link className="market-showcase-name" href={partnerPath(partner)}>{partner.name}</Link></h3>
-              <p className="market-location"><MapPin size={14} aria-hidden /> {partner.area}, {partner.postcode}</p>
-              <OpenStatusBadge status={status} />
+              <p className="market-location"><MapPin size={14} aria-hidden /> {partner.area}{partner.postcode ? `, ${partner.postcode}` : ""}</p>
+              {status ? <OpenStatusBadge status={status} /> : null}
             </div>
-            <div className="market-offer-list"><div>
-              <span>Open offer</span>{available ? <em className="market-showcase-today">Offer today</em> : null}
-              <strong>{partner.offer.title}</strong>
-              <p>{partner.offer.when}. {partner.offer.conditions} Mention Accqui when you pay.</p>
-            </div></div>
+            <OfferList partner={partner} now={now} />
             <ServiceBadges partner={partner} />
-            <p className="market-showcase-address">{partner.address} {partner.postcode}<br />Today: {hoursLabel(partner, now.weekday)}</p>
+            {partner.address || today ? <p className="market-showcase-address">{partner.address ? `${partner.address} ${partner.postcode ?? ""}` : null}{partner.address && today ? <br /> : null}{today ? `Today: ${today}` : null}</p> : null}
             <div className="market-showcase-links">
-              <Link className="market-partner-card__link" href={partnerPath(partner)}>Details and hours <ArrowRight size={15} aria-hidden /></Link>
-              <a className="market-partner-card__link" href={directionsUrl(partner)} target="_blank" rel="noopener noreferrer">Directions <ArrowUpRight size={15} aria-hidden /><span className="sr-only">(opens in a new tab)</span></a>
+              <Link className="market-partner-card__link" href={partnerPath(partner)}>See offers and details <ArrowRight size={15} aria-hidden /></Link>
+              {directions ? <a className="market-partner-card__link" href={directions} target="_blank" rel="noopener noreferrer">Directions <ArrowUpRight size={15} aria-hidden /><span className="sr-only">(opens in a new tab)</span></a> : null}
               {partner.link ? <a className="market-partner-card__link" href={partner.link.href} target="_blank" rel="noopener noreferrer">{partner.link.label} <ArrowUpRight size={15} aria-hidden /><span className="sr-only">(opens in a new tab)</span></a> : null}
             </div>
           </div>

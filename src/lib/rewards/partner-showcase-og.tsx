@@ -29,15 +29,14 @@ export async function showcaseOgImage(): Promise<ImageResponse> {
           <span style={{ fontSize: 16, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase", color: GREEN }}>Leeds partner offers</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ fontSize: 76, fontWeight: 600, letterSpacing: -3, lineHeight: 1.02, color: INK }}>Open offers at 8 Leeds places.</div>
+          <div style={{ fontSize: 76, fontWeight: 600, letterSpacing: -3, lineHeight: 1.02, color: INK }}>{`Open offers at ${LEEDS_PARTNER_SHOWCASE.length} Leeds places.`}</div>
           <div style={{ fontSize: 28, color: MUTED }}>Up to 50% off. Mention Accqui when you pay.</div>
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
           {LEEDS_PARTNER_SHOWCASE.map((partner) => (
-            <div key={partner.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 16px", borderRadius: 999, background: "#FFFFFF", border: "1px solid rgba(15,17,30,0.12)" }}>
-              <div style={{ width: 14, height: 14, borderRadius: 7, background: partner.tint }} />
+            <div key={partner.id} style={{ display: "flex", alignItems: "center", gap: 9, padding: "8px 15px", borderRadius: 999, background: "#FFFFFF", border: "1px solid rgba(15,17,30,0.12)" }}>
+              <div style={{ width: 13, height: 13, borderRadius: 7, background: partner.tint }} />
               <span style={{ fontSize: 19, fontWeight: 700, color: INK }}>{partner.name}</span>
-              <span style={{ fontSize: 19, color: GREEN }}>{partner.offer.title}</span>
             </div>
           ))}
         </div>
@@ -60,13 +59,13 @@ export async function partnerOgImage(partner: ShowcasePartner): Promise<ImageRes
         <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "52px 64px 44px", background: partner.tint, color: ink }}>
           <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase" }}>{partner.category}</span>
           <span style={{ fontSize: 84, fontWeight: 600, letterSpacing: -3, lineHeight: 1 }}>{partner.name}</span>
-          <span style={{ fontSize: 24 }}>{`${partner.area}, ${partner.postcode}`}</span>
+          <span style={{ fontSize: 24 }}>{partner.postcode ? `${partner.area}, ${partner.postcode}` : partner.area}</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", flexGrow: 1, padding: "40px 64px 48px" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase", color: GREEN }}>Open offer</span>
-            <span style={{ fontSize: 64, fontWeight: 700, letterSpacing: -2, color: INK }}>{partner.offer.title}</span>
-            <span style={{ fontSize: 26, color: MUTED }}>{`${partner.offer.when}. Mention Accqui when you pay.`}</span>
+            <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase", color: GREEN }}>{partner.offers.length > 1 ? "Open offers" : "Open offer"}</span>
+            <span style={{ fontSize: partner.offers.length > 1 ? 50 : 64, fontWeight: 700, letterSpacing: -2, color: INK }}>{partner.offers.map((offer) => offer.title).join(" · ")}</span>
+            <span style={{ fontSize: 26, color: MUTED }}>{`${partner.offers[0]?.when ? `${partner.offers[0].when}. ` : ""}Mention Accqui when you pay.`}</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <img src={logo} alt="Accqui" width={160} height={50} style={{ display: "block" }} />

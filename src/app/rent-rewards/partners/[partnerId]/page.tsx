@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
-import { OfferSteps, OpenStatusBadge, PartnerLogo, ServiceBadges } from "@/components/marketing/PartnerShowcaseParts";
+import { OfferList, OfferSteps, OpenStatusBadge, PartnerLogo, ServiceBadges } from "@/components/marketing/PartnerShowcaseParts";
 import { ShareLinkButton } from "@/components/marketing/ShareLinkButton";
 import { Logo } from "@/components/ui/Logo";
 import {
@@ -13,7 +13,6 @@ import {
   findShowcasePartner,
   hoursLabel,
   inkFor,
-  isOfferAvailable,
   londonNow,
   openStatus,
   partnerPath,
@@ -31,8 +30,9 @@ const WEEK: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 0];
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const partner = findShowcasePartner((await params).partnerId);
   if (!partner) return { title: "Leeds partner offers" };
-  const title = `${partner.name}: ${partner.offer.title}`;
-  const description = `${partner.offer.title} at ${partner.name}, ${partner.area}. ${partner.offer.when}. Open to everyone: mention Accqui when you pay.`;
+  const headline = partner.offers.map((offer) => offer.title).join(" · ");
+  const title = `${partner.name}: ${headline}`;
+  const description = `${headline} at ${partner.name}, ${partner.area}. Open to everyone: mention Accqui when you pay.`;
   return {
     title,
     description,
@@ -47,7 +47,8 @@ export default async function ShowcasePartnerPage({ params }: Props) {
   if (!partner) redirect(`${SHOWCASE_PATH}#live-rewards`);
   const now = londonNow();
   const status = openStatus(partner, now);
-  const available = isOfferAvailable(partner, now);
+  const directions = directionsUrl(partner);
+  const headline = partner.offers.map((offer) => offer.title).join(" · ");
 
   return <main className="marketplace">
     <nav className="market-nav" aria-label="Accqui Rent Rewards">
@@ -60,30 +61,30 @@ export default async function ShowcasePartnerPage({ params }: Props) {
       <Link className="market-partner-back" href={`${SHOWCASE_PATH}#live-rewards`}><ArrowLeft size={15} aria-hidden /> All partners and offers</Link>
       <article className="market-partner-hero">
         <header className="market-partner-hero__band" style={{ backgroundColor: partner.tint, color: inkFor(partner.tint) }}>
-          <div><span>{partner.category}</span><h1>{partner.name}</h1><p>{partner.area}, {partner.postcode}</p></div>
+          <div><span>{partner.category}</span><h1>{partner.name}</h1><p>{partner.area}{partner.postcode ? `, ${partner.postcode}` : ""}</p></div>
           <PartnerLogo partner={partner} large />
         </header>
         <div className="market-partner-hero__body">
-          <section className="market-partner-offer" aria-label="Offer">
-            <span>Open offer{available ? " · Offer today" : ""}</span>
-            <strong>{partner.offer.title}</strong>
-            <p>{partner.offer.when}. {partner.offer.conditions}</p>
-            <p><b>Mention Accqui when you pay.</b> No app, account or points needed. Valid {SHOWCASE_OFFER_WINDOW_LABEL}.</p>
+          <section className="market-partner-offers" aria-label={partner.offers.length === 1 ? "Offer" : "Offers"}>
+            <OfferList partner={partner} now={now} />
+            <p className="market-partner-note"><b>Mention Accqui when you pay.</b> No app, account or points needed. Valid {SHOWCASE_OFFER_WINDOW_LABEL}.</p>
             <div className="market-showcase-share">
-              <ShareLinkButton path={partnerPath(partner)} title={`${partner.name}: ${partner.offer.title}`} text={`${partner.offer.title} at ${partner.name}. Mention Accqui when you pay.`} />
+              <ShareLinkButton path={partnerPath(partner)} title={`${partner.name}: ${headline}`} text={`${headline} at ${partner.name}. Mention Accqui when you pay.`} />
             </div>
           </section>
           <div className="market-partner-details">
-            <OpenStatusBadge status={status} />
-            <table className="market-hours">
-              <caption className="sr-only">Opening hours</caption>
-              <tbody>{WEEK.map((day) => <tr key={day} aria-current={day === now.weekday ? "date" : undefined}><th scope="row">{WEEKDAY_NAMES[day]}</th><td>{hoursLabel(partner, day)}</td></tr>)}</tbody>
-            </table>
-            <p className="market-partner-note">Hours as published by the business. Check before you travel.</p>
+            {status ? <OpenStatusBadge status={status} /> : null}
+            <div><h2>Opening hours</h2>{partner.hours?.length ? <>
+              <table className="market-hours">
+                <caption className="sr-only">Opening hours</caption>
+                <tbody>{WEEK.map((day) => <tr key={day} aria-current={day === now.weekday ? "date" : undefined}><th scope="row">{WEEKDAY_NAMES[day]}</th><td>{hoursLabel(partner, day)}</td></tr>)}</tbody>
+              </table>
+              <p className="market-partner-note">Hours as published by the business. Check before you travel.</p>
+            </> : <p className="market-partner-note">Opening hours are coming soon. Check with the business before you travel.</p>}</div>
             <ServiceBadges partner={partner} />
-            <div><h2>Address</h2><address>{partner.address}<br />{partner.postcode}</address></div>
+            <div><h2>Address</h2>{partner.address ? <address>{partner.address}<br />{partner.postcode}</address> : <p className="market-partner-note">The address is coming soon.</p>}</div>
             <div className="market-showcase-links">
-              <a className="market-partner-card__link" href={directionsUrl(partner)} target="_blank" rel="noopener noreferrer">Directions <ArrowUpRight size={15} aria-hidden /><span className="sr-only">(opens in a new tab)</span></a>
+              {directions ? <a className="market-partner-card__link" href={directions} target="_blank" rel="noopener noreferrer">Directions <ArrowUpRight size={15} aria-hidden /><span className="sr-only">(opens in a new tab)</span></a> : null}
               {partner.link ? <a className="market-partner-card__link" href={partner.link.href} target="_blank" rel="noopener noreferrer">{partner.link.label} <ArrowUpRight size={15} aria-hidden /><span className="sr-only">(opens in a new tab)</span></a> : null}
             </div>
           </div>

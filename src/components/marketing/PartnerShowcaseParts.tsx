@@ -1,8 +1,28 @@
 /* eslint-disable @next/next/no-img-element -- Official logos are served by Accqui's fixed allowlisted proxy. */
 
 import { Accessibility } from "lucide-react";
-import { SHOWCASE_OFFER_WINDOW_LABEL, type OpenStatus, type ShowcasePartner } from "@/lib/rewards/partner-showcase";
+import {
+  SHOWCASE_OFFER_WINDOW_LABEL,
+  isOfferRunning,
+  offerLimitLabel,
+  type LondonMoment,
+  type OpenStatus,
+  type ShowcasePartner,
+} from "@/lib/rewards/partner-showcase";
 import "./partner-showcase.css";
+
+/** Every offer the partner gives, each with its own "today" badge and people limit. */
+export function OfferList({ partner, now }: { partner: ShowcasePartner; now: Pick<LondonMoment, "date" | "weekday"> }) {
+  return <div className="market-offer-list">{partner.offers.map((offer) => {
+    const limit = offerLimitLabel(offer);
+    return <div key={offer.title}>
+      <span>Open offer</span>{isOfferRunning(offer, now) ? <em className="market-showcase-today">Offer today</em> : null}
+      <strong>{offer.title}</strong>
+      <p>{offer.when ? `${offer.when}. ` : ""}{offer.conditions} Mention Accqui when you pay.</p>
+      {limit ? <p className="market-showcase-limit">{limit}</p> : null}
+    </div>;
+  })}</div>;
+}
 
 export function PartnerLogo({ partner, large = false }: { partner: ShowcasePartner; large?: boolean }) {
   return <div className={large ? "market-showcase-logo market-showcase-logo--large" : "market-showcase-logo"}>

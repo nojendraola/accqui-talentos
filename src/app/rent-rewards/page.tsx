@@ -42,7 +42,7 @@ export default function RentRewardsLanding() {
     <section className="market-section market-section--catalogue" id="live-rewards">
       <div className="market-section__head"><div><span className="market-kicker">Participating places</span><h2>Live partners and offers.</h2></div><p>Open to everyone from {SHOWCASE_OFFER_WINDOW_LABEL}. Mention Accqui when you pay; each business confirms which items are included.</p></div>
       <OfferSteps />
-      <div className="market-showcase-share"><ShareLinkButton path={`${SHOWCASE_PATH}#live-rewards`} title="Leeds partner offers · Accqui" text="Open offers at 8 Leeds places. Mention Accqui when you pay." label="Share these offers" /></div>
+      <div className="market-showcase-share"><ShareLinkButton path={`${SHOWCASE_PATH}#live-rewards`} title="Leeds partner offers · Accqui" text={`Open offers at ${LEEDS_PARTNER_SHOWCASE.length} Leeds places. Mention Accqui when you pay.`} label="Share these offers" /></div>
       <PartnerShowcase partners={LEEDS_PARTNER_SHOWCASE} now={now} />
       <aside className="market-showcase-cta" aria-label="For businesses">
         <div><span>Run a Leeds business?</span><h3>Be where renters decide what’s next.</h3><p>Offer terms and limits are agreed with you before anything goes live.</p></div>
