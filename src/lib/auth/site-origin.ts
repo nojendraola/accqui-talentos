@@ -59,9 +59,21 @@ export function siteOriginFromEnv(env: SiteOriginEnv): string {
 }
 
 /**
+ * The production app's own Cloud Run address. accqui.com reaches the app
+ * through Firebase Hosting, which forwards only a cookie named __session, so
+ * the Supabase sign-in cookies never arrive there. Signing in at this address
+ * works; an auth flow started here must also return here, because Google's
+ * one-time PKCE verifier cookie is set on this host. Remove once accqui.com is
+ * served straight from Cloud Run.
+ */
+export const PRODUCTION_DIRECT_ORIGIN = "https://accqui-web-production-piczaj4d5q-nw.a.run.app";
+
+/**
  * Select the origin for a browser auth flow without trusting forwarded-host
  * headers. The candidate comes from window.location.origin or request.url and
- * is accepted only when it is canonical or belongs to this Netlify site.
+ * is accepted only when it is canonical, belongs to this Netlify site, or is
+ * the production app's own Cloud Run address (for the canonical accqui.com
+ * deployment only).
  */
 export function authFlowOriginFromEnv(
   rawCandidate: string | null | undefined,
@@ -73,6 +85,7 @@ export function authFlowOriginFromEnv(
   try {
     const candidate = new URL(rawCandidate);
     if (candidate.origin === canonical) return candidate.origin;
+    if (canonical === "https://accqui.com" && candidate.origin === PRODUCTION_DIRECT_ORIGIN) return candidate.origin;
 
     const siteName = env.SITE_NAME?.trim().toLowerCase() || "accqui";
     if (
