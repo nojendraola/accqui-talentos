@@ -9,7 +9,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { updatePasswordAction } from "@/app/auth/actions";
+import { completePasswordResetAction, updatePasswordAction } from "@/app/auth/actions";
 import type { BrowserIdentityBootstrap } from "@/lib/auth/browser-identity-types";
 import { passwordResetAuthority } from "@/lib/auth/end-user-auth-flow";
 import {
@@ -39,13 +39,18 @@ export function ResetPasswordForm({
 }) {
   const router = useRouter();
   const authority = passwordResetAuthority(identity.mode);
+  // accqui.com: the link carries the one-time code in the fragment (never sent
+  // to the server or logged); the server action consumes it.
+  const serverReset = authority === "identity-platform" && Boolean(identity.identityPlatform?.serverSignIn);
   const hasIdentityPlatformResetInput = Boolean(
     identity.identityPlatform && actionMode === "resetPassword" && oobCode,
   );
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [status, setStatus] = useState<Status>(() =>
-    authority === "identity-platform"
+    serverReset
+      ? { kind: "idle" }
+      : authority === "identity-platform"
       ? hasIdentityPlatformResetInput
         ? { kind: "checking" }
         : { kind: "invalid" }
@@ -56,7 +61,7 @@ export function ResetPasswordForm({
   const [, startTransition] = useTransition();
 
   useEffect(() => {
-    if (authority !== "identity-platform") return;
+    if (authority !== "identity-platform" || serverReset) return;
     const config = identity.identityPlatform;
     if (!config || actionMode !== "resetPassword" || !oobCode) return;
 
@@ -71,7 +76,7 @@ export function ResetPasswordForm({
     return () => {
       active = false;
     };
-  }, [actionMode, authority, identity.identityPlatform, oobCode]);
+  }, [actionMode, authority, identity.identityPlatform, oobCode, serverReset]);
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -92,6 +97,28 @@ export function ResetPasswordForm({
 
     setStatus({ kind: "sending" });
     startTransition(async () => {
+      if (serverReset) {
+        const code = new URLSearchParams(window.location.hash.slice(1)).get("oobCode") ?? "";
+        if (!code) {
+          setStatus({ kind: "invalid" });
+          return;
+        }
+        try {
+          const r = await completePasswordResetAction(code, password);
+          if (!r.ok) {
+            setStatus({ kind: "error", message: r.message });
+            return;
+          }
+          window.history.replaceState(null, "", window.location.pathname);
+          setPassword("");
+          setConfirm("");
+          setStatus({ kind: "complete" });
+        } catch {
+          setStatus({ kind: "error", message: "Something went wrong. Please try again." });
+        }
+        return;
+      }
+
       if (authority === "identity-platform") {
         const config = identity.identityPlatform;
         if (!config || !oobCode) {

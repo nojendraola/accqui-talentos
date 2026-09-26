@@ -69,6 +69,16 @@ export function ForgotPasswordForm({
         return;
       }
 
+      if (authority === "identity-platform" && identity.identityPlatform?.serverSignIn) {
+        try {
+          const r = await requestPasswordResetAction(cleanEmail);
+          setStatus(r.ok ? { kind: "sent", email: cleanEmail, message: r.message } : { kind: "error", message: r.message });
+        } catch {
+          setStatus({ kind: "error", message: "Something went wrong. Please try again." });
+        }
+        return;
+      }
+
       if (authority === "identity-platform") {
         if (!identity.identityPlatform) {
           setStatus({

@@ -43,6 +43,20 @@ export function browserIdentityBootstrap(
         : env.NEXT_PUBLIC_ACCQUI_GOOGLE_CLIENT_ID ?? env.ACCQUI_GOOGLE_OAUTH_CLIENT_ID,
   );
 
+  // The main site (accqui.com, behind Firebase Hosting) signs in on the
+  // server: it needs the server key and tenant, never a browser key.
+  if (
+    surface === "main" &&
+    identityPlatformServerSessionsEnabled(env) &&
+    tenantId &&
+    publicValue(env.ACCQUI_IDENTITY_PLATFORM_SERVER_API_KEY)
+  ) {
+    return {
+      mode,
+      identityPlatform: { apiKey: "", tenantId, googleClientId: googleClientId || null, serverSignIn: true },
+    };
+  }
+
   // The browser path and server-session endpoint must open together. A
   // partially configured migration fails closed in the sign-in UI.
   if (!identityPlatformServerSessionsEnabled(env) || !apiKey || !tenantId) {

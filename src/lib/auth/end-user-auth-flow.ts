@@ -20,8 +20,14 @@ export function passwordResetAuthority(
   return "blocked";
 }
 
+/**
+ * Supabase registers directly. Identity Platform registers only through the
+ * server (the web tenant disables end-user sign-up), which the sign-up action
+ * refuses when it is not configured. Dual mode cannot register one account in
+ * two authorities.
+ */
 export function registrationAllowed(mode: BrowserIdentityMode): boolean {
-  return mode === "supabase";
+  return mode === "supabase" || mode === "identity-platform";
 }
 
 function validOobCode(value: string | string[] | undefined): value is string {
