@@ -62,6 +62,7 @@ export type EmailTemplateKey =
   | "interview-cancelled"
   | "magic-link"
   | "password-reset"
+  | "verify-email"
   | "candidate-feedback"
   | "otp-code"
   | "admin-invite"
@@ -511,6 +512,62 @@ const passwordReset: EmailTemplate = {
       <hr style="border:none;height:1px;background:rgba(17,17,17,0.12);margin:28px 0;">
       <p style="margin:0;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">
         If you didn't ask to reset your password, you can safely ignore this email. Your password won't change.
+      </p>
+    </div>
+  </div>`;
+    return { subject, text, html };
+  },
+};
+
+const verifyEmail: EmailTemplate = {
+  key: "verify-email",
+  name: "Confirm your email",
+  description: "Confirms a new Accqui account's email address before it can sign in with a password.",
+  when: "Triggered by sign-up, and again when an unconfirmed account tries to sign in.",
+  criticality: "critical",
+  variables: [
+    {
+      name: "linkUrl",
+      description: "Link to accqui.com/auth/verify-email; the one-time code is in the fragment, so it never reaches a server log.",
+      sample: "https://accqui.com/auth/verify-email#oobCode=…",
+    },
+  ],
+  render: (vars) => {
+    const linkUrl = escapeHtml(String(vars.linkUrl ?? ""));
+    const subject = "Confirm your email for Accqui";
+    const text = [
+      "Hi,",
+      "",
+      "Confirm your email to finish setting up your Accqui account:",
+      "",
+      String(vars.linkUrl ?? ""),
+      "",
+      "If you didn't create an Accqui account, you can safely ignore this email.",
+      "",
+      "The Accqui team",
+    ].join("\n");
+    const html = `
+  <div style="margin:0;padding:0;background:${PLAY_PAPER};">
+    <div style="max-width:520px;margin:0 auto;padding:48px 28px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · confirm email", PLAY_BLUE)}
+      <h1 style="margin:0 0 24px;font-size:28px;line-height:1.15;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
+        Confirm your email.
+      </h1>
+      <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        One tap and your Accqui account is ready. You can then sign in to Rent Rewards, your rewards and everything else.
+      </p>
+      <p style="margin:0 0 28px;">
+        <a href="${linkUrl}" style="display:inline-block;background:${PLAY_INK};color:${PLAY_PAPER};text-decoration:none;font-size:15px;font-weight:700;padding:14px 28px;border-radius:999px;">
+          Confirm my email &rarr;
+        </a>
+      </p>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
+        Or paste this link into your browser:<br>
+        <a href="${linkUrl}" style="color:${PLAY_BLUE};word-break:break-all;text-decoration:underline;">${linkUrl}</a>
+      </p>
+      <hr style="border:none;height:1px;background:rgba(17,17,17,0.12);margin:28px 0;">
+      <p style="margin:0;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">
+        If you didn't create an Accqui account, you can safely ignore this email.
       </p>
     </div>
   </div>`;
@@ -2179,6 +2236,7 @@ export const EMAIL_TEMPLATES: Record<EmailTemplateKey, EmailTemplate> = {
   "interview-cancelled": interviewCancelled,
   "magic-link": magicLink,
   "password-reset": passwordReset,
+  "verify-email": verifyEmail,
   "candidate-feedback": candidateFeedback,
   "otp-code": otpCode,
   "admin-invite": adminInvite,

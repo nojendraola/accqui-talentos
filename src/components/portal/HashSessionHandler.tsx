@@ -20,7 +20,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { supabaseBrowser } from "@/lib/supabase/client";
+import { establishSessionFromLinkAction } from "@/app/auth/actions";
 import { safeNext } from "@/lib/auth/safe-next";
 
 export function HashSessionHandler() {
@@ -38,13 +38,12 @@ export function HashSessionHandler() {
     const refresh_token = params.get("refresh_token");
     if (!access_token || !refresh_token) return;
 
-    const supabase = supabaseBrowser();
-
-    supabase.auth
-      .setSession({ access_token, refresh_token })
-      .then(({ error }) => {
-        if (error) {
-          console.error("[HashSessionHandler] setSession failed:", error.message);
+    // The session is set on the SERVER: on accqui.com (Firebase Hosting) it
+    // lives in the server-side store, which browser cookies cannot reach.
+    establishSessionFromLinkAction(access_token, refresh_token)
+      .then((result) => {
+        if (!result.ok) {
+          console.error("[HashSessionHandler] session not established");
           return;
         }
 
@@ -72,8 +71,8 @@ export function HashSessionHandler() {
           router.refresh();
         }
       })
-      .catch((err) => {
-        console.error("[HashSessionHandler] setSession threw:", err);
+      .catch(() => {
+        console.error("[HashSessionHandler] session request failed");
       });
   }, [router]);
 
