@@ -33,6 +33,8 @@ export type DeskOffer = {
   readonly partnerName: string;
   readonly title: string;
   readonly limit?: number;
+  readonly when?: string;
+  readonly conditions: string;
   readonly terms: string;
   readonly where: string;
   readonly partnerPage: string;
@@ -63,6 +65,8 @@ export const DESK_OFFERS: readonly DeskOffer[] = LEEDS_PARTNER_SHOWCASE.flatMap(
   partnerName: partner.name,
   title: offer.title,
   ...(offer.limit ? { limit: offer.limit } : {}),
+  ...(offer.when ? { when: offer.when } : {}),
+  conditions: offer.conditions,
   terms: offerTerms(offer),
   where: whereToRedeem(partner),
   partnerPage: partnerPath(partner),
@@ -71,6 +75,17 @@ export const DESK_OFFERS: readonly DeskOffer[] = LEEDS_PARTNER_SHOWCASE.flatMap(
 
 export function findDeskOffer(key: string): DeskOffer | undefined {
   return DESK_OFFERS.find((offer) => offer.key === key);
+}
+
+/**
+ * When an offer can be used and its conditions, shown prominently on the pass.
+ * Only while they still match the terms saved with the voucher: the saved
+ * terms are what the person was given, so a later edit never shows beside them.
+ */
+export function passDetails(offerKey: string, savedTerms?: string): { when?: string; conditions: string } | undefined {
+  const offer = findDeskOffer(offerKey);
+  if (!offer || (savedTerms !== undefined && savedTerms !== offer.terms)) return undefined;
+  return { ...(offer.when ? { when: offer.when } : {}), conditions: offer.conditions };
 }
 
 export type DeskPartner = {

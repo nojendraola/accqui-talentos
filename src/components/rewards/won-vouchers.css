@@ -14,5 +14,6 @@
 .won-pass dd{margin:2px 0 0;font-weight:700}
 .won-pass code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px;letter-spacing:.06em}
 .won-pass p{margin:0;color:#4e5560;font-size:14px;line-height:1.5}
+.won-pass p.won-pass__rule{color:#0f111e}
 .won-pass details summary{cursor:pointer;font-size:14px;font-weight:800}
 .won-pass details p{margin-top:6px;font-size:13px}
