@@ -28,6 +28,7 @@ import {
   signInWithIdentityPlatformPassword,
 } from "@/lib/auth/identity-platform-browser";
 import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
+import { stashAuthEmail, useAuthEmailPrefill } from "@/lib/auth/email-handoff";
 
 type Status =
   | { kind: "idle" }
@@ -48,9 +49,11 @@ export function SignInForm({
   const params = useSearchParams();
   const next = nextPath ?? safeNext(params.get("next"), "https://accqui.com");
 
-  // Prefilled by accept-invite (and anything else that links here with
-  // ?email=…) so the user doesn't retype it.
-  const [email, setEmail] = useState(params.get("email") ?? "");
+  // Pre-filled from the previous auth page (an invite, sign-up, "Forgot?")
+  // through this tab's session storage, never the URL: see email-handoff.ts.
+  const prefill = useAuthEmailPrefill();
+  const [typedEmail, setEmail] = useState<string | null>(null);
+  const email = typedEmail ?? prefill;
   const [password, setPassword] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [, startTransition] = useTransition();
@@ -62,6 +65,8 @@ export function SignInForm({
   const identityPlatformEnabled = identity.mode !== "supabase";
 
   function completeNavigation(redirectTo: string) {
+    // Signed in: nothing more to pre-fill, so do not leave the address behind.
+    stashAuthEmail("");
     router.refresh();
     router.push(redirectTo);
   }
@@ -293,7 +298,8 @@ export function SignInForm({
             Password
           </label>
           <Link
-            href={`/auth/forgot${email ? `?email=${encodeURIComponent(email)}` : ""}`}
+            href="/auth/forgot"
+            onClick={() => stashAuthEmail(email)}
             className="play-auth__textlink play-auth__textlink--inline"
           >
             Forgot?

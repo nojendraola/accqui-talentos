@@ -10,6 +10,7 @@ import { useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signUpAction } from "@/app/auth/actions";
 import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
+import { useAuthEmailPrefill } from "@/lib/auth/email-handoff";
 
 type Status =
   | { kind: "idle" }
@@ -28,9 +29,11 @@ export function SignUpForm({
   const params = useSearchParams();
   const next = nextPath ?? params.get("next") ?? DEFAULT_NEXT;
 
-  // Prefilled by accept-invite (and anything else that links here with
-  // ?email=…) so the invitee doesn't retype it.
-  const [email, setEmail] = useState(params.get("email") ?? "");
+  // Pre-filled from an invite through this tab's session storage, never the
+  // URL: see email-handoff.ts.
+  const prefill = useAuthEmailPrefill();
+  const [typedEmail, setEmail] = useState<string | null>(null);
+  const email = typedEmail ?? prefill;
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
