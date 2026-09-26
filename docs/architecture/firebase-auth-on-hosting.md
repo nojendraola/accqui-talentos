@@ -193,6 +193,14 @@ Dual mode (Identity Platform plus a mirrored Supabase session) is **ruled out**:
 - **Browser clients still to check** (outside careers): `HashSessionHandler`, retired in Identity Platform mode; the Move-In capture (`LiveCamera`, `LiveVideoWalkthrough`), which already uploads to server-minted signed URLs; `record/PhotoUploader`, `record/RecordBuilder` and `waitlist/ReviewPhotoUploader`.
 - **At the switch,** careers pages on accqui.com would lose their Supabase session. They are turned off there rather than left half-working, **pending the owner's confirmation**. Careers can move later to its own surface and tenant (the careers/rewards isolation design).
 
+## Bridge until the switch: server-side Supabase sessions (PR #136)
+
+To fix sign-in on accqui.com now, without waiting for this migration, PR #136 keeps the Supabase session in a server-side table. The browser holds only an opaque ID in `__session`, behind `ACCQUI_WEB_SESSION_STORE=true`.
+
+- **At the Firebase switch, `__session` changes meaning:** a store ID becomes an Identity Platform session cookie. Every signed-in person is signed out **once**, a planned and announced event. The Firebase session code must treat a store ID as "no session" and never try to verify it as a JWT; the phase 3 acceptance covers this.
+- **After the switch,** the `web_sessions` table and the bridge are removed in phase 4.
+- **The two PRs stay separate.** #135 (Firebase, dark) and #136 (the bridge, live) touch different files except `actions.ts`, `templates.ts` and the sign-in pages. Merge #136 first, then rebase #135.
+
 ## Estimate
 
 | Phase | Effort |
