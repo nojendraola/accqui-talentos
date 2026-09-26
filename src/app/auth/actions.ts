@@ -48,6 +48,18 @@ import {
   passwordResetAuthority,
   registrationAllowed,
 } from "@/lib/auth/end-user-auth-flow";
+import {
+  completePasswordReset as completeWebPasswordReset,
+  confirmEmailAddress as confirmWebEmail,
+  requestPasswordReset as requestWebPasswordReset,
+  revokeSessions as revokeWebSessions,
+  signInWithGoogle as signInWebWithGoogle,
+  signInWithPassword as signInWebWithPassword,
+  signUpWithPassword as signUpWeb,
+  webSignInContext,
+  type WebSignInContext,
+  type WebSignInResult,
+} from "@/lib/auth/web-sign-in";
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const PASSWORD_MIN = 8;
@@ -121,6 +133,92 @@ async function dualIdentityMatches(supabaseUserId: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+// ─── WEB SIGN-IN ON IDENTITY PLATFORM (server-side) ─────────────────────────
+// accqui.com is behind Firebase Hosting, which forwards only the `__session`
+// cookie. In identity-platform mode every flow runs here, on the server, and
+// ends in that one httpOnly cookie (lib/auth/web-sign-in.ts).
+
+const WEB_SIGN_IN_MESSAGES: Record<Extract<WebSignInResult, { ok: false }>["reason"], string> = {
+  credentials: "Email or password is incorrect.",
+  "verify-email": "Confirm your email first. We've just sent you a new link.",
+  "rate-limited": "Too many attempts. Please wait a few minutes and try again.",
+  disabled: "This account is disabled. Contact support@accqui.com.",
+  refused: "We couldn't sign you in to that account. Contact support@accqui.com.",
+  unavailable: "Sign-in is temporarily unavailable. Please try again shortly.",
+};
+
+async function setWebSession(ctx: WebSignInContext, sessionCookie: string): Promise<void> {
+  (await cookies()).set(ctx.config.sessionCookieName, sessionCookie, {
+    httpOnly: true,
+    secure: ctx.config.secureCookies,
+    sameSite: "lax",
+    path: "/",
+    maxAge: Math.floor(ctx.config.sessionTtlMs / 1000),
+  });
+}
+
+/** Google, via a Google Identity Services ID token verified on the server. */
+export async function signInWithGoogleCredentialAction(
+  rawGoogleIdToken: string,
+  rawNext?: string,
+): Promise<ActionResult> {
+  const failed: ActionResult = { ok: false, message: "Couldn't complete Google sign-in. Please try again." };
+  if (browserIdentityMode() !== "identity-platform") return failed;
+  const ctx = webSignInContext();
+  if (!ctx) return { ok: false, message: WEB_SIGN_IN_MESSAGES.unavailable };
+  const token = typeof rawGoogleIdToken === "string" ? rawGoogleIdToken.trim() : "";
+  if (token.length < 20 || token.length > 16_384 || token.split(".").length !== 3) return failed;
+  const result = await signInWebWithGoogle(ctx, token);
+  if (!result.ok) {
+    return result.reason === "refused" || result.reason === "unavailable"
+      ? { ok: false, message: WEB_SIGN_IN_MESSAGES[result.reason] }
+      : failed;
+  }
+  await setWebSession(ctx, result.sessionCookie);
+  return { ok: true, message: "Signed in.", redirectTo: safeNext(rawNext, getOrigin(), getDefaultNext()) };
+}
+
+/** Sets a new password from the one-time code in the reset email. */
+export async function completePasswordResetAction(
+  rawOobCode: string,
+  rawPassword: string,
+): Promise<ActionResult> {
+  if (passwordResetAuthority(browserIdentityMode()) !== "identity-platform") {
+    return { ok: false, message: "Password reset is temporarily unavailable. Please request a new link." };
+  }
+  const ctx = webSignInContext();
+  if (!ctx) return { ok: false, message: "Password reset is temporarily unavailable. Please request a new link." };
+  const password = validatePassword(rawPassword);
+  if (!password) {
+    return { ok: false, message: `Pick a password between ${PASSWORD_MIN} and ${PASSWORD_MAX} characters.` };
+  }
+  const result = await completeWebPasswordReset(ctx, typeof rawOobCode === "string" ? rawOobCode : "", password);
+  if (result.ok) return { ok: true, message: "Password updated. You can sign in now.", redirectTo: "/auth/signin" };
+  return {
+    ok: false,
+    message: result.reason === "expired-code"
+      ? "That reset link has expired or was already used. Request a new one."
+      : result.reason === "weak-password"
+        ? `Pick a password between ${PASSWORD_MIN} and ${PASSWORD_MAX} characters.`
+        : "We couldn't update your password. Please try again.",
+  };
+}
+
+/** Confirms an email address from the one-time code in the confirmation email. */
+export async function confirmEmailAction(rawOobCode: string): Promise<ActionResult> {
+  if (browserIdentityMode() !== "identity-platform") {
+    return { ok: false, message: "Email confirmation is temporarily unavailable." };
+  }
+  const ctx = webSignInContext();
+  if (!ctx) return { ok: false, message: "Email confirmation is temporarily unavailable." };
+  const result = await confirmWebEmail(ctx, typeof rawOobCode === "string" ? rawOobCode : "");
+  return result.ok
+    ? { ok: true, message: "Email confirmed. You can sign in now.", redirectTo: "/auth/signin" }
+    : { ok: false, message: result.reason === "expired-code"
+        ? "That link has expired or was already used. Sign in and we'll send you a new one."
+        : "We couldn't confirm your email. Please try again." };
 }
 
 // ─── GOOGLE OAUTH ───────────────────────────────────────────────────────────
@@ -290,6 +388,17 @@ export async function signInWithPasswordAction(
   rawNext?: string,
 ): Promise<ActionResult> {
   const mode = browserIdentityMode();
+  if (mode === "identity-platform") {
+    const ctx = webSignInContext();
+    if (!ctx) return { ok: false, message: WEB_SIGN_IN_MESSAGES.unavailable };
+    const email = validateEmail(rawEmail);
+    const password = validatePassword(rawPassword);
+    if (!email || !password) return { ok: false, message: WEB_SIGN_IN_MESSAGES.credentials };
+    const result = await signInWebWithPassword(ctx, email, password);
+    if (!result.ok) return { ok: false, message: WEB_SIGN_IN_MESSAGES[result.reason] };
+    await setWebSession(ctx, result.sessionCookie);
+    return { ok: true, message: "Signed in.", redirectTo: safeNext(rawNext, getOrigin(), getDefaultNext()) };
+  }
   if (!browserIdentityUsesSupabase(mode)) {
     return { ok: false, message: "Email or password is incorrect." };
   }
@@ -355,6 +464,23 @@ export async function signUpAction(
     };
   }
   const next = safeNext(rawNext, getOrigin(), getDefaultNext());
+
+  if (browserIdentityMode() === "identity-platform") {
+    const ctx = webSignInContext();
+    if (!ctx) return { ok: false, message: "Account creation is temporarily unavailable. Please try again shortly." };
+    const created = await signUpWeb(ctx, { email, password, fullName });
+    if (!created.ok) {
+      return {
+        ok: false,
+        message: created.reason === "weak-password"
+          ? `Pick a password between ${PASSWORD_MIN} and ${PASSWORD_MAX} characters.`
+          : "We couldn't create your account. Please try again.",
+      };
+    }
+    // Same answer whether or not the address already had an account.
+    return { ok: true, message: "Account created. Check your inbox for a confirmation link to finish signing in." };
+  }
+
   const supabase = await supabaseServer();
 
   const { data, error } = await supabase.auth.signUp({
@@ -425,6 +551,14 @@ export async function signUpAction(
 export async function requestPasswordResetAction(
   rawEmail: string,
 ): Promise<ActionResult> {
+  if (passwordResetAuthority(browserIdentityMode()) === "identity-platform") {
+    const email = validateEmail(rawEmail);
+    if (!email) return { ok: false, message: "Please enter a valid email address." };
+    const ctx = webSignInContext();
+    if (!ctx) return { ok: false, message: "Password reset is temporarily unavailable. Please try again shortly." };
+    await requestWebPasswordReset(ctx, email);
+    return { ok: true, message: "If that email is registered, a password-reset link is on its way." };
+  }
   if (passwordResetAuthority(browserIdentityMode()) !== "supabase") {
     return {
       ok: false,
@@ -591,6 +725,16 @@ export async function signOutAction(): Promise<void> {
     await supabase.auth.signOut();
   }
   if (browserIdentityUsesIdentityPlatform(mode)) {
+    const ctx = mode === "identity-platform" ? webSignInContext() : null;
+    const cookie = ctx ? (await cookies()).get(ctx.config.sessionCookieName)?.value : undefined;
+    if (ctx && cookie) {
+      try {
+        const { uid } = await verifyIdentityPlatformSession(cookie, ctx.config);
+        await revokeWebSessions(ctx, uid);
+      } catch {
+        // An invalid or expired session has nothing left to revoke.
+      }
+    }
     await clearIdentityPlatformCookies();
   }
   redirect("/");

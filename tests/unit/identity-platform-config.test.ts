@@ -40,13 +40,13 @@ describe("Identity Platform server-session configuration", () => {
     expect(IDENTITY_PLATFORM_SESSION_TTL_MS).toBe(8 * 60 * 60 * 1000);
   });
 
-  it("uses secure __Host- cookies in production", () => {
+  it("uses Firebase Hosting's __session cookie for the main site's session in production", () => {
     expect(
       identityPlatformSessionConfig(
         env({ NODE_ENV: "production", ACCQUI_IDENTITY_PLATFORM_SESSION_ORIGIN: "https://accqui.com" }),
       ),
     ).toMatchObject({
-      sessionCookieName: "__Host-accqui_identity_session",
+      sessionCookieName: "__session",
       csrfCookieName: "__Host-accqui_identity_csrf",
       secureCookies: true,
     });

@@ -14,6 +14,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
+  signInWithGoogleCredentialAction,
   signInWithGoogleIdTokenAction,
   signInWithPasswordAction,
   signInWithGoogleAction,
@@ -63,6 +64,9 @@ export function SignInForm({
   const busy = submitting || redirecting;
   const credentialsError = status.kind === "error" && status.source === "credentials";
   const identityPlatformEnabled = identity.mode !== "supabase";
+  // accqui.com behind Firebase Hosting: the server signs in and sets the one
+  // `__session` cookie, so the browser never talks to Identity Platform.
+  const serverSignIn = identity.mode === "identity-platform" && Boolean(identity.identityPlatform?.serverSignIn);
 
   function completeNavigation(redirectTo: string) {
     // Signed in: nothing more to pre-fill, so do not leave the address behind.
@@ -102,7 +106,7 @@ export function SignInForm({
       let identitySessionEstablished = false;
       try {
         const cleanEmail = email.trim();
-        if (identityPlatformEnabled) {
+        if (identityPlatformEnabled && !serverSignIn) {
           const config = identity.identityPlatform;
           if (!config) {
             setStatus({
@@ -152,6 +156,21 @@ export function SignInForm({
   function onIdentityGoogleCredential(googleIdToken: string) {
     if (busy || !identity.identityPlatform) return;
     setStatus({ kind: "google_redirecting" });
+    if (serverSignIn) {
+      startTransition(async () => {
+        try {
+          const result = await signInWithGoogleCredentialAction(googleIdToken, next);
+          if (!result.ok) {
+            setStatus({ kind: "error", message: result.message, source: "google" });
+            return;
+          }
+          completeNavigation(result.redirectTo ?? next);
+        } catch {
+          setStatus({ kind: "error", message: "Couldn't complete Google sign-in. Please try again.", source: "google" });
+        }
+      });
+      return;
+    }
     startTransition(async () => {
       let identitySessionEstablished = false;
       try {
