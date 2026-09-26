@@ -143,6 +143,33 @@ Dual mode (Identity Platform plus a mirrored Supabase session) is **ruled out**:
 
    Recommendation: (i). It keeps the Rewards service verifying end-user tokens itself, which matters for a financial service (ACC-003 and ACC-013). **The switch waits for this.**
 
+## Data-access inventory by query (26 September, from `main` at `2b13be9`)
+
+**48 queries** run on the signed-in Supabase session (`supabaseServer()`), across 21 tables. 54 other queries in the same files already use the service role. Which read policies depend on identity (from `pg_policies`):
+
+| Tables | Read policy | After the switch |
+| --- | --- | --- |
+| `applicants`, `candidate_answers`, `candidate_feedback_reports`, `interviews`, `uploads`, `ambassadors`, `beta_testers`, `bug_reports`, `contributors`, `profiles` | the owner (`auth.uid()`) **or** `is_admin()` | breaks: must move |
+| `audit_logs`, `candidate_scores`, `interview_scorecards` | `is_admin()` only | breaks: must move |
+| `move_in_records`, `move_in_rooms`, `move_in_photos` (frozen V1) | the owner via `move_in_records.user_id` | breaks: must move |
+| `community_events`, `community_posts`, `feature_requests` | public (`true`) | unaffected |
+| `email_sends`, `rewards_partner_access` | no read policy for signed-in users | move with their feature |
+
+**Where they are:**
+- **Nearly all** are in the admin pages: applications, their detail and in-progress views, interviews and their intelligence view, the intelligence dashboard, ambassadors, contributors, bugs and community.
+- **The rest:**
+  - `app/record/photo-actions.ts`;
+  - `app/api/candidate/feedback/route.ts`;
+  - `lib/rewards/partner-access.ts`;
+  - `lib/rewards/account-deletion.ts`.
+
+**Migration rules:**
+- **One small data-access module per feature.** Every exported read resolves `currentBrowserIdentity()` or `requireAdmin()` itself and filters inside the query. Callers never pass an identity in, so no page can reach a read without its check.
+- **The admin layout is not a security boundary.** Layouts do not re-run on client navigation, and today RLS is the backstop. Each admin read therefore checks admin itself.
+- **Leave the RLS policies in place.** Reads move to the service role.
+- **Verify with an integration test against a local database,** with synthetic users (the owner, another user and an admin) showing the same rows before and after. Unit fakes cannot show row parity.
+- **This changes live behaviour even in Supabase mode, because it replaces RLS.** Deploy it in batches, each with an owner click-through checklist, and never on an event night.
+
 ## Estimate
 
 | Phase | Effort |
