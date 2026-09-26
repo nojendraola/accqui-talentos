@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  PRODUCTION_DIRECT_ORIGIN,
   authFlowOriginFromEnv,
   siteOriginFromEnv,
 } from "@/lib/auth/site-origin";
@@ -118,5 +119,25 @@ describe("authFlowOriginFromEnv", () => {
         "https://accqui.com",
       );
     }
+  });
+
+  it("keeps a sign-in started on the production Cloud Run address on that address", () => {
+    expect(
+      authFlowOriginFromEnv(`${PRODUCTION_DIRECT_ORIGIN}/auth/signin?next=/offers-desk`, productionEnv),
+    ).toBe(PRODUCTION_DIRECT_ORIGIN);
+  });
+
+  it("trusts only that exact Cloud Run address, and only for the accqui.com deployment", () => {
+    const lookalikes = [
+      "https://desk-v3---accqui-web-production-piczaj4d5q-nw.a.run.app",
+      "https://evil-piczaj4d5q-nw.a.run.app",
+      "http://accqui-web-production-piczaj4d5q-nw.a.run.app",
+      "https://accqui-web-production-piczaj4d5q-nw.a.run.app.evil.example",
+    ];
+    for (const candidate of lookalikes) {
+      expect(authFlowOriginFromEnv(candidate, productionEnv)).toBe("https://accqui.com");
+    }
+    const careersEnv = { ...productionEnv, NEXT_PUBLIC_SITE_URL: "https://careers.example.com" };
+    expect(authFlowOriginFromEnv(PRODUCTION_DIRECT_ORIGIN, careersEnv)).toBe("https://careers.example.com");
   });
 });
