@@ -1,8 +1,73 @@
-/* Leeds partner showcase on /rent-rewards. Everything else comes from public-marketplace.css. */
+/* Leeds partner showcase on /rent-rewards and its partner pages. Everything else comes from public-marketplace.css. */
 .market-showcase-logo{display:grid;flex:none;place-items:center;width:64px;height:64px;padding:8px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px #0f111e1f}
+.market-showcase-logo--large{width:104px;height:104px;padding:12px;border-radius:22px}
 .market-showcase-logo img{display:block;max-width:100%;max-height:100%;object-fit:contain}
 .market-showcase-logo strong{color:var(--mi);font-size:10px;font-weight:800;line-height:1.15;text-align:center}
+.market-showcase-logo--large strong{font-size:13px}
 .market-showcase-today{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:var(--mi);color:#fff;font-size:11px;font-style:normal;font-weight:800;letter-spacing:.04em;vertical-align:1px}
+.market-showcase-name{color:inherit;text-decoration:none}
+.market-showcase-name:hover{text-decoration:underline;text-underline-offset:4px}
 .market-showcase-address{font-size:13px}
-.market-showcase-links{display:flex;flex-wrap:wrap;gap:10px 22px}
+.market-showcase-links{display:flex;flex-wrap:wrap;gap:4px 22px}
 .market-showcase-links .market-partner-card__link{min-height:2.75rem}
+
+/* Filters: search and count on one row, every chip visible below (no hidden overflow). */
+.market-toolbar.market-toolbar--showcase{grid-template-columns:minmax(0,1fr) auto}
+.market-toolbar.market-toolbar--showcase label{grid-column:1}
+.market-toolbar.market-toolbar--showcase .market-result-count{grid-column:2;justify-self:end}
+.market-toolbar.market-toolbar--showcase .market-chips{grid-column:1/-1;flex-wrap:wrap;max-width:none;overflow:visible}
+
+.market-showcase-status{display:inline-flex;align-items:center;gap:6px;color:#646a75;font-size:12px;font-weight:800}
+.market-showcase-status i{width:8px;height:8px;border-radius:50%;background:#b9bcc4}
+.market-showcase-status--open{color:#1f6b52}
+.market-showcase-status--open i{background:#1f9d62}
+
+.market-showcase-badges{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.market-showcase-badges li{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border:1px solid #0f111e1f;border-radius:999px;background:#fff;color:#3d424c;font-size:12px;font-weight:700}
+
+.market-showcase-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px;padding:0;list-style:none}
+.market-showcase-steps li{display:flex;gap:12px;padding:16px 18px;border:1px solid #0f111e26;border-radius:18px;background:var(--mc)}
+.market-showcase-steps b{display:grid;flex:none;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--mm);color:var(--mg);font-size:13px}
+.market-showcase-steps span{color:#646a75;font-size:14px;line-height:1.45}
+.market-showcase-steps strong{display:block;margin-bottom:2px;color:var(--mi);font-size:15px}
+
+.market-showcase-share{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 18px}
+
+.market-showcase-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px 28px;margin-top:22px;padding:26px 28px;border-radius:22px;background:var(--mi);color:#fff}
+.market-showcase-cta span{color:var(--mm);font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.market-showcase-cta h3{margin:6px 0 4px;font-size:clamp(1.5rem,3vw,2rem);letter-spacing:-.04em}
+.market-showcase-cta p{margin:0;color:#d9dce3;line-height:1.5}
+
+/* Partner page */
+.market-partner-page{width:min(1180px,calc(100% - 40px));margin:auto;padding:0 0 72px}
+.market-partner-back{display:inline-flex;align-items:center;gap:6px;min-height:2.75rem;margin:24px 0 12px;color:var(--mi);font-size:14px;font-weight:800;text-decoration:none}
+.market-partner-hero{overflow:hidden;border:1px solid #0f111e26;border-radius:28px;background:var(--mc)}
+.market-partner-hero__band{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:30px 30px 28px}
+.market-partner-hero__band span{font-size:12px;font-weight:800;letter-spacing:.09em;text-transform:uppercase}
+.market-partner-hero__band h1{margin:8px 0 6px;font-size:clamp(2.5rem,6.4vw,4.4rem);font-weight:650;letter-spacing:-.06em;line-height:.95}
+.market-partner-hero__band p{margin:0;font-size:15px;font-weight:600;opacity:.9}
+.market-partner-hero__body{display:grid;grid-template-columns:1.1fr .9fr;gap:28px;padding:30px}
+.market-partner-offer{display:grid;gap:8px;align-content:start;padding:24px;border-radius:18px;background:#eff7f3}
+.market-partner-offer>span{color:var(--mg);font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.market-partner-offer strong{font-size:clamp(1.8rem,4vw,2.6rem);letter-spacing:-.04em;line-height:1}
+.market-partner-offer p{margin:0;color:#4e5560;line-height:1.5}
+.market-partner-details{display:grid;gap:16px;align-content:start}
+.market-partner-details h2{margin:0;font-size:18px;letter-spacing:-.02em}
+.market-partner-details address{color:#4e5560;font-style:normal;line-height:1.5}
+.market-hours{width:100%;border-collapse:collapse;font-size:14px}
+.market-hours th,.market-hours td{padding:8px 0;border-bottom:1px solid #0f111e14;text-align:left;font-weight:500}
+.market-hours td{color:#4e5560;text-align:right}
+.market-hours tr[aria-current="date"] th,.market-hours tr[aria-current="date"] td{color:var(--mi);font-weight:800}
+.market-partner-note{margin:0;color:#646a75;font-size:13px;line-height:1.5}
+.market-partner-section{margin-top:28px}
+
+@media(max-width:860px){
+  .market-showcase-steps{grid-template-columns:1fr}
+  .market-partner-hero__body{grid-template-columns:1fr}
+}
+@media(max-width:560px){
+  .market-partner-page{width:calc(100% - 28px)}
+  .market-partner-hero__band,.market-partner-hero__body{padding:22px}
+  .market-showcase-cta{padding:22px}
+  .market-showcase-cta .market-button{width:100%}
+}
