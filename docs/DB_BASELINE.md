@@ -864,3 +864,21 @@ follow check is a manual admin step.
 | Change class | additive: 5 nullable columns, 5 CHECKs (`waitlist_full_name_length`, `waitlist_address_length`, `waitlist_postcode_format`, `waitlist_instagram_handle_format`, `waitlist_instagram_status_coherent`), 2 column comments; no policy change |
 | Existing rows | untouched; new columns NULL, so status reads "no handle given", not "pending" |
 | Verified live | `public.waitlist` **12 columns** (`id, email, source, user_agent, referrer, created_at, city, full_name, address, postcode, instagram_handle, instagram_verification_status`); **5 CHECKs** present; **38/38** pre-existing rows have every new column NULL |
+
+### 20260926120000 — offers desk, **APPLIED and verified live** (2026-09-26)
+
+Staff at Accqui events record who was given which partner-offer voucher (`/offers-desk`). A person's
+details are all optional; each offer given becomes a voucher with a generated `ACV-XXXXXX` code that staff
+copy onto the paper boarding pass, and a snapshot of the partner, offer, terms and validity at that moment.
+Desk access is a separate grant (`offers_desk_staff`), never a `profiles.role`, so desk staff reach this
+page and nothing else in `/admin`.
+
+| | value |
+|---|---|
+| Applied | **YES**: project `Accqui_hiring` (`kslhjgbvivxtgbeikpsr`), ledger `20260926113820` (`offers_desk`) |
+| Applied via | `apply_migration` (transaction wrapper omitted so the tool owns the tx and the ledger registers; the wrapper stays in the file for local replay) |
+| Migration sha256 (file) | `38fbfd76890777d192bce7eece1fce9a7fff984526efbed763dd67c9a1f19eba` |
+| Pre-flight | 0 colliding tables, functions or indexes; `profiles` has `id, email, role` |
+| Change class | additive: 3 new tables, 2 functions, 5 indexes; nothing existing altered |
+| Verified live | `offers_desk_staff` **6 columns**, `offer_recipients` **15**, `offer_vouchers` **17**; RLS enabled on all three with **0 policies**; `anon` and `authenticated` have no SELECT and no EXECUTE on `offers_desk_issue` / `offers_desk_create_recipient`; `service_role` has both |
+| Behaviour verified | in a transaction rolled back by design: a first save issued 2 vouchers; replaying its `submission_key` returned the same 2 (`replayed = true`), not a second person; a second person was refused an offer at its limit (`offers_desk_limit_reached`); the same offer twice to one person was refused by `offer_vouchers_one_per_person_idx`. Row counts afterwards: 0 / 0 / 0 |

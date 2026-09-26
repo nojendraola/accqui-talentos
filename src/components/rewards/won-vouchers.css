@@ -1,0 +1,17 @@
+/* "You've won" boarding passes in the Rent Rewards portal. */
+.won-vouchers{margin:8px 0 28px}
+.won-vouchers__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.won-pass{display:grid;gap:12px;padding:18px;border:1px solid #0f111e26;border-radius:18px;background:#fff;color:#0f111e}
+.won-pass header{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1px solid #0f111e1f}
+.won-pass header strong{font-size:18px;letter-spacing:-.02em}
+.won-pass header span{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.won-pass__route{display:flex;justify-content:space-between;gap:12px}
+.won-pass__route div:last-child{text-align:right}
+.won-pass small,.won-pass dt{display:block;color:#5d626c;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.won-pass__route b{font-size:20px}
+.won-pass dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}
+.won-pass dd{margin:2px 0 0;font-weight:700}
+.won-pass code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px;letter-spacing:.06em}
+.won-pass p{margin:0;color:#4e5560;font-size:14px;line-height:1.5}
+.won-pass details summary{cursor:pointer;font-size:14px;font-weight:800}
+.won-pass details p{margin-top:6px;font-size:13px}

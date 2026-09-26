@@ -27,6 +27,7 @@ export const ADMIN_NAV_SECTIONS: AdminNavSection[] = [
     links: [
       { href: "/admin", label: "Dashboard", exact: true },
       { href: "/admin/rewards", label: "Rewards" },
+      { href: "/offers-desk", label: "Offers desk", child: true },
       { href: "/admin/reviews", label: "Renter reviews" },
       { href: "/admin/applications", label: "Applications" },
       { href: "/admin/applications/in-progress", label: "In progress", child: true },
@@ -69,7 +70,7 @@ export function adminNavSections(surface: AdminSurface): AdminNavSection[] {
   if (surface === "careers") {
     return ADMIN_NAV_SECTIONS.map((section) => ({
       ...section,
-      links: section.links.filter((link) => link.href !== "/admin/rewards"),
+      links: section.links.filter((link) => link.href !== "/admin/rewards" && link.href !== "/offers-desk"),
     })).filter((section) => section.links.length > 0);
   }
   return ADMIN_NAV_SECTIONS;
