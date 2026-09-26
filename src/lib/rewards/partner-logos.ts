@@ -30,6 +30,10 @@ const LOGOS: Readonly<Record<string, LogoFile>> = {
   dastaan: { width: 173, height: 84, source: "https://dastaan.co.uk/assets/img/logo-hindi.png" },
   "akshar-supermarket": { width: 282, height: 240, source: "https://aksharsupermarket.co.uk/cdn/shop/files/Akshar_Tri-Colour_Logo.jpg" },
   "indian-tiffin-room": { width: 480, height: 213, source: "https://indiantiffinroom.com/wp-content/uploads/2023/08/Indian-Tiffin-Room-logo-v0.7-02.svg" },
+  // Hyde Cafe + Bar, whose site has no header logo: this is its icon.
+  "hyde-park-cafe": { width: 228, height: 228, source: "https://hydeleeds.co.uk/assets/images/apple-touch-icon.png" },
+  // Habbibi, Victoria Gate: the logo on its Leeds page, served by its host, Squarespace.
+  habibi: { width: 480, height: 169, source: "https://images.squarespace-cdn.com/content/v1/689326e7e4347521d779d742/a2c7923b-9307-435d-9707-147cd3da6131/Untitled+design.png" },
 };
 
 export const PARTNER_LOGO_IDS: readonly string[] = Object.keys(LOGOS);
