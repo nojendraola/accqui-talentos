@@ -9,10 +9,11 @@ Decision owner: Accqui owner (proposes ACC-018 in `docs/DECISIONS.md`, supersedi
    - accqui.com resolves to Firebase Hosting, which rewrites every request to Cloud Run `accqui-web-production`.
    - Firebase Hosting forwards only one cookie to Cloud Run, the one named exactly `__session`, and drops all others.
    - The web app keeps its Supabase session in `sb-<ref>-auth-token` (chunked as `.0`, `.1` when large) plus `sb-<ref>-auth-token-code-verifier` for Google's PKCE flow. None of these reach the app.
-   - Evidence from 26 September:
-     - Google sign-in returns to `/auth/callback`, the code exchange fails, and the user lands on `/auth/signin?error=auth`.
-     - Password sign-in succeeds at Supabase, but the next request arrives signed out.
-     - No signed-in `/admin` or `/offers-desk` page has been served through accqui.com since 16 September. The only successes were on the Cloud Run address.
+   - **Proof (26 September).** The same expired Supabase session cookie was sent twice.
+     - **Straight to Cloud Run:** the app saw it, failed to refresh it, and answered `Set-Cookie: sb-…-auth-token=; Max-Age=0`.
+     - **Through accqui.com:** the app answered with no `Set-Cookie` at all, because the cookie never reached it.
+   - **What people saw:** Google sign-in returned to `/auth/signin?error=auth`. Password sign-in succeeded at Supabase, but the next request arrived signed out.
+   - **Caveat:** Cloud Run request logs show the Cloud Run hostname for requests proxied by Firebase too, so logs alone cannot tell accqui.com traffic from direct traffic.
 2. **Email sign-up is broken.** Supabase's confirmation email is rejected by Resend with `550 The accqui.com domain is not verified`, and Supabase then cancels the sign-up. The app's own Resend sends are unaffected.
 3. **Owner decision (26 September): keep Firebase Hosting, and move web sign-in to Firebase Authentication (Identity Platform).**
    - This replaces the load-balancer plan (serving accqui.com straight from Cloud Run).
