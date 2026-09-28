@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, CalendarDays, MapPin, ShieldCheck, Ticket } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
+import { MarketplaceNav } from "@/components/marketing/MarketplaceNav";
 import { PublicTicketPicker } from "@/components/events/PublicTicketPicker";
 import { ShareEventButton } from "@/components/events/ShareEventButton";
 import { catalogueSource, findCatalogueEvent } from "@/lib/events/catalogue";
@@ -29,7 +30,7 @@ export default async function PublicEventDetail({ params }: Props) {
   const when = formatEventWhen(event.startsAt, event.endsAt, event.timezone);
   const next = `/app/events/${event.id}`;
   return <main className="marketplace">
-    <nav className="market-nav" aria-label="Accqui Events"><Logo variant="wordmark" size="md" href="/" ariaLabel="Accqui home" /><div className="market-nav__links"><Link href="/rent-rewards">Rent rewards</Link><Link aria-current="page" href="/events">Events</Link><Link href="/partners">For businesses</Link></div><div className="market-nav__actions"><Link href="/auth/signin?next=/app/events">Sign in</Link><Link className="market-button market-button--ink" href="/auth/signup?next=/events">Join free</Link></div></nav>
+    <MarketplaceNav current="events" signInHref="/auth/signin?next=/app/events" joinHref="/auth/signup?next=/events" />
     <div className="market-event-detail">
       <Link className="market-back" href="/events"><ArrowLeft size={16} aria-hidden /> All live events</Link>
       <div className="market-event-detail__grid">

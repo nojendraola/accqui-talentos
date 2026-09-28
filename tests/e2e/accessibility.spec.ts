@@ -116,6 +116,14 @@ test.describe("Accessibility — public routes (critical + serious only)", () =>
     await runAxe(page);
   });
 
+  for (const route of ["/rent-rewards", "/events", "/partners"] as const) {
+    test(`${route} has no critical/serious a11y violations`, async ({ page }) => {
+      await page.goto(route);
+      await page.waitForLoadState("networkidle");
+      await runAxe(page);
+    });
+  }
+
   test("/review has no critical/serious a11y violations", async ({ page }) => {
     await page.goto("/review");
     await page.waitForLoadState("networkidle");

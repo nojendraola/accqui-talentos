@@ -177,3 +177,23 @@
 @media(max-width:560px){
   .market-nav{background:#f7f5ef}
 }
+
+/* Shared public navigation. Desktop keeps the approved three-column rhythm;
+   compact screens use an explicit, keyboard-operable menu instead of hiding
+   account and joining actions in a horizontal strip. */
+.market-nav__menu{display:contents}
+.market-nav__toggle{display:none;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:1px solid #0f111e2b;border-radius:50%;color:var(--mi);background:#fff;cursor:pointer}
+.market-nav__toggle:focus-visible{outline:3px solid #27765c;outline-offset:3px}
+.market-events-head__math b{color:#626873}
+.market-booking-steps span b{color:#626873}
+@media(max-width:700px){
+  .market-nav{grid-template-columns:1fr auto;width:100%;min-height:70px;padding:.55rem 1rem;background:#f7f5ef}
+  .market-nav__toggle{display:inline-flex;justify-self:end}
+  .market-nav__menu{display:none;grid-column:1/-1;padding:.6rem 0 .8rem}
+  .market-nav__menu[data-open]{display:grid;gap:.5rem}
+  .market-nav__links{display:grid;grid-column:auto;order:initial;width:auto;overflow:visible;margin:0;padding:0;border-top:1px solid #0f111e21}
+  .market-nav__links a{display:flex;align-items:center;justify-content:space-between;min-height:52px;border-bottom:1px solid #0f111e17;white-space:normal}
+  .market-nav__links a[aria-current=page]::after{content:"Current";color:#1f6b52;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+  .market-nav__actions{display:grid;grid-template-columns:1fr 1fr;justify-self:stretch;gap:.65rem;margin-top:.5rem}
+  .market-nav__actions>a:first-child,.market-nav__actions>a:last-child{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 1rem;border:1px solid #0f111e38;border-radius:999px}
+}

@@ -16,6 +16,13 @@
 .market-toolbar.market-toolbar--showcase label{grid-column:1}
 .market-toolbar.market-toolbar--showcase .market-result-count{grid-column:2;justify-self:end}
 .market-toolbar.market-toolbar--showcase .market-chips{grid-column:1/-1;flex-wrap:wrap;max-width:none;overflow:visible}
+.market-toolbar.market-toolbar--showcase .market-chips--availability{padding-top:0;border-top:1px solid #0f111e18}
+.market-toolbar.market-toolbar--showcase label{position:relative}
+.market-toolbar.market-toolbar--showcase input[type="search"]{padding-right:44px}
+.market-toolbar.market-toolbar--showcase input[type="search"]::-webkit-search-cancel-button{display:none}
+.market-search-clear{display:grid;position:absolute;right:8px;top:50%;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;color:var(--mi);background:transparent;cursor:pointer;transform:translateY(-50%)}
+.market-search-clear:hover{background:#0f111e0d}
+.market-clear-filters{border-color:transparent!important;color:#174b3a!important;background:transparent!important;text-decoration:underline;text-underline-offset:4px}
 
 .market-showcase-status{display:inline-flex;align-items:center;gap:6px;color:#646a75;font-size:12px;font-weight:800}
 .market-showcase-status i{width:8px;height:8px;border-radius:50%;background:#b9bcc4}

@@ -271,7 +271,7 @@ export function RewardsEventsHomepage() {
               Discover offers from participating local businesses. Use your
               confirmed points on the everyday things you enjoy.
             </p>
-            <Link className="rh-inline-cta" href="/app/discover">
+            <Link className="rh-inline-cta" href="/rent-rewards#live-rewards">
               Explore local rewards <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>

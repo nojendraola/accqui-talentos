@@ -15,6 +15,7 @@ import { browserIdentityMode } from "@/lib/auth/browser-identity-mode";
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
 import { registrationAllowed } from "@/lib/auth/end-user-auth-flow";
 import { productLabel, productSignedInHome, productSurface } from "@/lib/product-surface";
+import { authDestination } from "@/lib/auth/auth-destination";
 
 export const metadata: Metadata = buildMetadata({
   title: "Create account",
@@ -52,6 +53,7 @@ export default async function SignUpPage({
           .
         </>
       }
+      destination={authDestination(nextPath)}
       legalNote={
         <>
           By creating an account, you agree to our{" "}

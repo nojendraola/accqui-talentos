@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { OfferList, OfferSteps, OpenStatusBadge, PartnerLogo, ServiceBadges } from "@/components/marketing/PartnerShowcaseParts";
 import { ShareLinkButton } from "@/components/marketing/ShareLinkButton";
 import { Logo } from "@/components/ui/Logo";
+import { MarketplaceNav } from "@/components/marketing/MarketplaceNav";
 import {
   SHOWCASE_OFFER_WINDOW_LABEL,
   SHOWCASE_PATH,
@@ -51,11 +52,7 @@ export default async function ShowcasePartnerPage({ params }: Props) {
   const headline = partner.offers.map((offer) => offer.title).join(" · ");
 
   return <main className="marketplace">
-    <nav className="market-nav" aria-label="Accqui Rent Rewards">
-      <Logo variant="wordmark" size="md" href="/" ariaLabel="Accqui home" />
-      <div className="market-nav__links"><Link href="/rent-rewards">Rent rewards</Link><Link href="/events">Events</Link><Link href="/partners">For businesses</Link></div>
-      <div className="market-nav__actions"><Link href="/auth/signin?next=/app/discover">Sign in</Link><Link className="market-button market-button--ink" href="/auth/signup?next=/app/rent">Join free</Link></div>
-    </nav>
+    <MarketplaceNav current="rewards" signInHref="/auth/signin?next=/app/discover" joinHref="/auth/signup?next=/app/rent" />
 
     <div className="market-partner-page">
       <Link className="market-partner-back" href={`${SHOWCASE_PATH}#live-rewards`}><ArrowLeft size={15} aria-hidden /> All partners and offers</Link>

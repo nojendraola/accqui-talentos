@@ -11,6 +11,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { signUpAction } from "@/app/auth/actions";
 import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
 import { useAuthEmailPrefill } from "@/lib/auth/email-handoff";
+import { Eye, EyeOff } from "lucide-react";
 
 type Status =
   | { kind: "idle" }
@@ -35,6 +36,7 @@ export function SignUpForm({
   const [typedEmail, setEmail] = useState<string | null>(null);
   const email = typedEmail ?? prefill;
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [, startTransition] = useTransition();
@@ -107,7 +109,7 @@ export function SignUpForm({
   const sending = status.kind === "sending";
 
   return (
-    <form onSubmit={onSubmit} noValidate>
+    <form onSubmit={onSubmit}>
       <label htmlFor="su-name" className="play-auth__label">
         Your name
       </label>
@@ -149,20 +151,26 @@ export function SignUpForm({
         <label htmlFor="su-password" className="play-auth__label">
           Password <span className="play-auth__optional">(8+ characters)</span>
         </label>
-        <input
-          id="su-password"
-          type="password"
-          name="password"
-          required
-          minLength={8}
-          autoComplete="new-password"
-          placeholder="Pick something only you know"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          aria-invalid={hasError ? true : undefined}
-          aria-describedby={hasError ? "auth-error" : undefined}
-          className="play-input"
-        />
+        <div className="play-auth__password-field">
+          <input
+            id="su-password"
+            type={showPassword ? "text" : "password"}
+            name="password"
+            required
+            minLength={8}
+            maxLength={200}
+            autoComplete="new-password"
+            placeholder="Pick something only you know"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            aria-invalid={hasError ? true : undefined}
+            aria-describedby={hasError ? "auth-error" : undefined}
+            className="play-input"
+          />
+          <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"}>
+            {showPassword ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+          </button>
+        </div>
       </div>
 
       {status.kind === "error" && (

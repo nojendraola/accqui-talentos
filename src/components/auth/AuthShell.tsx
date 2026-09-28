@@ -37,9 +37,10 @@ interface AuthShellProps {
    * Optional — sensible default in signin/signup, omitted on forgot/reset.
    */
   legalNote?: ReactNode;
+  destination?: { label: string; detail: string } | null;
 }
 
-export function AuthShell({ title, subtitle, children, legalNote }: AuthShellProps) {
+export function AuthShell({ title, subtitle, children, legalNote, destination }: AuthShellProps) {
   return (
     <div className={`dsgn-play ${archivo.variable}`}>
       <a href="#main" className="play-skip">Skip to content</a>
@@ -105,6 +106,13 @@ export function AuthShell({ title, subtitle, children, legalNote }: AuthShellPro
               <p className="play-auth__form-kicker">Your Accqui account</p>
               <h1 className="play-auth__h1">{title}</h1>
               {subtitle ? <p className="play-auth__subtitle">{subtitle}</p> : null}
+              {destination ? (
+                <div className="play-auth__destination" role="note">
+                  <span>After you continue</span>
+                  <strong>{destination.label}</strong>
+                  <p>{destination.detail}</p>
+                </div>
+              ) : null}
             </div>
 
             <div className="play-auth__body">{children}</div>

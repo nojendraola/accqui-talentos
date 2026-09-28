@@ -29,6 +29,7 @@ import {
 } from "@/lib/auth/identity-platform-browser";
 import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
 import { stashAuthEmail, useAuthEmailPrefill } from "@/lib/auth/email-handoff";
+import { Eye, EyeOff } from "lucide-react";
 
 type Status =
   | { kind: "idle" }
@@ -55,6 +56,7 @@ export function SignInForm({
   const [typedEmail, setEmail] = useState<string | null>(null);
   const email = typedEmail ?? prefill;
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [, startTransition] = useTransition();
 
@@ -275,7 +277,7 @@ export function SignInForm({
 
       <div className="play-auth__divider"><span>or sign in with email</span></div>
 
-      <form onSubmit={onPasswordSubmit} noValidate>
+      <form onSubmit={onPasswordSubmit}>
         <label htmlFor="auth-email" className="play-auth__label">
           Email
         </label>
@@ -298,26 +300,32 @@ export function SignInForm({
             Password
           </label>
           <Link
-            href="/auth/forgot"
+            href={`/auth/forgot?next=${encodeURIComponent(next)}`}
             onClick={() => stashAuthEmail(email)}
             className="play-auth__textlink play-auth__textlink--inline"
           >
             Forgot?
           </Link>
         </div>
-        <input
-          id="auth-password"
-          type="password"
-          name="password"
-          required
-          autoComplete="current-password"
-          placeholder="Your password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          aria-invalid={credentialsError ? true : undefined}
-          aria-describedby={credentialsError ? "auth-error" : undefined}
-          className="play-input"
-        />
+        <div className="play-auth__password-field">
+          <input
+            id="auth-password"
+            type={showPassword ? "text" : "password"}
+            name="password"
+            required
+            minLength={8}
+            autoComplete="current-password"
+            placeholder="Your password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            aria-invalid={credentialsError ? true : undefined}
+            aria-describedby={credentialsError ? "auth-error" : undefined}
+            className="play-input"
+          />
+          <button type="button" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? "Hide password" : "Show password"}>
+            {showPassword ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+          </button>
+        </div>
 
         {status.kind === "error" && (
           <p role="alert" id="auth-error" className="play-auth__error">

@@ -127,7 +127,7 @@ export function ForgotPasswordForm({
   const hasError = status.kind === "error";
 
   return (
-    <form onSubmit={onSubmit} noValidate>
+    <form onSubmit={onSubmit}>
       <label htmlFor="fp-email" className="play-auth__label">
         Email
       </label>

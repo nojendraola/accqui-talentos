@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRight, ArrowUpRight, MapPin, Search } from "lucide-react";
+import { ArrowRight, ArrowUpRight, MapPin, Search, X } from "lucide-react";
 import {
   SHOWCASE_GROUPS,
   directionsUrl,
@@ -38,18 +38,23 @@ export function PartnerShowcase({ partners, now }: { partners: readonly Showcase
     setQuery(""); setGroup("All"); setOfferToday(false); setOpenNow(false);
   }
 
+  const hasFilters = Boolean(query.trim()) || group !== "All" || offerToday || openNow;
+
   return <>
     <div className="market-toolbar market-toolbar--showcase" role="group" aria-label="Filter participating places">
-      <label><Search size={17} aria-hidden /><span className="sr-only">Search partners</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search partners, food or areas" /></label>
+      <label><Search size={17} aria-hidden /><span className="sr-only">Search partners</span><input type="search" autoComplete="off" aria-controls="partner-results" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search partners, food or areas" />{query ? <button className="market-search-clear" type="button" aria-label="Clear search" onClick={() => setQuery("")}><X size={16} aria-hidden /></button> : null}</label>
       <span className="market-result-count" aria-live="polite">{results.length} {results.length === 1 ? "place" : "places"}</span>
-      <div className="market-chips" role="group" aria-label="Filters">
+      <div className="market-chips" role="group" aria-label="Partner category">
         {(["All", ...SHOWCASE_GROUPS] as const).map((item) => <button key={item} type="button" aria-pressed={group === item} onClick={() => setGroup(item)}>{item}</button>)}
+      </div>
+      <div className="market-chips market-chips--availability" role="group" aria-label="Availability">
         <button type="button" aria-pressed={offerToday} onClick={() => setOfferToday((value) => !value)}>Offer today</button>
         <button type="button" aria-pressed={openNow} onClick={() => setOpenNow((value) => !value)}>Open now</button>
+        {hasFilters ? <button className="market-clear-filters" type="button" onClick={clearFilters}>Clear all</button> : null}
       </div>
     </div>
-    {results.length === 0 ? <div className="market-state"><Search size={26} aria-hidden /><h3>No places match those filters.</h3><p>Try another area, partner name or filter.</p><button className="market-button market-button--line" type="button" onClick={clearFilters}>Clear filters</button></div> :
-      <div className="market-partner-grid" data-catalogue-state="showcase">{results.map((partner) => {
+    {results.length === 0 ? <div className="market-state" role="status"><Search size={26} aria-hidden /><h3>No places match those filters.</h3><p>Try another area, partner name or filter.</p><button className="market-button market-button--line" type="button" onClick={clearFilters}>Clear filters</button></div> :
+      <div id="partner-results" className="market-partner-grid" data-catalogue-state="showcase">{results.map((partner) => {
         const status = openStatus(partner, now);
         const today = hoursLabel(partner, now.weekday);
         const directions = directionsUrl(partner);

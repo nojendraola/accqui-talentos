@@ -179,6 +179,16 @@ test("uses one editorial type system and explains the booking-fee distinction", 
   );
 });
 
+test("public local rewards discovery does not create an unnecessary account gate", async ({ page }) => {
+  await page.goto("/");
+  const links = page.getByRole("link", { name: "Explore local rewards" });
+  await expect(links).toHaveCount(2);
+  expect(await links.evaluateAll((items) => items.map((item) => item.getAttribute("href")))).toEqual([
+    "/rent-rewards#live-rewards",
+    "/rent-rewards#live-rewards",
+  ]);
+});
+
 test("3D scene follows the rent, points and ticket chapters without page errors", async ({
   page,
 }) => {

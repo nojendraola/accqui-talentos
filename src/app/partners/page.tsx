@@ -16,7 +16,7 @@ export default function PartnersPage() {
     <nav className="pw-nav" aria-label="Partner navigation">
       <Logo variant="wordmark" tone="paper" size="lg" href="/" ariaLabel="Accqui home" />
       <div className="pw-nav__links"><a href="#who">Who it’s for</a><a href="#portal">Partner portal</a><a href="#how">How it works</a></div>
-      <div className="pw-nav__actions"><Link href="/auth/signin?next=/partners/portal">Partner sign in</Link><a className="pw-button pw-button--mint" href="mailto:partners@accqui.com?subject=Accqui%20partner%20enquiry">Talk to Accqui <ArrowRight size={16} /></a></div>
+        <div className="pw-nav__actions"><Link href="/auth/signin?next=/partners/portal">Partner sign in</Link><a className="pw-button pw-button--mint" href="mailto:partners@accqui.com?subject=Accqui%20partner%20enquiry">Talk to Accqui <ArrowRight size={16} aria-hidden /></a></div>
     </nav>
 
     <section className="pw-hero">
@@ -24,10 +24,10 @@ export default function PartnersPage() {
         <p className="pw-eyebrow"><span /> Accqui for business</p>
         <h1>Be where renters decide <span>what’s next.</span></h1>
         <p className="pw-hero__lede">Put your business inside the journey from confirmed rent to local rewards and event tickets—without hiding the terms or inventing the reach.</p>
-        <div className="pw-actions"><a className="pw-button pw-button--mint" href="mailto:partners@accqui.com?subject=Accqui%20partner%20enquiry">Become a partner <ArrowRight size={17} /></a><Link className="pw-button pw-button--ghost" href="/partners/portal">Open partner portal</Link></div>
-        <p className="pw-assurance"><Check size={15} /> Offer funding and limits agreed before anything goes live.</p>
+        <div className="pw-actions"><a className="pw-button pw-button--mint" href="mailto:partners@accqui.com?subject=Accqui%20partner%20enquiry">Become a partner <ArrowRight size={17} aria-hidden /></a><Link className="pw-button pw-button--ghost" href="/auth/signin?next=/partners/portal">Open partner portal</Link></div>
+        <p className="pw-assurance"><Check size={15} aria-hidden /> Offer funding and limits agreed before anything goes live.</p>
       </div>
-      <div className="pw-stage" aria-label="Illustration of the Accqui business portal">
+      <div className="pw-stage" aria-hidden="true">
         <div className="pw-orbit pw-orbit--one" /><div className="pw-orbit pw-orbit--two" />
         <article className="pw-dashboard"><header><span>PARTNER WORKSPACE</span><i>LIVE BUSINESS DATA</i></header><div className="pw-dashboard__body"><aside><b>Overview</b><span>Business profile</span><span>Offers</span><span>Locations</span><span>Validate reward</span></aside><div className="pw-dashboard__main"><small>YOUR BUSINESS</small><h2>Ready for discovery.</h2><div className="pw-dashboard__metrics"><span>Profile views</span><span>Reservations</span><span>Redemptions</span></div><div className="pw-dashboard__chart" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></div></div></div></article>
         <div className="pw-float pw-float--offer"><SlidersHorizontal size={16} /><span>OFFER CONTROL</span><strong>Your terms. Your limits.</strong></div>
@@ -40,13 +40,13 @@ export default function PartnersPage() {
     <section className="pw-section" id="who">
       <div className="pw-section__head"><p className="pw-eyebrow">Two ways to take part</p><h2>Different businesses need different journeys.</h2><p>Accqui does not squeeze local rewards and ticketed events into one generic partner programme.</p></div>
       <div className="pw-audiences">
-        <article className="pw-audience pw-audience--local"><div className="pw-audience__number">01</div><MapPin size={25} /><p>Local businesses</p><h3>Turn renter discovery into real visits.</h3><ul><li>Control the offer, dates and limits</li><li>Publish approved locations and customer terms</li><li>Validate one-time vouchers without POS integration</li></ul><a href="mailto:partners@accqui.com?subject=Accqui%20local%20business%20partner">Discuss local rewards <ArrowRight size={16} /></a></article>
-        <article className="pw-audience pw-audience--events"><div className="pw-audience__number">02</div><Ticket size={25} /><p>Event organisers</p><h3>Sell the ticket. Lose the booking-fee friction.</h3><ul><li>Show the important price before confirmation</li><li>Allow eligible points to reduce ticket cost</li><li>Keep the £0 Accqui booking-fee promise clear</li></ul><a href="mailto:partners@accqui.com?subject=Accqui%20events%20partner">Discuss Accqui Events <ArrowRight size={16} /></a></article>
+        <article className="pw-audience pw-audience--local"><div className="pw-audience__number" aria-hidden="true">01</div><MapPin size={25} aria-hidden /><p>Local businesses</p><h3>Turn renter discovery into real visits.</h3><ul><li>Control the offer, dates and limits</li><li>Publish approved locations and customer terms</li><li>Validate one-time vouchers without POS integration</li></ul><a href="mailto:partners@accqui.com?subject=Accqui%20local%20business%20partner">Discuss local rewards <ArrowRight size={16} aria-hidden /></a></article>
+        <article className="pw-audience pw-audience--events"><div className="pw-audience__number" aria-hidden="true">02</div><Ticket size={25} aria-hidden /><p>Event organisers</p><h3>Sell the ticket. Lose the booking-fee friction.</h3><ul><li>Show the important price before confirmation</li><li>Allow eligible points to reduce ticket cost</li><li>Keep the £0 Accqui booking-fee promise clear</li></ul><a href="mailto:partners@accqui.com?subject=Accqui%20events%20partner">Discuss Accqui Events <ArrowRight size={16} aria-hidden /></a></article>
       </div>
     </section>
 
     <section className="pw-portal" id="portal">
-      <div className="pw-portal__copy"><p className="pw-eyebrow">The partner portal</p><h2>Useful on Monday morning—not just in a pitch deck.</h2><p>Manage the information customers see, control offers, keep branch details accurate and validate rewards from one secure workspace.</p><Link className="pw-button pw-button--ink" href="/partners/portal">Open the secure portal <ArrowRight size={17} /></Link></div>
+      <div className="pw-portal__copy"><p className="pw-eyebrow">The partner portal</p><h2>Useful on Monday morning—not just in a pitch deck.</h2><p>Manage the information customers see, control offers, keep branch details accurate and validate rewards from one secure workspace.</p><Link className="pw-button pw-button--ink" href="/auth/signin?next=/partners/portal">Open the secure portal <ArrowRight size={17} aria-hidden /></Link></div>
       <div className="pw-portal__grid"><article><Building2 size={20} /><span>01</span><h3>Business profile</h3><p>Maintain the approved name, category, description and discovery tags.</p></article><article><SlidersHorizontal size={20} /><span>02</span><h3>Offers</h3><p>Create drafts, agree funding, publish and pause within defined limits.</p></article><article><MapPin size={20} /><span>03</span><h3>Locations</h3><p>Keep branches, opening hours and discovery visibility accurate.</p></article><article><ScanLine size={20} /><span>04</span><h3>Validate rewards</h3><p>Confirm a one-time customer code and retain an auditable result.</p></article></div>
     </section>
 
@@ -54,7 +54,7 @@ export default function PartnersPage() {
 
     <section className="pw-guardrails"><div><p className="pw-eyebrow">What we will not blur</p><h2>Useful growth should still feel fair.</h2></div><ul><li><strong>No invented reach.</strong><span>We will not promise customer numbers before they exist.</span></li><li><strong>No hidden economics.</strong><span>Funding, dates and limits are agreed before publication.</span></li><li><strong>No private rent evidence.</strong><span>Rent evidence is never shown to participating businesses.</span></li></ul></section>
 
-    <section className="pw-close"><p className="pw-eyebrow">Partner with Accqui</p><h2>Bring renters a reason to choose you.</h2><p>Tell us whether you run a local business or organise events. We’ll discuss the right launch path.</p><div className="pw-actions"><a className="pw-button pw-button--mint" href="mailto:partners@accqui.com?subject=Accqui%20partner%20enquiry">Start the conversation <ArrowRight size={17} /></a><Link className="pw-button pw-button--ghost" href="/partners/portal">Open secure portal</Link></div></section>
+    <section className="pw-close"><p className="pw-eyebrow">Partner with Accqui</p><h2>Bring renters a reason to choose you.</h2><p>Tell us whether you run a local business or organise events. We’ll discuss the right launch path.</p><div className="pw-actions"><a className="pw-button pw-button--mint" href="mailto:partners@accqui.com?subject=Accqui%20partner%20enquiry">Start the conversation <ArrowRight size={17} aria-hidden /></a><Link className="pw-button pw-button--ghost" href="/auth/signin?next=/partners/portal">Open secure portal</Link></div></section>
 
     <footer className="pw-footer"><Logo variant="wordmark" tone="paper" size="lg" ariaLabel="Accqui home" /><p>More from rent. More for everyone around it.</p><div><Link href="/">For renters</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><a href="mailto:partners@accqui.com">partners@accqui.com</a></div></footer>
   </main>;

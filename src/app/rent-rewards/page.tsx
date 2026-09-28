@@ -5,6 +5,7 @@ import { PartnerShowcase } from "@/components/marketing/PartnerShowcase";
 import { OfferSteps } from "@/components/marketing/PartnerShowcaseParts";
 import { ShareLinkButton } from "@/components/marketing/ShareLinkButton";
 import { Logo } from "@/components/ui/Logo";
+import { MarketplaceNav } from "@/components/marketing/MarketplaceNav";
 import { LEEDS_PARTNER_SHOWCASE, SHOWCASE_OFFER_WINDOW_LABEL, SHOWCASE_PATH, londonNow } from "@/lib/rewards/partner-showcase";
 
 // Dynamic so "Offer today" and "Open now" follow the venue's own clock.
@@ -28,11 +29,7 @@ export default function RentRewardsLanding() {
   const now = londonNow();
 
   return <main className="marketplace">
-    <nav className="market-nav" aria-label="Accqui Rent Rewards">
-      <Logo variant="wordmark" size="md" href="/" ariaLabel="Accqui home" />
-      <div className="market-nav__links"><Link aria-current="page" href="/rent-rewards">Rent rewards</Link><Link href="/events">Events</Link><Link href="/partners">For businesses</Link></div>
-      <div className="market-nav__actions"><Link href="/auth/signin?next=/app/discover">Sign in</Link><Link className="market-button market-button--ink" href="/auth/signup?next=/app/rent">Join free</Link></div>
-    </nav>
+    <MarketplaceNav current="rewards" signInHref="/auth/signin?next=/app/discover" joinHref="/auth/signup?next=/app/rent" />
 
     <header className="market-work-head">
       <div><span className="market-kicker">Accqui Rent Rewards</span><h1>Rent paid.<br />Something back.</h1></div>
