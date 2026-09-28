@@ -588,6 +588,17 @@ describe("orders against real PostgreSQL", { skip: !DATABASE_URL && "TEST_DATABA
       (e) => e.code === "sales_closed");
     });
 
+    it("refuses an order after the event has ended even when staff left it published", async () => {
+      const event = await published({
+        startsAt: "2026-01-01T19:00:00.000Z",
+        endsAt: "2026-01-01T23:00:00.000Z",
+        salesCloseAt: null,
+      });
+      await assert.rejects(orders.reserve({ memberRef: member(), eventId: event.id, quantity: 1,
+        requestedPoints: 0, pricingVersion: event.pricingVersion, idempotencyKey: key(), requestId: "t" }),
+      (e) => e.code === "sales_closed" && /finished/.test(e.message));
+    });
+
     it("refuses a zero-cash order explicitly, rather than letting the floor answer for it", async () => {
       const event = await published({ regularPence: 500, minimumPence: 0, allocation: 10 });
       await assert.rejects(orders.reserve({ memberRef: member(), eventId: event.id, quantity: 1,

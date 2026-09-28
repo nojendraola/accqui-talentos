@@ -246,8 +246,22 @@ export function remaining(event: PreviewEvent): number {
   return Math.max(0, event.allocation - event.allocationSold);
 }
 
+export function isEventEnded(event: Pick<PreviewEvent, "endsAt">, now: Date = new Date()): boolean {
+  const endsAt = Date.parse(event.endsAt);
+  // Invalid service data must fail closed: an event without a usable end time
+  // is never allowed to keep accepting money indefinitely.
+  return !Number.isFinite(endsAt) || endsAt <= now.getTime();
+}
+
+export function isOnSaleAt(event: PreviewEvent, now: Date): boolean {
+  return event.status === "PUBLISHED" && remaining(event) > 0 && !isEventEnded(event, now);
+}
+
+/** The production predicate deliberately accepts one argument so it is safe to
+ * pass directly to Array.filter (whose second argument is an array index, not a
+ * clock). Tests that need a fixed instant use isOnSaleAt instead. */
 export function isOnSale(event: PreviewEvent): boolean {
-  return event.status === "PUBLISHED" && remaining(event) > 0;
+  return isOnSaleAt(event, new Date());
 }
 
 /** The most tickets a customer may choose right now: what Accqui has left.

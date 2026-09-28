@@ -93,11 +93,15 @@ async function service(path: string, init: RequestInit = {}): Promise<Response> 
  *  not by this suite: a test that creates its own inventory would be testing a
  *  fixture it wrote seconds earlier. */
 async function publishedEventId(): Promise<string> {
-  const response = await fetch(`${SERVICE}/v1/events?limit=1`, { headers: { accept: "application/json" } });
-  const body = await response.json() as { items?: Array<{ id: string }> };
-  const id = body.items?.[0]?.id;
-  if (!id) throw new Error("the booking service is offering no published events — seed one first");
-  return id;
+  const response = await fetch(`${SERVICE}/v1/events?limit=50`, { headers: { accept: "application/json" } });
+  const body = await response.json() as { items?: Array<{ id: string; remaining?: number }> };
+  // Another spec deliberately creates a five-seat event. If that spec fails
+  // before cancelling it, selecting the first published row makes this suite
+  // consume the leftover fixture and turns one failure into many. The shared
+  // seed is documented to have enough allocation for this suite.
+  const event = body.items?.find((item) => (item.remaining ?? 0) >= 10);
+  if (!event) throw new Error("the booking service is offering no published event with 10 tickets — seed one first");
+  return event.id;
 }
 
 /** Reserve through the BROWSER, the way a customer does, and return where it
