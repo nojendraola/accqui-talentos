@@ -16,8 +16,24 @@ export function identityPlatformCookieNames(
 ): { session: string; csrf: string; secure: boolean } {
   const production = env.NODE_ENV === "production";
   const surface = productSurfaceFromEnv(env);
+  const configuredSessionName = (
+    surface === "careers"
+      ? env.ACCQUI_CAREERS_IDENTITY_PLATFORM_SESSION_COOKIE_NAME
+      : surface === "rewards"
+        ? env.ACCQUI_REWARDS_IDENTITY_PLATFORM_SESSION_COOKIE_NAME
+        : env.ACCQUI_IDENTITY_PLATFORM_SESSION_COOKIE_NAME
+  )?.trim();
+
+  // Firebase Hosting only forwards the reserved `__session` cookie to a
+  // rewritten Cloud Run service. Keep the safer product-scoped __Host- name
+  // everywhere else, and allow only that one explicit hosting override. The
+  // Careers and Rewards origins remain isolated by host even when both use the
+  // reserved name.
+  if (configuredSessionName && configuredSessionName !== "__session") {
+    throw new IdentityPlatformSessionConfigurationError();
+  }
   return {
-    session: productCookieName(surface, "identity-session", production),
+    session: configuredSessionName ?? productCookieName(surface, "identity-session", production),
     csrf: productCookieName(surface, "identity-csrf", production),
     secure: production,
   };
