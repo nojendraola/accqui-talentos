@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSuperAdmin } from "@/lib/admin/guards";
+import { rewardsApiBearerCredential } from "@/lib/rewards/api-credential";
 import { createRentEarningRule } from "@/lib/rewards/web-admin-ops";
-import { supabaseServer } from "@/lib/supabase/server";
 import { isSuperAdminOperationsEnabled } from "@/app/admin/rewards/config";
 
 export type RentEarningRuleState = {
@@ -47,10 +47,8 @@ export async function updateRentEarningRuleAction(
 
   let token: string;
   try {
-    const actor = await requireSuperAdmin();
-    const { data } = await (await supabaseServer()).auth.getSession();
-    if (!data.session?.access_token || data.session.user.id !== actor.userId) throw new Error("session");
-    token = data.session.access_token;
+    await requireSuperAdmin();
+    token = await rewardsApiBearerCredential();
   } catch {
     return {
       status: "failed",

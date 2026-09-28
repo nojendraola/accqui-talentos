@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireSuperAdmin } from "@/lib/admin/guards";
+import { rewardsApiBearerCredential } from "@/lib/rewards/api-credential";
 import { COMMANDS_REQUIRING_REASON, runAdminCommand, WEB_ADMIN_COMMANDS } from "@/lib/rewards/web-admin-ops";
 import type { WebAdminCommand } from "@/lib/rewards/web-admin-ops";
-import { supabaseServer } from "@/lib/supabase/server";
 import { isSuperAdminOperationsEnabled } from "@/app/admin/rewards/config";
 
 export type AdminCommandState = { status: "idle" | "done" | "pending" | "failed"; message: string; idempotencyKey: string };
@@ -37,10 +37,8 @@ export async function adminCommandAction(previous: AdminCommandState, formData: 
   }
   let token: string;
   try {
-    const actor = await requireSuperAdmin();
-    const { data } = await (await supabaseServer()).auth.getSession();
-    if (!data.session?.access_token || data.session.user.id !== actor.userId) throw new Error("session");
-    token = data.session.access_token;
+    await requireSuperAdmin();
+    token = await rewardsApiBearerCredential();
   } catch {
     return { status: "failed", message: "A current super-admin session is required.", idempotencyKey: previous.idempotencyKey };
   }
@@ -65,10 +63,8 @@ const adminId = z.uuid();
 const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 async function currentAdminToken(): Promise<string> {
-  const actor = await requireSuperAdmin();
-  const { data } = await (await supabaseServer()).auth.getSession();
-  if (!data.session?.access_token || data.session.user.id !== actor.userId) throw new Error("session");
-  return data.session.access_token;
+  await requireSuperAdmin();
+  return rewardsApiBearerCredential();
 }
 
 async function runCatalogueCommand(

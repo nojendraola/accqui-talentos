@@ -36,9 +36,12 @@ function chain(data: unknown) {
 
 function fixture({ api = "prebound", revoke = "revoked", rpcRevoke = true, targetEmail = "person@example.test", role = "manager" } = {}) {
   mocks.requireSuperAdmin.mockResolvedValue({ userId: actorId, email: "founder@example.test", role: "super_admin" });
-  mocks.server.mockResolvedValue({ auth: { getSession: vi.fn(async () => ({ data: { session: {
+  mocks.server.mockResolvedValue({ auth: {
+    getUser: vi.fn(async () => ({ data: { user: { id: actorId, is_anonymous: false } }, error: null })),
+    getSession: vi.fn(async () => ({ data: { session: {
     access_token: "live-session", user: { id: actorId },
-  } }, error: null })) } });
+  } }, error: null })),
+  } });
   const rpc = vi.fn(async (name: string) => {
     if (name === "rate_limit_hit") return { data: true, error: null };
     if (name === "provision_rewards_partner_invitation") return { data: [{ invitation_id: invitationId, access_id: "00000000-0000-4000-8000-000000000014", provision_state: "created" }], error: null };

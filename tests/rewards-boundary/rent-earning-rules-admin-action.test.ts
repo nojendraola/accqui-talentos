@@ -25,7 +25,10 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("REWARDS_SUPER_ADMIN_OPERATIONS_ENABLED", "true");
   mocks.requireSuperAdmin.mockResolvedValue({ userId: actorId, email: "founder@example.test", role: "super_admin" });
-  mocks.server.mockResolvedValue({ auth: { getSession: vi.fn(async () => ({ data: { session: { access_token: "live-session", user: { id: actorId } } } })) } });
+  mocks.server.mockResolvedValue({ auth: {
+    getUser: vi.fn(async () => ({ data: { user: { id: actorId, is_anonymous: false } }, error: null })),
+    getSession: vi.fn(async () => ({ data: { session: { access_token: "live-session", user: { id: actorId } } }, error: null })),
+  } });
   mocks.create.mockResolvedValue({ state: "ok", data: { version: 2, pointsPerPound: 2, monthlyMaxPoints: 1800, effectiveAt: "2026-09-23T01:00:00.000Z", createdAt: "2026-09-23T01:00:00.000Z" } });
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -75,7 +78,10 @@ describe("rent earning-rule admin action", () => {
   });
 
   it("rejects a session belonging to another identity", async () => {
-    mocks.server.mockResolvedValue({ auth: { getSession: vi.fn(async () => ({ data: { session: { access_token: "wrong", user: { id: "00000000-0000-4000-8000-000000000099" } } } })) } });
+    mocks.server.mockResolvedValue({ auth: {
+      getUser: vi.fn(async () => ({ data: { user: { id: actorId, is_anonymous: false } }, error: null })),
+      getSession: vi.fn(async () => ({ data: { session: { access_token: "wrong", user: { id: "00000000-0000-4000-8000-000000000099" } } }, error: null })),
+    } });
     await expect(updateRentEarningRuleAction(initial, form())).resolves.toMatchObject({ status: "failed" });
     expect(mocks.create).not.toHaveBeenCalled();
   });

@@ -4,14 +4,17 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireSuperAdmin } from "@/lib/admin/guards";
+import { browserIdentityMode } from "@/lib/auth/browser-identity-mode";
+import { identityPlatformTenantAuth } from "@/lib/auth/identity-platform-admin";
+import { identityPlatformSessionConfig } from "@/lib/auth/identity-platform-config";
 import {
   prebindRewardsPartnerInvitation,
   provisionRewardsPartnerBusiness,
   revokeRewardsPartnerInvitation,
 } from "@/lib/rewards/partner-invitation-admin-api";
 import { mintPartnerInvitationToken } from "@/lib/rewards/partner-invitation-token";
+import { rewardsApiBearerCredential } from "@/lib/rewards/api-credential";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { supabaseServer } from "@/lib/supabase/server";
 import { isSuperAdminOperationsEnabled } from "@/app/admin/rewards/config";
 
 export type PartnerInvitationAdminState = {
@@ -60,12 +63,41 @@ const failed = (message: string, code = "unavailable"): PartnerInvitationAdminSt
 
 async function verifiedAdminSession() {
   const actor = await requireSuperAdmin();
-  const client = await supabaseServer();
-  const { data, error } = await client.auth.getSession();
-  if (error || !data.session?.access_token || data.session.user.id !== actor.userId) {
-    throw new Error("A current super-admin session is required.");
+  return { actor, accessToken: await rewardsApiBearerCredential() };
+}
+
+async function confirmedTargetUser(userId: string): Promise<{
+  id: string;
+  email?: string;
+  confirmed: boolean;
+  anonymous: boolean;
+} | null> {
+  const mode = browserIdentityMode(process.env);
+  if (mode === "identity-platform") {
+    const config = identityPlatformSessionConfig(process.env);
+    if (!config) return null;
+    try {
+      const user = await identityPlatformTenantAuth(config).getUser(userId);
+      return {
+        id: user.uid,
+        email: user.email?.toLowerCase(),
+        confirmed: user.emailVerified,
+        anonymous: false,
+      };
+    } catch {
+      return null;
+    }
   }
-  return { actor, accessToken: data.session.access_token };
+  if (mode !== "supabase") return null;
+  const target = await supabaseAdmin().auth.admin.getUserById(userId);
+  const user = target.data.user;
+  if (target.error || !user) return null;
+  return {
+    id: user.id,
+    email: user.email?.toLowerCase(),
+    confirmed: Boolean(user.email_confirmed_at),
+    anonymous: user.is_anonymous === true,
+  };
 }
 
 async function rateLimit(actorId: string, bucket: string, max: number): Promise<boolean> {
@@ -157,10 +189,9 @@ export async function provisionPartnerInvitation(
   }
 
   const db = supabaseAdmin();
-  const target = await db.auth.admin.getUserById(parsed.data.userId);
-  const user = target.data.user;
-  if (target.error || !user || !user.email_confirmed_at || user.is_anonymous ||
-      user.email?.toLowerCase() !== parsed.data.email) {
+  const user = await confirmedTargetUser(parsed.data.userId);
+  if (!user || !user.confirmed || user.anonymous || user.id !== parsed.data.userId ||
+      user.email !== parsed.data.email) {
     return failed("The target must be an existing confirmed Accqui account with the matching user ID and email.", "invalid_target");
   }
 

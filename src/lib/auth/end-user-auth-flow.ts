@@ -21,7 +21,7 @@ export function passwordResetAuthority(
 }
 
 export function registrationAllowed(mode: BrowserIdentityMode): boolean {
-  return mode === "supabase";
+  return mode === "supabase" || mode === "identity-platform";
 }
 
 function validOobCode(value: string | string[] | undefined): value is string {

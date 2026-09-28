@@ -51,6 +51,7 @@ import {
   passwordResetAuthority,
   registrationAllowed,
 } from "@/lib/auth/end-user-auth-flow";
+import { registerIdentityPlatformAccount } from "@/lib/auth/identity-platform-registration";
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const PASSWORD_MIN = 8;
@@ -380,6 +381,27 @@ export async function signUpAction(
     };
   }
   const next = safeNext(rawNext, getOrigin(), getDefaultNext());
+  if (browserIdentityMode() === "identity-platform") {
+    const registered = await registerIdentityPlatformAccount({
+      email,
+      password,
+      displayName: fullName,
+      continueUrl: `${getOrigin()}/auth/signin?next=${encodeURIComponent(next)}`,
+    });
+    if (registered.state === "rate_limited") {
+      return {
+        ok: false,
+        message: "Too many requests right now. Please wait a moment and try again.",
+      };
+    }
+    if (registered.state === "unavailable") {
+      return { ok: false, message: "We couldn't create your account. Please try again." };
+    }
+    return {
+      ok: true,
+      message: "Account created. Check your inbox for a confirmation link to finish signing in.",
+    };
+  }
   // The confirmation email goes through the app's own Resend path, like
   // password reset: Supabase's SMTP sender is refused by Resend ("domain is
   // not verified"), which made Supabase cancel every sign-up.

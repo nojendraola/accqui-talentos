@@ -26,7 +26,8 @@ function form(value = token) {
 
 function fixture({ confirmed = true, apiState = "active", claimState = "claimed", rateAllowed = true } = {}) {
   const getUser = vi.fn(async () => ({ data: { user: {
-    id: userId, is_anonymous: false, email_confirmed_at: confirmed ? "2026-09-13T00:00:00Z" : null,
+    id: userId, email: "person@example.test", is_anonymous: false,
+    email_confirmed_at: confirmed ? "2026-09-13T00:00:00Z" : null,
   } }, error: null }));
   const getSession = vi.fn(async () => ({ data: { session: {
     user: { id: userId }, access_token: "signed-session-token",

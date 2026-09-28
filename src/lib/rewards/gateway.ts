@@ -1,8 +1,10 @@
 import "server-only";
 
 import { cache } from "react";
-import { isAuthRetryableFetchError } from "@supabase/supabase-js";
-import { supabaseServer } from "@/lib/supabase/server";
+import {
+  RewardsApiCredentialError,
+  rewardsApiBearerCredential,
+} from "./api-credential";
 import { discoveryState, favouriteInput, favouriteState } from "./favourites";
 import { type ConfirmedVisitCheckIn, visitCheckInInput } from "./visits";
 
@@ -212,40 +214,20 @@ export const ensureRewardsMembership = cache(async (): Promise<void> => {
  * supabase-js labels a transport failure `AuthRetryableFetchError`; anything
  * else is a real answer about the session.
  */
-function isUnreachable(error: unknown): boolean {
-  return isAuthRetryableFetchError(error);
-}
-
 const rewardsAccessToken = cache(async (): Promise<string> => {
-  const supabase = await supabaseServer();
-  // settled, not all: a THROW from either call is itself a possible outage,
-  // and Promise.all would surface it as a rejection we could not classify.
-  const [claims, session_] = await Promise.allSettled([
-    supabase.auth.getClaims(),
-    supabase.auth.getSession(),
-  ]);
-  for (const outcome of [claims, session_]) {
-    if (outcome.status === "rejected" && isUnreachable(outcome.reason)) {
-      throw new RewardsGatewayError("The identity authority could not be reached", 503);
+  try {
+    return await rewardsApiBearerCredential();
+  } catch (error) {
+    if (error instanceof RewardsApiCredentialError) {
+      throw new RewardsGatewayError(
+        error.reason === "unavailable"
+          ? "The identity authority could not be reached"
+          : "Rewards authentication is unavailable",
+        error.reason === "unavailable" ? 503 : 401,
+      );
     }
+    throw error;
   }
-  if (claims.status === "rejected" || session_.status === "rejected") {
-    throw new RewardsGatewayError("Rewards authentication is unavailable", 401);
-  }
-  const { data: claimsData, error: claimsError } = claims.value;
-  const { data: sessionData, error: sessionError } = session_.value;
-  if (isUnreachable(claimsError) || isUnreachable(sessionError)) {
-    throw new RewardsGatewayError("The identity authority could not be reached", 503);
-  }
-  const subject = claimsData?.claims?.sub;
-  const session = sessionData.session;
-  if (claimsError || sessionError || typeof subject !== "string" || !session?.access_token) {
-    throw new RewardsGatewayError("Rewards authentication is unavailable", 401);
-  }
-  if (session.user.id !== subject) {
-    throw new RewardsGatewayError("Rewards identity does not match the signed session", 401);
-  }
-  return session.access_token;
 });
 
 async function rewardsGet(path: string): Promise<unknown> {

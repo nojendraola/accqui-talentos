@@ -1,7 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
-import { supabaseServer } from "@/lib/supabase/server";
+import { RewardsApiCredentialError, rewardsApiBearerCredential } from "./api-credential";
 import {
   RENT_EVIDENCE_MAX_BYTES,
   RENT_EVIDENCE_MEDIA_TYPES,
@@ -64,12 +64,14 @@ async function credentials(): Promise<{ origin: string; token: string }> {
   if ((process.env.NODE_ENV === "production" && url.protocol !== "https:") || url.username || url.password || url.search || url.hash) {
     throw new RentEvidenceError("unavailable", "Rewards service configuration is invalid");
   }
-  const db = await supabaseServer();
-  const [{ data: userData }, { data: sessionData }] = await Promise.all([db.auth.getUser(), db.auth.getSession()]);
-  if (!userData.user || userData.user.is_anonymous || !sessionData.session?.access_token || sessionData.session.user.id !== userData.user.id) {
-    throw new RentEvidenceError("authentication", "Sign in again");
+  try {
+    return { origin: url.origin, token: await rewardsApiBearerCredential() };
+  } catch (error) {
+    if (error instanceof RewardsApiCredentialError && error.reason === "unauthenticated") {
+      throw new RentEvidenceError("authentication", "Sign in again");
+    }
+    throw new RentEvidenceError("unavailable", "Rewards authentication is unavailable");
   }
-  return { origin: url.origin, token: sessionData.session.access_token };
 }
 
 export async function getRentEvidenceHistory(): Promise<RentEvidenceResult[]> {
