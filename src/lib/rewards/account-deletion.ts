@@ -1,13 +1,20 @@
 import "server-only";
 
+import { cookies } from "next/headers";
+import { browserIdentityMode } from "@/lib/auth/browser-identity-mode";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { identityPlatformSessionConfig } from "@/lib/auth/identity-platform-config";
+import { rewardsApiBearerCredential } from "@/lib/rewards/api-credential";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
 
 // Rewards web account deletion. Order matters:
 //  1. The Rewards API closes the member, releases held points, deletes rent
 //     evidence documents and erases direct identifiers (Cloud SQL + GCS).
-//  2. Only after it confirms (204) is the Supabase sign-in identity deleted,
-//     so a failure in step 1 always leaves the renter able to retry.
+//  2. Only after it confirms (204) is the remaining browser identity state
+//     removed. In GCP mode the API deletes the tenant user and this layer clears
+//     its cookies; in legacy Supabase mode this layer deletes the Auth user.
+//     A failure in step 1 always leaves the renter able to retry.
 // Anyone with business access is refused: that access is governed by Accqui
 // and must be revoked first so a business never loses its only login silently.
 
@@ -46,15 +53,18 @@ export async function deleteRewardsAccount(): Promise<AccountDeletionOutcome> {
   const origin = apiOrigin();
   if (!origin) return { status: "unavailable" };
 
-  const db = await supabaseServer();
-  const [{ data: userData }, { data: sessionData }] = await Promise.all([db.auth.getUser(), db.auth.getSession()]);
-  const user = userData.user;
-  const token = sessionData.session?.access_token;
-  if (!user || user.is_anonymous || !token || sessionData.session?.user.id !== user.id) return { status: "unauthenticated" };
+  const current = await currentBrowserIdentity();
+  if (!current.ok) return { status: "unauthenticated" };
+  const userId = current.identity.userId;
+  let token: string;
+  try { token = await rewardsApiBearerCredential(); } catch { return { status: "unauthenticated" }; }
 
-  const access = await db.from("rewards_partner_access")
+  const accessStore = browserIdentityMode(process.env) === "supabase"
+    ? await supabaseServer()
+    : supabaseAdmin();
+  const access = await accessStore.from("rewards_partner_access")
     .select("id", { count: "exact", head: true })
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .in("status", ["invited", "active", "suspended"]);
   if (access.error || access.count === null) return { status: "unavailable" };
   if (access.count > 0) return { status: "business_access" };
@@ -79,14 +89,28 @@ export async function deleteRewardsAccount(): Promise<AccountDeletionOutcome> {
   }
 
   try {
-    const { error } = await supabaseAdmin().auth.admin.deleteUser(user.id);
-    if (error && error.status !== 404) throw error;
+    const mode = browserIdentityMode(process.env);
+    if (mode === "identity-platform") {
+      const config = identityPlatformSessionConfig(process.env);
+      if (!config) throw new Error("Identity Platform sessions are unavailable");
+      // The Rewards API has already deleted the tenant identity as part of the
+      // confirmed closure. The web owns only its two browser cookies.
+      const cookieStore = await cookies();
+      cookieStore.delete(config.sessionCookieName);
+      cookieStore.delete(config.csrfCookieName);
+    } else if (mode === "supabase") {
+      const { error } = await supabaseAdmin().auth.admin.deleteUser(userId);
+      if (error && error.status !== 404) throw error;
+      await (await supabaseServer()).auth.signOut().catch(() => undefined);
+    } else {
+      // Account deletion cannot safely remove two authorities atomically.
+      return { status: "identity_pending" };
+    }
   } catch {
     // Rewards data is already erased. The sign-in identity is retried by
     // support; the renter is told plainly rather than shown a false success.
     console.error("Rewards account deletion: sign-in identity removal failed");
     return { status: "identity_pending" };
   }
-  await db.auth.signOut().catch(() => undefined);
   return { status: "deleted" };
 }

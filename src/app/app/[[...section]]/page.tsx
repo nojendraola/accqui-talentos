@@ -34,6 +34,7 @@ import { PartnersJourneyNav } from "@/components/events/PartnersJourneyNav";
 import { isEventsSurfaceEnabled, isOnSale } from "@/lib/events/preview-fixtures";
 import { listCatalogueEvents } from "@/lib/events/catalogue";
 import { enrichPartnersWithGoogle } from "@/lib/rewards/google-places";
+import { discoveryPartners } from "@/lib/rewards/discovery-partners";
 // The Partners area renders the shared journey navigation and Events entry
 // card, so it needs their stylesheet as well as the Events subtree does.
 import "@/app/designs/events.css";
@@ -94,14 +95,15 @@ function HomePage({ rewards, won }: { rewards: RewardsViewModel; won?: React.Rea
 // shared journey navigation (including My tickets) and an entry into Events.
 // With the preview off, this renders exactly as main does.
 async function DiscoverPage({ rewards }: { rewards: RewardsViewModel }) {
-  const partners = await enrichPartnersWithGoogle(rewards.partners);
+  const livePartners = await enrichPartnersWithGoogle(rewards.partners);
+  const partners = discoveryPartners(livePartners);
   let favourites: string[] | null = null;
   let recents: RewardsViewModel["partners"][number][] = [];
   if (rewards.mode === "live") {
     try {
       const state = await getMemberDiscoveryState();
       favourites = state.favourites;
-      recents = state.recents.map((item) => partners.find((partner) => partner.slug === item.partnerId)).filter((partner): partner is RewardsViewModel["partners"][number] => Boolean(partner)).slice(0, 6);
+      recents = state.recents.map((item) => livePartners.find((partner) => partner.slug === item.partnerId)).filter((partner): partner is RewardsViewModel["partners"][number] => Boolean(partner)).slice(0, 6);
     } catch { /* Unknown is not an empty saved list. */ }
   }
   // ENABLEMENT, not preview. The journey navigation and the Events entry point

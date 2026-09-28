@@ -1,7 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
-import { supabaseServer } from "@/lib/supabase/server";
+import { rewardsApiBearerCredential } from "./api-credential";
 
 const openingHour = z.object({ day: z.number().int().min(0).max(6), opens: z.string(), closes: z.string() });
 const location = z.object({
@@ -60,16 +60,11 @@ function origin(): string {
 }
 
 async function token(): Promise<string> {
-  const db = await supabaseServer();
-  const [{ data: userData, error: userError }, { data: sessionData, error: sessionError }] = await Promise.all([
-    db.auth.getUser(), db.auth.getSession(),
-  ]);
-  const user = userData.user;
-  const session = sessionData.session;
-  if (userError || sessionError || !user || user.is_anonymous || !session?.access_token || session.user.id !== user.id) {
+  try {
+    return await rewardsApiBearerCredential();
+  } catch {
     throw new PartnerWorkspaceError("Sign in again to continue", 401);
   }
-  return session.access_token;
 }
 
 export async function getPartnerWorkspace(partnerId: string): Promise<PartnerWorkspace> {

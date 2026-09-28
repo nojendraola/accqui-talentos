@@ -4,10 +4,10 @@
 import Link from "next/link";
 import { ArrowUpRight, Heart, Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import type { RewardPartner } from "@/lib/rewards/catalogue";
+import type { DiscoveryPartner } from "@/lib/rewards/discovery-partners";
 import { saveFavourite } from "@/app/app/favourite-actions";
 
-export function DiscoveryFilters({ partners, initialFavourites = null }: { partners: RewardPartner[]; initialFavourites?: string[] | null }) {
+export function DiscoveryFilters({ partners, initialFavourites = null }: { partners: DiscoveryPartner[]; initialFavourites?: string[] | null }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
   const [favourites, setFavourites] = useState(initialFavourites ?? []);
@@ -54,7 +54,7 @@ export function DiscoveryFilters({ partners, initialFavourites = null }: { partn
       <div className="rewards-place-grid">
         {filtered.map((partner) => (
           <article key={partner.slug}>
-          <Link className="rewards-place-card" href={`/app/partner/${partner.slug}`}>
+          <Link className="rewards-place-card" href={partner.href}>
             <span className="rewards-place-card__art is-logo" style={{ background: partner.tint }}>{partner.officialBrand?.logoUrl ? <img src={partner.officialBrand.logoUrl} alt={`${partner.name} official logo`} /> : <span className="rewards-partner-wordmark">{partner.name}</span>}</span>
             <span className="rewards-place-card__body">
               <span className="rewards-place-card__meta">{partner.category} · {partner.distance}</span>
@@ -66,9 +66,11 @@ export function DiscoveryFilters({ partners, initialFavourites = null }: { partn
             <ArrowUpRight size={20} />
           </Link>
           <div className="rewards-chips">
+            {partner.saveable ? (
             <button aria-label={`${favourites.includes(partner.slug) ? "Unsave" : "Save"} ${partner.name}`} aria-pressed={favourites.includes(partner.slug)} disabled={pending !== null || initialFavourites === null} onClick={() => toggleFavourite(partner.slug)}>
               <Heart size={16} aria-hidden fill={favourites.includes(partner.slug) ? "currentColor" : "none"} /> {pending === partner.slug ? "Saving…" : favourites.includes(partner.slug) ? "Saved" : "Save place"}
             </button>
+            ) : <span>Open offer · no points needed</span>}
           </div>
           </article>
         ))}

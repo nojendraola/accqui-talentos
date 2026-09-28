@@ -42,10 +42,13 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("REWARDS_SUPER_ADMIN_OPERATIONS_ENABLED", "true");
   mocks.requireSuperAdmin.mockResolvedValue({ userId: actorId, email: "founder@example.test", role: "super_admin" });
-  mocks.server.mockResolvedValue({ auth: { getSession: vi.fn(async () => ({ data: { session: {
+  mocks.server.mockResolvedValue({ auth: {
+    getUser: vi.fn(async () => ({ data: { user: { id: actorId, is_anonymous: false } }, error: null })),
+    getSession: vi.fn(async () => ({ data: { session: {
     access_token: "live-session",
     user: { id: actorId },
-  } } })) } });
+  } }, error: null })),
+  } });
   mocks.runAdminCommand.mockResolvedValue({ state: "ok", data: {
     status: "authorised",
     auditId: "audit-1",

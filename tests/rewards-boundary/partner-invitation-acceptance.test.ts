@@ -99,7 +99,7 @@ describe("same-origin acceptance boundary", () => {
     for (let index = 1; index < order.length; index += 1) {
       expect(action.indexOf(order[index])).toBeGreaterThan(action.indexOf(order[index - 1]));
     }
-    expect(action).toContain("user.email_confirmed_at");
+    expect(action).toContain("current.identity.verifiedEmail");
     expect(action).not.toMatch(/console\.|\.email\b/);
   });
   it("captures the fragment, clears it from browser history and never puts it in an auth URL", () => {

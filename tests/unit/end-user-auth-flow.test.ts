@@ -15,7 +15,7 @@ describe("end-user auth flow selection", () => {
   it("allows an Identity Platform-only reset but blocks split dual reset", () => {
     expect(passwordResetAuthority("identity-platform")).toBe("identity-platform");
     expect(passwordResetAuthority("dual")).toBe("blocked");
-    expect(registrationAllowed("identity-platform")).toBe(false);
+    expect(registrationAllowed("identity-platform")).toBe(true);
     expect(registrationAllowed("dual")).toBe(false);
   });
 });

@@ -2,8 +2,9 @@
 
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { rewardsApiBearerCredential } from "@/lib/rewards/api-credential";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { supabaseServer } from "@/lib/supabase/server";
 import { activateRewardsPartnerInvitation } from "@/lib/rewards/partner-invitation-api";
 import { hashPartnerInvitationToken, isPartnerInvitationToken } from "@/lib/rewards/partner-invitation-token";
 
@@ -32,21 +33,19 @@ export async function acceptPartnerInvitation(
   const token = formData.get("token");
   if (!isPartnerInvitationToken(token)) return unavailable("This invitation is invalid or no longer available.");
 
-  const sessionClient = await supabaseServer();
-  const [{ data: userData, error: userError }, { data: sessionData, error: sessionError }] = await Promise.all([
-    sessionClient.auth.getUser(),
-    sessionClient.auth.getSession(),
-  ]);
-  const user = userData.user;
-  const session = sessionData.session;
-  if (userError || sessionError || !user || user.is_anonymous || !user.email_confirmed_at ||
-      !session?.access_token || session.user.id !== user.id) {
+  const current = await currentBrowserIdentity();
+  if (!current.ok || !current.identity.verifiedEmail) {
+    return { ok: false, code: "unauthenticated", message: "Sign in with the invited account before accepting." };
+  }
+  const userId = current.identity.userId;
+  let accessToken: string;
+  try { accessToken = await rewardsApiBearerCredential(); } catch {
     return { ok: false, code: "unauthenticated", message: "Sign in with the invited account before accepting." };
   }
 
   const admin = supabaseAdmin();
   const { data: allowed, error: rateError } = await admin.rpc("rate_limit_hit", {
-    p_bucket: `partner-invite-accept:${user.id}`,
+    p_bucket: `partner-invite-accept:${userId}`,
     p_window_seconds: 600,
     p_max: 10,
   });
@@ -63,7 +62,7 @@ export async function acceptPartnerInvitation(
   const claimId = randomUUID();
   const claimed = await admin.rpc("claim_rewards_partner_invitation", {
     p_token_hash: tokenHash,
-    p_user_id: user.id,
+    p_user_id: userId,
     p_claim_id: claimId,
   });
   const parsed = z.array(claim).max(1).safeParse(claimed.data);
@@ -82,11 +81,11 @@ export async function acceptPartnerInvitation(
     invitationId: authority.invitation_id,
     partnerId: authority.partner_id,
     role: authority.role,
-  }, session.access_token);
+  }, accessToken);
   if (apiResult.state !== "active") {
     await admin.rpc("fail_rewards_partner_invitation", {
       p_invitation_id: authority.invitation_id,
-      p_user_id: user.id,
+      p_user_id: userId,
       p_claim_id: claimId,
       p_error_code: `rewards_${apiResult.state}`,
     });
@@ -98,7 +97,7 @@ export async function acceptPartnerInvitation(
 
   const completed = await admin.rpc("complete_rewards_partner_invitation", {
     p_invitation_id: authority.invitation_id,
-    p_user_id: user.id,
+    p_user_id: userId,
     p_claim_id: claimId,
   });
   if (completed.error || completed.data !== true) {
@@ -107,13 +106,13 @@ export async function acceptPartnerInvitation(
 
   const invitation = await admin.from("rewards_partner_invitations")
     .select("access_id, partner_id, role, status")
-    .eq("id", authority.invitation_id).eq("user_id", user.id).maybeSingle();
+    .eq("id", authority.invitation_id).eq("user_id", userId).maybeSingle();
   if (invitation.error || !invitation.data || invitation.data.status !== "active" ||
       invitation.data.partner_id !== authority.partner_id || invitation.data.role !== authority.role) {
     return unavailable("Activation is pending final verification. Please try again.");
   }
   const access = await admin.from("rewards_partner_access").select("id")
-    .eq("id", invitation.data.access_id).eq("user_id", user.id)
+    .eq("id", invitation.data.access_id).eq("user_id", userId)
     .eq("partner_id", authority.partner_id).eq("role", authority.role)
     .eq("status", "active").maybeSingle();
   if (access.error || !access.data) {
