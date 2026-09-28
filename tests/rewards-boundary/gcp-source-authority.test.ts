@@ -3,9 +3,15 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const roots = [
+  "src/app/account-deletion",
   "src/app/admin/rewards",
+  "src/app/api/rewards",
+  "src/app/app",
+  "src/app/discover",
+  "src/app/offers-desk",
   "src/app/partners",
   "src/app/rent-rewards",
+  "src/app/scanner",
   "src/components/rewards",
   "src/lib/rewards",
 ];
@@ -44,5 +50,10 @@ describe("Rent Rewards GCP source authority", () => {
     expect(source).toMatch(/Accqui-Rewards-Stg-xa37s/);
     expect(source).toMatch(/identitytoolkit\.googleapis\.com/);
     expect(source).not.toMatch(/supabase/i);
+  });
+
+  it("does not prerender the excluded Move-In surface in a Rewards image", () => {
+    const source = readFileSync("src/app/record/page.tsx", "utf8");
+    expect(source).toMatch(/export const dynamic = ["']force-dynamic["']/);
   });
 });
