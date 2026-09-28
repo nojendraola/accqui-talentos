@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  user: vi.fn(), session: vi.fn(), revalidatePath: vi.fn(),
+  user: vi.fn(), session: vi.fn(), credential: vi.fn(), revalidatePath: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => ({ supabaseServer: async () => ({ auth: { getUser: mocks.user, getSession: mocks.session } }) }));
+vi.mock("@/lib/rewards/api-credential", () => ({
+  rewardsApiBearerCredential: mocks.credential,
+  RewardsApiCredentialError: class RewardsApiCredentialError extends Error { constructor(readonly reason: string) { super(reason); } },
+}));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 
 import { validateRewardCode } from "@/app/partners/portal/actions";
@@ -40,6 +44,7 @@ beforeEach(() => {
   vi.stubEnv("REWARDS_API_BASE_URL", "https://rewards.example.test");
   vi.stubEnv("REWARDS_REDEMPTIONS_ENABLED", "true");
   vi.stubGlobal("fetch", fetchMock);
+  mocks.credential.mockResolvedValue("partner-token");
   mocks.user.mockResolvedValue({ data: { user: { id: "staff-a", is_anonymous: false } }, error: null });
   mocks.session.mockResolvedValue({ data: { session: { user: { id: "staff-a" }, access_token: "partner-token" } }, error: null });
 });

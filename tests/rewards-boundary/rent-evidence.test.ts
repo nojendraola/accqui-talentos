@@ -1,9 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const auth = vi.hoisted(() => ({ getUser: vi.fn(), getSession: vi.fn() }));
+const credential = vi.hoisted(() => ({
+  get: vi.fn(),
+  Error: class RewardsApiCredentialError extends Error { constructor(readonly reason: string) { super(reason); } },
+}));
 
 vi.mock("@/lib/supabase/server", () => ({
   supabaseServer: async () => ({ auth }),
+}));
+vi.mock("@/lib/rewards/api-credential", () => ({
+  RewardsApiCredentialError: credential.Error,
+  rewardsApiBearerCredential: credential.get,
 }));
 
 import {
@@ -53,6 +61,7 @@ beforeEach(() => {
   vi.stubEnv("REWARDS_RENT_EVIDENCE_ENABLED", "true");
   vi.stubEnv("REWARDS_API_BASE_URL", "https://rewards.example.test/base/path");
   vi.stubGlobal("fetch", fetchMock);
+  credential.get.mockResolvedValue("test-token");
   auth.getUser.mockResolvedValue({
     data: { user: { id: memberId, is_anonymous: false } },
     error: null,
@@ -82,10 +91,7 @@ describe("rent evidence boundary", () => {
   });
 
   it("rejects a mismatched authenticated session before contacting Rewards", async () => {
-    auth.getSession.mockResolvedValue({
-      data: { session: { user: { id: "member-b" }, access_token: "test-token" } },
-      error: null,
-    });
+    credential.get.mockRejectedValue(new credential.Error("unauthenticated"));
 
     await expect(submitRentEvidence(fields, evidence(), key)).rejects.toThrow("Sign in again");
     await expect(getRentEvidenceHistory()).rejects.toThrow("Sign in again");

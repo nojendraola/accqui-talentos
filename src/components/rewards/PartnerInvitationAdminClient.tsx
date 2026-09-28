@@ -1,23 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 import {
   provisionPartnerBusiness,
   provisionPartnerInvitation,
   revokePartnerInvitation,
   type PartnerInvitationAdminState,
 } from "@/app/admin/rewards/partners/actions";
-
-type Invitation = {
-  id: string;
-  userId: string;
-  partnerId: string;
-  role: string;
-  status: string;
-  expiresAt: string;
-  acceptedAt: string | null;
-  revokedAt: string | null;
-};
 
 const initial: PartnerInvitationAdminState = { ok: false, code: "idle", message: "" };
 
@@ -28,21 +17,20 @@ function StateMessage({ state }: { state: PartnerInvitationAdminState }) {
   </p>;
 }
 
-export function PartnerInvitationAdminClient({ enabled, loadFailed, invitations }: {
+export function PartnerInvitationAdminClient({ enabled, loadFailed, counts }: {
   enabled: boolean;
   loadFailed: boolean;
-  invitations: Invitation[];
+  counts: { status: string; count: number }[];
 }) {
   const [businessState, businessAction, provisioningBusiness] = useActionState(provisionPartnerBusiness, initial);
   const [createState, createAction, creating] = useActionState(provisionPartnerInvitation, initial);
   const [revokeState, revokeAction, revoking] = useActionState(revokePartnerInvitation, initial);
-  const [copied, setCopied] = useState(false);
   return <div className="mt-10 grid gap-6 border-t border-[var(--brand-navy)]/10 pt-10" id="new-partner">
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--brand-gold)]">Partner access</p>
         <h2 className="mt-2 text-2xl font-bold tracking-tight">Set up a new partner</h2>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--brand-gray-admin)]">Bind a confirmed Accqui account to one business. Every invitation receives the same editable business access and is checked in both access systems.</p>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--brand-gray-admin)]">Bind a confirmed Identity Platform account directly to one business. Cloud SQL is the only business-access authority.</p>
       </div>
       <span className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${enabled ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}>
         {enabled ? "Creation enabled" : "Creation disabled"}
@@ -72,41 +60,30 @@ export function PartnerInvitationAdminClient({ enabled, loadFailed, invitations 
     </section>
 
     <section className="rounded-[var(--radius-lg)] border border-[var(--brand-navy)]/10 bg-white p-6 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--brand-gold)]">Step 2</p><h2 className="mt-1 text-lg font-bold">Create Business-access invitation</h2>
-      <p className="mt-2 text-sm text-[var(--brand-gray-admin)]">The person must sign up and confirm their email first. Use their Supabase user UUID; email is checked only as confirmation and delivery data.</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--brand-gold)]">Step 2</p><h2 className="mt-1 text-lg font-bold">Activate business access</h2>
+      <p className="mt-2 text-sm text-[var(--brand-gray-admin)]">The person must sign up and confirm their email first. Use their Google Cloud Identity Platform UID; email is checked only against that existing account.</p>
       <form action={createAction} className="mt-5 grid gap-4 md:grid-cols-2">
-        <label className="grid gap-1.5 text-sm font-medium">User UUID<input required name="userId" className="rounded-xl border border-slate-200 px-3 py-2.5 font-mono text-sm" /></label>
+        <label className="grid gap-1.5 text-sm font-medium">Identity Platform UID<input required name="userId" className="rounded-xl border border-slate-200 px-3 py-2.5 font-mono text-sm" /></label>
         <label className="grid gap-1.5 text-sm font-medium">Rewards partner UUID<input key={businessState.partnerId ?? "manual"} required name="partnerId" defaultValue={businessState.partnerId ?? ""} className="rounded-xl border border-slate-200 px-3 py-2.5 font-mono text-sm" /></label>
         <label className="grid gap-1.5 text-sm font-medium">Confirmed account email<input required type="email" name="email" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" /></label>
         <label className="grid gap-1.5 text-sm font-medium">Display name<input required name="displayName" maxLength={160} className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" /></label>
         <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm md:col-span-2"><strong>Business access</strong><p className="mt-1 text-slate-600">The account can edit the business profile, locations and offers. V1 uses one access level for every business.</p></div>
         <div className="md:col-span-2"><button disabled={!enabled || creating} className="rounded-xl bg-[var(--brand-navy)] px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45" type="submit">
-          {creating ? "Binding both systems…" : "Create secure invitation"}
+          {creating ? "Activating access…" : "Activate business access"}
         </button></div>
       </form>
       <div className="mt-4"><StateMessage state={createState} /></div>
-      {createState.invitationUrl && <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">Copy once</p>
-        <p className="mt-2 break-all font-mono text-xs text-emerald-950">{createState.invitationUrl}</p>
-        <button type="button" className="mt-3 rounded-lg bg-emerald-900 px-4 py-2 text-sm font-semibold text-white" onClick={async () => {
-          await navigator.clipboard.writeText(createState.invitationUrl!); setCopied(true);
-        }}>{copied ? "Copied" : "Copy invitation link"}</button>
-      </div>}
     </section>
 
     <section className="rounded-[var(--radius-lg)] border border-[var(--brand-navy)]/10 bg-white p-6 shadow-sm">
-      <div className="flex items-center justify-between gap-4"><div><h2 className="text-lg font-bold">Recent invitations</h2><p className="mt-1 text-sm text-[var(--brand-gray-admin)]">Revocation remains available even when creation is switched off.</p></div><span className="text-xs text-slate-500">{invitations.length} shown</span></div>
-      {loadFailed ? <p className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-900">Invitation records could not be loaded.</p> : invitations.length === 0 ? <p className="mt-5 text-sm text-slate-500">No invitations have been created.</p> : <div className="mt-5 grid gap-3">
-        {invitations.map((item) => <article key={item.id} className="rounded-xl border border-slate-100 p-4">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><strong className="text-sm">{item.status}</strong><p className="mt-1 font-mono text-xs text-slate-500">{item.id}</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs">Business access</span></div>
-          <dl className="mt-3 grid gap-2 text-xs text-slate-600 sm:grid-cols-2"><div><dt className="font-semibold">User</dt><dd className="break-all font-mono">{item.userId}</dd></div><div><dt className="font-semibold">Partner</dt><dd className="break-all font-mono">{item.partnerId}</dd></div><div><dt className="font-semibold">Expires</dt><dd>{new Date(item.expiresAt).toLocaleString()}</dd></div><div><dt className="font-semibold">Lifecycle</dt><dd>{item.revokedAt ? "Revoked" : item.acceptedAt ? "Accepted" : "Awaiting acceptance"}</dd></div></dl>
-          {item.status !== "revoked" && <form action={revokeAction} className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <input type="hidden" name="invitationId" value={item.id} /><input type="hidden" name="userId" value={item.userId} /><input type="hidden" name="partnerId" value={item.partnerId} /><input type="hidden" name="role" value={item.role} />
-            <input required name="reason" minLength={3} maxLength={1000} placeholder="Reason for revocation" className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-            <button disabled={revoking} className="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 disabled:opacity-45">Revoke access</button>
-          </form>}
-        </article>)}
-      </div>}
+      <div><h2 className="text-lg font-bold">Business access controls</h2><p className="mt-1 text-sm text-[var(--brand-gray-admin)]">Revocation remains available even when creation is switched off.</p></div>
+      {loadFailed ? <p className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-900">Cloud SQL access totals could not be loaded.</p> : <div className="mt-5 flex flex-wrap gap-2">{counts.map((item) => <span key={item.status} className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold">{item.status}: {item.count}</span>)}</div>}
+      <form action={revokeAction} className="mt-5 grid gap-4 md:grid-cols-2">
+        <label className="grid gap-1.5 text-sm font-medium">Identity Platform UID<input required name="userId" className="rounded-xl border border-slate-200 px-3 py-2.5 font-mono text-sm" /></label>
+        <label className="grid gap-1.5 text-sm font-medium">Rewards partner UUID<input required name="partnerId" className="rounded-xl border border-slate-200 px-3 py-2.5 font-mono text-sm" /></label>
+        <label className="grid gap-1.5 text-sm font-medium md:col-span-2">Reason<input required name="reason" minLength={3} maxLength={1000} placeholder="Reason for revocation" className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm" /></label>
+        <div className="md:col-span-2"><button disabled={revoking} className="rounded-xl border border-red-200 px-5 py-3 text-sm font-semibold text-red-700 disabled:opacity-45">{revoking ? "Revoking…" : "Revoke business access"}</button></div>
+      </form>
       <div className="mt-4"><StateMessage state={revokeState} /></div>
     </section>
   </div>;

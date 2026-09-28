@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  requireSuperAdmin: vi.fn(),
+  requireSuperAdmin: vi.fn(), credential: vi.fn(),
   server: vi.fn(),
   runAdminCommand: vi.fn(),
   revalidate: vi.fn(),
@@ -10,7 +10,8 @@ const mocks = vi.hoisted(() => ({
   }),
 }));
 
-vi.mock("@/lib/admin/guards", () => ({ requireSuperAdmin: mocks.requireSuperAdmin }));
+vi.mock("@/lib/rewards/partner-access", () => ({ requireRewardsSuperAdmin: mocks.requireSuperAdmin }));
+vi.mock("@/lib/rewards/api-credential", () => ({ rewardsApiBearerCredential: mocks.credential }));
 vi.mock("@/lib/supabase/server", () => ({ supabaseServer: mocks.server }));
 vi.mock("@/lib/rewards/web-admin-ops", () => ({
   WEB_ADMIN_COMMANDS: ["catalogue.partner.publish", "catalogue.profile.update"],
@@ -42,6 +43,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("REWARDS_SUPER_ADMIN_OPERATIONS_ENABLED", "true");
   mocks.requireSuperAdmin.mockResolvedValue({ userId: actorId, email: "founder@example.test", role: "super_admin" });
+  mocks.credential.mockResolvedValue("live-session");
   mocks.server.mockResolvedValue({ auth: {
     getUser: vi.fn(async () => ({ data: { user: { id: actorId, is_anonymous: false } }, error: null })),
     getSession: vi.fn(async () => ({ data: { session: {

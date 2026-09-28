@@ -52,6 +52,32 @@ describe("Identity Platform server-session configuration", () => {
     });
   });
 
+  it("supports Firebase Hosting's reserved session cookie without weakening the CSRF cookie", () => {
+    expect(
+      identityPlatformSessionConfig(
+        env({
+          NODE_ENV: "production",
+          ACCQUI_PRODUCT_SURFACE: "rewards",
+          ACCQUI_REWARDS_IDENTITY_PLATFORM_TENANT_ID: "rewards-tenant",
+          ACCQUI_REWARDS_IDENTITY_PLATFORM_SESSION_ORIGIN: "https://rewards.accqui.com",
+          ACCQUI_REWARDS_IDENTITY_PLATFORM_SESSION_COOKIE_NAME: "__session",
+        }),
+      ),
+    ).toMatchObject({
+      sessionCookieName: "__session",
+      csrfCookieName: "__Host-accqui_rewards_identity_csrf",
+      secureCookies: true,
+    });
+  });
+
+  it("fails closed on any unsupported session-cookie override", () => {
+    expect(() =>
+      identityPlatformSessionConfig(
+        env({ ACCQUI_IDENTITY_PLATFORM_SESSION_COOKIE_NAME: "shared-session" }),
+      ),
+    ).toThrow(IdentityPlatformSessionConfigurationError);
+  });
+
   it("uses separate tenants, origins and cookies for Careers and Rent Rewards", () => {
     const careers = identityPlatformSessionConfig(env({
       NODE_ENV: "production",

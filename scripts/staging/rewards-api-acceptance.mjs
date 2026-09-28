@@ -5,10 +5,10 @@
 // the live staging revision and its flags are never changed by this script.
 //
 // Safety:
-//   - Refuses anything but the Product Staging Supabase project and a
+//   - Refuses anything but the Rewards staging Identity Platform tenant and a
 //     *.run.app staging origin.
-//   - Keys come from the authenticated Supabase CLI and stay in memory. Tokens,
-//     keys, emails and passwords are never printed; the report holds only
+//   - The browser API key comes from staging Secret Manager and stays in memory.
+//     Tokens, keys, emails and passwords are never printed; the report holds only
 //     pass/fail lines, HTTP statuses and state names.
 //   - The synthetic identity is always removed in `finally`, whatever failed.
 //   - Rent evidence is a generated PDF; the automated check decides the outcome.
@@ -22,10 +22,12 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
-import { createClient } from "@supabase/supabase-js";
+import { applicationDefault, getApps, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 
-const PROJECT_REF = "jikothqjmoefpmqukeup"; // Accqui Product Staging (Rewards)
-const SUPABASE_URL = `https://${PROJECT_REF}.supabase.co`;
+const PROJECT_ID = "accqui-rewards-staging";
+const TENANT_ID = "Accqui-Rewards-Stg-xa37s";
+const IDENTITY_API_KEY_SECRET = "accqui-web-rewards-staging-identity-api-key";
 const API = process.env.ACCEPT_API_ORIGIN ?? "";
 const REPORT = process.env.ACCEPT_REPORT_PATH ?? "rewards-api-acceptance.json";
 const STATE = process.env.ACCEPT_STATE_PATH ?? "rewards-api-acceptance-state.json";
@@ -47,14 +49,38 @@ function record(name, ok, detail = "") {
 }
 function check(name, condition, detail = "") { record(name, Boolean(condition), detail); return Boolean(condition); }
 
-function keys() {
-  const raw = execFileSync("supabase", ["projects", "api-keys", "--project-ref", PROJECT_REF, "-o", "json"],
-    { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
-  const list = JSON.parse(raw);
-  const service = list.find((k) => k.id === "service_role")?.api_key ?? list.find((k) => k.type === "secret")?.api_key;
-  const publishable = list.find((k) => k.type === "publishable")?.api_key ?? list.find((k) => k.id === "anon")?.api_key;
-  if (!service || !publishable) throw new Error("Supabase keys unavailable from the CLI");
-  return { service, publishable };
+function identityApiKey() {
+  const configured = process.env.ACCEPT_IDENTITY_PLATFORM_API_KEY?.trim();
+  if (configured) return configured;
+  const key = execFileSync("gcloud", [
+    "secrets", "versions", "access", "latest",
+    `--project=${PROJECT_ID}`,
+    `--secret=${IDENTITY_API_KEY_SECRET}`,
+  ], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).trim();
+  if (!key) throw new Error("Identity Platform browser key is unavailable");
+  return key;
+}
+
+function tenantAuth() {
+  const app = getApps().find((candidate) => candidate.name === "rewards-acceptance")
+    ?? initializeApp({ credential: applicationDefault(), projectId: PROJECT_ID }, "rewards-acceptance");
+  return getAuth(app).tenantManager().authForTenant(TENANT_ID);
+}
+
+async function signInWithPassword(apiKey, email, password) {
+  const response = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password, tenantId: TENANT_ID, returnSecureToken: true }),
+    },
+  );
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || typeof body.idToken !== "string") {
+    throw new Error("synthetic Identity Platform sign-in failed");
+  }
+  return body.idToken;
 }
 
 // Minimal, valid single-page PDF describing a synthetic rent payment.
@@ -99,8 +125,8 @@ function rentHeaders(key) {
   };
 }
 
-const { service, publishable } = keys();
-const admin = createClient(SUPABASE_URL, service, { auth: { persistSession: false, autoRefreshToken: false } });
+const apiKey = identityApiKey();
+const admin = tenantAuth();
 const runId = `${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-${randomBytes(3).toString("hex")}`;
 const email = `accqui-staging+rv1-${runId}@example.com`;
 const password = randomBytes(24).toString("base64url");
@@ -109,16 +135,12 @@ let secondUserId;
 let deletedViaApi = false;
 
 try {
-  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { synthetic: "rewards-v1-acceptance" } });
-  if (created.error || !created.data.user) throw new Error("synthetic user creation failed");
-  userId = created.data.user.id;
+  userId = randomUUID();
+  await admin.createUser({ uid: userId, email, password, emailVerified: true, disabled: false });
   writeFileSync(STATE, JSON.stringify({ userId, runId }), { mode: 0o600 });
   record("synthetic renter created", true);
 
-  const client = createClient(SUPABASE_URL, publishable, { auth: { persistSession: false, autoRefreshToken: false } });
-  const signIn = await client.auth.signInWithPassword({ email, password });
-  const token = signIn.data.session?.access_token;
-  if (!token) throw new Error("synthetic sign-in failed");
+  const token = await signInWithPassword(apiKey, email, password);
 
   // Boundary: no token and a garbage token are refused.
   check("unauthenticated balance refused", (await fetch(`${API}/v1/points/balance`)).status === 401);
@@ -222,20 +244,17 @@ try {
   // not merely the per-document hash or the first account's idempotency key.
   const secondEmail = `accqui-staging+rv1-cross-${runId}@example.com`;
   const secondPassword = randomBytes(24).toString("base64url");
-  const secondCreated = await admin.auth.admin.createUser({
+  secondUserId = randomUUID();
+  await admin.createUser({
+    uid: secondUserId,
     email: secondEmail,
     password: secondPassword,
-    email_confirm: true,
-    user_metadata: { synthetic: "rewards-v1-cross-account-acceptance" },
+    emailVerified: true,
+    disabled: false,
   });
-  if (secondCreated.error || !secondCreated.data.user) throw new Error("second synthetic user creation failed");
-  secondUserId = secondCreated.data.user.id;
   writeFileSync(STATE, JSON.stringify({ userId, secondUserId, runId }), { mode: 0o600 });
   record("second synthetic renter created", true);
-  const secondClient = createClient(SUPABASE_URL, publishable, { auth: { persistSession: false, autoRefreshToken: false } });
-  const secondSignIn = await secondClient.auth.signInWithPassword({ email: secondEmail, password: secondPassword });
-  const secondToken = secondSignIn.data.session?.access_token;
-  if (!secondToken) throw new Error("second synthetic sign-in failed");
+  const secondToken = await signInWithPassword(apiKey, secondEmail, secondPassword);
 
   const crossAccount = await call(secondToken, "POST", "/v1/rent/evidence-submissions", {
     raw: syntheticPdf(`${runId}-copy`, runId),
@@ -316,11 +335,17 @@ try {
 } catch (error) {
   record("acceptance run", false, error instanceof Error ? error.message : "unexpected error");
 } finally {
-  for (const [label, id] of [["synthetic Supabase identity removed", userId], ["second synthetic Supabase identity removed", secondUserId]]) {
+  for (const [label, id] of [["synthetic Identity Platform account removed", userId], ["second synthetic Identity Platform account removed", secondUserId]]) {
     if (!id) continue;
-    const removed = await admin.auth.admin.deleteUser(id);
-    const gone = await admin.auth.admin.getUserById(id);
-    check(label, !removed.error && (gone.error || !gone.data?.user));
+    let removed = true;
+    try {
+      await admin.deleteUser(id);
+      await admin.getUser(id);
+      removed = false;
+    } catch (error) {
+      removed = error?.code === "auth/user-not-found";
+    }
+    check(label, removed);
   }
   const failed = results.filter((r) => !r.ok).length;
   writeFileSync(REPORT, JSON.stringify({ runId, api: API.replace(/^https:\/\/([a-z0-9]+)---.*/, "tag:$1"), deletedViaApi, passed: results.length - failed, failed, results }, null, 2));

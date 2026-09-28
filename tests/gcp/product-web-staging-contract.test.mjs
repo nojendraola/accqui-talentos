@@ -23,24 +23,27 @@ test("Careers and Rewards staging builds are isolated and default-off", async ()
 
   assert.match(rewards, /NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE=rewards/);
   assert.match(rewards, /https:\/\/rewards-staging\.accqui\.com/);
-  assert.match(rewards, /accqui-web-rewards-staging-supabase-url/);
-  assert.match(rewards, /NEXT_PUBLIC_REWARDS_SUPABASE_COOKIE_NAME=__session/);
+  assert.doesNotMatch(rewards, /SUPABASE|supabase/);
   assert.match(rewards, /serviceAccounts\/accqui-rw-build-staging@/);
   assert.match(rewards, /_GOOGLE_CLIENT_ID: ""/);
+  assert.match(rewards, /_ACCQUI_BEARER_IDENTITY_MODE: identity-platform/);
+  assert.match(rewards, /_ACCQUI_PLATFORM_REPOSITORY_MODE: cloud-sql/);
+  assert.match(rewards, /_ACCQUI_OBJECT_STORE_MODE: gcs/);
+  assert.match(rewards, /_ACCQUI_AUTHORISATION_CONTEXT_MODE: cloud-sql/);
   assert.match(rewards, /_REWARDS_FINANCIAL_WRITES_ENABLED: "false"/);
   assert.match(rewards, /_REWARDS_REDEMPTIONS_ENABLED: "false"/);
   assert.match(rewards, /_REWARDS_PARTNER_INVITATIONS_ENABLED: "false"/);
   assert.match(rewards, /_REWARDS_PARTNER_PROVISIONING_ENABLED: "false"/);
 
+  for (const authority of [
+    "_ACCQUI_BEARER_IDENTITY_MODE",
+    "_ACCQUI_PLATFORM_REPOSITORY_MODE",
+    "_ACCQUI_OBJECT_STORE_MODE",
+    "_ACCQUI_AUTHORISATION_CONTEXT_MODE",
+  ]) {
+    assert.match(careers, new RegExp(`${authority}: supabase`));
+  }
   for (const config of [careers, rewards]) {
-    for (const authority of [
-      "_ACCQUI_BEARER_IDENTITY_MODE",
-      "_ACCQUI_PLATFORM_REPOSITORY_MODE",
-      "_ACCQUI_OBJECT_STORE_MODE",
-      "_ACCQUI_AUTHORISATION_CONTEXT_MODE",
-    ]) {
-      assert.match(config, new RegExp(`${authority}: supabase`));
-    }
     assert.doesNotMatch(config, /SUPABASE_SERVICE_ROLE_KEY/);
     assert.doesNotMatch(config, /google-client-id\/versions\/latest/);
   }

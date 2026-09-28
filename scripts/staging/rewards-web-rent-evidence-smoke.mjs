@@ -1,29 +1,12 @@
 #!/usr/bin/env node
 
-import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { chromium } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
-
-const PROJECT_REF = "jikothqjmoefpmqukeup";
-const SUPABASE_URL = `https://${PROJECT_REF}.supabase.co`;
+import { deleteIdentityIfPresent, identityExists, rewardsStagingTenantAuth } from "./rewards-identity-platform.mjs";
 const BASE_URL = process.env.REWARDS_WEB_ACCEPTANCE_URL ?? "";
 
 if (!/^https:\/\/(?:rent-evidence-v1|catalogue-v1)---accqui-web-rewards-staging-[a-z0-9-]+\.a\.run\.app$/.test(BASE_URL)) {
   throw new Error("REWARDS_WEB_ACCEPTANCE_URL must be an approved Rewards staging candidate.");
-}
-
-function projectServiceKey() {
-  const raw = execFileSync(
-    "supabase",
-    ["projects", "api-keys", "--project-ref", PROJECT_REF, "-o", "json"],
-    { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
-  );
-  const keys = JSON.parse(raw);
-  const service = keys.find((key) => key.id === "service_role")?.api_key
-    ?? keys.find((key) => key.type === "secret")?.api_key;
-  if (!service) throw new Error("Rewards staging service key is unavailable.");
-  return service;
 }
 
 function syntheticPdf(label) {
@@ -55,9 +38,7 @@ function check(name, condition) {
   if (!ok) throw new Error(name);
 }
 
-const admin = createClient(SUPABASE_URL, projectServiceKey(), {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
+const admin = rewardsStagingTenantAuth();
 const runId = randomUUID();
 const email = `accqui-staging+rent-web-${runId}@example.com`;
 const password = `${randomBytes(24).toString("base64url")}aA1!`;
@@ -65,14 +46,14 @@ let userId;
 let browser;
 
 try {
-  const created = await admin.auth.admin.createUser({
+  userId = randomUUID();
+  await admin.createUser({
+    uid: userId,
     email,
     password,
-    email_confirm: true,
-    user_metadata: { synthetic: "rewards-rent-web-smoke" },
+    emailVerified: true,
+    disabled: false,
   });
-  if (created.error || !created.data.user) throw new Error("Synthetic Rewards user was not created.");
-  userId = created.data.user.id;
 
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext();
@@ -112,12 +93,11 @@ try {
   await page.waitForURL((url) => url.pathname === "/account-deletion/confirmed", { timeout: 30_000 });
   check("synthetic renter and rewards data are deleted", true);
 
-  const removed = await admin.auth.admin.getUserById(userId);
-  check("synthetic sign-in identity is removed", Boolean(removed.error || !removed.data?.user));
+  check("synthetic sign-in identity is removed", !(await identityExists(admin, userId)));
   userId = undefined;
 } finally {
   await browser?.close();
-  if (userId) await admin.auth.admin.deleteUser(userId);
+  if (userId) await deleteIdentityIfPresent(admin, userId);
 }
 
 console.log(`\n${results.length} passed, 0 failed`);

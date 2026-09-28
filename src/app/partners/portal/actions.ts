@@ -8,8 +8,8 @@ import { partnerRedemptionInput, type PartnerRedemptionActionState } from "@/lib
 import { getOwnPartnerAccess } from "@/lib/rewards/partner-access";
 import { analyzeDealWithGemini, DealAssistantUnavailableError } from "@/lib/rewards/deal-assistant-gemini";
 import { isDealAssistantEnabled, type DealAnalysisResult } from "@/lib/rewards/deal-assistant";
+import { consumeDealAssistantQuota } from "@/lib/rewards/deal-assistant-rate-limit";
 import { isPartnerRedemptionEnabled, submitPartnerCommand, type PartnerCommand, validatePartnerRedemption } from "@/lib/rewards/partner-workspace";
-import { supabaseAdmin } from "@/lib/supabase/admin";
 
 const id = z.uuid();
 const optionalInt = (value: FormDataEntryValue | null) => value === null || value === "" ? undefined : Number(value);
@@ -61,19 +61,8 @@ export async function analysePartnerDeal(
     row.partner_id === parsed.data.partnerId && row.status === "active")) {
     return dealFailure("forbidden", "Business access could not be confirmed.");
   }
-
-  const actor = await (await import("@/lib/supabase/server")).supabaseServer();
-  const { data: userData, error: userError } = await actor.auth.getUser();
-  if (userError || !userData.user?.id || userData.user.is_anonymous) {
-    return dealFailure("forbidden", "Sign in again to analyse this agreement.");
-  }
-  const limit = await supabaseAdmin().rpc("rate_limit_hit", {
-    p_bucket: `partner-deal-ai:${userData.user.id}`,
-    p_window_seconds: 3600,
-    p_max: 30,
-  });
-  if (limit.error || limit.data !== true) {
-    return dealFailure("rate_limited", "The Deal Assistant has reached its hourly limit. Try again later.");
+  if (!consumeDealAssistantQuota(parsed.data.partnerId)) {
+    return dealFailure("rate_limited", "Too many requests. Wait a few minutes and try again.");
   }
 
   try {

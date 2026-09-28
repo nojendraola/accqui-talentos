@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requireSuperAdmin } from "@/lib/admin/guards";
+import { requireRewardsSuperAdmin } from "@/lib/rewards/partner-access";
 import { rewardsApiBearerCredential } from "@/lib/rewards/api-credential";
 import { COMMANDS_REQUIRING_REASON, runAdminCommand, WEB_ADMIN_COMMANDS } from "@/lib/rewards/web-admin-ops";
 import type { WebAdminCommand } from "@/lib/rewards/web-admin-ops";
@@ -37,7 +37,7 @@ export async function adminCommandAction(previous: AdminCommandState, formData: 
   }
   let token: string;
   try {
-    await requireSuperAdmin();
+    await requireRewardsSuperAdmin();
     token = await rewardsApiBearerCredential();
   } catch {
     return { status: "failed", message: "A current super-admin session is required.", idempotencyKey: previous.idempotencyKey };
@@ -63,7 +63,7 @@ const adminId = z.uuid();
 const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 async function currentAdminToken(): Promise<string> {
-  await requireSuperAdmin();
+  await requireRewardsSuperAdmin();
   return rewardsApiBearerCredential();
 }
 

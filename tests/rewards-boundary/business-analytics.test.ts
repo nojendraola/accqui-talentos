@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const auth = vi.hoisted(() => ({ getUser: vi.fn(), getSession: vi.fn(), getClaims: vi.fn() }));
+const credential = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/supabase/server", () => ({ supabaseServer: async () => ({ auth }) }));
+vi.mock("@/lib/rewards/api-credential", () => ({
+  rewardsApiBearerCredential: credential,
+  RewardsApiCredentialError: class RewardsApiCredentialError extends Error { constructor(readonly reason: string) { super(reason); } },
+}));
 vi.mock("react", () => ({ cache: (fn: unknown) => fn }));
 
 import { getPartnerAnalytics, submitPartnerCommand } from "@/lib/rewards/partner-workspace";
@@ -18,6 +23,7 @@ function summary(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.stubEnv("REWARDS_API_BASE_URL", "https://rewards.example.test");
   vi.stubGlobal("fetch", fetchMock);
+  credential.mockResolvedValue("tok");
   auth.getUser.mockResolvedValue({ data: { user: { id: "u1", is_anonymous: false } }, error: null });
   auth.getSession.mockResolvedValue({ data: { session: { user: { id: "u1" }, access_token: "tok" } }, error: null });
   auth.getClaims.mockResolvedValue({ data: { claims: { sub: "u1" } }, error: null });

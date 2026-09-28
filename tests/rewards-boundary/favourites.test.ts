@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const auth = vi.hoisted(() => ({ getClaims: vi.fn(), getSession: vi.fn() }));
+const credential = vi.hoisted(() => ({
+  get: vi.fn(),
+  Error: class RewardsApiCredentialError extends Error { constructor(readonly reason: string) { super(reason); } },
+}));
 vi.mock("@/lib/supabase/server", () => ({ supabaseServer: async () => ({ auth }) }));
+vi.mock("@/lib/rewards/api-credential", () => ({ rewardsApiBearerCredential: credential.get, RewardsApiCredentialError: credential.Error }));
 vi.mock("react", () => ({ cache: (fn: unknown) => fn }));
 import { getMemberFavourites, setMemberFavourite } from "@/lib/rewards/gateway";
 import { saveFavourite } from "@/app/app/favourite-actions";
@@ -11,6 +16,7 @@ const fetchMock = vi.fn();
 beforeEach(() => {
   vi.stubEnv("REWARDS_API_BASE_URL", "https://rewards.example.test");
   vi.stubGlobal("fetch", fetchMock);
+  credential.get.mockResolvedValue("test-token");
   auth.getClaims.mockResolvedValue({ data: { claims: { sub: "member-a" } }, error: null });
   auth.getSession.mockResolvedValue({ data: { session: { user: { id: "member-a" }, access_token: "test-token" } }, error: null });
 });
@@ -18,13 +24,13 @@ afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.resetAllMocks();
 
 describe("mocked Rewards server boundary", () => {
   it("rejects a missing session before contacting Rewards", async () => {
-    auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+    credential.get.mockRejectedValue(new credential.Error("unauthenticated"));
     const result = await saveFavourite({ partnerId, favourite: true });
     expect(result).toMatchObject({ ok: false, message: expect.stringContaining("sign in") });
     expect(fetchMock).not.toHaveBeenCalled();
   });
-  it("rejects mismatched claims and session identity", async () => {
-    auth.getClaims.mockResolvedValue({ data: { claims: { sub: "member-b" } }, error: null });
+  it("rejects a rejected Identity Platform session", async () => {
+    credential.get.mockRejectedValue(new credential.Error("unauthenticated"));
     await expect(getMemberFavourites()).rejects.toMatchObject({ status: 401 });
     expect(fetchMock).not.toHaveBeenCalled();
   });

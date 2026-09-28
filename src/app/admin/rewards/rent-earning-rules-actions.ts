@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireSuperAdmin } from "@/lib/admin/guards";
+import { requireRewardsSuperAdmin } from "@/lib/rewards/partner-access";
 import { rewardsApiBearerCredential } from "@/lib/rewards/api-credential";
 import { createRentEarningRule } from "@/lib/rewards/web-admin-ops";
 import { isSuperAdminOperationsEnabled } from "@/app/admin/rewards/config";
@@ -47,7 +47,7 @@ export async function updateRentEarningRuleAction(
 
   let token: string;
   try {
-    await requireSuperAdmin();
+    await requireRewardsSuperAdmin();
     token = await rewardsApiBearerCredential();
   } catch {
     return {

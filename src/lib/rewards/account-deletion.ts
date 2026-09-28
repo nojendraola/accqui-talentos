@@ -1,12 +1,9 @@
 import "server-only";
 
 import { cookies } from "next/headers";
-import { browserIdentityMode } from "@/lib/auth/browser-identity-mode";
-import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
 import { identityPlatformSessionConfig } from "@/lib/auth/identity-platform-config";
 import { rewardsApiBearerCredential } from "@/lib/rewards/api-credential";
-import { supabaseAdmin } from "@/lib/supabase/admin";
-import { supabaseServer } from "@/lib/supabase/server";
+import { getOwnPartnerAccess } from "@/lib/rewards/partner-access";
 
 // Rewards web account deletion. Order matters:
 //  1. The Rewards API closes the member, releases held points, deletes rent
@@ -53,21 +50,14 @@ export async function deleteRewardsAccount(): Promise<AccountDeletionOutcome> {
   const origin = apiOrigin();
   if (!origin) return { status: "unavailable" };
 
-  const current = await currentBrowserIdentity();
-  if (!current.ok) return { status: "unauthenticated" };
-  const userId = current.identity.userId;
   let token: string;
   try { token = await rewardsApiBearerCredential(); } catch { return { status: "unauthenticated" }; }
 
-  const accessStore = browserIdentityMode(process.env) === "supabase"
-    ? await supabaseServer()
-    : supabaseAdmin();
-  const access = await accessStore.from("rewards_partner_access")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .in("status", ["invited", "active", "suspended"]);
-  if (access.error || access.count === null) return { status: "unavailable" };
-  if (access.count > 0) return { status: "business_access" };
+  const access = await getOwnPartnerAccess();
+  if (access.state !== "ready") return { status: access.state === "unauthenticated" ? "unauthenticated" : "unavailable" };
+  if (access.assignments.some((row) => ["invited", "active", "suspended"].includes(row.status))) {
+    return { status: "business_access" };
+  }
 
   let response: Response;
   try {
@@ -89,23 +79,13 @@ export async function deleteRewardsAccount(): Promise<AccountDeletionOutcome> {
   }
 
   try {
-    const mode = browserIdentityMode(process.env);
-    if (mode === "identity-platform") {
-      const config = identityPlatformSessionConfig(process.env);
-      if (!config) throw new Error("Identity Platform sessions are unavailable");
-      // The Rewards API has already deleted the tenant identity as part of the
-      // confirmed closure. The web owns only its two browser cookies.
-      const cookieStore = await cookies();
-      cookieStore.delete(config.sessionCookieName);
-      cookieStore.delete(config.csrfCookieName);
-    } else if (mode === "supabase") {
-      const { error } = await supabaseAdmin().auth.admin.deleteUser(userId);
-      if (error && error.status !== 404) throw error;
-      await (await supabaseServer()).auth.signOut().catch(() => undefined);
-    } else {
-      // Account deletion cannot safely remove two authorities atomically.
-      return { status: "identity_pending" };
-    }
+    const config = identityPlatformSessionConfig(process.env);
+    if (!config) throw new Error("Identity Platform sessions are unavailable");
+    // The Rewards API has already deleted the tenant identity as part of the
+    // confirmed closure. The web owns only its two browser cookies.
+    const cookieStore = await cookies();
+    cookieStore.delete(config.sessionCookieName);
+    cookieStore.delete(config.csrfCookieName);
   } catch {
     // Rewards data is already erased. The sign-in identity is retried by
     // support; the renter is told plainly rather than shown a false success.

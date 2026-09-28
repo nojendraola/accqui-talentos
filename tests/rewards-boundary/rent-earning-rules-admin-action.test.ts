@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ requireSuperAdmin: vi.fn(), server: vi.fn(), create: vi.fn(), revalidate: vi.fn() }));
-vi.mock("@/lib/admin/guards", () => ({ requireSuperAdmin: mocks.requireSuperAdmin }));
+const mocks = vi.hoisted(() => ({ requireSuperAdmin: vi.fn(), credential: vi.fn(), server: vi.fn(), create: vi.fn(), revalidate: vi.fn() }));
+vi.mock("@/lib/rewards/partner-access", () => ({ requireRewardsSuperAdmin: mocks.requireSuperAdmin }));
+vi.mock("@/lib/rewards/api-credential", () => ({ rewardsApiBearerCredential: mocks.credential }));
 vi.mock("@/lib/supabase/server", () => ({ supabaseServer: mocks.server }));
 vi.mock("@/lib/rewards/web-admin-ops", () => ({ createRentEarningRule: mocks.create }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
@@ -25,6 +26,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv("REWARDS_SUPER_ADMIN_OPERATIONS_ENABLED", "true");
   mocks.requireSuperAdmin.mockResolvedValue({ userId: actorId, email: "founder@example.test", role: "super_admin" });
+  mocks.credential.mockResolvedValue("live-session");
   mocks.server.mockResolvedValue({ auth: {
     getUser: vi.fn(async () => ({ data: { user: { id: actorId, is_anonymous: false } }, error: null })),
     getSession: vi.fn(async () => ({ data: { session: { access_token: "live-session", user: { id: actorId } } }, error: null })),
@@ -77,11 +79,8 @@ describe("rent earning-rule admin action", () => {
     expect(mocks.create).not.toHaveBeenCalled();
   });
 
-  it("rejects a session belonging to another identity", async () => {
-    mocks.server.mockResolvedValue({ auth: {
-      getUser: vi.fn(async () => ({ data: { user: { id: actorId, is_anonymous: false } }, error: null })),
-      getSession: vi.fn(async () => ({ data: { session: { access_token: "wrong", user: { id: "00000000-0000-4000-8000-000000000099" } } }, error: null })),
-    } });
+  it("rejects when GCP super-admin authority is absent", async () => {
+    mocks.requireSuperAdmin.mockRejectedValue(new Error("forbidden"));
     await expect(updateRentEarningRuleAction(initial, form())).resolves.toMatchObject({ status: "failed" });
     expect(mocks.create).not.toHaveBeenCalled();
   });
