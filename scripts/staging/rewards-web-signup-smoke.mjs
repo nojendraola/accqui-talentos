@@ -1,29 +1,12 @@
 #!/usr/bin/env node
 
-import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { chromium } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
-
-const PROJECT_REF = "jikothqjmoefpmqukeup";
-const SUPABASE_URL = `https://${PROJECT_REF}.supabase.co`;
+import { deleteIdentityIfPresent, rewardsStagingTenantAuth } from "./rewards-identity-platform.mjs";
 const BASE_URL = process.env.REWARDS_WEB_ACCEPTANCE_URL ?? "";
 
 if (!/^https:\/\/(?:accqui-rewards-staging\.web\.app|rewards-staging\.accqui\.com|rewards-v1---accqui-web-rewards-staging-iri6v57qwq-nw\.a\.run\.app)$/.test(BASE_URL)) {
   throw new Error("REWARDS_WEB_ACCEPTANCE_URL must be an approved Rewards staging origin.");
-}
-
-function serviceKey() {
-  const raw = execFileSync(
-    "supabase",
-    ["projects", "api-keys", "--project-ref", PROJECT_REF, "-o", "json"],
-    { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
-  );
-  const keys = JSON.parse(raw);
-  const key = keys.find((item) => item.id === "service_role")?.api_key
-    ?? keys.find((item) => item.type === "secret")?.api_key;
-  if (!key) throw new Error("Rewards staging service key is unavailable.");
-  return key;
 }
 
 const results = [];
@@ -34,31 +17,26 @@ function check(name, condition) {
   if (!ok) throw new Error(name);
 }
 
-const admin = createClient(SUPABASE_URL, serviceKey(), {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
+const admin = rewardsStagingTenantAuth();
 const email = "delivered@resend.dev";
 const password = `${randomBytes(24).toString("base64url")}aA1!`;
 let userId;
 let browser;
 
 async function removeSyntheticUsers() {
-  const users = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-  if (users.error) throw users.error;
-  const synthetic = users.data.users.filter((user) =>
+  const users = await admin.listUsers(1000);
+  const synthetic = users.users.filter((user) =>
     user.email?.startsWith("accqui-staging+signup-") && user.email.endsWith("@example.com")
   );
   for (const user of synthetic) {
-    const removed = await admin.auth.admin.deleteUser(user.id);
-    if (removed.error) throw removed.error;
+    await deleteIdentityIfPresent(admin, user.uid);
   }
 }
 
 try {
   await removeSyntheticUsers();
-  const usersBeforeSignup = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-  if (usersBeforeSignup.error) throw usersBeforeSignup.error;
-  if (usersBeforeSignup.data.users.some((user) => user.email === email)) {
+  const usersBeforeSignup = await admin.listUsers(1000);
+  if (usersBeforeSignup.users.some((user) => user.email === email)) {
     throw new Error("Resend's delivery-test address already belongs to a staging account; refusing to modify it.");
   }
   browser = await chromium.launch({ headless: true });
@@ -90,22 +68,19 @@ try {
   check("sign-up requests email confirmation", responseText.includes("Almost there."));
   check("public sign-up accepts a new renter and requests email confirmation", true);
 
-  const users = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-  if (users.error) throw users.error;
-  const created = users.data.users.find((user) => user.email === email);
-  userId = created?.id;
+  const users = await admin.listUsers(1000);
+  const created = users.users.find((user) => user.email === email);
+  userId = created?.uid;
   check("new renter identity exists in staging", Boolean(userId));
 } finally {
   await browser?.close();
   if (userId) {
-    const removed = await admin.auth.admin.deleteUser(userId);
-    if (removed.error) throw removed.error;
+    await deleteIdentityIfPresent(admin, userId);
   }
   await removeSyntheticUsers();
 }
 
-const usersAfterCleanup = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-if (usersAfterCleanup.error) throw usersAfterCleanup.error;
-check("synthetic sign-up identity is removed", !usersAfterCleanup.data.users.some((user) => user.email === email));
+const usersAfterCleanup = await admin.listUsers(1000);
+check("synthetic sign-up identity is removed", !usersAfterCleanup.users.some((user) => user.email === email));
 
 console.log(`\n${results.length} passed, 0 failed`);

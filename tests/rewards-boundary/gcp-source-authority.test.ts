@@ -31,10 +31,16 @@ describe("Rent Rewards GCP source authority", () => {
   });
 
   it("uses Identity Platform for the hosted Rent Rewards acceptance journey", () => {
-    const source = readFileSync(
+    const acceptancePaths = [
       "scripts/staging/rewards-api-acceptance.mjs",
-      "utf8",
-    );
+      "scripts/staging/rewards-identity-platform.mjs",
+      "scripts/staging/rewards-web-hosted-smoke.mjs",
+      "scripts/staging/rewards-web-rent-evidence-smoke.mjs",
+      "scripts/staging/rewards-web-signup-smoke.mjs",
+    ];
+    const source = acceptancePaths
+      .map((path) => readFileSync(path, "utf8"))
+      .join("\n");
     expect(source).toMatch(/Accqui-Rewards-Stg-xa37s/);
     expect(source).toMatch(/identitytoolkit\.googleapis\.com/);
     expect(source).not.toMatch(/supabase/i);
