@@ -290,6 +290,12 @@ jobs:
           EVENTS_DEV_STAFF_TOKEN: "ci-local-staff-token-not-a-secret-0001"
         run: |
           bash scripts/ci/wait-port-free.sh 3000
+          # The sample journey immediately above starts Next with fixture-only
+          # environment variables. Reusing its dev output under a second Next
+          # process can leave the optional /app catch-all ahead of the specific
+          # Events routes, so a deep checkout URL renders /app instead. A fresh
+          # dev manifest is required when the catalogue authority changes.
+          rm -rf .next/dev
           npx playwright test events-payment events-tickets
 
       - name: Staff event administration, connected mode
