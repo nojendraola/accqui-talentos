@@ -26,6 +26,12 @@ export const metadata: Metadata = buildMetadata({
   noindex: true, // private beta surface — not for search engines
 });
 
+// Product images share this source tree, but the Rewards deployment rejects
+// /record at the product router before rendering. Keep this excluded Move-In
+// surface out of Rewards build-time prerendering so that a GCP-only Rewards
+// image never needs Careers/Move-In Supabase configuration.
+export const dynamic = "force-dynamic";
+
 export default async function RecordPage() {
   const supabase = await supabaseServer();
   const {
