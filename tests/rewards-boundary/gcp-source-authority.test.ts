@@ -29,4 +29,14 @@ describe("Rent Rewards GCP source authority", () => {
     });
     expect(violations).toEqual([]);
   });
+
+  it("uses Identity Platform for the hosted Rent Rewards acceptance journey", () => {
+    const source = readFileSync(
+      "scripts/staging/rewards-api-acceptance.mjs",
+      "utf8",
+    );
+    expect(source).toMatch(/Accqui-Rewards-Stg-xa37s/);
+    expect(source).toMatch(/identitytoolkit\.googleapis\.com/);
+    expect(source).not.toMatch(/supabase/i);
+  });
 });
