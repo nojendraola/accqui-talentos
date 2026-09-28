@@ -47,10 +47,14 @@ async function service(path: string, init: RequestInit = {}, memberRef: string |
 }
 
 async function publishedEventId(): Promise<string> {
-  const body = await (await fetch(`${SERVICE}/v1/events?limit=1`)).json() as { items?: Array<{ id: string }> };
-  const id = body.items?.[0]?.id;
-  if (!id) throw new Error("the booking service is offering no published events — seed one first");
-  return id;
+  const body = await (await fetch(`${SERVICE}/v1/events?limit=50`)).json() as {
+    items?: Array<{ id: string; remaining?: number }>;
+  };
+  // Do not inherit a small synthetic event left behind when another connected
+  // spec fails. Ticket issuance gets the documented, sufficiently-sized seed.
+  const event = body.items?.find((item) => (item.remaining ?? 0) >= 10);
+  if (!event) throw new Error("the booking service is offering no published event with 10 tickets — seed one first");
+  return event.id;
 }
 
 async function reserveInBrowser(page: Page, eventId: string, quantity: number): Promise<string> {

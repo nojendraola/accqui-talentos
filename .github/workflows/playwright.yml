@@ -290,6 +290,12 @@ jobs:
           EVENTS_DEV_STAFF_TOKEN: "ci-local-staff-token-not-a-secret-0001"
         run: |
           bash scripts/ci/wait-port-free.sh 3000
+          # The sample journey immediately above starts Next with fixture-only
+          # environment variables. Reusing its dev output under a second Next
+          # process can leave the optional /app catch-all ahead of the specific
+          # Events routes, so a deep checkout URL renders /app instead. A fresh
+          # dev manifest is required when the catalogue authority changes.
+          rm -rf .next/dev
           npx playwright test events-payment events-tickets
 
       - name: Staff event administration, connected mode
@@ -316,6 +322,10 @@ jobs:
           EVENTS_E2E_STAFF: "true"
         run: |
           bash scripts/ci/wait-port-free.sh 3000
+          # This server enables the staff route tree that the preceding
+          # customer-only server did not compile. Do not reuse its route
+          # manifest or valid staff URLs can resolve as the public 404 page.
+          rm -rf .next/dev
           npx playwright test events-staff
 
       # Offline scanner: prepare online, scan offline, refuse repeats across an
@@ -341,6 +351,9 @@ jobs:
           PLAYWRIGHT_SERVER_LOG: "true"
         run: |
           bash scripts/ci/wait-port-free.sh 3000
+          # Scanner enablement changes the route tree again. Each distinct
+          # server authority gets its own freshly generated dev manifest.
+          rm -rf .next/dev
           npx playwright test events-scanner-offline
 
       # The camera's QR decoder offline, against a PRODUCTION build. The dev

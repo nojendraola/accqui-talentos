@@ -11,7 +11,14 @@ export default async function GuestCheckout({ params, searchParams }: {
   params: Promise<{ eventId: string }>; searchParams: Promise<{ error?: string; q?: string }>;
 }) {
   const event = await findCatalogueEvent((await params).eventId);
-  if (!event || !isOnSale(event)) notFound();
+  if (!event) notFound();
+  if (!isOnSale(event)) {
+    return <main className="marketplace"><div className="market-event-detail market-checkout-shell">
+      <Link className="market-back" href={`/events/${event.id}`}>← Back to event</Link>
+      <div className="market-checkout-title"><span className="market-kicker">Sales closed</span><h1>This event has finished.</h1><p>Nothing has been charged. Existing bookings, confirmations and QR tickets are unaffected.</p></div>
+      <div className="market-actions"><Link className="market-button market-button--ink" href="/events">Browse events</Link><a className="market-button market-button--line" href="mailto:support@accqui.com">Contact support</a></div>
+    </div></main>;
+  }
   const query = await searchParams;
   const error = query.error;
   const errorMessage = error === "pricing_changed"

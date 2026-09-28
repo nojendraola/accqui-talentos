@@ -699,7 +699,7 @@ export class OrdersRepository {
    *  however the id was obtained. */
   async #readOnSale(client, eventId, pricingVersion, now) {
     const { rows } = await client.query(
-      "select id, regular_pence, minimum_pence, pricing_version,"
+      "select id, regular_pence, minimum_pence, pricing_version, ends_at,"
       + " sales_open_at, sales_close_at from ticketing.published_events where id = $1", [eventId]);
     const event = rows[0];
     if (!event) throw new OrderError("This event is not on sale", "event_not_on_sale", 404);
@@ -708,6 +708,9 @@ export class OrdersRepository {
     }
     if (event.sales_close_at && event.sales_close_at.getTime() <= now.getTime()) {
       throw new OrderError("Ticket sales have closed", "sales_closed");
+    }
+    if (!event.ends_at || event.ends_at.getTime() <= now.getTime()) {
+      throw new OrderError("This event has finished", "sales_closed");
     }
     // A stale quote is REFUSED, never silently repriced. The customer sees the
     // new numbers and confirms again; nothing is charged behind them.
