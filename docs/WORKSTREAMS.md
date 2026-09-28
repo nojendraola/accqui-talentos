@@ -20,7 +20,7 @@ Claim an owner and branch before changing code. One person owns a workstream at 
 | GIFTCARD-01 | Authorised supplier integration | Commercial dependency | Separate service branch | Supplier contract | Catalogue, purchase, fulfilment, reconciliation and refund handling |
 | RELEASE-01 | Production launch and monitoring | Blocked | Integration/release branch | All launch gates | Feature flags, rollback, alerts, support and store/web release evidence |
 | HOME-01 | Public Rent Rewards + Events homepage and business journey (owner: Codex) | Mobile-composed 3D homepage, public marketplace and launch workspaces released in production build `ff0658a8` on 23 September | Web: `ola/homepage-rent-rewards-events`, PR #104; API: `ola/public-catalogue-api` | Production currently has zero published partners and zero on-sale events; real launch content is the remaining dependency | Public partner/offer teasers and event facts; full offer terms, points costs, personal balances, redemption and checkout remain protected |
-| UX-01 | Public and account-entry journey consistency (owner: Codex) | Implemented and in verification | `codex/platform-ux-pass-20260928` | HOME-01, current identity and catalogue contracts | Shared public navigation, public discovery, authentication context, empty states and accessibility; no visual-system or backend-authority changes |
+| UX-01 | Public and account-entry journey consistency (owner: Codex) | Released to production on 28 September 2026 | `codex/platform-ux-pass-20260928` | HOME-01, current identity and catalogue contracts | Shared public navigation, public discovery, authentication context, empty states and accessibility; no visual-system or backend-authority changes |
 | GCP-01 | Web hosting and platform consolidation (owner: Codex) | Production foundation and object baseline complete. All 261 private objects (185,232,055 bytes) reconcile by checksum; production Supabase remains authoritative | `ola/gcp-production-cutover`, PR #66 | Clean transformed production database snapshot and approved maintenance window | `accqui.com` and `www` use Firebase Hosting → Cloud Run. The GCP platform target remains isolated from the authoritative Rewards ledger. |
 | GCP-02 | Supabase application strangler — identity (owner: Codex) | Tenant import and Google/reset/disabled-user acceptance passed. Browser guards plus password, reset, callback and registration flows are provider-neutral and default-off; founder existing-password acceptance remains | `ola/gcp-production-cutover`, PR #66 | Founder-entered password acceptance, candidate email-action configuration and remaining application seams | Supabase default, exact-UID dual mode, then Identity Platform. Dual reset and non-Supabase registration fail closed to prevent split identities. The imported staging cohort has 302 accounts with only the founder active. |
 | GCP-03 | Supabase application strangler — platform repository (owner: Codex) | Waitlist reconciliation accepted. Community, recruitment, property, applicant portal, renter record, member and candidate-booking read shadows plus recruitment/record photo observations are implemented; secure direct-export transformation replaces the rejected managed-import path | `ola/gcp-production-cutover`, PR #66 | Approved source access; clean shadow restore; SQL application, reconciliation and remaining direct call sites | Cloud SQL and GCS adapters are observation-only and explicitly gated. Supabase remains sole writer; production activation, financial, rent and banking authority remain disabled. |
@@ -75,6 +75,15 @@ the protected destination while preserving it through password recovery. The
 partner portal CTAs now enter destination-aware sign-in explicitly and decorative
 portal artwork is removed from the accessibility tree. Detailed rationale and
 guardrails: `docs/design/platform-ux-pass-2026-09-28.md`.
+
+28 September (UX-01 release): source `c77df36`, Cloud Build
+`780916b5-b8ad-472b-a195-7a7ffa771fc8` and immutable image
+`sha256:433d32a6…52e4c6` were candidate-tested before production promotion.
+Revision `accqui-web-production-ux0928` now receives 100% of traffic. Health,
+homepage, Rent Rewards, Events, business and destination-aware partner sign-in
+checks passed through `accqui.com`; the prior `expiry142` revision remains
+available for rollback. Existing identity, data, financial and provisioning
+authorities were not changed.
 
 23 September (Rent World recovered): the founder clarified that the requested
 full animated version was the later uncommitted WebGL build, not `28802fd`. Its

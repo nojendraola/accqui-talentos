@@ -24,3 +24,12 @@ This pass improves the approved Accqui experience without introducing a new visu
 ## Follow-up UX work
 
 The next evidence-led pass should use production analytics and support feedback to prioritise: search terms yielding no rewards, mobile menu usage, sign-in completion by destination, event checkout abandonment and partner enquiry completion. This document does not invent baselines or success claims before those measurements exist.
+
+## Production release
+
+- Source: `c77df36`
+- Build: `780916b5-b8ad-472b-a195-7a7ffa771fc8`
+- Image: `sha256:433d32a6a27cb5a51dcbcb2a7f44bad57e6f8286f825789abf75a1e02052e4c6`
+- Cloud Run revision: `accqui-web-production-ux0928`
+- Traffic: 100% after candidate and public-route acceptance
+- Rollback: previous `accqui-web-production-expiry142` revision retained
