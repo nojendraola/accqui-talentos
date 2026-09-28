@@ -12,16 +12,8 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/supabase/server", () => ({
-  supabaseServer: async () => ({
-    auth: {
-      getClaims: async () => ({ data: { claims: { sub: "member-1" } }, error: null }),
-      getSession: async () => ({
-        data: { session: { access_token: "session-token", user: { id: "member-1" } } },
-        error: null,
-      }),
-    },
-  }),
+vi.mock("@/lib/rewards/api-credential", () => ({
+  rewardsApiBearerCredential: async () => "gcp-session-cookie",
 }));
 
 const ORIGINAL = { ...process.env };
@@ -49,7 +41,7 @@ describe("first purchase onboarding (website side)", () => {
   it("creates the Rewards membership through /v1/points/balance before handing Events the session", async () => {
     const calls = rewards(() => ok());
     const { customerHeaders } = await import("@/lib/events/reservations");
-    expect(await customerHeaders()).toEqual({ authorization: "Bearer session-token" });
+    expect(await customerHeaders()).toEqual({ authorization: "Bearer gcp-session-cookie" });
     expect(calls).toEqual(["/v1/points/balance"]);
   });
 
@@ -61,7 +53,7 @@ describe("first purchase onboarding (website side)", () => {
       vi.resetModules();
       rewards(failure);
       const { customerHeaders } = await import("@/lib/events/reservations");
-      expect(await customerHeaders()).toEqual({ authorization: "Bearer session-token" });
+      expect(await customerHeaders()).toEqual({ authorization: "Bearer gcp-session-cookie" });
     }
   });
 

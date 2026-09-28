@@ -21,24 +21,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 // The gateway carries the MEMBER'S OWN session on every call, which needs a
 // request scope this test does not have. Stubbing that one seam keeps the test
 // about the thing under examination — how a balance payload is validated.
-vi.mock("@/lib/supabase/server", () => ({
-  supabaseServer: async () => ({
-    auth: {
-      getClaims: async () => ({ data: { claims: { sub: "member-1" } }, error: null }),
-      // `user.id` must match the claim subject — the gateway refuses a session
-      // that disagrees with its own claims, which is worth not defeating here.
-      getSession: async () => ({
-        data: { session: { access_token: "session-token", user: { id: "member-1" } } },
-        error: null,
-      }),
-    },
-  }),
+vi.mock("@/lib/rewards/api-credential", () => ({
+  rewardsApiBearerCredential: async () => "gcp-session-cookie",
 }));
 
 const KEYS = [
   "REWARDS_API_BASE_URL",
-  "NEXT_PUBLIC_SUPABASE_URL",
-  "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
 ] as const;
 const ORIGINAL = Object.fromEntries(KEYS.map((k) => [k, process.env[k]]));
 
