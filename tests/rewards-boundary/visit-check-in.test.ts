@@ -2,9 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   auth: { getClaims: vi.fn(), getSession: vi.fn() },
+  credential: vi.fn(),
   revalidatePath: vi.fn(),
 }));
 vi.mock("@/lib/supabase/server", () => ({ supabaseServer: async () => ({ auth: mocks.auth }) }));
+vi.mock("@/lib/rewards/api-credential", () => ({
+  rewardsApiBearerCredential: mocks.credential,
+  RewardsApiCredentialError: class RewardsApiCredentialError extends Error { constructor(readonly reason: string) { super(reason); } },
+}));
 vi.mock("react", () => ({ cache: (fn: unknown) => fn }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 
@@ -51,6 +56,7 @@ beforeEach(() => {
   vi.stubEnv("REWARDS_API_BASE_URL", "https://rewards.example.test");
   vi.stubEnv("REWARDS_VISIT_CHECKIN_ENABLED", "true");
   vi.stubGlobal("fetch", fetchMock);
+  mocks.credential.mockResolvedValue("test-token");
   mocks.auth.getClaims.mockResolvedValue({ data: { claims: { sub: "member-a" } }, error: null });
   mocks.auth.getSession.mockResolvedValue({ data: { session: { user: { id: "member-a" }, access_token: "test-token" } }, error: null });
 });
@@ -70,10 +76,11 @@ describe("visit check-in web boundary", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("derives ownership only from an exact signed session", async () => {
-    mocks.auth.getClaims.mockResolvedValue({ data: { claims: { sub: "member-b" } }, error: null });
-    expect(await submitVisitCheckIn(initial, form({ memberId: "member-b" }))).toMatchObject({ ok: false, code: "unauthenticated" });
-    expect(fetchMock).not.toHaveBeenCalled();
+  it("derives ownership from GCP and ignores a client-selected member identity", async () => {
+    fetchMock.mockResolvedValue(Response.json(acknowledgement(), { status: 201 }));
+    expect(await submitVisitCheckIn(initial, form({ memberId: "member-b" }))).toMatchObject({ ok: true, code: "confirmed" });
+    const body = JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body));
+    expect(body).not.toHaveProperty("memberId");
   });
 
   it("forwards only the canonical code, session bearer and idempotency key", async () => {

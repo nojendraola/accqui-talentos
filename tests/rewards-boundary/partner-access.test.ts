@@ -1,60 +1,60 @@
-// Mocked server boundary checks; these do not prove deployed RLS policies.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const mock = vi.hoisted(() => ({ server: vi.fn() }));
-vi.mock("@/lib/supabase/server", () => ({ supabaseServer: mock.server }));
-import { getOwnPartnerAccess, getAdminPartnerAccessSummary } from "@/lib/rewards/partner-access";
 
-function fixture({ user = { id: "user-a", is_anonymous: false, user_metadata: { role: "admin" } } as object | null, authError = null as object | null, role = "member", rows = [] as unknown[], queryError = null as object | null, count = 0 as number | null } = {}) {
-  const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn(), limit: vi.fn(), maybeSingle: vi.fn(), then: vi.fn() };
-  query.select.mockReturnValue(query); query.eq.mockReturnValue(query); query.order.mockReturnValue(query);
-  query.limit.mockResolvedValue({ data: rows, error: queryError });
-  query.maybeSingle.mockResolvedValue({ data: { role }, error: queryError });
-  query.then.mockImplementation((resolve) => Promise.resolve({ count, error: queryError }).then(resolve));
-  const from = vi.fn().mockReturnValue(query);
-  mock.server.mockResolvedValue({ auth: { getUser: vi.fn().mockResolvedValue({ data: { user }, error: authError }) }, from });
-  return { query, from };
-}
-const row = { id: "00000000-0000-4000-8000-000000000001", partner_id: "00000000-0000-4000-8000-000000000002", role: "owner", status: "active" };
-beforeEach(() => vi.resetAllMocks());
-describe("partner access read boundary", () => {
-  it("does not query assignments without a verified user", async () => {
-    const f = fixture({ user: null }); expect(await getOwnPartnerAccess()).toEqual({ state: "unauthenticated" }); expect(f.from).not.toHaveBeenCalled();
+const mocks = vi.hoisted(() => ({
+  credential: vi.fn(), cookies: vi.fn(), verify: vi.fn(),
+}));
+vi.mock("@/lib/rewards/api-credential", () => ({ rewardsApiBearerCredential: mocks.credential }));
+vi.mock("next/headers", () => ({ cookies: mocks.cookies }));
+vi.mock("@/lib/auth/identity-platform-config", () => ({
+  identityPlatformSessionConfig: () => ({ sessionCookieName: "__session" }),
+}));
+vi.mock("@/lib/auth/identity-platform-session", () => ({ verifyIdentityPlatformSession: mocks.verify }));
+
+import { getAdminPartnerAccessSummary, getOwnPartnerAccess, requireRewardsSuperAdmin } from "@/lib/rewards/partner-access";
+
+const row = { id: "00000000-0000-4000-8000-000000000001", partner_id: "00000000-0000-4000-8000-000000000002", role: "manager", status: "active" };
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubEnv("REWARDS_API_BASE_URL", "https://rewards-api.example.test");
+  mocks.credential.mockResolvedValue("gcp-session");
+  mocks.cookies.mockResolvedValue({ get: () => ({ value: "gcp-session" }) });
+  mocks.verify.mockResolvedValue({ uid: "firebase-uid", verifiedEmail: "founder@example.test" });
+});
+
+describe("GCP partner access read boundary", () => {
+  it("reads only the caller's Cloud SQL assignments through the Rewards API", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+      expect(url).toBe("https://rewards-api.example.test/v1/web/partner-access");
+      expect(init.headers).toMatchObject({ authorization: "Bearer gcp-session" });
+      return new Response(JSON.stringify({ assignments: [row], hasMore: false }), { status: 200 });
+    }));
+    await expect(getOwnPartnerAccess()).resolves.toEqual({ state: "ready", assignments: [row], hasMore: false });
   });
-  it("rejects a getUser error even if a user object is returned", async () => {
-    const f = fixture({ authError: {} }); expect(await getOwnPartnerAccess()).toEqual({ state: "unauthenticated" }); expect(f.from).not.toHaveBeenCalled();
+
+  it.each([[401, "unauthenticated"], [403, "forbidden"], [503, "unavailable"]] as const)(
+    "fails closed for API status %s", async (status, state) => {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status })));
+      await expect(getOwnPartnerAccess()).resolves.toEqual({ state });
+    },
+  );
+
+  it("rejects malformed assignment authority", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ assignments: [{ ...row, role: "super_admin" }], hasMore: false }), { status: 200 })));
+    await expect(getOwnPartnerAccess()).resolves.toEqual({ state: "unavailable" });
   });
-  it("rejects anonymous identities", async () => {
-    fixture({ user: { id: "anonymous", is_anonymous: true } }); expect(await getOwnPartnerAccess()).toEqual({ state: "unauthenticated" });
+
+  it("requires a verified Identity Platform session and backend super-admin authority", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ counts: [{ status: "active", count: 2 }] }), { status: 200 })));
+    await expect(requireRewardsSuperAdmin()).resolves.toEqual({
+      userId: "firebase-uid", email: "founder@example.test", role: "super_admin",
+    });
+    expect(mocks.verify).toHaveBeenCalledWith("gcp-session", expect.any(Object));
   });
-  it("explicitly restricts reads to the caller and selects no personal fields", async () => {
-    const f = fixture({ rows: [row] }); expect(await getOwnPartnerAccess()).toEqual({ state: "ready", assignments: [row], hasMore: false });
-    expect(f.query.eq).toHaveBeenCalledWith("user_id", "user-a"); expect(f.query.select).toHaveBeenCalledWith("id, partner_id, role, status");
-  });
-  it.each(["invited", "suspended", "revoked"])("reports %s without granting operations", async (status) => {
-    fixture({ rows: [{ ...row, status }] }); expect(await getOwnPartnerAccess()).toEqual({ state: "ready", assignments: [{ ...row, status }], hasMore: false });
-  });
-  it("marks truncation instead of pretending the list is complete", async () => {
-    fixture({ rows: Array.from({ length: 101 }, () => row) }); const result = await getOwnPartnerAccess();
-    expect(result.state).toBe("ready"); if (result.state === "ready") { expect(result.hasMore).toBe(true); expect(result.assignments).toHaveLength(100); }
-  });
-  it("does not replace query failures with empty access", async () => {
-    fixture({ queryError: {} }); expect(await getOwnPartnerAccess()).toEqual({ state: "unavailable" });
-  });
-  it("rejects malformed records", async () => {
-    fixture({ rows: [{ ...row, role: "super_admin" }] }); expect(await getOwnPartnerAccess()).toEqual({ state: "unavailable" });
-  });
-  it("ignores forged admin metadata", async () => {
-    const f = fixture(); expect(await getAdminPartnerAccessSummary()).toEqual({ state: "forbidden" }); expect(f.from).toHaveBeenCalledTimes(1);
-  });
-  it.each(["admin", "super_admin"])("reads exact status counts for database %s", async (role) => {
-    const f = fixture({ role, count: 2 }); const result = await getAdminPartnerAccessSummary();
-    expect(result).toEqual({ state: "ready", counts: ["invited", "active", "suspended", "revoked"].map(status => ({ status, count: 2 })) });
-    expect(f.query.eq).toHaveBeenCalledWith("id", "user-a"); expect(f.query.select).toHaveBeenCalledWith("id", { count: "exact", head: true });
-  });
-  it("does not substitute zero for an unavailable count", async () => {
-    fixture({ role: "admin", count: null }); expect(await getAdminPartnerAccessSummary()).toEqual({ state: "unavailable" });
-  });
-  it("fails closed on connection errors", async () => {
-    mock.server.mockRejectedValue(new Error("unavailable")); expect(await getOwnPartnerAccess()).toEqual({ state: "unavailable" }); expect(await getAdminPartnerAccessSummary()).toEqual({ state: "unavailable" });
+
+  it("never grants admin authority when the GCP API refuses it", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 403 })));
+    await expect(getAdminPartnerAccessSummary()).resolves.toEqual({ state: "forbidden" });
+    await expect(requireRewardsSuperAdmin()).rejects.toThrow("Super-admin access is required");
   });
 });

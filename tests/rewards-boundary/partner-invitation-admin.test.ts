@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   prebindRewardsPartnerInvitation,
+  provisionRewardsPartnerAccess,
   provisionRewardsPartnerBusiness,
+  revokeRewardsPartnerAccess,
   revokeRewardsPartnerInvitation,
 } from "@/lib/rewards/partner-invitation-admin-api";
 
@@ -65,15 +67,32 @@ describe("partner invitation admin migration", () => {
     }
   });
 
-  it("orders revocation Rewards-first and keeps provisioning independently gated", () => {
-    expect(action.indexOf("await revokeRewardsPartnerInvitation")).toBeLessThan(action.indexOf('db.rpc("revoke_rewards_partner_invitation"'));
+  it("uses direct GCP access and keeps provisioning independently gated", () => {
+    expect(action).toContain("await provisionRewardsPartnerAccess");
+    expect(action).toContain("await revokeRewardsPartnerAccess");
     expect(action).toContain('REWARDS_PARTNER_PROVISIONING_ENABLED !== "true"');
-    const revoke = action.slice(action.indexOf("export async function revokePartnerInvitation"));
-    expect(revoke).not.toContain("REWARDS_PARTNER_PROVISIONING_ENABLED");
+    expect(action).not.toMatch(/supabase|revoke_rewards_partner_invitation|provision_rewards_partner_invitation/i);
   });
 });
 
 describe("partner invitation admin API gateway", () => {
+  it("activates and revokes the exact Identity Platform UID through Cloud SQL", async () => {
+    const uid = "firebase-uid_123";
+    const activate = vi.fn<typeof fetch>(async () => Response.json({
+      partnerId, userId: uid, role: "manager", status: "active",
+      staffId: "00000000-0000-4000-8000-000000000004",
+    }, { status: 201 }));
+    await expect(provisionRewardsPartnerAccess({
+      partnerId, userId: uid, role: "manager", email: "person@example.test", displayName: "Person",
+    }, "session-token", "idempotency-key-0001", activate)).resolves.toMatchObject({ state: "active" });
+    expect(String(activate.mock.calls[0]?.[0])).toContain("/v1/web/admin/partner-access/provision");
+
+    const revoke = vi.fn<typeof fetch>(async () => Response.json({
+      partnerId, userId: uid, status: "revoked", staffId: "00000000-0000-4000-8000-000000000004",
+    }));
+    await expect(revokeRewardsPartnerAccess({ partnerId, userId: uid, reason: "No longer required" },
+      "session-token", "idempotency-key-0002", revoke)).resolves.toMatchObject({ state: "revoked" });
+  });
   it("creates an exact private business shell through the gated admin bridge", async () => {
     const body = {
       partnerId, locationId: "00000000-0000-4000-8000-000000000005",

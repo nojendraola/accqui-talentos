@@ -13,6 +13,7 @@ import { AdminMobileNav } from "@/components/admin/AdminMobileNav";
 import { NotificationBell } from "@/components/NotificationBell";
 import { Logo } from "@/components/ui/Logo";
 import { productHome, productLabel, productSurface } from "@/lib/product-surface";
+import { getAdminPartnerAccessSummary } from "@/lib/rewards/partner-access";
 
 // Server-rendered on demand. This page reads Supabase, so prerendering it at
 // build time requires credentials the build environment does not (and should not)
@@ -57,29 +58,32 @@ export default async function AdminLayout({
   if (!designPreview) {
     const current = await currentBrowserIdentity();
     if (!current.ok) redirect("/");
-    const supabase = supabaseAdmin();
+    if (surface === "rewards") {
+      const authority = await getAdminPartnerAccessSummary();
+      if (authority.state !== "ready") redirect("/");
+      profile = {
+        role: "super_admin",
+        full_name: null,
+        email: current.identity.verifiedEmail ?? "Accqui Super Admin",
+      };
+    } else {
+      const supabase = supabaseAdmin();
+      const { data: accountProfile } = await supabase
+        .from("profiles")
+        .select("role, full_name, email")
+        .eq("id", current.identity.userId)
+        .maybeSingle();
 
-    const { data: accountProfile } = await supabase
-      .from("profiles")
-      .select("role, full_name, email")
-      .eq("id", current.identity.userId)
-      .maybeSingle();
+      if (!accountProfile ||
+          (accountProfile.role !== "admin" && accountProfile.role !== "super_admin")) {
+        redirect("/");
+      }
+      profile = {
+        role: accountProfile.role,
+        full_name: accountProfile.full_name,
+        email: accountProfile.email,
+      };
 
-    if (
-      !accountProfile ||
-      (accountProfile.role !== "admin" &&
-        accountProfile.role !== "super_admin")
-    ) {
-      redirect("/");
-    }
-
-    profile = {
-      role: accountProfile.role,
-      full_name: accountProfile.full_name,
-      email: accountProfile.email,
-    };
-
-    if (surface !== "rewards") {
       try {
         const { data: pausedRows, error: pausedError } = await supabase
           .from("email_template_overrides")
@@ -176,7 +180,7 @@ export default async function AdminLayout({
       {/* Content area — pt-14 clears the fixed h-14 mobile topbar above. */}
       <div className="flex-1 pt-14 md:pl-64 md:pt-0">
         <header className="flex items-center justify-end gap-3 px-5 pt-6 md:px-10">
-          {!designPreview && <NotificationBell tone="admin" />}
+          {!designPreview && surface !== "rewards" && <NotificationBell tone="admin" />}
         </header>
         <main id="main-content" className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:pb-12 md:pt-6">
           {/* Slim amber strip: paused templates skip sends silently, so the

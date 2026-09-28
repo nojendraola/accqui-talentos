@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   access: vi.fn(),
   analyse: vi.fn(),
-  getUser: vi.fn(),
   rateLimit: vi.fn(),
 }));
 
@@ -14,12 +13,7 @@ vi.mock("@/lib/rewards/deal-assistant-gemini", () => ({
     constructor(readonly code: string) { super("Deal analysis is currently unavailable."); }
   },
 }));
-vi.mock("@/lib/supabase/server", () => ({
-  supabaseServer: async () => ({ auth: { getUser: mocks.getUser } }),
-}));
-vi.mock("@/lib/supabase/admin", () => ({
-  supabaseAdmin: () => ({ rpc: mocks.rateLimit }),
-}));
+vi.mock("@/lib/rewards/deal-assistant-rate-limit", () => ({ consumeDealAssistantQuota: mocks.rateLimit }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 
@@ -49,8 +43,7 @@ beforeEach(() => {
     state: "ready", hasMore: false,
     assignments: [{ id: partnerId, partner_id: partnerId, role: "owner", status: "active" }],
   });
-  mocks.getUser.mockResolvedValue({ data: { user: { id: "business-user", is_anonymous: false } }, error: null });
-  mocks.rateLimit.mockResolvedValue({ data: true, error: null });
+  mocks.rateLimit.mockReturnValue(true);
   mocks.analyse.mockResolvedValue(draft);
 });
 
@@ -72,7 +65,7 @@ describe("partner Deal Assistant action boundary", () => {
   });
 
   it("rate limits before spending on Vertex", async () => {
-    mocks.rateLimit.mockResolvedValue({ data: false, error: null });
+    mocks.rateLimit.mockReturnValue(false);
     expect(await analysePartnerDeal(initial, form())).toMatchObject({ status: "error", code: "rate_limited" });
     expect(mocks.analyse).not.toHaveBeenCalled();
   });

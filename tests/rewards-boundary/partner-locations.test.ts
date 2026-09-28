@@ -1,21 +1,29 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-const mock = vi.hoisted(() => ({ user: vi.fn(), session: vi.fn() }));
+const mock = vi.hoisted(() => ({
+  user: vi.fn(), session: vi.fn(), credential: vi.fn(),
+  CredentialError: class RewardsApiCredentialError extends Error { constructor(readonly reason: string) { super(reason); } },
+}));
 vi.mock("@/lib/supabase/server", () => ({ supabaseServer: async () => ({ auth: { getUser: mock.user, getSession: mock.session } }) }));
+vi.mock("@/lib/rewards/api-credential", () => ({
+  RewardsApiCredentialError: mock.CredentialError,
+  rewardsApiBearerCredential: mock.credential,
+}));
 import { getPartnerLocations } from "@/lib/rewards/partner-locations";
 const id = "00000000-0000-4000-8000-000000000002";
 const request = vi.fn();
 beforeEach(() => {
   vi.stubGlobal("fetch", request); vi.stubEnv("REWARDS_API_BASE_URL", "https://api.example.test");
+  mock.credential.mockResolvedValue("test");
   mock.user.mockResolvedValue({ data: { user: { id: "a" } }, error: null });
   mock.session.mockResolvedValue({ data: { session: { user: { id: "a" }, access_token: "test" } }, error: null });
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.resetAllMocks(); });
 it("requires a verified user before making a request", async () => {
-  mock.user.mockResolvedValue({ data: { user: null }, error: null });
+  mock.credential.mockRejectedValue(new mock.CredentialError("unauthenticated"));
   expect(await getPartnerLocations(id)).toEqual({ state: "unauthenticated" }); expect(request).not.toHaveBeenCalled();
 });
-it("rejects mismatched session identity", async () => {
-  mock.session.mockResolvedValue({ data: { session: { user: { id: "b" }, access_token: "test" } } });
+it("rejects an invalid Identity Platform session", async () => {
+  mock.credential.mockRejectedValue(new mock.CredentialError("unauthenticated"));
   expect(await getPartnerLocations(id)).toEqual({ state: "unauthenticated" }); expect(request).not.toHaveBeenCalled();
 });
 it("bounds and validates requested scope before contacting the API", async () => {

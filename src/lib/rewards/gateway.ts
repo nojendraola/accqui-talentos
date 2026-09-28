@@ -211,8 +211,8 @@ export const ensureRewardsMembership = cache(async (): Promise<void> => {
  * sign-in page during an outage, where signing in cannot work either — the
  * loop this distinction exists to prevent.
  *
- * supabase-js labels a transport failure `AuthRetryableFetchError`; anything
- * else is a real answer about the session.
+ * Identity Platform verification distinguishes an unavailable authority from
+ * a rejected or missing session, preventing a misleading sign-in loop.
  */
 const rewardsAccessToken = cache(async (): Promise<string> => {
   try {

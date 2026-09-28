@@ -2,15 +2,15 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { AdminCommandButton } from "@/components/rewards/AdminCommandButton";
 import { saveAdminLocation, saveAdminOffer, updateAdminBusinessProfile } from "@/app/admin/rewards/operations-actions";
-import { authorizeSuperAdmin } from "@/lib/admin/guards";
 import { getAdminBusiness, listAdminAudit, listAdminBusinesses, type AdminBusinessDetail } from "@/lib/rewards/web-admin-ops";
-import { supabaseServer } from "@/lib/supabase/server";
+import { rewardsApiBearerCredential } from "@/lib/rewards/api-credential";
+import { requireRewardsSuperAdmin } from "@/lib/rewards/partner-access";
 
 async function adminToken(): Promise<string | null> {
-  const auth = await authorizeSuperAdmin();
-  if (!auth.ok) return null;
-  const { data } = await (await supabaseServer()).auth.getSession();
-  return data.session?.access_token && data.session.user.id === auth.ctx.userId ? data.session.access_token : null;
+  try {
+    await requireRewardsSuperAdmin();
+    return await rewardsApiBearerCredential();
+  } catch { return null; }
 }
 
 function Notice({ state }: { state: "forbidden" | "disabled" | "unavailable" | "no-session" }) {

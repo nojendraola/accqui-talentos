@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { ShieldCheck } from "lucide-react";
-import { authorizeSuperAdmin } from "@/lib/admin/guards";
 import { getCurrentRentEarningRule } from "@/lib/rewards/web-admin-ops";
-import { supabaseServer } from "@/lib/supabase/server";
+import { rewardsApiBearerCredential } from "@/lib/rewards/api-credential";
+import { requireRewardsSuperAdmin } from "@/lib/rewards/partner-access";
 import { RentEarningRuleForm } from "@/components/rewards/RentEarningRuleForm";
 
 function Notice({ children, danger = false }: { children: React.ReactNode; danger?: boolean }) {
@@ -14,14 +14,13 @@ function Notice({ children, danger = false }: { children: React.ReactNode; dange
 }
 
 export async function RentEarningRulesAdmin() {
-  const auth = await authorizeSuperAdmin();
-  if (!auth.ok) {
+  try { await requireRewardsSuperAdmin(); } catch {
     return <Notice danger>This page is available only to the Accqui super admin.</Notice>;
   }
-
-  const { data } = await (await supabaseServer()).auth.getSession();
-  const token = data.session?.user.id === auth.ctx.userId ? data.session.access_token : null;
-  if (!token) return <Notice danger>A current super-admin session is required.</Notice>;
+  let token: string;
+  try { token = await rewardsApiBearerCredential(); } catch {
+    return <Notice danger>A current super-admin session is required.</Notice>;
+  }
 
   const result = await getCurrentRentEarningRule(token);
   if (result.state !== "ok") {

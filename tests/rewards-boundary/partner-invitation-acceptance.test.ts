@@ -93,14 +93,9 @@ describe("Rewards invitation activation gateway", () => {
 });
 
 describe("same-origin acceptance boundary", () => {
-  it("gates, rate-limits, claims, calls Rewards, completes and reads both authorities back", () => {
-    const order = ["REWARDS_PARTNER_INVITATIONS_ENABLED", "rate_limit_hit", "claim_rewards_partner_invitation",
-      "await activateRewardsPartnerInvitation", "complete_rewards_partner_invitation", "rewards_partner_invitations", "rewards_partner_access"];
-    for (let index = 1; index < order.length; index += 1) {
-      expect(action.indexOf(order[index])).toBeGreaterThan(action.indexOf(order[index - 1]));
-    }
-    expect(action).toContain("current.identity.verifiedEmail");
-    expect(action).not.toMatch(/console\.|\.email\b/);
+  it("retires legacy invitation acceptance without consulting Supabase", () => {
+    expect(action).toContain('code: "retired"');
+    expect(action).not.toMatch(/supabase|rate_limit_hit|claim_rewards_partner_invitation/i);
   });
   it("captures the fragment, clears it from browser history and never puts it in an auth URL", () => {
     expect(component).toContain("window.location.hash.slice(1)");
