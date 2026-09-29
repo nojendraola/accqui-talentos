@@ -4,7 +4,9 @@ import { resolveMessagingStore } from "@/lib/messaging/selector";
 
 describe("messaging repository selection", () => {
   const base = {
-    ACCQUI_MESSAGING_STORE: "cloud-sql",
+    ACCQUI_PRODUCT_SURFACE: "rewards",
+    NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE: "rewards",
+    ACCQUI_REWARDS_MESSAGING_STORE: "cloud-sql",
     ACCQUI_MESSAGING_CLOUDSQL_ENABLED: "true",
     ACCQUI_MESSAGING_CLOUDSQL_WRITES_ENABLED: "true",
     GOOGLE_CLOUD_PROJECT: "accqui-rewards-production",
@@ -13,6 +15,27 @@ describe("messaging repository selection", () => {
 
   it("defaults to Supabase so deployment alone cannot change authority", () => {
     expect(resolveMessagingStore({})).toBe("supabase");
+  });
+
+  it("keeps Careers and the combined surface on Supabase", () => {
+    expect(resolveMessagingStore({ ACCQUI_PRODUCT_SURFACE: "careers" })).toBe("supabase");
+    expect(resolveMessagingStore({ ACCQUI_PRODUCT_SURFACE: "main" })).toBe("supabase");
+  });
+
+  it("rejects a Cloud SQL selector outside the Rewards surface", () => {
+    for (const surface of ["careers", "main"]) {
+      expect(() => resolveMessagingStore({
+        ...base,
+        ACCQUI_PRODUCT_SURFACE: surface,
+        NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE: surface,
+        ACCQUI_MESSAGING_STORE: "cloud-sql",
+        ACCQUI_REWARDS_MESSAGING_STORE: undefined,
+      })).toThrowError(
+        expect.objectContaining({
+          code: "MESSAGING_CONFIGURATION_INVALID",
+        } satisfies Partial<MessagingRepositoryError>),
+      );
+    }
   });
 
   it("accepts only the exact staging instance and runtime identity", () => {

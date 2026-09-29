@@ -11,6 +11,7 @@ import { SupabaseMessagingRepository } from "./supabase";
 
 export type MessagingStore = "supabase" | "cloud-sql";
 export type MessagingEnvironment = Readonly<Record<string, string | undefined>>;
+type MessagingSurface = "main" | "careers" | "rewards";
 
 const PROJECT = "accqui-rewards-production";
 const DATABASE = "accqui_platform";
@@ -20,12 +21,27 @@ function normalizedUser(value: string | undefined): string {
   return value?.trim().replace(/\.gserviceaccount\.com$/u, "") ?? "";
 }
 
+function messagingSurface(environment: MessagingEnvironment): MessagingSurface {
+  const configured = (
+    environment.ACCQUI_PRODUCT_SURFACE ??
+    environment.NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE ??
+    "main"
+  ).trim().toLowerCase();
+  return configured === "careers" || configured === "rewards" ? configured : "main";
+}
+
 export function resolveMessagingStore(
   environment: MessagingEnvironment = process.env,
 ): MessagingStore {
-  const store = environment.ACCQUI_MESSAGING_STORE?.trim() || "supabase";
+  const surface = messagingSurface(environment);
+  const store = (
+    surface === "rewards"
+      ? environment.ACCQUI_REWARDS_MESSAGING_STORE ?? environment.ACCQUI_MESSAGING_STORE
+      : environment.ACCQUI_MESSAGING_STORE
+  )?.trim() || "supabase";
   if (store === "supabase") return store;
   if (
+    surface !== "rewards" ||
     store !== "cloud-sql" ||
     environment.ACCQUI_MESSAGING_CLOUDSQL_ENABLED !== "true" ||
     environment.ACCQUI_MESSAGING_CLOUDSQL_WRITES_ENABLED !== "true" ||
