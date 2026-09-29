@@ -4,14 +4,27 @@ import { createHash } from "node:crypto";
 import { AuthTypes, Connector, IpAddressTypes } from "@google-cloud/cloud-sql-connector";
 import pg from "pg";
 
-const EXPECTED = Object.freeze({
-  project: "accqui-rewards-production",
-  instance: "accqui-rewards-production:europe-west2:accqui-platform-staging",
-  database: "accqui_platform",
-  user: "accqui-platform-migrate-stg@accqui-rewards-production.iam",
-  approval: "I_APPROVE_MESSAGING_STAGING_DATA_001",
-  sourceHost: "kslhjgbvivxtgbeikpsr.supabase.co",
+const TARGETS = Object.freeze({
+  staging: Object.freeze({
+    project: "accqui-rewards-production",
+    instance: "accqui-rewards-production:europe-west2:accqui-platform-staging",
+    database: "accqui_platform",
+    user: "accqui-platform-migrate-stg@accqui-rewards-production.iam",
+    approvalEnv: "ACCQUI_MESSAGING_STAGING_DATA_APPROVED",
+    approval: "I_APPROVE_MESSAGING_STAGING_DATA_001",
+    replaceTarget: false,
+  }),
+  production: Object.freeze({
+    project: "accqui-rewards-production",
+    instance: "accqui-rewards-production:europe-west2:accqui-platform-production",
+    database: "accqui_platform",
+    user: "accqui-platform-migrate-prod@accqui-rewards-production.iam",
+    approvalEnv: "ACCQUI_MESSAGING_PRODUCTION_DATA_APPROVED",
+    approval: "I_APPROVE_MESSAGING_PRODUCTION_DATA_001",
+    replaceTarget: true,
+  }),
 });
+const SOURCE_HOST = "kslhjgbvivxtgbeikpsr.supabase.co";
 
 const TIMESTAMPS = new Set([
   "created_at", "updated_at", "scheduled_for", "next_attempt_at", "sent_at", "read_at",
@@ -57,6 +70,9 @@ function required(name) {
 }
 
 function boundary() {
+  const target = process.env.ACCQUI_MESSAGING_TARGET_ENVIRONMENT?.trim() || "staging";
+  const expected = TARGETS[target];
+  if (!expected) throw new Error("BOUNDARY_TARGET_ENVIRONMENT_MISMATCH");
   const sourceUrl = required("ACCQUI_MESSAGING_SOURCE_SUPABASE_URL");
   const sourceHost = new URL(sourceUrl).host;
   const actual = {
@@ -64,13 +80,20 @@ function boundary() {
     instance: required("ACCQUI_PLATFORM_SQL_INSTANCE"),
     database: required("ACCQUI_PLATFORM_SQL_DATABASE"),
     user: required("ACCQUI_PLATFORM_SQL_USER").replace(/\.gserviceaccount\.com$/u, ""),
-    approval: required("ACCQUI_MESSAGING_STAGING_DATA_APPROVED"),
+    approval: required(expected.approvalEnv),
     sourceHost,
   };
-  for (const key of Object.keys(EXPECTED)) {
-    if (actual[key] !== EXPECTED[key]) throw new Error(`BOUNDARY_${key.toUpperCase()}_MISMATCH`);
+  for (const key of ["project", "instance", "database", "user", "approval"]) {
+    if (actual[key] !== expected[key]) throw new Error(`BOUNDARY_${key.toUpperCase()}_MISMATCH`);
   }
-  return { ...actual, sourceUrl, sourceKey: required("ACCQUI_MESSAGING_SOURCE_SUPABASE_KEY") };
+  if (sourceHost !== SOURCE_HOST) throw new Error("BOUNDARY_SOURCEHOST_MISMATCH");
+  return {
+    ...actual,
+    target,
+    replaceTarget: expected.replaceTarget,
+    sourceUrl,
+    sourceKey: required("ACCQUI_MESSAGING_SOURCE_SUPABASE_KEY"),
+  };
 }
 
 async function sourceRows(config, table) {
@@ -157,7 +180,7 @@ async function main() {
       connectionTimeoutMillis: 15_000,
       statement_timeout: 120_000,
       lock_timeout: 2_000,
-      application_name: "accqui-messaging-staging-data",
+      application_name: `accqui-messaging-${config.target}-data`,
     });
     const client = await pool.connect();
     try {
@@ -172,6 +195,9 @@ async function main() {
         const evidence = {};
         for (const table of TABLES) {
           const source = sources.get(table.name) ?? [];
+          if (config.replaceTarget) {
+            await client.query(`DELETE FROM public.${table.name}`);
+          }
           await upsert(client, table, source);
           const target = await targetRows(client, table);
           const sourceDigest = digest(source);

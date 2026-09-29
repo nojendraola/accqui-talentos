@@ -1,0 +1,25 @@
+steps:
+  - id: build-messaging-migration
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --file
+      - infra/gcp/messaging-migration.Dockerfile
+      - --tag
+      - ${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}
+      - .
+  - id: push-messaging-migration
+    name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - ${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}
+images:
+  - ${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}
+substitutions:
+  _AR_HOST: europe-west2-docker.pkg.dev
+  _REPO: accqui-rewards
+  _IMAGE_NAME: accqui-messaging-migration
+serviceAccount: projects/${PROJECT_ID}/serviceAccounts/accqui-rw-build-production@${PROJECT_ID}.iam.gserviceaccount.com
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1200s
