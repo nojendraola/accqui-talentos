@@ -16,6 +16,7 @@ COPY --chown=accqui:accqui scripts/gcp/messaging-staging-migration.mjs ./scripts
 COPY --chown=accqui:accqui scripts/gcp/messaging-staging-data.mjs ./scripts/gcp/messaging-staging-data.mjs
 COPY --chown=accqui:accqui scripts/gcp/messaging-staging-runtime-acceptance.mjs ./scripts/gcp/messaging-staging-runtime-acceptance.mjs
 COPY --chown=accqui:accqui infra/gcp/sql/messaging ./scripts/gcp/sql/messaging
+COPY --chown=accqui:accqui infra/gcp/sql/production ./scripts/gcp/sql/production
 
 USER accqui
 CMD ["node", "scripts/gcp/messaging-staging-migration.mjs"]

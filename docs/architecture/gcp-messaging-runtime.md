@@ -53,6 +53,10 @@ The migration, data and runtime-acceptance runners each require an exact target
 environment, instance, database, IAM database login and target-specific approval
 token. Production cannot be selected by changing only one environment variable.
 The production schema path deliberately skips the staging-only ACL repair.
+If the production platform database has neither the protected runtime schema nor
+its migration registry, the schema runner applies and rollback-tests the accepted
+production authorisation foundation in the same transaction before messaging.
+A partial foundation state is rejected rather than repaired implicitly.
 
 Production follows the same contract during a maintenance window:
 

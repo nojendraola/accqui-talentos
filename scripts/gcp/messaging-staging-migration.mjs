@@ -90,8 +90,31 @@ async function main() {
       const runtimeSql = await readFile(join(directory, "sql/messaging/001_messaging_runtime.sql"), "utf8");
       const acceptanceSql = await readFile(join(directory, "sql/messaging/002_messaging_acceptance.sql"), "utf8");
       const aclRepairSql = await readFile(join(directory, "sql/messaging/003_staging_runtime_acl_repair.sql"), "utf8");
+      const foundation = await client.query(`
+        SELECT
+          pg_catalog.to_regnamespace('accqui_runtime') IS NOT NULL AS schema_exists,
+          pg_catalog.to_regclass('accqui_runtime.schema_migrations') IS NOT NULL AS registry_exists
+      `);
+      const schemaExists = foundation.rows[0]?.schema_exists === true;
+      const registryExists = foundation.rows[0]?.registry_exists === true;
+      if (schemaExists !== registryExists) throw new Error("FOUNDATION_PARTIAL_STATE");
+      const foundationRequired = expected.target === "production" && !schemaExists;
+      if (expected.target === "staging" && !schemaExists) throw new Error("FOUNDATION_MISSING");
+      const foundationSql = foundationRequired
+        ? await readFile(join(directory, "sql/production/001_platform_authorisation_context.sql"), "utf8")
+        : null;
+      const foundationAcceptanceSql = foundationRequired
+        ? await readFile(join(directory, "sql/production/002_platform_authorisation_acceptance.sql"), "utf8")
+        : null;
       await client.query("BEGIN");
       try {
+        if (foundationSql && foundationAcceptanceSql) {
+          await client.query(body(foundationSql, "COMMIT;"));
+          await client.query("SAVEPOINT production_foundation_acceptance");
+          await client.query(body(foundationAcceptanceSql, "ROLLBACK;"));
+          await client.query("ROLLBACK TO SAVEPOINT production_foundation_acceptance");
+          await client.query("RELEASE SAVEPOINT production_foundation_acceptance");
+        }
         await client.query(body(runtimeSql, "COMMIT;"));
         if (expected.applyAclRepair) {
           await client.query(body(aclRepairSql, "COMMIT;"));
@@ -117,7 +140,11 @@ async function main() {
             WHERE migration_key = 'messaging/001_messaging_runtime'
           ) AS migration_recorded
       `);
-      console.log(JSON.stringify({ status: "accepted", ...evidence.rows[0] }));
+      console.log(JSON.stringify({
+        status: "accepted",
+        foundationApplied: foundationRequired,
+        ...evidence.rows[0],
+      }));
     } finally {
       client.release();
     }
