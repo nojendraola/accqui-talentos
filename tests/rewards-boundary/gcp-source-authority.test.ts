@@ -17,6 +17,21 @@ const roots = [
   "src/lib/offers-desk",
 ];
 
+const sharedRewardsReachableFiles = [
+  "src/app/layout.tsx",
+  "src/proxy.ts",
+  "src/app/auth/actions.ts",
+  "src/lib/auth/browser-identity-mode.ts",
+  "src/lib/account/profile.ts",
+  "src/lib/portal/selector.ts",
+  "src/lib/supabase/client.ts",
+  "src/lib/supabase/product-config.ts",
+  "src/lib/supabase/product-admin-config.ts",
+];
+
+const rewardsSpecificSupabaseConfiguration =
+  /NEXT_PUBLIC_REWARDS_SUPABASE|REWARDS_SUPABASE_SERVICE_ROLE_KEY|ACCQUI_REWARDS_SUPABASE/i;
+
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
     const path = join(directory, name);
@@ -35,6 +50,47 @@ describe("Rent Rewards GCP source authority", () => {
         : [];
     });
     expect(violations).toEqual([]);
+  });
+
+  it("contains no Rewards-specific Supabase configuration in shared reachable modules", () => {
+    const violations = sharedRewardsReachableFiles.filter((path) =>
+      rewardsSpecificSupabaseConfiguration.test(readFileSync(path, "utf8")),
+    );
+    expect(violations).toEqual([]);
+  });
+
+  it("gates the shared root layout before Supabase preconnect or hash recovery", () => {
+    const source = readFileSync("src/app/layout.tsx", "utf8");
+    expect(source).toMatch(/browserIdentityUsesSupabase\(browserIdentityMode\(\)\)/);
+    expect(source).toMatch(/if \(usesSupabaseIdentity\)[\s\S]*productSupabasePublicConfig/);
+    expect(source).toMatch(/usesSupabaseIdentity && <HashSessionHandler/);
+  });
+
+  it("exits the shared proxy before creating a Supabase client in Identity Platform mode", () => {
+    const source = readFileSync("src/proxy.ts", "utf8");
+    const identityExit = source.indexOf(
+      'if (browserIdentityMode() === "identity-platform") return response;',
+    );
+    const configRead = source.indexOf("productSupabasePublicConfig()", identityExit);
+    const clientCreation = source.indexOf("createServerClient(", identityExit);
+    expect(identityExit).toBeGreaterThan(-1);
+    expect(configRead).toBeGreaterThan(identityExit);
+    expect(clientCreation).toBeGreaterThan(identityExit);
+  });
+
+  it("keeps shared auth and profile compatibility fail-closed on Rewards", () => {
+    const actions = readFileSync("src/app/auth/actions.ts", "utf8");
+    const profile = readFileSync("src/lib/account/profile.ts", "utf8");
+    const selector = readFileSync("src/lib/portal/selector.ts", "utf8");
+    const publicConfig = readFileSync("src/lib/supabase/product-config.ts", "utf8");
+    const adminConfig = readFileSync("src/lib/supabase/product-admin-config.ts", "utf8");
+
+    expect(actions).toMatch(/browserIdentityMode\(\) !== "supabase"/);
+    expect(actions).toMatch(/browserIdentityUsesSupabase\(mode\)/);
+    expect(profile).not.toMatch(rewardsSpecificSupabaseConfiguration);
+    expect(selector).not.toMatch(rewardsSpecificSupabaseConfiguration);
+    expect(publicConfig).toMatch(/surface === "rewards"[\s\S]*throw new Error/);
+    expect(adminConfig).toMatch(/surface === "rewards"[\s\S]*throw new Error/);
   });
 
   it("uses Identity Platform for the hosted Rent Rewards acceptance journey", () => {
