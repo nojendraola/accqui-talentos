@@ -20,7 +20,7 @@ export function CareersFooter() {
           <div>
             <h2>Careers</h2>
             <Link href="/careers#life">How we work</Link>
-            <Link href="/careers#vacancies">Vacancies</Link>
+            <Link href="/careers#vacancies">Open roles</Link>
             <Link href="/careers#process">How we hire</Link>
           </div>
           <div>

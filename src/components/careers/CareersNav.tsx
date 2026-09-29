@@ -14,7 +14,7 @@ export function CareersNav() {
         />
         <div className="careers-nav__links" aria-label="On this page">
           <Link href="/careers#life">How we work</Link>
-          <Link href="/careers#vacancies">Vacancies</Link>
+          <Link href="/careers#vacancies">Open roles</Link>
           <Link href="/careers#process">How we hire</Link>
         </div>
         <div className="careers-nav__actions">
