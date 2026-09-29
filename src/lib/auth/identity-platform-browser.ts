@@ -4,6 +4,7 @@ import type { IdentityPlatformBrowserPublicConfig } from "@/lib/auth/browser-ide
 
 const IDENTITY_TOOLKIT_ORIGIN = "https://identitytoolkit.googleapis.com";
 const SESSION_ENDPOINT = "/api/auth/identity-platform/session";
+const ACCOUNT_DELETION_ENDPOINT = "/api/rewards/account-deletion";
 const MAX_TOKEN_LENGTH = 16_384;
 
 export class BrowserIdentityError extends Error {
@@ -291,4 +292,26 @@ export async function clearIdentityPlatformBrowserSession(
     if (error instanceof BrowserIdentityError) throw error;
     throw new BrowserIdentityError();
   }
+}
+
+/** Complete account deletion with a freshly issued ID token. The token is sent
+ * once to Accqui's same-origin server and is never stored in browser storage. */
+export async function deleteIdentityPlatformRewardsAccount(
+  idToken: string,
+  deps: BrowserIdentityDependencies = {},
+): Promise<void> {
+  const credential = verifiedIdToken(idToken);
+  let response: Response;
+  try {
+    response = await requestFetch(deps)(ACCOUNT_DELETION_ENDPOINT, {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken: credential }),
+    });
+  } catch {
+    throw new BrowserIdentityError();
+  }
+  if (!response.ok) throw new BrowserIdentityError();
 }

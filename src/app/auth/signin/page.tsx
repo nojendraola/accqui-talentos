@@ -26,9 +26,9 @@ export const metadata: Metadata = buildMetadata({
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; reauth?: string }>;
+  searchParams: Promise<{ next?: string; reauth?: string; intent?: string }>;
 }) {
-  const { next, reauth } = await searchParams;
+  const { next, reauth, intent } = await searchParams;
   const surface = productSurface();
   // Renamed from `safeNext` so it does not shadow the shared helper it now
   // calls; the local prefix check it replaced passed "/\evil.com" into
@@ -72,7 +72,7 @@ export default async function SignInPage({
       }
     >
       <Suspense fallback={<div style={{ minHeight: 280 }} aria-hidden />}>
-        <SignInForm identity={identity} nextPath={nextPath} />
+        <SignInForm identity={identity} nextPath={nextPath} accountDeletion={intent === "delete"} />
       </Suspense>
     </AuthShell>
   );

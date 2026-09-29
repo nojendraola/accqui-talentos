@@ -23,6 +23,7 @@ import type { BrowserIdentityBootstrap } from "@/lib/auth/browser-identity-types
 import { safeNext } from "@/lib/auth/safe-next";
 import {
   clearIdentityPlatformBrowserSession,
+  deleteIdentityPlatformRewardsAccount,
   establishIdentityPlatformBrowserSession,
   signInWithIdentityPlatformGoogleCredential,
   signInWithIdentityPlatformPassword,
@@ -41,9 +42,11 @@ type Status =
 export function SignInForm({
   identity = { mode: "supabase", identityPlatform: null },
   nextPath,
+  accountDeletion = false,
 }: {
   identity?: BrowserIdentityBootstrap;
   nextPath?: string;
+  accountDeletion?: boolean;
 }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -117,6 +120,11 @@ export function SignInForm({
             cleanEmail,
             password,
           );
+          if (accountDeletion) {
+            await deleteIdentityPlatformRewardsAccount(idToken);
+            completeNavigation("/account-deletion/confirmed");
+            return;
+          }
           await establishIdentityPlatformBrowserSession(idToken);
           identitySessionEstablished = true;
           if (identity.mode === "identity-platform") {
@@ -159,6 +167,11 @@ export function SignInForm({
           identity.identityPlatform!,
           googleIdToken,
         );
+        if (accountDeletion) {
+          await deleteIdentityPlatformRewardsAccount(idToken);
+          completeNavigation("/account-deletion/confirmed");
+          return;
+        }
         await establishIdentityPlatformBrowserSession(idToken);
         identitySessionEstablished = true;
 
@@ -330,7 +343,7 @@ export function SignInForm({
           disabled={busy}
           className="play-btn play-btn-primary play-auth__submit"
         >
-          {submitting ? "Signing in…" : "Sign in"}
+          {submitting ? (accountDeletion ? "Deleting…" : "Signing in…") : (accountDeletion ? "Confirm and delete account" : "Sign in")}
         </button>
       </form>
     </>

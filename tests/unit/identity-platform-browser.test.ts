@@ -4,6 +4,7 @@ import {
   BrowserIdentityError,
   clearIdentityPlatformBrowserSession,
   confirmIdentityPlatformPasswordReset,
+  deleteIdentityPlatformRewardsAccount,
   establishIdentityPlatformBrowserSession,
   requestIdentityPlatformPasswordReset,
   signInWithIdentityPlatformGoogleCredential,
@@ -102,6 +103,19 @@ describe("Identity Platform browser adapter", () => {
     expect(request).toHaveBeenCalledWith(
       "/api/auth/identity-platform/session",
       expect.objectContaining({ method: "DELETE", credentials: "same-origin" }),
+    );
+  });
+
+  it("sends a fresh token once to the same-origin account deletion endpoint", async () => {
+    const request = vi.fn<typeof fetch>(async () => jsonResponse({ deleted: true }));
+    await deleteIdentityPlatformRewardsAccount(idToken, { fetch: request });
+    expect(request).toHaveBeenCalledWith(
+      "/api/rewards/account-deletion",
+      expect.objectContaining({
+        method: "POST",
+        credentials: "same-origin",
+        body: JSON.stringify({ idToken }),
+      }),
     );
   });
 
