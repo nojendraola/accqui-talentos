@@ -35,7 +35,14 @@ const CAREERS_PAGE_PREFIXES = [
   "/accept-invite",
 ] as const;
 
-const REWARDS_PAGE_PREFIXES = ["/app", "/partners", "/admin/rewards", "/rent-rewards", "/discover"] as const;
+const REWARDS_PAGE_PREFIXES = [
+  "/app",
+  "/partners",
+  "/admin/rewards",
+  "/rent-rewards",
+  "/discover",
+  "/offers-desk",
+] as const;
 
 const CAREERS_API_PREFIXES = [
   "/api/candidate",
