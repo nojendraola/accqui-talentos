@@ -1,8 +1,9 @@
 # GCP messaging runtime
 
-Status: staging schema and rollback-only acceptance passed on 29 September
-2026. Production authority remains Supabase until final reconciliation and a
-single-writer cutover.
+Status: Rewards production messaging persistence moved to GCP on 29 September
+2026 after exact reconciliation and runtime acceptance. Careers messaging
+remains on Supabase. Outbound delivery remains independently disabled until
+the sender launch gate is approved.
 
 ## Scope
 
@@ -100,4 +101,48 @@ the Supabase selector.
 - Runtime direct-table denial, rolled-back queue round trip and notification
   isolation: passed
 
-These values are operational evidence, not a production cutover approval.
+## Production evidence
+
+- Accepted source commit: `a8f2f9269e9d8e21e7eb6f5a12d0ea0e765580dc`
+- Accepted Rewards web image:
+  `sha256:d45914fc5f27d4beb9bc6ed0b1dd960afde5269a97d0a06e701336e62d423a26`
+- Active Cloud Run revision: `accqui-web-rewards-production-00009-q2c`
+- Active traffic: 100 percent
+- Product surface: `rewards`
+- Messaging store: `cloud-sql`
+- Messaging writes: enabled for the Rewards surface only
+- Outbound dispatch: disabled with `OUTBOX_ENABLED=false`
+- Careers/main messaging selectors: absent; Supabase remains authoritative
+- Reconciled production rows:
+  - outbox: 1,549
+  - sends: 2,850
+  - suppressions: 25
+  - template overrides: 0
+  - notifications: 117
+- Exact row counts and SHA-256 digests: passed for all five relations
+- Runtime direct-table denial, rolled-back queue round trip and notification
+  isolation: passed
+- Temporary source-secret access and migration jobs: removed after acceptance
+
+## Rewards Hosting evidence
+
+Firebase Hosting release `1790716356803000` routes every path on site
+`accqui-rewards-web` to `accqui-web-rewards-production` in `europe-west2`
+without binding to a transient Cloud Run traffic tag. It replaced the previous
+`launch2-web`-tagged rewrite that returned Firebase 404 responses after the
+Rewards revision changed.
+
+Public acceptance on 29 September 2026:
+
+- `https://accqui-rewards-web.web.app/rent-rewards`: 200
+- `https://rewards.accqui.com/rent-rewards`: 200
+- `https://rewards.accqui.com/auth/signin`: 200
+- authenticated `/app` entry: redirects to the Rewards sign-in flow
+- custom-domain certificate: active for `rewards.accqui.com`
+- DNS: CNAME to `accqui-rewards-web.web.app`
+- public catalogue: 16 real partners and 22 offers
+- synthetic catalogue fixtures: zero
+
+The preceding Firebase release remains available as the Hosting rollback
+point. Cloud Run rollback remains the previously recorded image
+`sha256:a2fd79a73b2e187cef5d3801dd3b381f866721e7e354fd047dc92778a331aeaa`.

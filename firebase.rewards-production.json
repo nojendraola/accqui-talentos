@@ -1,0 +1,27 @@
+{
+  "hosting": {
+    "site": "accqui-rewards-web",
+    "public": "firebase-empty",
+    "rewrites": [
+      {
+        "source": "**",
+        "run": {
+          "serviceId": "accqui-web-rewards-production",
+          "region": "europe-west2",
+          "pinTag": true
+        }
+      }
+    ],
+    "headers": [
+      {
+        "source": "/_next/static/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
+        ]
+      }
+    ]
+  }
+}
