@@ -6,12 +6,25 @@ import { fileURLToPath } from "node:url";
 import { AuthTypes, Connector, IpAddressTypes } from "@google-cloud/cloud-sql-connector";
 import pg from "pg";
 
-const EXPECTED = Object.freeze({
-  project: "accqui-rewards-production",
-  instance: "accqui-rewards-production:europe-west2:accqui-platform-staging",
-  database: "accqui_platform",
-  user: "accqui-platform-migrate-stg@accqui-rewards-production.iam",
-  approval: "I_APPROVE_MESSAGING_STAGING_001",
+const TARGETS = Object.freeze({
+  staging: Object.freeze({
+    project: "accqui-rewards-production",
+    instance: "accqui-rewards-production:europe-west2:accqui-platform-staging",
+    database: "accqui_platform",
+    user: "accqui-platform-migrate-stg@accqui-rewards-production.iam",
+    approvalEnv: "ACCQUI_MESSAGING_STAGING_MIGRATION_APPROVED",
+    approval: "I_APPROVE_MESSAGING_STAGING_001",
+    applyAclRepair: true,
+  }),
+  production: Object.freeze({
+    project: "accqui-rewards-production",
+    instance: "accqui-rewards-production:europe-west2:accqui-platform-production",
+    database: "accqui_platform",
+    user: "accqui-platform-migrate-prod@accqui-rewards-production.iam",
+    approvalEnv: "ACCQUI_MESSAGING_PRODUCTION_MIGRATION_APPROVED",
+    approval: "I_APPROVE_MESSAGING_PRODUCTION_001",
+    applyAclRepair: false,
+  }),
 });
 const directory = dirname(fileURLToPath(import.meta.url));
 
@@ -22,17 +35,20 @@ function required(name) {
 }
 
 function boundary() {
+  const target = process.env.ACCQUI_MESSAGING_TARGET_ENVIRONMENT?.trim() || "staging";
+  const expected = TARGETS[target];
+  if (!expected) throw new Error("BOUNDARY_TARGET_ENVIRONMENT_MISMATCH");
   const actual = {
     project: required("GOOGLE_CLOUD_PROJECT"),
     instance: required("ACCQUI_PLATFORM_SQL_INSTANCE"),
     database: required("ACCQUI_PLATFORM_SQL_DATABASE"),
     user: required("ACCQUI_PLATFORM_SQL_USER").replace(/\.gserviceaccount\.com$/u, ""),
-    approval: required("ACCQUI_MESSAGING_STAGING_MIGRATION_APPROVED"),
+    approval: required(expected.approvalEnv),
   };
-  for (const key of Object.keys(EXPECTED)) {
-    if (actual[key] !== EXPECTED[key]) throw new Error(`BOUNDARY_${key.toUpperCase()}_MISMATCH`);
+  for (const key of ["project", "instance", "database", "user", "approval"]) {
+    if (actual[key] !== expected[key]) throw new Error(`BOUNDARY_${key.toUpperCase()}_MISMATCH`);
   }
-  return actual;
+  return { ...actual, target, applyAclRepair: expected.applyAclRepair };
 }
 
 function body(sql, terminal) {
@@ -61,7 +77,7 @@ async function main() {
       connectionTimeoutMillis: 15_000,
       statement_timeout: 30_000,
       lock_timeout: 2_000,
-      application_name: "accqui-messaging-staging-migration",
+      application_name: `accqui-messaging-${expected.target}-migration`,
     });
     const client = await pool.connect();
     try {
@@ -77,7 +93,9 @@ async function main() {
       await client.query("BEGIN");
       try {
         await client.query(body(runtimeSql, "COMMIT;"));
-        await client.query(body(aclRepairSql, "COMMIT;"));
+        if (expected.applyAclRepair) {
+          await client.query(body(aclRepairSql, "COMMIT;"));
+        }
         await client.query("SAVEPOINT messaging_acceptance");
         await client.query(body(acceptanceSql, "ROLLBACK;"));
         await client.query("ROLLBACK TO SAVEPOINT messaging_acceptance");

@@ -14,6 +14,18 @@ const stagingAclRepair = readFileSync(
   new URL("../../infra/gcp/sql/messaging/003_staging_runtime_acl_repair.sql", import.meta.url),
   "utf8",
 );
+const migrationRunner = readFileSync(
+  new URL("../../scripts/gcp/messaging-staging-migration.mjs", import.meta.url),
+  "utf8",
+);
+const dataRunner = readFileSync(
+  new URL("../../scripts/gcp/messaging-staging-data.mjs", import.meta.url),
+  "utf8",
+);
+const runtimeRunner = readFileSync(
+  new URL("../../scripts/gcp/messaging-staging-runtime-acceptance.mjs", import.meta.url),
+  "utf8",
+);
 
 test("messaging queue uses atomic non-blocking claims", () => {
   assert.match(runtime, /FOR UPDATE SKIP LOCKED/u);
@@ -29,6 +41,19 @@ test("staging ACL repair removes the rejected broad function grant", () => {
   assert.match(stagingAclRepair, /accepted_routines/u);
   assert.match(stagingAclRepair, /retains unexpected function execution/u);
   assert.doesNotMatch(stagingAclRepair, /runtime-prod/u);
+});
+
+test("migration runners fail closed on exact staging and production boundaries", () => {
+  for (const runner of [migrationRunner, dataRunner, runtimeRunner]) {
+    assert.match(runner, /accqui-platform-staging/u);
+    assert.match(runner, /accqui-platform-production/u);
+    assert.match(runner, /BOUNDARY_TARGET_ENVIRONMENT_MISMATCH/u);
+    assert.match(runner, /I_APPROVE_MESSAGING_STAGING_/u);
+    assert.match(runner, /I_APPROVE_MESSAGING_PRODUCTION_/u);
+  }
+  assert.match(dataRunner, /replaceTarget: true/u);
+  assert.match(dataRunner, /DELETE FROM public\.\$\{table\.name\}/u);
+  assert.match(dataRunner, /RECONCILIATION_\$\{table\.name\.toUpperCase\(\)\}_FAILED/u);
 });
 
 test("messaging runtime is execute-only and contains no provider secret", () => {

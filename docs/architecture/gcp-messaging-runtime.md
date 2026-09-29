@@ -40,11 +40,19 @@ minutes. `OUTBOX_ENABLED` remains the independent delivery kill switch.
 
 ## Data movement
 
-`scripts/gcp/messaging-staging-data.mjs` reads the five source relations with a
-short-lived Supabase service credential, upserts them into staging Cloud SQL in
-one transaction, and requires exact row-count and SHA-256 agreement before it
-commits. It logs counts and digests only, never message content, recipient
-addresses or notification text.
+`scripts/gcp/messaging-staging-data.mjs` is an exact-boundary staging/production
+runner. It reads the five source relations with a short-lived Supabase service
+credential and writes them to the selected Cloud SQL target in one transaction.
+The production shadow is transactionally replaced because it is not yet an
+authority; staging remains upsert-compatible for repeatable rehearsal. Both
+paths require exact row-count and SHA-256 agreement before commit. The runner
+logs counts and digests only, never message content, recipient addresses or
+notification text.
+
+The migration, data and runtime-acceptance runners each require an exact target
+environment, instance, database, IAM database login and target-specific approval
+token. Production cannot be selected by changing only one environment variable.
+The production schema path deliberately skips the staging-only ACL repair.
 
 Production follows the same contract during a maintenance window:
 

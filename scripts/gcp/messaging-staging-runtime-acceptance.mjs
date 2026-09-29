@@ -4,12 +4,23 @@ import { randomUUID } from "node:crypto";
 import { AuthTypes, Connector, IpAddressTypes } from "@google-cloud/cloud-sql-connector";
 import pg from "pg";
 
-const EXPECTED = Object.freeze({
-  project: "accqui-rewards-production",
-  instance: "accqui-rewards-production:europe-west2:accqui-platform-staging",
-  database: "accqui_platform",
-  user: "accqui-platform-runtime-stg@accqui-rewards-production.iam",
-  approval: "I_APPROVE_MESSAGING_STAGING_RUNTIME_001",
+const TARGETS = Object.freeze({
+  staging: Object.freeze({
+    project: "accqui-rewards-production",
+    instance: "accqui-rewards-production:europe-west2:accqui-platform-staging",
+    database: "accqui_platform",
+    user: "accqui-platform-runtime-stg@accqui-rewards-production.iam",
+    approvalEnv: "ACCQUI_MESSAGING_STAGING_RUNTIME_APPROVED",
+    approval: "I_APPROVE_MESSAGING_STAGING_RUNTIME_001",
+  }),
+  production: Object.freeze({
+    project: "accqui-rewards-production",
+    instance: "accqui-rewards-production:europe-west2:accqui-platform-production",
+    database: "accqui_platform",
+    user: "accqui-platform-runtime-prod@accqui-rewards-production.iam",
+    approvalEnv: "ACCQUI_MESSAGING_PRODUCTION_RUNTIME_APPROVED",
+    approval: "I_APPROVE_MESSAGING_PRODUCTION_RUNTIME_001",
+  }),
 });
 
 function required(name) {
@@ -19,17 +30,20 @@ function required(name) {
 }
 
 function boundary() {
+  const target = process.env.ACCQUI_MESSAGING_TARGET_ENVIRONMENT?.trim() || "staging";
+  const expected = TARGETS[target];
+  if (!expected) throw new Error("BOUNDARY_TARGET_ENVIRONMENT_MISMATCH");
   const actual = {
     project: required("GOOGLE_CLOUD_PROJECT"),
     instance: required("ACCQUI_PLATFORM_SQL_INSTANCE"),
     database: required("ACCQUI_PLATFORM_SQL_DATABASE"),
     user: required("ACCQUI_PLATFORM_SQL_USER").replace(/\.gserviceaccount\.com$/u, ""),
-    approval: required("ACCQUI_MESSAGING_STAGING_RUNTIME_APPROVED"),
+    approval: required(expected.approvalEnv),
   };
-  for (const key of Object.keys(EXPECTED)) {
-    if (actual[key] !== EXPECTED[key]) throw new Error(`BOUNDARY_${key.toUpperCase()}_MISMATCH`);
+  for (const key of ["project", "instance", "database", "user", "approval"]) {
+    if (actual[key] !== expected[key]) throw new Error(`BOUNDARY_${key.toUpperCase()}_MISMATCH`);
   }
-  return actual;
+  return { ...actual, target };
 }
 
 async function main() {
@@ -50,7 +64,7 @@ async function main() {
       connectionTimeoutMillis: 15_000,
       statement_timeout: 30_000,
       lock_timeout: 2_000,
-      application_name: "accqui-messaging-staging-runtime-acceptance",
+      application_name: `accqui-messaging-${config.target}-runtime-acceptance`,
     });
     const client = await pool.connect();
     try {
