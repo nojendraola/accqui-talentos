@@ -94,4 +94,6 @@ test("acceptance is rollback-only and exercises every data class", () => {
   ]) {
     assert.match(acceptance, new RegExp(operation, "u"));
   }
+  assert.match(acceptance, /11111111-1111-4111-8111-111111111111/u);
+  assert.doesNotMatch(acceptance, /FROM app_identity\.users/u);
 });

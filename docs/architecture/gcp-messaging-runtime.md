@@ -20,9 +20,13 @@ authority to GCP does not change the delivery provider.
 ## Runtime
 
 Application code depends on `MessagingRepository`, selected by
-`ACCQUI_MESSAGING_STORE`.
+`ACCQUI_REWARDS_MESSAGING_STORE` on the dedicated Rewards product surface.
 
 - `supabase` is the safe default and rollback adapter.
+- Careers and the combined `main` surface remain pinned to Supabase. A Cloud
+  SQL messaging selector on either surface fails closed.
+- Only a deployment with both product-surface variables set to `rewards` can
+  select the GCP messaging repository.
 - `cloud-sql` is accepted only for the exact staging or production Cloud SQL
   instance, database and IAM runtime identity.
 - writes require `ACCQUI_MESSAGING_CLOUDSQL_WRITES_ENABLED=true`.
