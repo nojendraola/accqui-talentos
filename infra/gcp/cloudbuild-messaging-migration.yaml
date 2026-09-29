@@ -19,6 +19,7 @@ substitutions:
   _AR_HOST: europe-west2-docker.pkg.dev
   _REPO: accqui-rewards
   _IMAGE_NAME: accqui-messaging-migration
+serviceAccount: projects/${PROJECT_ID}/serviceAccounts/accqui-rw-build-production@${PROJECT_ID}.iam.gserviceaccount.com
 options:
   logging: CLOUD_LOGGING_ONLY
 timeout: 1200s
