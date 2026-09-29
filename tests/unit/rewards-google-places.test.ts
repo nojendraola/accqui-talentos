@@ -61,6 +61,7 @@ describe("Google Places rewards enrichment", () => {
     const result = await findGooglePlace({ name: "Crumbb", area: "154 Hyde Park Rd, Leeds LS6 1AF" }, env, fetcher);
     expect(result).toMatchObject({
       displayName: "Crumbb",
+      googleMapsUri: "https://maps.google.com/?cid=1",
       openNow: true,
       serviceOptions: ["Dine-in", "Takeaway"],
       accessibilityOptions: ["Wheelchair-accessible entrance"],

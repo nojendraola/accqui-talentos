@@ -11,8 +11,11 @@ Accqui offer terms, points, dates, caps, eligibility and redemption rules remain
 - recent Google review excerpts with author attribution and a link back to Google Maps
 - business type and price level
 - service and accessibility attributes that Google returns
+- a direct link to the exact Google Maps listing for Google's popular-times and live-busyness view, when Google has enough data for that venue
 
 The integration does not import Google reviews, decide offer terms or write to the Rewards ledger.
+
+Google's official Places API does not return the Popular Times histogram or live-busyness value. Accqui therefore does not scrape, copy or imply ownership of that information. The partner page links to the venue's Google Maps listing and labels the destination clearly. A future in-product chart must be based only on sufficiently aggregated Accqui redemption/check-in activity and labelled **Popular on Accqui**, never **Google Popular Times**.
 
 ## Runtime configuration
 
