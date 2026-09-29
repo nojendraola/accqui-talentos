@@ -54,6 +54,10 @@ test("migration runners fail closed on exact staging and production boundaries",
   assert.match(dataRunner, /replaceTarget: true/u);
   assert.match(dataRunner, /DELETE FROM public\.\$\{table\.name\}/u);
   assert.match(dataRunner, /RECONCILIATION_\$\{table\.name\.toUpperCase\(\)\}_FAILED/u);
+  assert.match(migrationRunner, /FOUNDATION_PARTIAL_STATE/u);
+  assert.match(migrationRunner, /production\/001_platform_authorisation_context\.sql/u);
+  assert.match(migrationRunner, /production\/002_platform_authorisation_acceptance\.sql/u);
+  assert.match(migrationRunner, /foundationApplied: foundationRequired/u);
 });
 
 test("messaging runtime is execute-only and contains no provider secret", () => {
