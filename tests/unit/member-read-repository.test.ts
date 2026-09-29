@@ -261,16 +261,21 @@ describe("bounded call sites", () => {
     )).not.toContain('.eq("email"');
   });
 
-  it("keeps every selected write on Supabase and no write SQL in Cloud SQL", () => {
+  it("keeps beta writes on Supabase and messaging behind its own provider boundary", () => {
     for (const path of [
       "../../src/app/beta/actions.ts",
       "../../src/app/beta/bug-actions.ts",
       "../../src/app/feedback/actions.ts",
-      "../../src/lib/notifications.ts",
     ]) {
       expect(readFileSync(new URL(path, import.meta.url), "utf8"))
         .toContain("supabase");
     }
+    const notifications = readFileSync(
+      new URL("../../src/lib/notifications.ts", import.meta.url),
+      "utf8",
+    );
+    expect(notifications).toContain("@/lib/messaging");
+    expect(notifications).not.toContain("@/lib/supabase/");
     const cloudSql = readFileSync(
       new URL("../../src/lib/member/cloud-sql.ts", import.meta.url),
       "utf8",
