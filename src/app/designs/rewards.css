@@ -260,6 +260,11 @@
 .rewards-google-place__facts { display: grid; align-content: start; gap: 7px; }
 .rewards-google-place__facts p { margin: 0; color: var(--rw-muted); font-size: 13px; }
 .rewards-google-place__facts a { color: #2749d2; font-size: 13px; font-weight: 700; text-decoration: none; }
+.rewards-google-popular-times { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 13px; align-items: start; padding: 16px; border: 1px solid #c7d7ff; border-radius: 15px; background: linear-gradient(135deg, #f4f7ff, #eefbf7); }
+.rewards-google-popular-times > svg { box-sizing: content-box; padding: 10px; border-radius: 12px; color: #2448d8; background: #fff; box-shadow: 0 8px 20px rgba(39,73,210,.1); }
+.rewards-google-popular-times h3 { margin: 0; font-size: 15px; }
+.rewards-google-popular-times p { margin: 5px 0 9px; color: var(--rw-muted); font-size: 12px; line-height: 1.45; }
+.rewards-google-popular-times a { color: #2749d2; font-size: 12px; font-weight: 750; text-decoration: none; }
 .rewards-google-place details { padding-top: 14px; border-top: 1px solid var(--rw-line); }
 .rewards-google-place summary { cursor: pointer; font-weight: 750; }
 .rewards-google-place ul { display: grid; gap: 5px; margin: 12px 0 0; padding-left: 18px; color: var(--rw-muted); font-size: 12px; }

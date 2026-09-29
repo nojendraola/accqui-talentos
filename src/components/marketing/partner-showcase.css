@@ -54,6 +54,10 @@
 .market-partner-details{display:grid;gap:16px;align-content:start}
 .market-partner-details h2{margin:0;font-size:18px;letter-spacing:-.02em}
 .market-partner-details address{color:#4e5560;font-style:normal;line-height:1.5}
+.market-popular-times{display:grid;grid-template-columns:42px minmax(0,1fr);gap:13px;align-items:start;padding:16px;border:1px solid #9bb5ff;border-radius:16px;background:linear-gradient(135deg,#f2f6ff,#eefbf7)}
+.market-popular-times>svg{box-sizing:content-box;padding:10px;border-radius:12px;background:#fff;color:#315cff;box-shadow:0 8px 20px #315cff1a}
+.market-popular-times p{margin:5px 0 8px;color:#646a75;font-size:13px;line-height:1.45}
+.market-popular-times .market-partner-card__link{min-height:2.75rem}
 .market-hours{width:100%;border-collapse:collapse;font-size:14px}
 .market-hours th,.market-hours td{padding:8px 0;border-bottom:1px solid #0f111e14;text-align:left;font-weight:500}
 .market-hours td{color:#4e5560;text-align:right}

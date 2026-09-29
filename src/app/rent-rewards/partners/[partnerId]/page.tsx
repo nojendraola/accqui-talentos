@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, BarChart3 } from "lucide-react";
 import { OfferList, OfferSteps, OpenStatusBadge, PartnerLogo, ServiceBadges } from "@/components/marketing/PartnerShowcaseParts";
 import { ShareLinkButton } from "@/components/marketing/ShareLinkButton";
 import { Logo } from "@/components/ui/Logo";
@@ -18,6 +18,7 @@ import {
   partnerPath,
   type Weekday,
 } from "@/lib/rewards/partner-showcase";
+import { findGooglePlace } from "@/lib/rewards/google-places";
 
 // Dynamic so "Open now" and "Offer today" follow the venue's own clock.
 export const dynamic = "force-dynamic";
@@ -48,6 +49,11 @@ export default async function ShowcasePartnerPage({ params }: Props) {
   const now = londonNow();
   const status = openStatus(partner, now);
   const directions = directionsUrl(partner);
+  const google = await findGooglePlace({
+    name: partner.name,
+    area: [partner.address, partner.postcode, "Leeds"].filter(Boolean).join(", "),
+  }).catch(() => undefined);
+  const googleMapsUrl = google?.googleMapsUri ?? directions;
   const headline = partner.offers.map((offer) => offer.title).join(" · ");
 
   return <main className="marketplace">
@@ -82,6 +88,7 @@ export default async function ShowcasePartnerPage({ params }: Props) {
               <p className="market-partner-note">Hours as published by the business. Check before you travel.</p>
             </> : <p className="market-partner-note">Opening hours are coming soon. Check with the business before you travel.</p>}</div>
             <ServiceBadges partner={partner} />
+            {googleMapsUrl ? <div className="market-popular-times"><BarChart3 size={22} aria-hidden /><div><h2>Popular times</h2><p>Plan around the rush. Google Maps may show this place’s usual busy periods and live busyness.</p><a className="market-partner-card__link" href={googleMapsUrl} target="_blank" rel="noopener noreferrer">View popular times on Google Maps <ArrowUpRight size={15} aria-hidden /><span className="sr-only">(opens in a new tab)</span></a></div></div> : null}
             <div><h2>Address</h2>{partner.address ? <address>{partner.address}<br />{partner.postcode}</address> : <p className="market-partner-note">The address is coming soon.</p>}</div>
             <div className="market-showcase-links">
               {directions ? <a className="market-partner-card__link" href={directions} target="_blank" rel="noopener noreferrer">Directions <ArrowUpRight size={15} aria-hidden /><span className="sr-only">(opens in a new tab)</span></a> : null}
