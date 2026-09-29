@@ -206,12 +206,18 @@ BEGIN
     INNER JOIN pg_catalog.pg_namespace AS namespace
       ON namespace.oid = sequence.relnamespace
     WHERE namespace.nspname = 'app_identity'
-      AND sequence.relkind = 'S'
-      AND pg_catalog.has_sequence_privilege(
-        runtime_role,
-        sequence.oid,
-        'USAGE,SELECT,UPDATE'
-      )
+      -- PostgreSQL may reorder ordinary WHERE predicates and evaluate
+      -- has_sequence_privilege() against a non-sequence relation first.
+      -- Guard the call with CASE so catalog tables such as pg_toast_* cannot
+      -- raise "is not a sequence" during this read-only acceptance check.
+      AND CASE
+        WHEN sequence.relkind = 'S' THEN pg_catalog.has_sequence_privilege(
+          runtime_role,
+          sequence.oid,
+          'USAGE,SELECT,UPDATE'
+        )
+        ELSE false
+      END
   ) THEN
     RAISE EXCEPTION 'production runtime has direct identity sequence access';
   END IF;

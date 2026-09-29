@@ -36,7 +36,10 @@ $privileges$;
 DO $matrix$
 DECLARE
   v_batch uuid := gen_random_uuid();
-  v_user uuid;
+  -- Keep this check independent of the wider platform-user migration. The
+  -- notification contract accepts a verified UID from trusted runtime code;
+  -- this synthetic value exists only inside the rollback-only transaction.
+  v_user uuid := '11111111-1111-4111-8111-111111111111';
   v_notification uuid;
   v_count integer;
   v_recovered integer;
@@ -44,14 +47,6 @@ DECLARE
   v_baseline_unread integer;
   v_unread integer;
 BEGIN
-  SELECT users.id INTO v_user
-  FROM app_identity.users AS users
-  ORDER BY users.id
-  LIMIT 1;
-  IF v_user IS NULL THEN
-    RAISE EXCEPTION 'notification acceptance identity is unavailable';
-  END IF;
-
   SELECT pg_catalog.count(*)::integer INTO v_baseline_unread
   FROM public.notifications AS notification
   WHERE notification.user_id = v_user AND notification.read_at IS NULL;

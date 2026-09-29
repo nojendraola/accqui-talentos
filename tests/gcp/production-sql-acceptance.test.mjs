@@ -83,6 +83,10 @@ test("acceptance proves helper-only identity access", () => {
     acceptance,
     /has_sequence_privilege\([\s\S]*?'USAGE,SELECT,UPDATE'/,
   );
+  assert.match(
+    acceptance,
+    /CASE\s+WHEN sequence\.relkind = 'S' THEN pg_catalog\.has_sequence_privilege/,
+  );
 });
 
 test("acceptance verifies forced RLS through catalog dependencies", () => {
