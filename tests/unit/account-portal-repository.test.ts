@@ -342,7 +342,6 @@ describe("exact-UID source boundary", () => {
 
   it("keeps the selected portal pages behind the repository", () => {
     for (const path of [
-      "../../src/app/app/layout.tsx",
       "../../src/app/portal/page.tsx",
       "../../src/app/portal/feedback/page.tsx",
       "../../src/app/portal/settings/page.tsx",
@@ -354,6 +353,16 @@ describe("exact-UID source boundary", () => {
       expect(page).toMatch(/accountPortalReadRepository|getOwnProfile/u);
       expect(page).not.toContain("@/lib/supabase/");
     }
+  });
+
+  it("keeps the Rewards layout out of the Careers profile repository", () => {
+    const page = readFileSync(
+      new URL("../../src/app/app/layout.tsx", import.meta.url),
+      "utf8",
+    );
+    expect(page).toContain("getRewardsMemberProfile");
+    expect(page).not.toMatch(/accountPortalReadRepository|getOwnProfile/u);
+    expect(page).not.toContain("@/lib/supabase/");
   });
 
   it("contains no write SQL in the Cloud SQL adapter", () => {
