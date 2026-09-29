@@ -25,14 +25,9 @@
  */
 
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
-import {
-  canonicalMemberNotificationId,
-} from "@/lib/member/contract";
-import {
-  memberReadRepository,
-  type MemberNotificationSnapshot,
-} from "@/lib/member";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { canonicalMemberNotificationId } from "@/lib/member/contract";
+import type { MemberNotificationSnapshot } from "@/lib/member";
+import { messagingRepository } from "@/lib/messaging";
 
 export interface NotificationPayload {
   /** Short machine-readable category, e.g. "status", "interview", "offer". */
@@ -48,8 +43,9 @@ export interface NotificationPayload {
 /**
  * Insert a notification row for the given user.
  *
- * Uses the service-role client so it bypasses RLS — this is intentional;
- * the admin or a trusted server action is always the writer.
+ * Uses the selected trusted server repository. In GCP mode, writes pass only
+ * through the execute-only messaging contract; clients never receive database
+ * credentials or direct table access.
  *
  * Callers: status-change actions, interview-invite actions, offer actions.
  */
@@ -58,28 +54,17 @@ export async function createNotification(
   n: NotificationPayload,
 ): Promise<void> {
   try {
-    const admin = supabaseAdmin();
-    const { error } = await admin.from("notifications").insert({
-      user_id: userId,
+    await messagingRepository().createNotification({
+      userId,
       kind: n.kind,
       title: n.title,
       body: n.body ?? null,
       url: n.url ?? null,
-      // created_at and id use DB defaults; read_at intentionally omitted (null = unread)
     });
-
-    if (error) {
-      // Log the failure but never throw — a notification not appearing is
-      // far preferable to the primary action failing.
-      console.error("[notifications] write failed", {
-        kind: n.kind,
-        status: "SUPABASE_WRITE_FAILED",
-      });
-    }
   } catch {
     // Catch anything unexpected (e.g. missing env var) so callers stay safe.
     console.error("[notifications] unexpected write failure", {
-      status: "SUPABASE_WRITE_UNAVAILABLE",
+      status: "MESSAGING_WRITE_UNAVAILABLE",
     });
   }
 }
@@ -101,7 +86,7 @@ export async function loadNotificationSnapshot(
   try {
     return {
       ok: true,
-      snapshot: await memberReadRepository().getNotificationSnapshot(actor, limit),
+      snapshot: await messagingRepository().notificationSnapshot(actor.userId, limit),
     };
   } catch {
     return { ok: false, reason: "unavailable" };
@@ -119,22 +104,21 @@ export async function markNotificationRead(
   } catch {
     return { ok: false };
   }
-  const { error } = await supabaseAdmin()
-    .from("notifications")
-    .update({ read_at: new Date().toISOString() })
-    .eq("id", id)
-    .eq("user_id", actor.userId)
-    .is("read_at", null);
-  return { ok: !error };
+  try {
+    await messagingRepository().markNotificationRead(actor.userId, id);
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
 }
 
 export async function markAllNotificationsRead(): Promise<{ ok: boolean }> {
   const actor = await verifiedNotificationActor();
   if (!actor) return { ok: false };
-  const { error } = await supabaseAdmin()
-    .from("notifications")
-    .update({ read_at: new Date().toISOString() })
-    .eq("user_id", actor.userId)
-    .is("read_at", null);
-  return { ok: !error };
+  try {
+    await messagingRepository().markAllNotificationsRead(actor.userId);
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
 }

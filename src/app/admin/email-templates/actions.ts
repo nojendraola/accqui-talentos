@@ -10,7 +10,7 @@
 import { revalidatePath } from "next/cache";
 import { Resend } from "resend";
 import { requireAdmin } from "@/lib/admin/guards";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { messagingRepository } from "@/lib/messaging";
 import { logAudit } from "@/lib/audit";
 import {
   EMAIL_TEMPLATES,
@@ -106,22 +106,18 @@ export async function saveTemplateOverrideAction(
     return await resetTemplateOverrideAction(rawKey);
   }
 
-  const admin = supabaseAdmin();
-  const { error } = await admin.from("email_template_overrides").upsert(
-    {
-      template_key: key,
+  try {
+    await messagingRepository().saveTemplateOverride({
+      templateKey: key,
       subject,
-      text_body,
-      html_body,
+      textBody: text_body,
+      htmlBody: html_body,
       // Preserve the disabled flag on save (admins toggle it separately).
       disabled: previousOverride?.disabled ?? false,
-      updated_by: ctx.userId,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "template_key" },
-  );
-  if (error) {
-    console.error("[email-template-actions] save failed:", error.message);
+      updatedBy: ctx.userId,
+    });
+  } catch (error) {
+    console.error("[email-template-actions] save failed:", error);
     return { ok: false, message: "Couldn't save. Please try again." };
   }
 
@@ -162,15 +158,11 @@ export async function resetTemplateOverrideAction(
   const key = validateKey(rawKey);
   if (!key) return { ok: false, message: "Unknown template." };
 
-  const admin = supabaseAdmin();
   const previousOverride = await getOverride(key);
-
-  const { error } = await admin
-    .from("email_template_overrides")
-    .delete()
-    .eq("template_key", key);
-  if (error) {
-    console.error("[email-template-actions] reset failed:", error.message);
+  try {
+    await messagingRepository().deleteTemplateOverride(key);
+  } catch (error) {
+    console.error("[email-template-actions] reset failed:", error);
     return { ok: false, message: "Couldn't reset. Please try again." };
   }
 
@@ -206,26 +198,21 @@ export async function toggleTemplateDisabledAction(
   const key = validateKey(rawKey);
   if (!key) return { ok: false, message: "Unknown template." };
 
-  const admin = supabaseAdmin();
   const previousOverride = await getOverride(key);
-
-  const { error } = await admin.from("email_template_overrides").upsert(
-    {
-      template_key: key,
+  try {
+    await messagingRepository().saveTemplateOverride({
+      templateKey: key,
       // Preserve existing override content on disable.
       subject: previousOverride?.subject ?? null,
-      text_body: previousOverride?.text_body ?? null,
-      html_body: previousOverride?.html_body ?? null,
+      textBody: previousOverride?.text_body ?? null,
+      htmlBody: previousOverride?.html_body ?? null,
       disabled: disable,
-      updated_by: ctx.userId,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "template_key" },
-  );
-  if (error) {
+      updatedBy: ctx.userId,
+    });
+  } catch (error) {
     console.error(
       "[email-template-actions] toggle disabled failed:",
-      error.message,
+      error,
     );
     return {
       ok: false,

@@ -17,6 +17,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { authorizeAdmin } from "@/lib/admin/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { messagingRepository } from "@/lib/messaging";
 import { WaitlistTable, type WaitlistMemberRow } from "@/components/admin/WaitlistTable";
 import type { VerificationStatus } from "./actions";
 
@@ -135,6 +136,7 @@ export default async function WaitlistPage() {
   if (!auth.ok) redirect("/");
 
   const admin = supabaseAdmin();
+  const messaging = messagingRepository();
 
   // Compute the windows once from the server's clock. This is a force-dynamic
   // server component rendered per request, so "now" is well-defined and stable
@@ -155,13 +157,12 @@ export default async function WaitlistPage() {
       .order("created_at", { ascending: false })
       .limit(MEMBERS_FETCH_CAP),
     admin.from("story_submissions").select("city, created_at"),
-    admin
-      .from("email_sends")
-      .select("to_email, status, created_at")
-      .eq("template_key", WELCOME_KEY)
-      .order("created_at", { ascending: false })
-      .limit(SENDS_FETCH_CAP),
-    admin.from("email_suppressions").select("email"),
+    messaging.listSendRecords({ templateKey: WELCOME_KEY, limit: SENDS_FETCH_CAP })
+      .then((data) => ({ data, error: null }))
+      .catch((error) => ({ data: null, error })),
+    messaging.listSuppressedEmails({ limit: SENDS_FETCH_CAP })
+      .then((data) => ({ data, error: null }))
+      .catch((error) => ({ data: null, error })),
   ]);
 
   if (waitlistRes.error) {
@@ -187,8 +188,12 @@ export default async function WaitlistPage() {
 
   const waitlist = (waitlistRes.data ?? []) as WaitlistRow[];
   const stories = (storyRes.data ?? []) as StoryCityRow[];
-  const sends = (sendsRes.data ?? []) as SendRow[];
-  const suppressed = new Set((suppressedRes.data ?? []).map((r) => r.email.toLowerCase()));
+  const sends: SendRow[] = (sendsRes.data ?? []).map((row) => ({
+    to_email: row.toEmail,
+    status: row.status,
+    created_at: row.createdAt,
+  }));
+  const suppressed = new Set((suppressedRes.data ?? []).map((email) => email.toLowerCase()));
 
   // Latest welcome outcome per address (the read is newest-first, so the
   // first row we see for an address wins), plus the set that has ever had one

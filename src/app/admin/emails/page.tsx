@@ -7,10 +7,10 @@
 // so those silent ghosts have a face — alongside outright failures, a quiet
 // log of recent successes, and the state of the bulk-send outbox.
 //
-// Reads use supabaseAdmin() (service role, bypasses RLS) because email_sends
-// and email_outbox carry NO row policies at all (service-role only, like
-// audit_logs); the /admin layout gates the tree and we re-check
-// authorizeAdmin() here since these reads bypass RLS.
+// Reads use the trusted messaging repository. The GCP implementation exposes
+// only execute-only functions and no direct table grants; the /admin layout
+// gates the tree and we re-check authorizeAdmin() here because this data is
+// operationally sensitive.
 //
 // A failed read NEVER renders as an empty panel or a zero — each panel shows
 // an explicit alert instead, because "no failures" must mean no failures.
@@ -18,7 +18,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { authorizeAdmin } from "@/lib/admin/guards";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { messagingRepository } from "@/lib/messaging";
 import { EMAIL_TEMPLATES } from "@/lib/email/templates";
 
 export const metadata: Metadata = { title: "Email health" };
@@ -66,6 +66,14 @@ interface OutboxRow {
   batch_id: string;
   status: string;
   created_at: string;
+}
+
+async function panel<T>(operation: Promise<T>): Promise<{ data: T | null; error: unknown | null }> {
+  try {
+    return { data: await operation, error: null };
+  } catch (error) {
+    return { data: null, error };
+  }
 }
 
 /** Friendly template name where we know the key; the raw key otherwise. */
@@ -156,48 +164,22 @@ export default async function EmailHealthPage() {
   const auth = await authorizeAdmin();
   if (!auth.ok) redirect("/");
 
-  const admin = supabaseAdmin();
+  const messaging = messagingRepository();
 
   // Per-request server component (force-dynamic): "now" is the request time.
   // The purity rule guards client re-renders, which can't occur here.
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
 
-  const sendColumns =
-    "id, created_at, template_key, to_email, status, error, entity_type, entity_id";
-
   // Five independent reads, each with its own error handling — one failing
   // panel must not blank the other three.
   const [failedRes, skippedRes, recentRes, outboxRes, cancelledRes] =
     await Promise.all([
-      admin
-        .from("email_sends")
-        .select(sendColumns)
-        .eq("status", "failed")
-        .order("created_at", { ascending: false })
-        .limit(PANEL_LIMIT),
-      admin
-        .from("email_sends")
-        .select(sendColumns)
-        .in("status", ["skipped_disabled", "skipped_no_key"])
-        .order("created_at", { ascending: false })
-        .limit(PANEL_LIMIT),
-      admin
-        .from("email_sends")
-        .select(sendColumns)
-        .eq("status", "sent")
-        .order("created_at", { ascending: false })
-        .limit(PANEL_LIMIT),
-      admin
-        .from("email_outbox")
-        .select("batch_id, status, created_at")
-        .in("status", ["queued", "sending", "failed"])
-        .order("created_at", { ascending: true })
-        .limit(OUTBOX_ROW_CAP),
-      admin
-        .from("email_outbox")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "cancelled"),
+      panel(messaging.listSendRecords({ statuses: ["failed"], limit: PANEL_LIMIT })),
+      panel(messaging.listSendRecords({ statuses: ["skipped_disabled", "skipped_no_key"], limit: PANEL_LIMIT })),
+      panel(messaging.listSendRecords({ statuses: ["sent"], limit: PANEL_LIMIT })),
+      panel(messaging.listActiveOutbox(OUTBOX_ROW_CAP)),
+      panel(messaging.countOutbox("cancelled")),
     ]);
 
   if (failedRes.error)
@@ -214,13 +196,27 @@ export default async function EmailHealthPage() {
       cancelledRes.error,
     );
 
-  const failed = (failedRes.data ?? []) as SendRow[];
-  const skipped = (skippedRes.data ?? []) as SendRow[];
-  const recent = (recentRes.data ?? []) as SendRow[];
+  const mapSend = (rows: NonNullable<typeof failedRes.data>): SendRow[] => rows.map((row) => ({
+    id: row.id,
+    created_at: row.createdAt,
+    template_key: row.templateKey,
+    to_email: row.toEmail,
+    status: row.status,
+    error: row.error,
+    entity_type: row.entityType,
+    entity_id: row.entityId,
+  }));
+  const failed = failedRes.data ? mapSend(failedRes.data) : [];
+  const skipped = skippedRes.data ? mapSend(skippedRes.data) : [];
+  const recent = recentRes.data ? mapSend(recentRes.data) : [];
 
   // OUTBOX — group active rows by batch. Rows arrive oldest-first, so the
   // first row seen for a batch carries its oldest created_at (the batch age).
-  const outboxRows = (outboxRes.data ?? []) as OutboxRow[];
+  const outboxRows: OutboxRow[] = (outboxRes.data ?? []).map((row) => ({
+    batch_id: row.batchId,
+    status: row.status,
+    created_at: row.createdAt,
+  }));
   const outboxCapped = !outboxRes.error && outboxRows.length === OUTBOX_ROW_CAP;
   const batchMap = new Map<
     string,
@@ -237,7 +233,7 @@ export default async function EmailHealthPage() {
     else if (row.status === "failed") entry.failed += 1;
   }
   const batches = [...batchMap.entries()];
-  const cancelledCount = cancelledRes.error ? null : (cancelledRes.count ?? 0);
+  const cancelledCount = cancelledRes.error ? null : (cancelledRes.data ?? 0);
 
   return (
     <div className="space-y-8">

@@ -18,6 +18,7 @@
 //   a failed read there renders an inline "Email history unavailable" note
 //   and MUST NOT hide the audit timeline.
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { messagingRepository } from "@/lib/messaging";
 import { STATUS_LABELS, isApplicationStatus } from "@/lib/admin/status";
 import type { Json } from "@/lib/supabase/types";
 
@@ -200,7 +201,7 @@ export async function StatusTimeline({ applicantId }: { applicantId: string }) {
   const admin = supabaseAdmin();
 
   // Both reads in parallel; each failure is handled independently below.
-  const [auditRes, emailRes] = await Promise.all([
+  const [auditRes, emailResult] = await Promise.all([
     admin
       .from("audit_logs")
       .select("id, action, actor_email, before, after, created_at")
@@ -208,13 +209,11 @@ export async function StatusTimeline({ applicantId }: { applicantId: string }) {
       .eq("entity_id", applicantId)
       .order("created_at", { ascending: false })
       .limit(AUDIT_LIMIT),
-    admin
-      .from("email_sends")
-      .select("id, template_key, status, error, created_at")
-      .eq("entity_type", "applicant")
-      .eq("entity_id", applicantId)
-      .order("created_at", { ascending: false })
-      .limit(EMAIL_LIMIT),
+    messagingRepository().listSendRecords({
+      entityType: "applicant",
+      entityIds: [applicantId],
+      limit: EMAIL_LIMIT,
+    }).then((data) => ({ data, error: null })).catch((error) => ({ data: null, error })),
   ]);
 
   const entries: TimelineEntry[] = [];
@@ -249,14 +248,14 @@ export async function StatusTimeline({ applicantId }: { applicantId: string }) {
     console.error("StatusTimeline audit_logs read error:", auditRes.error);
   }
 
-  if (!emailRes.error) {
-    for (const row of emailRes.data ?? []) {
+  if (!emailResult.error) {
+    for (const row of emailResult.data ?? []) {
       const { outcome, detail } = emailOutcome(row.status);
       entries.push({
         kind: "email",
         id: `email-${row.id}`,
-        createdAt: row.created_at,
-        templateKey: row.template_key,
+        createdAt: row.createdAt,
+        templateKey: row.templateKey,
         outcome,
         // A failure with a recorded error shows the reason; trim long
         // provider messages so one bad row can't swamp the timeline.
@@ -269,7 +268,7 @@ export async function StatusTimeline({ applicantId }: { applicantId: string }) {
   } else {
     // Expected until migration 0017 is applied — note it honestly below and
     // carry on: the audit timeline must still render.
-    console.error("StatusTimeline email_sends read error:", emailRes.error);
+    console.error("StatusTimeline email_sends read error:", emailResult.error);
   }
 
   // Interleave newest-first. Both sources are already sorted; a single sort
@@ -308,7 +307,7 @@ export async function StatusTimeline({ applicantId }: { applicantId: string }) {
 
       {/* email_sends arrives with migration 0017 — until then, say so plainly
           rather than implying no emails were sent. */}
-      {emailRes.error && (
+      {emailResult.error && (
         <p className="mx-5 mt-4 rounded-lg border border-[var(--border)] bg-[var(--brand-cream-admin)] px-4 py-3 text-sm text-[var(--brand-gray-admin)] md:mx-6">
           Email history unavailable. Sent emails can&apos;t be shown right
           now, but the decisions below are unaffected.

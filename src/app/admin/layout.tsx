@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { messagingRepository } from "@/lib/messaging";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { AdminMobileNav } from "@/components/admin/AdminMobileNav";
@@ -85,16 +86,7 @@ export default async function AdminLayout({
       };
 
       try {
-        const { data: pausedRows, error: pausedError } = await supabase
-          .from("email_template_overrides")
-          .select("template_key")
-          .eq("disabled", true)
-          .order("template_key", { ascending: true });
-        if (pausedError) {
-          console.error("admin/layout paused-templates read error:", pausedError);
-        } else {
-          pausedTemplateKeys = (pausedRows ?? []).map((r) => r.template_key);
-        }
+        pausedTemplateKeys = [...await messagingRepository().listPausedTemplateKeys()];
       } catch (err) {
         console.error("admin/layout paused-templates read threw:", err);
       }

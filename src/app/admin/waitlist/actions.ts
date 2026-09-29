@@ -15,6 +15,7 @@ import { requireAdmin, requireSuperAdmin } from "@/lib/admin/guards";
 import { sendWaitlistWelcome } from "@/lib/email/resend";
 import { isSuppressed } from "@/lib/email/suppression";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { messagingRepository } from "@/lib/messaging";
 
 export type VerificationStatus = "pending" | "verified" | "rejected";
 const STATUSES: readonly VerificationStatus[] = ["pending", "verified", "rejected"];
@@ -140,14 +141,18 @@ export async function sendWelcomeToUnsent(): Promise<ActionResult> {
   const admin = await requireSuperAdmin();
   const db = supabaseAdmin();
 
-  const [membersRes, sendsRes] = await Promise.all([
+  const [membersRes, sendsResult] = await Promise.all([
     db.from("waitlist").select("id, email, full_name, instagram_handle").order("created_at", { ascending: true }).limit(5000),
-    db.from("email_sends").select("to_email").eq("template_key", WELCOME_KEY).eq("status", "sent").limit(20000),
+    messagingRepository().listSendRecords({
+      templateKey: WELCOME_KEY,
+      statuses: ["sent"],
+      limit: 20000,
+    }).then((data) => ({ data, error: null })).catch((error) => ({ data: null, error })),
   ]);
-  if (membersRes.error || sendsRes.error) {
+  if (membersRes.error || sendsResult.error) {
     return { ok: false, message: "Could not read the waitlist or the send log, so nothing was sent." };
   }
-  const already = new Set((sendsRes.data ?? []).map((r) => r.to_email.toLowerCase()));
+  const already = new Set((sendsResult.data ?? []).map((row) => row.toEmail.toLowerCase()));
   const targets = (membersRes.data ?? []).filter((r) => !already.has(r.email.toLowerCase()));
 
   const tally = { sent: 0, skipped: 0, suppressed: 0, failed: 0 };
