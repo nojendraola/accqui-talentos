@@ -14,6 +14,7 @@
 import { supabaseServer } from "@/lib/supabase/server";
 import { SCREENS } from "@/components/join/flow/screens";
 import { LiveRefresh } from "@/components/admin/LiveRefresh";
+import { messagingRepository } from "@/lib/messaging";
 import {
   InProgressFollowUp,
   type InProgressRow,
@@ -115,16 +116,20 @@ export default async function InProgressPage() {
   // Most-recent follow-up per applicant — read from the EXISTING email_sends
   // table (no new table), filtered to this feature's template key. Reduced to a
   // map of entity_id → max(created_at). Read-only.
-  const { data: followUps } =
-    ids.length > 0
-      ? await supabase
-          .from("email_sends")
-          .select("entity_id, created_at")
-          .eq("template_key", "application-follow-up")
-          .in("entity_id", ids)
-      : { data: [] as { entity_id: string | null; created_at: string }[] };
+  let followUps: Array<{ entity_id: string | null; created_at: string }> = [];
+  if (ids.length > 0) {
+    try {
+      followUps = (await messagingRepository().listSendRecords({
+        templateKey: "application-follow-up",
+        entityIds: ids,
+        limit: 20000,
+      })).map((row) => ({ entity_id: row.entityId, created_at: row.createdAt }));
+    } catch (error) {
+      console.error("admin/in-progress follow-up log read failed", error);
+    }
+  }
   const lastFollowUpByApplicant = new Map<string, number>();
-  for (const f of followUps ?? []) {
+  for (const f of followUps) {
     if (!f.entity_id) continue;
     const t = f.created_at ? Date.parse(f.created_at) : 0;
     const prev = lastFollowUpByApplicant.get(f.entity_id) ?? 0;

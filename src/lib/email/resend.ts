@@ -15,7 +15,7 @@
 // server-side.
 
 import { Resend } from "resend";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { messagingRepository } from "@/lib/messaging";
 import { EMAIL_TEMPLATES, type EmailTemplateKey, type RenderedEmail } from "./templates";
 import { renderWithOverrides } from "./template-loader";
 import { INSTAGRAM_ACCOUNT } from "@/lib/waitlist/giveaway";
@@ -69,21 +69,15 @@ async function logEmailSend(entry: {
   context?: SendContext;
 }): Promise<void> {
   try {
-    const db = supabaseAdmin();
-    const { error } = await db.from("email_sends").insert({
-      template_key: entry.templateKey,
-      to_email: entry.to,
+    await messagingRepository().recordSend({
+      templateKey: entry.templateKey,
+      toEmail: entry.to,
       status: entry.status,
       error: entry.error ?? null,
-      resend_id: entry.resendId ?? null,
-      entity_type: entry.context?.entityType ?? null,
-      entity_id: entry.context?.entityId ?? null,
+      providerMessageId: entry.resendId ?? null,
+      entityType: entry.context?.entityType ?? null,
+      entityId: entry.context?.entityId ?? null,
     });
-    if (error) {
-      console.error(
-        `[email] could not record email_sends row for ${entry.templateKey}: ${error.message}`,
-      );
-    }
   } catch (err) {
     console.error("[email] email_sends logging failed (non-fatal):", err);
   }

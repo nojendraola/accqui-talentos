@@ -1,7 +1,7 @@
 // Server-only email outbox (Sprint 8B). Bulk sends are never fired inline —
 // they are queued as email_outbox rows and drained by the dispatcher route
-// (/api/internal/outbox-dispatch, triggered every 5 minutes by a Netlify
-// scheduled function). Queueing instead of looping over the provider gives
+// (/api/internal/outbox-dispatch, triggered every 5 minutes by Cloud
+// Scheduler). Queueing instead of looping over the provider gives
 // three things the success test demands:
 //
 //   nothing lost       — a batch is ONE atomic insert; either every recipient
@@ -11,12 +11,11 @@
 //                        cancelBatch can pull a batch back before the first
 //                        dispatcher run picks it up.
 //
-// email_outbox has RLS enabled with NO policies (service-role only, the same
-// posture as audit_logs) — every access here goes through supabaseAdmin().
+// Every access goes through the selected trusted messaging repository. The GCP
+// runtime receives execute-only database functions and no direct table grants.
 // Server-only: never import from a "use client" module.
 
-import { supabaseAdmin } from "@/lib/supabase/admin";
-import type { Json } from "@/lib/supabase/types";
+import { messagingRepository } from "@/lib/messaging";
 
 /** Default undo window: how far into the future queued rows are scheduled. */
 const DEFAULT_DELAY_MINUTES = 15;
@@ -70,28 +69,14 @@ export async function enqueueBatch(args: {
     return { batchId, count: 0 };
   }
 
-  const db = supabaseAdmin();
-  const rows = args.recipients.map((r) => ({
-    template_key: args.templateKey,
-    to_email: r.to,
-    vars: r.vars as Json,
-    status: "queued",
-    batch_id: batchId,
-    entity_type: r.entityType ?? null,
-    entity_id: r.entityId ?? null,
-    scheduled_for: scheduledFor,
-    created_by: args.createdBy,
-  }));
-
-  const { data, error } = await db
-    .from("email_outbox")
-    .insert(rows)
-    .select("id");
-  if (error) {
-    throw new Error(`Could not queue the email batch: ${error.message}`);
-  }
-
-  return { batchId, count: (data ?? []).length };
+  const count = await messagingRepository().enqueueBatch({
+    batchId,
+    templateKey: args.templateKey,
+    recipients: args.recipients,
+    createdBy: args.createdBy,
+    scheduledFor,
+  });
+  return { batchId, count };
 }
 
 /**
@@ -107,15 +92,5 @@ export async function cancelBatch(batchId: string): Promise<number> {
   if (!batchId || typeof batchId !== "string") {
     throw new Error("Bad batch id.");
   }
-  const db = supabaseAdmin();
-  const { data, error } = await db
-    .from("email_outbox")
-    .update({ status: "cancelled" })
-    .eq("batch_id", batchId)
-    .eq("status", "queued")
-    .select("id");
-  if (error) {
-    throw new Error(`Could not cancel the email batch: ${error.message}`);
-  }
-  return (data ?? []).length;
+  return messagingRepository().cancelBatch(batchId);
 }

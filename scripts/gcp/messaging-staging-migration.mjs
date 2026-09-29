@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+
+import { readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { AuthTypes, Connector, IpAddressTypes } from "@google-cloud/cloud-sql-connector";
+import pg from "pg";
+
+const EXPECTED = Object.freeze({
+  project: "accqui-rewards-production",
+  instance: "accqui-rewards-production:europe-west2:accqui-platform-staging",
+  database: "accqui_platform",
+  user: "accqui-platform-migrate-stg@accqui-rewards-production.iam",
+  approval: "I_APPROVE_MESSAGING_STAGING_001",
+});
+const directory = dirname(fileURLToPath(import.meta.url));
+
+function required(name) {
+  const value = process.env[name]?.trim();
+  if (!value) throw new Error(`MISSING_${name}`);
+  return value;
+}
+
+function boundary() {
+  const actual = {
+    project: required("GOOGLE_CLOUD_PROJECT"),
+    instance: required("ACCQUI_PLATFORM_SQL_INSTANCE"),
+    database: required("ACCQUI_PLATFORM_SQL_DATABASE"),
+    user: required("ACCQUI_PLATFORM_SQL_USER").replace(/\.gserviceaccount\.com$/u, ""),
+    approval: required("ACCQUI_MESSAGING_STAGING_MIGRATION_APPROVED"),
+  };
+  for (const key of Object.keys(EXPECTED)) {
+    if (actual[key] !== EXPECTED[key]) throw new Error(`BOUNDARY_${key.toUpperCase()}_MISMATCH`);
+  }
+  return actual;
+}
+
+function body(sql, terminal) {
+  const lines = sql.split("\n").filter((line) => !line.trimStart().startsWith("\\"));
+  const begin = lines.findIndex((line) => line.trim() === "BEGIN;");
+  const end = lines.findIndex((line) => line.trim() === terminal);
+  if (begin < 0 || end < 0) throw new Error("SQL_TRANSACTION_SHAPE_INVALID");
+  return lines.filter((_, index) => index !== begin && index !== end).join("\n");
+}
+
+async function main() {
+  const expected = boundary();
+  const connector = new Connector();
+  let pool;
+  try {
+    const options = await connector.getOptions({
+      instanceConnectionName: expected.instance,
+      ipType: IpAddressTypes.PRIVATE,
+      authType: AuthTypes.IAM,
+    });
+    pool = new pg.Pool({
+      ...options,
+      user: expected.user,
+      database: expected.database,
+      max: 1,
+      connectionTimeoutMillis: 15_000,
+      statement_timeout: 30_000,
+      lock_timeout: 2_000,
+      application_name: "accqui-messaging-staging-migration",
+    });
+    const client = await pool.connect();
+    try {
+      const identity = await client.query(
+        "SELECT current_database() AS database, session_user AS session_user",
+      );
+      if (identity.rows[0]?.database !== expected.database || identity.rows[0]?.session_user !== expected.user) {
+        throw new Error("DATABASE_IDENTITY_MISMATCH");
+      }
+      const runtimeSql = await readFile(join(directory, "sql/messaging/001_messaging_runtime.sql"), "utf8");
+      const acceptanceSql = await readFile(join(directory, "sql/messaging/002_messaging_acceptance.sql"), "utf8");
+      const aclRepairSql = await readFile(join(directory, "sql/messaging/003_staging_runtime_acl_repair.sql"), "utf8");
+      await client.query("BEGIN");
+      try {
+        await client.query(body(runtimeSql, "COMMIT;"));
+        await client.query(body(aclRepairSql, "COMMIT;"));
+        await client.query("SAVEPOINT messaging_acceptance");
+        await client.query(body(acceptanceSql, "ROLLBACK;"));
+        await client.query("ROLLBACK TO SAVEPOINT messaging_acceptance");
+        await client.query("RELEASE SAVEPOINT messaging_acceptance");
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        throw error;
+      }
+      const evidence = await client.query(`
+        SELECT
+          (SELECT count(*)::integer FROM public.email_outbox) AS outbox_rows,
+          (SELECT count(*)::integer FROM public.email_sends) AS send_rows,
+          (SELECT count(*)::integer FROM public.email_suppressions) AS suppression_rows,
+          (SELECT count(*)::integer FROM public.email_template_overrides) AS override_rows,
+          (SELECT count(*)::integer FROM public.notifications) AS notification_rows,
+          EXISTS (
+            SELECT 1 FROM accqui_runtime.schema_migrations
+            WHERE migration_key = 'messaging/001_messaging_runtime'
+          ) AS migration_recorded
+      `);
+      console.log(JSON.stringify({ status: "accepted", ...evidence.rows[0] }));
+    } finally {
+      client.release();
+    }
+  } finally {
+    if (pool) await pool.end().catch(() => undefined);
+    connector.close();
+  }
+}
+
+main().catch((error) => {
+  console.error(JSON.stringify({ status: "failed", code: error instanceof Error ? error.message : "UNKNOWN" }));
+  process.exitCode = 1;
+});

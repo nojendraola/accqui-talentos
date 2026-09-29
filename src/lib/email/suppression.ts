@@ -8,10 +8,10 @@
 // error. Best-effort by contract — suppressEmail must never throw and break the
 // action that triggered it (an unsubscribe click, a bounce webhook).
 //
-// Server-only: uses the service-role client; never import from a "use client"
-// module.
+// Server-only: uses the selected trusted messaging repository; never import
+// from a "use client" module.
 
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { messagingRepository } from "@/lib/messaging";
 
 /** Normalise an address the same way everywhere we key on it. */
 function normaliseEmail(email: string): string {
@@ -34,22 +34,11 @@ export async function suppressEmail(
   if (!normalised) return; // nothing meaningful to suppress
 
   try {
-    const db = supabaseAdmin();
-    const { error } = await db
-      .from("email_suppressions")
-      .upsert(
-        {
-          email: normalised,
-          reason,
-          source: source ?? null,
-        },
-        { onConflict: "email", ignoreDuplicates: true },
-      );
-    if (error) {
-      console.error(
-        `[suppression] could not suppress ${normalised}: ${error.message}`,
-      );
-    }
+    await messagingRepository().suppressEmail({
+      email: normalised,
+      reason,
+      source: source ?? null,
+    });
   } catch (err) {
     console.error("[suppression] unexpected error (non-fatal):", err);
   }
@@ -80,22 +69,12 @@ export async function suppressionStatus(
   if (!normalised) return "not-suppressed";
 
   try {
-    const db = supabaseAdmin();
-    const { data, error } = await db
-      .from("email_suppressions")
-      .select("email")
-      .eq("email", normalised)
-      .maybeSingle();
-    if (error) {
-      console.error(
-        `[suppression] lookup failed for ${normalised}: ${error.message}`,
-      );
-      return "unavailable";
-    }
-    return data !== null ? "suppressed" : "not-suppressed";
+    return (await messagingRepository().isEmailSuppressed(normalised))
+      ? "suppressed"
+      : "not-suppressed";
   } catch (err) {
-    // Includes a missing SUPABASE_SERVICE_ROLE_KEY, which throws in
-    // supabaseAdmin(). A deployment with no credential can look up nothing.
+    // Includes missing or invalid provider configuration. A deployment with no
+    // usable messaging authority can look up nothing.
     console.error("[suppression] unexpected lookup error (non-fatal):", err);
     return "unavailable";
   }

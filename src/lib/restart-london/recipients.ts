@@ -22,6 +22,7 @@
 // Server-only: never import from a "use client" module.
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { messagingRepository } from "@/lib/messaging";
 import type { ParsedRecipient } from "./csv";
 
 /** Template key used when checking who has already been sent the invite. */
@@ -188,14 +189,11 @@ export async function importParsedRecipients(
   let suppressedAtImport = 0;
   const suppressedEmails: string[] = [];
   for (const chunk of chunkArray(emails, 200)) {
-    const { data, error } = await db
-      .from("email_suppressions")
-      .select("email")
-      .in("email", chunk);
-    if (error) {
-      throw new Error(`Could not read suppressions: ${error.message}`);
-    }
-    for (const row of data ?? []) suppressedEmails.push(row.email);
+    const rows = await messagingRepository().listSuppressedEmails({
+      emails: chunk,
+      limit: chunk.length,
+    });
+    suppressedEmails.push(...rows);
   }
   if (suppressedEmails.length > 0) {
     for (const chunk of chunkArray(suppressedEmails, 200)) {
@@ -282,8 +280,8 @@ export async function eligibleRecipients(limit?: number): Promise<RecipientRow[]
 
   // Live exclusion sets, fetched once.
   const [suppressed, alreadySent] = await Promise.all([
-    fetchSuppressedSet(db),
-    fetchAlreadySentSet(db),
+    fetchSuppressedSet(),
+    fetchAlreadySentSet(),
   ]);
 
   const eligible: RecipientRow[] = [];
@@ -299,32 +297,22 @@ export async function eligibleRecipients(limit?: number): Promise<RecipientRow[]
 }
 
 /** All suppressed emails (lowercased) as a Set, for in-JS exclusion. */
-async function fetchSuppressedSet(
-  db: ReturnType<typeof supabaseAdmin>,
-): Promise<Set<string>> {
+async function fetchSuppressedSet(): Promise<Set<string>> {
   const set = new Set<string>();
-  const { data, error } = await db.from("email_suppressions").select("email");
-  if (error) {
-    throw new Error(`Could not read suppressions: ${error.message}`);
-  }
-  for (const row of data ?? []) set.add(row.email.trim().toLowerCase());
+  const rows = await messagingRepository().listSuppressedEmails({ limit: 20000 });
+  for (const email of rows) set.add(email.trim().toLowerCase());
   return set;
 }
 
 /** Emails already 'sent' the invite (lowercased) as a Set, for in-JS exclusion. */
-async function fetchAlreadySentSet(
-  db: ReturnType<typeof supabaseAdmin>,
-): Promise<Set<string>> {
+async function fetchAlreadySentSet(): Promise<Set<string>> {
   const set = new Set<string>();
-  const { data, error } = await db
-    .from("email_sends")
-    .select("to_email")
-    .eq("template_key", INVITE_TEMPLATE_KEY)
-    .eq("status", "sent");
-  if (error) {
-    throw new Error(`Could not read prior sends: ${error.message}`);
-  }
-  for (const row of data ?? []) set.add(row.to_email.trim().toLowerCase());
+  const rows = await messagingRepository().listSendRecords({
+    templateKey: INVITE_TEMPLATE_KEY,
+    statuses: ["sent"],
+    limit: 20000,
+  });
+  for (const row of rows) set.add(row.toEmail.trim().toLowerCase());
   return set;
 }
 

@@ -13,7 +13,7 @@
 // Safe by construction: only the documented variables are substituted.
 // Unknown placeholders are left as-is (good signal during preview).
 
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { messagingRepository } from "@/lib/messaging";
 import { legalLine } from "@/lib/legal";
 import {
   EMAIL_TEMPLATES,
@@ -86,20 +86,15 @@ export async function getOverride(
   updated_at: string;
   updated_by: string | null;
 } | null> {
-  const admin = supabaseAdmin();
-  const { data, error } = await admin
-    .from("email_template_overrides")
-    .select("subject, text_body, html_body, disabled, updated_at, updated_by")
-    .eq("template_key", key)
-    .maybeSingle();
-  if (error) {
+  try {
+    return await messagingRepository().getTemplateOverride(key);
+  } catch (error) {
     // Don't block sends on a transient read error — fall back to defaults.
     console.error(
-      `[email-loader] failed to read override for ${key}: ${error.message}`,
+      `[email-loader] failed to read override for ${key}: ${error instanceof Error ? error.message : "unknown"}`,
     );
     return null;
   }
-  return data ?? null;
 }
 
 /**

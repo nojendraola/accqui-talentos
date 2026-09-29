@@ -18,17 +18,17 @@
 // loud no-op — authenticated callers get 200 {enabled:false} so the cron log
 // shows the system is alive but switched off.
 
-import { supabaseAdmin } from "@/lib/supabase/admin";
 import { sendByTemplateKey } from "@/lib/email/resend";
 import { EMAIL_TEMPLATES, type EmailTemplateKey } from "@/lib/email/templates";
-import type { Database } from "@/lib/supabase/types";
 import { authorizeCronRequest } from "@/lib/internal/cron-auth";
+import {
+  messagingRepository,
+  type ClaimedOutboxRow,
+  type OutboxPatch,
+} from "@/lib/messaging";
 
 // Talks to Resend + the service-role client; keep it on Node (node:crypto).
 export const runtime = "nodejs";
-
-type OutboxRow = Database["public"]["Tables"]["email_outbox"]["Row"];
-type OutboxUpdate = Database["public"]["Tables"]["email_outbox"]["Update"];
 
 /** How many rows one run may claim. 25 sequential sends (each ≤ ~1s with the
  *  provider's single retry) keeps a run comfortably under a 10s budget; the
@@ -55,7 +55,7 @@ function isTemplateKey(key: string): key is EmailTemplateKey {
 /** Outbox vars is jsonb and could in principle hold any JSON — only pass an
  *  object through to the renderer; anything else renders with no vars rather
  *  than crashing the whole run. */
-function rowVars(row: OutboxRow): Record<string, unknown> {
+function rowVars(row: ClaimedOutboxRow): Record<string, unknown> {
   if (row.vars && typeof row.vars === "object" && !Array.isArray(row.vars)) {
     return row.vars as Record<string, unknown>;
   }
@@ -71,16 +71,18 @@ function rowVars(row: OutboxRow): Record<string, unknown> {
  * 15-minute recovery clock does.
  */
 async function updateRow(
-  db: ReturnType<typeof supabaseAdmin>,
   id: string,
-  patch: OutboxUpdate,
+  patch: OutboxPatch,
 ): Promise<boolean> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const { error } = await db.from("email_outbox").update(patch).eq("id", id);
-    if (!error) return true;
-    console.error(
-      `[outbox-dispatch] bookkeeping update failed for row ${id} (attempt ${attempt + 1}): ${error.message}`,
-    );
+    try {
+      await messagingRepository().updateOutbox(id, patch);
+      return true;
+    } catch (error) {
+      console.error(
+        `[outbox-dispatch] bookkeeping update failed for row ${id} (attempt ${attempt + 1}): ${error instanceof Error ? error.message : "unknown"}`,
+      );
+    }
   }
   console.error(
     `[outbox-dispatch] CRITICAL: row ${id} could not be marked ${String(patch.status)} — ` +
@@ -102,7 +104,6 @@ export async function POST(request: Request): Promise<Response> {
     return json({ enabled: false });
   }
 
-  const db = supabaseAdmin();
   const now = Date.now();
   const nowIso = new Date(now).toISOString();
 
@@ -114,66 +115,27 @@ export async function POST(request: Request): Promise<Response> {
   // on its next failure). A null stamp on a 'sending' row can only come from
   // manual fiddling; recover it too rather than leaving it stuck forever.
   const stuckCutoff = new Date(now - STUCK_AFTER_MINUTES * 60_000).toISOString();
-  const { data: recoveredRows, error: recoverErr } = await db
-    .from("email_outbox")
-    .update({ status: "queued" })
-    .eq("status", "sending")
-    .or(`next_attempt_at.is.null,next_attempt_at.lt.${stuckCutoff}`)
-    .select("id");
-  if (recoverErr) {
-    console.error("[outbox-dispatch] crash recovery failed:", recoverErr.message);
-    return json({ error: `Crash recovery failed: ${recoverErr.message}` }, 500);
+  let claim: Awaited<ReturnType<ReturnType<typeof messagingRepository>["claimDue"]>>;
+  try {
+    claim = await messagingRepository().claimDue({
+      now: nowIso,
+      stuckBefore: stuckCutoff,
+      limit: CLAIM_LIMIT,
+    });
+  } catch (error) {
+    console.error("[outbox-dispatch] recovery/claim failed", {
+      code: error instanceof Error ? error.name : "unknown",
+    });
+    return json({ error: "Outbox recovery or claim failed." }, 500);
   }
-  const recovered = (recoveredRows ?? []).length;
+  const { recovered, rows } = claim;
   if (recovered > 0) {
     console.warn(`[outbox-dispatch] recovered ${recovered} stuck 'sending' row(s).`);
   }
 
-  // ── Pick candidates: due, queued, not waiting out a backoff ──────────────
-  const { data: due, error: dueErr } = await db
-    .from("email_outbox")
-    .select("id")
-    .eq("status", "queued")
-    .lte("scheduled_for", nowIso)
-    .or(`next_attempt_at.is.null,next_attempt_at.lte.${nowIso}`)
-    .order("scheduled_for", { ascending: true })
-    .limit(CLAIM_LIMIT);
-  if (dueErr) {
-    console.error("[outbox-dispatch] due-row read failed:", dueErr.message);
-    return json({ error: `Due-row read failed: ${dueErr.message}` }, 500);
-  }
-  if (!due || due.length === 0) {
+  if (rows.length === 0) {
     return json({ enabled: true, recovered, processed: 0, sent: 0, failed: 0, requeued: 0 });
   }
-
-  // ── Claim via compare-and-set ─────────────────────────────────────────────
-  // Two overlapping runs (e.g. a slow run still going when the next cron
-  // fires) may SELECT overlapping candidate ids, but only one can claim each
-  // row: this UPDATE re-asserts status='queued' (and the backoff window) in
-  // its WHERE clause, and Postgres evaluates that atomically per row — under
-  // READ COMMITTED a second updater blocks on the row lock, then re-checks
-  // the predicate against the committed 'sending' version, matches nothing,
-  // and gets the row back in NEITHER its update count NOR its .select()
-  // payload. Whoever wins the row lock owns the row; the loser never sees
-  // it. That single statement is the entire double-send guarantee.
-  //
-  // next_attempt_at doubles as the claim timestamp for crash recovery above.
-  const { data: claimed, error: claimErr } = await db
-    .from("email_outbox")
-    .update({ status: "sending", next_attempt_at: nowIso })
-    .in(
-      "id",
-      due.map((r) => r.id),
-    )
-    .eq("status", "queued")
-    .or(`next_attempt_at.is.null,next_attempt_at.lte.${nowIso}`)
-    .select();
-  if (claimErr) {
-    console.error("[outbox-dispatch] claim failed:", claimErr.message);
-    return json({ error: `Claim failed: ${claimErr.message}` }, 500);
-  }
-
-  const rows = (claimed ?? []) as OutboxRow[];
   let sent = 0;
   let failed = 0;
   let requeued = 0;
@@ -184,15 +146,15 @@ export async function POST(request: Request): Promise<Response> {
     let outcome: "sent" | "failed" | "skipped";
     let failureDetail: string | null = null;
 
-    if (!isTemplateKey(row.template_key)) {
+    if (!isTemplateKey(row.templateKey)) {
       // A retry can never fix an unknown key — fail it permanently, loudly.
       outcome = "failed";
-      failureDetail = `Unknown template key: ${row.template_key}`;
+      failureDetail = `Unknown template key: ${row.templateKey}`;
     } else {
       try {
-        outcome = await sendByTemplateKey(row.template_key, row.to_email, rowVars(row), {
-          entityType: row.entity_type ?? undefined,
-          entityId: row.entity_id ?? undefined,
+        outcome = await sendByTemplateKey(row.templateKey, row.toEmail, rowVars(row), {
+          entityType: row.entityType ?? undefined,
+          entityId: row.entityId ?? undefined,
         });
       } catch (err) {
         // sendByTemplateKey is contracted not to throw, but a crash here must
@@ -203,9 +165,9 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     if (outcome === "sent") {
-      await updateRow(db, row.id, {
+      await updateRow(row.id, {
         status: "sent",
-        sent_at: new Date().toISOString(),
+        sentAt: new Date().toISOString(),
         error: null,
       });
       sent += 1;
@@ -214,10 +176,10 @@ export async function POST(request: Request): Promise<Response> {
       // unconfigured. Either way nothing was delivered — that must surface
       // as a failure the admin can see, never vanish as a phantom success.
       // The matching email_sends row records precisely which case it was.
-      await updateRow(db, row.id, { status: "failed", error: "template paused" });
+      await updateRow(row.id, { status: "failed", error: "template paused" });
       failed += 1;
     } else if (failureDetail?.startsWith("Unknown template key")) {
-      await updateRow(db, row.id, {
+      await updateRow(row.id, {
         status: "failed",
         attempts: row.attempts + 1,
         error: failureDetail,
@@ -227,7 +189,7 @@ export async function POST(request: Request): Promise<Response> {
       const attempts = row.attempts + 1;
       const errorMsg = failureDetail ?? "Send failed (see email_sends for detail).";
       if (attempts >= MAX_ATTEMPTS) {
-        await updateRow(db, row.id, {
+        await updateRow(row.id, {
           status: "failed",
           attempts,
           error: errorMsg,
@@ -239,10 +201,10 @@ export async function POST(request: Request): Promise<Response> {
         const nextAttemptAt = new Date(
           Date.now() + 2 ** attempts * BACKOFF_BASE_MINUTES * 60_000,
         ).toISOString();
-        await updateRow(db, row.id, {
+        await updateRow(row.id, {
           status: "queued",
           attempts,
-          next_attempt_at: nextAttemptAt,
+          nextAttemptAt,
           error: errorMsg,
         });
         requeued += 1;
