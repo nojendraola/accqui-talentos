@@ -1,0 +1,22 @@
+{
+  "hosting": {
+    "site": "accqui-rewards-web",
+    "rewrites": [
+      {
+        "glob": "**",
+        "run": {
+          "serviceId": "accqui-web-rewards-production",
+          "region": "europe-west2"
+        }
+      }
+    ],
+    "headers": [
+      {
+        "glob": "/_next/static/**",
+        "headers": {
+          "Cache-Control": "public, max-age=31536000, immutable"
+        }
+      }
+    ]
+  }
+}
