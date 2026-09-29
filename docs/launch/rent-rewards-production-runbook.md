@@ -28,8 +28,8 @@ Target origin: `https://rewards.accqui.com` (DNS not yet created).
 | `REWARDS_FINANCIAL_WRITES_ENABLED` | web | `false` |
 | `REWARDS_RENT_EVIDENCE_ENABLED` | web | `false` until P4 |
 | `REWARDS_REDEMPTIONS_ENABLED` | web + API | `false` until P5 |
-| `REWARDS_PARTNER_PROVISIONING_ENABLED` / `SUPABASE_PARTNER_PROVISIONING_ENABLED` | web + API | `false` until P6 |
-| `REWARDS_PARTNER_INVITATIONS_ENABLED` / `SUPABASE_PARTNER_INVITATIONS_ENABLED` | web + API | `false` |
+| `REWARDS_PARTNER_PROVISIONING_ENABLED` | web + API | `false` until P6 |
+| `REWARDS_PARTNER_INVITATIONS_ENABLED` | web + API | `false` |
 | `REWARDS_DEAL_ASSISTANT_ENABLED` | web | `false` until isolated Vertex acceptance |
 | `REWARDS_ACCOUNT_DELETION_ENABLED` + `account-deletion` capability | web + API | `false` until P7 |
 | `REWARDS_VISIT_CHECKIN_ENABLED` | web | `false` (out of V1) |
@@ -49,8 +49,8 @@ The fund budget is the points pool cap (1,000 points ≈ £5 reference value).
 - API: the existing `infra/gcp/cloudbuild.yaml` with `_APPLY=0` (build, smoke,
   runtime contract, push; deploy skipped).
 - Prerequisites to create first (also part of P1): build identity
-  `accqui-rw-build-production`, and the three per-secret grants
-  `accqui-web-rewards-production-{supabase-url,supabase-publishable-key,server-actions-key}`.
+  `accqui-rw-build-production`, and per-secret grants for
+  `accqui-web-rewards-production-{identity-api-key,server-actions-key}`.
   No project-wide Secret Manager role; no service-account keys.
 - Record both image digests. Rollback: none needed (nothing serves them).
 
@@ -110,8 +110,8 @@ payment details or confidential data in the agreement text.
 
 ### P7 — enable web account deletion
 
-- Add `account-deletion` to `SUPABASE_ALLOWED_WRITE_CAPABILITIES` (API) and set
-  `REWARDS_ACCOUNT_DELETION_ENABLED=true` (web). The web deletes the Supabase
+- Add `account-deletion` to `REWARDS_ALLOWED_WRITE_CAPABILITIES` (API) and set
+  `REWARDS_ACCOUNT_DELETION_ENABLED=true` (web). The web deletes the tenant-bound Identity Platform
   identity only after the API returns 204.
 - Rollback: remove the capability. Deletions already done cannot be undone.
 
@@ -119,8 +119,8 @@ payment details or confidential data in the agreement text.
 
 - Add a Firebase Hosting / load-balancer front door for the private service,
   then the `rewards` record only. Do not touch apex, `www` or any mail records.
-- Add `https://rewards.accqui.com/auth/callback` to the Rewards Supabase
-  redirect allowlist.
+- Add `https://rewards.accqui.com/auth/callback` to the Rewards Identity
+  Platform OAuth redirect configuration.
 - Verify: TLS, `/api/health`, sign-in, sign-out, Careers cookies not sent.
 - Rollback: delete the `rewards` record.
 
@@ -140,4 +140,5 @@ payment details or confidential data in the agreement text.
 - The `main` surface still serves Rewards routes until P8; after DNS is live set
   `ACCQUI_MAIN_REWARDS_ROUTES=redirect` on `accqui-web-production` (its own
   approval: it changes the live main site). Rollback: unset it.
-- Google sign-in is absent until a separate OAuth client is approved.
+- Google sign-in uses the tenant-bound Identity Platform provider and the
+  dedicated Rewards production OAuth client.

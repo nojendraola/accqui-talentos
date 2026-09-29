@@ -55,12 +55,17 @@ test("Rewards production candidate build is isolated and every authority is off"
   assert.match(production, /test "\$\{PROJECT_ID\}" = "accqui-rewards-production"/);
   assert.match(production, /NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE=rewards/);
   assert.match(production, /_SITE_URL: https:\/\/rewards\.accqui\.com/);
-  assert.match(production, /accqui-web-rewards-production-supabase-url/);
+  assert.match(production, /accqui-web-rewards-production-identity-api-key/);
+  assert.doesNotMatch(production, /SUPABASE|supabase/);
   assert.match(production, /serviceAccounts\/accqui-rw-build-production@/);
   assert.doesNotMatch(production, /staging/);
   assert.doesNotMatch(production, /careers/i);
   assert.doesNotMatch(production, /SERVICE_ROLE|service-role|secret-key/i);
   assert.doesNotMatch(production, /gcloud run (deploy|services)|gcloud dns|domain-mappings/i);
+  assert.match(production, /_ACCQUI_BEARER_IDENTITY_MODE: identity-platform/);
+  assert.match(production, /_ACCQUI_PLATFORM_REPOSITORY_MODE: cloud-sql/);
+  assert.match(production, /_ACCQUI_OBJECT_STORE_MODE: gcs/);
+  assert.match(production, /_ACCQUI_AUTHORISATION_CONTEXT_MODE: cloud-sql/);
   for (const flag of [
     "FINANCIAL_WRITES", "REDEMPTIONS", "RENT_EVIDENCE", "ACCOUNT_DELETION",
     "PARTNER_INVITATIONS", "PARTNER_PROVISIONING", "VISIT_CHECKIN",
