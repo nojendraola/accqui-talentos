@@ -416,7 +416,7 @@ const magicLink: EmailTemplate = {
       name: "linkUrl",
       description: "Supabase admin/generate_link action_link (one-time use).",
       sample:
-        "https://kslhjgbvivxtgbeikpsr.supabase.co/auth/v1/verify?token=…&type=magiclink&redirect_to=https://accqui.com/auth/callback?next=/portal",
+        "https://identity-provider.example/verify?token=…&type=magiclink&redirect_to=https://accqui.com/auth/callback?next=/portal",
     },
   ],
   render: (vars) => {
@@ -475,7 +475,7 @@ const passwordReset: EmailTemplate = {
       description:
         "Supabase admin/generate_link recovery action_link (one-time use, 1-hour expiry).",
       sample:
-        "https://kslhjgbvivxtgbeikpsr.supabase.co/auth/v1/verify?token=…&type=recovery&redirect_to=https://accqui.com/auth/reset",
+        "https://identity-provider.example/verify?token=…&type=recovery&redirect_to=https://accqui.com/auth/reset",
     },
   ],
   render: (vars) => {

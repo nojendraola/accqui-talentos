@@ -15,6 +15,13 @@ export type LivePointsBalance = {
   asOf: string;
 };
 
+export type LiveRewardsMemberProfile = {
+  /** Verified by Identity Platform; never sourced from a recruitment profile. */
+  email: string | null;
+  /** A safe label for the Rewards shell, derived from the verified email. */
+  displayName: string;
+};
+
 export type LiveLedgerEntry = {
   id: string;
   eventType: string;
@@ -453,6 +460,27 @@ function parseBalance(value: unknown): LivePointsBalance {
   };
 }
 
+/**
+ * Read the signed-in renter's Rewards profile boundary.
+ *
+ * The points endpoint is the existing member endpoint: it resolves (or creates
+ * on first use) the authenticated Identity Platform subject against Cloud SQL.
+ * The only personal value needed by the shell is supplied by the already
+ * verified Identity Platform session. Recruitment `profiles` is deliberately
+ * not consulted, so Careers and Rewards remain separate products.
+ */
+export async function getRewardsMemberProfile(identity: {
+  readonly verifiedEmail?: string;
+}): Promise<LiveRewardsMemberProfile> {
+  await getRewardsBalance();
+  const email = identity.verifiedEmail?.trim().toLowerCase() || null;
+  const localPart = email?.split("@", 1)[0]?.trim();
+  return {
+    email,
+    displayName: localPart || "Member",
+  };
+}
+
 function parseActivity(value: unknown): LiveLedgerEntry[] {
   return list(record(value, "points activity").items, "points activity items").map((value) => {
     const item = record(value, "ledger entry");
@@ -615,16 +643,20 @@ export async function getMemberRedemptions(): Promise<MemberRedemption[]> {
   return list(record(await rewardsGet("/v1/redemptions"), "redemptions").items, "redemptions").map(parseRedemption);
 }
 
+export const getRewardsBalance = cache(async (): Promise<LivePointsBalance> =>
+  parseBalance(await rewardsGet("/v1/points/balance"))
+);
+
 export const getRewardsSnapshot = cache(async (): Promise<RewardsSnapshot> => {
   const [balance, activity, partners, offers, journeys] = await Promise.all([
-    rewardsGet("/v1/points/balance"),
+    getRewardsBalance(),
     rewardsGet("/v1/points/activity"),
     rewardsGet("/v1/catalogue/partners?limit=50"),
     rewardsGet("/v1/catalogue/offers?limit=50"),
     rewardsGet("/v1/visits/journeys"),
   ]);
   return {
-    balance: parseBalance(balance),
+    balance,
     activity: parseActivity(activity),
     partners: parsePartners(partners),
     offers: parseOffers(offers),

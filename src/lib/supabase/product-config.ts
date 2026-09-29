@@ -28,21 +28,18 @@ function firebaseHostingCookieName(
 
 export function productSupabasePublicConfig(env: SupabaseProductEnv = process.env): ProductSupabasePublicConfig {
   const surface = productSurfaceFromEnv(env);
+  if (surface === "rewards") {
+    throw new Error("Supabase is not available on the Rent Rewards surface");
+  }
   const url = surface === "careers"
     ? env.NEXT_PUBLIC_CAREERS_SUPABASE_URL
-    : surface === "rewards"
-      ? env.NEXT_PUBLIC_REWARDS_SUPABASE_URL
-      : env.NEXT_PUBLIC_SUPABASE_URL;
+    : env.NEXT_PUBLIC_SUPABASE_URL;
   const publishableKey = surface === "careers"
     ? env.NEXT_PUBLIC_CAREERS_SUPABASE_PUBLISHABLE_KEY
-    : surface === "rewards"
-      ? env.NEXT_PUBLIC_REWARDS_SUPABASE_PUBLISHABLE_KEY
-      : env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    : env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const prefix = surface === "careers"
     ? "NEXT_PUBLIC_CAREERS_SUPABASE"
-    : surface === "rewards"
-      ? "NEXT_PUBLIC_REWARDS_SUPABASE"
-      : "NEXT_PUBLIC_SUPABASE";
+    : "NEXT_PUBLIC_SUPABASE";
   const resolvedUrl = required(url, `${prefix}_URL`);
   let cookieName = productCookieName(surface, "supabase", env.NODE_ENV === "production");
   const hostingCookieName = surface === "careers"
@@ -50,12 +47,7 @@ export function productSupabasePublicConfig(env: SupabaseProductEnv = process.en
         env.NEXT_PUBLIC_CAREERS_SUPABASE_COOKIE_NAME,
         "NEXT_PUBLIC_CAREERS_SUPABASE_COOKIE_NAME",
       )
-    : surface === "rewards"
-      ? firebaseHostingCookieName(
-          env.NEXT_PUBLIC_REWARDS_SUPABASE_COOKIE_NAME,
-          "NEXT_PUBLIC_REWARDS_SUPABASE_COOKIE_NAME",
-        )
-      : null;
+    : null;
   if (hostingCookieName) cookieName = hostingCookieName;
   if (surface === "main") {
     // Preserve Supabase's established default storage key on the existing

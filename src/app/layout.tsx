@@ -2,6 +2,10 @@ import type { Metadata, Viewport } from "next";
 import { Archivo, Inter, DM_Serif_Display, Outfit } from "next/font/google";
 import { CookieBanner } from "@/components/CookieBanner";
 import { HashSessionHandler } from "@/components/portal/HashSessionHandler";
+import {
+  browserIdentityMode,
+  browserIdentityUsesSupabase,
+} from "@/lib/auth/browser-identity-mode";
 import { organizationLD, websiteLD, jsonLd } from "@/lib/seo";
 import { productSupabasePublicConfig } from "@/lib/supabase/product-config";
 import "./globals.css";
@@ -128,8 +132,11 @@ export const viewport: Viewport = {
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const usesSupabaseIdentity = browserIdentityUsesSupabase(browserIdentityMode());
   let supabaseOrigin: string | null = null;
-  try { supabaseOrigin = productSupabasePublicConfig().url; } catch { /* public pages can render without auth */ }
+  if (usesSupabaseIdentity) {
+    try { supabaseOrigin = productSupabasePublicConfig().url; } catch { /* public pages can render without auth */ }
+  }
 
   return (
     <html
@@ -167,7 +174,7 @@ export default function RootLayout({
             redirect_to wasn't allowlisted), this client component captures it
             into cookies + refreshes. Mounted in the root layout so EVERY page
             self-heals, not just /portal. No-op when the hash is empty. */}
-        <HashSessionHandler />
+        {usesSupabaseIdentity && <HashSessionHandler />}
         {children}
         <CookieBanner />
         {/* JSON-LD structured data: Organization + WebSite. Rendered server-

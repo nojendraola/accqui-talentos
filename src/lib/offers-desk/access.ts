@@ -1,8 +1,6 @@
 import "server-only";
 
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
-import { supabaseAdmin } from "@/lib/supabase/admin";
+import { OffersDeskApiError, offersDeskApi } from "./api-client";
 
 // Who may use the offers desk. Accqui admins and super admins may; so may
 // anyone a super admin granted desk access to (offers_desk_staff), and a desk
@@ -14,28 +12,27 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 
 export type DeskRole = "super_admin" | "admin" | "desk";
 export type DeskContext = { readonly userId: string; readonly role: DeskRole };
-export type DeskAuth = { ok: true; ctx: DeskContext } | { ok: false; status: 401 | 403 };
-
-/** The desk tables are not in the generated types yet, so they are read through an untyped client. */
-export function deskDb(): SupabaseClient {
-  return supabaseAdmin() as unknown as SupabaseClient;
-}
+export type DeskAuth = { ok: true; ctx: DeskContext } | { ok: false; status: 401 | 403 | 503 };
 
 export async function authorizeOffersDesk(): Promise<DeskAuth> {
-  const current = await currentBrowserIdentity();
-  if (!current.ok) return { ok: false, status: 401 };
-  const userId = current.identity.userId;
-  const db = deskDb();
-  const { data: profile } = await db.from("profiles").select("role").eq("id", userId).maybeSingle();
-  const role = (profile as { role?: string } | null)?.role;
-  if (role === "super_admin" || role === "admin") return { ok: true, ctx: { userId, role } };
-  const { data: grant } = await db.from("offers_desk_staff").select("user_id").eq("user_id", userId).is("revoked_at", null).maybeSingle();
-  return grant ? { ok: true, ctx: { userId, role: "desk" } } : { ok: false, status: 403 };
+  try {
+    const ctx = await offersDeskApi().access();
+    return { ok: true, ctx };
+  } catch (error) {
+    if (error instanceof OffersDeskApiError && (error.status === 401 || error.status === 403)) {
+      return { ok: false, status: error.status };
+    }
+    return { ok: false, status: 503 };
+  }
 }
 
 export class DeskAccessError extends Error {
-  constructor(readonly status: 401 | 403) {
-    super(status === 401 ? "Please sign in again." : "You do not have access to the offers desk.");
+  constructor(readonly status: 401 | 403 | 503) {
+    super(status === 401
+      ? "Please sign in again."
+      : status === 403
+        ? "You do not have access to the offers desk."
+        : "The offers desk is temporarily unavailable.");
   }
 }
 

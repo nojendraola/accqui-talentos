@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BrowserIdentityModeConfigurationError,
   browserIdentityIdsMatch,
   browserIdentityMode,
   browserIdentityUsesIdentityPlatform,
@@ -13,6 +14,30 @@ describe("browser identity mode", () => {
     expect(browserIdentityMode({ NODE_ENV: "test", ACCQUI_BROWSER_IDENTITY_MODE: "firebase" })).toBe(
       "supabase",
     );
+  });
+
+  it("fails closed when the isolated Rewards surface omits or misspells its mode", () => {
+    expect(() => browserIdentityMode({
+      NODE_ENV: "production",
+      ACCQUI_PRODUCT_SURFACE: "rewards",
+    })).toThrow(BrowserIdentityModeConfigurationError);
+    expect(() => browserIdentityMode({
+      NODE_ENV: "production",
+      NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE: "rewards",
+      ACCQUI_BROWSER_IDENTITY_MODE: "firebase",
+    })).toThrow(BrowserIdentityModeConfigurationError);
+  });
+
+  it("does not change the Careers or combined-site compatibility default", () => {
+    expect(browserIdentityMode({
+      NODE_ENV: "production",
+      ACCQUI_PRODUCT_SURFACE: "careers",
+    })).toBe("supabase");
+    expect(browserIdentityMode({
+      NODE_ENV: "production",
+      ACCQUI_PRODUCT_SURFACE: "main",
+      ACCQUI_BROWSER_IDENTITY_MODE: "firebase",
+    })).toBe("supabase");
   });
 
   it("accepts only explicit dual and Identity Platform modes", () => {

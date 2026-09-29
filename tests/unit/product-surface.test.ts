@@ -57,6 +57,7 @@ describe("product deployment isolation", () => {
     expect(productRouteDecision("rewards", "/admin/rewards/partners")).toEqual({ action: "allow" });
     expect(productRouteDecision("rewards", "/discover")).toEqual({ action: "allow" });
     expect(productRouteDecision("rewards", "/discover/partner-id")).toEqual({ action: "allow" });
+    expect(productRouteDecision("rewards", "/offers-desk")).toEqual({ action: "allow" });
     expect(productRouteDecision("rewards", "/portal")).toEqual({ action: "redirect", location: "/app" });
     expect(productRouteDecision("rewards", "/rent-rewards")).toEqual({ action: "allow" });
     expect(productRouteDecision("rewards", "/")).toEqual({ action: "redirect", location: "/rent-rewards" });
@@ -86,6 +87,8 @@ describe("main site hand-off of Rent Rewards routes", () => {
       .toEqual({ action: "redirect", location: "https://rewards.accqui.com/admin/rewards" });
     expect(productRouteDecision("main", "/discover", options))
       .toEqual({ action: "redirect", location: "https://rewards.accqui.com/discover" });
+    expect(productRouteDecision("main", "/offers-desk", options))
+      .toEqual({ action: "redirect", location: "https://rewards.accqui.com/offers-desk" });
     expect(productRouteDecision("main", "/api/rewards/rent-evidence", options)).toEqual({ action: "not-found" });
     expect(productRouteDecision("main", "/admin/applications", options)).toEqual({ action: "allow" });
     expect(productRouteDecision("main", "/apply", options)).toEqual({ action: "allow" });
