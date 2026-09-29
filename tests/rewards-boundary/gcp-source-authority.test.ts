@@ -14,6 +14,7 @@ const roots = [
   "src/app/scanner",
   "src/components/rewards",
   "src/lib/rewards",
+  "src/lib/offers-desk",
 ];
 
 function sourceFiles(directory: string): string[] {

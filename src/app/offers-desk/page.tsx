@@ -27,6 +27,9 @@ function Shell({ children, role }: { children: React.ReactNode; role?: string })
 export default async function OffersDeskPage() {
   const auth = await authorizeOffersDesk();
   if (!auth.ok && auth.status === 401) redirect("/auth/signin?next=/offers-desk");
+  if (!auth.ok && auth.status === 503) {
+    return <Shell><section className="desk-card desk-empty"><h1>The desk could not load</h1><p>Nothing has been lost. Please refresh in a moment; if it keeps happening, tell an Accqui admin.</p></section></Shell>;
+  }
   if (!auth.ok) {
     return <Shell><section className="desk-card desk-empty"><h1>No access to the offers desk</h1><p>Ask an Accqui super admin to give your account desk access.</p></section></Shell>;
   }
