@@ -122,6 +122,43 @@ local clusters. The added Linux CI job runs both full-schema files, the actual
 priced repository tests and HTTP boundary tests. Treat green CI on the exact
 new commit as required; do not substitute old PR results or fixture screenshots.
 
+### Later actual staging checkpoint — schema complete, journeys pending
+
+This supersedes the historical pending-migration observations above. Backend
+runtime source `34716754f0eeeda0006dbf381574eff3b8fe7693` passed exact-SHA CI,
+Staging gate and Container smoke. Cloud Build
+`ed8f655d-47c7-4aa0-b4b9-6cbb16a983e7` built and pushed, without deployment,
+candidate `sha256:cc995f9281688c294c09203a030ed712b4511912743909b22b4edc37b552106e`.
+
+The first staging attempt applied 025 and rolled back 026 because managed Cloud
+SQL role creation did not confer the ownership-transfer authority demonstrated
+by ordinary PostgreSQL. After an isolated genuine-grantor rehearsal and explicit
+founder approval, fresh staging backup `1790805682094` preceded the actual 026
+checkpoint. Execution `accqui-club-026-checkpoint-staging-20260930-skfwv`
+applied only 026 and the reviewed grants: **212 checks passed**, all 26 registered
+checksums reconcile, three new tables have FORCE RLS and the strict reader owns
+two scoped functions. Applied 025/026 bytes and runtime passwords were unchanged.
+
+Cleanup execution `accqui-club-authority-cleanup-staging-20260930-4s5l8`
+verified no disposable identities or operator/runtime reader membership and
+unchanged original role metadata. The temporary permission was revoked through
+its genuine grantor; the localhost proxy stopped and all three private jobs were
+deleted. The shared migration job and serving revisions were unchanged. Staging
+readiness and the existing five-capability contract, including Events, pass.
+
+This is schema/grant acceptance, **not hosted renter journey acceptance**. No
+new feature was enabled and production remains unchanged. Web exact-SHA CI on
+`e453a93486e719b33397ce694241316205811559` passed the Events matrix but failed
+one general homepage motion test during renderer startup. A bounded readiness
+test correction passed all 11 homepage cases in ordinary Chromium in 50.8s,
+with zero retries or skips. The navigation case also passed after a fresh 5.6s
+development route compile. Scoped lint, application/E2E TypeScript, trust gate
+and diff checks pass. No runtime design or behaviour assertion is removed;
+WebGL failure/context-loss checks are stricter. Fresh exact-SHA CI is still
+required after committing these test-only changes and this checkpoint record.
+Do not rebuild migrations, reapply 025, promote the candidate or mark the launch
+complete on the strength of these schema and health receipts.
+
 ## Release order
 
 1. Freeze implementation, commit/push both combined branches and open linked
