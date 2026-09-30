@@ -85,6 +85,26 @@ The local design preview is development-only and uses an unavailable loopback
 API, never production credentials or manufactured customer totals. It cannot
 substitute for a verified super-admin session for any reader or mutation.
 
+### Release-gate follow-up — 30 September 2026
+
+The initial CI security audit rejected the inherited Next 16.3.5 and
+brace-expansion dependencies. Next and its matching ESLint configuration are
+now 16.3.8; affected brace-expansion copies are 1.1.21 and 5.0.12. Both full and
+production-only dependency audits report zero vulnerabilities. No audit gate
+was bypassed or weakened.
+
+The refreshed production build, 1,767 unit tests and 353 Rewards boundary tests
+passed. The complete Daily workspace browser run on Next 16.3.8 passed 61 cases
+across Chromium and both Rewards preview projects; 47 incompatible project
+copies were intentionally skipped. This remains local development-preview and
+signed-out evidence, not hosted founder-session acceptance.
+
+Security scan `dd0cbffe-9de6-48b8-a498-099a8ce84a42` is sealed for the immutable
+web range `cffb3cf..45224da`. It accounts for all 32 changed files and reports no
+reportable findings within that source scope. It does not cover this subsequent
+dependency/documentation follow-up, backend PR #50 or live deployed IAM. Web
+PR #157 and backend PR #50 remain separate review and rollout gates.
+
 ## Rollout and acceptance
 
 1. Review the API change before the web change. No migration is introduced.
