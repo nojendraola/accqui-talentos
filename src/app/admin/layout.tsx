@@ -1,8 +1,6 @@
-// Admin shell — Server Component.
-// Gates the entire /admin tree: only signed-in users whose profiles.role is
-// 'admin' or 'super_admin' may see anything here; everyone else is redirected
-// to the public root. Wraps the tree in data-brand="admin" so the Navy/Gold
-// tokens from globals.css apply.
+// Provider-isolated server shell. Rewards requires verified Identity Platform
+// identity and its exact active Cloud SQL super-admin grant. Careers retains
+// its existing profile authority and visual shell.
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -15,11 +13,12 @@ import { NotificationBell } from "@/components/NotificationBell";
 import { Logo } from "@/components/ui/Logo";
 import { productHome, productLabel, productSurface } from "@/lib/product-surface";
 import { getAdminPartnerAccessSummary } from "@/lib/rewards/partner-access";
+import { RewardsAdminShell } from "@/components/rewards/admin/RewardsAdminShell";
+import { isSuperAdminOperationsEnabled } from "@/app/admin/rewards/config";
+import "./rewards/workspace.css";
 
-// Server-rendered on demand. This page reads Supabase, so prerendering it at
-// build time requires credentials the build environment does not (and should not)
-// have — an admin page baked into static HTML at build time is also the wrong
-// shape regardless of env.
+// Privileged pages must be rendered for the current request, never baked into
+// static HTML. Rewards takes its GCP branch before any Careers repository read.
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
@@ -97,6 +96,10 @@ export default async function AdminLayout({
 
   const displayName = profile.full_name?.trim() || profile.email;
 
+  if (surface === "rewards") {
+    return <RewardsAdminShell displayName={displayName} operationsEnabled={isSuperAdminOperationsEnabled()} designPreview={designPreview}>{children}</RewardsAdminShell>;
+  }
+
   return (
     <div
       data-brand="admin"
@@ -121,7 +124,7 @@ export default async function AdminLayout({
             >
               <Logo variant="wordmark" tone="paper" size="sm" asLink={false} />
               <span className="text-sm font-semibold tracking-tight">
-                {surface === "rewards" ? "Rent Rewards" : "Careers"}
+                Careers
               </span>
             </Link>
             <p className="mt-1 text-[11px] uppercase tracking-[0.18em] text-[var(--brand-gold)]/80">
@@ -157,13 +160,13 @@ export default async function AdminLayout({
           pt-14 below — change one, change both. */}
       <div className="fixed inset-x-0 top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-[var(--brand-navy)]/10 bg-[var(--brand-navy)] px-4 md:hidden">
         <Link
-          href={surface === "rewards" ? "/admin/rewards" : "/admin"}
+          href="/admin"
           aria-label="Admin dashboard"
           className="flex items-center gap-2 rounded-md transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] focus-visible:outline-offset-2"
         >
           <Logo variant="wordmark" tone="paper" size="xs" asLink={false} />
           <span className="text-sm font-semibold text-white">
-            {surface === "rewards" ? "Rewards Admin" : "Careers Admin"}
+            Careers Admin
           </span>
         </Link>
         <AdminMobileNav surface={surface} />
@@ -172,7 +175,7 @@ export default async function AdminLayout({
       {/* Content area — pt-14 clears the fixed h-14 mobile topbar above. */}
       <div className="flex-1 pt-14 md:pl-64 md:pt-0">
         <header className="flex items-center justify-end gap-3 px-5 pt-6 md:px-10">
-          {!designPreview && surface !== "rewards" && <NotificationBell tone="admin" />}
+          {!designPreview && <NotificationBell tone="admin" />}
         </header>
         <main id="main-content" className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:pb-12 md:pt-6">
           {/* Slim amber strip: paused templates skip sends silently, so the

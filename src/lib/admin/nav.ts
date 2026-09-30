@@ -4,6 +4,8 @@
 // sheet) so the two surfaces can never drift apart again. Plain data + pure
 // helpers — safe to import from server or client components.
 
+import { REWARDS_WORKSPACE_NAV } from "@/lib/rewards/admin-workspace-nav";
+
 export interface AdminNavLink {
   href: string;
   label: string;
@@ -65,7 +67,12 @@ export type AdminSurface = "main" | "careers" | "rewards";
 /** A product deployment never renders navigation into the other product. */
 export function adminNavSections(surface: AdminSurface): AdminNavSection[] {
   if (surface === "rewards") {
-    return [{ title: "Rent Rewards", links: [{ href: "/admin/rewards", label: "Rewards dashboard" }] }];
+    return ["workspace", "operations"].map((group) => ({
+      title: group === "workspace" ? "Rent Rewards" : "Operations",
+      links: REWARDS_WORKSPACE_NAV.filter((item) => item.group === group).map((item) => ({
+        href: item.href, label: item.label, exact: item.href === "/admin/rewards",
+      })),
+    }));
   }
   if (surface === "careers") {
     return ADMIN_NAV_SECTIONS.map((section) => ({

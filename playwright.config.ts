@@ -81,12 +81,12 @@ export default defineConfig({
     // NOT live Auth, API or ledger evidence (that is staging acceptance).
     ...(REWARDS_PREVIEW ? [{
       name: "rewards-preview",
-      testMatch: /rewards-preview\/.*\.spec\.ts/,
+      testMatch: [/rewards-preview\/.*\.spec\.ts/, /rewards-daily-workspace\.spec\.ts/],
       use: { ...devices["Desktop Chrome"], baseURL: REWARDS_PREVIEW_URL },
     },
     {
       name: "rewards-preview-mobile",
-      testMatch: /rewards-preview\/.*\.spec\.ts/,
+      testMatch: [/rewards-preview\/.*\.spec\.ts/, /rewards-daily-workspace\.spec\.ts/],
       use: { ...devices["Pixel 7"], baseURL: REWARDS_PREVIEW_URL },
     }] : []),
   ],
@@ -115,6 +115,10 @@ export default defineConfig({
       stderr: "pipe" as const,
       env: {
         ACCQUI_REWARDS_DESIGN_PREVIEW: "true",
+        ACCQUI_PRODUCT_SURFACE: "rewards",
+        NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE: "rewards",
+        ACCQUI_BROWSER_IDENTITY_MODE: "identity-platform",
+        REWARDS_SUPER_ADMIN_OPERATIONS_ENABLED: "true",
         REWARDS_RENT_EVIDENCE_ENABLED: "true",
         REWARDS_API_BASE_URL: "http://127.0.0.1:9",
         ACCQUI_NEXT_DIST_DIR: ".next-rewards-preview",

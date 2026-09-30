@@ -1,0 +1,20 @@
+/** Product-scoped destinations. These links never grant operational authority. */
+export const REWARDS_WORKSPACE_NAV = [
+  { href: "/admin/rewards", label: "Daily workspace", group: "workspace" },
+  { href: "/admin/rewards/partners", label: "Businesses", group: "workspace" },
+  { href: "/admin/rewards/offers", label: "Offers & deals", group: "workspace" },
+  { href: "/admin/rewards/rent", label: "Rent evidence", group: "workspace" },
+  { href: "/admin/rewards/ledger", label: "Points ledger", group: "workspace" },
+  { href: "/admin/rewards/redemptions", label: "Redemptions", group: "workspace" },
+  { href: "/admin/rewards/members", label: "Members", group: "workspace" },
+  { href: "/admin/rewards/events", label: "Events & tickets", group: "workspace" },
+  { href: "/admin/rewards/messages", label: "Messages & support", group: "operations" },
+  { href: "/admin/rewards/audit", label: "Activity log", group: "operations" },
+  { href: "/admin/rewards/economics", label: "Rules & settings", group: "operations" },
+] as const;
+
+export function workspaceDestination(pathname: string) {
+  return [...REWARDS_WORKSPACE_NAV].reverse().find((item) =>
+    pathname === item.href || (item.href !== "/admin/rewards" && pathname.startsWith(`${item.href}/`)),
+  );
+}
