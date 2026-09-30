@@ -67,6 +67,19 @@ Lint has 23 existing warnings and no errors. No validation gate has been
 suppressed. The final Rewards-only webpack build passed; its executable output
 inventory scanned 642 files without forbidden Supabase configuration.
 
+Fresh CI on initial web commit `f23a9e6` stopped at a newly published gRPC
+dependency advisory, before application checks. The follow-up changes only the
+root and dispatcher lockfile entries from 1.14.4 to 1.14.5; no audit gate is
+weakened. Clean-cache audits are zero for the application, property worker and
+dispatcher. Re-run exact-commit CI after that patch. Dependency-only remediation
+does not activate or migrate the paused Property AI product.
+
+The backend staging build `4c0fbe55-2e67-4d5b-a5cf-498941745855` was cancelled
+before image promotion after the dependency review. Do not use it as accepted
+release evidence. The existing dedicated builder has source-bucket viewing
+authority; using it requires no new IAM grant. Production traffic was inspected
+again and remains on the previous accepted revisions.
+
 The current automated evidence contract accepts self-paid rent for the current
 or previous month, with same-month payment and monthly rent between GBP 200 and
 5,000. Sponsored/prepaid rent is not silently accepted. Uploading an arbitrary
