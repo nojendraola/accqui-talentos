@@ -161,6 +161,43 @@ complete on the strength of these schema and health receipts.
 
 ## Release order
 
+### Default-off hosted API checkpoint
+
+The pinned backend image is now deployed to the no-traffic staging revision
+`accqui-rewards-api-staging-club-dark0930`, tagged `renter-club-dark`, with its
+original environment and full deployment-contract probe preserved. New club
+and referral capabilities remain off. Normal API traffic and all pre-existing
+tags were verified/restored to their previous mapping. Production is unchanged.
+
+The plan-default `scripts/staging/renter-club-dark-auth-smoke.mjs` made a genuine
+synthetic GCP sign-in and passed nine default-off checks, including an actual
+zero balance and disabled-route no-store responses. **Its cleanup failed with
+503**, so this is not accepted hosted end-to-end evidence. The exact Auth
+identity was removed and its Rewards member is closed, with zero evidence or
+ledger effects, but personal-data erasure remains pending. No further identity
+fixture should be created until the bounded recovery is verified.
+
+A read-only candidate-union check found 16 unrelated pending accounts besides
+the fixture. The batch retry was not called. The backend branch prepares an
+exact-member, already-closed retry with a locked state guard; it must pass
+exact-source CI and dark acceptance before use. This work adds no new secret
+grant, funding, production traffic or enabled feature.
+
+The initial staging merchant inventory found no reusable synthetic offer or
+funding attestation. The existing test pool has 4,100 available points, with no
+top-up made. Clearly labelled synthetic provenance and bounded use of existing
+test points still need founder confirmation before enabled hosted acceptance.
+Do not replace missing hosted proof with direct database evidence or balances.
+
+The backend bounded-recovery patch passed 423 unit/HTTP/harness checks, all
+nine real PostgreSQL 16 deletion integration cases and the exact retry under
+the restricted API role. The web dark-auth harness has six local safety tests,
+including uncertain provider creation, collision refusal and the distinction
+between Auth-only removal and full Rewards erasure. Hosted recovery is still
+pending. Web Events CI passed on `85546a7`; the general web/browser job remains
+running at this checkpoint. No repeated migration, feature switch or real
+payment is justified by these partial gates.
+
 1. Freeze implementation, commit/push both combined branches and open linked
    PRs. Require fresh CI, Staging gate and container-smoke success on each exact
    SHA. Attach immutable image digests only after those source checks pass.
