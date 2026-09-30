@@ -54,9 +54,9 @@ Results are synthetic/local unless explicitly marked public read-only:
 
 | Check | Evidence | Does not prove |
 | --- | --- | --- |
-| Web unit suite | 1,813 passing tests in 130 files | Hosted identities or production fulfilment |
+| Web unit suite | 1,816 passing tests in 131 files | Hosted identities or production fulfilment |
 | Rewards boundary suite | 517 passing tests in 43 files | A live GCP request or merchant applying an offer |
-| API unit suite | 381 passing tests | Real PostgreSQL where suites require opt-in |
+| API unit suite | 398 passing tests, including 17 installed-package UUID compatibility cases | Real PostgreSQL where suites require opt-in |
 | Full-schema PostgreSQL 17 | 59 passing club/full-schema referral/HTTP/contract tests; non-superuser migration/grants, isolation, replay, no club/referral ledger writes, lifetime-cap removal and funded-budget checks; 212 grant checks on each of four fixture databases | Cloud SQL operator permissions or a deployed migration |
 | Desktop/mobile browser components | 14 passing fixture tests; 2 optional local-server cases skipped; real menu/component interaction and CSS with all fixture HTTP intercepted locally | Hosted login, document processing or financial acceptance |
 | Static/build checks | App/backend and E2E TypeScript, ESLint, trust gate, API bundle and Next production build pass | Exact pushed-SHA CI or Cloud Run acceptance |
@@ -79,6 +79,38 @@ before image promotion after the dependency review. Do not use it as accepted
 release evidence. The existing dedicated builder has source-bucket viewing
 authority; using it requires no new IAM grant. Production traffic was inspected
 again and remains on the previous accepted revisions.
+
+The backend follow-up patches gRPC and brace-expansion lock entries and scopes
+UUID 11.1.1 only to gaxios 6 and teeny-request 9. Its clean-cache audit reports
+zero vulnerabilities, actual CommonJS consumer/buffer-bound checks pass, and
+backend TypeScript and bundling pass. Fresh CI is still required on that SHA.
+
+Read-only Cloud SQL inventory confirms staging is PostgreSQL 16. A separate
+cached-image check on actual PostgreSQL 16.15 passed the same 59 tests, with
+212 grant checks on each of four fixture databases and no skips. Only the
+disposable image selector changed; migration SQL and assertions were unchanged.
+Containers/networks were removed afterwards. This version-matched local result
+still does not certify the live Cloud SQL migration operator's authority.
+
+The private read-only staging execution
+`accqui-club-readonly-preflight-20260930-ljqqp` completed successfully on the
+existing accepted image. In a read-only transaction it reconciled all 24
+registered migration filenames/checksums, identified exactly 025/026 as pending,
+and checked the actual operator's schema-create, table-trigger/ownership and
+reader-creation preconditions. The referral reader does not yet exist. No DDL
+or runtime grant was applied. Its manifest digest is
+`99b2cb9046bc3f930b8469d2b7af9d0c4b1d9984f5ea128679b304e3816fb6b3`.
+This is preflight evidence, not proof that either new migration is deployed.
+The short-lived diagnostic job was deleted after its successful execution;
+the fixed-schema Cloud Logging evidence and local job manifest are retained.
+
+The web Events CI on `8fb485a` failed before browser assertions: Next 16.3.8's
+default development font loader could not start the server. Playwright now uses
+the documented webpack development transport for both test servers, preserving
+all fonts, production startup, assertions and readiness limits. The 43 local
+synthetic Events journey tests and three transport-config tests pass. The
+connected Events service/payment/scanner CI matrix is still required; these
+sample results do not certify a real charge or live fulfilment.
 
 The current automated evidence contract accepts self-paid rent for the current
 or previous month, with same-month payment and monthly rent between GBP 200 and

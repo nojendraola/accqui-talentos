@@ -6,7 +6,7 @@
 //   3. tests/e2e/wizard-resilience.spec.ts — wizard brand-row sign-in + chip aria-checked CSS
 //   4. tests/e2e/accessibility.spec.ts    — axe-core smoke test on public routes
 //
-// Tests run against the local Next 15 dev server which the webServer config
+// Tests run against the local Next dev server which the webServer config
 // auto-starts (and reuses if already running). Only Chromium is wired up at
 // this stage — the existing fix scope is layout/behaviour and runs the same
 // across engines; adding Firefox/WebKit can come later if cross-browser issues
@@ -53,8 +53,7 @@ export default defineConfig({
 
   use: {
     baseURL: BASE_URL,
-    // 15s per action / 30s per assertion is generous for a Next 15 dev build
-    // (turbopack first-render compile can take a beat).
+    // 15s per action / 30s per assertion allows for dev first-render compilation.
     actionTimeout: 15_000,
     navigationTimeout: 30_000,
     // Capture artefacts on failure for debugging — none on success.
@@ -93,9 +92,13 @@ export default defineConfig({
 
   webServer: [
     {
-      command: PRODUCTION_SERVER ? `npx next start -p ${new URL(BASE_URL).port || "3000"}` : "npm run dev",
+      // Next 16.3.8's default Turbopack fails before browser tests in the
+      // next/font/google Outfit module ("queries have exactly one entry").
+      // The documented --webpack dev transport keeps the fonts and tests intact;
+      // production builds and next start remain unchanged.
+      command: PRODUCTION_SERVER ? `npx next start -p ${new URL(BASE_URL).port || "3000"}` : "npm run dev -- --webpack",
       url: BASE_URL,
-      // Cold-start budget for `next dev` first compile (turbopack).
+      // Cold-start budget for `next dev` first compile.
       timeout: 120_000,
       // Reuse an already-running dev server when iterating locally.
       reuseExistingServer: !isCI,
@@ -107,7 +110,7 @@ export default defineConfig({
       stderr: "pipe",
     },
     ...(REWARDS_PREVIEW ? [{
-      command: `npx next dev --port ${REWARDS_PREVIEW_PORT}`,
+      command: `npx next dev --webpack --port ${REWARDS_PREVIEW_PORT}`,
       url: `${REWARDS_PREVIEW_URL}/app/rent`,
       timeout: 120_000,
       reuseExistingServer: !isCI,
