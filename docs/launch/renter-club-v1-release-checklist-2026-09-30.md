@@ -189,7 +189,7 @@ top-up made. Clearly labelled synthetic provenance and bounded use of existing
 test points still need founder confirmation before enabled hosted acceptance.
 Do not replace missing hosted proof with direct database evidence or balances.
 
-The backend bounded-recovery patch passed 423 unit/HTTP/harness checks, all
+The backend bounded-recovery patch passed 426 unit/HTTP/harness checks, all
 nine real PostgreSQL 16 deletion integration cases and the exact retry under
 the restricted API role. The web dark-auth harness has six local safety tests,
 including uncertain provider creation, collision refusal and the distinction
@@ -197,6 +197,11 @@ between Auth-only removal and full Rewards erasure. Hosted recovery is still
 pending. Web Events CI passed on `85546a7`; the general web/browser job remains
 running at this checkpoint. No repeated migration, feature switch or real
 payment is justified by these partial gates.
+
+Backend follow-up review additionally tightened non-JSON/chunked transport,
+null selectors and UUID canonicalisation. Its production-equivalent HTTP error
+mapping is tested. The real-PG receipt covers the unchanged SQL/locked guard;
+fresh exact-SHA CI and hosted recovery remain required for the final patch.
 
 1. Freeze implementation, commit/push both combined branches and open linked
    PRs. Require fresh CI, Staging gate and container-smoke success on each exact
