@@ -18,7 +18,7 @@ export function OfferList({ partner, now }: { partner: ShowcasePartner; now: Pic
     return <div key={offer.title}>
       <span>Open offer</span>{isOfferRunning(offer, now) ? <em className="market-showcase-today">Offer today</em> : null}
       <strong>{offer.title}</strong>
-      <p>{offer.when ? `${offer.when}. ` : ""}{offer.conditions} Mention Accqui when you pay.</p>
+      <p>{offer.when ? `${offer.when}. ` : ""}{offer.conditions} Sign in and verify rent before redeeming. Check the current offer in your Rewards account.</p>
       {limit ? <p className="market-showcase-limit">{limit}</p> : null}
     </div>;
   })}</div>;
@@ -33,8 +33,8 @@ export function PartnerLogo({ partner, large = false }: { partner: ShowcasePartn
 export function OfferSteps({ onPartnerPage = false }: { onPartnerPage?: boolean }) {
   return <ol className="market-showcase-steps" aria-label="How to use an offer">
     <li><b>1</b><span><strong>{onPartnerPage ? "Check the hours" : "Choose a place"}</strong>{onPartnerPage ? "Opening hours are above. Check them before you travel." : "Filter by what’s open now or has its offer today."}</span></li>
-    <li><b>2</b><span><strong>Mention Accqui when you pay</strong>Tell the staff before you pay. No app, account or points needed.</span></li>
-    <li><b>3</b><span><strong>Enjoy the discount</strong>Each business confirms which items are included. Offers run {SHOWCASE_OFFER_WINDOW_LABEL}.</span></li>
+    <li><b>2</b><span><strong>Sign in and verify rent</strong>Rent verification is required before any offer redemption. Standard offers then cost zero points, with no minimum points balance.</span></li>
+    <li><b>3</b><span><strong>Redeem while staff are ready</strong>Open the current offer, tap Redeem and confirm staff are ready. Show the live confirmation before paying normally. Published showcase dates: {SHOWCASE_OFFER_WINDOW_LABEL}.</span></li>
   </ol>;
 }
 

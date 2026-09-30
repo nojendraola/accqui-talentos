@@ -26,23 +26,31 @@ describe("rent evidence policy", () => {
   });
 
   it("bounds selectable months and dates relative to today", () => {
-    expect(earliestRentMonth(now)).toBe("2025-10");
-    expect(latestRentMonth(now)).toBe("2026-10");
-    expect(latestPaymentDate(now)).toBe("2026-09-23");
-    expect(latestRentMonth(new Date("2026-12-15T00:00:00Z"))).toBe("2027-01");
+    expect(earliestRentMonth(now)).toBe("2026-08");
+    expect(latestRentMonth(now)).toBe("2026-09");
+    expect(latestPaymentDate(now)).toBe("2026-09-22");
+    expect(latestRentMonth(new Date("2026-12-15T00:00:00Z"))).toBe("2026-12");
+    expect(earliestRentMonth(new Date("2027-01-01T00:00:00Z"))).toBe("2026-12");
   });
 
   it.each([
     ["tenancyMonth", { tenancyMonth: "2024-01" }],
     ["tenancyMonth", { tenancyMonth: "2026-13" }],
+    ["tenancyMonth", { tenancyMonth: "2026-10" }],
     ["paymentDate", { paymentDate: "2026-02-30" }],
     ["paymentDate", { paymentDate: "2026-12-01", tenancyMonth: "2026-10" }],
     ["paymentDate", { paymentDate: "2026-01-10" }],
+    ["paymentDate", { paymentDate: "2026-08-31" }],
+    ["paymentDate", { paymentDate: "2026-09-23" }],
     ["amountPounds", { amountPounds: "0" }],
     ["amountPounds", { amountPounds: "12.345" }],
     ["amountPounds", { amountPounds: "abc" }],
+    ["amountPounds", { amountPounds: "199.99" }],
+    ["amountPounds", { amountPounds: "5000.01" }],
     ["recipientType", { recipientType: "bank" }],
     ["payerType", { payerType: "employer" }],
+    ["payerType", { payerType: "parent_or_sponsor" }],
+    ["payerType", { payerType: "friend_or_housemate" }],
     ["recipientName", { recipientName: "A" }],
     ["recipientName", { recipientName: "学生公寓" }],
   ])("reports %s for %j", (field, patch) => {
@@ -53,6 +61,12 @@ describe("rent evidence policy", () => {
 
   it("allows accented Latin recipient names", () => {
     expect(validateRentEvidence({ ...valid, recipientName: "José O'Neill & Søn" }, png, now).ok).toBe(true);
+  });
+
+  it("accepts the previous month and exact supported amount boundaries", () => {
+    for (const amountPounds of ["200", "5000"]) {
+      expect(validateRentEvidence({ ...valid, tenancyMonth: "2026-08", paymentDate: "2026-08-01", amountPounds }, png, now).ok).toBe(true);
+    }
   });
 
   it.each([

@@ -8,6 +8,7 @@ import {
   isVisitCheckInEnabled,
 } from "@/lib/rewards/gateway";
 import { getRewardsViewModel } from "@/lib/rewards/view-model";
+import { isRenterClubEnabled } from "@/lib/rewards/renter-club-contract";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,8 @@ export default async function RewardsLayout({ children }: { children: React.Reac
         availablePoints={points.mode === "unavailable" ? null : points.available}
         pointsLabel={points.mode === "sample" ? "Sample" : "Available"}
         showJourneys={isVisitCheckInEnabled()}
+        showLocalOffers={isRenterClubEnabled()}
+        showReferrals={process.env.REWARDS_REFERRAL_ATTRIBUTION_ENABLED === "true"}
       >
         {children}
       </RewardsShell>
@@ -42,9 +45,11 @@ export default async function RewardsLayout({ children }: { children: React.Reac
   // Both reads share the cached Cloud SQL-backed balance request. A SIGNED-IN
   // member sees the authoritative balance (WEB-01), or "—" when it cannot be
   // read. Never a sample figure.
-  const [profile, rewards] = await Promise.all([
+  const [profile, rewards] = await Promise.allSettled([
     getRewardsMemberProfile(current.identity),
     getRewardsViewModel(),
   ]);
-  return <RewardsShell displayName={profile.displayName} availablePoints={rewards.mode === "unavailable" ? null : rewards.balance.available} showJourneys={isVisitCheckInEnabled()}>{children}</RewardsShell>;
+  // A read outage is unknown, not a fabricated name/balance or a whole-page
+  // crash. Authenticated children enforce their own API access independently.
+  return <RewardsShell displayName={profile.status === "fulfilled" ? profile.value.displayName : "Member"} availablePoints={rewards.status === "fulfilled" && rewards.value.mode === "live" ? rewards.value.balance.available : null} showJourneys={isVisitCheckInEnabled()} showLocalOffers={isRenterClubEnabled()} showReferrals={process.env.REWARDS_REFERRAL_ATTRIBUTION_ENABLED === "true"}>{children}</RewardsShell>;
 }

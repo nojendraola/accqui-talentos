@@ -34,7 +34,10 @@ jobs:
   test:
     name: Lint, typecheck, unit tests, build, Playwright
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Cold Chromium installation took >7 minutes on PR157; all earlier gates
+    # passed but the job timed out during Playwright. Keep every check enabled
+    # and allow a bounded cold-cache run to finish instead of accepting it.
+    timeout-minutes: 35
 
     env:
       CI: "true"
@@ -128,6 +131,9 @@ jobs:
         # no npm script, and vitest.config.ts scopes `include` to tests/unit/**,
         # so this step cannot pick them up by accident.
         run: npm run test:unit
+
+      - name: Rewards boundary contracts
+        run: npm run test:rewards-boundary
 
       - name: Build
         run: npm run build

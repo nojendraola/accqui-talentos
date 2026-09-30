@@ -215,7 +215,8 @@ export function RentEvidenceForm() {
       <div className="rent-upload-intro">
         <span className="rewards-kicker">Free for renters · checked automatically</span>
         <h2 id={`${formId}-title`}>Submit rent evidence</h2>
-        <p>Tell us about one month’s rent and add a screenshot, receipt or statement that shows the payment. We check the document automatically, usually in a few moments. At launch, you earn 1 point for each whole £1 of verified rent, up to 1,500 points per rent month and 3,000 points during the pilot.</p>
+        <p>Tell us about one month’s rent and add a screenshot, receipt or statement that shows the payment. We check the document automatically, usually in a few moments. You earn 1 point for each whole £1 of eligible verified rent, up to 1,500 points per rent month, with one award per month. Accepted points are available immediately, subject to the funded rewards pool.</p>
+        <p>Current automated checks support £200–£5,000 of rent you paid yourself, for this month or the previous month, paid within that same month. Sponsored payments and prepaid periods are not supported yet. Upload evidence of a completed payment, not a payment request.</p>
       </div>
 
       {errorList.length > 0 ? (
@@ -258,7 +259,7 @@ export function RentEvidenceForm() {
         <fieldset className="rent-choice" disabled={busy} aria-describedby={described("payerType")}>
           <legend>Who made the payment?</legend>
           <div className="rent-choice__grid" id={fieldId("payerType")}>
-            {RENT_PAYER_TYPES.map(([value, label]) => (
+            {RENT_PAYER_TYPES.filter(([value]) => value === "self").map(([value, label]) => (
               <label key={value} className={draft.payerType === value ? "is-selected" : undefined}>
                 <input type="radio" name="payerType" value={value} checked={draft.payerType === value} onChange={() => update("payerType", value)} />
                 <span>{label}</span>

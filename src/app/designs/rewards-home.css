@@ -2739,6 +2739,10 @@ body:has(.rewards-home) .play-cookies a {
 .partner-portal--accqui .partner-portal__nav a[aria-current="page"] { background:#26765f; }
 .partner-portal--accqui .portal-kicker { color:#26765f; }
 .partner-portal--accqui .partner-portal__content > h1 { font-size:clamp(38px,4.6vw,62px); font-weight:560; letter-spacing:-.055em; }
+.partner-portal--accqui .partner-records { display:grid; gap:12px; list-style:none; padding:0; margin:20px 0 0; }
+.partner-portal--accqui .partner-records > li { border:1px solid #d5ddd7; border-radius:14px; padding:18px; background:#fbfcfa; }
+.partner-portal--accqui .partner-records p { color:#5b6661; font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
+.partner-portal--accqui .partner-records form { margin-top:12px; }
 .partner-portal--accqui .partner-panel,
 .partner-portal--accqui .partner-metrics article { border-color:#d5ddd7; border-radius:14px; box-shadow:0 15px 40px rgba(15,17,30,.035); }
 .partner-portal--accqui .partner-panel,

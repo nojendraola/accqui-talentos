@@ -1,0 +1,128 @@
+# Renter club — release evidence and remaining gates
+
+## Status
+
+Implementation and local validation, not a production release. No production
+configuration, migration, traffic, catalogue record or ledger was changed by
+this work. Careers and the paused product areas are outside this release.
+
+Integration branches:
+
+- Web: `codex/rewards-renter-club-v1`, based on `e216755` (workspace PR #157).
+- API: `codex/rewards-renter-club-api-v1`, based on `8c2f649` (workspace PR #50).
+
+The combined branches include that existing workspace. Do not build a duplicate
+dashboard or merge the old web PR on the basis of its cancelled CI job. PR #157
+hit its 20-minute job timeout; the new workflow keeps all gates and permits a
+bounded 35-minute cold-cache run. Old API checks do not certify new migrations.
+
+## What is connected
+
+- Existing GCP account/session, catalogue, automated evidence and ledger remain
+  authoritative. A raw upload is not acceptance and a browser balance is never
+  authority.
+- Verified renters use standard offers without a points cost or minimum
+  balance. Returning users open an offer, tap Redeem, then confirm staff are
+  ready. Published terms, capacity, per-member limits and the server clock still
+  apply. Replays reuse the original activation and consume no extra capacity.
+- Priced rewards remain a separate funded ledger flow and now enforce verified
+  rent under the controlled club capability, including staff validation.
+- The membership card uses the real member profile, membership reference and
+  ledger overview. It is not a payment credential, scanner credential or an
+  implemented Apple/Google Wallet pass.
+- Partners see customer activations separately from business-confirmed honoured
+  benefits, unique members, repeat members and optional customer-declared spend
+  bands. The rolling 30-day summary is not extrapolated from the latest 100 rows.
+  Rent evidence, contact details and member identities are not returned.
+- Referral sharing and explicit attribution are implemented. No welcome or
+  referral points, cap, funding, contact import or automatic invitation is enabled.
+- Mobile navigation retains four primary destinations (Home, Discover, Rewards,
+  Rent). Enabled local-offer history and referrals remain in the shared menu;
+  disabled features never become links. Failed profile/balance reads display a
+  generic member label and unknown balance, not sample points or a shell crash.
+- Already-issued owned stand vouchers keep their original terms, using the
+  fixed server boundary `2026-09-30T20:00:08.000Z`. Invalid/missing issue times
+  do not grant that exception. New vouchers require verified rent.
+- The approved lifetime-ceiling removal is tied to the club rollout. One point
+  per whole eligible verified GBP, the 1,500 monthly cap, one award/month,
+  immediate confirmation and funded-pool checks remain. Historical ledger
+  entries are untouched; removing the ceiling does not top up the pool.
+
+## Local evidence
+
+Results are synthetic/local unless explicitly marked public read-only:
+
+| Check | Evidence | Does not prove |
+| --- | --- | --- |
+| Web unit suite | 1,813 passing tests in 130 files | Hosted identities or production fulfilment |
+| Rewards boundary suite | 517 passing tests in 43 files | A live GCP request or merchant applying an offer |
+| API unit suite | 381 passing tests | Real PostgreSQL where suites require opt-in |
+| Full-schema PostgreSQL 17 | 59 passing club/full-schema referral/HTTP/contract tests; non-superuser migration/grants, isolation, replay, no club/referral ledger writes, lifetime-cap removal and funded-budget checks; 212 grant checks on each of four fixture databases | Cloud SQL operator permissions or a deployed migration |
+| Desktop/mobile browser components | 14 passing fixture tests; 2 optional local-server cases skipped; real menu/component interaction and CSS with all fixture HTTP intercepted locally | Hosted login, document processing or financial acceptance |
+| Static/build checks | App/backend and E2E TypeScript, ESLint, trust gate, API bundle and Next production build pass | Exact pushed-SHA CI or Cloud Run acceptance |
+| Standalone output inventory | No forbidden Rewards Supabase configuration in executable output | Whole-platform/Careers migration or live runtime-secret inventory |
+| Production catalogue | Public read-only GETs returned 16 partners and 22 zero-cost/standard offers | Valid commercial attestations, eligible member redemption or funding balance |
+
+Lint has 23 existing warnings and no errors. No validation gate has been
+suppressed. The final Rewards-only webpack build passed; its executable output
+inventory scanned 642 files without forbidden Supabase configuration.
+
+The current automated evidence contract accepts self-paid rent for the current
+or previous month, with same-month payment and monthly rent between GBP 200 and
+5,000. Sponsored/prepaid rent is not silently accepted. Uploading an arbitrary
+screenshot alone does not prove a qualifying payment.
+
+Database tests use the actual 025/026 migrations and runtime grants in disposable
+local clusters. The added Linux CI job runs both full-schema files, the actual
+priced repository tests and HTTP boundary tests. Treat green CI on the exact
+new commit as required; do not substitute old PR results or fixture screenshots.
+
+## Release order
+
+1. Freeze implementation, commit/push both combined branches and open linked
+   PRs. Require fresh CI, Staging gate and container-smoke success on each exact
+   SHA. Attach immutable image digests only after those source checks pass.
+2. Inspect staging revisions/config and coordinate shared API use. Build API
+   through the documented Cloud Build pipeline with `_APPLY=0`; build web with
+   both new flags false. Preserve the existing deployment-contract startup probe
+   and every accepted Events capability.
+3. Back up the target database. Inspect checksums and pending registry versions;
+   allow only additive 025/026. Preflight schema/trigger ownership and the bounded
+   referral-reader role creation/ownership transfer using the actual migration
+   identity. Do not infer Cloud SQL superuser authority from local Docker tests.
+   Never repair permissions with Owner, Editor, broad IAM or BYPASSRLS.
+4. Apply the accepted image's migrations and grants in staging and run the grant
+   verifier. Deploy default-off, pinned no-traffic candidates. Require dark smoke
+   and unchanged Events probes before enabling either feature for isolated tests.
+5. Temporarily enable `renter-club` and `referral-attribution` in the API allowlist;
+   set web `REWARDS_RENTER_CLUB_ENABLED=true` and
+   `REWARDS_REFERRAL_ATTRIBUTION_ENABLED=true`. API and rent-processing worker
+   must agree on the lifetime-cap option; preserve their unrelated capabilities.
+   Never replace the full current environment with an unreconciled template.
+6. Run hosted synthetic acceptance: GCP login, unauthenticated refusal, evidence
+   upload/processor/award, zero-balance activation, three taps, unchanged ledger,
+   stale quote, capacity race, replay, cross-member/business isolation, expiry,
+   partner honour, attribution/referral milestones, old/new stand passes, account
+   closure/retention and rollback. Verify no synthetic record is public. Retire
+   fixtures and return temporary flags to their prior accepted values.
+7. Inspect every live offer's agreed terms, dates, capacity and attestation. Do
+   not invent attestations or convert an existing priced reward to make it work.
+   Reconcile the existing rent pool without replenishing it or funding referrals.
+8. Promote only the same accepted immutable candidates after all required checks
+   pass. Use backup, exact migration/grant scope, dark checks and explicit traffic
+   rollback. Preserve Careers, Property AI, move-in, visits, banking, mobile and
+   Events authority. No real charge is an acceptance shortcut.
+
+## Rollback
+
+Freeze new mutations, disable the new web flags and API/worker club/referral
+capabilities, then restore the previous pinned images and configuration. Keep
+additive records and historical awards; never reverse accepted points by editing
+history or delete original vouchers. The default-off processor retains its old
+lifetime guard, so document that temporary rollback consequence rather than
+silently promising new awards. Reconcile any accepted GCP writes before a wider
+authority rollback. Do not delete Supabase or re-enable its Rewards writers.
+
+Record release source SHAs, migration checksums, Cloud Build IDs, image digests,
+revisions, hosted test outcomes and restored flag values in the eventual release
+manifest. This checklist is not that manifest and is not evidence of deployment.

@@ -49,42 +49,41 @@ function validDay(day: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day;
 }
 
-/** Latest selectable rent month: next month, because rent is often paid in advance. */
+/** Match the API's current automated eligibility window; do not promise future rent. */
 export function latestRentMonth(now = new Date()): string {
-  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
-  return next.toISOString().slice(0, 7);
+  return now.toISOString().slice(0, 7);
 }
 
-/** Earliest selectable rent month: eleven months back from the current month. */
+/** The API currently verifies this month or the previous UTC month only. */
 export function earliestRentMonth(now = new Date()): string {
-  const earliest = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1));
+  const earliest = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
   return earliest.toISOString().slice(0, 7);
 }
 
-/** Latest payment date: today in UTC plus one day of timezone tolerance. */
+/** Future payment dates are rejected by the authoritative API. */
 export function latestPaymentDate(now = new Date()): string {
-  return new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return now.toISOString().slice(0, 10);
 }
 
 export function rentEvidenceFieldsAt(now: Date) {
   return z.object({
     tenancyMonth: z.string().regex(MONTH, "Choose the month this rent covers.")
-      .refine((value) => monthIndex(value) >= monthIndex(earliestRentMonth(now)) && monthIndex(value) <= monthIndex(latestRentMonth(now)), "Choose a rent month from the last year or next month."),
+      .refine((value) => monthIndex(value) >= monthIndex(earliestRentMonth(now)) && monthIndex(value) <= monthIndex(latestRentMonth(now)), "Choose this month or the previous month."),
     paymentDate: z.string().refine(validDay, "Enter the date the payment was made.")
       .refine((value) => value <= latestPaymentDate(now), "The payment date cannot be in the future."),
-    amountPounds: z.coerce.number({ error: "Enter the amount paid." }).positive("Enter the amount paid.").max(100_000, "Enter the amount paid in pounds, up to £100,000.")
+    amountPounds: z.coerce.number({ error: "Enter the amount paid." }).min(200, "Automated checks currently support monthly rent from £200.").max(5_000, "Automated checks currently support monthly rent up to £5,000.")
       .refine((value) => Math.abs(Math.round(value * 100) - value * 100) < 1e-6, "Use pounds and pence, for example 725.50."),
     recipientType: z.enum(recipientTypes, { error: "Choose who received the rent." }),
-    payerType: z.enum(payerTypes, { error: "Choose who made the payment." }),
+    payerType: z.enum(payerTypes, { error: "Choose who made the payment." })
+      .refine((value) => value === "self", "Automated checks currently support rent you paid yourself. Sponsored payments are not supported yet."),
     recipientName: z.string().trim().min(2, "Enter the name shown on the payment.").max(160, "Use 160 characters or fewer.")
       .regex(LATIN_NAME, "Use the recipient name in English letters, as it appears on the payment."),
   }).superRefine((value, context) => {
-    // A payment for a month is normally made shortly before or during it.
-    // Anything far outside that window is almost certainly the wrong month.
+    // Match the API's deterministic rule rather than widening eligibility here.
     if (!MONTH.test(value.tenancyMonth) || !DAY.test(value.paymentDate)) return;
     const gap = monthIndex(value.paymentDate.slice(0, 7)) - monthIndex(value.tenancyMonth);
-    if (gap < -2 || gap > 2) {
-      context.addIssue({ code: "custom", path: ["paymentDate"], message: "The payment date should be close to the rent month. Check both dates." });
+    if (gap !== 0) {
+      context.addIssue({ code: "custom", path: ["paymentDate"], message: "The payment must be made in the rent month for the current automated check." });
     }
   });
 }

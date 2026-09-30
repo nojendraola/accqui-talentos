@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import {
   ArrowRight,
   BadgeCheck,
@@ -23,6 +24,8 @@ import { WonVouchers } from "@/components/rewards/WonVouchers";
 import { VisitCheckInForm } from "@/components/rewards/VisitCheckInForm";
 import { RentEvidencePanel } from "@/components/rewards/RentEvidencePanel";
 import { OfferDetailPage, VoucherPage } from "@/components/rewards/RedemptionPages";
+import { RenterClubConfirmationPage, RenterClubHistoryPage, RenterClubMembership } from "@/components/rewards/RenterClubPages";
+import { isRenterClubEnabled } from "@/lib/rewards/renter-club-contract";
 import { DeleteAccountForm } from "@/components/rewards/DeleteAccountForm";
 import { isRewardsAccountDeletionEnabled } from "@/lib/rewards/account-deletion";
 import { after } from "next/server";
@@ -44,7 +47,7 @@ type Props = { params: Promise<{ section?: string[] }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const section = (await params).section?.[0] ?? "home";
-  const names: Record<string, string> = { discover: "Discover", rewards: "Rewards", journeys: "Journeys", rent: "Rent rewards", activity: "Points activity", account: "Your account", partner: "Partner", offer: "Reward", vouchers: "Your voucher" };
+  const names: Record<string, string> = { discover: "Discover", rewards: "Rewards", "local-offers": "Your local offers", journeys: "Journeys", rent: "Rent rewards", activity: "Points activity", account: "Your account", partner: "Partner", offer: "Reward", vouchers: "Your voucher" };
   return { title: names[section] ?? "Rewards" };
 }
 
@@ -59,7 +62,7 @@ function BalanceCard({ rewards }: { rewards: RewardsViewModel }) {
       <div className="rewards-balance-card__top"><span>Your Accqui Points</span><Sparkles size={20} /></div>
       <strong>{rewards.mode === "unavailable" ? "—" : rewards.balance.available.toLocaleString()}</strong>
       <p>{rewards.mode === "unavailable" ? "Live balance is temporarily unavailable" : `About £${(rewards.balance.available / 200).toFixed(2)} in reference value`}</p>
-      <div className="rewards-balance-card__split"><span><b>{rewards.balance.pending.toLocaleString()}</b> pending</span><span><b>{ready}</b> rewards ready</span></div>
+      <div className="rewards-balance-card__split"><span><b>{rewards.balance.pending.toLocaleString()}</b> pending</span><span><b>{ready}</b> rewards within balance</span></div>
       <Link href="/app/rewards">Use your points <ArrowRight size={17} /></Link>
     </section>
   );
@@ -76,6 +79,7 @@ function HomePage({ rewards, won }: { rewards: RewardsViewModel; won?: React.Rea
   return <>
     <div className="rewards-preview-bar"><BadgeCheck size={17} /><span>{rewards.mode === "live" ? "Your balance and activity are loaded from Accqui’s governed Rewards ledger." : rewards.mode === "preview" ? "Design preview: sample content is isolated from real accounts." : "The Rewards service is temporarily unavailable. No sample balance is being shown in its place."}</span></div>
     <PageHead eyebrow="Welcome back" title="Make renting feel more rewarding." copy="Discover good places nearby, earn from eligible activity and keep every point easy to understand." action={<Link className="rewards-head-link" href="/app/activity">Points activity <ChevronRight size={17} /></Link>} />
+    <RenterClubMembership rewards={rewards} />
     {won}
     <div className="rewards-hero-grid"><BalanceCard rewards={rewards} /><section className="rewards-rent-card"><span className="rewards-card-icon"><Building2 size={22} /></span><div><span>Rent rewards</span><h2>Earn points for paying rent</h2><p>Add evidence for one month’s rent. Earn 1 point for each whole £1 verified, up to 1,500 points per month, ready to spend when the checks pass.</p></div><Link href="/app/rent">Submit rent evidence <ArrowRight size={17} /></Link></section></div>
     <div className="rewards-section-head"><div><span>Picked for your area</span><h2>Worth stepping outside for</h2></div><Link href="/app/discover">See everything <ArrowRight size={17} /></Link></div>
@@ -137,15 +141,17 @@ async function DiscoverPage({ rewards }: { rewards: RewardsViewModel }) {
 
 async function RewardsPage({ rewards }: { rewards: RewardsViewModel }) {
   const enabled = isRedemptionEnabled();
+  const clubEnabled = isRenterClubEnabled();
   let redemptions: MemberRedemption[] = [];
   let historyUnavailable = false;
   if (enabled) { try { redemptions = await getMemberRedemptions(); } catch { historyUnavailable = true; } }
   const open = redemptions.filter((item) => redemptionIsOpen(item.status));
-  const cards = rewards.offers.slice(0, 12).map((offer) => ({ ...offer, icon: offer.type === "gift" ? Gift : CreditCard, cost: offer.pointsCost === undefined ? "Member offer" : `${offer.pointsCost.toLocaleString("en-GB")} pts`, tone: /^#[0-9a-f]{6}$/i.test(offer.tint) ? offer.tint : "#d5e6ff" }));
+  const cards = rewards.offers.slice(0, 12).map((offer) => ({ ...offer, icon: offer.type === "gift" ? Gift : CreditCard, cost: offer.pointsCost === undefined ? "0 points · Standard offer" : `${offer.pointsCost.toLocaleString("en-GB")} pts`, tone: /^#[0-9a-f]{6}$/i.test(offer.tint) ? offer.tint : "#d5e6ff" }));
   return <>
     <PageHead eyebrow="Your wallet" title="Use points for something real." copy="Every reward shows its exact points cost, restrictions and terms before you commit. Rewards are always free to use." action={<div className="rewards-mini-balance"><span>Available</span><strong>{rewards.mode === "unavailable" ? "—" : rewards.balance.available.toLocaleString("en-GB")} pts</strong></div>} />
+    {clubEnabled ? <Link className="rewards-head-link" href="/app/local-offers">Your local offer history <ArrowRight size={17} /></Link> : null}
     {open.length > 0 ? <section className="rewards-open-vouchers" aria-labelledby="open-vouchers-title"><h2 id="open-vouchers-title">Ready to use</h2>{open.map((item) => <Link key={item.id} href={`/app/vouchers/${item.id}`}><span><strong>{item.title}</strong><small>{item.partnerName} · {REDEMPTION_STATUS_LABEL[item.status]}</small></span><ArrowRight size={17} aria-hidden /></Link>)}</section> : null}
-    {cards.length > 0 ? <div className="rewards-reward-grid">{cards.map((card) => { const Icon = card.icon; const affordable = card.pointsCost !== undefined && card.pointsCost <= rewards.balance.available; return <article className="rewards-reward-card" key={card.id} style={{ background: card.tone }}><Icon size={25} aria-hidden /><span>{card.cost}</span><h2>{card.title}</h2><p>{card.partnerName} · {card.description}</p>{card.pointsCost !== undefined ? <Link className="rewards-reward-card__cta" href={`/app/offer/${card.id}`}>{!enabled ? "View details" : affordable ? "View and use" : "View details"} <ArrowRight size={15} aria-hidden /></Link> : <span className="rewards-member-offer">Mention Accqui Rewards at the business.</span>}</article>; })}</div> : <section className="rewards-launch-empty"><Gift size={24} /><div><strong>{rewards.mode === "unavailable" ? "Rewards are temporarily unavailable" : "No rewards are available yet"}</strong><p>{rewards.mode === "unavailable" ? "Your points remain safe. Try loading the live catalogue again shortly." : "Published local rewards and their full points cost will appear here."}</p></div><Link href="/app/discover">Explore places <ArrowRight size={16} /></Link></section>}
+    {cards.length > 0 ? <div className="rewards-reward-grid">{cards.map((card) => { const Icon = card.icon; return <article className="rewards-reward-card" key={card.id} style={{ background: card.tone }}><Icon size={25} aria-hidden /><span>{card.cost}</span><h2>{card.title}</h2><p>{card.partnerName} · {card.description}</p><Link className="rewards-reward-card__cta" href={`/app/offer/${card.id}`}>{card.pointsCost === undefined && clubEnabled ? "Open offer" : "View details"} <ArrowRight size={15} aria-hidden /></Link></article>; })}</div> : <section className="rewards-launch-empty"><Gift size={24} /><div><strong>{rewards.mode === "unavailable" ? "Rewards are temporarily unavailable" : "No rewards are available yet"}</strong><p>{rewards.mode === "unavailable" ? "Your points remain safe. Try loading the live catalogue again shortly." : "Published local rewards and their full points cost will appear here."}</p></div><Link href="/app/discover">Explore places <ArrowRight size={16} /></Link></section>}
     {historyUnavailable ? <p className="rewards-evidence-note" role="alert">We can’t show your voucher history right now. Your vouchers are safe.</p> : redemptions.length > 0 ? <section className="rewards-redemption-history"><span className="rewards-kicker">History</span><h2>Your vouchers</h2>{redemptions.slice(0, 12).map((item) => <Link key={item.id} href={`/app/vouchers/${item.id}`}><span><strong>{item.title}</strong><small>{item.partnerName}</small></span><b>{item.pointsCost.toLocaleString("en-GB")} pts · {REDEMPTION_STATUS_LABEL[item.status]}</b></Link>)}</section> : null}
   </>;
 }
@@ -156,7 +162,7 @@ function JourneysPage({ rewards }: { rewards: RewardsViewModel }) {
 
 function RentPage() {
   return <>
-    <PageHead eyebrow="Rent rewards" title="Earn points for paying rent." copy="Free for every renter. Earn 1 point for each whole £1 of verified rent, up to 1,500 points per rent month and 3,000 points during the launch pilot. Confirmed points are ready to spend immediately." />
+    <PageHead eyebrow="Rent rewards" title="Earn points for paying rent." copy={`Free for every renter. Earn 1 point for each whole £1 of verified rent, up to 1,500 points per rent month${isRenterClubEnabled() ? ". No lifetime pilot points ceiling." : " and 3,000 points during the launch pilot."} Confirmed points are ready to spend immediately, subject to the funded pool.`} />
     <ol className="rent-how" aria-label="How rent rewards work">
       <li><b>1</b><span><strong>Tell us about the payment</strong>Who you paid, who paid it, the month and the amount.</span></li>
       <li><b>2</b><span><strong>Add your evidence</strong>A banking screenshot, receipt or statement.</span></li>
@@ -171,15 +177,16 @@ function ActivityPage({ rewards }: { rewards: RewardsViewModel }) {
   return <><PageHead eyebrow="Your points" title="Nothing hidden in the balance." copy="Every earning, pending award, redemption and reversal appears here with its source and state." action={<div className="rewards-mini-balance"><span>Available</span><strong>{rewards.mode === "unavailable" ? "—" : rewards.balance.available.toLocaleString()} pts</strong></div>} /><div className="rewards-ledger-summary"><div><span>Confirmed earned</span><strong>{rewards.balance.confirmed.toLocaleString()}</strong></div><div><span>Used</span><strong>{used.toLocaleString()}</strong></div><div><span>Pending</span><strong>{rewards.balance.pending.toLocaleString()}</strong></div></div><ActivityList items={rewards.activity} /><section className="rewards-evidence-note"><ReceiptText size={24} /><div><h2>An auditable ledger</h2><p>Accqui never edits a points amount in place. Corrections are recorded as linked entries, so your history remains understandable.</p></div></section></>;
 }
 
-function AccountPage() {
+function AccountPage({ rewards }: { rewards: RewardsViewModel }) {
   return <><PageHead eyebrow="Membership" title="Your Accqui Rewards account." copy="Free to join and free to use. Your Rewards account is separate from any Accqui Careers account." /><div className="rewards-settings-list">{[
     ["Points activity", "Every earning, voucher and correction", "/app/activity"],
     ["Rent rewards", "Submit rent evidence and see your results", "/app/rent"],
     ["Your vouchers", "Rewards you have reserved or used", "/app/rewards"],
+    ...(isRenterClubEnabled() ? [["Your local offers", "Activations, honoured benefits and optional declared spending", "/app/local-offers"]] : []),
     ["Privacy notice", "How we use and protect your information", "/privacy"],
     ["Terms", "The rules for points and rewards", "/terms"],
     ["Help and support", "Get help with your account or a voucher", "/support"],
-  ].map(([title, copy, href]) => <Link href={href} key={title}><div><strong>{title}</strong><span>{copy}</span></div><ChevronRight size={19} aria-hidden /></Link>)}</div><form action="/auth/signout" method="post"><button className="rewards-signout" type="submit">Sign out</button></form>{isRewardsAccountDeletionEnabled() ? <DeleteAccountForm /> : <p className="rewards-evidence-note">To delete your Rewards account, see <Link href="/account-deletion">how account deletion works</Link> or email hello@accqui.com.</p>}</>;
+  ].map(([title, copy, href]) => <Link href={href} key={title}><div><strong>{title}</strong><span>{copy}</span></div><ChevronRight size={19} aria-hidden /></Link>)}</div><RenterClubMembership rewards={rewards} /><form action="/auth/signout" method="post"><button className="rewards-signout" type="submit">Sign out</button></form>{isRewardsAccountDeletionEnabled() ? <DeleteAccountForm /> : <p className="rewards-evidence-note">To delete your Rewards account, see <Link href="/account-deletion">how account deletion works</Link> or email hello@accqui.com.</p>}</>;
 }
 
 // A single partner INSIDE the customer's Partners area, so the journey
@@ -207,7 +214,7 @@ async function PartnerPage({ slug, rewards }: { slug?: string; rewards: RewardsV
     {partner.google?.reviews.length ? <section className="rewards-google-reviews" aria-labelledby="google-reviews-title"><div><span>Google reviews</span><h2 id="google-reviews-title">What visitors say</h2></div><div>{partner.google.reviews.map((review) => <blockquote key={`${review.authorUri}-${review.relativeTime}`}><div><a href={review.authorUri} target="_blank" rel="noreferrer">{review.authorName}</a><span>{review.rating.toFixed(1)} ★ · {review.relativeTime}</span></div><p>{review.text}</p>{review.googleMapsUri ? <a href={review.googleMapsUri} target="_blank" rel="noreferrer">Read on Google Maps ↗</a> : null}</blockquote>)}</div><small className="rewards-google-attribution">Reviews from Google</small></section> : null}
     <section className="rewards-partner-offers" aria-labelledby="partner-offers-title">
       <h2 id="partner-offers-title">Rewards here</h2>
-      {offers.length > 0 ? offers.map((offer) => <Link key={offer.id} href={`/app/offer/${offer.id}`}><span><strong>{offer.title}</strong><small>{offer.description}</small></span><b>{offer.pointsCost !== undefined ? `${offer.pointsCost.toLocaleString("en-GB")} pts` : "Member offer"}</b></Link>) : <p>No rewards are published here right now. Save this place to find it again.</p>}
+      {offers.length > 0 ? offers.map((offer) => <Link key={offer.id} href={`/app/offer/${offer.id}`}><span><strong>{offer.title}</strong><small>{offer.description}</small></span><b>{offer.pointsCost !== undefined ? `${offer.pointsCost.toLocaleString("en-GB")} pts` : "0 points · Standard offer"}</b></Link>) : <p>No rewards are published here right now. Save this place to find it again.</p>}
     </section>
   </>;
 }
@@ -215,13 +222,17 @@ async function PartnerPage({ slug, rewards }: { slug?: string; rewards: RewardsV
 export default async function RewardsPageRouter({ params }: Props) {
   const segments = (await params).section ?? [];
   const page = segments[0] ?? "home";
+  if (page === "local-offers") {
+    if (segments.length > 2) notFound();
+    return segments[1] ? <RenterClubConfirmationPage redemptionId={segments[1]} /> : <RenterClubHistoryPage />;
+  }
   const rewards = await getRewardsViewModel();
   if (page === "discover") return <DiscoverPage rewards={rewards} />;
   if (page === "rewards") return <RewardsPage rewards={rewards} />;
   if (page === "journeys") return <JourneysPage rewards={rewards} />;
   if (page === "rent") return <RentPage />;
   if (page === "activity") return <ActivityPage rewards={rewards} />;
-  if (page === "account") return <AccountPage />;
+  if (page === "account") return <AccountPage rewards={rewards} />;
   if (page === "partner") return <PartnerPage slug={segments[1]} rewards={rewards} />;
   if (page === "offer") return <OfferDetailPage offerId={segments[1]} rewards={rewards} />;
   if (page === "vouchers") return <VoucherPage redemptionId={segments[1]} />;

@@ -77,7 +77,7 @@ export async function RentEarningRulesAdmin() {
         </section>
         <section className="rounded-[var(--radius-lg)] border border-[var(--brand-navy)]/10 bg-white p-5 shadow-sm">
           <h3 className="font-bold">How the award is calculated</h3>
-          <p className="mt-2 text-sm leading-6 text-[var(--brand-gray-admin)]">Verified rent × points per £1, rounded down to a whole point, then limited by the monthly maximum. The separate 3,000-point lifetime pilot ceiling remains active.</p>
+          <p className="mt-2 text-sm leading-6 text-[var(--brand-gray-admin)]">Verified rent × points per £1, rounded down to a whole point, then limited by the monthly maximum. The renter-club rollout removes the old lifetime pilot ceiling; the funded pool and one-award-per-rent-month checks remain.</p>
         </section>
       </aside>
     </div>
