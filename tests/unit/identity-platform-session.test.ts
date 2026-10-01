@@ -4,6 +4,7 @@ import type { DecodedIdToken } from "firebase-admin/auth";
 import type { IdentityPlatformSessionConfig } from "@/lib/auth/identity-platform-config";
 import {
   createIdentityPlatformSession,
+  identityPlatformSessionDiagnostic,
   IdentityPlatformSessionRejectedError,
   IdentityPlatformSessionUnavailableError,
   verifyIdentityPlatformSession,
@@ -100,9 +101,99 @@ describe("Identity Platform session creation", () => {
       createIdentityPlatformSession("id-token", config, { auth: unavailable, now: () => NOW }),
     ).rejects.toBeInstanceOf(IdentityPlatformSessionUnavailableError);
   });
+
+  it.each(["verify-id-token", "create-session-cookie"] as const)(
+    "reports only an allowlisted category at %s without retaining upstream detail",
+    async (stage) => {
+      const upstream = Object.assign(new Error("SECRET_TOKEN uid email@example.invalid response"), {
+        code: "auth/insufficient-permission", response: { token: "SECRET_TOKEN" },
+      });
+      const fail = vi.fn(async () => { throw upstream; });
+      const tenantAuth = auth(stage === "verify-id-token" ? { verifyIdToken: fail } : { createSessionCookie: fail });
+      const error = await createIdentityPlatformSession("id-token", config, { auth: tenantAuth, now: () => NOW }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(IdentityPlatformSessionUnavailableError);
+      expect(identityPlatformSessionDiagnostic(error)).toEqual({
+        event: "identity_platform_session_unavailable", stage, code: "auth/insufficient-permission",
+      });
+      expect(error).not.toHaveProperty("cause");
+      expect(JSON.stringify(error)).not.toContain("SECRET_TOKEN");
+      if (stage === "verify-id-token") expect(tenantAuth.createSessionCookie).not.toHaveBeenCalled();
+    },
+  );
+
+  it("reports an empty cookie as unavailable at cookie creation", async () => {
+    const error = await createIdentityPlatformSession("id-token", config, {
+      auth: auth({ createSessionCookie: vi.fn(async () => "") }), now: () => NOW,
+    }).catch((e: unknown) => e);
+    expect(identityPlatformSessionDiagnostic(error)).toEqual({
+      event: "identity_platform_session_unavailable", stage: "create-session-cookie", code: "unknown",
+    });
+  });
+});
+
+describe("Identity Platform session diagnostic projection", () => {
+  it.each([
+    new Error("PRIVATE_TOKEN"),
+    { code: "PRIVATE_TOKEN", message: "PRIVATE_EMAIL" },
+    { get code(): string { throw new Error("PRIVATE_TOKEN"); } },
+    "PRIVATE_TOKEN",
+    null,
+  ])("sanitizes unknown upstream errors", (upstream) => {
+    const error = new IdentityPlatformSessionUnavailableError(upstream, "initialize");
+    expect(identityPlatformSessionDiagnostic(error)).toEqual({
+      event: "identity_platform_session_unavailable", stage: "initialize", code: "unknown",
+    });
+    expect(error).not.toHaveProperty("cause");
+    expect(JSON.stringify(error)).not.toContain("PRIVATE");
+  });
+
+  it("revalidates mutated diagnostic fields at the logging boundary", () => {
+    const error = new IdentityPlatformSessionUnavailableError();
+    Object.assign(error, { stage: "PRIVATE_TOKEN", diagnosticCode: "PRIVATE_EMAIL", cause: "PRIVATE_TOKEN" });
+    expect(identityPlatformSessionDiagnostic(error)).toEqual({
+      event: "identity_platform_session_unavailable", stage: "unknown", code: "unknown",
+    });
+  });
+
+  it("reads diagnostic getters once before validating their snapshots", () => {
+    const error = new IdentityPlatformSessionUnavailableError();
+    let stageReads = 0, codeReads = 0;
+    Object.defineProperties(error, {
+      stage: { get: () => ++stageReads === 1 ? "initialize" : "PRIVATE_TOKEN" },
+      diagnosticCode: { get: () => ++codeReads === 1 ? "auth/internal-error" : "PRIVATE_EMAIL" },
+    });
+    expect(identityPlatformSessionDiagnostic(error)).toEqual({
+      event: "identity_platform_session_unavailable", stage: "initialize", code: "auth/internal-error",
+    });
+    expect(stageReads).toBe(1); expect(codeReads).toBe(1);
+  });
+
+  it("suppresses throwing diagnostic getters", () => {
+    const error = new IdentityPlatformSessionUnavailableError();
+    Object.defineProperty(error, "diagnosticCode", { get: () => { throw new Error("PRIVATE_TOKEN"); } });
+    expect(identityPlatformSessionDiagnostic(error)).toEqual({
+      event: "identity_platform_session_unavailable", stage: "unknown", code: "unknown",
+    });
+  });
+
+  it("does not project arbitrary objects or credential rejections", () => {
+    for (const error of [{ stage: "initialize", diagnosticCode: "auth/internal-error" }, new IdentityPlatformSessionRejectedError()]) {
+      expect(identityPlatformSessionDiagnostic(error)).toEqual({
+        event: "identity_platform_session_unavailable", stage: "unknown", code: "unknown",
+      });
+    }
+  });
 });
 
 describe("Identity Platform session verification", () => {
+  it("preserves the verification stage for an upstream outage", async () => {
+    const error = await verifyIdentityPlatformSession("cookie", config, {
+      auth: auth({ verifySessionCookie: vi.fn(async () => { throw { code: "auth/internal-error", message: "PRIVATE" }; }) }),
+    }).catch((e: unknown) => e);
+    expect(identityPlatformSessionDiagnostic(error)).toEqual({
+      event: "identity_platform_session_unavailable", stage: "verify-session-cookie", code: "auth/internal-error",
+    });
+  });
   it("checks revocation and returns only the preserved UID", async () => {
     const tenantAuth = auth();
     await expect(

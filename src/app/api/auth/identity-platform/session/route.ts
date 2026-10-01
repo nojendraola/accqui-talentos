@@ -11,6 +11,7 @@ import {
 } from "@/lib/auth/identity-platform-request";
 import {
   createIdentityPlatformSession,
+  identityPlatformSessionDiagnostic,
   IdentityPlatformSessionRejectedError,
 } from "@/lib/auth/identity-platform-session";
 
@@ -123,9 +124,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     });
     return response;
   } catch (error) {
-    return error instanceof IdentityPlatformSessionRejectedError
-      ? refused()
-      : unavailable();
+    if (error instanceof IdentityPlatformSessionRejectedError) return refused();
+    console.error(JSON.stringify(identityPlatformSessionDiagnostic(error)));
+    return unavailable();
   }
 }
 
