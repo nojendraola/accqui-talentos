@@ -124,3 +124,56 @@ remove new exact temporary resources and return the API/tenant to their paused
 state. No production promotion before the remaining browser/commercial gates and
 explicit production approval. Careers, Property AI, move-in, visits, banking,
 mobile and Events remain outside this change.
+
+## Hosted preparation preflight — 1 October, subsequent continuation
+
+Exact pushed web source is `882fdaa961fc5c2e57f4873e418b62de253f8283`.
+GitHub run `36800364435` passed lint, standard application/E2E type checks,
+unit tests, Rewards boundary contracts, the isolated/product build contracts and
+the production build. Browser and connected Events jobs were still running at
+this preflight; this is not an all-green source receipt.
+
+Read-only GCP checks independently confirmed that the planned isolated web
+service, `accqui-club-e2e-web` identity and the two dedicated build secrets do not
+exist. Existing source public Identity Platform key version 1 is enabled; no
+credential value was read or displayed. The existing custom
+`accquiRewardsSessionIssuer` role contains only `firebaseauth.users.createSession`,
+`firebaseauth.users.get` and `identitytoolkit.tenants.get`. Its existence is not a
+grant to the missing identity or proof of usable sessions. This permission split
+matches Google's [Identity Platform access-control contract](https://docs.cloud.google.com/identity-platform/docs/access-control).
+
+The isolated API is still on `accqui-club-e2e-20261001-00004-hwt`, with no
+service-level IAM invoker binding or invoker-check-disable annotation, partner
+reads false and manual-evidence policy retained. Open banking and automated rent
+detection are false. The accepted backend candidate digest still exists in
+Artifact Registry. No resource, IAM grant, tenant, funding or test actor changed.
+
+Retained actors can test hosted login, dark refusals and business isolation, but
+none is established as verified after the original primary was erased. A bounded
+new positive browser-verification plan was presented for founder approval:
+one retained synthetic renter, at most 200 newly awarded test points from the
+existing pool, and at most 200 test points spent before the zero-balance standard
+offer check. No top-up, recreation of the erased UID, document-byte reuse or
+rerun of the accepted 71/16/6 HTTP jobs is permitted. The 400-funded/200-spent
+figures are retained receipt values, not a fresh live pool reconciliation or a
+renewed award authorization. Approval and a fresh pool/actor/offer preflight are
+required before any such write.
+
+Private browser ingress must not use Playwright's `route.continue({headers})`
+or global headers: installed Playwright 1.60.0 carries those overrides over
+redirects. Chromium's native per-request override does not extend across redirect
+hops according to the [Fetch protocol](https://github.com/ChromeDevTools/devtools-protocol/blob/master/pdl/domains/Fetch.pdl).
+Source-level and local-engine guard checks are preparation only; neither can
+replace actual hosted ADC, session and redemption acceptance.
+
+The plan-only ingress module now has 89 passing pure contract tests, including
+late context/session cleanup after timeout. Its CLI cannot launch a browser or
+read credentials. The opt-in raw Chromium loopback probe separately passed 1/1
+with zero retries/skips: same-origin requests received only a public NON_JWT
+marker, the cross-origin redirect did not receive it, and native cookies stayed
+intact. The first attempt was blocked by the macOS process sandbox; only that
+single probe was rerun with the reviewed process permission. Its protocol test
+was unchanged by the subsequent late-resource cleanup fix. No GCP token, fixture,
+document or points were used. Neither the pure tests nor this engine probe is a
+hosted login or redemption receipt. The pure guard tests are added to the existing
+no-cloud CI contract step; the opt-in probe remains separately labelled.
