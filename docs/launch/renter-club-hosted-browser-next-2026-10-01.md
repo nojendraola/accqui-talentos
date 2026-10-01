@@ -177,3 +177,52 @@ was unchanged by the subsequent late-resource cleanup fix. No GCP token, fixture
 document or points were used. Neither the pure tests nor this engine probe is a
 hosted login or redemption receipt. The pure guard tests are added to the existing
 no-cloud CI contract step; the opt-in probe remains separately labelled.
+
+## Dedicated private-web prerequisites — subsequent 1 October continuation
+
+GitHub run `36800364435` finished successfully on
+`882fdaa961fc5c2e57f4873e418b62de253f8283`, including the complete browser and
+connected Events jobs. Only after completion, the reviewed ingress guard commit
+`a1cb971fa4a7764ee3e20072bba7523201319ac8` was pushed non-forced to the existing
+PR #158 branch. Its separate run `36802636950` remains pending at this checkpoint;
+do not describe the new head as all-green or deploy it based on the older receipt.
+
+Within the approved separate synthetic staging environment, the following exact
+prerequisites were created in `accqui-rewards-staging`:
+
+- `accqui-club-e2e-web@accqui-rewards-staging.iam.gserviceaccount.com`;
+- `accqui-club-web-e2e-identity-api-key`, enabled numeric version 1;
+- `accqui-club-web-e2e-server-actions-key`, enabled numeric version 1.
+
+The dedicated browser-key material matches approved staging source version 1.
+The Actions material is newly generated standard-base64 32-byte AES material.
+Independent checks emitted only format/equality/count results; no secret values
+were written to disk, printed or added to source. The creation operator stopped
+at its immediate identity verification because IAM temporarily returned
+`NOT_FOUND`; separate subsequent list and exact-describe checks established one
+matching active service account. Creation was not retried. The account has zero
+user-managed keys and zero directly bound project roles. Both secrets have zero
+direct resource bindings and no public member. No builder/runtime access has
+been granted yet; inherited operator access is not a runtime grant receipt.
+
+The isolated API remains on `accqui-club-e2e-20261001-00004-hwt` at 100%, partner
+reads false and the write allowlist empty. Cloud Run serialises the explicitly
+empty allowlist as a name-only environment entry, without a literal value or
+secret reference; it must not be misreported as an enabled capability merely
+because the entry exists. The synthetic tenant still has `disableAuth=true`.
+
+A read-only tenant IAM-policy request using the documented POST body and the
+discovery `/v2` path returns HTTP 400 / `INVALID_ARGUMENT`, with the response
+identifying the disabled tenant. The older `/admin/v2` reference also refuses;
+there is no evidence justifying project-wide IAM or a provider-secret grant.
+Do not repeatedly call it or enable the tenant to hide the refusal. No policy
+mutation, provider change, new web service, image build, deployment, actor,
+document, award, redemption, pool top-up or production operation occurred.
+
+Before hosted authentication can proceed, obtain a bounded resumption decision:
+either login/refusal checks without points, or the previously described one-renter
+positive test with at most 200 newly awarded/spent synthetic points and no top-up.
+Use tenant-scoped session permissions and invocation of only the isolated API;
+retain and verify the existing policy etag/bindings. Restore the paused state
+after the selected acceptance subset. The unchanged 1,450-point ceiling is not
+implicit approval for another award. This preparation is not hosted acceptance.
