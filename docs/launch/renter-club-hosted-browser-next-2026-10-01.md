@@ -349,3 +349,63 @@ uploaded gzip SHA-256 is `2b0b79fe82fa46ebb58e0702831338c9bc37f8ac1ecc340c7d79ce
 This checkpoint records submission only, not a successful build or deployment.
 The tenant remains disabled and no new evidence, points or redemptions have been
 created. Hosted login must pass before the separately bounded positive journey.
+
+Build `5d1583a3-43aa-470a-bdbe-6efec04549b7` subsequently succeeded with immutable
+web digest `sha256:df15a84a81847ad0d8a4ec16df279c5dc87f4b38af5d48819713911c67b8878d`.
+The reviewed paused deployment created private isolated revision
+`accqui-club-web-e2e-20261001-00008-hc5`; all features remained off, tenant disabled,
+API image/configuration unchanged and no points awarded. No production change.
+
+The first diagnostic-image login operator stopped in read-only preflight with
+HTTP 400, before any temporary cloud mutation or application login. A separate
+bounded read-only projection confirmed that account lookup reports a disabled
+tenant. The previous claim that this lookup works while paused was incorrect.
+The corrected sequence must verify paused deployments, funding and SQL bindings,
+briefly enable the approved synthetic tenant, then immediately verify all five
+retained Auth identities and erased-primary absence before temporary ingress,
+web thaw or browser login. Failure still disables the tenant in `finally`.
+Neither this preflight refusal nor a successful image build is hosted acceptance.
+
+## Incomplete hosted attempt and recovery checkpoint
+
+The corrected account sequence passed exact retained-account verification. The
+initial one-minute ID-token readiness window refused; its cleanup completed.
+The reviewed replacement uses one monotonic seven-minute budget for both
+audiences, exact conditional-policy reads and bounded credential RPCs only,
+keeping the tenant disabled while waiting. It does not retry an application write
+or grant a broader permission. This bounded readiness subsequently succeeded.
+
+That run then stopped in `isolated_read_configuration`, before browser login,
+evidence or ledger writes. Its normal teardown reported tenant/flag/grant cleanup
+warnings. A fresh read-only REST check established this last verified state:
+
+- synthetic tenant **disabled**;
+- API `930905…`, revision `accqui-club-e2e-20261001-00012-vkc`, write capabilities
+  **empty**, partner reads **true**;
+- web `df15a84…`, revision `accqui-club-web-e2e-20261001-00009-dqq`, frozen flag
+  **false**; no new Rewards feature was enabled;
+- no positive journey, evidence submission, new point award or point spend ran.
+
+CLI IAM reads independently report reauthentication required. The remaining
+cached management session initially allowed read-only REST checks, but the
+guarded recovery operator later stopped before mutation when cached credentials
+were no longer obtainable. **Do not claim full pause or temporary-grant removal.**
+No production resource was changed.
+
+Google Cloud reauthentication is open in the browser via one local-callback
+`gcloud auth login --launch-browser` process (local exec session `6430`). The
+founder must complete it; do not copy any code/token into chat or start a second
+login flow. Before continuing tests, run the exact guarded recovery operator
+`/private/tmp/accqui-club-hosted-acceptance-20261001.CqabaC/restore-paused-rest.mjs`
+with `--restore-approved-isolated-pause`, inspect its outcome, and reconcile.
+It is restricted to these isolated services, immutable images, frozen/read flags,
+the exact conditional OpenID-only membership and two service-level invoker
+memberships; it preserves policy etags/other bindings and performs no data writes.
+Review any refused verification rather than blindly repeating it.
+
+Only after independently confirming frozen/default-off web, empty API capability
+set, partner reads off, disabled tenant and absent temporary grants may genuine
+login resume. Both requested hosted tests remain **incomplete**. Source-only
+positive-owner design is not an accepted executable or hosted receipt. Preserve
+the existing 400-funded/200-spent pool and erased primary; do not replay accepted
+HTTP/closure jobs or top up funding.
