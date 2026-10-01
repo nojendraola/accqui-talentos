@@ -475,10 +475,17 @@ binding count proves why effective authorization is refused. No matching
 session Data Access audit entry was returned. A project-wide grant being needed
 remains an inference, not an accepted fix.
 
-Two bounded read-only Policy Troubleshooter calls, for the project and tenant
-resource, both returned HTTP 403 with finite reason `SERVICE_DISABLED`. Their
-verdicts are **inconclusive**, not permission denials. No API was enabled and no
-IAM grant widened. The next checkpoint is scoped approval to enable only
-`policytroubleshooter.googleapis.com` in `accqui-rewards-staging` for read-only
-diagnosis. Do not rerun login or begin the positive journey until a concrete
-authorization correction is accepted. Both hosted tests remain incomplete.
+The initial bounded Policy Troubleshooter calls returned `SERVICE_DISABLED`.
+After explicit user approval, only `policytroubleshooter.googleapis.com` was
+enabled in staging. The tenant-resource check returned HTTP 200 / **GRANTED**
+for the runtime principal's `firebaseauth.users.createSession`. A corrected
+project-ID resource check returned HTTP 200 / **NOT_GRANTED**. This difference
+does not itself prove the tenant RPC requires a project-scoped grant.
+
+A read-only runtime check confirmed the expected project, tenant and service
+identity, no ADC/quota-project/emulator overrides, disabled tenant, frozen web,
+and all nine feature flags off at revision `00012-bml`. No IAM grant was widened.
+Any project-scoped permission correction needs separate explicit approval and
+must disclose its cross-tenant staging scope. Do not rerun login or begin the
+positive journey until a concrete correction is accepted. Both hosted tests
+remain incomplete; production and existing points are unchanged.
