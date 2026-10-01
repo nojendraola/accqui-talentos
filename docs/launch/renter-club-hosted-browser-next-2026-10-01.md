@@ -409,3 +409,76 @@ login resume. Both requested hosted tests remain **incomplete**. Source-only
 positive-owner design is not an accepted executable or hosted receipt. Preserve
 the existing 400-funded/200-spent pool and erased primary; do not replay accepted
 HTTP/closure jobs or top up funding.
+
+## Recovery accepted — later 1 October continuation
+
+The single Google login completed. The subsequent CLI problem was restricted
+filesystem access to its credential cache, not another authentication failure;
+turn-scoped cache/network permissions resolved it without a second login.
+
+The independently reviewed guarded recovery completed successfully:
+
+- web `df15a84…`, ready/100% revision `accqui-club-web-e2e-20261001-00010-dj2`,
+  frozen and all nine features off;
+- API `930905…`, ready/100% revision `accqui-club-e2e-20261001-00013-725`,
+  empty write capabilities and partner reads off;
+- synthetic tenant disabled; exact temporary OpenID-only and service invoker
+  memberships absent; private invoker checks retained;
+- no data writes or production changes.
+
+An independent actual read-only PostgreSQL probe passed after restoration: all
+nine retained-renter counters remain zero; the existing fund remains 400 funded,
+200 spent, zero reserved and 200 available. Forced isolation and the erased
+primary's historical ledger remain intact.
+
+The login operator now tracks each attempted PATCH outcome separately and
+requires a definitive refusal or reconciled terminal operation before accepting
+an unchanged template or restoring flags. Structural comparison avoids object
+key-order false failures. Independent source review accepted this correction.
+One new genuine login attempt is in progress; its outcome is not yet accepted.
+
+The source-only positive owner sketch also passed 33 pure dependency-injected
+tests. These use test doubles and do not establish browser login, live ledger
+results, rent verification or redemption. Its actual owner bindings and fresh
+evidence still require acceptance after genuine login succeeds.
+
+## Session-cookie refusal localized — latest 1 October checkpoint
+
+The reviewed operator ran once in local execution `76191`. Temporary private
+ID-token access became ready without a broader grant. The genuine browser phase
+then stopped with `timeout`, no guard cleanup failure, and no positive journey.
+The operator completed its tenant/template/access teardown without warnings.
+
+The exact service/time-bounded diagnostic projection found one event:
+`stage=create-session-cookie`, `code=auth/insufficient-permission`. This localizes
+the refusal after ID-token verification; it is not a passed hosted session or
+access/isolation test. No raw Google error, token, account or log was printed.
+
+An independent actual post-teardown counter probe passed: all nine renter
+counters remain zero, the fund remains 400 funded / 200 spent / 200 available,
+and forced isolation plus the erased primary's ledger are preserved. It also
+confirmed disabled tenant, frozen web, empty API capabilities and partner reads
+off. No new evidence, award or point spend was attempted.
+
+Read-only role/runtime inspection confirmed the expected web service identity,
+the exact three session-role permissions, and a role that is neither deleted nor
+disabled. The tenant refuses policy reads while disabled. A separately reviewed
+brief synthetic-tenant resume therefore inspected the exact policy while web
+and API remained paused/private: exactly one unconditional binding of the
+expected role to the runtime identity exists. The tenant was restored disabled.
+No IAM, user or reward write was made by that binding inspection.
+
+The installed Firebase Admin SDK uses the tenant-specific cookie endpoint.
+Google's [session permission mapping](https://docs.cloud.google.com/identity-platform/docs/access-control)
+requires `firebaseauth.users.createSession`; neither source inspection nor the
+binding count proves why effective authorization is refused. No matching
+session Data Access audit entry was returned. A project-wide grant being needed
+remains an inference, not an accepted fix.
+
+Two bounded read-only Policy Troubleshooter calls, for the project and tenant
+resource, both returned HTTP 403 with finite reason `SERVICE_DISABLED`. Their
+verdicts are **inconclusive**, not permission denials. No API was enabled and no
+IAM grant widened. The next checkpoint is scoped approval to enable only
+`policytroubleshooter.googleapis.com` in `accqui-rewards-staging` for read-only
+diagnosis. Do not rerun login or begin the positive journey until a concrete
+authorization correction is accepted. Both hosted tests remain incomplete.
