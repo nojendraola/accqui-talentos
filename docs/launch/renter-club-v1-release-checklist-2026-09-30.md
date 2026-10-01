@@ -250,3 +250,58 @@ authority rollback. Do not delete Supabase or re-enable its Rewards writers.
 Record release source SHAs, migration checksums, Cloud Build IDs, image digests,
 revisions, hosted test outcomes and restored flag values in the eventual release
 manifest. This checklist is not that manifest and is not evidence of deployment.
+
+## 1 October checkpoint — isolated API subsets and local browser QA
+
+Read this checkpoint alongside the backend's
+`docs/cto/RENTER_CLUB_POLICY_DECISIONS_2026-09-30.md`; historical blocked states
+above are not instructions to repeat accepted jobs or migrations.
+
+The separate synthetic-only GCP environment accepted 71 core HTTP requests
+(actual evidence processing, +200 immediate points, -200 priced reward,
+zero-balance standard activation, honour, replay/isolation and attribution),
+16 post-honour reporting requests and six primary account-closure requests.
+Independent Auth/GCS/SQL reconciliation proved primary identity and both
+evidence objects absent, retained financial history, zero net balance and an
+empty cleanup queue. Funding remains 400 test points, 200 spent, no reservation;
+the approved 1,450 ceiling was not raised. Other synthetic fixtures are retained,
+not represented as erased. All five temporary jobs and bounded temporary
+processing/invoker grants were retired. The API is paused, IAM-private and
+capabilities empty; the dedicated Auth tenant is disabled. Retained SQL, GCS and
+secret resources still incur cost. Production/shared staging were not switched.
+This accepts API subsets only, not the full user-facing release.
+
+The backend's disposable PostgreSQL 17 acceptance passed 27/27 tests and 212/212
+grant checks, including genuinely overlapping last-place and member-limit
+races, exact expiry boundaries, repeat-member/30-day reporting, closed-member
+exclusion and totals beyond the latest-100 list. That local environment was
+removed. These checks do not justify rerunning the successful cloud rent awards.
+
+Web QA added staff-not-ready/no-use, pending duplicate-click refusal, optional
+spend failure/retry and foreground expiry coverage. The Chromium suite passed
+24/24 desktop/mobile cases with zero retries/skips. Subsequent visual review
+found the isolated HTML fixture lacked a viewport meta tag; the corrected
+true-phone-width mobile suite passed 12/12 and now asserts 390 CSS pixels.
+The card and live-confirmation screenshots were visually inspected at the
+corrected width. The two local Next route cases prove fail-closed unavailable
+surfaces only; no real authenticated hosted browser journey is claimed.
+
+Two runtime fixes result from these tests:
+
+- Optional spending feedback retains its selected band after failure, allowing
+  retry without reactivation, extra points or claiming a saved amount.
+- API and web use byte-identical strict voucher-issuance parsing. Impossible
+  dates, date-only and zone-less strings cannot obtain the legacy exemption.
+  The existing fixed cutoff and genuine older voucher terms are unchanged.
+
+Scoped lint, application/E2E TypeScript, trust gate and diff checks passed.
+Fresh full local web runs passed 1,816 unit tests and 580 Rewards boundary tests.
+The backend's ordinary unit/HTTP command passed 474 tests; opt-in database suites
+in that command were not enabled and are covered only by their separate receipts.
+Full exact-source CI and new immutable builds remain required: both earlier
+candidate digests predate the runtime fixes and must not be promoted as this
+source. Keep the isolated environment paused unless resumption is separately
+planned. Next gates are source review/CI, pinned default-off candidates, hosted
+positive GCP-login/browser redemption acceptance, live offer/pool preflight and
+separately authorised production promotion. Referral awards remain off; Careers,
+Property AI, move-in, visits, banking, mobile and Events authority are untouched.

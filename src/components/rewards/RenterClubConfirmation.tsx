@@ -12,6 +12,9 @@ const SPEND_LABELS: Record<ClubSpendBand, string> = {
 function SpendingFeedback({ redemption }: { redemption: ClubRedemption }) {
   const initial: ClubSpendState = { status: "idle" };
   const [state, action, pending] = useActionState(declareClubSpend, initial);
+  // Action forms reset uncontrolled inputs even when the action returns a
+  // handled failure. Keep the member's range so a failed save can be retried.
+  const [selectedBand, setSelectedBand] = useState<ClubSpendBand | "">(redemption.spendBand ?? "");
   const result = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (state.status !== "idle") result.current?.focus(); }, [state]);
   const saved = state.status === "saved" ? state.spendBand : redemption.spendBand;
@@ -23,7 +26,7 @@ function SpendingFeedback({ redemption }: { redemption: ClubRedemption }) {
     <form action={action}>
       <input type="hidden" name="redemptionId" value={redemption.id} />
       <label htmlFor="club-spend-band">Spending range</label>
-      <select id="club-spend-band" name="spendBand" defaultValue={saved ?? ""} required>
+      <select id="club-spend-band" name="spendBand" value={selectedBand} onChange={(event) => setSelectedBand(event.target.value as ClubSpendBand)} required>
         <option value="" disabled>Choose a range (optional)</option>
         {Object.entries(SPEND_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>

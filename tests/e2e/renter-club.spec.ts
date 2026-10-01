@@ -53,13 +53,13 @@ function componentBundle(): string {
 }
 let bundle: string;
 
-async function mount(page: Page, options: { failOnce?: boolean; expired?: boolean; honoured?: boolean; ineligible?: boolean; card?: boolean } = {}) {
+async function mount(page: Page, options: { failOnce?: boolean; holdActivation?: boolean; spendFailOnce?: boolean; expired?: boolean; honoured?: boolean; ineligible?: boolean; card?: boolean } = {}) {
   bundle ??= componentBundle();
   const css = readFileSync(path.join(root, "src/components/rewards/renter-club.css"), "utf8");
   // All requests are fulfilled locally; this test cannot contact a real service.
   await page.route("**/*", (route) => {
     if (new URL(route.request().url()).pathname === "/accqui-logo.svg") return route.fulfill({ status: 200, contentType: "image/svg+xml", body: readFileSync(path.join(root, "public/accqui-logo.svg"), "utf8") });
-    return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: `<html lang="en"><head><meta charset="utf-8"><title>Renter club fixture preview</title><style>body{margin:0;background:#f8f5ee;font-family:Arial,sans-serif}.rewards-app{max-width:900px;margin:auto;padding:24px}a{color:#183666}button,select{font:inherit}${css}</style></head><body><main class="rewards-app"><p>TEST FIXTURE · not a real member or redemption</p><div id="root"></div></main></body></html>` });
+    return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: `<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Renter club fixture preview</title><style>body{margin:0;background:#f8f5ee;font-family:Arial,sans-serif}.rewards-app{max-width:900px;margin:auto;padding:24px}a{color:#183666}button,select{font:inherit}${css}</style></head><body><main class="rewards-app"><p>TEST FIXTURE · not a real member or redemption</p><div id="root"></div></main></body></html>` });
   });
   await page.goto("http://renter-club.local.test/");
   await page.addScriptTag({ content: bundle });
@@ -69,6 +69,8 @@ async function mount(page: Page, options: { failOnce?: boolean; expired?: boolea
       __clubActivate: (previous: unknown, form: FormData) => Promise<unknown>;
       __clubSpend: (previous: unknown, form: FormData) => Promise<unknown>;
       __requests: Record<string, string>[];
+      __spendRequests: Record<string, string>[];
+      __releaseActivation?: () => void;
     };
     const { React, createRoot, RenterClubRedeem, RenterClubConfirmation, RenterClubCard } = runtime.__components;
     const h = React.createElement;
@@ -76,15 +78,21 @@ async function mount(page: Page, options: { failOnce?: boolean; expired?: boolea
     const offer = { offerId: id, partnerId: id, partnerName: "Fixture business", title: "Fixture local offer", description: "Fixture", terms: "Fixture frozen terms", validTo: "2026-10-31", eligible: !options.ineligible, pointsCost: 0, quoteToken };
     const redemption = { id, offerId: id, partnerId: id, partnerName: "Fixture business", offerTitle: "Fixture local offer", terms: "Fixture frozen terms", reference: "Fixture activation reference", activatedAt: new Date(now - 60_000).toISOString(), liveUntil: new Date(options.expired ? now - 1 : now + 120_000).toISOString(), status: options.honoured ? "honoured" : "activated", pointsCost: 0 };
     runtime.__requests = [];
+    runtime.__spendRequests = [];
     function Harness() {
       const [open, setOpen] = React.useState(false);
       const [activated, setActivated] = React.useState(!!options.expired || !!options.honoured);
       runtime.__clubActivate = async (previous, form) => {
         runtime.__requests.push(Object.fromEntries(form) as Record<string, string>);
         if (options.failOnce && runtime.__requests.length === 1) return { ...(previous as object), status: "failed", message: "Fixture transport failure: retry the same request.", retryable: true };
+        if (options.holdActivation) await new Promise<void>((resolve) => { runtime.__releaseActivation = resolve; });
         setActivated(true); return previous;
       };
-      runtime.__clubSpend = async (_previous, form) => ({ status: "saved", spendBand: form.get("spendBand") });
+      runtime.__clubSpend = async (_previous, form) => {
+        runtime.__spendRequests.push(Object.fromEntries(form) as Record<string, string>);
+        if (options.spendFailOnce && runtime.__spendRequests.length === 1) return { status: "failed", message: "Fixture spending feedback was not saved." };
+        return { status: "saved", spendBand: form.get("spendBand") };
+      };
       if (options.card) return h(React.Fragment, null, h("h1", null, "Your membership"), h(RenterClubCard, { displayName: "Fixture member", availablePoints: 0, status: { rentVerified: true, membershipReference: `AQ-${id}` } }));
       if (activated) return h(RenterClubConfirmation, { redemption, serverNow: now });
       if (!open) return h("button", { onClick: () => setOpen(true) }, "Open offer");
@@ -209,6 +217,54 @@ test.describe("renter club mobile rewards menu", () => {
 });
 
 test.describe("renter club controlled browser components", () => {
+  test("staff-not-ready returns focus and consumes no use or request", async ({ page }) => {
+    await mount(page);
+    await page.getByRole("button", { name: "Open offer", exact: true }).click();
+    await page.getByRole("button", { name: "Redeem", exact: true }).click();
+    await expect(page.getByRole("group")).toBeFocused();
+    await page.getByRole("button", { name: "Not yet", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Redeem", exact: true })).toBeFocused();
+    await expect(page.getByRole("group")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { __requests: unknown[] }).__requests)).toEqual([]);
+    await page.getByRole("button", { name: "Redeem", exact: true }).click();
+    await page.getByRole("button", { name: "Staff are ready — confirm", exact: true }).click();
+    await expect(page.getByRole("status")).toHaveText("Live confirmation");
+    expect(await page.evaluate(() => (window as unknown as { __requests: unknown[] }).__requests.length)).toBe(1);
+  });
+
+  test("pending activation disables both controls and sends only one request", async ({ page }) => {
+    await mount(page, { holdActivation: true });
+    await page.getByRole("button", { name: "Open offer", exact: true }).click();
+    await page.getByRole("button", { name: "Redeem", exact: true }).click();
+    await page.getByRole("button", { name: "Staff are ready — confirm", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Confirming…", exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Not yet", exact: true })).toBeDisabled();
+    await page.evaluate(() => {
+      const pending = document.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+      pending.click(); pending.click();
+    });
+    expect(await page.evaluate(() => (window as unknown as { __requests: unknown[] }).__requests.length)).toBe(1);
+    await page.evaluate(() => (window as unknown as { __releaseActivation: () => void }).__releaseActivation());
+    await expect(page.getByRole("status")).toHaveText("Live confirmation");
+    expect(await page.evaluate(() => (window as unknown as { __requests: unknown[] }).__requests.length)).toBe(1);
+  });
+
+  test("optional feedback failure does not repeat activation or claim a saved spend", async ({ page }) => {
+    await mount(page, { honoured: true, spendFailOnce: true });
+    await page.getByLabel("Spending range", { exact: true }).selectOption("10_24");
+    await page.getByRole("button", { name: "Save optional range", exact: true }).click();
+    await expect(page.getByRole("alert")).toHaveText("Fixture spending feedback was not saved.");
+    await expect(page.getByRole("alert")).toBeFocused();
+    await expect(page.getByText("Your declared range is saved.", { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel("Spending range", { exact: true })).toHaveValue("10_24");
+    await expect(page.getByText("Benefit honoured", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Save optional range", exact: true }).click();
+    await expect(page.getByText("Your declared range is saved.", { exact: true })).toBeFocused();
+    expect(await page.evaluate(() => (window as unknown as { __requests: unknown[] }).__requests)).toEqual([]);
+    const spend = await page.evaluate(() => (window as unknown as { __spendRequests: unknown[] }).__spendRequests);
+    expect(spend).toHaveLength(2); expect(spend[0]).toEqual(spend[1]);
+  });
+
   test("three taps activate with zero points and no QR/reveal, then optional spend", async ({ page }, testInfo) => {
     await mount(page);
     await page.getByRole("button", { name: "Open offer", exact: true }).click();
@@ -249,6 +305,21 @@ test.describe("renter club controlled browser components", () => {
     await expect(page.locator(".renter-club__confirmation")).not.toHaveClass(/is-live/);
   });
 
+  test("foreground resume removes an expired live signal without another activation", async ({ page }) => {
+    await page.clock.install();
+    await mount(page);
+    await page.getByRole("button", { name: "Open offer", exact: true }).click();
+    await page.getByRole("button", { name: "Redeem", exact: true }).click();
+    await page.getByRole("button", { name: "Staff are ready — confirm", exact: true }).click();
+    await expect(page.locator(".renter-club__confirmation")).toHaveClass(/is-live/);
+    const expiry = await page.locator(".renter-club__facts time").last().getAttribute("datetime");
+    await page.clock.setSystemTime(new Date(Date.parse(expiry!) + 1));
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    await expect(page.getByText("Live confirmation ended", { exact: true })).toBeVisible();
+    await expect(page.locator(".renter-club__confirmation")).not.toHaveClass(/is-live/);
+    expect(await page.evaluate(() => (window as unknown as { __requests: unknown[] }).__requests.length)).toBe(1);
+  });
+
   test("honoured and expired records are history, and ineligible quotes have no Redeem", async ({ page }) => {
     await mount(page, { honoured: true });
     await expect(page.getByRole("status")).toHaveText("Benefit honoured");
@@ -262,6 +333,7 @@ test.describe("renter club controlled browser components", () => {
   test("membership full reference, mobile layout, accessibility and reduced motion", async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 }); await page.emulateMedia({ reducedMotion: "reduce" });
     await mount(page, { card: true });
+    expect(await page.evaluate(() => innerWidth)).toBe(390);
     await expect(page.getByRole("heading", { name: "Fixture member" })).toBeVisible();
     await expect.poll(() => page.getByRole("img", { name: "Accqui", exact: true }).evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await page.getByText("Membership details", { exact: true }).click();
