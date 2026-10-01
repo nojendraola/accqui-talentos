@@ -1,23 +1,31 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-test("policy centre is keyboard accessible and has all six documents", async ({ page }, testInfo) => {
+test("policy centre is keyboard accessible and has six policies plus company information", async ({ page }, testInfo) => {
   await page.goto("/legal");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Know where");
   await page.keyboard.press("Tab"); await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
   await page.keyboard.press("Enter"); await expect(page.locator("#legal-main")).toBeFocused();
-  await expect(page.locator(".legal-card")).toHaveCount(6);
+  await expect(page.locator(".legal-card")).toHaveCount(7);
+  await expect(page.locator("body")).not.toContainText("708 Daniels House");
   await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(result.violations).toEqual([]);
   await page.getByRole("heading", { level: 1 }).click();
   await page.screenshot({ path: `/private/tmp/accqui-policy-preview-${testInfo.project.name}.png`, fullPage: true });
 });
-for (const slug of ["privacy", "terms", "cookies", "refunds", "accessibility", "content-standards"]) {
+for (const slug of ["company-information", "privacy", "terms", "cookies", "refunds", "accessibility", "content-standards"]) {
   test(`${slug} displays review status and passes public accessibility checks`, async ({ page }) => {
     await page.goto(`/legal/${slug}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByLabel("Policy review status")).toBeVisible();
+    if (slug === "company-information") {
+      await expect(page.locator("body")).toContainText("708 Daniels House");
+      await expect(page.locator("body")).toContainText("17247422");
+      await expect(page.locator("body")).toContainText("ZC164267");
+    } else {
+      await expect(page.locator("body")).not.toContainText("708 Daniels House");
+    }
     expect(await page.locator("body").evaluate((el) => el.scrollWidth <= window.innerWidth)).toBe(true);
     const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
     expect(result.violations).toEqual([]);

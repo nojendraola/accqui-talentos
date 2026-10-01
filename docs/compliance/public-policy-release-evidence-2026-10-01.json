@@ -47,14 +47,14 @@
     ]
   },
   "currentImplementation": {
-    "checkedDate": "2026-10-01",
-    "provenance": "Parent-reported implementation and inspected working-tree source; uncommitted, not an immutable release receipt.",
+    "checkedDate": "2026-10-02",
+    "provenance": "Local policy implementation a453a9d plus founder-confirmation follow-up; not a hosted or production release receipt.",
     "status": "source_only_under_review",
     "deployed": false,
     "releaseApproved": false,
     "policyDocuments": {
-      "status": "six_source_documents_implemented_under_review",
-      "canonicalRoutes": ["/legal/privacy", "/legal/terms", "/cookies", "/refunds", "/accessibility", "/legal/content-standards"],
+      "status": "six_policy_drafts_and_dedicated_company_information_under_review",
+      "canonicalRoutes": ["/legal/company-information", "/legal/privacy", "/legal/terms", "/cookies", "/refunds", "/accessibility", "/legal/content-standards"],
       "indexRoute": "/legal",
       "files": ["src/lib/legal/rewards-policies.ts", "src/components/legal/RewardsLegalLayout.tsx", "src/app/legal/page.tsx", "src/app/legal/[document]/page.tsx", "src/app/legal/layout.tsx", "src/app/legal/policies.css", "src/app/cookies/page.tsx", "src/app/refunds/page.tsx", "src/app/accessibility/page.tsx"],
       "reviewRequiredFlag": true,
@@ -77,7 +77,8 @@
       "status": "plain_language_source_notices_added",
       "files": ["src/app/auth/signup/page.tsx", "src/components/events/GuestCheckoutForm.tsx", "src/components/rewards/RentEvidenceForm.tsx"],
       "controls": ["Signup and guest booking do not opt users into marketing", "Guest booking links published documents and draft policy/refund information", "Rent form advises minimisation and links document checks before uploading"],
-      "signupServerReceipts": "still_missing_not_fixed_by_notice_text"
+      "signupServerReceipts": "still_missing_not_fixed_by_notice_text",
+      "marketingOptInRuntime": "approved_separate_unticked_choice_not_implemented_or_activated_by_this_copy_update"
     },
     "accessibility": {
       "status": "source_focus_and_contrast_changes_not_conformance_certification",
@@ -93,7 +94,33 @@
       "changes": ["Removed unsupported £1.20 or £2 competitor fee hook", "Scoped promise to £0 Accqui booking fee rather than all fees", "Qualified availability and accepted ticket-points savings"],
       "allReviewsAndClaimsVerified": false
     },
-    "releaseStillBlockedBy": ["Verified company identity/number and registered office", "ICO fee or exemption assessment evidence", "Approved retention criteria and actual runtime verification", "Image/logo permission evidence", "Policy and supplier contract approval", "Signup server receipt gap where required", "Pending scoped browser/accessibility verification"]
+    "releaseStillBlockedBy": ["Runtime alignment with approved rent-evidence retention criteria and other data-class schedules", "Per-asset image/logo permission receipts", "Policy and supplier contract approval", "Signup and marketing server receipt gaps where required", "Revalidation after founder confirmation edits"]
+  },
+  "founderConfirmations20261002": {
+    "meaning": "Updates the historical baseline unknowns without rewriting the original audit. Confirmed business facts are not publication approval or legal certification.",
+    "company": {"name": "ACCQUI LTD", "number": "17247422", "registeredIn": "England and Wales", "incorporated": "2026-05-28", "evidence": "Supplied incorporation certificate read and visually inspected; not committed"},
+    "registeredOffice": {"status": "founder_supplied", "displayScope": "/legal/company-information only", "legacySharedLegalModuleChanged": false},
+    "ico": {"reference": "ZC164267", "registered": "2026-06-03", "expires": "2027-06-02", "status": "official_entry_read_address_matches", "url": "https://ico.org.uk/ESDWebPages/Entry/ZC164267"},
+    "support": "support@accqui.com for privacy, account deletion, automated-decision challenges and manual event refunds under disclosed organiser terms with statutory rights preserved",
+    "marketing": {"choice": "separate_unticked_opt_in", "serviceEmails": "not_conditional_on_marketing_consent", "receiptImplementation": "not_added_by_this_copy_update"},
+    "rentEvidenceRetention": {"calendarMonths": 12, "startsFrom": "final_verification_decision", "extensions": ["active_dispute", "fraud_investigation", "legal_requirement"], "runtimeVerified": false, "sourceFinding": "365-day default; COALESCE(decided_at, created_at) cutoff; inspected expired-evidence selection has no exception-hold predicate. Calendar-month/final-decision/hold and erasure-right alignment remain release gates."},
+    "imageRights": {"status": "founder_confirms_partner_and_organiser_permission", "perAssetReceiptsVerified": false},
+    "followupVerification": {
+      "status": "local_checks_passed_not_deployed",
+      "scope": "Local policy source and browser checks only; no authentication, ledger, retention runtime or real-payment acceptance implied.",
+      "unitTests": 1903,
+      "targetedPolicyUnitTests": 21,
+      "policyBrowserTests": 24,
+      "browserCoverage": "Desktop and mobile policy routes, company-only address display, essential-storage controls, keyboard and axe checks",
+      "types": "Application and e2e type checks passed",
+      "lint": "Changed source files passed scoped ESLint",
+      "trustGate": "passed",
+      "defaultTurbopackBuild": "Local subprocess port-permission refusal; unresolved tooling limitation, not a successful default build",
+      "supportedWebpackProductionBuild": "passed via next build --webpack after final copy change",
+      "logs": ["/private/tmp/accqui-policy-confirmations-unit-20261002.log", "/private/tmp/accqui-policy-confirmations-browser-20261002.log", "/private/tmp/accqui-policy-confirmations-build-20261002.log", "/private/tmp/accqui-policy-confirmations-webpack-20261002.log"]
+    },
+    "productionChanged": false,
+    "publicationApproved": false
   },
   "unknownLegalValues": {
     "registeredLegalName": {"sourceValue": "Accqui Ltd", "independentlyVerified": false},

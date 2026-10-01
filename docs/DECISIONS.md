@@ -36,6 +36,45 @@ homepage messaging only; it does not enable or change financial behavior.
 
 ## Open decisions
 
+### Rewards & Events policy facts confirmed — 2 October 2026
+
+These are founder-confirmed policy inputs, not legal certification or production
+publication approval. The review-labelled policy branch keeps existing published
+Terms/Privacy assent and does not change Careers, auth, payments or deletion jobs.
+
+- Incorporation certificate inspected: ACCQUI LTD, company number 17247422,
+  incorporated 28 May 2026, England and Wales. Do not commit the certificate.
+- Registered office supplied by the founder. Display it only in the linked
+  `/legal/company-information` document, not homepage/portal/email footers or
+  every policy. Keep legacy shared `LEGAL` values unchanged to avoid leaking the
+  address into unrelated surfaces.
+- Official ICO entry `https://ico.org.uk/ESDWebPages/Entry/ZC164267` inspected:
+  ACCQUI LTD, reference ZC164267, registered 3 June 2026, expires 2 June 2027;
+  address matches the founder's input. Registration is not ICO certification.
+- Manual event refunds: support@accqui.com, each event's disclosed organiser
+  terms, mandatory consumer rights preserved. No automated refund feature.
+- Marketing: separate, unticked opt-in. Essential ticket and account messages
+  are not conditional on marketing consent. A choice requires purpose-specific
+  server receipts before any marketing activation; this copy update adds none.
+- Original rent evidence: 12 calendar months from the final verification
+  decision. Longer retention only for an active dispute, fraud investigation or
+  legal requirement, with accountable review. Other data classes need their own
+  schedules. This is not a blanket refusal of statutory erasure rights.
+- Source audit found a 365-day default and `COALESCE(decided_at, created_at)`
+  cutoff in backend `src/rent/manual-evidence.ts`, with no exception-hold
+  predicate in the inspected selection. It does not yet prove 12-calendar-month,
+  final-decision or hold semantics, nor production configuration. Policy release
+  must wait for runtime alignment; no job or backend mutation occurred here.
+- Founder confirms permission to use partner/event logos and promotional photos.
+  Per-asset permission scope, provenance and attribution receipts still need
+  review. The verbal confirmation is not an independent asset-rights audit.
+- support@accqui.com also handles privacy requests, account deletion and
+  challenges to automated rent-verification decisions.
+
+Supplier contracts/transfers, other retention schedules, acceptance receipts and
+final policy review remain open. No publication, deployment, IAM grant or actual
+data deletion is authorised by these answers.
+
 - Events v1 user brief (14 September): authorized allocation reseller; one GA type;
   200 points = £1, per-ticket price floors, no booking fee; ordinary Stripe Payments;
   Cloud Run/Cloud SQL ticketing and authoritative Rewards ledger; one active offline

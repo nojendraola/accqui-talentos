@@ -9,14 +9,34 @@ describe("Rewards policy contract", () => {
     expect(currentRewardsPolicyHref("terms")).toBe("/terms");
     expect(currentRewardsPolicyHref("privacy")).toBe("/privacy");
   });
-  it("contains the six distinct policy topics with stable section anchors", () => {
-    expect(Object.keys(REWARDS_POLICIES)).toEqual(["privacy", "terms", "cookies", "refunds", "accessibility", "content-standards"]);
+  it("contains six policy topics and separate company information with stable section anchors", () => {
+    expect(Object.keys(REWARDS_POLICIES)).toEqual(["company-information", "privacy", "terms", "cookies", "refunds", "accessibility", "content-standards"]);
     for (const policy of Object.values(REWARDS_POLICIES)) {
       expect(new Set(policy.sections.map((s) => s.id)).size).toBe(policy.sections.length);
       expect(policy.sections.every((s) => s.paragraphs.length > 0)).toBe(true);
     }
     expect(isRewardsPolicySlug("__proto__")).toBe(false);
     expect(isRewardsPolicySlug("privacy")).toBe(true);
+  });
+  it("limits the registered address to the company-information document", () => {
+    const company = JSON.stringify(REWARDS_POLICIES["company-information"]);
+    expect(company).toContain("17247422");
+    expect(company).toContain("ZC164267");
+    expect(company).toContain("708 Daniels House");
+    for (const [slug, policy] of Object.entries(REWARDS_POLICIES)) {
+      if (slug !== "company-information") expect(JSON.stringify(policy)).not.toContain("708 Daniels House");
+    }
+  });
+  it("records the approved retention criteria without claiming runtime enforcement", () => {
+    const text = JSON.stringify(REWARDS_POLICIES.privacy);
+    expect(text).toContain("12 months from the final verification decision");
+    expect(text).toContain("active dispute, fraud investigation or legal requirement");
+    expect(text).toContain("not proof that the deployed deletion job implements it");
+  });
+  it("separates optional marketing choice from essential service messages", () => {
+    const text = JSON.stringify(REWARDS_POLICIES.privacy);
+    expect(text).toContain("separate, unticked opt-in");
+    expect(text).toContain("not conditional on marketing consent");
   });
   it("discloses approved monthly economics without a cash-back guarantee", () => {
     const text = JSON.stringify(REWARDS_POLICIES.terms);
