@@ -146,6 +146,11 @@ async function bind({ createContext, createCDPSession, keylessTokenProvider, con
   let failed = false;
   let closePromise;
   let contextShutdown;
+  let contextShutdownConfirmed = false;
+  let resolveContextClosed;
+  const contextClosed = new Promise((resolve) => { resolveContextClosed = resolve; });
+  const contextDidClose = () => resolveContextClosed();
+  const sessionStates = new WeakMap();
   const controllers = new Set();
   const pending = new Set();
   const seen = new Set();
@@ -170,6 +175,27 @@ async function bind({ createContext, createCDPSession, keylessTokenProvider, con
     }, COMMAND_TIMEOUT_MS);
   }
 
+  function observeSession(session) {
+    const state = { closed: false };
+    state.listener = () => {
+      state.closed = true;
+      if (!closed) stop();
+    };
+    session.on("close", state.listener);
+    sessionStates.set(session, state);
+    return session;
+  }
+  async function releaseSession(session) {
+    if (!contextShutdownConfirmed) refuse();
+    const state = sessionStates.get(session);
+    if (!state) refuse();
+    // Installed Playwright emits CDPSession 'close' when Chromium disposes its
+    // target; context.close() then awaits BrowserContext 'close'. Skip a second
+    // detach only with BOTH lifecycle proofs, never by matching raw errors.
+    if (!state.closed) await bounded(() => session.detach(), COMMAND_TIMEOUT_MS);
+    session.off("close", state.listener);
+  }
+
   async function close() {
     if (closePromise) return closePromise;
     closed = true;
@@ -181,13 +207,17 @@ async function bind({ createContext, createCDPSession, keylessTokenProvider, con
         if (context) {
           // Retain actual shutdown completion, separately from its wait timeout.
           // A late CDP session must never detach before shutdown is confirmed.
-          contextShutdown = Promise.resolve().then(() => context.close());
+          // isClosed() becomes true at 'closing' in this SDK, so it is NOT a
+          // shutdown proof. Require the close event and fulfilled close call.
+          contextShutdown = Promise.resolve().then(() => Promise.all([context.close(), contextClosed]))
+            .then(() => { contextShutdownConfirmed = true; });
           await bounded(() => contextShutdown, COMMAND_TIMEOUT_MS);
         }
         // If context shutdown fails, retain the interception session rather
         // than releasing paused requests. Cleanup errors are also sanitized.
-        if (cdp) await bounded(() => cdp.detach(), COMMAND_TIMEOUT_MS);
-        if (cdp) { cdp.off("Fetch.requestPaused", paused); cdp.off("close", disconnected); }
+        if (cdp) await releaseSession(cdp);
+        if (cdp) cdp.off("Fetch.requestPaused", paused);
+        context?.off("close", contextDidClose);
         context?.off("page", unexpectedTarget);
         context?.off("serviceworker", unexpectedTarget);
         page?.off("worker", unexpectedTarget);
@@ -201,7 +231,6 @@ async function bind({ createContext, createCDPSession, keylessTokenProvider, con
     failed = true;
     void close().catch(() => {});
   }
-  const disconnected = () => { if (!closed) stop(); };
   const unexpectedTarget = () => stop(); // One instrumented page only; no popup/worker bypass.
 
   async function handle(event) {
@@ -256,23 +285,28 @@ async function bind({ createContext, createCDPSession, keylessTokenProvider, con
   try {
     // The factory must be browser.newContext, never a reused/persistent context.
     // It is injected so Node contract tests perform no browser or credential I/O.
-    context = await acquire(() => createContext(configuration.contextOptions),
-      (lateContext) => bounded(() => lateContext.close(), COMMAND_TIMEOUT_MS));
+    context = await acquire(async () => {
+      const created = await createContext(configuration.contextOptions);
+      created.on("close", contextDidClose);
+      return created;
+    }, (lateContext) => bounded(async () => {
+      await Promise.all([lateContext.close(), contextClosed]);
+      lateContext.off("close", contextDidClose);
+    }, COMMAND_TIMEOUT_MS));
     if (!context || typeof context.pages !== "function" || context.pages().length !== 0) refuse();
     page = await bounded(() => context.newPage(), COMMAND_TIMEOUT_MS);
     context.on("page", unexpectedTarget);
     context.on("serviceworker", unexpectedTarget);
     page.on("worker", unexpectedTarget);
-    cdp = await acquire(() => createCDPSession(page), async (lateSession) => {
+    cdp = await acquire(async () => observeSession(await createCDPSession(page)), async (lateSession) => {
       await close().catch(() => {});
       // Even if the bounded close wait expired, wait for the real shutdown.
       // Failed/unknown shutdown retains the session; no detach or close retry.
       if (!contextShutdown) return;
       try { await contextShutdown; } catch { return; }
-      await bounded(() => lateSession.detach(), COMMAND_TIMEOUT_MS);
+      await releaseSession(lateSession);
     });
     cdp.on("Fetch.requestPaused", paused);
-    cdp.on("close", disconnected);
     await send("Fetch.enable", { patterns: [{ urlPattern: `${WEB_ORIGIN}/*`, requestStage: "Request" }], handleAuthRequests: false });
     if (failed || closed) refuse();
     return Object.freeze({

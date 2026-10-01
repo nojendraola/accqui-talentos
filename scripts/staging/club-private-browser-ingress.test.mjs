@@ -31,7 +31,7 @@ function harness(patch = {}) {
   let closes = 0;
   context.pages = () => [];
   context.newPage = async () => page;
-  context.close = async () => { closes++; };
+  context.close = async () => { closes++; context.emit("close"); };
   cdp.send = async (method, params) => { calls.push({ method, params: structuredClone(params) }); return {}; };
   cdp.detach = async () => { calls.push({ method: "detach" }); };
   return { page, context, cdp, calls,
@@ -286,6 +286,38 @@ test("session detach failure never exposes raw details", async () => {
   assert.equal(h.closes, 1); assert.throws(ingress.assertHealthy, safeError);
 });
 
+test("SDK-closed CDP session is not detached again after confirmed context shutdown", async () => {
+  const h = harness();
+  h.context.close = async () => { h.cdp.emit("close"); h.context.emit("close"); };
+  h.cdp.detach = async () => { assert.fail("already disposed session must not detach again"); };
+  const ingress = await createPrivateBrowserIngress(h.options);
+  await ingress.close(); await ingress.close();
+  assert.equal(ingress.summary().failed, false);
+  assert.equal(h.cdp.listenerCount("close"), 0);
+});
+test("CDP close event alone does not confirm context shutdown or permit detach", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const h = harness();
+  h.context.close = async () => { h.cdp.emit("close"); };
+  const ingress = await createPrivateBrowserIngress(h.options);
+  const refusal = assert.rejects(ingress.close(), safeError);
+  await settle(); t.mock.timers.tick(5_000); await refusal;
+  assert.equal(h.calls.some(call => call.method === "detach"), false);
+});
+test("context/session close events do not mask a rejected context close call", async () => {
+  const h = harness();
+  h.context.close = async () => { h.cdp.emit("close"); h.context.emit("close"); throw new Error("PRIVATE_CLOSE_FAILURE"); };
+  const ingress = await createPrivateBrowserIngress(h.options);
+  await assert.rejects(ingress.close(), safeError);
+  assert.equal(h.calls.some(call => call.method === "detach"), false);
+});
+test("unknown detach rejection remains fail-closed even if it emits session close", async () => {
+  const h = harness();
+  h.cdp.detach = async () => { h.cdp.emit("close"); throw new Error("PRIVATE_UNKNOWN_DETACH"); };
+  const ingress = await createPrivateBrowserIngress(h.options);
+  await assert.rejects(ingress.close(), safeError);
+});
+
 function deferred() {
   let resolve;
   let reject;
@@ -395,6 +427,43 @@ test("late CDP detach failure stays observed without retry or raw error", async 
   await settle(); t.mock.timers.tick(5_000); await refusal;
   factory.resolve(h.cdp); await settle(); await settle();
   assert.equal(h.closes, 1); assert.equal(detaches, 1); assert.equal(h.tokenCalls, 0);
+});
+
+test("OPT-IN real Chromium context/CDP shutdown lifecycle; no navigation or credentials", {
+  skip: process.env.RUN_CLUB_LOCAL_LIFECYCLE_PROBE !== "true", timeout: 30_000,
+}, async () => {
+  const { chromium } = await import("playwright");
+  let browser;
+  let context;
+  let session;
+  let detached = 0;
+  let sessionClosed = false;
+  let contextClosed = false;
+  try {
+    browser = await chromium.launch({ headless: true });
+    const ingress = await createPrivateBrowserIngress({ ...harness().options, now: Date.now,
+      keylessTokenProvider: async () => { assert.fail("no credential retrieval in lifecycle probe"); },
+      createContext: async (options) => {
+        context = await browser.newContext(options);
+        context.on("close", () => { contextClosed = true; });
+        return context;
+      },
+      createCDPSession: async (page) => {
+        session = await context.newCDPSession(page);
+        session.on("close", () => { sessionClosed = true; });
+        const detach = session.detach.bind(session);
+        session.detach = async () => { detached++; return detach(); };
+        return session;
+      },
+    });
+    assert.equal(ingress.page.url(), "about:blank");
+    await ingress.close(); await ingress.close();
+    assert.equal(contextClosed, true); assert.equal(sessionClosed, true);
+    assert.equal(detached, 0); assert.equal(ingress.summary().failed, false);
+    // Observe the real installed SDK refusal without logging its raw message.
+    await assert.rejects(session.detach());
+    assert.equal(detached, 1);
+  } finally { await browser?.close(); }
 });
 
 test("OPT-IN raw Chromium loopback redirect semantics; NOT hosted acceptance", {

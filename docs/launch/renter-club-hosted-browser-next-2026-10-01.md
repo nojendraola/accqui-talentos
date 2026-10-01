@@ -226,3 +226,108 @@ Use tenant-scoped session permissions and invocation of only the isolated API;
 retain and verify the existing policy etag/bindings. Restore the paused state
 after the selected acceptance subset. The unchanged 1,450-point ceiling is not
 implicit approval for another award. This preparation is not hosted acceptance.
+
+## Approved private hosted acceptance preparation — subsequent 1 October checkpoint
+
+The user approved **both** login/access-refusal checks and one retained synthetic
+consumer's positive browser journey, bounded to 200 newly awarded points and 200
+spent from the existing pool, without topping up. Restore the disabled tenant,
+empty API write capability set, partner reads off and frozen/default-off web
+afterward. Do not recreate the erased primary consumer or repeat accepted HTTP,
+partner-reporting or account-closure jobs. This is not production approval.
+
+- Exact-head ingress CI `36802636950` succeeded on `a1cb971` (both main and Events
+  jobs). Accepted application source remains `882fdaa`; the later guard commit
+  changes test tooling, not application runtime. No duplicate runtime rebuild.
+- Tracked web source archive SHA-256:
+  `52c590f2b1fe0b239af08d5868ed29d1f59c3f64c5a42e1456528cb336c8ca36`.
+- Web Cloud Build `2ac69eed-332a-44a0-8b6c-20d1d4c1c85f` succeeded; immutable image:
+  `europe-west2-docker.pkg.dev/accqui-rewards-staging/accqui-rewards/accqui-club-web-e2e@sha256:a9186045f555ce402151a62603ad507789b74f1f013ed6337cc03b46847ff1cc`.
+  This is a clean tracked-source build, not an upload of the mutable checkout.
+- The dedicated staging builder received per-secret access to both dedicated
+  version-1 secrets; dedicated web runtime receives only the browser-key secret.
+  Web runtime also has the existing three-permission session role at the exact
+  synthetic **tenant**, not the project. No downloadable keys or broad role.
+- Only isolated API revision `accqui-club-e2e-20261001-00005-wcc` was deployed,
+  preserving its full configuration/startup policy with the accepted `930905…`
+  API digest. New private web revision:
+  `accqui-club-web-e2e-20261001-00001-zzp`, canonical service URL
+  `https://accqui-club-web-e2e-20261001-iri6v57qwq-nw.a.run.app`.
+  Both are reconciled/ready, latest revision serving 100%, invoker IAM enforced,
+  no public principal; all web features off, frozen, API write capabilities empty.
+- Fresh read-only privilege verification passed **212/212**, without applying
+  grants or migrations. Retained-state audit preserves the closed/erased primary,
+  historical two ledger entries (+200/-200), two erased evidence rows and one
+  redeemed priced voucher. Both surviving consumers are active, unverified and
+  zero-balance; five FORCE-RLS tables and zero referral-reader memberships remain.
+  The pool is **400 funded / 200 spent / 0 reserved / 200 available**; both offers
+  are active/attested and have at least nine remaining places. No new award.
+- One initial baseline assertion incorrectly demanded a cash-value projection for
+  the standard percentage offer. Only that read-only assertion was corrected to
+  the nullable schema and actual club contract; priced transparency still required.
+  A serving check similarly needed Cloud Run's short traffic revision name rather
+  than its fully qualified ready-revision resource. Both stopped before mutation.
+- The hosted browser runner has **80 passing pure tests** plus scoped lint/syntax/
+  whitespace checks. Pure tests are not hosted login, Document AI or award proof.
+  The manual-evidence feature remains true for exact approved policy parity;
+  empty rent capability and disabled web evidence—not policy changes—block uploads.
+
+The login operator initially stopped before resumption because a read-only Identity
+Platform request lacked the explicit staging quota-project header. The corrected
+tenant/Cloud Run policy reads succeeded. Temporary browser access is limited to
+two isolated service-level invoker bindings and a one-hour, dedicated-SA-bound
+`roles/iam.serviceAccountOpenIdTokenCreator` binding for the operator: no access-token
+impersonation or signing role. ID-token propagation is checked through bounded,
+read-only credential calls, never by widening IAM or retrying an application write.
+At this checkpoint the genuine hosted browser result and positive journey are
+still outstanding. Final temporary-access removal and pause receipt must be
+recorded before calling this acceptance complete. Production remains unchanged.
+
+## Hosted login stopped safely — subsequent continuation
+
+The founder approved both the retained-actor hosted login/refusal test and the
+bounded positive browser journey: at most 200 additional synthetic points awarded
+and spent from the existing pool, no top-up, no erased-UID recreation, restore
+paused afterward. This is not production or real-user authorization.
+
+The genuine hosted attempt did **not** pass. Browser teardown reported a cleanup
+failure; independent request-log classification established one session POST 503,
+one CSRF GET 200, and no member navigation. The successful GET is not evidence of
+session issuance. The raw upstream reason remains unknown; no broad IAM role or
+session bypass has been proposed. Earlier launch/ingress prerequisite failures
+were restored before application writes and are not acceptance receipts.
+
+Teardown restored the disabled synthetic tenant, frozen/default-off isolated web,
+empty API write capabilities and partner reads off. Temporary exact invoker and
+OpenID-only impersonation grants were removed. Fresh read-only reconciliation
+again passed: 400 funded / 200 spent / 0 reserved / 200 available, no new ledger
+or evidence rows, retained consumers unverified/zero, erased primary preserved.
+No new points were awarded or spent; the positive journey has not started.
+
+Source changes add finite diagnostic stage/category logging to session outages
+without retaining raw SDK causes, messages, responses, tokens or identities.
+Tenant/revocation/recent-auth guards and generic 401/503 responses are unchanged.
+Local validation passed 1,882 unit tests, 663 Rewards boundary tests, full lint
+(zero errors; existing warnings), trust gate, and app/E2E type checks with explicit
+canonical Node/React packages. The unmodified local app type command still fails
+on existing duplicate ambient package directories; fresh clean-install CI must
+pass the standard command before accepting or building this source.
+
+The browser cleanup correction must require both confirmed context shutdown and
+the CDP session's actual close event before skipping a redundant detach. Unknown
+cleanup failures still fail closed, and the original sanitized phase failure must
+not be overwritten. The plan-only hosted runner and its pure tests are now included
+in the no-cloud CI step. No hosted result may be inferred from those pure tests.
+
+Build `2ac69eed-332a-44a0-8b6c-20d1d4c1c85f` uploaded-source SHA-256:
+`73425b45aef54305fac9a6529780ce1020aba243101bd19132d0348aaac9c047`.
+This is distinct from the tracked-source tar digest above. The existing image
+predates these diagnostics and is not proof that the new source was deployed.
+
+The changed actual Chromium shutdown lifecycle probe passed **1/1**, with no
+navigation, network or credential retrieval: context and CDP close events were
+observed, the guard closed idempotently, and redundant detach was skipped only
+after confirmed shutdown. Combined no-cloud contracts passed **230 tests** with
+two opt-in skips (232 total); the previously accepted unchanged redirect probe
+was not rerun. Cleanup failures retain a sanitized `cleanupFailed` boolean without
+overwriting the original phase code. These do not establish hosted login.
