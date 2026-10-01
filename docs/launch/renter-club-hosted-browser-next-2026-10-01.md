@@ -331,3 +331,21 @@ after confirmed shutdown. Combined no-cloud contracts passed **230 tests** with
 two opt-in skips (232 total); the previously accepted unchanged redirect probe
 was not rerun. Cleanup failures retain a sanitized `cleanupFailed` boolean without
 overwriting the original phase code. These do not establish hosted login.
+
+## Diagnostic candidate acceptance — subsequent 1 October continuation
+
+Exact source `1174270962ba3cd4c842666726bc4403d4905872` passed the complete
+GitHub run `36807553298`, including both browser and connected Events jobs.
+The actual login-only UI assertions already belong to that source: they check
+the base account heading and zero available points, and require the club card,
+evidence submission and club activation to remain unavailable while flags are off.
+The local runner changes only its web/guard pins to this accepted source; all
+81 pure runner tests pass. Independent source review found no further UI mismatch.
+
+One new build was submitted: `5d1583a3-43aa-470a-bdbe-6efec04549b7`. It receives
+the verified tracked archive itself, not a separately mutable checkout. Tracked
+tar SHA-256 is `06c797bd620aa2fe44afb6f65209f059a3fc576c3a47d2d3fb87afe116112993`;
+uploaded gzip SHA-256 is `2b0b79fe82fa46ebb58e0702831338c9bc37f8ac1ecc340c7d79cecfe2951425`.
+This checkpoint records submission only, not a successful build or deployment.
+The tenant remains disabled and no new evidence, points or redemptions have been
+created. Hosted login must pass before the separately bounded positive journey.
