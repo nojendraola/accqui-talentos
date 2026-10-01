@@ -315,7 +315,7 @@ export function RentEvidenceForm() {
 
       <div className="rent-privacy">
         <ShieldCheck size={18} aria-hidden />
-        <p>Your document is stored privately and used only to run eligibility checks and prevent misuse. Businesses never see it, and it is never shared publicly. Once the automatic checks accept your evidence, the confirmed points are ready to spend immediately. Earlier pending awards remain unavailable until they are settled.</p>
+        <p>Your document is stored privately and used only to run eligibility checks and prevent misuse. Businesses never see it, and it is never shared publicly. Hide unrelated transactions and unnecessary sensitive information, leaving the rent amount, date and recipient legible. Read how <Link href="/legal/privacy#checks">automatic checks and your data</Link> work before uploading. Once the automatic checks accept your evidence, the confirmed points are ready to spend immediately. Earlier pending awards remain unavailable until they are settled. Contact <a href="mailto:support@accqui.com">support</a> to question a result.</p>
       </div>
     </section>
   );

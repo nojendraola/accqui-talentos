@@ -184,7 +184,7 @@ test("uses one editorial type system and explains the booking-fee distinction", 
     /Archivo/i,
   );
   await expect(page.locator(".rewards-home em")).toHaveCount(0);
-  await expect(page.locator(".rh-fee-question")).toContainText("£1.20 or £2.");
+  await expect(page.locator(".rh-fee-question")).toHaveText(/Your ticket price\.\s*No Accqui booking fee\./);
   await expect(
     page.getByRole("heading", { name: "Why pay a booking fee?" }),
   ).toBeVisible();

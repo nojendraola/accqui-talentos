@@ -36,6 +36,10 @@ const CAREERS_PAGE_PREFIXES = [
 ] as const;
 
 const REWARDS_PAGE_PREFIXES = [
+  "/legal",
+  "/cookies",
+  "/refunds",
+  "/accessibility",
   "/app",
   "/partners",
   "/admin/rewards",

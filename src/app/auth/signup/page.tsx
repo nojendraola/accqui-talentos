@@ -14,7 +14,8 @@ import { SignUpForm } from "@/components/auth/SignUpForm";
 import { browserIdentityMode } from "@/lib/auth/browser-identity-mode";
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
 import { registrationAllowed } from "@/lib/auth/end-user-auth-flow";
-import { productLabel, productSignedInHome, productSurface } from "@/lib/product-surface";
+import { productLabel, productSurface } from "@/lib/product-surface";
+import { currentRewardsPolicyHref } from "@/lib/legal/rewards-policies";
 
 export const metadata: Metadata = buildMetadata({
   title: "Create account",
@@ -55,9 +56,10 @@ export default async function SignUpPage({
       legalNote={
         <>
           By creating an account, you agree to our{" "}
-          <Link href="/terms">Terms</Link>. Our{" "}
-          <Link href="/privacy">Privacy notice</Link> explains how we handle
-          your data.
+          <Link href={surface === "careers" ? "/terms" : currentRewardsPolicyHref("terms")}>Terms</Link>. Our{" "}
+          <Link href={surface === "careers" ? "/privacy" : currentRewardsPolicyHref("privacy")}>Privacy notice</Link> explains how we handle
+          your data.{surface !== "careers" ? " Joining does not opt you into marketing." : ""}
+          {surface !== "careers" ? <> <Link href="/legal">Preview the Rewards policy update</Link>.</> : null}
         </>
       }
     >

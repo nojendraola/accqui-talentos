@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 1,
+  "kind": "source_only_release_checklist_and_risk_evidence",
+  "checkedDate": "2026-10-01",
+  "baseline": {
+    "repository": "accqui-public-policies-v1",
+    "branch": "codex/rewards-public-policies-v1",
+    "commit": "bb38845ae7c0735df7ee1060d400cf6ab03392c0",
+    "meaning": "topics and unknownLegalValues preserve the audited bb38845 baseline. currentImplementation separately describes concurrent source-only parent work; neither section proves deployed runtime behaviour."
+  },
+  "assurance": {
+    "legalCertification": false,
+    "releaseApproved": false,
+    "hostedAcceptancePerformed": false,
+    "runtimeRetentionVerified": false,
+    "cloudOrCredentialAccessPerformed": false,
+    "runtimeCodeChangedByThisArtifact": false,
+    "note": "This is an internal evidence register. A policy page, source test or screenshot alone does not establish compliance or deployed behaviour."
+  },
+  "scope": {
+    "included": ["Main public website", "Rewards public policies and notices", "Source inventory and release evidence requirements"],
+    "routesOwnedByMain": ["/legal/privacy", "/legal/terms", "/cookies", "/refunds", "/accessibility", "/legal/content-standards"],
+    "controlsOwnedByMain": ["Relevant point-of-collection notices", "Functional essential-only cookie information for Main and Rewards", "Discoverable policy links and compatibility with existing /privacy and /terms links"],
+    "excluded": ["Careers runtime and consent changes", "Database or IAM changes", "Cloud deployment", "New actors, evidence or awards", "Auth or positive hosted tests before the IAM checkpoint", "Payment or automated refund implementation"],
+    "implementationStatus": "source_implemented_local_browser_verified_release_pending"
+  },
+  "screenshotMapping": {
+    "expectedTopicCount": 11,
+    "screenshotAvailableToThisWorker": false,
+    "ownerTranscriptionProvided": true,
+    "completeScreenshotTextVerified": false,
+    "status": "mapped_from_owner_visible_caption_transcription",
+    "captionNormalization": "Spaces added to the owner's concatenated transcription for readability; no obscured wording reconstructed. Caption case and visible words are retained.",
+    "note": "Screenshot numbers are distinct from baseline audit ordinals. auditCheckIds are many-to-many references to topics or supplementalChecks, not a false one-to-one mapping. Items 9 and 10 remain partly obscured; mapping does not certify a screenshot check passed.",
+    "items": [
+      {"number": 1, "caption": "Privacy Policy", "ownerRawCaption": "PrivacyPolicy", "visibility": "owner_transcribed_visible", "auditCheckIds": ["privacy_notice", "retention_erasure_and_runtime_evidence", "ico_status_and_data_protection_accountability"]},
+      {"number": 2, "caption": "Terms & Conditions", "ownerRawCaption": "Terms&Conditions", "visibility": "owner_transcribed_visible", "auditCheckIds": ["terms_of_use", "company_and_trader_disclosures", "forms_consent_and_signup_server_receipts"]},
+      {"number": 3, "caption": "Cookie policy", "ownerRawCaption": "Cookiepolicy", "visibility": "owner_transcribed_visible", "auditCheckIds": ["cookies_and_device_storage", "nonessential_tracking_and_third_party_loading"]},
+      {"number": 4, "caption": "Refund policy", "ownerRawCaption": "Refundpolicy", "visibility": "owner_transcribed_visible", "auditCheckIds": ["refunds_cancellations_and_support", "terms_of_use"]},
+      {"number": 5, "caption": "Cookie + form consent", "ownerRawCaption": "Cookie+formconsent", "visibility": "owner_transcribed_visible", "auditCheckIds": ["cookies_and_device_storage", "forms_consent_and_signup_server_receipts"]},
+      {"number": 6, "caption": "What user data collect", "ownerRawCaption": "Whatuserdata collect", "visibility": "owner_transcribed_visible", "auditCheckIds": ["privacy_notice", "retention_erasure_and_runtime_evidence", "forms_consent_and_signup_server_receipts"]},
+      {"number": 7, "caption": "Third party embeds", "ownerRawCaption": "Thirdpartyembeds", "visibility": "owner_transcribed_visible", "auditCheckIds": ["nonessential_tracking_and_third_party_loading", "privacy_notice"]},
+      {"number": 8, "caption": "Alt text + colour contrast", "ownerRawCaption": "Alttext+colourcontrast", "visibility": "owner_transcribed_visible", "auditCheckIds": ["accessibility_statement_and_controls", "images_logos_and_content_permissions"]},
+      {"number": 9, "caption": "Keyboard accessibility + clear buttons", "ownerRawCaption": "Keyboardaccessibility+clearbuttons", "visibility": "partly_obscured", "unseenText": null, "auditCheckIds": ["accessibility_statement_and_controls", "cookies_and_device_storage"]},
+      {"number": 10, "caption": "Fake reviews/claims", "ownerRawCaption": "Fakereviews/claims", "visibility": "partly_obscured", "unseenText": null, "auditCheckIds": ["unsupported_reviews_and_claims", "terms_of_use", "images_logos_and_content_permissions"]},
+      {"number": 11, "caption": "Copyrighted images + applicable local laws", "ownerRawCaption": "Copyrightedimages+applicablelocallaws", "visibility": "owner_transcribed_visible", "auditCheckIds": ["images_logos_and_content_permissions", "company_and_trader_disclosures", "ico_status_and_data_protection_accountability", "refunds_cancellations_and_support", "terms_of_use"]}
+    ]
+  },
+  "currentImplementation": {
+    "checkedDate": "2026-10-01",
+    "provenance": "Parent-reported implementation and inspected working-tree source; uncommitted, not an immutable release receipt.",
+    "status": "source_only_under_review",
+    "deployed": false,
+    "releaseApproved": false,
+    "policyDocuments": {
+      "status": "six_source_documents_implemented_under_review",
+      "canonicalRoutes": ["/legal/privacy", "/legal/terms", "/cookies", "/refunds", "/accessibility", "/legal/content-standards"],
+      "indexRoute": "/legal",
+      "files": ["src/lib/legal/rewards-policies.ts", "src/components/legal/RewardsLegalLayout.tsx", "src/app/legal/page.tsx", "src/app/legal/[document]/page.tsx", "src/app/legal/layout.tsx", "src/app/legal/policies.css", "src/app/cookies/page.tsx", "src/app/refunds/page.tsx", "src/app/accessibility/page.tsx"],
+      "reviewRequiredFlag": true,
+      "publishedAssentLinks": ["/terms", "/privacy"],
+      "note": "currentRewardsPolicyHref preserves existing published assent links while REWARDS_POLICIES_REQUIRE_REVIEW is true. Draft routes are not proof of approved contracts or recorded acceptance."
+    },
+    "essentialStorageInformation": {
+      "status": "source_implemented_not_optional_tracking_consent",
+      "files": ["src/components/legal/EssentialCookieNotice.tsx", "src/lib/legal/essential-storage.ts", "src/app/layout.tsx"],
+      "scope": "Main and Rewards; Careers retains existing CookieBanner",
+      "version": "2026-10-01",
+      "acknowledgementKind": "notice-only",
+      "maximumAgeDays": 180,
+      "controls": ["Got it", "Keep essential only", "Reset notice"],
+      "validation": "Acknowledgement must have the current version and kind, a finite nonfuture timestamp, and age strictly less than 180 days. Legacy accepted:true is not optional tracking authority.",
+      "blockedStorageBehaviour": "Read/write/remove exceptions are contained in source. UI states essential-only remains the default; dismissal never enables optional tracking.",
+      "verification": {"expiryAndMalformedRecordPureCoverage": "passed_in_tests/unit/rewards-policies.test.ts", "blockedStorageCoverage": "passed_local_desktop_and_mobile", "testExecutionByThisArtifact": false, "browserAcceptance": "22_local_cases_passed_2026-10-01_not_hosted_or_legal_certification"}
+    },
+    "collectionNotices": {
+      "status": "plain_language_source_notices_added",
+      "files": ["src/app/auth/signup/page.tsx", "src/components/events/GuestCheckoutForm.tsx", "src/components/rewards/RentEvidenceForm.tsx"],
+      "controls": ["Signup and guest booking do not opt users into marketing", "Guest booking links published documents and draft policy/refund information", "Rent form advises minimisation and links document checks before uploading"],
+      "signupServerReceipts": "still_missing_not_fixed_by_notice_text"
+    },
+    "accessibility": {
+      "status": "source_focus_and_contrast_changes_not_conformance_certification",
+      "files": ["src/app/legal/policies.css", "src/app/designs/public-marketplace.css", "tests/e2e/public-policies.spec.ts"],
+      "changes": ["Visible policy/notice focus styles", "Search-label focus-within indicator", "Explicit marketplace metadata foreground colours", "New policy navigation and layout"],
+      "fullAltTextReview": "pending",
+      "manualKeyboardAndContrastAcceptance": "full_assistive_technology_and_populated_event_journeys_pending",
+      "browserAcceptance": "policy_hub_and_six_documents_local_desktop_mobile_axe_and_keyboard_checks_passed"
+    },
+    "claims": {
+      "status": "specific_unsupported_fee_comparison_corrected_in_source",
+      "files": ["src/components/marketing/rewards-home/RewardsEventsHomepage.tsx", "src/app/events/page.tsx"],
+      "changes": ["Removed unsupported £1.20 or £2 competitor fee hook", "Scoped promise to £0 Accqui booking fee rather than all fees", "Qualified availability and accepted ticket-points savings"],
+      "allReviewsAndClaimsVerified": false
+    },
+    "releaseStillBlockedBy": ["Verified company identity/number and registered office", "ICO fee or exemption assessment evidence", "Approved retention criteria and actual runtime verification", "Image/logo permission evidence", "Policy and supplier contract approval", "Signup server receipt gap where required", "Pending scoped browser/accessibility verification"]
+  },
+  "unknownLegalValues": {
+    "registeredLegalName": {"sourceValue": "Accqui Ltd", "independentlyVerified": false},
+    "companyNumber": {"value": null, "status": "missing_from_source", "ownerEvidenceRequired": "Verified Companies House identity and number; do not infer from a similar name."},
+    "registeredOffice": {"value": null, "status": "missing_from_source", "ownerEvidenceRequired": "Verified current registered office. Leeds, UK is a fallback locality, not proof of a registered office."},
+    "placeOfRegistration": {"sourceValue": "England and Wales", "independentlyVerified": false},
+    "icoRegistrationNumber": {"value": null, "status": "missing_from_source"},
+    "icoFeeOrExemptionStatus": {"value": null, "status": "owner_assessment_and_evidence_required", "note": "An empty registration field proves neither registration nor exemption. Do not invent a number or assert a universal obligation to publish one."},
+    "retentionSchedules": {"value": null, "status": "data_class_decisions_and_runtime_evidence_required"},
+    "sourceFiles": ["src/lib/legal.ts"]
+  },
+  "topics": [
+    {
+      "auditOrdinal": 1,
+      "id": "privacy_notice",
+      "status": "partial_source_control",
+      "files": ["src/app/privacy/page.tsx", "src/lib/legal.ts", "src/lib/rewards/rent-evidence.ts", "src/lib/rewards/renter-club-transport.ts", "src/lib/rewards/referral-attribution.ts"],
+      "existingControls": ["Public /privacy notice includes controller contact, rights, complaints, processors and transfers.", "Privacy update date is manually pinned to 26 September 2026."],
+      "gaps": ["Current rent-document and Document AI processing, Club activation/honour, referral attribution, declared spend bands and Events delivery contacts need explicit accurate coverage.", "Historical hosting and Move-In statements must not be reused as facts for unrelated live services.", "Purposes, lawful bases, recipients, transfer safeguards and retention criteria require owner confirmation per data class."],
+      "releaseEvidenceRequired": ["Owner-approved data-flow inventory and notice text", "Point-of-collection notice before rent upload", "Public route and old-link compatibility checks without collecting new evidence"],
+      "sources": ["ico_privacy"]
+    },
+    {
+      "auditOrdinal": 2,
+      "id": "terms_of_use",
+      "status": "partial_source_control",
+      "files": ["src/app/terms/page.tsx", "src/app/support/page.tsx", "src/lib/legal.ts"],
+      "existingControls": ["Public /terms describes promotional points, reservation expiry, account closure and preserves statutory rights.", "Terms display 5 September 2026 and Version 1.0."],
+      "gaps": ["Explain standard zero-point activation separately from a purchase and merchant-reported honour.", "Membership reference is an identifier, not a credential; published offer conditions still require staff checks.", "Events seller responsibilities and purchase conditions need reviewed text rather than generic website terms alone."],
+      "releaseEvidenceRequired": ["Product and legal owner review of actual feature semantics", "Matching published version and server receipt design", "No cash, guaranteed savings or verified-purchase claims inferred from Club activity"],
+      "sources": ["gov_refunds", "ccr_cancellation_reference"]
+    },
+    {
+      "auditOrdinal": 3,
+      "id": "cookies_and_device_storage",
+      "status": "baseline_legacy_banner_control_with_gaps",
+      "files": ["src/components/CookieBanner.tsx", "src/app/layout.tsx", "src/lib/auth/identity-platform-config.ts", "src/app/api/auth/identity-platform/session/route.ts", "src/lib/auth/email-handoff.ts"],
+      "existingControls": ["Root banner offers Essential only and Accept all.", "Choice is stored as accepted/at under accqui_talentos_cookie_consent in localStorage.", "Identity Platform session TTL is eight hours in source; this does not verify deployed cookie configuration."],
+      "gaps": ["No /cookies route at the baseline.", "Banner has no versioned choice validation, expiry, reopen or withdrawal mechanism; any stored value dismisses it and storage exceptions are not caught.", "Cookie choice is not a loading gate and cannot be used as advance consent to unspecified future analytics."],
+      "releaseEvidenceRequired": ["Actual cookie/storage inventory: name, provider, purpose, duration, scope and necessity assessment", "Main/Rewards essential-only information without implying optional technologies are active", "Malformed/blocked storage, reload and keyboard behaviour checks", "No weakening of authentication/CSRF cookies to implement a preference control"],
+      "sources": ["ico_storage", "pecr_storage_reference"]
+    },
+    {
+      "auditOrdinal": 4,
+      "id": "nonessential_tracking_and_third_party_loading",
+      "status": "source_inventory_only",
+      "files": ["package.json", "src/app/layout.tsx", "src/components/auth/IdentityPlatformGoogleButton.tsx", "src/app/app/events/[eventId]/pay/PaymentPanel.tsx", "src/lib/rewards/partner-workspace.ts", "src/lib/rewards/partner-showcase.ts"],
+      "existingControls": ["No common analytics or marketing-pixel loader found in the audited source inventory.", "Google Identity Services script loads on component mount when that sign-in control is configured.", "Stripe.js loads for a configured real payment flow, not globally.", "Supabase preconnect is conditional on identity mode; JSON-LD scripts are structured data, not analytics.", "No public video/map iframe found; outbound map/social links are navigation, not embedded frames."],
+      "gaps": ["No network-level proof that the deployed build is essential-only.", "Blanket no event counters wording needs reconciliation with the partner analytics reader.", "Authentication/payment security technologies and optional tracking must be classified by actual purpose, not presumed equivalent."],
+      "releaseEvidenceRequired": ["Separately approved deployed network/storage inventory per relevant route and provider mode", "No optional loading before required choice and no acceptance-by-navigation", "Reassess current PECR exceptions before future tracking; this release does not claim or enable an exception", "Do not wrap signed GCS URLs as Rewards API transport"],
+      "sources": ["ico_storage", "pecr_storage_reference"]
+    },
+    {
+      "auditOrdinal": 5,
+      "id": "forms_consent_and_signup_server_receipts",
+      "status": "receipt_gap_and_deferred_legacy_findings",
+      "files": ["src/app/auth/signup/page.tsx", "src/components/auth/SignUpForm.tsx", "src/app/auth/actions.ts", "src/lib/auth/identity-platform-registration.ts", "src/lib/account/consent.ts", "src/components/marketing/WaitlistForm.tsx", "src/app/waitlist-actions.ts", "src/components/waitlist/ReviewFlow.tsx", "src/app/review-actions.ts", "src/components/story/StoryFlow.tsx", "src/app/story/actions.ts"],
+      "existingControls": ["Signup page links Terms and Privacy beside account creation.", "Story flow offers separate research/publication/update choices; server requires research permission.", "Account consent vocabulary distinguishes document versions and optional PRODUCT_UPDATES, but no callers of its recording helpers were found in the audited src inventory."],
+      "gaps": ["Signup action accepts no explicit document acceptance/version and provides no demonstrated server-side document receipt.", "Consent module versions are 2026-08-16 while displayed policies have September dates.", "Waitlist action has no consent field or version receipt.", "Review UI requires both waitlist and publication choice; server inserts into waitlist regardless of consentGiveaway.", "Story server can retain a supplied email even when wants_updates is false, unlike the normal UI payload."],
+      "releaseEvidenceRequired": ["Owner-reviewed server receipt contract: verified subject, document identifier/version or content hash, decision, server timestamp and source; minimise metadata", "Distinguish Terms acceptance and Privacy acknowledgement from optional processing consent", "Do not call notice links or a changed constant a persisted receipt", "Any schema or signup runtime work requires separate ownership; policy-only work does not close this gap"],
+      "sources": ["ico_consent", "ico_privacy"]
+    },
+    {
+      "auditOrdinal": 6,
+      "id": "company_and_trader_disclosures",
+      "status": "owner_values_missing",
+      "files": ["src/lib/legal.ts", "src/app/terms/page.tsx", "src/app/privacy/page.tsx", "src/lib/email/template-loader.ts"],
+      "existingControls": ["LEGAL and legalLine centralise disclosure rendering and omit blank values rather than inventing numbers."],
+      "gaps": ["Registered company number and office are absent; source name/place of registration have not been independently verified."],
+      "releaseEvidenceRequired": ["Owner-supplied verified identity details", "Review applicable website/business correspondence disclosures", "Same verified values across policy pages and relevant footers"],
+      "sources": ["gov_company_disclosures", "company_disclosures_reference"]
+    },
+    {
+      "auditOrdinal": 7,
+      "id": "ico_status_and_data_protection_accountability",
+      "status": "owner_assessment_missing",
+      "files": ["src/lib/legal.ts", "src/app/privacy/page.tsx"],
+      "existingControls": ["Notice links ICO complaints and provides a contact address."],
+      "gaps": ["Fee/registration or exemption assessment and any real certificate are not evidenced here.", "A generic complaints link is not evidence of registration, a DPO appointment or compliant operations."],
+      "releaseEvidenceRequired": ["Owner fee/exemption assessment and applicable evidence", "Verified monitored rights contact and escalation ownership", "No unsupported registered, approved or certified claim"],
+      "sources": ["ico_fee", "ico_privacy"]
+    },
+    {
+      "auditOrdinal": 8,
+      "id": "refunds_cancellations_and_support",
+      "status": "manual_contact_control_policy_gap",
+      "files": ["src/components/events/RefundContact.tsx", "src/app/events/[eventId]/page.tsx", "src/app/events/[eventId]/confirmation/page.tsx", "src/lib/email/templates.ts", "docs/DECISIONS.md"],
+      "existingControls": ["Current RefundContact and ticket email use support@accqui.com for manual requests.", "Older decisions name ola@accqui.com; they need reconciliation, not silent address invention."],
+      "gaps": ["No /refunds route at baseline.", "A contact line does not establish eligibility, amounts, timing or an operational handling procedure.", "Do not apply generic goods-return rules or a blanket fourteen-day rule to all tickets."],
+      "releaseEvidenceRequired": ["Owner confirms monitored contact and manual escalation process", "Reviewed product-specific policy preserving applicable statutory rights", "Review dated-leisure cancellation exception and event-cancelled/not-as-described cases without promising an automated feature"],
+      "sources": ["gov_refunds", "ccr_cancellation_reference"]
+    },
+    {
+      "auditOrdinal": 9,
+      "id": "accessibility_statement_and_controls",
+      "status": "controls_exist_conformance_unverified",
+      "files": ["src/app/privacy/page.tsx", "src/app/terms/page.tsx", "src/components/marketing/PublicNav.tsx", "src/components/CookieBanner.tsx", "tests/e2e/responsive-public.spec.ts", "tests/e2e/navigation-and-footer.spec.ts", "package.json"],
+      "existingControls": ["Policy pages include skip links and semantic headings; forms use visible labels in audited controls.", "Existing Playwright and axe dependency can support scoped verification."],
+      "gaps": ["No /accessibility route at baseline.", "No complete WCAG conformance assessment established by this artifact.", "Cookie width test clears cookies rather than localStorage and can skip when the banner is absent."],
+      "releaseEvidenceRequired": ["Honest statement with tested scope/date, known limitations and contact", "Keyboard, focus, zoom/reflow, contrast and screen-reader checks plus automated checks on planned routes/notices", "Do not claim WCAG AA compliance or certification solely from an automated pass"],
+      "sources": ["w3c_wcag22", "w3c_statement"]
+    },
+    {
+      "auditOrdinal": 10,
+      "id": "images_logos_and_content_permissions",
+      "status": "partial_provenance_permission_review_pending",
+      "files": ["docs/design/homepage-photography.md", "public/accqui-nightlife.jpg", "src/components/marketing/rewards-home/RewardsEventsHomepage.tsx", "src/lib/rewards/partner-logos.ts"],
+      "existingControls": ["Homepage photo has recorded Pexels source, photographer, licence URL and local asset, with visible credit.", "Partner logo source URLs are recorded and assets are served locally."],
+      "gaps": ["Photograph documentation is not a complete reviewed asset-rights inventory.", "A public website/social logo URL or attribution alone does not demonstrate reuse permission.", "No independently verified scope of brand, artwork or identifiable-person permissions is established here."],
+      "releaseEvidenceRequired": ["Asset-by-asset owner permission/licence evidence, permitted uses and any attribution requirements", "Confirm current use fits permission and does not imply unsupported endorsement", "Remove or replace unresolved assets through separately owned implementation"],
+      "sources": ["gov_image_copyright"]
+    },
+    {
+      "auditOrdinal": 11,
+      "id": "retention_erasure_and_runtime_evidence",
+      "status": "runtime_and_policy_decisions_pending",
+      "files": ["src/app/privacy/page.tsx", "src/app/account-deletion/page.tsx", "src/lib/rewards/account-deletion.ts", "src/app/api/rewards/account-deletion/route.ts", "src/lib/constants/uploads.ts", "docs/privacy/move-in-launch-readiness.md"],
+      "existingControls": ["Public account-deletion instructions and implemented Rewards closure transport exist.", "Some historical retention constants exist; they do not define Rewards evidence, Club/referral, Events contacts, backups or hosting-log retention."],
+      "gaps": ["Approved period or criteria and runtime lifecycle evidence are required per data class.", "Existing public notice explicitly defers Rewards records/log/backup schedules.", "Old immediate-deletion language must be checked against actual erasure/cleanup/backup behaviour; closure and financial-history retention are distinct."],
+      "releaseEvidenceRequired": ["Approved minimisation/retention schedule and accountable owner", "Independent runtime verification of deletion jobs, object erasure, anonymisation, logs and backup expiry under separate authority", "No new auth/evidence/award tests before the IAM checkpoint", "Do not re-run accepted Club fixture jobs or infer production retention from isolated acceptance"],
+      "sources": ["ico_privacy"]
+    }
+  ],
+  "supplementalChecks": [
+    {
+      "id": "unsupported_reviews_and_claims",
+      "status": "specific_source_fix_present_broader_review_pending",
+      "files": ["src/components/marketing/rewards-home/RewardsEventsHomepage.tsx", "src/app/events/page.tsx", "src/lib/legal/rewards-policies.ts"],
+      "existingControls": ["Current parent source removes the unsupported fee comparison and adds a content-standards document."],
+      "gaps": ["No comprehensive testimonial/review provenance or all-claims substantiation audit established here.", "A content-standards policy is not proof that all displayed reviews, partners, savings or availability claims are genuine."],
+      "releaseEvidenceRequired": ["Substantiate material public claims and identify illustrations", "Verify review/testimonial provenance and permission without inventing customers or endorsements", "Owner legal review of applicable consumer marketing rules"],
+      "sources": ["gov_refunds", "gov_image_copyright"]
+    }
+  ],
+  "deferredOutOfScope": [
+    {
+      "id": "careers_bundled_consent",
+      "status": "deferred_not_fixed",
+      "files": ["src/app/join/apply/actions.ts", "src/components/join/flow/screens.ts", "src/components/join/flow/FlowEngine.tsx"],
+      "finding": "Stored gdpr_agreed is checked before submission, then research/community/beta are automatically set true. Draft responses can be saved earlier. No separate optional choice is established by this gate.",
+      "ownerAction": "Separate Careers-owned review of purpose-specific consent, draft notice, withdrawal and receipt handling. Main/Rewards policy work must not claim this repaired or alter Careers routes, consents or runtime."
+    },
+    {
+      "id": "legacy_review_waitlist_and_story_paths",
+      "status": "ownership_and_active_surface_review_required",
+      "finding": "Existing review/waitlist/story issues are retained above as evidence, not silently included in this worker's runtime scope.",
+      "ownerAction": "Confirm which Main public paths are live and assign any functional fix explicitly; preserve Careers isolation."
+    }
+  ],
+  "releaseGates": [
+    {"id": "screenshot_mapping", "status": "owner_visible_captions_mapped_partial_text_unverified", "requires": "Keep partly obscured items 9/10 explicit and review all referenced audit checks; do not reconstruct unseen text or call the screenshot checks passed."},
+    {"id": "verified_legal_values", "status": "pending", "requires": "Verified company/office details and ICO status assessment without placeholders."},
+    {"id": "policies_and_notices", "status": "local_routes_verified_policy_and_contract_review_pending", "requires": "Approve policy/contracts and verify deployment-specific notices and existing-link compatibility; local implementation is not publication approval."},
+    {"id": "signup_receipts", "status": "pending", "requires": "Explicitly owned receipt implementation and verification; document copy alone is insufficient."},
+    {"id": "retention_and_operations", "status": "pending", "requires": "Approved criteria plus separately authorised runtime verification; no invented period."},
+    {"id": "essential_only_storage", "status": "pure_and_local_browser_controls_passed_hosted_network_inventory_pending", "requires": "Verify actual deployment-specific storage and network inventory. The versioned notice acknowledges information only; never re-enable optional tracking from legacy consent."},
+    {"id": "image_permissions", "status": "pending", "requires": "Reviewed asset-rights evidence beyond source URLs."},
+    {"id": "accessibility", "status": "pending", "requires": "Scoped manual and automated evidence; honest limitations statement."},
+    {"id": "source_verification", "status": "local_tests_types_lint_and_build_passed_no_deploy", "requires": "Revalidate after final approval edits. Local receipts: 1900 unit tests, 663 Rewards boundary tests, 22 policy browser tests, application types, lint zero errors with 22 existing warnings, production build and trust gate passed. Full platform hosted acceptance is not claimed."},
+    {"id": "hosted_release", "status": "not_authorised_by_this_artifact", "requires": "Separate owner authority after IAM checkpoint; immutable candidate/build and rollback review."}
+  ],
+  "primarySources": [
+    {"id": "ico_privacy", "publisher": "ICO", "title": "What privacy information should we provide?", "url": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/individual-rights/the-right-to-be-informed/what-privacy-information-should-we-provide/", "checkedDate": "2026-10-01", "checkStatus": "content_read", "caveat": "Page warns guidance is under review following the Data (Use and Access) Act; applicability requires current owner review."},
+    {"id": "ico_consent", "publisher": "ICO", "title": "How should we obtain, record and manage consent?", "url": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/lawful-basis/consent/how-should-we-obtain-record-and-manage-consent/", "checkedDate": "2026-10-01", "checkStatus": "content_read", "caveat": "Page carries an under-review notice. Consent is not presumed to be the lawful basis for every necessary service purpose."},
+    {"id": "ico_storage", "publisher": "ICO", "title": "Guidance on the use of storage and access technologies", "url": "https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guidance-on-the-use-of-storage-and-access-technologies/", "checkedDate": "2026-10-01", "checkStatus": "content_read", "caveat": "Guidance records finalisation on 29 April 2026 and includes exceptions. Do not rely solely on the older cookies guide or claim every technology requires consent; assess actual purpose. No exception is claimed or activated here."},
+    {"id": "ico_fee", "publisher": "ICO", "title": "Data protection fee", "url": "https://ico.org.uk/for-organisations/data-protection-fee/", "checkedDate": "2026-10-01", "checkStatus": "content_read", "caveat": "Fee applies unless exempt; this source does not establish Accqui's status."},
+    {"id": "gov_company_disclosures", "publisher": "GOV.UK", "title": "Running a limited company: Signs, stationery and promotional material", "url": "https://www.gov.uk/running-a-limited-company/signs-stationery-and-promotional-material", "checkedDate": "2026-10-01", "checkStatus": "content_read", "caveat": "Guidance is not a Companies House verification of the values in source."},
+    {"id": "company_disclosures_reference", "publisher": "legislation.gov.uk", "title": "Company, Limited Liability Partnership and Business (Names and Trading Disclosures) Regulations 2015, regulation 25", "url": "https://www.legislation.gov.uk/uksi/2015/17/regulation/25", "checkedDate": "2026-10-01", "checkStatus": "direct_fetch_unavailable_primary_search_reference_found", "caveat": "Browser rejected XHTML. Exact current provision and amendments require owner review; checkedDate records the attempt, not a successful full-text read."},
+    {"id": "pecr_storage_reference", "publisher": "legislation.gov.uk", "title": "Privacy and Electronic Communications Regulations 2003, regulation 6", "url": "https://www.legislation.gov.uk/uksi/2003/2426/regulation/6", "checkedDate": "2026-10-01", "checkStatus": "direct_fetch_unavailable_primary_search_reference_found", "caveat": "Browser rejected XHTML. Current amendments and exceptions must be reviewed, not inferred from the original 2003 PDF."},
+    {"id": "ccr_cancellation_reference", "publisher": "legislation.gov.uk", "title": "Consumer Contracts (Information, Cancellation and Additional Charges) Regulations 2013, regulation 28", "url": "https://www.legislation.gov.uk/uksi/2013/3134/regulation/28", "checkedDate": "2026-10-01", "checkStatus": "direct_fetch_unavailable_reference_requires_review", "caveat": "Full text was not retrieved. Owner must confirm applicable dated-leisure exception and other consumer rights; this is not a no-refunds conclusion."},
+    {"id": "gov_refunds", "publisher": "GOV.UK", "title": "Accepting returns and giving refunds: the law", "url": "https://www.gov.uk/accepting-returns-and-giving-refunds", "checkedDate": "2026-10-01", "checkStatus": "content_read", "caveat": "General returns guidance is not a product-specific ticket cancellation determination."},
+    {"id": "w3c_wcag22", "publisher": "W3C", "title": "Web Content Accessibility Guidelines (WCAG) 2.2", "url": "https://www.w3.org/TR/WCAG22/", "checkedDate": "2026-10-01", "checkStatus": "content_read", "caveat": "A reference standard is not evidence this website conforms."},
+    {"id": "w3c_statement", "publisher": "W3C WAI", "title": "Developing an Accessibility Statement", "url": "https://www.w3.org/WAI/planning/statements/", "checkedDate": "2026-10-01", "checkStatus": "content_read", "caveat": "Describe actual assessed scope and limitations; do not invent conformance results."},
+    {"id": "gov_image_copyright", "publisher": "GOV.UK / Intellectual Property Office", "title": "Copyright notice: digital images, photographs and the internet", "url": "https://www.gov.uk/government/publications/copyright-notice-digital-images-photographs-and-the-internet/copyright-notice-digital-images-photographs-and-the-internet", "checkedDate": "2026-10-01", "checkStatus": "content_read", "caveat": "Guidance is not a licence, brand approval or permission receipt for Accqui assets."}
+  ]
+}

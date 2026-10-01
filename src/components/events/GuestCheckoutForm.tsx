@@ -2,6 +2,8 @@
 
 import { LockKeyhole, Minus, Plus } from "lucide-react";
 import { useState } from "react";
+import Link from "next/link";
+import { currentRewardsPolicyHref } from "@/lib/legal/rewards-policies";
 import { guestReserveAction } from "@/app/events/[eventId]/checkout/actions";
 
 function money(pence: number): string {
@@ -43,6 +45,7 @@ export function GuestCheckoutForm({ eventId, pricingVersion, idempotencyKey, pri
       <label>Mobile number<input required name="mobile" type="tel" inputMode="tel" autoComplete="tel" placeholder="07700 900000 or +44 7700 900000" pattern="(?:\+|00)?[0-9][0-9 ()-]{7,18}" /></label>
     </div>
     <p className="market-form-help">UK numbers can begin 07 or +44. We use these details for this booking, service messages and ticket delivery.</p>
+    <p className="market-form-help">Before continuing, review the <Link href={currentRewardsPolicyHref("terms")}>published terms</Link> and <Link href={currentRewardsPolicyHref("privacy")}>privacy notice</Link>. This booking does not opt you into marketing. Updated <Link href="/legal">Rewards &amp; Events policies</Link>, including <Link href="/refunds">refund information</Link>, are available for review.</p>
     <button className="market-button market-button--ink market-checkout-form__submit" type="submit"><LockKeyhole size={16} aria-hidden /> Continue to payment · {money(total)}</button>
     <p className="market-checkout-form__secure"><LockKeyhole size={14} aria-hidden /> Secure checkout powered by Stripe. Your card details never touch Accqui servers.</p>
   </form>;
