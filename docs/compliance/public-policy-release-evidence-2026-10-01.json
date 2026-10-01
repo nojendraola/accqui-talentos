@@ -122,6 +122,38 @@
     "productionChanged": false,
     "publicationApproved": false
   },
+  "technicalFoundation20261002": {
+    "repository": "accqui-mobile",
+    "branch": "codex/rewards-policy-controls-api-v1",
+    "commit": "a74639d",
+    "baseline": "f189a1e",
+    "scope": "Local Rewards-only consent persistence and non-destructive rent-retention preview; not hosted acceptance or policy publication",
+    "consent": {
+      "status": "append_only_repository_and_hosted_unapplied_migration_027",
+      "purposes": ["terms_acceptance", "privacy_acknowledgement", "promotional_email"],
+      "controls": ["Verified server member required at future route boundary", "Database-owned clock/order", "FORCE RLS and column-only INSERT", "Member closure locking", "Idempotent purpose-set replay", "Withdrawal not undone by old grant replay", "Missing/stale/unavailable permission refuses marketing"],
+      "uiOrApiConnected": false,
+      "marketingDispatchConnected": false,
+      "publishedDocumentManifestConnected": false,
+      "receiptRetentionScheduleApproved": false
+    },
+    "retention": {
+      "status": "pure_preview_only_not_executable_deletion",
+      "calendarMonths": 12,
+      "timezoneConventionProposed": "UTC",
+      "purgePermitted": false,
+      "existingExecutorModified": false,
+      "livePolicyEnforced": false,
+      "remaining": ["Explicit final-decision and upload/generation lifecycle", "Durable deletion claims and shared closure barrier", "Persistent exception holds and review", "Quiesce old deletion executors before approved rollout", "Bucket version/soft-delete/backups and staging preview"]
+    },
+    "checks": {"focusedUnitPassed": 101, "realPostgres17Passed": 12, "grantChecksPassed": 235, "defaultBackendSuitePassed": 575, "failed": 0, "typecheck": "passed", "scopedLint": "passed", "apiWorkerBundle": "passed_unchanged_composition", "whitespace": "passed"},
+    "testBoundary": "Fresh cache-only tmpfs local PostgreSQL, actual non-owner API role and complete 001-027 schema. Default suite does not activate hosted/opt-in integration families. Shared dependency-path and sandbox socket failures were corrected without weakening tests.",
+    "receipt": "accqui-mobile/docs/cto/REWARDS_POLICY_CONTROLS_EVIDENCE_2026-10-02.json",
+    "temporaryFixtureCleanup": "local cluster/network removed; no persistent data volume",
+    "cloudOrProductionChanged": false,
+    "careersChanged": false,
+    "releaseApproved": false
+  },
   "unknownLegalValues": {
     "registeredLegalName": {"sourceValue": "Accqui Ltd", "independentlyVerified": false},
     "companyNumber": {"value": null, "status": "missing_from_source", "ownerEvidenceRequired": "Verified Companies House identity and number; do not infer from a similar name."},
