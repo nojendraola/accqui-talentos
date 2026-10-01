@@ -1,4 +1,5 @@
 import "server-only";
+import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 
 import { cache } from "react";
 import { z } from "zod";
@@ -130,13 +131,13 @@ function preparePartner(value: z.infer<typeof sourcePartner>, offers: readonly z
 
 async function publicGet(path: string, fetcher: Fetcher): Promise<Response> {
   if (!path.startsWith("/v1/public/catalogue/") || path.includes("..")) throw new Error("Public catalogue path is invalid");
-  return fetcher(`${apiOrigin()}${path}`, {
+  return rewardsApiFetch(`${apiOrigin()}${path}`, {
     method: "GET",
     headers: { accept: "application/json" },
     cache: "no-store",
     redirect: "error",
     signal: AbortSignal.timeout(8_000),
-  });
+  }, fetcher);
 }
 
 async function collectPublicPages<T>(path: string, schema: z.ZodType<{ items: T[]; nextCursor?: string }>, fetcher: Fetcher): Promise<T[]> {

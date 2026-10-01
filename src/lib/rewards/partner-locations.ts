@@ -1,4 +1,5 @@
 import "server-only";
+import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 import { z } from "zod";
 import { RewardsApiCredentialError, rewardsApiBearerCredential } from "./api-credential";
 
@@ -19,7 +20,7 @@ export async function getPartnerLocations(partnerId: string, offset = 0): Promis
     if (url.protocol !== "https:" || url.username || url.password) return { state: "unavailable" };
     url.searchParams.set("limit", "25"); url.searchParams.set("offset", String(offset));
     // The API, not this page or the requested partnerId, grants tenant access.
-    const response = await fetch(url, { headers: { authorization: `Bearer ${token}` },
+    const response = await rewardsApiFetch(url, { headers: { authorization: `Bearer ${token}` },
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000) });
     if (response.status === 401) return { state: "unauthenticated" };
     if (response.status === 403) return { state: "forbidden" };

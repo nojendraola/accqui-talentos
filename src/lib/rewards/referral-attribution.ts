@@ -1,4 +1,5 @@
 import "server-only";
+import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 import { z } from "zod";
 import { rewardsApiBearerCredential, RewardsApiCredentialError } from "@/lib/rewards/api-credential";
 import {
@@ -69,7 +70,7 @@ async function request<T>(path: "/v1/referrals/me" | "/v1/referrals/claim", sche
     // No legacy/browser identity or preview fallback; verify GCP revocation on
     // every request, including a directly invoked Server Action.
     const credential = await rewardsApiBearerCredential();
-    const response = await fetch(`${apiOrigin()}${path}`, {
+    const response = await rewardsApiFetch(`${apiOrigin()}${path}`, {
       method: input ? "POST" : "GET",
       cache: "no-store",
       redirect: "error",

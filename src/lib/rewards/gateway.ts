@@ -1,4 +1,5 @@
 import "server-only";
+import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 
 import { cache } from "react";
 import {
@@ -242,7 +243,7 @@ async function rewardsGet(path: string): Promise<unknown> {
     throw new RewardsGatewayError("Rewards path is invalid");
   }
   const token = await rewardsAccessToken();
-  const response = await fetch(`${apiOrigin()}${path}`, {
+  const response = await rewardsApiFetch(`${apiOrigin()}${path}`, {
     method: "GET",
     headers: { authorization: `Bearer ${token}`, accept: "application/json" },
     cache: "no-store",
@@ -263,7 +264,7 @@ async function rewardsPost(path: string, body: unknown, idempotencyKey?: string)
     throw new RewardsGatewayError("Rewards path is invalid");
   }
   const token = await rewardsAccessToken();
-  const response = await fetch(`${apiOrigin()}${path}`, {
+  const response = await rewardsApiFetch(`${apiOrigin()}${path}`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${token}`,
@@ -317,7 +318,7 @@ export async function prepareRecentViewWrite(partnerId: string): Promise<() => P
   }
   return async () => {
     try {
-      await fetch(`${origin}/v1/catalogue/recent-views/${partnerId}`, {
+      await rewardsApiFetch(`${origin}/v1/catalogue/recent-views/${partnerId}`, {
         method: "PUT",
         headers: { authorization: `Bearer ${token}`, accept: "application/json" },
         cache: "no-store",
@@ -332,7 +333,7 @@ export async function prepareRecentViewWrite(partnerId: string): Promise<() => P
 export async function setMemberFavourite(input: unknown): Promise<{ partnerId: string; favourite: boolean }> {
   const value = favouriteInput.parse(input);
   const token = await rewardsAccessToken();
-  const response = await fetch(`${apiOrigin()}/v1/catalogue/favourites/${value.partnerId}`, {
+  const response = await rewardsApiFetch(`${apiOrigin()}/v1/catalogue/favourites/${value.partnerId}`, {
     method: "PUT",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({ favourite: value.favourite }),
@@ -351,7 +352,7 @@ export async function submitMemberVisitCheckIn(input: unknown): Promise<Confirme
   if (!isVisitCheckInEnabled()) throw new RewardsGatewayError("Visit check-in is disabled", 503);
   const value = visitCheckInInput.parse(input);
   const token = await rewardsAccessToken();
-  const response = await fetch(`${apiOrigin()}/v1/visits/check-ins`, {
+  const response = await rewardsApiFetch(`${apiOrigin()}/v1/visits/check-ins`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${token}`,

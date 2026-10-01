@@ -1,4 +1,5 @@
 import "server-only";
+import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 import { z } from "zod";
 import { rewardsApiBearerCredential } from "./api-credential";
 import { clubRedemptionSchema, isRenterClubEnabled, type ClubRedemption } from "./renter-club-contract";
@@ -21,7 +22,7 @@ async function request(partnerId: string, path: string, key?: string): Promise<u
   const url = new URL(process.env.REWARDS_API_BASE_URL ?? "");
   if (!["https:", "http:"].includes(url.protocol) || (process.env.NODE_ENV === "production" && url.protocol !== "https:") || url.username || url.password || url.search || url.hash) throw new ClubPartnerError(503);
   const token = await rewardsApiBearerCredential();
-  const response = await fetch(`${url.origin}/v1/web/partners/${partnerId}/club${path}`, {
+  const response = await rewardsApiFetch(`${url.origin}/v1/web/partners/${partnerId}/club${path}`, {
     method: key ? "POST" : "GET",
     headers: { authorization: `Bearer ${token}`, accept: "application/json", ...(key ? { "content-type": "application/json", "idempotency-key": key } : {}) },
     ...(key ? { body: "{}" } : {}), cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),

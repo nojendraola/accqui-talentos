@@ -298,6 +298,23 @@ Scoped lint, application/E2E TypeScript, trust gate and diff checks passed.
 Fresh full local web runs passed 1,816 unit tests and 580 Rewards boundary tests.
 The backend's ordinary unit/HTTP command passed 474 tests; opt-in database suites
 in that command were not enabled and are covered only by their separate receipts.
+
+### Subsequent private-web transport checkpoint
+
+See `renter-club-hosted-browser-next-2026-10-01.md` for the accepted build-only API
+image, hashes and the remaining hosted-browser/actor gates. The clean backend
+source `f189a1e993c04c9f7630e7ef601f76997f6c6a8b` passed its exact-head CI and built
+image `sha256:9309059ec5f27c4cd46f58b916fbce50627608c02cc99b503eca8b4f032a4372`
+with deployment explicitly skipped. Do not replay the successful cloud jobs.
+
+A server-only, default-off transport now supplies private Cloud Run invocation
+authentication separately from the member token across existing Rewards readers
+and commands, including deletion after password/Google reauthentication. Signed
+GCS operations are unchanged. Local suites now pass 1,864 unit and 663 boundary
+tests; 56 isolated/product build-contract tests also pass.
+Fresh exact-source web CI/build and hosted IAM/browser acceptance remain required.
+The paused isolated tenant/API, production, shared staging and funding are
+unchanged. This is not permission to merge, deploy or activate production.
 Full exact-source CI and new immutable builds remain required: both earlier
 candidate digests predate the runtime fixes and must not be promoted as this
 source. Keep the isolated environment paused unless resumption is separately

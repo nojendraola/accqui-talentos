@@ -1,4 +1,5 @@
 import "server-only";
+import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 
 import { headers } from "next/headers";
 import { z } from "zod";
@@ -69,7 +70,7 @@ async function request(path: string, body?: object, idempotencyKey?: string): Pr
   }
   let response: Response;
   try {
-    response = await fetch(`${origin}${path}`, {
+    response = await rewardsApiFetch(`${origin}${path}`, {
       method: body ? "POST" : "GET",
       headers: {
         authorization: `Bearer ${credential}`, accept: "application/json", "cache-control": "private, no-store",

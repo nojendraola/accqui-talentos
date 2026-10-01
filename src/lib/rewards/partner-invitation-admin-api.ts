@@ -1,4 +1,5 @@
 import "server-only";
+import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 import { z } from "zod";
 
 const exactIds = z.object({
@@ -72,7 +73,7 @@ export async function provisionRewardsPartnerAccess(
     if (!base) return { state: "unavailable" };
     const url = new URL("/v1/web/admin/partner-access/provision", base);
     if (url.protocol !== "https:" || url.username || url.password) return { state: "unavailable" };
-    const response = await fetcher(url, {
+    const response = await rewardsApiFetch(url, {
       method: "POST",
       headers: {
         authorization: `Bearer ${accessToken}`,
@@ -81,7 +82,7 @@ export async function provisionRewardsPartnerAccess(
       },
       body: JSON.stringify(parsed.data), cache: "no-store", redirect: "error",
       signal: AbortSignal.timeout(10_000),
-    });
+    }, fetcher);
     if (response.status === 401 || response.status === 403) return { state: "forbidden" };
     if (response.status === 409) return { state: "conflict" };
     if (response.status === 503) return { state: "disabled" };
@@ -104,7 +105,7 @@ export async function revokeRewardsPartnerAccess(
   try {
     const base = process.env.REWARDS_API_BASE_URL;
     if (!base) return { state: "unavailable" };
-    const response = await fetcher(new URL("/v1/web/admin/partner-access/revoke", base), {
+    const response = await rewardsApiFetch(new URL("/v1/web/admin/partner-access/revoke", base), {
       method: "POST",
       headers: {
         authorization: `Bearer ${accessToken}`,
@@ -113,7 +114,7 @@ export async function revokeRewardsPartnerAccess(
       },
       body: JSON.stringify(parsed.data), cache: "no-store", redirect: "error",
       signal: AbortSignal.timeout(10_000),
-    });
+    }, fetcher);
     if (response.status === 401 || response.status === 403) return { state: "forbidden" };
     if (response.status === 409) return { state: "conflict" };
     if (response.status === 503) return { state: "disabled" };
@@ -138,7 +139,7 @@ export async function provisionRewardsPartnerBusiness(
     if (!base) return { state: "unavailable" };
     const url = new URL("/v1/web/admin/partners/provision", base);
     if (url.protocol !== "https:" || url.username || url.password) return { state: "unavailable" };
-    const response = await fetcher(url, {
+    const response = await rewardsApiFetch(url, {
       method: "POST",
       headers: {
         authorization: `Bearer ${accessToken}`, "content-type": "application/json",
@@ -146,7 +147,7 @@ export async function provisionRewardsPartnerBusiness(
       },
       body: JSON.stringify(parsed.data), cache: "no-store", redirect: "error",
       signal: AbortSignal.timeout(10_000),
-    });
+    }, fetcher);
     if (response.status === 401 || response.status === 403) return { state: "forbidden" };
     if (response.status === 409) return { state: "conflict" };
     if (response.status === 503) return { state: "disabled" };
@@ -177,7 +178,7 @@ async function postExact(input: {
     if (!base) return { state: "unavailable" };
     const url = new URL(input.path, base);
     if (url.protocol !== "https:" || url.username || url.password) return { state: "unavailable" };
-    const response = await input.fetcher(url, {
+    const response = await rewardsApiFetch(url, {
       method: "POST",
       headers: {
         authorization: `Bearer ${input.accessToken}`,
@@ -188,7 +189,7 @@ async function postExact(input: {
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(10_000),
-    });
+    }, input.fetcher);
     if (response.status === 401 || response.status === 403) return { state: "forbidden" };
     if (response.status === 409) return { state: "conflict" };
     if (response.status === 503) {

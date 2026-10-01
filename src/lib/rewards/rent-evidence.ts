@@ -1,4 +1,5 @@
 import "server-only";
+import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 
 import { z } from "zod";
 import { RewardsApiCredentialError, rewardsApiBearerCredential } from "./api-credential";
@@ -77,7 +78,7 @@ async function credentials(): Promise<{ origin: string; token: string }> {
 export async function getRentEvidenceHistory(): Promise<RentEvidenceResult[]> {
   if (!isRentEvidenceEnabled()) return [];
   const { origin, token } = await credentials();
-  const response = await fetch(`${origin}/v1/rent/evidence-submissions`, { headers: { authorization: `Bearer ${token}`, accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(10_000) });
+  const response = await rewardsApiFetch(`${origin}/v1/rent/evidence-submissions`, { headers: { authorization: `Bearer ${token}`, accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(10_000) });
   if (!response.ok) throw new Error("Rent evidence history is unavailable");
   return list.parse(await response.json()).items;
 }
@@ -113,7 +114,7 @@ export async function submitRentEvidence(
   const { origin, token } = await credentials();
   let response: Response;
   try {
-    response = await fetch(`${origin}/v1/rent/evidence-submissions`, {
+    response = await rewardsApiFetch(`${origin}/v1/rent/evidence-submissions`, {
       method: "POST",
       headers: {
         authorization: `Bearer ${token}`, "content-type": file.type, "idempotency-key": idempotencyKey,

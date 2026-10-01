@@ -1,0 +1,72 @@
+# Source-only isolated candidate build. Deliberately unusable with defaults.
+# Does not deploy, enable a tenant, grant IAM or create customer/test records.
+steps:
+  - id: assert-isolated-contract
+    name: node:22-bookworm-slim
+    entrypoint: node
+    args: [scripts/gcp/verify-club-isolated-web-build.mjs]
+    env:
+      - PROJECT_ID=${PROJECT_ID}
+      - SOURCE_REVISION=${_SOURCE_REVISION}
+      - SITE_URL=${_SITE_URL}
+      - PRODUCT_SURFACE=rewards
+      - IDENTITY_MODE=identity-platform
+      - AUTH_TENANT=Accqui-Club-E2E-mcr54
+      - IDENTITY_KEY_VERSION=${_IDENTITY_KEY_VERSION}
+      - ACTION_KEY_VERSION=${_ACTION_KEY_VERSION}
+      - GOOGLE_CLIENT_ID=${_GOOGLE_CLIENT_ID}
+      - REWARDS_FINANCIAL_WRITES_ENABLED=false
+      - REWARDS_REDEMPTIONS_ENABLED=false
+      - REWARDS_RENT_EVIDENCE_ENABLED=false
+      - REWARDS_ACCOUNT_DELETION_ENABLED=false
+      - REWARDS_PARTNER_INVITATIONS_ENABLED=false
+      - REWARDS_PARTNER_PROVISIONING_ENABLED=false
+      - REWARDS_RENTER_CLUB_ENABLED=false
+      - REWARDS_REFERRAL_ATTRIBUTION_ENABLED=false
+      - REWARDS_VISIT_CHECKIN_ENABLED=false
+
+  - id: build-isolated-web
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    secretEnv: [PRODUCT_IDENTITY_PLATFORM_API_KEY, NEXT_SERVER_ACTIONS_ENCRYPTION_KEY]
+    args:
+      - -ceu
+      - |
+        docker build \
+          --build-arg ACCQUI_PRODUCT_SURFACE=rewards \
+          --build-arg NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE=rewards \
+          --build-arg NEXT_PUBLIC_SITE_URL="${_SITE_URL}" \
+          --build-arg NEXT_PUBLIC_REWARDS_SITE_URL="${_SITE_URL}" \
+          --build-arg ACCQUI_BROWSER_IDENTITY_MODE=identity-platform \
+          --build-arg NEXT_PUBLIC_ACCQUI_REWARDS_IDENTITY_PLATFORM_API_KEY="$${PRODUCT_IDENTITY_PLATFORM_API_KEY}" \
+          --build-arg NEXT_PUBLIC_ACCQUI_REWARDS_GOOGLE_CLIENT_ID="${_GOOGLE_CLIENT_ID}" \
+          --build-arg NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY}" \
+          --build-arg DEPLOYMENT_VERSION="${BUILD_ID}" \
+          --label "org.opencontainers.image.revision=${_SOURCE_REVISION}" \
+          --tag "europe-west2-docker.pkg.dev/${PROJECT_ID}/accqui-rewards/accqui-club-web-e2e:${BUILD_ID}" .
+
+  - id: push-isolated-web
+    name: gcr.io/cloud-builders/docker
+    args: [push, "europe-west2-docker.pkg.dev/${PROJECT_ID}/accqui-rewards/accqui-club-web-e2e:${BUILD_ID}"]
+
+images:
+  - europe-west2-docker.pkg.dev/${PROJECT_ID}/accqui-rewards/accqui-club-web-e2e:${BUILD_ID}
+
+substitutions:
+  _SOURCE_REVISION: APPROVAL_REQUIRED
+  _SITE_URL: APPROVAL_REQUIRED
+  _GOOGLE_CLIENT_ID: APPROVAL_REQUIRED
+  _IDENTITY_KEY_VERSION: APPROVAL_REQUIRED
+  _ACTION_KEY_VERSION: APPROVAL_REQUIRED
+
+availableSecrets:
+  secretManager:
+    - versionName: projects/${PROJECT_ID}/secrets/accqui-club-web-e2e-identity-api-key/versions/${_IDENTITY_KEY_VERSION}
+      env: PRODUCT_IDENTITY_PLATFORM_API_KEY
+    - versionName: projects/${PROJECT_ID}/secrets/accqui-club-web-e2e-server-actions-key/versions/${_ACTION_KEY_VERSION}
+      env: NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
+
+serviceAccount: projects/${PROJECT_ID}/serviceAccounts/accqui-rw-build-staging@${PROJECT_ID}.iam.gserviceaccount.com
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1800s

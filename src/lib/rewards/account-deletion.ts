@@ -1,4 +1,5 @@
 import "server-only";
+import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 
 import { cookies } from "next/headers";
 import { identityPlatformSessionConfig } from "@/lib/auth/identity-platform-config";
@@ -61,7 +62,7 @@ export async function deleteRewardsAccount(): Promise<AccountDeletionOutcome> {
 
   let response: Response;
   try {
-    response = await fetch(`${origin}/v1/member/account`, {
+    response = await rewardsApiFetch(`${origin}/v1/member/account`, {
       method: "DELETE",
       headers: { authorization: `Bearer ${token}`, accept: "application/json" },
       cache: "no-store",

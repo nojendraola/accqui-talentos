@@ -1,4 +1,5 @@
 import "server-only";
+import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 import { z } from "zod";
 
 // Server-side client for the Rewards API web administration bridge. The API
@@ -128,13 +129,13 @@ async function call<T>(path: string, token: string, schema: z.ZodType<T>, init: 
   const url = endpoint(path);
   if (!url) return { state: "unavailable" };
   try {
-    const response = await fetcher(url, {
+    const response = await rewardsApiFetch(url, {
       ...init,
       headers: { authorization: `Bearer ${token}`, accept: "application/json", ...(init.headers ?? {}) },
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(10_000),
-    });
+    }, fetcher);
     if (response.status === 401 || response.status === 403) return { state: "forbidden" };
     if (response.status === 503) return { state: "disabled" };
     if (!response.ok) return { state: "unavailable" };

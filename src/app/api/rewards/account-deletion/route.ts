@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { identityPlatformCookieNames } from "@/lib/auth/identity-platform-config";
+import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 
 function apiOrigin(): string | null {
   const raw = process.env.REWARDS_API_BASE_URL?.trim();
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
 
   let downstream: Response;
   try {
-    downstream = await fetch(`${origin}/v1/member/account`, {
+    downstream = await rewardsApiFetch(`${origin}/v1/member/account`, {
       method: "DELETE",
       headers: { authorization: `Bearer ${credential}`, accept: "application/json" },
       cache: "no-store",

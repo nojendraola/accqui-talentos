@@ -135,6 +135,9 @@ jobs:
       - name: Rewards boundary contracts
         run: npm run test:rewards-boundary
 
+      - name: Isolated Rewards web build contract (no cloud access)
+        run: node --test tests/gcp/club-isolated-web-build.test.mjs tests/gcp/product-web-staging-contract.test.mjs
+
       - name: Build
         run: npm run build
 

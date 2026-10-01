@@ -1,4 +1,5 @@
 import "server-only";
+import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 import { cache } from "react";
 import { z } from "zod";
 import { isSuperAdminOperationsEnabled } from "@/app/admin/rewards/config";
@@ -26,10 +27,10 @@ export async function readWorkspace<T>(path: string, schema: z.ZodType<T>, fetch
     const origin = new URL(base);
     if (origin.username || origin.password || origin.search || origin.hash ||
       (process.env.NODE_ENV === "production" && origin.protocol !== "https:")) return { state: "unavailable" };
-    const response = await fetcher(new URL(path, origin.origin), {
+    const response = await rewardsApiFetch(new URL(path, origin.origin), {
       headers: { authorization: `Bearer ${credential.data}`, accept: "application/json" },
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
-    });
+    }, fetcher);
     if (response.status === 401 || response.status === 403) return { state: "forbidden" };
     if (response.status === 503) {
       const failure = z.object({ code: z.string() }).safeParse(await response.json());
