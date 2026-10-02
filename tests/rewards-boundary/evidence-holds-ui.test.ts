@@ -1,0 +1,20 @@
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+const mocks=vi.hoisted(()=>({enabled:vi.fn(),list:vi.fn()}));
+vi.mock("@/lib/rewards/evidence-holds",async(original)=>({...await original<typeof import("@/lib/rewards/evidence-holds")>(),evidenceHoldsEnabled:mocks.enabled,listEvidenceHolds:mocks.list}));
+vi.mock("@/app/admin/rewards/evidence-holds/actions",()=>({evidenceHoldAction:vi.fn()}));
+import EvidenceHoldsPage from "@/app/admin/rewards/evidence-holds/page";
+import { EvidenceHoldsQueue } from "@/app/admin/rewards/evidence-holds/EvidenceHoldsQueue";
+import { EvidenceHoldForm } from "@/app/admin/rewards/evidence-holds/EvidenceHoldForm";
+import { EvidenceHoldTransportError } from "@/lib/rewards/evidence-holds";
+const id="00000000-0000-4000-8000-000000000003";
+const hold={id,memberId:"00000000-0000-4000-8000-000000000001",evidenceId:"00000000-0000-4000-8000-000000000002",reason:"dispute"as const,owner:"actor:opaque",caseRef:"CASE-001",createdAt:"2026-10-02T10:00:00.000Z",reviewAt:"2026-10-03T10:00:00.000Z",releasedAt:null};
+beforeEach(()=>{vi.resetAllMocks();mocks.enabled.mockReturnValue(true);mocks.list.mockResolvedValue({holds:[hold],hasMore:false});});
+describe("evidence holds workspace rendering (not hosted browser acceptance)",()=>{
+  it("renders the default-off state without a reader or mutation form",async()=>{mocks.enabled.mockReturnValue(false);const html=renderToStaticMarkup(await EvidenceHoldsPage());expect(html).toContain("switched off");expect(html).not.toContain("Create a retention hold");expect(mocks.list).not.toHaveBeenCalled();});
+  it.each(["forbidden","disabled","unavailable"]as const)("shows an honest %s state without fake counts",async(code)=>{mocks.list.mockRejectedValue(new EvidenceHoldTransportError(code));const html=renderToStaticMarkup(await EvidenceHoldsPage());expect(html).not.toContain("CASE-001");expect(html).not.toContain("Create a retention hold");expect(html).toContain('role="alert"');});
+  it("renders the modern bounded register with opaque references and no evidence document",async()=>{const html=renderToStaticMarkup(await EvidenceHoldsPage());expect(html).toContain("Protect the evidence.");expect(html).toContain("CASE-001");expect(html).toContain("A review date is never an expiry date");expect(html).toContain("Next review (UTC)");expect(html).toContain("Create hold");expect(html).toContain("Confirm review date");expect(html).toContain("Release this hold");expect(html).not.toContain("Delete evidence");expect(html).not.toContain("supabase");expect(html).not.toContain("iframe");});
+  it("distinguishes overdue active holds and bounds the loaded-queue counts",()=>{const html=renderToStaticMarkup(React.createElement(EvidenceHoldsQueue,{holds:[hold],now:Date.parse("2026-10-04T00:00:00Z"),hasMore:true,requestKeys:{[id]:{review:id,release:id}}}));expect(html).toContain("Review overdue · hold active");expect(html).toContain("Still protecting the evidence");expect(html).toContain("not the full register");expect(html).toContain("type=\"search\"");});
+  it("shows an explicit confirmation checkbox, not an erasure operation",()=>{const html=renderToStaticMarkup(React.createElement(EvidenceHoldForm,{operation:"release",requestId:id,hold}));expect(html).toContain('type="checkbox"');expect(html).toContain('name="confirmRelease"');expect(html).toContain("Other holds and retention rules still apply");expect(html).not.toContain("Delete");});
+});

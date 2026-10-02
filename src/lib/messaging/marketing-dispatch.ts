@@ -5,6 +5,7 @@ import { REWARDS_POLICIES_REQUIRE_REVIEW } from "@/lib/legal/rewards-policies";
 import { resolveMessagingStore } from "./selector";
 import { marketingSuppressionRepository } from "./marketing-suppression";
 import { readMarketingUnsubscribeToken } from "./marketing-unsubscribe";
+import { createMarketingPermissionReader } from "./marketing-permission";
 import { marketingEmail, marketingSurface, messagingPurpose, type MarketingEnvironment, type MarketingPermissionReader, type MarketingSuppressionRepository } from "./marketing-contract";
 
 export type MarketingDispatchDecision = { allowed: true } | { allowed: false; code:
@@ -62,16 +63,15 @@ export function createMarketingDispatchCheck(dependencies: {
       if (status.contractVersion !== 1 || typeof status.suppressed !== "boolean") throw new Error();
       if (status.suppressed) return refuse("marketing_suppressed");
     } catch { return refuse("marketing_suppression_unavailable"); }
-    // Deliberately NO runtime permission bridge yet. /me needs a member session;
-    // worker has no table access. Only a reviewed recipient-bound API port can
-    // authorize background sends. Setting the flag alone can never send.
-    if (!dependencies.permission) return refuse("marketing_consent_unavailable");
+    // The default server-only reader requires its own exact-true capability and
+    // private Google transport; it never borrows a member/browser session.
+    const readPermission = dependencies.permission ?? createMarketingPermissionReader({ environment: () => env });
     if (row.entityType !== "rewards_member" || !row.entityId
       || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(row.entityId)) {
       return refuse("marketing_consent_unavailable");
     }
     try {
-      const permission = await dependencies.permission({ recipient, entityType: row.entityType, entityId: row.entityId, documentSet });
+      const permission = await readPermission({ recipient, entityType: row.entityType, entityId: row.entityId, documentSet });
       if (!permission || permission.memberId !== row.entityId || permission.purpose !== "promotional_email" || permission.recipient !== recipient
         || permission.documentSet !== documentSet || typeof permission.currentApprovedGrant !== "boolean") throw new Error();
       if (!permission.currentApprovedGrant) return refuse("marketing_consent_not_granted");

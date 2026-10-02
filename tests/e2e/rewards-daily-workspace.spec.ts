@@ -9,7 +9,7 @@ const paths = [
   "/admin/rewards", "/admin/rewards/partners", "/admin/rewards/offers",
   "/admin/rewards/rent", "/admin/rewards/ledger", "/admin/rewards/redemptions",
   "/admin/rewards/members", "/admin/rewards/events", "/admin/rewards/messages",
-  "/admin/rewards/audit", "/admin/rewards/economics",
+  "/admin/rewards/audit", "/admin/rewards/economics", "/admin/rewards/evidence-holds",
 ] as const;
 
 function isPreviewProject(name: string) {
@@ -94,6 +94,16 @@ test.describe("Rewards Daily development preview", () => {
     expect(body).not.toHaveProperty("balance");
     expect(body).not.toHaveProperty("activity");
     expect(body).not.toHaveProperty("partners");
+  });
+
+  test("hold workspace stays explicitly off without invented queue records", async ({ page }) => {
+    await page.goto("/admin/rewards/evidence-holds");
+    const main = page.locator(".rw-main");
+    await expect(main.getByRole("heading", { name: "Evidence hold controls are switched off" })).toBeVisible();
+    await expect(main).toContainText("No queue reader or hold action was attempted.");
+    await expect(main.locator("form")).toHaveCount(0);
+    await expectActiveDestination(page, "/admin/rewards/evidence-holds");
+    await expectNoOverflow(page);
   });
 
   test("backend unavailability does not resurrect legacy invented totals", async ({ page }) => {

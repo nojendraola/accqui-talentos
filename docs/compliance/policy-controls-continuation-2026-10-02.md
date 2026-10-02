@@ -35,7 +35,7 @@ rechecks opt-out after the permission lookup and on every provider retry. A queu
 old grant or an admin boolean is never authority. Failed/unknown permission is
 not a sent row and is not automatically resurrected.
 
-**The production permission reader is deliberately not yet wired.** Existing
+**At the earlier checkpoint the permission reader was not yet wired.** Existing
 members have no proven immutable verified-contact binding for a background
 dispatcher, and `/member-consents/me` requires the member's own session. Do not
 borrow a member session, link identities by email, or grant workers receipt-table
@@ -137,10 +137,12 @@ Logs: `/private/tmp/accqui-policy-web-unit-final-20261002.log`,
    arrangements and per-asset rights scope. Review flag remains true. Local tests
    are neither legal certification nor full accessibility certification.
 2. Decide the separate consent receipt/suppression retention and erasure schedule.
-3. Implement and accept the trusted recipient/current-consent background bridge
-   and campaign member/unsubscribe context before any promotional email.
-4. Authorize and wire support/admin hold review/release and individual statutory
-   erasure assessment; the repository alone is not an operator console.
+3. Accept the now locally implemented trusted recipient/current-consent bridge
+   in isolated staging and supply trusted campaign member/unsubscribe context
+   before any promotional email. Existing legacy producers remain refused.
+4. Accept the now locally implemented Super Admin hold workflow in staging.
+   Individual statutory erasure assessment remains a separate workflow; the
+   hold workspace does not erase documents or decide the legal request.
 5. Reconcile historical/no-upload evidence without inventing a generation, absent
    object or final decision. Verify bucket metadata access, version/soft-delete
    and backup expiry; quiesce old hosted cleanup before any destructive activation.
@@ -154,3 +156,112 @@ Careers, Property AI, move-in, banking, visits, Events financial authority, rent
 earning economics and production data/traffic remain unchanged. PostgreSQL skill
 guidance informed lock order, short transactions, RLS and bounded private grants;
 Supabase guidance was used to preserve the separate legacy Careers boundary.
+
+## Four-stream follow-up — local implementation, not activation
+
+Four agents worked in distinct file scopes: private marketing permission
+transport, hold repository/router, modern Super Admin hold workspace, and
+historical reconciliation plus restricted PostgreSQL acceptance. Main integrated
+runtime gates, current GCP identity lookup and admin navigation. Source changes
+are frozen before combined validation; no hosted state was changed.
+
+### Current recipient permission
+
+The runtime sender now uses `src/lib/messaging/marketing-permission.ts`. The
+private service call uses ADC, an exact same-service Cloud Run origin/audience
+allowlist and a full Google OIDC token in application Authorization, separate
+from ingress handling. Its five-second deadline covers token acquisition, HTTP
+and bounded response streaming. It cannot carry cookies or member credentials,
+follow redirects, cache a positive permission or target another route.
+
+The paired API reads an existing member's exact UID under the account-closure
+barrier, resolves that UID in the pinned Identity Platform tenant, rejects an
+unverified/disabled/changed recipient and rechecks the current approved receipt
+under the same member barrier. It does not resolve or link by email, create a
+member, borrow a session or give a worker consent-table access. Network identity
+I/O holds no SQL locks. Permission is current state, not an irrevocable send
+lease. Suppression is still rechecked on each provider attempt.
+
+`REWARDS_MARKETING_PERMISSION_ENABLED` remains off independently of the sender
+flag. Enablement requires the reviewed exact consent manifest and a caller-pinned
+private API configuration. No Identity Platform read privilege, invoker grant,
+secret or hosted flag was created here. Legacy beta/heard campaign producers do
+not supply trusted Rewards member and signed-unsubscribe context and therefore
+remain refused on Rewards; Careers and Property workflows are not migrated.
+
+### Record-specific hold workspace
+
+`/admin/rewards/evidence-holds` is now part of the modern Daily workspace.
+It supports a bounded authoritative register, active/overdue/released filters,
+opaque reference search and record-specific place/review/explicit-release forms.
+The exact current Super Admin session and operations grant are rechecked for
+each action. Request UUIDs support unchanged retries after an unknown result;
+untrusted prior action state is validated, bounded and never echoed raw.
+
+Unavailable/off state is explicit: no invented queue or totals, document paths,
+rent documents, erasure button or financial action. Review is not expiry. A
+release changes only that hold and does not override another hold or delete
+evidence. API migration 029 supplies immutable operator/review provenance and
+is hosted-unapplied. Both web and API `REWARDS_EVIDENCE_HOLDS_ENABLED` flags remain
+off; web also requires existing Super Admin operations configuration and API
+requires the GCP lifecycle. No existing grants were broadened.
+
+### Historical evidence preview
+
+The backend now has a bounded, deterministic, read-only reconciliation preview.
+Missing lifecycle, generation, trusted finality, inconsistent deadlines,
+unresolved deletion claims and active overdue holds are blockers. Only opaque
+IDs and aggregate findings leave the preview. It cannot backfill, delete or
+infer finality from upload time. A clean preview is not activation authority.
+Actual hosted object/finality reconciliation and early-erasure handling remain
+release gates, not automatically completed by local code.
+
+### Frozen combined validation receipt
+
+| Check | Latest local result / limit |
+| --- | --- |
+| Web unit suite | 2,177 passed in 138 files |
+| Web Rewards boundary suite | 962 passed in 57 files; injected providers, not hosted acceptance |
+| Backend default suite | 810 passed; no hosted opt-in family activated |
+| Actual restricted PostgreSQL 17 | 35 passed, 0 failed/skipped across fresh 001–029; 259 grant checks |
+| Workspace browser | 66 passed; 51 intentional cross-project skips, not passes; localhost desktop/Pixel 7 |
+| TypeScript | Backend, application and e2e checks passed |
+| Lint / trust / whitespace | Passed; backend retains one unrelated existing API unused-catch warning |
+| Web webpack build | Passed after the route-icon correction; local standalone artifact only |
+| Backend bundle | API/worker and existing acceptance bundles pass; root Expo base warning, mobile unchanged |
+
+The browser run caught the shell's positional icon list failing after adding
+the hold route. It was replaced with a type-checked exact route-to-icon mapping.
+The corrected browser run covers all 12 destinations, active navigation,
+signed-out refusal, default-off holds, keyboard/focus, mobile overflow, reduced
+motion and automated axe checks. It does not prove enabled hold mutations,
+hosted Google/password authentication or complete accessibility compliance.
+The web unit/boundary suites ran before this small mapping correction; corrected
+application TypeScript, scoped lint and the complete workspace browser rerun
+cover that follow-up. No unrelated full suite was repeated merely for activity.
+
+Backend changes are saved locally as `0d241b7` on
+`codex/rewards-policy-controls-api-v1`; no push or merge. Migration 029's exact
+checksum is recorded in the paired backend receipt. PostgreSQL used only fresh
+synthetic tmpfs data, removed its task-owned resources and never connected to
+a hosted database. The final PG agent streamed its receipt rather than saving
+a filesystem log; do not invent a log path or count an earlier 028-only run.
+
+Logs: `/private/tmp/accqui-policy-controls-web-unit-integrated-20261002.log`,
+`/private/tmp/accqui-policy-controls-web-boundary-integrated-20261002.log`,
+`/private/tmp/accqui-policy-controls-workspace-browser-fixed-20261002.log`,
+`/private/tmp/accqui-policy-controls-web-build-fixed-20261002.log`,
+`/private/tmp/accqui-policy-controls-web-e2e-types-accepted-20261002.log`,
+`/private/tmp/accqui-policy-controls-api-integrated-20261002.log`.
+
+Setup corrections are not product evidence: the first browser runner was stopped
+because its configured URL and default server port differed; the corrected run
+uses explicit loopback ports. An initial e2e TypeScript command named a missing
+config; the actual `tests/e2e/tsconfig.json` check passed. The icon-crash run was
+stopped promptly and superseded by the exact fixed-source browser receipt.
+No existing user server, data or source was removed.
+
+Every new hosted feature remains default-off. The policy review flag remains
+true; no messages, financial writes, evidence erasure, IAM or production traffic
+were changed. Next work is the explicitly gated staging/owner review checklist
+above, not another implementation of the same local streams.

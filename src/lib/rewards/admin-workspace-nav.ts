@@ -4,6 +4,7 @@ export const REWARDS_WORKSPACE_NAV = [
   { href: "/admin/rewards/partners", label: "Businesses", group: "workspace" },
   { href: "/admin/rewards/offers", label: "Offers & deals", group: "workspace" },
   { href: "/admin/rewards/rent", label: "Rent evidence", group: "workspace" },
+  { href: "/admin/rewards/evidence-holds", label: "Evidence holds", group: "operations" },
   { href: "/admin/rewards/ledger", label: "Points ledger", group: "workspace" },
   { href: "/admin/rewards/redemptions", label: "Redemptions", group: "workspace" },
   { href: "/admin/rewards/members", label: "Members", group: "workspace" },

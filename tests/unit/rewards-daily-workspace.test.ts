@@ -10,6 +10,7 @@ const routes = [
   "/admin/rewards/partners",
   "/admin/rewards/offers",
   "/admin/rewards/rent",
+  "/admin/rewards/evidence-holds",
   "/admin/rewards/ledger",
   "/admin/rewards/redemptions",
   "/admin/rewards/members",
