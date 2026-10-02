@@ -1,8 +1,8 @@
 # Policy controls continuation — implemented locally, not a production release
 
-Owner: Codex, with separate navigation and messaging agents. Date: 2 October 2026.
-Web branch: `codex/rewards-public-policies-v1`, following `bfab308`.
-API branch: `codex/rewards-policy-controls-api-v1`, lifecycle commit `032e98d`.
+Owner: Codex, with isolated, disjoint workers. Date: 2 October 2026.
+Web branch: `codex/rewards-public-policies-v1`, accepted local implementation `43316b6`.
+API branch: `codex/rewards-policy-controls-api-v1`, accepted local implementation `0d241b7`.
 The earlier consent/policy receipts remain historical; this document records
 the follow-up. No push, merge, hosted migration, IAM, email, payment, evidence
 deletion, staging activation or production deployment occurred in this follow-up.
@@ -265,3 +265,54 @@ Every new hosted feature remains default-off. The policy review flag remains
 true; no messages, financial writes, evidence erasure, IAM or production traffic
 were changed. Next work is the explicitly gated staging/owner review checklist
 above, not another implementation of the same local streams.
+
+## Release-preparation order — no hosted execution authorised
+
+The next four workers have separate worktrees and write scopes. They add offline
+policy-artifact verification, a pure resource-bound migration plan, a read-only
+historical-evidence snapshot adapter and GET-only staging smoke tooling. These
+tools do not approve policy content, apply migrations or activate a service.
+Their validation receipts must be recorded after integration, not in advance.
+
+The release owner must preserve this order:
+
+1. Resolve owner decisions and review the actual policy copy, supplier arrangements
+   and asset rights. A content digest binds bytes; it is not a legal review or a
+   reviewer's signature. Keep `REWARDS_POLICIES_REQUIRE_REVIEW=true` until accepted.
+2. Seal the exact three-purpose manifest and reviewed `/terms`, `/privacy` and
+   `/legal/marketing` artifacts. No placeholder hash, guessed version or digest
+   of unrelated source/HTML is evidence of the text a member accepted.
+3. Read the exact approved staging resource inventory and migration registries.
+   Rewards 027–029 belong to the Rewards database; messaging 004 belongs to its
+   separate messaging store and follows its 001–003 ACL chain. A plan cannot
+   silently migrate either database or accept unknown pending migrations.
+4. Obtain separately scoped staging migration/deployment approval; use immutable
+   image digests and keep the independent controls off initially. Resolve the
+   isolated session-cookie checkpoint with narrow evidence, not a broad grant.
+5. Run dark GET checks for public pages, signed-out protection and fail-closed
+   defaults. This does not prove enabled consent saves, hold mutations, provider
+   authentication or email delivery. A private service requires its own accepted
+   invocation path; do not borrow a member's session to bypass it.
+6. Under a separate synthetic-only acceptance plan, test Google/password sessions,
+   onboarding assent, optional marketing withdrawal/replay, current-recipient
+   refusal and hold place/review/release with actual restricted roles. Any mail
+   delivery requires separate approved recipients and sending authority.
+7. Run historical preview before any backfill or cleanup decision. Missing
+   generation/finality remains a blocker. Quiesce old hosted cleanup, reconcile
+   GCS metadata and verify soft-delete, versioning and backup expiry before any
+   separately approved destructive activation. Preview can never authorize purge.
+8. Retire the exact synthetic fixtures, restore every temporary flag, record
+   rollback and zero-impact receipts, then seek a separately scoped production
+   release. Local source commits do not grant production authority.
+
+### Consent records and marketing opt-outs remain a separate decision
+
+The twelve-month rent-evidence rule does not establish a consent-record or
+suppression retention period. ICO guidance says to retain the minimum information
+needed to respect marketing objections, rather than delete the opt-out and risk
+re-contacting the person. Consent duration also depends on the context; it is not
+a fixed universal period. See [ICO preference guidance](https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/direct-marketing-guidance/respect-peoples-preferences/)
+and [ICO consent management guidance](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/lawful-basis/consent/how-should-we-obtain-record-and-manage-consent/),
+checked 2 October 2026. These sources inform the owner decision; they do not approve
+an Accqui retention schedule or remove the need to assess an individual erasure
+request. No period, automated erasure job or renewed marketing consent was set.
