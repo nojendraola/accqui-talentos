@@ -35,7 +35,7 @@ cherry-picked scoped commits and retained existing user changes.
 | Campaigns | Existing GCP email outbox, consent and suppression; draft/preview/explicit gated queue, service-authenticated exact-member contact lookup | Reviewed policy manifest, retention decision, audience/volume approval, provider acceptance and hosted outbox checks. Draft/preview is not send or delivery |
 | Referral rules | Existing attribution and qualification; versioned null/default-off values, preview and Super Admin rules screen | Actual commercial amounts/caps/budget still unapproved; preview reports engine unavailable |
 | Referral credits | Separate unmounted atomic family executor and migration 035, existing append-only ledger/reservation/settlement reused | Approved referral-capable policy/parser and exact policy attestation, trusted finance/distinct-person adapter, funded pool, commercial caps and separately reviewed execution route/rollout. No signup/referral points are being awarded |
-| Native wallets | Existing ledger/member card; read-only card preview, real offline Apple CMS/ZIP and Google signed Save-JWT adapters; injected issuer boundaries | Real Apple pass certificate/approved artwork, Google issuer/class and service-account signing, HTTPS routes/Apple push transport, account-deletion/revocation retention decision and actual device installation/update tests. Preview is not a wallet pass |
+| Native wallets | Existing ledger/member card; read-only card preview, real offline Apple CMS/ZIP and Google signed Save-JWT adapters; encrypted publisher/single-use exchange, Apple registration/update domain, bounded Google PATCH/deactivation and explicit unconfigured revocation policy | Real issuer/key setup; public HTTPS/PassKit composition and redacted transport, Apple push dispatch, lifecycle scheduling and uncertain-delivery recovery, name-only projection versioning, retention decision and actual physical-device acceptance. The update domain is not mounted or activated; preview is not a wallet pass |
 | Privacy and rent challenges | Existing trusted evidence-finality/retention and individual request/challenge state; member and Super Admin case screens/routes, transactional staff check | Reviewed additive 031/032 rollout and hosted auth/isolation acceptance; case approval does not itself erase evidence, override rent verification or change a ledger |
 
 New runtime selectors are default-off and fail closed. A feature flag alone is
@@ -59,10 +59,16 @@ separate; the verified-rent gate and original-terms cutoff are preserved.
   Club 11, wallet snapshot 11, referral rules 9, wallet profile deadlines 4
   and separate referral executor 17. These are task-owned local fixtures,
   not applied hosted migrations or evidence of a funded production award.
-- Privacy guard unit/schema checks: 68 passed. Referral executor initial
-  unit checks: 8 passed. Final combined API proof is tracked in the paired
-  backend integration record; earlier suite results must not be called proof
-  of later untested commits.
+- Privacy guard unit/schema checks: 68 passed. Updated referral executor unit
+  checks: 11 passed; external approval/preflight waits are bounded and late
+  results cannot start a write. Native wallet offline generation/updates: 48
+  passed; actual new update-store PG17 checks: 8 passed.
+- API source `ec4e80c`: full Node suite 1,229 passed, strict backend TypeScript,
+  scoped ESLint, diff checks and API/worker/acceptance-runner bundle build
+  passed. Opt-in PostgreSQL suites are not executed by this generic command;
+  the genuine local PG evidence is separate. Combined 001..036 schema/grant
+  proof is tracked in the paired backend integration record. These checks do
+  not constitute hosted identity or production acceptance.
 
 ## Worktree method for Ola and another developer
 
