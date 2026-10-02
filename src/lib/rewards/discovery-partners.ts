@@ -1,5 +1,6 @@
 import type { RewardPartner } from "./catalogue";
 import { LEEDS_PARTNER_SHOWCASE, partnerPath, type ShowcasePartner } from "./partner-showcase";
+import { discoveryVenueCoordinates } from "./discovery-radius";
 
 export type DiscoveryPartner = RewardPartner & {
   href: string;
@@ -42,6 +43,15 @@ function publicPartner(partner: ShowcasePartner): DiscoveryPartner {
   };
 }
 
+function livePartner(partner: RewardPartner): DiscoveryPartner {
+  return {
+    ...partner,
+    ...(partner.locations ? { locations: discoveryVenueCoordinates(partner.locations) } : {}),
+    href: `/app/partner/${partner.slug}`,
+    saveable: true,
+  };
+}
+
 /**
  * The public launch catalogue contains open, merchant-funded offers, while the
  * governed API contains member/points partners. Discovery must not silently
@@ -59,12 +69,12 @@ export function discoveryPartners(
     const live = livePartners.find((candidate) => isSamePartner(candidate, publicEntry));
     if (!live) return publicPartner(publicEntry);
     used.add(live.slug);
-    return { ...live, href: `/app/partner/${live.slug}`, saveable: true };
+    return livePartner(live);
   });
 
   const additionalLivePartners = livePartners
     .filter((partner) => !used.has(partner.slug))
-    .map((partner) => ({ ...partner, href: `/app/partner/${partner.slug}`, saveable: true }));
+    .map(livePartner);
 
   return [...launchPartners, ...additionalLivePartners];
 }
