@@ -20,7 +20,7 @@ describe("existing outbox marketing gate, mocked persistence/delivery only", () 
     const response = await POST(new Request("https://rewards.example.test/api/internal/outbox-dispatch", { method: "POST" }));
     expect(await response.json()).toMatchObject({ processed: 2, sent: 1, failed: 1, requeued: 0 });
     expect(mocks.send).toHaveBeenCalledTimes(1); expect(mocks.send.mock.calls[0]![0]).toBe("events-tickets");
-    expect(mocks.update).toHaveBeenCalledWith("synthetic-marketing", { status: "failed", error: "marketing_disabled" });
+    expect(mocks.update).toHaveBeenCalledWith("synthetic-marketing", { status: "failed", error: "marketing_disabled", nextAttemptAt: null });
   });
   it("master kill switch never claims, checks or sends", async () => {
     vi.stubEnv("OUTBOX_ENABLED", "false");

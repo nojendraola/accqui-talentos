@@ -9,6 +9,7 @@ vi.mock("@/lib/messaging", () => ({ messagingRepository: () => ({ recordSend: mo
 vi.mock("@/lib/email/template-loader", () => ({ renderWithOverrides: mocks.render }));
 import * as dispatch from "@/lib/messaging/marketing-dispatch";
 import { sendBetaInvite, sendByTemplateKey, sendHeardEdition, sendTemplateWithResult, sendWaitlistWelcome } from "@/lib/email/resend";
+import { createRewardsCampaignProducer } from "@/lib/messaging/rewards-campaign-producer";
 
 const recipient = "synthetic@example.test";
 beforeEach(() => {
@@ -20,8 +21,16 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.useRealTimers(); });
 
 describe("direct sender shares marketing authority (mocked provider, no sending/auth/DB proof)", () => {
+  it("checked-in policy review still blocks the new producer even with requested gates true", async () => {
+    vi.stubEnv("ACCQUI_BROWSER_IDENTITY_MODE", "identity-platform"); vi.stubEnv("REWARDS_MARKETING_ENABLED", "true");
+    vi.stubEnv("REWARDS_CAMPAIGN_PRODUCER_ENABLED", "true"); vi.stubEnv("REWARDS_CAMPAIGN_EXPLICIT_SEND_ENABLED", "true");
+    const authorize = vi.fn(); const enqueue = vi.fn();
+    expect(await createRewardsCampaignProducer({ authorize, enqueue }).preview({ recipient: { memberId: "synthetic", uid: "synthetic" },
+      draft: { subject: "Synthetic", heading: "Synthetic", message: "Synthetic" } })).toEqual({ status: "refused", code: "campaign_disabled" });
+    expect(authorize).not.toHaveBeenCalled(); expect(enqueue).not.toHaveBeenCalled(); expect(mocks.provider).not.toHaveBeenCalled();
+  });
   it("generic direct sender cannot bypass disabled marketing, and logs failure not a send", async () => {
-    expect(await sendByTemplateKey("heard-edition", recipient, { reviewed: true, consent: true })).toBe("failed");
+    expect(await sendByTemplateKey("heard-edition", recipient, { reviewed: true, consent: true })).toEqual({ outcome: "refused", code: "marketing_disabled" });
     expect(mocks.render).not.toHaveBeenCalled(); expect(mocks.construct).not.toHaveBeenCalled(); expect(mocks.provider).not.toHaveBeenCalled();
     expect(mocks.record).toHaveBeenCalledWith(expect.objectContaining({ status: "failed", error: "marketing_disabled" }));
   });
@@ -49,7 +58,7 @@ describe("direct sender shares marketing authority (mocked provider, no sending/
   });
   it("awaited rendering cannot carry a stale positive permission into the provider", async () => {
     const check = vi.spyOn(dispatch, "checkMarketingDispatch").mockResolvedValueOnce({ allowed: true }).mockResolvedValueOnce({ allowed: false, code: "marketing_suppressed" });
-    expect(await sendByTemplateKey("heard-edition", recipient, {}, { entityType: "rewards_member", entityId: "synthetic-member" })).toBe("failed");
+    expect(await sendByTemplateKey("heard-edition", recipient, {}, { entityType: "rewards_member", entityId: "synthetic-member" })).toEqual({ outcome: "refused", code: "marketing_suppressed" });
     expect(check).toHaveBeenCalledTimes(2); expect(mocks.provider).not.toHaveBeenCalled();
     expect(mocks.record).toHaveBeenCalledWith(expect.objectContaining({ status: "failed", error: "marketing_suppressed" }));
   });
@@ -60,7 +69,7 @@ describe("direct sender shares marketing authority (mocked provider, no sending/
     mocks.provider.mockResolvedValueOnce({ data: null, error: { message: "synthetic retryable failure" } });
     const result = sendByTemplateKey("heard-edition", recipient, {});
     await vi.runAllTimersAsync();
-    expect(await result).toBe("failed"); expect(check).toHaveBeenCalledTimes(3); expect(mocks.provider).toHaveBeenCalledTimes(1);
+    expect(await result).toEqual({ outcome: "refused", code: "marketing_consent_not_granted" }); expect(check).toHaveBeenCalledTimes(3); expect(mocks.provider).toHaveBeenCalledTimes(1);
     expect(mocks.record).toHaveBeenCalledWith(expect.objectContaining({ status: "failed", error: "marketing_consent_not_granted" }));
   });
   it("authorization callback failure cannot become a raw SDK/error leak", async () => {

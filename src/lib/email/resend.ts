@@ -19,7 +19,15 @@ import { messagingRepository } from "@/lib/messaging";
 import { EMAIL_TEMPLATES, type EmailTemplateKey, type RenderedEmail } from "./templates";
 import { renderWithOverrides } from "./template-loader";
 import { INSTAGRAM_ACCOUNT } from "@/lib/waitlist/giveaway";
-import { checkMarketingDispatch } from "@/lib/messaging/marketing-dispatch";
+import { checkMarketingDispatch, type MarketingDispatchDecision } from "@/lib/messaging/marketing-dispatch";
+import { REWARDS_PROMOTIONAL_TEMPLATE_KEY, REWARDS_PROMOTIONAL_FROM, REWARDS_PROMOTIONAL_REPLY_TO,
+  reviewedRewardsPromotion, requireRewardsCampaignConfiguration, rewardsPromotionHeaders, RewardsCampaignPolicyError,
+  type RewardsCampaignPolicyCode } from "./rewards-promotional-template";
+
+export type SendableEmailTemplateKey = EmailTemplateKey | typeof REWARDS_PROMOTIONAL_TEMPLATE_KEY;
+export type TerminalEmailRefusal = { outcome: "refused"; code:
+  Extract<MarketingDispatchDecision, { allowed: false }>["code"] | RewardsCampaignPolicyCode };
+export type TemplateSendOutcome = "sent" | "failed" | "skipped" | TerminalEmailRefusal;
 
 /** Optional entity context recorded on the email_sends row so a send can be
  *  traced back to the applicant/interview/etc. it relates to. */
@@ -88,6 +96,7 @@ type CoreOutcome =
   | { kind: "sent"; rendered: RenderedEmail; providerMessageId: string | null }
   | { kind: "skipped_no_key" }
   | { kind: "skipped_disabled" }
+  | { kind: "refused"; code: TerminalEmailRefusal["code"]; error: Error }
   | { kind: "failed"; error: Error };
 
 /**
@@ -99,24 +108,41 @@ type CoreOutcome =
  * template, retry once, and log the true outcome to email_sends.
  */
 async function sendCore(
-  templateKey: EmailTemplateKey,
+  templateKey: SendableEmailTemplateKey,
   to: string,
   vars: Record<string, unknown>,
   context: SendContext,
 ): Promise<CoreOutcome> {
   async function refusedMarketing(): Promise<CoreOutcome | null> {
+    let code: TerminalEmailRefusal["code"];
     try {
       const decision = await checkMarketingDispatch({
         id: "direct-send", templateKey, toEmail: to, vars,
         entityType: context.entityType ?? null, entityId: context.entityId ?? null, attempts: 0,
       });
       if (decision.allowed) return null;
-      await logEmailSend({ templateKey, to, status: "failed", error: decision.code, context });
+      code = decision.code;
     } catch {
       // No SDK/SQL/callback details escape a direct sender wrapper.
-      await logEmailSend({ templateKey, to, status: "failed", error: "marketing_configuration_unavailable", context });
+      code = "marketing_configuration_unavailable";
     }
-    return { kind: "failed", error: new Error("Email delivery is not permitted.") };
+    await logEmailSend({ templateKey, to, status: "failed", error: code, context });
+    return { kind: "refused", code, error: new Error("Email delivery is not permitted.") };
+  }
+  const campaign = templateKey === REWARDS_PROMOTIONAL_TEMPLATE_KEY;
+  async function campaignRender() {
+    return reviewedRewardsPromotion({ vars, to, env: process.env, sending: true,
+      readOverride: () => messagingRepository().getTemplateOverride(REWARDS_PROMOTIONAL_TEMPLATE_KEY) });
+  }
+  async function campaignRefusal(error: unknown): Promise<CoreOutcome> {
+    const code = error instanceof RewardsCampaignPolicyError ? error.code : "campaign_template_unavailable";
+    await logEmailSend({ templateKey, to, status: "failed", error: code, context });
+    return { kind: "refused", code, error: new Error("Email delivery is not permitted.") };
+  }
+  let campaignRendered: RenderedEmail | undefined;
+  if (campaign) {
+    try { campaignRendered = (await campaignRender()).rendered; }
+    catch (error) { return campaignRefusal(error); }
   }
   // Every wrapper, including inline sends, uses the same authority as outbox.
   const initialRefusal = await refusedMarketing();
@@ -140,9 +166,9 @@ async function sendCore(
   // "Team Accqui <hello@mail.accqui.com>" for the Restart London campaign);
   // otherwise fall back to the global defaults. Reply-to stays on the monitored
   // mailbox (set in the payload below) so replies never hit a send-only domain.
-  const tpl = EMAIL_TEMPLATES[templateKey];
+  const tpl = campaign ? undefined : EMAIL_TEMPLATES[templateKey as EmailTemplateKey];
   const rawFromEmail =
-    tpl?.fromEmail || process.env.RESEND_FROM_EMAIL || "hello@accqui.com";
+    (campaign ? REWARDS_PROMOTIONAL_FROM : tpl?.fromEmail) || process.env.RESEND_FROM_EMAIL || "hello@accqui.com";
   const fromName = tpl?.fromName || process.env.RESEND_FROM_NAME || "Accqui";
   const from = rawFromEmail.includes("<")
     ? rawFromEmail
@@ -151,7 +177,7 @@ async function sendCore(
   // from templates.ts. This is what makes /admin/email-templates editing work
   // without redeploying. Returns null if the template has been disabled via
   // the admin UI — skip send entirely (still no-throw to keep callers happy).
-  const rendered = await renderWithOverrides(templateKey, vars);
+  const rendered = campaignRendered ?? await renderWithOverrides(templateKey as EmailTemplateKey, vars);
   if (!rendered) {
     await logEmailSend({ templateKey, to, status: "skipped_disabled", context });
     return { kind: "skipped_disabled" };
@@ -166,7 +192,7 @@ async function sendCore(
   // headers, every other template's payload is unchanged.
   const unsubscribeUrl =
     typeof vars.unsubscribeUrl === "string" ? vars.unsubscribeUrl : "";
-  const unsubHeaders: Record<string, string> | undefined = unsubscribeUrl
+  const unsubHeaders: Record<string, string> | undefined = campaign ? rewardsPromotionHeaders(unsubscribeUrl) : unsubscribeUrl
     ? {
         "List-Unsubscribe": `<${unsubscribeUrl.replace(
           "/unsubscribe",
@@ -184,7 +210,7 @@ async function sendCore(
   const payload = {
     from,
     to,
-    replyTo: tpl?.replyTo || "hello@accqui.com",
+    replyTo: (campaign ? REWARDS_PROMOTIONAL_REPLY_TO : tpl?.replyTo) || "hello@accqui.com",
     subject: rendered.subject,
     text: rendered.text,
     html: rendered.html,
@@ -197,8 +223,20 @@ async function sendCore(
     if (attempt > 0) await sleep(RETRY_DELAY_MS);
     // Rendering and retry delays may outlive a grant or an unsubscribe. Never
     // reuse a previous positive permission for the next provider attempt.
+    if (campaign) {
+      try {
+        const current = (await campaignRender()).rendered;
+        if (JSON.stringify(current) !== JSON.stringify(rendered)) throw new RewardsCampaignPolicyError("campaign_template_unreviewed");
+      } catch (error) { return campaignRefusal(error); }
+    }
     const currentRefusal = await refusedMarketing();
     if (currentRefusal) return currentRefusal;
+    if (campaign) {
+      try {
+        requireRewardsCampaignConfiguration(process.env, true);
+        if (process.env.REWARDS_CAMPAIGN_TEMPLATE_SHA256 !== vars.templateDigest) throw new RewardsCampaignPolicyError("campaign_template_unreviewed");
+      } catch (error) { return campaignRefusal(error); }
+    }
     try {
       const { data, error } = await resend.emails.send(
         payload,
@@ -265,23 +303,26 @@ async function send(
       }
       return null;
     case "failed":
+    case "refused":
       throw outcome.error;
   }
 }
 
 /**
  * Outbox-dispatcher entry point: send any template by key, returning a plain
- * outcome instead of throwing. Renders via renderWithOverrides, sends and
- * logs through the exact same choke point as send(). "skipped" covers both
+ * outcome instead of throwing. Promotional policy refusals carry a finite code
+ * so outbox never mistakes them for retryable provider failures. Legacy/essential
+ * rendering uses renderWithOverrides; the separate Rewards promotion requires
+ * pinned bytes and a successful pause-state read. "skipped" covers both
  * an admin-paused template and a missing API key — in both cases nothing was
  * delivered, and the email_sends row records which one it was.
  */
 export async function sendByTemplateKey(
-  templateKey: EmailTemplateKey,
+  templateKey: SendableEmailTemplateKey,
   to: string,
   vars: Record<string, unknown>,
-  opts?: { entityType?: string; entityId?: string },
-): Promise<"sent" | "failed" | "skipped"> {
+  opts?: Pick<SendContext, "entityType" | "entityId" | "idempotencyKey">,
+): Promise<TemplateSendOutcome> {
   let outcome: CoreOutcome;
   try {
     outcome = await sendCore(templateKey, to, vars, opts ?? {});
@@ -304,6 +345,8 @@ export async function sendByTemplateKey(
       return "sent";
     case "failed":
       return "failed";
+    case "refused":
+      return { outcome: "refused", code: outcome.code };
     default:
       return "skipped";
   }
@@ -322,7 +365,7 @@ export async function sendByTemplateKey(
  * Same choke point: render with overrides, one retry, log to email_sends.
  */
 export async function sendTemplateWithResult(
-  templateKey: EmailTemplateKey,
+  templateKey: SendableEmailTemplateKey,
   to: string,
   vars: Record<string, unknown>,
   opts?: SendContext,
@@ -347,6 +390,7 @@ export async function sendTemplateWithResult(
         rendered: result.rendered,
       };
     case "failed":
+    case "refused":
       return { outcome: "failed", error: result.error.message };
     case "skipped_no_key":
       return { outcome: "skipped", reason: "no_key" };

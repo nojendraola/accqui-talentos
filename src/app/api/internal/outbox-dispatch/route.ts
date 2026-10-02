@@ -18,8 +18,9 @@
 // loud no-op — authenticated callers get 200 {enabled:false} so the cron log
 // shows the system is alive but switched off.
 
-import { sendByTemplateKey } from "@/lib/email/resend";
-import { EMAIL_TEMPLATES, type EmailTemplateKey } from "@/lib/email/templates";
+import { sendByTemplateKey, type SendableEmailTemplateKey, type TemplateSendOutcome } from "@/lib/email/resend";
+import { EMAIL_TEMPLATES } from "@/lib/email/templates";
+import { REWARDS_PROMOTIONAL_TEMPLATE_KEY } from "@/lib/email/rewards-promotional-template";
 import { authorizeCronRequest } from "@/lib/internal/cron-auth";
 import { checkMarketingDispatch } from "@/lib/messaging/marketing-dispatch";
 import {
@@ -49,8 +50,8 @@ function json(body: unknown, status = 200): Response {
   return Response.json(body, { status });
 }
 
-function isTemplateKey(key: string): key is EmailTemplateKey {
-  return key in EMAIL_TEMPLATES;
+function isTemplateKey(key: string): key is SendableEmailTemplateKey {
+  return key === REWARDS_PROMOTIONAL_TEMPLATE_KEY || Object.hasOwn(EMAIL_TEMPLATES, key);
 }
 
 /** Outbox vars is jsonb and could in principle hold any JSON — only pass an
@@ -87,7 +88,7 @@ async function updateRow(
   }
   console.error(
     `[outbox-dispatch] CRITICAL: row ${id} could not be marked ${String(patch.status)} — ` +
-      "if the intended status was 'sent', stuck-row recovery may re-queue it and double-send. " +
+      "Stuck-row recovery may re-queue it: sent rows risk duplicate mail; refused rows risk revival after renewed permission. " +
       "Settle this row by hand in email_outbox.",
   );
   return false;
@@ -140,11 +141,12 @@ export async function POST(request: Request): Promise<Response> {
   let sent = 0;
   let failed = 0;
   let requeued = 0;
+  let terminalSettlementFailures = 0;
 
   // Sequential on purpose: ≤25 rows stays well inside the budget, and a calm
   // one-at-a-time drain avoids provider rate-limit bursts.
   for (const row of rows) {
-    let outcome: "sent" | "failed" | "skipped";
+    let outcome: TemplateSendOutcome;
     let failureDetail: string | null = null;
 
     if (!isTemplateKey(row.templateKey)) {
@@ -153,17 +155,19 @@ export async function POST(request: Request): Promise<Response> {
       failureDetail = `Unknown template key: ${row.templateKey}`;
     } else {
       try {
-        const decision = await checkMarketingDispatch(row);
+        // An authority outage is a policy refusal, not a provider retry.
+        const decision = await checkMarketingDispatch(row).catch(() => ({ allowed: false as const, code: "marketing_configuration_unavailable" as const }));
         if (!decision.allowed) {
           // A denied/unknown grant is NOT a provider failure or a sent row.
           // Never automatically resurrect it after later permission changes.
-          await updateRow(row.id, { status: "failed", error: decision.code });
+          if (!await updateRow(row.id, { status: "failed", error: decision.code, nextAttemptAt: null })) terminalSettlementFailures += 1;
           failed += 1;
           continue;
         }
         outcome = await sendByTemplateKey(row.templateKey, row.toEmail, rowVars(row), {
           entityType: row.entityType ?? undefined,
           entityId: row.entityId ?? undefined,
+          ...(row.templateKey === REWARDS_PROMOTIONAL_TEMPLATE_KEY ? { idempotencyKey: `rewards-campaign-outbox-${row.id}` } : {}),
         });
       } catch (err) {
         // sendByTemplateKey is contracted not to throw, but a crash here must
@@ -173,7 +177,10 @@ export async function POST(request: Request): Promise<Response> {
       }
     }
 
-    if (outcome === "sent") {
+    if (typeof outcome === "object" && outcome.outcome === "refused") {
+      if (!await updateRow(row.id, { status: "failed", error: outcome.code, nextAttemptAt: null })) terminalSettlementFailures += 1;
+      failed += 1;
+    } else if (outcome === "sent") {
       await updateRow(row.id, {
         status: "sent",
         sentAt: new Date().toISOString(),
@@ -228,5 +235,6 @@ export async function POST(request: Request): Promise<Response> {
     sent,
     failed,
     requeued,
-  });
+    ...(terminalSettlementFailures ? { terminalSettlementFailures } : {}),
+  }, terminalSettlementFailures ? 500 : 200);
 }
