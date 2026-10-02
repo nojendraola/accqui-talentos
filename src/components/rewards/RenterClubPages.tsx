@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { RenterClubRedeem } from "./RenterClubRedeem";
 import { RenterClubConfirmation } from "./RenterClubConfirmation";
 import { RenterClubCard } from "./RenterClubCard";
+import { NativeWalletActions } from "./NativeWalletActions";
+import { nativeWalletLinksEnabled } from "@/lib/rewards/native-wallet-transport";
 import { clubConfirmationIsLive, clubUuidSchema, clubWhen, isRenterClubEnabled } from "@/lib/rewards/renter-club-contract";
 import { getClubRedemption, getClubRedemptions, getRenterClubOffer, getRenterClubStatus, RenterClubError } from "@/lib/rewards/renter-club-transport";
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
@@ -103,5 +105,5 @@ export async function RenterClubMembership({ rewards }: { rewards: RewardsViewMo
   if (rewards.mode !== "live") return <p className="renter-club renter-club__notice">Your live membership card is temporarily unavailable.</p>;
   const data = await loadMembership();
   if (!data) return <p className="renter-club renter-club__notice">Your live membership card is temporarily unavailable.</p>;
-  return <RenterClubCard displayName={data.profile.displayName} availablePoints={rewards.balance.available} status={data.status} />;
+  return <><RenterClubCard displayName={data.profile.displayName} availablePoints={rewards.balance.available} status={data.status} /><NativeWalletActions enabled={nativeWalletLinksEnabled()} /></>;
 }
