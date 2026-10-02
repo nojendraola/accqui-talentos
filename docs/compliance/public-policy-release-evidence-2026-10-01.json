@@ -321,6 +321,28 @@
       "ownerAction": "Confirm which Main public paths are live and assign any functional fix explicitly; preserve Careers isolation."
     }
   ],
+  "readableReviewAndBuildAudit20261002": {
+    "kind": "local_source_and_offline_review_only",
+    "htmlSource": "94306f0",
+    "artifact": "/Users/ola/Documents/Codex/2026-09-04/you/outputs/accqui-policy-owner-review-2026-10-02.html",
+    "draftDocuments": 8,
+    "unchangedOwnerQuestions": 6,
+    "approvedManifest": false,
+    "reviewRequired": true,
+    "newRendererTests": { "passed": 79, "failed": 0, "skipped": 0 },
+    "lintTrustAndWhitespace": "passed",
+    "localBrowser": "desktop 1440x1000 and phone 390x844: eight documents, no horizontal overflow, local links and skip-link first focus; screenshots visually inspected; task-only browser closed",
+    "panelOpen": "queued_not_confirmed_foreground",
+    "remainingBuildReport": "docs/launch/rewards-v1-remaining-build-2026-10-02.md",
+    "promotionalProducerReport": "docs/compliance/rewards-promotional-producer-gap-2026-10-02.md",
+    "sourceActionCount": "three from offers list or four via partner page; genuine hosted performance unverified",
+    "apiPlannerScope": "separate plan-only rewards-027-030; old 027-029 scope unchanged",
+    "apiPlannerTests": { "passed": 34, "failed": 0, "skipped": 0 },
+    "sqlOrRuntimeChanged": false,
+    "cloudChanged": false,
+    "hostedAcceptancePerformed": false,
+    "legalCertification": false
+  },
   "releaseGates": [
     {"id": "screenshot_mapping", "status": "owner_visible_captions_mapped_partial_text_unverified", "requires": "Keep partly obscured items 9/10 explicit and review all referenced audit checks; do not reconstruct unseen text or call the screenshot checks passed."},
     {"id": "verified_legal_values", "status": "pending", "requires": "Verified company/office details and ICO status assessment without placeholders."},

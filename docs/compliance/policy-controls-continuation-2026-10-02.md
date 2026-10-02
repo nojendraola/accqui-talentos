@@ -417,3 +417,67 @@ All new controls remain default-off and policy review remains required. No push,
 merge, hosted migration/deployment, payment, real email or evidence deletion.
 Careers, Property AI, move-in, visits and banking are unchanged. Remaining gates
 above are not waived by the new local provenance and review tools.
+
+## Remaining-build audit and readable review — local follow-up
+
+Four disjoint workers completed: whole Rewards build-gap audit, promotional
+producer audit, offline HTML review renderer, and separate 027–030 planner
+tests. Main implemented the planner, reviewed/integrated the scoped outputs,
+corrected one explicit test-fixture type, and verified the local HTML. No prior
+feature, UI suite or PostgreSQL chain was rebuilt/repeated for activity.
+
+The current source audit is
+`docs/launch/rewards-v1-remaining-build-2026-10-02.md`. Existing Daily workspace
+and Club implementations are ancestors of these integration branches, not
+missing screens. The core rent → confirmed points → standard zero-point Club
+activation → business confirmation/reporting paths exist. Source supports three
+member actions from the rewards list or four via a business page; genuine
+hosted-browser acceptance remains unverified.
+
+Specific missing capabilities are individual early-erasure assessment/execution
+and in-product human rent-challenge/evidence-access tools. Renter-centred distance
+filtering and a unified Super Admin Club projection are bounded extensions.
+Sponsored/prepaid rent support and signed native wallet passes need separate
+scope/inventory reconciliation; referral awards, subscriptions/ads and mobile
+remain deferred. This audit is not runtime inventory or launch approval.
+
+`docs/compliance/rewards-promotional-producer-gap-2026-10-02.md` traces the exact
+legacy promotional callers. They lack trusted recipient/member context and
+signed unsubscribe wiring. It also identifies inner-send refusal retry handling
+and reviewed template/provider policy as future promotional follow-ups. Keep
+them off and outside Rewards; do not convert Careers/community/beta producers.
+Essential account/ticket delivery is independent, so these campaign gaps are not
+missing core-v1 essential-mail wiring. Existing permission/suppression/opt-out
+controls must be reused rather than rebuilt.
+
+`scripts/gcp/policy-owner-review-html.mjs` renders the eight existing drafts and
+six unchanged owner questions offline, with the exact official logo, document
+and section navigation, browser Find, strict escaping and draft status. It
+performs no network/storage/configuration write and cannot approve content.
+Run `node scripts/gcp/policy-owner-review-html.mjs` with Node 22; output is HTML
+on stdout only. The local reading artifact is
+`/Users/ola/Documents/Codex/2026-09-04/you/outputs/accqui-policy-owner-review-2026-10-02.html`.
+It is not accepted page bytes or an approved manifest. Opening was queued in
+Codex; no claim is made that the panel was visibly foregrounded.
+
+Integrated renderer source `94306f0`: **79** focused Node tests passed, zero
+failures/skips; changed-file ESLint, trust lexicon and whitespace passed. A
+task-only cached headless browser inspected the generated local HTML at desktop
+1440×1000 and phone 390×844: all eight documents present, no horizontal overflow,
+all links local, first keyboard focus is the skip link. Screenshots were visually
+inspected. This is bounded local review-artifact QA, not hosted/full accessibility
+acceptance. Initial browser launch was sandbox-refused; the approved local-only
+retry passed and closed its own browser. No server or cloud call was required.
+
+The paired API separately implements plan-only `rewards-027-030`, source
+`689ce95`, reviewed runtime pin `8cb446e`. Its 16 tests plus 18 older-planner
+regressions pass; backend TypeScript and scoped ESLint pass after the bounded
+test type correction. The old planner still refuses 030. No new immutable image
+or trusted cloud inventory exists, every result forbids execution and requires
+external approval. See API receipt `separateFinalityPreparation`.
+
+All commits are local. No push/PR, merge, hosted migration, IAM, email, charge,
+evidence deletion, feature activation or production/staging deployment occurred.
+Review and new hosted controls remain unchanged. Next steps are the concrete
+missing workflows and exact owner/hosted acceptance gates, not another audit or
+reimplementation of the completed rent, Daily or consent modules.
