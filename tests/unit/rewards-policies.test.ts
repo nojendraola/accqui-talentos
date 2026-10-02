@@ -9,8 +9,8 @@ describe("Rewards policy contract", () => {
     expect(currentRewardsPolicyHref("terms")).toBe("/terms");
     expect(currentRewardsPolicyHref("privacy")).toBe("/privacy");
   });
-  it("contains six policy topics and separate company information with stable section anchors", () => {
-    expect(Object.keys(REWARDS_POLICIES)).toEqual(["company-information", "privacy", "terms", "cookies", "refunds", "accessibility", "content-standards"]);
+  it("contains seven policy topics and separate company information with stable section anchors", () => {
+    expect(Object.keys(REWARDS_POLICIES)).toEqual(["marketing", "company-information", "privacy", "terms", "cookies", "refunds", "accessibility", "content-standards"]);
     for (const policy of Object.values(REWARDS_POLICIES)) {
       expect(new Set(policy.sections.map((s) => s.id)).size).toBe(policy.sections.length);
       expect(policy.sections.every((s) => s.paragraphs.length > 0)).toBe(true);

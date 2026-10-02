@@ -154,6 +154,25 @@
     "careersChanged": false,
     "releaseApproved": false
   },
+  "consentIntegration20261002": {
+    "meaning": "Supersedes the foundation's unwired status without rewriting that historical receipt; no hosted acceptance/publication implied",
+    "apiCommit": "d477621",
+    "webFoundation": "a32904f",
+    "status": "local_ui_transport_actions_and_default_off_api_connected",
+    "page": "/app/preferences",
+    "apiPrefix": "/v1/member-consents",
+    "gates": ["Exact independent web/API feature flags", "Rewards-only identity-platform mode", "Source policy review remains required", "Byte-bound strict server document manifest", "Verified member and same-origin action", "Non-mutating member lookup and member-locked receipt store"],
+    "marketingSendingEnabled": false,
+    "publishedManifestApproved": false,
+    "hostedMigrationApplied": false,
+    "checks": {"webUnitPassed": 2063, "mockedWebBoundaryPassed": 741, "backendDefaultPassed": 636, "realLocalPostgresPassed": 14, "grantChecksPassed": 235, "policyDesktopMobileBrowserPassed": 28, "failed": 0, "types": "passed_web_backend_e2e", "lint": "passed_scoped; unrelated existing backend warning retained", "build": "passed_supported_webpack_and_api_worker_bundle", "trustAndWhitespace": "passed"},
+    "testBoundary": "Policy browser checks and mocked web boundaries are not an enabled hosted consent UI. HTTP tests use real restricted local PG17 with mocked identity. No real data/auth or cloud state changed.",
+    "remaining": ["Safe generation-bound retention/closure and persistent exception holds", "Consent-specific receipt retention and erasure", "Promotional dispatch consent/suppression recheck and unsubscribe", "Signed-out direct preferences return-path limitation", "Hosted tenant/session acceptance", "Actual policy publication and supplier/per-asset review"],
+    "receipt": "docs/compliance/member-consent-integration-2026-10-02.md",
+    "productionChanged": false,
+    "careersRuntimeChanged": false,
+    "deployed": false
+  },
   "unknownLegalValues": {
     "registeredLegalName": {"sourceValue": "Accqui Ltd", "independentlyVerified": false},
     "companyNumber": {"value": null, "status": "missing_from_source", "ownerEvidenceRequired": "Verified Companies House identity and number; do not infer from a similar name."},

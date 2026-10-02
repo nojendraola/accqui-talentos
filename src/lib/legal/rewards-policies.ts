@@ -12,6 +12,14 @@ export type PolicySection = { id: string; title: string; paragraphs: readonly st
 export type RewardsPolicy = { title: string; summary: string; sections: readonly PolicySection[] };
 
 export const REWARDS_POLICIES = {
+  marketing: {
+    title: "Your promotional email choice",
+    summary: "Optional Accqui promotional emails, separate from essential account and service messages.",
+    sections: [
+      { id: "choice", title: "An optional choice", paragraphs: ["If you opt in, Accqui may email you about local offers, Rewards news and promotions. Joining, signing in or accepting the Terms does not opt you into these messages. You can use Rewards without promotional emails."] },
+      { id: "change", title: "Change your choice", paragraphs: ["When email preferences are enabled, you can turn promotional emails off in your account. An unsubscribe route must also be available in promotional emails before sending is enabled. Necessary security, account and requested ticket messages remain separate. This draft does not activate a promotional email campaign."] },
+    ],
+  },
   "company-information": {
     title: "Company information",
     summary: "The company behind Accqui Rewards and Events, and how to contact us.",

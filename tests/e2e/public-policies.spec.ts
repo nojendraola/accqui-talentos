@@ -1,12 +1,12 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-test("policy centre is keyboard accessible and has six policies plus company information", async ({ page }, testInfo) => {
+test("policy centre is keyboard accessible and has seven policies plus company information", async ({ page }, testInfo) => {
   await page.goto("/legal");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Know where");
   await page.keyboard.press("Tab"); await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
   await page.keyboard.press("Enter"); await expect(page.locator("#legal-main")).toBeFocused();
-  await expect(page.locator(".legal-card")).toHaveCount(7);
+  await expect(page.locator(".legal-card")).toHaveCount(8);
   await expect(page.locator("body")).not.toContainText("708 Daniels House");
   await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
@@ -14,7 +14,7 @@ test("policy centre is keyboard accessible and has six policies plus company inf
   await page.getByRole("heading", { level: 1 }).click();
   await page.screenshot({ path: `/private/tmp/accqui-policy-preview-${testInfo.project.name}.png`, fullPage: true });
 });
-for (const slug of ["company-information", "privacy", "terms", "cookies", "refunds", "accessibility", "content-standards"]) {
+for (const slug of ["marketing", "company-information", "privacy", "terms", "cookies", "refunds", "accessibility", "content-standards"]) {
   test(`${slug} displays review status and passes public accessibility checks`, async ({ page }) => {
     await page.goto(`/legal/${slug}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -66,4 +66,14 @@ test("failed preference removal does not announce reset success", async ({ page 
   await page.getByRole("button", { name: "Reset notice" }).click();
   await expect(page.getByRole("status")).toContainText("could not reset");
   await expect(page.getByText("Notice acknowledgement: saved on this device")).toBeVisible();
+});
+test("draft policies do not insert a consent step into sign-in or sign-up", async ({ page }) => {
+  await page.goto("/auth/signin?next=%2Fapp%2Freferrals");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Sign in");
+  const signup = page.getByRole("link", { name: "Sign up", exact: true });
+  await expect(signup).toHaveAttribute("href", "/auth/signup?next=%2Fapp%2Freferrals");
+  await signup.click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Create");
+  await expect(page.getByRole("checkbox", { name: /promotional/i })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Sign in", exact: true }).first()).toHaveAttribute("href", "/auth/signin?next=%2Fapp%2Freferrals");
 });

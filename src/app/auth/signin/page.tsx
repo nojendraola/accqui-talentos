@@ -15,7 +15,8 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { SignInForm } from "@/components/auth/SignInForm";
 import { browserIdentityBootstrap } from "@/lib/auth/browser-identity-config";
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
-import { productLabel, productSignedInHome, productSurface } from "@/lib/product-surface";
+import { productLabel, productSurface } from "@/lib/product-surface";
+import { isMemberConsentFlowEnabled, memberConsentPostLoginPath } from "@/lib/rewards/consent-flow";
 
 export const metadata: Metadata = buildMetadata({
   title: "Sign in",
@@ -33,7 +34,8 @@ export default async function SignInPage({
   // Renamed from `safeNext` so it does not shadow the shared helper it now
   // calls; the local prefix check it replaced passed "/\evil.com" into
   // redirect() below.
-  const nextPath = safeNext(next, siteOrigin(), DEFAULT_NEXT);
+  const requestedNext = safeNext(next, siteOrigin(), DEFAULT_NEXT);
+  const nextPath = memberConsentPostLoginPath(requestedNext, intent !== "delete" && isMemberConsentFlowEnabled());
   const identity = browserIdentityBootstrap();
 
   // Main's provider-neutral resolver, kept: in dual mode it redirects only for
@@ -65,7 +67,7 @@ export default async function SignInPage({
       }
       legalNote={
         <>
-          By signing in, you agree to our <Link href="/terms">Terms</Link>.
+          {isMemberConsentFlowEnabled() ? "Your Rewards policy choices are recorded separately after sign-in. Read our " : "By signing in, you agree to our "}<Link href="/terms">Terms</Link>.
           Our <Link href="/privacy">Privacy notice</Link> explains how we
           handle your data.
         </>

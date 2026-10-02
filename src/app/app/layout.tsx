@@ -9,6 +9,7 @@ import {
 } from "@/lib/rewards/gateway";
 import { getRewardsViewModel } from "@/lib/rewards/view-model";
 import { isRenterClubEnabled } from "@/lib/rewards/renter-club-contract";
+import { isMemberConsentFlowEnabled } from "@/lib/rewards/consent-flow";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,7 @@ export default async function RewardsLayout({ children }: { children: React.Reac
         showJourneys={isVisitCheckInEnabled()}
         showLocalOffers={isRenterClubEnabled()}
         showReferrals={process.env.REWARDS_REFERRAL_ATTRIBUTION_ENABLED === "true"}
+        showPreferences={isMemberConsentFlowEnabled()}
       >
         {children}
       </RewardsShell>
@@ -51,5 +53,5 @@ export default async function RewardsLayout({ children }: { children: React.Reac
   ]);
   // A read outage is unknown, not a fabricated name/balance or a whole-page
   // crash. Authenticated children enforce their own API access independently.
-  return <RewardsShell displayName={profile.status === "fulfilled" ? profile.value.displayName : "Member"} availablePoints={rewards.status === "fulfilled" && rewards.value.mode === "live" ? rewards.value.balance.available : null} showJourneys={isVisitCheckInEnabled()} showLocalOffers={isRenterClubEnabled()} showReferrals={process.env.REWARDS_REFERRAL_ATTRIBUTION_ENABLED === "true"}>{children}</RewardsShell>;
+  return <RewardsShell displayName={profile.status === "fulfilled" ? profile.value.displayName : "Member"} availablePoints={rewards.status === "fulfilled" && rewards.value.mode === "live" ? rewards.value.balance.available : null} showJourneys={isVisitCheckInEnabled()} showLocalOffers={isRenterClubEnabled()} showReferrals={process.env.REWARDS_REFERRAL_ATTRIBUTION_ENABLED === "true"} showPreferences={isMemberConsentFlowEnabled()}>{children}</RewardsShell>;
 }

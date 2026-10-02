@@ -26,6 +26,7 @@ import { RentEvidencePanel } from "@/components/rewards/RentEvidencePanel";
 import { OfferDetailPage, VoucherPage } from "@/components/rewards/RedemptionPages";
 import { RenterClubConfirmationPage, RenterClubHistoryPage, RenterClubMembership } from "@/components/rewards/RenterClubPages";
 import { isRenterClubEnabled } from "@/lib/rewards/renter-club-contract";
+import { isMemberConsentFlowEnabled } from "@/lib/rewards/consent-flow";
 import { DeleteAccountForm } from "@/components/rewards/DeleteAccountForm";
 import { isRewardsAccountDeletionEnabled } from "@/lib/rewards/account-deletion";
 import { after } from "next/server";
@@ -182,6 +183,7 @@ function AccountPage({ rewards }: { rewards: RewardsViewModel }) {
     ["Points activity", "Every earning, voucher and correction", "/app/activity"],
     ["Rent rewards", "Submit rent evidence and see your results", "/app/rent"],
     ["Your vouchers", "Rewards you have reserved or used", "/app/rewards"],
+    ...(isMemberConsentFlowEnabled() ? [["Email preferences", "Optional promotional emails, separate from service messages", "/app/preferences"]] : []),
     ...(isRenterClubEnabled() ? [["Your local offers", "Activations, honoured benefits and optional declared spending", "/app/local-offers"]] : []),
     ["Privacy notice", "How we use and protect your information", "/privacy"],
     ["Terms", "The rules for points and rewards", "/terms"],

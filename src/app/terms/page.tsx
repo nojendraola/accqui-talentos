@@ -3,6 +3,9 @@ import Link from "next/link";
 import { LEGAL, legalLine } from "@/lib/legal";
 import { buildMetadata } from "@/lib/seo";
 import { PublicNav } from "@/components/marketing/PublicNav";
+import { redirect } from "next/navigation";
+import { productSurface } from "@/lib/product-surface";
+import { REWARDS_POLICIES_REQUIRE_REVIEW } from "@/lib/legal/rewards-policies";
 
 // Terms copy changes only by hand (see LEGAL.documentsUpdated) — daily ISR
 // keeps the page warm without implying daily review.
@@ -16,6 +19,9 @@ export const metadata: Metadata = buildMetadata({
 });
 
 export default function TermsPage() {
+  // Published canonical links must resolve to the exact Rewards document that
+  // was reviewed. Careers and the main site's existing copy remain untouched.
+  if (productSurface() === "rewards" && !REWARDS_POLICIES_REQUIRE_REVIEW) redirect("/legal/terms");
   return (
     <div className="dsgn-play">
       <a href="#main" className="play-skip">Skip to content</a>
