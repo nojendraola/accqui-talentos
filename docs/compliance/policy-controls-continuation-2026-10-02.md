@@ -361,3 +361,59 @@ full-suite, browser and build receipts remain valid historical evidence, not a
 new immutable candidate. Policy review and new hosted controls remain unchanged.
 No push, merge, hosted migration, IAM, email, payment, evidence purge or deployment
 occurred. Remaining gates above are still open.
+
+## Final-decision and owner-review continuation — four disjoint workers
+
+The paired API's tested runtime source is `fe7ac37`; web owner-review tool source
+is `c352a64`. These are local branches, not pushed, merged or deployed candidates.
+Main integrated the PostgreSQL schema/repository/grants; four workers separately
+covered scanner support, tests, the review bundle and read-only readiness checks.
+PostgreSQL skill guidance informed short member-first transactions, FORCE RLS and
+column-scoped receipt privileges. No commercial earning rules changed.
+
+API **030** adds immutable trusted-processor final-decision receipts with IDs-only
+INSERT, DB-owned status/processor/generation/UTC clocks and exact atomic lifecycle
+projection. Claims/due require exact receipt parity and an undeleted submission.
+The read-only scanner validates the guarded 030 contract before trusting a receipt.
+Legacy/mismatching receipts remain unknown/blocked; no backfill or deletion was
+performed. The old 027–029 planner intentionally refuses the new migration and
+cannot reuse old approvals. See the paired API runbook/JSON for exact checksum.
+
+`scripts/gcp/policy-owner-review-bundle.mjs` provides all eight existing policy
+drafts and six sourced owner-review questions. It is offline, bounded, read-only
+and emits JSON to stdout. Run with local Node 22:
+
+```sh
+node scripts/gcp/policy-owner-review-bundle.mjs
+```
+
+Three canonical consent-purpose artifact proposals have deterministic UTF-8
+serialization and **DRAFT** hashes. These are not the current published page
+bytes, an approved manifest, legal certification or publication parity evidence.
+The tool cannot clear review or enable a feature. Existing modern UI and published
+assent links are unchanged. Consent/suppression retention is still undecided.
+
+Final validation: **74** new owner-bundle tests and **222** API focused tests passed;
+fresh restricted-role PG17 **47** checks (41 policy/hold/scanner + 6 permission)
+and **278** privilege checks passed; all zero failures/skips. Backend TypeScript,
+changed-file lint, trust and whitespace checks pass. API/worker/acceptance bundles
+built with the pre-existing missing root Expo base warning; mobile unchanged.
+No UI runtime was edited, so earlier browser/full-suite results stay historical.
+Exact test-only tmpfs cluster/network and temporary dependency link were removed.
+
+Logs: `/private/tmp/accqui-policy-owner-review-20261002.log`,
+`/private/tmp/accqui-policy-finality-focused-final-20261002.log`,
+`/private/tmp/accqui-policy-finality-postgres-final-20261002.log`.
+
+The read-only sidecar could not establish current cloud state because local
+credential-database access was blocked before cloud inventory. The documented
+isolated session-cookie IAM checkpoint remains unresolved; its tenant/project
+troubleshooter difference is not permission to expand IAM. No login attempt,
+tenant enablement or new role grant occurred. Current old-executor quiescence,
+scheduler/revision/in-flight activity, actual GCS generation/finality and backup
+behavior need separate deployment evidence. Source changes are not that evidence.
+
+All new controls remain default-off and policy review remains required. No push,
+merge, hosted migration/deployment, payment, real email or evidence deletion.
+Careers, Property AI, move-in, visits and banking are unchanged. Remaining gates
+above are not waived by the new local provenance and review tools.
