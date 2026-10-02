@@ -11,6 +11,7 @@ import { revalidatePath } from "next/cache";
 import { Resend } from "resend";
 import { requireAdmin } from "@/lib/admin/guards";
 import { messagingRepository } from "@/lib/messaging";
+import { marketingSurface } from "@/lib/messaging/marketing-contract";
 import { logAudit } from "@/lib/audit";
 import {
   EMAIL_TEMPLATES,
@@ -250,6 +251,11 @@ export async function sendTestEmailAction(
   rawKey: string,
   recipient: string,
 ): Promise<SaveResult> {
+  // Sample/override sends have no member consent or unsubscribe authority.
+  // Refuse before touching the legacy admin/provider path on Rewards builds.
+  if (marketingSurface(process.env) !== "legacy") {
+    return { ok: false, message: "Test emails are unavailable on this product surface." };
+  }
   const ctx = await requireAdmin();
   const key = validateKey(rawKey);
   if (!key) return { ok: false, message: "Unknown template." };

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { RewardsShell } from "@/components/rewards/RewardsShell";
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
 import { memberPointsBalance } from "@/lib/events/reservations";
@@ -9,7 +10,23 @@ import {
 } from "@/lib/rewards/gateway";
 import { getRewardsViewModel } from "@/lib/rewards/view-model";
 import { isRenterClubEnabled } from "@/lib/rewards/renter-club-contract";
-import { isMemberConsentFlowEnabled } from "@/lib/rewards/consent-flow";
+import { isMemberConsentFlowEnabled, memberConsentReturnPath } from "@/lib/rewards/consent-flow";
+
+/** Validate the bounded proxy-owned navigation hint; it never grants access. */
+async function signedOutPreferencesPath(): Promise<string> {
+  try {
+    const path = (await headers()).get("x-accqui-member-preferences-path");
+    if (path === "/app/preferences") return path;
+    if (!path || path.length > 4096) return "/app";
+    const url = new URL(path, "https://rewards.example.test");
+    if (url.pathname !== "/app/preferences" || url.searchParams.getAll("next").length !== 1) return "/app";
+    const next = memberConsentReturnPath(url.searchParams.get("next"));
+    const expected = `/app/preferences?mode=onboarding&next=${encodeURIComponent(next)}`;
+    // Equality rejects alternate origins, extra fields, fragments, duplicate
+    // modes, encodings and unsafe destinations rather than trusting a prefix.
+    return path === expected ? expected : "/app";
+  } catch { return "/app"; }
+}
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +60,13 @@ export default async function RewardsLayout({ children }: { children: React.Reac
   // label is resolved through the Rewards API/Cloud SQL boundary below; the
   // Careers `profiles` table is intentionally not part of this product.
   const current = await currentBrowserIdentity();
-  if (!current.ok) redirect("/auth/signin?next=/app");
+  if (!current.ok) {
+    if (isMemberConsentFlowEnabled()) {
+      const path = await signedOutPreferencesPath();
+      if (path !== "/app") redirect(`/auth/signin?next=${encodeURIComponent(path)}`);
+    }
+    redirect("/auth/signin?next=/app");
+  }
   // Both reads share the cached Cloud SQL-backed balance request. A SIGNED-IN
   // member sees the authoritative balance (WEB-01), or "—" when it cannot be
   // read. Never a sample figure.

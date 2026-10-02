@@ -91,6 +91,11 @@ return destination. The normal explicit sign-in/signup entry preserves it. Fix
 and verify this before enabling the hosted flow; do not weaken the layout's
 authentication gate or trust an unverified request header to hide the problem.
 
+Continuation: this navigation limitation is fixed in the later local work.
+The proxy overwrites the bounded hint and the layout validates it independently;
+it is not an access input. See `policy-controls-continuation-2026-10-02.md` for
+the latest retention/messaging/navigation evidence and remaining release gates.
+
 ## Required before release
 
 1. Finish safe 12-calendar-month rent retention: final decision, settled upload,

@@ -21,6 +21,7 @@
 import { sendByTemplateKey } from "@/lib/email/resend";
 import { EMAIL_TEMPLATES, type EmailTemplateKey } from "@/lib/email/templates";
 import { authorizeCronRequest } from "@/lib/internal/cron-auth";
+import { checkMarketingDispatch } from "@/lib/messaging/marketing-dispatch";
 import {
   messagingRepository,
   type ClaimedOutboxRow,
@@ -152,6 +153,14 @@ export async function POST(request: Request): Promise<Response> {
       failureDetail = `Unknown template key: ${row.templateKey}`;
     } else {
       try {
+        const decision = await checkMarketingDispatch(row);
+        if (!decision.allowed) {
+          // A denied/unknown grant is NOT a provider failure or a sent row.
+          // Never automatically resurrect it after later permission changes.
+          await updateRow(row.id, { status: "failed", error: decision.code });
+          failed += 1;
+          continue;
+        }
         outcome = await sendByTemplateKey(row.templateKey, row.toEmail, rowVars(row), {
           entityType: row.entityType ?? undefined,
           entityId: row.entityId ?? undefined,

@@ -14,6 +14,21 @@ import {
 import { productSupabasePublicConfig } from "@/lib/supabase/product-config";
 import { createSessionBridge, WEB_SESSION_COOKIE, webSessionStoreEnabled } from "@/lib/supabase/web-session";
 import { supabaseWebSessionStore } from "@/lib/supabase/web-session-store";
+import { isMemberConsentFlowEnabled, memberConsentReturnPath } from "@/lib/rewards/consent-flow";
+
+const MEMBER_PREFERENCES_PATH_HEADER = "x-accqui-member-preferences-path";
+
+/** Navigation only. No raw query, identity or client header is trusted here. */
+function preferencesReturnPath(request: NextRequest): string | null {
+  if (!isMemberConsentFlowEnabled() || request.nextUrl.pathname !== "/app/preferences"
+    || !["GET", "HEAD"].includes(request.method)) return null;
+  const query = request.nextUrl.searchParams;
+  if (query.getAll("mode").length !== 1 || query.get("mode") !== "onboarding") return "/app/preferences";
+  const next = memberConsentReturnPath(query.getAll("next").length === 1 ? query.get("next") : undefined);
+  const path = `/app/preferences?mode=onboarding&next=${encodeURIComponent(next)}`;
+  // Bound the request header independently of the decoded destination limit.
+  return path.length <= 4096 ? path : "/app/preferences?mode=onboarding&next=%2Fapp";
+}
 
 // Refresh Supabase auth cookies on every request so server components
 // always see a valid session. Required by @supabase/ssr.
@@ -54,7 +69,16 @@ export async function proxy(request: NextRequest) {
     );
   }
 
-  let response = NextResponse.next({ request });
+  const preferencesPath = preferencesReturnPath(request);
+  function nextResponse() {
+    // Reclone after cookie refresh so the established Supabase path keeps its
+    // updated cookies. Always remove/overwrite the client's reserved header.
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.delete(MEMBER_PREFERENCES_PATH_HEADER);
+    if (preferencesPath !== null) requestHeaders.set(MEMBER_PREFERENCES_PATH_HEADER, preferencesPath);
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
+  let response = nextResponse();
 
   // The OAuth callback owns the one-time PKCE verifier cookie. Refreshing an
   // incomplete session before the callback exchanges its code can consume or
@@ -90,12 +114,12 @@ export async function proxy(request: NextRequest) {
           get: () => request.cookies.get(WEB_SESSION_COOKIE)?.value,
           set: (id, maxAge) => {
             request.cookies.set(WEB_SESSION_COOKIE, id);
-            response = NextResponse.next({ request });
+            response = nextResponse();
             response.cookies.set(WEB_SESSION_COOKIE, id, { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge });
           },
           clear: () => {
             request.cookies.delete(WEB_SESSION_COOKIE);
-            response = NextResponse.next({ request });
+            response = nextResponse();
             response.cookies.set(WEB_SESSION_COOKIE, "", { httpOnly: true, secure, sameSite: "lax", path: "/", maxAge: 0 });
           },
         },
@@ -120,7 +144,7 @@ export async function proxy(request: NextRequest) {
               toSet.forEach(({ name, value }) =>
                 request.cookies.set(name, value),
               );
-              response = NextResponse.next({ request });
+              response = nextResponse();
               toSet.forEach(({ name, value, options }) =>
                 response.cookies.set(name, value, options),
               );

@@ -19,6 +19,7 @@ import { messagingRepository } from "@/lib/messaging";
 import { EMAIL_TEMPLATES, type EmailTemplateKey, type RenderedEmail } from "./templates";
 import { renderWithOverrides } from "./template-loader";
 import { INSTAGRAM_ACCOUNT } from "@/lib/waitlist/giveaway";
+import { checkMarketingDispatch } from "@/lib/messaging/marketing-dispatch";
 
 /** Optional entity context recorded on the email_sends row so a send can be
  *  traced back to the applicant/interview/etc. it relates to. */
@@ -103,6 +104,23 @@ async function sendCore(
   vars: Record<string, unknown>,
   context: SendContext,
 ): Promise<CoreOutcome> {
+  async function refusedMarketing(): Promise<CoreOutcome | null> {
+    try {
+      const decision = await checkMarketingDispatch({
+        id: "direct-send", templateKey, toEmail: to, vars,
+        entityType: context.entityType ?? null, entityId: context.entityId ?? null, attempts: 0,
+      });
+      if (decision.allowed) return null;
+      await logEmailSend({ templateKey, to, status: "failed", error: decision.code, context });
+    } catch {
+      // No SDK/SQL/callback details escape a direct sender wrapper.
+      await logEmailSend({ templateKey, to, status: "failed", error: "marketing_configuration_unavailable", context });
+    }
+    return { kind: "failed", error: new Error("Email delivery is not permitted.") };
+  }
+  // Every wrapper, including inline sends, uses the same authority as outbox.
+  const initialRefusal = await refusedMarketing();
+  if (initialRefusal) return initialRefusal;
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
     console.warn(
@@ -177,6 +195,10 @@ async function sendCore(
   let lastError: Error = new Error("Resend failed: unknown error");
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (attempt > 0) await sleep(RETRY_DELAY_MS);
+    // Rendering and retry delays may outlive a grant or an unsubscribe. Never
+    // reuse a previous positive permission for the next provider attempt.
+    const currentRefusal = await refusedMarketing();
+    if (currentRefusal) return currentRefusal;
     try {
       const { data, error } = await resend.emails.send(
         payload,
