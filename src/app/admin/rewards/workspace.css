@@ -87,7 +87,7 @@
 .rw-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 22px; }
 .rw-toolbar label { display: flex; flex-direction: column; gap: 6px; font-size: 11px; color: #596177; }
 .rw-toolbar :is(input,select) { min-height: 42px; border: 1px solid var(--rw-border); border-radius: 8px; background: white; color: #172136; padding: 9px 12px; }
-.rw-pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; gap: 15px; color: #747a89; font-size: 11px; }
+.rw-pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; gap: 15px; color: #596177; font-size: 11px; }
 .rw-search-backdrop { position: fixed; inset: 0; background: #070e2366; z-index: 100; display: flex; justify-content: center; align-items: flex-start; padding: 18vh 20px 20px; backdrop-filter: blur(5px); }
 .rw-command { background: white; width: min(540px,100%); border-radius: 18px; box-shadow: 0 30px 100px #0003; overflow: hidden; }
 .rw-command-search { display: flex; align-items: center; padding: 20px; gap: 14px; border-bottom: 1px solid var(--rw-border); color: #355cff; }
