@@ -67,8 +67,11 @@ separate; the verified-rent gate and original-terms cutoff are preserved.
   scoped ESLint, diff checks and API/worker/acceptance-runner bundle build
   passed. Opt-in PostgreSQL suites are not executed by this generic command;
   the genuine local PG evidence is separate. Combined 001..036 schema/grant
-  proof is tracked in the paired backend integration record. These checks do
-  not constitute hosted identity or production acceptance.
+  and genuine schema-only restore proof: 9/9 PG17 checks passed against
+  immutable source `ec4e80c`; task-owned disposable resources were removed.
+  The combined test and full API reference are integrated at `4fd442d`,
+  `backend/docs/rewards-extension-api.md`. These checks do not constitute
+  hosted identity or production acceptance.
 
 ## Worktree method for Ola and another developer
 
@@ -93,8 +96,7 @@ solve an issuer, credential, policy or deployment gate.
 
 ## Minimum next activation sequence
 
-Finish combined API schema/contract/HTTP QA and commit the precise evidence;
-review the two integration branches; resolve policy and wallet retention plus
+Review the two locally verified integration branches; resolve policy and wallet retention plus
 referral commercial questions; approve exact isolated staging resources and
 additive migrations; run real identity/member/business/consent/device tests;
 retire fixtures and confirm rollback; only then prepare an explicit production
