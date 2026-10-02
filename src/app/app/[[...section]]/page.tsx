@@ -40,6 +40,7 @@ import { isEventsSurfaceEnabled, isOnSale } from "@/lib/events/preview-fixtures"
 import { listCatalogueEvents } from "@/lib/events/catalogue";
 import { enrichPartnersWithGoogle } from "@/lib/rewards/google-places";
 import { discoveryPartners } from "@/lib/rewards/discovery-partners";
+import { isLocationRadiusDiscoveryEnabled } from "@/lib/rewards/discovery-config";
 // The Partners area renders the shared journey navigation and Events entry
 // card, so it needs their stylesheet as well as the Events subtree does.
 import "@/app/designs/events.css";
@@ -135,7 +136,7 @@ async function DiscoverPage({ rewards }: { rewards: RewardsViewModel }) {
       <PageHead eyebrow="Local discovery" title="Find a new favourite." copy="Explore independent places, everyday offers and reasons to return." />
       {eventsEnabled ? <EventsEntryCard count={onSaleCount} /> : null}
       {recents.length > 0 ? <section className="rewards-recents" aria-labelledby="recently-viewed-title"><h2 id="recently-viewed-title">Recently viewed</h2><div>{recents.map((partner) => <Link key={partner.slug} href={`/app/partner/${partner.slug}`}><strong>{partner.name}</strong><span>{partner.category}</span></Link>)}</div></section> : null}
-      <DiscoveryFilters partners={partners} initialFavourites={favourites} />
+      <DiscoveryFilters partners={partners} initialFavourites={favourites} locationDiscoveryEnabled={isLocationRadiusDiscoveryEnabled()} />
     </>
   );
 }

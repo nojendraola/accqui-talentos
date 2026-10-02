@@ -6,6 +6,7 @@ import { AdminAuditTrail, AdminBusinessOperations } from "@/components/rewards/A
 import { AdminOffersWorkspace } from "@/components/rewards/AdminOffersWorkspace";
 import { AdminEventsWorkspace } from "@/components/rewards/AdminEventsWorkspace";
 import { AdminMessagingWorkspace } from "@/components/rewards/AdminMessagingWorkspace";
+import { AdminClubWorkspace } from "@/components/rewards/AdminClubWorkspace";
 import { PartnerInvitationAdmin } from "@/components/rewards/PartnerInvitationAdmin";
 import { RentEarningRulesAdmin } from "@/components/rewards/RentEarningRulesAdmin";
 import { WorkspaceOverview } from "@/components/rewards/admin/WorkspaceOverview";
@@ -42,6 +43,7 @@ export default async function RewardsAdminPage({ params, searchParams }: Props) 
     {!business && <div id="business-access" style={{ scrollMarginTop: 24, marginTop: 24 }}><PartnerInvitationAdmin /></div>}
   </>;
   if (raw === "offers") return <AdminOffersWorkspace selectedBusinessId={business} />;
+  if (raw === "club") return <AdminClubWorkspace searchParams={query} />;
   if (raw === "members" || raw === "rent" || raw === "ledger" || raw === "redemptions") return <WorkspaceRecords resource={raw} searchParams={query} />;
   if (raw === "events") return <><Heading kicker="Events operations" title="Bring people together.">Manage events and tickets through the existing separately authorised Events workspace.</Heading><AdminEventsWorkspace /></>;
   if (raw === "messages") return <><Heading kicker="Delivery & support" title="Keep everyone in the loop.">GCP email queue visibility and support routes, without sending duplicate messages.</Heading><AdminMessagingWorkspace /></>;

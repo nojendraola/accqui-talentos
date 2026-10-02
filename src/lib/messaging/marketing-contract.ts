@@ -35,7 +35,7 @@ const ESSENTIAL = new Set([
   "events-tickets", "offer-vouchers", "application-not-selected", "application-waitlisted",
   "record-created", "application-follow-up", "application-status-update",
 ]);
-const MARKETING = new Set(["heard-edition", "beta-invite"]);
+const MARKETING = new Set(["heard-edition", "beta-invite", "rewards-promotion-v1"]);
 export function messagingPurpose(templateKey: string): "essential" | "marketing" | "unreviewed" {
   if (ESSENTIAL.has(templateKey)) return "essential";
   return MARKETING.has(templateKey) ? "marketing" : "unreviewed";

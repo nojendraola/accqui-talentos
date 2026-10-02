@@ -73,8 +73,9 @@ export function createMarketingPermissionServiceFetch(dependencies: {
       const allowed = configured.map(exactOrigin);
       if (allowed.some((origin) => serviceHostname(origin) !== audience.hostname)) throw new MarketingBoundaryError();
       const base = exactOrigin(env.REWARDS_API_BASE_URL);
+      const supportedPaths = ["/internal/marketing/recipient-permission", "/internal/marketing/contact"];
       if (!allowed.some((origin) => origin.origin === base.origin)
-        || target !== `${base.origin}/internal/marketing/recipient-permission` || init.method !== "POST") throw new MarketingBoundaryError();
+        || !supportedPaths.some(path => target === `${base.origin}${path}`) || init.method !== "POST") throw new MarketingBoundaryError();
       const headers = new Headers(init.headers);
       if (headers.has("authorization") || headers.has("x-serverless-authorization") || headers.has("cookie")) throw new MarketingBoundaryError();
       controller.signal.throwIfAborted();

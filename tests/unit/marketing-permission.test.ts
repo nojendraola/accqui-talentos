@@ -108,6 +108,17 @@ describe("marketing permission adapter (offline private transport; no IAM/backen
     }
     expect(f.tokenProvider).not.toHaveBeenCalled(); expect(f.fetcher).not.toHaveBeenCalled();
   });
+  it("allows only the exact contact path under the same signed service boundary", async () => {
+    const f = fixture();
+    await f.transport(`${origin}/internal/marketing/contact`, { method: "POST", body: "{}" });
+    expect(f.tokenProvider).toHaveBeenCalledExactlyOnceWith(origin);
+    expect(f.fetcher.mock.calls[0][0]).toBe(`${origin}/internal/marketing/contact`);
+    expect(new Headers(f.fetcher.mock.calls[0][1]!.headers).get("authorization")).toBe(`Bearer ${f.token}`);
+    for (const target of [`${origin}/internal/marketing/contact?x=1`, `${origin}/internal/marketing/contact/`, `${origin}/internal/marketing/contacts`]) {
+      await expect(f.transport(target, { method: "POST" })).rejects.toBeInstanceOf(MarketingBoundaryError);
+    }
+    expect(f.tokenProvider).toHaveBeenCalledTimes(1);
+  });
   it.each(["", "not-a-token", "x.e30.x"])("invalid Google token %s never reaches HTTP", async (token) => {
     const f = fixture(); f.tokenProvider.mockResolvedValue(token);
     await expect(f.read(input)).rejects.toBeInstanceOf(MarketingBoundaryError); expect(f.fetcher).not.toHaveBeenCalled();

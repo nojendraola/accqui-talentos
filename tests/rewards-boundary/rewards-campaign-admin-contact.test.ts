@@ -69,10 +69,14 @@ describe("exact backend contact DTO over the existing service-OIDC transport (of
     const pending = expect(f.read(ref)).rejects.toThrow(MarketingBoundaryError);
     await vi.advanceTimersByTimeAsync(5001); await pending; expect(f.transport).toHaveBeenCalledTimes(1);
   });
-  it("keeps Main’s exact-path integration gate closed before ADC or HTTP", async () => {
-    const env = adminEnvironment(), tokenProvider = vi.fn(), fetcher = vi.fn();
+  it("uses the integrated signed exact-contact path without a real ADC or HTTP call", async () => {
+    const env = adminEnvironment();
+    const token = `eyJhbGciOiJSUzI1NiJ9.${Buffer.from(JSON.stringify({ aud: env.REWARDS_PRIVATE_API_AUDIENCE, iss: "https://accounts.google.com", exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.TEST_ONLY_SIGNATURE`;
+    const tokenProvider = vi.fn(async () => token), fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json(contact));
     const transport = createMarketingPermissionServiceFetch({ environment: () => env, tokenProvider, fetcher });
-    await expect(createRewardsCampaignContactReader({ environment: () => env, transport })(ref)).rejects.toThrow(MarketingBoundaryError);
-    expect(tokenProvider).not.toHaveBeenCalled(); expect(fetcher).not.toHaveBeenCalled();
+    expect(await createRewardsCampaignContactReader({ environment: () => env, transport })(ref)).toEqual(contact);
+    expect(tokenProvider).toHaveBeenCalledExactlyOnceWith(env.REWARDS_PRIVATE_API_AUDIENCE);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(new Headers(fetcher.mock.calls[0][1]!.headers).get("authorization")).toBe(`Bearer ${token}`);
   });
 });

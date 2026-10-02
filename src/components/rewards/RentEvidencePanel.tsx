@@ -1,7 +1,9 @@
 import { CircleCheck, Clock3, FileCheck2, FileX2 } from "lucide-react";
+import Link from "next/link";
 import { RentEvidenceForm } from "@/components/rewards/RentEvidenceForm";
 import { isPendingRentEvidenceAward, rentEvidenceCopy } from "@/lib/rewards/rent-evidence-copy";
 import { getRentEvidenceHistory, isRentEvidenceEnabled, type RentEvidenceResult } from "@/lib/rewards/rent-evidence";
+import { evidenceCasesEnabled } from "@/lib/rewards/evidence-cases-transport";
 
 function monthLabel(month: string): string {
   const [year, m] = month.split("-").map(Number);
@@ -53,6 +55,8 @@ export async function RentEvidencePanel() {
                     <strong>{monthLabel(item.tenancyMonth)}</strong>
                     <span>{copy.label} · submitted {new Date(item.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
                     <small>{copy.detail}</small>
+                    {evidenceCasesEnabled("privacy") || (evidenceCasesEnabled("challenge") && ["verified", "not_eligible", "more_information_required"].includes(item.status))
+                      ? <Link href={`/app/rent/cases?evidenceId=${encodeURIComponent(item.id)}`}>Request an explanation or manage evidence privacy →</Link> : null}
                   </div>
                   <b>{pendingAward ? `${item.pointsAwarded.toLocaleString("en-GB")} pts pending` : item.status === "verified" && item.pointsAwarded > 0 ? `+${item.pointsAwarded.toLocaleString("en-GB")} pts` : item.status === "processing" ? "Pending" : "No points added"}</b>
                 </div>

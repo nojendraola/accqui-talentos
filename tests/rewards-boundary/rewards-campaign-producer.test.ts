@@ -149,11 +149,18 @@ describe("Rewards producer with injected server authority/contact (no hosted aud
     expect((await f.producer.explicitSend({ recipient: ref, draft, previewDigest: p.previewDigest, confirm: true })).status).toBe("refused");
     expect(f.deps.enqueue).not.toHaveBeenCalled();
   });
-  it("default classification fails closed until main adds the new promotional key", async () => {
+  it("default promotional classification still refuses without live consent and suppression authority", async () => {
     const f = fixture();
-    const producer = createRewardsCampaignProducer({ ...f.deps, checkDispatch: undefined });
-    for (const [key, value] of Object.entries(f.env)) vi.stubEnv(key, value);
-    expect(await producer.preview({ recipient: ref, draft })).toEqual({ status: "refused", code: "marketing_template_unreviewed" });
+    // Real classification with deliberately injected offline authority: never
+    // initialize a Cloud SQL connector or ADC while testing an absent grant.
+    const producer = createRewardsCampaignProducer({ ...f.deps, checkDispatch: dispatch.createMarketingDispatchCheck({
+      environment: () => f.env, reviewed: () => true, gcpStore: () => true,
+      suppression: () => ({ marketingSuppressionStatus: async () => ({ contractVersion: 1, suppressed: false }), suppressMarketingEmail: async () => {} }),
+      permission: async input => ({ memberId: memberId, recipient: input.recipient, purpose: "promotional_email", documentSet: input.documentSet, currentApprovedGrant: false }),
+    }) });
+    const result = await producer.preview({ recipient: ref, draft });
+    expect(result.status).toBe("refused");
+    expect(result).toEqual({ status: "refused", code: "marketing_consent_not_granted" });
     expect(f.deps.enqueue).not.toHaveBeenCalled();
   });
   it("enqueue failure is finite and never claims a queued batch or provider acceptance", async () => {
