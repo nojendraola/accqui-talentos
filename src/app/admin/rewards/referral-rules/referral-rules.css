@@ -1,0 +1,23 @@
+.rr-workspace { min-width: 0; }
+.rr-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: start; gap: 24px; }
+.rr-grid h2 { margin: 8px 0 14px; }
+.rr-form { display: grid; gap: 20px; margin-top: 24px; }
+.rr-fields { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 18px; }
+.rr-form label { display: grid; gap: 8px; font-size: 13px; font-weight: 600; }
+.rr-form small { font-weight: 400; }
+.rr-form input:not([type=checkbox]) { min-width: 0; width: 100%; min-height: 44px; padding: 12px; border: 1px solid #d3d6e0; border-radius: 10px; background: white; color: #0f111e; }
+.rr-form input[readonly] { background: #f4f5f8; }
+.rr-form .rr-check { display: flex; align-items: start; gap: 12px; line-height: 1.65; }
+.rr-check input { width: 18px; height: 18px; margin-top: 2px; flex: none; }
+.rr-form button { min-height: 44px; }
+.rr-break,.rr-fields small { overflow-wrap: anywhere; }
+.rr-feedback { padding: 18px; border: 1px solid #dce3ff; border-radius: 12px; background: #f3f5ff; line-height: 1.65; }
+.rr-placeholder { margin-top: 24px; }
+.rr-observation { margin-top: 28px; border-top: 1px solid #e5e5eb; padding-top: 24px; }
+.rr-observation h3 { margin: 16px 0 12px; font-size: 16px; font-weight: 650; }
+.rr-observation dl { display: grid; gap: 10px; }
+.rr-observation dl>div { display: flex; gap: 16px; justify-content: space-between; font-size: 13px; padding: 10px 0; border-bottom: 1px solid #eeeef4; }
+.rr-observation dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.rr-observation ul { padding-left: 20px; font-size: 13px; line-height: 1.8; }
+@media(max-width:1100px) { .rr-grid { grid-template-columns: minmax(0,1fr); } }
+@media(max-width:600px) { .rr-fields { grid-template-columns: minmax(0,1fr); } .rr-form button { width: 100%; } }
