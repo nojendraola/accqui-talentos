@@ -195,8 +195,8 @@ function cliFixture() {
   const value = fixture();
   const input = inputOf(value);
   const documents = Object.fromEntries(PURPOSES.map((purpose) => {
-    const { bytes, ...metadata } = value.reviewedArtifacts[purpose];
-    return [purpose, { ...metadata, path: `${purpose}.bin` }];
+    const { status, version, href, title } = value.reviewedArtifacts[purpose];
+    return [purpose, { status, version, href, title, path: `${purpose}.bin` }];
   }));
   const index = { schemaVersion: 1, documents };
   const files = new Map([["/test/manifest.json", input.manifestBytes], ["/test/artifacts.json", encode(index)],

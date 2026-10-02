@@ -316,3 +316,48 @@ and [ICO consent management guidance](https://ico.org.uk/for-organisations/uk-gd
 checked 2 October 2026. These sources inform the owner decision; they do not approve
 an Accqui retention schedule or remove the need to assess an individual erasure
 request. No period, automated erasure job or renewed marketing consent was set.
+
+### Integrated release-preparation receipt
+
+All four workers completed; their scoped changes are integrated locally. Web
+source commits `c99dd48` and `32ce763` add the dark-smoke and manifest tools; API
+`3c7003f` and `59597ba` add the read-only SQL scanner and pure migration planner.
+Main added actual restricted PostgreSQL scanner coverage and corrected one strict
+test index and one unused test-fixture binding. No dependency versions changed.
+
+| Check | Result / limit |
+| --- | --- |
+| Web offline tool tests | 107 passed, 0 failed/skipped; manifest's 70 rechecked after lint correction |
+| API focused checks | 96 passed, 0 failed/skipped; preflight's 17 rechecked after strict-type correction |
+| Backend TypeScript | Passed after the test-fixture correction |
+| Actual restricted PG17 | 38 passed, 0 failed/skipped; includes 3 new scanner checks and 259 grant checks |
+| Changed-file lint / trust / whitespace | Passed; no new lint warnings |
+| Dark-smoke default CLI | Plan only, zero network calls; hostedAcceptance false |
+| Manifest default CLI | Expected exit 1: review required / missing explicit inputs; launchReady false |
+
+The migration planner requires a separate trusted staging envelope; none was
+provided from an approved hosted inventory. Its reviewed source pins are the
+migration baselines, not a claim that an image from today's final source exists.
+Updating those pins for a fresh candidate requires deliberate byte/evidence review.
+Every plan forbids execution and still requires external approval.
+
+The SQL scanner cannot independently attest finality from legacy status or an
+editable lifecycle clock. It keeps all such histories unknown even when source
+coverage is complete. Actual PG tests prove bounded coverage, latest scoped hold
+reviews, no row changes, context cleanup and refusal of privileged/ungranted roles
+or policy drift; they do not prove historical GCS generation/finality or cloud auth.
+
+Logs: `/private/tmp/accqui-policy-release-web-focused-20261002.log`,
+`/private/tmp/accqui-policy-release-api-focused-20261002.log`,
+`/private/tmp/accqui-policy-manifest-lint-fixed-20261002.log` and
+`/private/tmp/accqui-policy-release-preflight-types-fixed-20261002.log`.
+PG receipt was streamed in main session `15166`, result chunk `0e774f`, not saved
+as a log file. The first sandbox attempt refused local Docker image inspection;
+the cache-only local-socket run then passed and removed its exact temporary
+cluster/network. No old test server or user data was removed.
+
+No whole UI suite/build was repeated for these offline/unwired additions. Earlier
+full-suite, browser and build receipts remain valid historical evidence, not a
+new immutable candidate. Policy review and new hosted controls remain unchanged.
+No push, merge, hosted migration, IAM, email, payment, evidence purge or deployment
+occurred. Remaining gates above are still open.
