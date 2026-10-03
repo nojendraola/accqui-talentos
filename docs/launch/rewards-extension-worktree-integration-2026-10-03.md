@@ -1,5 +1,50 @@
 # Rewards extension integration — 3 October 2026
 
+## Latest campaign increment — integrated locally, not deployed
+
+Five disjoint workstreams completed this wave: durable campaign storage,
+deadline-aware award execution, saved admin/member screens, combined real
+PostgreSQL QA, and read-only release/dependency audit. The integration owner
+assembled reviewed commits without rebuilding the existing ledger, attribution,
+Daily workspace, Club, consent/outbox, radius discovery or wallet generators.
+
+Web source `14eeca5`: **1,637 Rewards tests passed across 86 files**, strict
+TypeScript and scoped Next lint/trust/whitespace checks passed; a clean GCP
+Rewards-selected production build passed. Responsive checks used cached offline
+Chromium at 320/390/768/1440px, not hosted login or physical wallet devices.
+
+API source `6816b826d5fb43690c7b8365a8402d88d9653475`: **1,370 backend tests
+passed**, whole-backend strict TypeScript, scoped recommended TypeScript lint
+and API/worker/acceptance bundles passed. Five integrated real local PostgreSQL
+checks passed over schema 001–039, with FORCE RLS and the actual non-owner role.
+The generic Node suite does not run the separate opt-in PostgreSQL acceptance.
+
+Super Admin can configure immutable campaign versions from an existing approved
+earning rule, with explicit start, signup cutoff and **one shared later completion
+cutoff**. First attribution enrolls atomically; replays cannot backfill enrollment
+or change rewards. Members see their own authoritative progress. Pausing stops
+new enrollment, not completion rights. Qualification requires trusted verified
+rent and business-honoured redemption clocks before the shared cutoff.
+
+Award SQL rechecks the original terms and qualification inside settlement, using
+the existing funded ledger and exactly-once family. The private campaign executor
+accepts only a pair/request UUID and remains off without reviewed current finance
+approval and person-risk providers. Publication is not funding or an award.
+Automatic async award triggering remains unwired, not presented as complete.
+
+Next source review stack: existing API #51 / web #158, accumulated extension
+foundation, then the narrow campaign increment. The foundation incorporates
+API #50 / web #157; do not merge or rebuild them separately. New draft PRs and
+web merge tips must carry `[skip netlify]`; current checks at each final head
+and shared authentication/Events review are required before consolidation.
+The cumulative foundation is not a campaign-only diff.
+
+Remaining live gates: secure wallet issuer setup and physical devices; campaign
+owner/consent policy; current referral approval/risk providers and automatic
+trigger identity; Super Admin-selected values/caps/funded pool; hosted auth and
+isolation; reviewed exact migrations and controlled rollout. No cloud changes,
+live awards, real emails or native passes were made in this wave.
+
 ## Authority and scope
 
 Local implementation requested by Ola: finish remaining Rewards functionality,
@@ -7,7 +52,9 @@ including radius discovery, Super Admin Club activity, promotional campaigns,
 native wallet passes and referral awards, using disjoint agent worktrees and
 integrating existing code instead of rebuilding it. Six agents were used. This
 is not permission to deploy cloud resources, send real email, issue real passes,
-fund or credit points, push branches, open PRs or merge into shared main.
+or fund or credit points. The later request authorises worktrees and source
+consolidation; new PRs are preparation only until the complete stack passes
+current review and CI. Do not bypass deployment-skip or merge gates.
 
 Production, Careers, Property AI/move-in, visits, open banking, banking and
 Events are unchanged. GCP Rewards identity remains the integration boundary.
