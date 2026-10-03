@@ -36,7 +36,7 @@ function countScannerDocuments(page: Page) {
   return () => count;
 }
 
-test("RELEASE BLOCKER: on a first install, Offline ready is shown only once the scanner can reopen offline; no stale ADMIT after handover", async ({ browser }) => {
+test("RELEASE BLOCKER: on a first install, Offline ready is shown only once the scanner can reopen offline; no stale ADMIT after handover", async ({ browser, request }) => {
   test.setTimeout(240_000 + WINDOW_SECONDS * 1000);
   const baseURL = test.info().project.use.baseURL;
   const { event, tickets, overview } = await seedEvent();
@@ -48,6 +48,13 @@ test("RELEASE BLOCKER: on a first install, Offline ready is shown only once the 
   await staff.getByLabel("Name for the phone").fill(label);
   await staff.getByRole("button", { name: "Pair a new phone" }).click();
   const code = (await staff.getByTestId("pairing-code").textContent({ timeout: 15_000 }))!.trim();
+
+  // Compile the dev server's scanner API before opening the fresh phone. Its
+  // first compilation triggers HMR and reloads an already-open scanner page,
+  // invalidating the one-load precondition. This separate HTTP context installs
+  // no worker or phone storage; the phone still has exactly one online load.
+  const unpaired = await request.get("/api/events-scanner/device", { timeout: 30_000 });
+  expect(unpaired.status(), "an unpaired request must not gain scanner authority").toBe(401);
 
   const phoneContext = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
   const phone = await phoneContext.newPage();
