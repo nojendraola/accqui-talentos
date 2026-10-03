@@ -9,13 +9,17 @@ for (const [path, destination] of [
   ["/partners/portal/settlement", "/auth/signin?next=/partners/portal"],
   ["/admin/rewards", "/"],
 ]) {
-  test(`signed-out Rewards access redirects: ${path}`, async ({ request }) => {
-    const response = await request.get(path, { maxRedirects: 0 });
+  test(`signed-out Rewards access redirects: ${path}`, async ({ request, baseURL }) => {
+    // Match the navigation budget: a cold dev server compiles protected routes
+    // before answering. The redirect and destination assertions remain exact.
+    const response = await request.get(path, { maxRedirects: 0, timeout: 30_000 });
     expect(response.status()).toBe(307);
-    const target = new URL(response.headers().location, "http://localhost:3000");
-    const expected = new URL(destination, "http://localhost:3000");
+    const target = new URL(response.headers().location, baseURL);
+    const expected = new URL(destination, baseURL);
+    expect(target.origin).toBe(expected.origin);
     expect(target.pathname).toBe(expected.pathname);
     expect(target.searchParams.get("next")).toBe(expected.searchParams.get("next"));
+    expect(await response.text()).not.toContain("rw-shell");
   });
 }
 

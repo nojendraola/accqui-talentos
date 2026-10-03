@@ -60,7 +60,7 @@ async function shot(page: Page, name: string) {
 }
 
 async function dismissCookies(page: Page) {
-  const essential = page.getByRole("button", { name: "Essential only" });
+  const essential = page.getByLabel("Essential storage information").getByRole("button", { name: "Got it", exact: true });
   if (await essential.isVisible().catch(() => false)) await essential.click();
 }
 
@@ -230,7 +230,11 @@ test("prepare online, scan offline, refuse repeats across a reload, synchronise 
   const phone = await phoneContext.newPage();
   // The cookie notice is in the page flow on the scanner, never floating over its controls.
   await phone.goto("/scanner");
-  await expect(phone.locator(".play-cookies")).toHaveCSS("position", "static");
+  const notice = phone.getByLabel("Essential storage information");
+  await expect(notice).toBeVisible();
+  await expect(notice).toHaveCSS("position", "static");
+  await notice.getByRole("button", { name: "Got it", exact: true }).click();
+  await expect(notice).toHaveCount(0);
   const label = await pairPhone(staff, phone, event.id, browser);
 
   // ── Staff: activate, then prepare the final pack once the deadline passes ─

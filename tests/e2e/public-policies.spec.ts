@@ -12,7 +12,12 @@ test("policy centre is keyboard accessible and has seven policies plus company i
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(result.violations).toEqual([]);
   await page.getByRole("heading", { level: 1 }).click();
-  await page.screenshot({ path: `/private/tmp/accqui-policy-preview-${testInfo.project.name}.png`, fullPage: true });
+  const screenshotPath = testInfo.outputPath("policy-centre.png");
+  await page.screenshot({ path: screenshotPath, fullPage: true });
+  await testInfo.attach("policy-centre", {
+    path: screenshotPath,
+    contentType: "image/png",
+  });
 });
 for (const slug of ["marketing", "company-information", "privacy", "terms", "cookies", "refunds", "accessibility", "content-standards"]) {
   test(`${slug} displays review status and passes public accessibility checks`, async ({ page }) => {

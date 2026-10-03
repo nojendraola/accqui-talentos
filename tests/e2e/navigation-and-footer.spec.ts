@@ -73,10 +73,20 @@ test.describe("Rent Rewards and Events homepage", () => {
     const question = page.locator("summary", {
       hasText: "How do points work with event tickets?",
     });
-    await question.click();
-    await expect(
-      page.getByText(/Apply your available points to an eligible ticket/i),
-    ).toBeVisible();
+    const disclosure = page.locator("details").filter({ has: question });
+    const answer = disclosure.locator("p");
+    await expect(answer).toBeHidden();
+    await question.focus();
+    await question.press("Enter");
+    await expect(disclosure).toHaveAttribute("open", "");
+    await expect(answer).toBeVisible();
+    await expect(answer).toContainText("published event and its checkout explicitly offer them");
+    await expect(answer).toContainText("apply confirmed, available points");
+    await expect(answer).toContainText("final cash price before confirming");
+    await expect(answer).toContainText("Each event has its own minimum cash price");
+    await expect(answer).toContainText("an example, not a promise of availability");
+    await question.press("Enter");
+    await expect(answer).toBeHidden();
   });
 
   test("removes decorative motion when reduced motion is requested", async ({
