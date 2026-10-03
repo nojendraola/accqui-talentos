@@ -213,3 +213,51 @@ increment must add version-bound enrollment, both deadlines, member-facing
 progress and boundary/replay tests while retaining the existing trusted executor
 and ledger. Funding/approval must cover execution during grace. This entry is
 documentation only; no new runtime, schema or cloud activation has occurred.
+
+### Referral timing implementation receipt — local only
+
+API commit `af0fcd3` adds the pure `referral-campaign-timing.ts` contract and
+its scoped contract document. Explicit canonical UTC instants must satisfy
+`startsAt < signupClosesAt < completionClosesAt`; signup and qualification cutoffs
+exclude the closing instant. Enrollment plans copy/freeze campaign and rule
+versions, economics and the shared completion date. Timing progress never sets
+`awardPermitted` true. Existing lifetime qualification semantics are preserved;
+this increment does not invent a post-invitation purchase requirement.
+
+Verification: all 13 new timing cases and 5 existing rule-parser cases passed.
+The broader referral unit/HTTP run passed 68 tests; the 5 opt-in PostgreSQL suites
+were not run. The sandbox initially refused localhost listening; unchanged HTTP
+tests passed with approved local execution and a cleared credential environment.
+Whole-backend strict TypeScript, scoped recommended TypeScript lint and whitespace
+checks passed. No schema changed, so no new database acceptance is claimed.
+
+The current 035 executor still insists on the latest rule. A pure frozen plan
+does not solve that commit-time rule check or persist enrollment. Required next:
+review an additive schema, persist attribution-bound campaign enrollment under
+trusted member/database-clock barriers, connect Super Admin schedule controls
+and member progress, then update independent approval/executor/SQL checks together
+and prove actual restricted-role database replay/concurrency/rollback. Funding
+and approval must cover awards during grace; the grace date extends neither
+automatically. Do not reuse 027–036 migration approvals for this new integration.
+
+Final API timing source `4bfe582` aligns the real-year lower bound with web input
+validation; its 13 timing checks and broader 68-test referral run pass. Backend
+strict TypeScript, scoped lint and whitespace checks pass on this source.
+
+Web worker `56e6930` is integrated as `5c7b12d`. The existing referral-rules
+workspace now mounts a separate **Draft campaign timing** section outside its
+two existing backend forms. Inputs start blank, require explicit UTC, normalize
+to canonical millisecond instants, and show signup close, shared completion
+close and exact grace length. Editing any value clears the old preview. There
+is no save/schedule button, network request, localStorage, endpoint or runtime
+flag added by this planner. Saved amount/cap rule payloads are unchanged.
+
+The integrated focused web run passed **189 tests across six files**, including
+both new files and existing rule/actions/transport/UI regressions. Browser
+fixtures are offline static rendering plus separately tested handlers, at
+320/390/768/1440px with all requests blocked; this is not hydration or hosted
+authentication acceptance. Whole-web strict TypeScript, scoped lint, banned
+lexicon and whitespace checks passed. A clean credential-free Rewards/GCP
+`next build --webpack` at exact web source `5c7b12d` passed with 82 generated
+static pages. The build-only checkout reused cached dependencies; no installation,
+credentials, cloud deployment or authority changes were involved.

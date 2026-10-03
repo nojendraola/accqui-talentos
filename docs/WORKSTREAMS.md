@@ -12,11 +12,19 @@ execution flags cannot supply missing approval/provider authority. Local-only
 hosted migration, deployment, funding, mail or native issuance occurred. See the
 continuation section of the integration record below before assigning more work.
 
-Referral scheduling clarification (3 October): Super Admin controls campaign
-values and dates. Enrollment closes first; all enrolled friends share one later
-completion deadline, not a signup-relative grace period. The integration owner
-retains referral configuration ownership. Version-bound enrollment and deadline
-execution remain to build/test; this decision does not activate or fund awards.
+Referral timing increment (3 October): Super Admin controls campaign values and
+dates. Enrollment closes first; all enrolled friends share one later completion
+deadline, not a signup-relative grace period. API `af0fcd3` adds pure timing,
+frozen enrollment-plan snapshots and timing-only progress, with 13 new checks,
+existing referral regressions, whole-backend types and scoped lint passing.
+Final API timing source is `4bfe582` (web-compatible real-year validation).
+Aristotle completed the disjoint local web deadline planner on
+`codex/referral-campaign-timing-web-v1`, source `56e6930`; integration is `5c7b12d`.
+The integration owner retains referral configuration ownership. All 189 focused
+web checks, whole-web types, scoped lint/trust and the credential-free production
+build at `5c7b12d` passed; offline browser fixtures are not hosted acceptance.
+Persisted enrollment, scheduling transport and deadline-aware execution remain
+to build/test. No migration, award, funding or cloud activation is included.
 
 Claim an owner and branch before changing code. One person owns a workstream at a time. Work may run concurrently only when file and contract boundaries are clear.
 
