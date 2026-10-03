@@ -83,6 +83,7 @@ jobs:
       - name: Audit application and worker dependencies
         run: |
           npm audit
+          node --test tests/gcp/next-lint-glob-contract.test.mjs
           npm ci --prefix services/property-ai-worker
           npm audit --prefix services/property-ai-worker
           npm run build --prefix services/property-ai-worker
