@@ -5,6 +5,7 @@ import { ReferralRulesWorkspace } from "./ReferralRulesWorkspace";
 import type { ReferralRules } from "./contract";
 import "./referral-rules.css";
 import { ReferralCampaignWorkspace } from "./ReferralCampaignWorkspace";
+import { referralCampaignsEnabled } from "@/lib/rewards/referral-campaign-transport";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Referral rule configuration · Rewards", robots: { index: false, follow: false } };
@@ -20,5 +21,5 @@ export default async function ReferralRulesPage() {
     {rules ? <ReferralRulesWorkspace rules={rules} requestId={randomUUID()} /> : <section className="rw-panel" role="alert">
       <h2>{code === "forbidden" ? "Super Admin access required" : code === "disabled" ? "Referral rule controls are switched off" : "Referral rules are unavailable"}</h2>
       <p className="rw-muted">No configuration, budget, qualification or awarded points have been inferred. A current GCP Rewards Super Admin session and reviewed private API configuration are required.</p></section>}
-    <ReferralCampaignWorkspace /></div>;
+    {referralCampaignsEnabled() ? <ReferralCampaignWorkspace /> : null}</div>;
 }
