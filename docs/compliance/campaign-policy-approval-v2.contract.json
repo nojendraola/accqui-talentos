@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "scope": "rewards-promotional-email-only",
+  "tool": "scripts/gcp/campaign-policy-approval.mjs",
+  "authority": "local-byte-and-owner-assertion-reconciliation-only",
+  "invariants": {
+    "ownerAuthorityVerified": false,
+    "legalCertification": false,
+    "launchReady": false,
+    "sendPermitted": false,
+    "configurationChanged": false,
+    "cliExitCode": 1,
+    "networkAllowed": false,
+    "recipientInputAllowed": false,
+    "sourceReviewFlagMutationAllowed": false
+  },
+  "cli": {
+    "pendingPacketArguments": [],
+    "reviewArguments": ["--evidence-dir", "--manifest-sha256", "--decision-sha256", "--revocations-sha256", "--revocation-version"],
+    "evidenceDirectory": "absolute-non-hidden-non-symlink-local-directory",
+    "fixedFiles": ["campaign-decision.json", "campaign-revocations.json", "campaign-manifest.json", "campaign-reviewed-pages.json", "campaign-actual-pages.json", "campaign-reviewed-template.json", "campaign-actual-template.json"],
+    "policyArtifactFilename": "campaign-{reviewed|actual}-{terms-acceptance|privacy-acknowledgement|promotional-email}.{html|txt|bin}",
+    "ownerDecisionAndRevocationsMaxBytes": 32768,
+    "manifestAndPageIndexMaxBytes": 16384,
+    "eachPageArtifactMaxBytes": 4194304,
+    "eachTemplateArtifactMaxBytes": 65536,
+    "newJsonEncoding": "exact-compact-JSON.stringify-UTF8-no-BOM-no-trailing-LF",
+    "manifestEncoding": "existing-canonical-three-purpose-parser-original-UTF8-bytes"
+  },
+  "canonicalPurposes": {
+    "terms_acceptance": "/terms",
+    "privacy_acknowledgement": "/privacy",
+    "promotional_email": "/legal/marketing"
+  },
+  "sourcePaths": [
+    "src/lib/legal/rewards-policies.ts",
+    "src/lib/email/rewards-promotional-template.ts",
+    "src/lib/email/templates.ts",
+    "src/lib/messaging/rewards-campaign-producer.ts",
+    "src/lib/messaging/marketing-dispatch.ts",
+    "src/lib/messaging/marketing-unsubscribe.ts",
+    "src/lib/messaging/rewards-campaign-admin.ts",
+    "public/logo-lockup-ink-on-white.png"
+  ],
+  "decision": {
+    "exactFields": ["schemaVersion", "status", "scope", "ownerReviewRef", "authorityEvidenceRef", "reviewedAt", "expiresAt", "sourceVersion", "sourceSha256", "manifestSha256", "templateSha256", "origin", "retention", "suppliers", "asset", "audienceReviewRef"],
+    "schemaVersion": 1,
+    "status": "owner-reviewed",
+    "scope": "rewards-promotional-email-only",
+    "opaqueReferencePattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$",
+    "sha256Pattern": "^[a-f0-9]{64}$",
+    "timestampFormat": "YYYY-MM-DDTHH:mm:ss.sssZ",
+    "validity": "reviewedAt <= now < expiresAt; reviewedAt < expiresAt; exact current source version and source bytes",
+    "origin": "exact HTTPS origin, no path/query/fragment/credentials",
+    "retentionExactCategories": ["recipient", "consentReceipt", "suppression", "deliveryLog"],
+    "retentionRuleExactFields": ["scheduleRef", "trigger", "durationDays", "purposeEndReviewRef", "erasureRef", "exceptionsRef"],
+    "retentionTriggers": ["record-created", "account-closed", "consent-withdrawn", "delivery-complete", "purpose-ended"],
+    "retentionDurationDays": {"default": null, "integerInputRange": [0, 36500], "rangeIsPolicyRecommendation": false, "purposeEndedRequiresNull": true},
+    "retentionPurposeEndReviewRef": "required opaque reference only for purpose-ended; otherwise null",
+    "suppliersExactKeys": ["googleCloud", "resend"],
+    "supplierExactFields": ["arrangementReviewRef", "processingScopeRef", "transferReviewRef"],
+    "assetExactFields": ["path", "sha256", "rightsEvidenceRef", "scope", "attributionReviewRef"],
+    "assetPath": "public/logo-lockup-ink-on-white.png",
+    "assetScope": "rewards-promotional-email-only"
+  },
+  "revocations": {
+    "exactFields": ["schemaVersion", "version", "checkedAt", "validUntil", "revokedDecisionSha256"],
+    "schemaVersion": 1,
+    "version": "must equal separately supplied current --revocation-version",
+    "validity": "reviewedAt <= checkedAt <= now < validUntil",
+    "revokedDecisionSha256": "dense unique lowercase SHA256 array, maximum 100; missing/unknown refuses",
+    "latestHeadAuthority": "Main must authenticate the externally supplied current version and digest; files cannot establish latest-head authority"
+  },
+  "policyEvidence": {
+    "manifest": "exact existing consent schema: schemaVersion=1,status=approved,documents exactly the three canonical purposes; each has version,sha256,href,title",
+    "pageIndex": "schemaVersion=1,documents exactly the three canonical purposes; each has status=approved,version,href,title,path",
+    "parityVerifier": "scripts/gcp/policy-release-preflight.mjs",
+    "draftProposalsForbidden": true,
+    "independentActualPageArtifactsRequired": true,
+    "statusIsOperatorAssertionNotAuthenticatedApproval": true
+  },
+  "templateEvidence": {
+    "templateKey": "rewards-promotion-v1",
+    "exactFieldOrder": ["version", "purpose", "from", "replyTo", "headers", "subject", "html", "text"],
+    "version": 1,
+    "purpose": "promotional_email",
+    "from": "Accqui <hello@mail.accqui.com>",
+    "replyTo": "support@accqui.com",
+    "headers": {"List-Unsubscribe": "<{origin}/api/unsubscribe?token=SIGNED_UNSUBSCRIBE_TOKEN>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"},
+    "bodyUnsubscribePlaceholder": "{{SIGNED_UNSUBSCRIBE_URL}}",
+    "producer": "existing campaignDraft/renderRewardsPromotion/rewardsPromotionHeaders",
+    "digest": "existing rewardsPromotionReviewDigest over exact UTF8 JSON bytes",
+    "recipientCapabilitySubstitution": "existing server-only signed unsubscribe implementation at runtime, never this tool",
+    "localRenderProvenanceIsAuthenticated": false
+  },
+  "activationConditionsOwnedByMain": {
+    "exactTrueDefaultOff": ["REWARDS_CAMPAIGN_PRODUCER_ENABLED", "REWARDS_CAMPAIGN_EXPLICIT_SEND_ENABLED", "REWARDS_MARKETING_ENABLED", "REWARDS_CAMPAIGN_RESEND_POLICY_APPROVED"],
+    "sourceRequiresActualReviewBeforeFalse": "REWARDS_POLICIES_REQUIRE_REVIEW",
+    "exactDigestPins": ["REWARDS_MEMBER_CONSENT_DOCUMENTS_SHA256", "REWARDS_CAMPAIGN_TEMPLATE_SHA256"],
+    "exactSurface": {"ACCQUI_PRODUCT_SURFACE": "rewards", "NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE": "rewards", "ACCQUI_BROWSER_IDENTITY_MODE": "identity-platform"},
+    "messagingStore": "existing approved Cloud SQL selector and separate exact-true write gates",
+    "sender": "existing approved Resend transport and exact RESEND_FROM_EMAIL",
+    "configurationOutputFromThisTool": false
+  },
+  "preSendGates": [
+    "MAIN_ACTUAL_OWNER_AUTHORITY_AND_PUBLICATION_REVIEW",
+    "CURRENT_REVIEW_DEADLINE_AND_FRESH_REVOCATION_CHECK",
+    "ACTUAL_PAGE_AND_PRODUCTION_RENDER_PROVENANCE",
+    "EXACT_DEFAULT_OFF_CONFIGURATION_AND_APPROVED_PROVIDER_SENDER",
+    "FRESH_GCP_SUPERADMIN_AND_EXPLICIT_SEND_CONFIRMATION",
+    "SERVER_RESOLVED_CURRENT_UUID_UID_VERIFIED_EMAIL_BINDING",
+    "FRESH_CURRENT_MANIFEST_BOUND_PROMOTIONAL_CONSENT",
+    "SUPPRESSION_BEFORE_AND_AFTER_PERMISSION_AND_ON_EVERY_RETRY",
+    "CURRENT_REVIEWED_TEMPLATE_AND_NO_UNREVIEWED_OVERRIDE",
+    "VISIBLE_RECIPIENT_BOUND_SIGNED_UNSUBSCRIBE_AND_ONE_CLICK_HEADERS",
+    "AUDIENCE_VOLUME_AND_HOSTED_OUTBOX_ACCEPTANCE"
+  ],
+  "dispatchSemantics": {"queuedMeansSent": false, "sentMeansDelivered": false, "policyRefusalTerminal": true, "renewedGrantResurrectsRefusedJob": false, "essentialBehaviorChanged": false},
+  "unresolvedOwnerDecisions": ["actual-owner-authority-and-exact-policy-copy", "recipient-consent-suppression-delivery-retention-and-erasure", "supplier-arrangements-processing-scopes-and-transfers", "per-asset-rights-and-attribution", "audience-and-commercial-volume", "review-deadline-and-revocation-authority"],
+  "forbiddenActions": ["legal-autoapproval", "clearing-source-review-gate", "draft-digest-as-approved", "email-or-uid-lookup", "recipient-or-chat-PII-input", "browser-capability", "cloud-or-credential-access", "hosted-send", "activation", "publish", "push", "production-mutation"]
+}
