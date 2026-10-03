@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
@@ -8,6 +9,41 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 async function fixture(name) {
   return readFile(resolve(root, "infra/gcp", name), "utf8");
+}
+
+const productionVersions = {
+  _IDENTITY_KEY_VERSION: "1",
+  _ACTION_KEY_VERSION: "1",
+};
+
+function runProductionContract(production, suppliedVersions = {}) {
+  const step = production.match(/^  - id: assert-rewards-production-contract\n([\s\S]*?)^  - id:/m)?.[1];
+  assert.ok(step, "production contract must precede the build step");
+  assert.doesNotMatch(step, /secretEnv:/);
+  const script = step.match(/args:\n      - -ceu\n      - \|\n([\s\S]*?)\n\n/)?.[1];
+  assert.ok(script, "execute the template's actual fail-closed Bash contract");
+  const defaults = production.match(/^substitutions:\n([\s\S]*?)\navailableSecrets:/m)?.[1];
+  assert.ok(defaults);
+  const substitutions = {
+    PROJECT_ID: "accqui-rewards-production",
+    ...Object.fromEntries([...defaults.matchAll(/^  (_[A-Z0-9_]+): (.*)$/gm)]
+      .map(([, name, value]) => [name, value.startsWith('"') ? JSON.parse(value) : value])),
+    ...suppliedVersions,
+  };
+  // Model Cloud Build substitution once; version input stays data in step env.
+  const substitute = (value) => value.replace(/\$\$|\$\{([A-Z_][A-Z0-9_]*)\}/g, (match, name) => {
+    if (match === "$$") return "$";
+    assert.ok(Object.hasOwn(substitutions, name), `unknown substitution ${name}`);
+    return substitutions[name] ?? "";
+  });
+  const env = Object.fromEntries([...step.matchAll(/^      - ([A-Z][A-Z0-9_]*)=(.*)$/gm)]
+    .map(([, name, value]) => [name, substitute(value)]));
+  const result = spawnSync("/bin/bash", ["-ceu", substitute(script)], {
+    encoding: "utf8", timeout: 1000, env: { PATH: "/usr/bin:/bin", ...env },
+  });
+  assert.ifError(result.error);
+  assert.equal(result.signal, null);
+  return result;
 }
 
 test("Careers and Rewards staging builds are isolated and default-off", async () => {
@@ -68,9 +104,48 @@ test("Rewards production candidate build is isolated and every authority is off"
   assert.match(production, /_ACCQUI_AUTHORISATION_CONTEXT_MODE: cloud-sql/);
   for (const flag of [
     "FINANCIAL_WRITES", "REDEMPTIONS", "RENT_EVIDENCE", "ACCOUNT_DELETION",
-    "PARTNER_INVITATIONS", "PARTNER_PROVISIONING", "VISIT_CHECKIN",
+    "PARTNER_INVITATIONS", "PARTNER_PROVISIONING", "VISIT_CHECKIN", "RENTER_CLUB",
+    "REFERRAL_ATTRIBUTION",
   ]) {
     assert.match(production, new RegExp(`_REWARDS_${flag}_ENABLED: "false"`));
     assert.match(production, new RegExp(`test "\\$\\{_REWARDS_${flag}_ENABLED\\}" = "false"`));
   }
 });
+
+test("Rewards production secrets require explicit version substitutions with fail-closed defaults", async () => {
+  const production = await fixture("cloudbuild-rewards-web-production.yaml");
+  assert.match(production, /_IDENTITY_KEY_VERSION: APPROVAL_REQUIRED/);
+  assert.match(production, /_ACTION_KEY_VERSION: APPROVAL_REQUIRED/);
+  assert.ok(production.includes("accqui-web-rewards-production-identity-api-key/versions/${_IDENTITY_KEY_VERSION}\n      env: PRODUCT_IDENTITY_PLATFORM_API_KEY"));
+  assert.ok(production.includes("accqui-web-rewards-production-server-actions-key/versions/${_ACTION_KEY_VERSION}\n      env: NEXT_SERVER_ACTIONS_ENCRYPTION_KEY"));
+  assert.doesNotMatch(production, /versions\/latest/);
+  assert.notEqual(runProductionContract(production).status, 0);
+});
+
+for (const key of Object.keys(productionVersions)) {
+  test(`Rewards production accepts numeric ${key} in the actual contract`, async () => {
+    const production = await fixture("cloudbuild-rewards-web-production.yaml");
+    for (const version of ["1", "2", "10", "1234567890"]) {
+      assert.equal(runProductionContract(production, { ...productionVersions, [key]: version }).status, 0);
+    }
+  });
+
+  test(`Rewards production refuses missing ${key} independently`, async () => {
+    const production = await fixture("cloudbuild-rewards-web-production.yaml");
+    const supplied = { ...productionVersions };
+    delete supplied[key];
+    assert.notEqual(runProductionContract(production, supplied).status, 0);
+  });
+
+  test(`Rewards production refuses mutable and invalid ${key}`, async () => {
+    const production = await fixture("cloudbuild-rewards-web-production.yaml");
+    for (const version of [
+      undefined, "", "APPROVAL_REQUIRED", "latest", "current", "0", "01", "-1", "+1",
+      "1.0", "1e2", " 1", "1 ", "1\n", "1/versions/latest", "$(printf 1)",
+    ]) {
+      const result = runProductionContract(production, { ...productionVersions, [key]: version });
+      assert.notEqual(result.status, 0, `refuse ${key}=${JSON.stringify(version)}`);
+      assert.equal(result.stdout, "");
+    }
+  });
+}
