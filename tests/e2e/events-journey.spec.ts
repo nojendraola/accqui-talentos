@@ -99,8 +99,12 @@ test.describe("Entry from the customer Partners area", () => {
 // and promise nothing about eligibility, amounts or timelines.
 async function expectRefundContactOnly(page: Page) {
   const contact = page.getByTestId("events-refund-contact");
-  await expect(contact).toHaveText("For refund or cancellation requests, please email support@accqui.com.");
+  await expect(contact).toBeVisible();
+  await expect(contact).toHaveText("For refund or cancellation requests, please email support@accqui.com. Refund policy · Your statutory rights are unaffected.");
   await expect(contact.getByRole("link", { name: "support@accqui.com" })).toHaveAttribute("href", "mailto:support@accqui.com");
+  const refundPolicy = contact.getByRole("link", { name: "Refund policy", exact: true });
+  await expect(refundPolicy).toBeVisible();
+  await expect(refundPolicy).toHaveAttribute("href", "/refunds");
   await expect(page.getByText(/what a refund would return|if a ticket is ever refunded/i)).toHaveCount(0);
 }
 
