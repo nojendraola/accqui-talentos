@@ -28,6 +28,29 @@ to build/test. No migration, award, funding or cloud activation is included.
 
 Claim an owner and branch before changing code. One person owns a workstream at a time. Work may run concurrently only when file and contract boundaries are clear.
 
+### Referral scheduling build wave — 3 October
+
+Ola authorises parallel agent worktrees and integration through reviewed PRs,
+not production deployment, funding or live awards. This wave reuses the timing
+planner, attribution, immutable rule versions and ledger already built.
+
+| Owner | Worktree branch | Exclusive change boundary |
+| --- | --- | --- |
+| Copernicus | `codex/referral-campaign-storage-v1` (API) | Migration 038, campaign contract/repository/admin router and focused tests |
+| Anscombe | `codex/referral-campaign-execution-v1` (API) | Migration 039, deadline-aware executor, exact-version rule reader and tests |
+| Locke | `codex/referral-campaign-live-web-v1` (web) | Saved campaign transport/actions/UI and member progress |
+| Boole | `codex/referral-campaign-acceptance-v1` (API) | New disposable synthetic PG campaign acceptance harness/tests |
+| Kepler | Read-only review | Existing unreleased branch/PR dependency and release audit |
+| Codex integration | Existing policy integration branches | Shared API/config/composition, attribution gate, combined QA and integration records |
+
+All friends in a campaign retain one shared completion deadline. Enrollment
+terms remain immutable. New enrollment is atomic with first attribution only;
+replays and pre-existing attributions are not backfilled. Current financial
+approval, person-risk, funding and caps remain independent of scheduling.
+These workstreams are in progress, not claims of hosted acceptance or release.
+The large pre-existing unreleased baseline must be reviewed separately rather
+than merged blindly or rewritten by these workers.
+
 | ID | Workstream | State | Base / branch | Depends on | Primary boundary |
 | --- | --- | --- | --- | --- | --- |
 | REWARDS-FINAL-01 | Remaining v1 functionality (owner: Codex integration; six completed disjoint workers) | Web/API integrated and locally tested; combined 001–036 PostgreSQL coexistence/restore passed; not released | Radius `codex/rewards-radius-v1`; Club web/API `codex/rewards-club-admin-view-v1` / `codex/rewards-club-admin-api-v1`; API privacy/challenges/native wallet dedicated branches; web campaign producer dedicated branch | Main owns central routing, runtime composition/configuration, shared admin nav/page, referral configuration and integrated QA. No worker may edit another stream's files | No hosted migrations, IAM, email, issuance, rewards funding, deployments or pushes. Careers/Property/Events unchanged. Campaign sends/referral awards/certificates and policy/retention decisions remain separately gated. Never merge whole main into a worker to solve a conflict; integrate reviewed scoped commits. See `docs/launch/rewards-extension-worktree-integration-2026-10-03.md`. |
