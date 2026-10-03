@@ -42,7 +42,7 @@ describe("local campaign timing UI and handlers (not hosted or enrollment accept
     expect(html).toContain("Draft campaign timing");
     expect(html).toContain("not saved or scheduled");
     expect(html).toContain("lost when you leave or reload");
-    expect(html).toContain("no scheduling fields or endpoint");
+    expect(html).toContain("separate campaign editor");
     expect(html).toContain("Points, caps and funded budget remain explicit Super Admin inputs");
     expect(html).toContain("Device timezone is never used");
     expect(html.match(/value=""/g)).toHaveLength(3);
