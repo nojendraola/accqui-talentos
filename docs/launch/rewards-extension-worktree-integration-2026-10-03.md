@@ -308,3 +308,37 @@ lexicon and whitespace checks passed. A clean credential-free Rewards/GCP
 `next build --webpack` at exact web source `5c7b12d` passed with 82 generated
 static pages. The build-only checkout reused cached dependencies; no installation,
 credentials, cloud deployment or authority changes were involved.
+
+### Persisted campaign integration and parallel source QA
+
+The historical draft-only timing entries above have been superseded locally by
+the persisted campaign increment in web source `40e9130` and API source
+`69d0b80`. Immutable enrollment, shared campaign deadlines, pause, own-member
+progress and independently guarded execution are implemented behind default-off
+selectors. API candidate migrations 038/039 are **not hosted approvals**.
+
+Web source `40e9130` passed **1,653 Rewards tests in 86 files**, application and
+e2e TypeScript and a fresh credential-free/default-off GCP production build.
+Its campaign retry state stays locked after an uncertain committed mutation;
+paused creation replay accepts only matching immutable terms; list transport
+enforces 200 records and 256 KiB response bounds. The Events refund-policy test
+now checks the actual policy link and statutory-rights copy, not obsolete exact
+copy. This is a test correction, not a payment behavior change.
+
+API source `69d0b80` passed **1,436 synthetic backend tests**, strict TypeScript,
+43 source/cloud-contract checks and API/worker/acceptance bundles. Actual
+campaign PostgreSQL acceptance separately passed five checks in an owned
+disposable cluster with cleanup. Disposable CI role prerequisites are fixed
+without changes to accepted migrations or production grants. Independent
+agents separately passed seven workspace and 17 referral PostgreSQL fixture
+checks, preserving grants and rollback assertions. Stacked-CI readiness found
+that backend #53 requires base-branch ancestry consolidation before fresh CI;
+earlier remote-head receipts are not final acceptance. Both main branches are
+unprotected, so the integration owner must explicitly enforce every check.
+
+The existing source-only draft stack remains API #51 → #52 → #53 and web
+#158 → #159 → #160. No duplicate review or rebuilding is needed. Hold main
+until fresh full CI, cumulative review and hosting suppression are verified;
+mark every web merge `[skip netlify]`, never `[skip ci]`. Real approval/risk
+providers, automatic award-trigger wiring, funding/consent, hosted auth and
+wallet issuer/device acceptance remain independent live-release gates.
