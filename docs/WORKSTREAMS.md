@@ -12,6 +12,12 @@ execution flags cannot supply missing approval/provider authority. Local-only
 hosted migration, deployment, funding, mail or native issuance occurred. See the
 continuation section of the integration record below before assigning more work.
 
+Referral scheduling clarification (3 October): Super Admin controls campaign
+values and dates. Enrollment closes first; all enrolled friends share one later
+completion deadline, not a signup-relative grace period. The integration owner
+retains referral configuration ownership. Version-bound enrollment and deadline
+execution remain to build/test; this decision does not activate or fund awards.
+
 Claim an owner and branch before changing code. One person owns a workstream at a time. Work may run concurrently only when file and contract boundaries are clear.
 
 | ID | Workstream | State | Base / branch | Depends on | Primary boundary |

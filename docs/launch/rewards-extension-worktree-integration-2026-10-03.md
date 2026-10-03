@@ -197,3 +197,19 @@ one existing unrelated unused-catch warning at `api.ts:1408` was preserved.
 Whole backend strict TypeScript and the 10 affected referral-authority tests
 passed after those corrections. Web source is unchanged from tested `9d9d688`;
 subsequent web commits contain this integration/ownership documentation only.
+
+### Referral scheduling decision — 3 October 2026
+
+The founder confirmed Super Admin-configured campaign amounts, caps and funded
+budget, with signup closing before a **single extended completion deadline for
+everyone in the campaign**. Friends can finish rent verification and their first
+business-confirmed redemption during this grace period; it is not measured from
+each signup. Actual dates/values remain Super Admin inputs. See
+`docs/DECISIONS.md` for the accepted boundaries.
+
+Do not mistake an existing rule's immediate `effective_at`, approval validity or
+campaign fund dates for this enrollment/grace contract. The next scoped referral
+increment must add version-bound enrollment, both deadlines, member-facing
+progress and boundary/replay tests while retaining the existing trusted executor
+and ledger. Funding/approval must cover execution during grace. This entry is
+documentation only; no new runtime, schema or cloud activation has occurred.

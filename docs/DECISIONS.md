@@ -1,6 +1,6 @@
 # Accqui decision register
 
-Last updated: 23 September 2026
+Last updated: 3 October 2026 (referral campaign clarification; older entries retain their dated scope)
 
 Accepted decisions are changed through a reviewed pull request that explains the reason, migration and rollback. Do not silently replace them in implementation.
 
@@ -35,6 +35,33 @@ is a redemption reference, not a rent-earning rate. This clarification changes
 homepage messaging only; it does not enable or change financial behavior.
 
 ## Open decisions
+
+### Referral campaigns and shared grace deadline — 3 October 2026
+
+Founder-confirmed product requirements, not production activation or funding:
+
+- Super Admin decides each referral campaign's points amounts, caps, funded
+  budget and time window; no fixed welcome/referral amount is approved here.
+- A campaign has a signup closing deadline and a separate, later completion
+  deadline. Friends must join before signup closes, but may finish qualifying
+  during the additional grace period.
+- **Everyone enrolled in that campaign has the same extended completion date.**
+  Grace is not a rolling number of days from each friend's signup. Super Admin
+  sets the shared date; no actual campaign dates or grace length are chosen here.
+- Qualification remains verified rent plus the first business-confirmed
+  redemption. Customer redemption alone is not business confirmation, payment
+  verification or proof of spend.
+- Implementation must bind each enrollment to its campaign terms/version,
+  display both deadlines and avoid retroactively rewriting enrolled terms or
+  earned awards when another campaign or rule version is published.
+- Completing during grace must still satisfy trusted eligibility, current
+  authorization, idempotency, caps and approved funding. Extending a completion
+  deadline does not extend funding/approval authority automatically.
+
+Existing amount/cap controls are reused. Enrollment-window binding, the shared
+grace deadline and execution wiring are still implementation/acceptance work,
+not live functionality. No deployment, migration, award, top-up or signup bonus
+is authorized by this clarification.
 
 ### Rewards & Events policy facts confirmed — 2 October 2026
 
