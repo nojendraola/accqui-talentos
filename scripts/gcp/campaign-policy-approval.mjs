@@ -163,6 +163,9 @@ function checkTemplate(bytes, decision) {
     need(typeof template[key] === "string" && template[key].length > 0 && template[key].length <= max
       && template[key].isWellFormed(), "TEMPLATE_BYTES_INVALID");
   }
+  // A matching pin cannot make a subject valid that campaignDraft refuses.
+  need(template.subject === template.subject.trim() && !/[\x00-\x1f\x7f]/u.test(template.subject),
+    "TEMPLATE_BYTES_INVALID");
   need(template.html.includes('href="{{SIGNED_UNSUBSCRIBE_URL}}"')
     && template.text.includes("{{SIGNED_UNSUBSCRIBE_URL}}")
     && template.html.includes(`${decision.origin}/logo-lockup-ink-on-white.png`), "TEMPLATE_UNSUBSCRIBE_INVALID");

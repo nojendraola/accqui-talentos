@@ -122,6 +122,15 @@ for (const [label, edit, code] of [
   ["template review drift", f => { f.decision.templateSha256 = "0".repeat(64); }, "TEMPLATE_DIGEST_MISMATCH"],
 ]) test(`fails closed: ${label}`, () => { const f = fixture(); edit(f); refused(verify(f), code); });
 
+test("renewed template pins cannot admit subjects rejected by the production draft contract", () => {
+  for (const subject of [" Synthetic test", "Synthetic test ", "   ",
+    "Synthetic\r\nInjected: value", "Synthetic\tvalue", "Synthetic\u0000value", "Synthetic\u007fvalue"]) {
+    const f = fixture(); f.template.subject = subject;
+    f.decision.templateSha256 = sha(bytes(f.template));
+    refused(verify(f), "TEMPLATE_BYTES_INVALID");
+  }
+});
+
 test("purpose-ended retention requires explicit continuing-purpose review, not invented days", () => {
   const f = fixture(); Object.assign(f.decision.retention.suppression,
     { trigger: "purpose-ended", durationDays: null, purposeEndReviewRef: "test-purpose-review" });
