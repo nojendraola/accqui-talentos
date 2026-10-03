@@ -2,6 +2,16 @@
 
 Last updated: 3 October 2026 (REWARDS-FINAL-01; older rows retain their historical status, not current production claims)
 
+Continuation: seven bounded implementation/integration assignments finished locally
+for referral authority, wallet HTTP/APNs/lifecycle, campaign owner-review, rollout
+planning and central API routing. Web source `9d9d688`: 1,495 Rewards tests and
+credential-free production build pass. API routing is integrated at `88639ef`;
+actual hosted state remains unverified because GCP authentication expired. New
+execution flags cannot supply missing approval/provider authority. Local-only
+037 is explicitly refused by the reviewed 027–036 planner. No push, main merge,
+hosted migration, deployment, funding, mail or native issuance occurred. See the
+continuation section of the integration record below before assigning more work.
+
 Claim an owner and branch before changing code. One person owns a workstream at a time. Work may run concurrently only when file and contract boundaries are clear.
 
 | ID | Workstream | State | Base / branch | Depends on | Primary boundary |

@@ -102,3 +102,90 @@ additive migrations; run real identity/member/business/consent/device tests;
 retire fixtures and confirm rollback; only then prepare an explicit production
 rollout with immutable images and independent gates. Do not reuse historic
 production approvals for new migrations 031–036 or new authority.
+
+## Four-gate continuation — local integration, not activation
+
+This section supersedes the earlier table's **unmounted** status for the new
+transport/controlled-execution route reservations. The actual production
+providers are still unavailable. Existing implementations and accepted receipts
+were reused rather than recreated; local-only 037 is new and not approved for a
+hosted runner. Careers, Property, Events and real account/ledger authority were
+not changed.
+
+Integrated web source `9d9d688` adds the member-authenticated, same-origin
+Apple/Google exchange handler and offline campaign owner-evidence reconciliation.
+The browser uses a revocation-checked GCP session and the existing private API
+transport, never an issuer key or privileged database connection. Cross-product
+wallet links return 404 rather than forwarding a sensitive URL. HEAD/prefetch,
+foreign origins, upstream redirects and unbounded artifacts refuse. Issuing a
+real pass still requires the independently configured private API domain.
+
+API commits `6395f9a`, `3de5bdd`, `f9ff7de`, `e98ead4`, `b28987e`, `51af0b4`
+and `88639ef` integrate the completed scoped workers. The central routing has
+independent API-only exact-true selectors for referral execution, PassKit HTTP
+and authenticated wallet exchange. The exchange mounts before wallet-card's
+terminal 404; referral execution owns its 1 KiB parser; PassKit does not use
+browser Firebase authentication. Unsupported enablement fails startup before
+database, artifact, secret or provider construction. The production composition
+returns no trusted execution/issuer ports; it does **not** turn an environment
+flag or test fixture into an approval provider.
+
+| Requested launch area | Implemented and tested locally | Still required for completion |
+| --- | --- | --- |
+| Referrals | Independently pinned approval manifest, bounded live-approval/person-risk adapter, existing atomic family executor, Super Admin route reservation and default-off guards | Actual points/caps/funded budget; real current approval/revocation and person-risk authorities; reviewed production composition and funded acceptance. Signup awards remain unapproved |
+| Native wallets | Authenticated web exchange, HTTPS/protocol adapters, certificate-bound Apple APNs adapter, encrypted update state and durable projection/dispatch/recovery coordinator | Real Apple/Google issuer setup and secure signing/mTLS ports; trusted ingress and path-log redaction; a coherent versioned profile+ledger source; closure-gap replay; approved revocation retention; exact-pass operational quiescence/recovery; real installed-device acceptance |
+| Campaigns | Existing draft/preview/consent/suppression/outbox reused; owner-decision/policy-page/production-template evidence checker | Actual owner review, supplier/asset/audience decisions and separate retention schedules; independently captured published-page parity; current authority/revocation and hosted consent/outbox acceptance. `REWARDS_POLICIES_REQUIRE_REVIEW` is still true |
+| Hosted auth/schema/rollout | Exact resource/source/digest-bound non-executable planner and runbook, explicit all-new-flags-off requirement | Fresh GCP sign-in, actual metadata/registry/IAM inventory, reviewed missing migration/grant set, hosted tenant/session/isolation and rollback evidence, then separately approved controlled rollout |
+
+The planner pins 001–036, proposes only missing 027–036, preserves capabilities,
+probe and rollback assertions, and always reports execution forbidden. It now
+requires the three new execution selectors to be explicitly false. It refuses
+unknown 037 rather than silently dropping it or running a whole migration chain.
+Messaging 004 is a separate resource/registry/review. New 037's source exists
+locally only: no hosted schema readiness can be inferred from its local tests.
+
+Verification for this continuation:
+
+- All **1,495** tests across **81** Rewards web files passed, with network-blocked
+  cached Chromium for local browser checks. The first sandbox run could not
+  launch Chromium; unchanged tests passed with local browser permission.
+- Web strict TypeScript, banned lexicon and whitespace checks pass. A clean,
+  credential-free `next build --webpack` at `9d9d688` with the Rewards/GCP
+  selectors and all features off passed and generated 82 static pages. The
+  cached dependency symlink is not supported by Turbopack's filesystem root;
+  webpack was used without changing source or installing dependencies.
+- Campaign evidence tool: 56 new offline Node tests and 3 real production
+  template tests passed here; the worker also reused 144 existing policy checks.
+  A matching tool result is never legal/owner approval or a send permit.
+- Wallet lifecycle: 6 focused units and **11 actual restricted-role PG17** tests
+  passed; this integration reran the 11 PostgreSQL checks. Names/profile changes,
+  claims/restarts, closure, exact accepted/not-sent recovery and wrong-member
+  isolation are covered. Synthetic provider/source/barrier doubles are not
+  issuer, operational quiescence or physical-device evidence. The test removed
+  its own disposable container/network and discarded tmpfs data.
+- Apple APNs: 46 focused/new-and-existing checks passed in its worker; referral
+  authority/executor: 27 focused checks plus 4 real local restricted-role PG
+  checks passed in its worker; HTTP adapter: 15 local checks passed. These are
+  preserved scoped receipts, not hosted delivery or funded awards.
+- Central runtime routing: 33 focused checks passed. Full integrated backend
+  Node suite, strict application/backend TypeScript and API/worker/acceptance
+  bundles pass after integration. Opt-in PG families are separate, not counted
+  as executed by the generic suite. The full typecheck found a synthetic HTTP/2
+  test callback declaration mismatch; its server stream annotation was fixed,
+  with no production behavior change.
+- A completed immutable web exchange security diff scan covers
+  `86942300d071f703dfd6f6e9684dee6e901bfa14..26ebafbbce11980c3add665d4eb13b4ece7384ab`.
+  It reported no findings in that narrow changed-source scope. It does not cover
+  hosted configuration, the later API patches, issuer credentials or devices.
+
+Current GCP state is **unverified**, not assumed unchanged or approved. The
+read-only inventory stopped at expired authentication and was changed to fail
+fast; it will not be repeatedly retried without fresh sign-in. Use the visible
+Codex terminal for `gcloud auth login` and complete the browser flow; do not send
+OAuth codes/passwords in chat. No secrets or real user data were read by the new
+feature workers.
+
+Resume from these integrated commits and the specific missing gates above.
+Do not rebuild baseline discovery, Club screens, consent/outbox, ledger or
+wallet generators. Do not use legacy approval wording to approve new commercial
+values, wallets, campaign policy or hosted migrations.
