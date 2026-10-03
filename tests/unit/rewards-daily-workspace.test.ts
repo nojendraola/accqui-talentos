@@ -7,15 +7,20 @@ import {
 // Pure navigation only: no session, database, browser or ledger is mocked here.
 const routes = [
   "/admin/rewards",
+  "/admin/rewards/club",
   "/admin/rewards/partners",
   "/admin/rewards/offers",
   "/admin/rewards/rent",
+  "/admin/rewards/rent-challenges",
+  "/admin/rewards/privacy-cases",
   "/admin/rewards/evidence-holds",
   "/admin/rewards/ledger",
   "/admin/rewards/redemptions",
   "/admin/rewards/members",
   "/admin/rewards/events",
   "/admin/rewards/messages",
+  "/admin/rewards/campaigns",
+  "/admin/rewards/referral-rules",
   "/admin/rewards/audit",
   "/admin/rewards/economics",
 ] as const;
