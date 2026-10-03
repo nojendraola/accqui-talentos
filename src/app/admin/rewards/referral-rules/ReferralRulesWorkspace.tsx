@@ -1,5 +1,6 @@
 "use client";
 import { useId, useReducer, useTransition, type FormEvent } from "react";
+import { ReferralCampaignTimingPlanner } from "./ReferralCampaignTimingPlanner";
 import { createReferralRuleVersion, previewReferralQualification } from "./actions";
 import { BLOCKING_LABELS, RULE_FIELD_LABELS, draftFromRules, inputFromDraft, referralEditorReducer, referralPair,
   type ReferralRules, type RuleVersionResult, type RulePreviewResult, type EditorState } from "./contract";
@@ -78,5 +79,6 @@ export function ReferralRulesWorkspace({ rules, requestId }: { rules: ReferralRu
         </div> : <p className="rw-muted rr-placeholder">No current preview. Editing either pair or rule draft clears the previous observation.</p>}
       </section>
     </div>
+    <ReferralCampaignTimingPlanner />
   </div>;
 }

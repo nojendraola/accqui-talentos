@@ -13,6 +13,10 @@
 .rr-break,.rr-fields small { overflow-wrap: anywhere; }
 .rr-feedback { padding: 18px; border: 1px solid #dce3ff; border-radius: 12px; background: #f3f5ff; line-height: 1.65; }
 .rr-placeholder { margin-top: 24px; }
+.rr-timing { margin-top: 24px; }
+.rr-timing h2 { margin-top: 8px; }
+.rr-timing-error { color: #a12622; }
+.rr-timing input[aria-invalid=true] { border-color: #a12622; }
 .rr-observation { margin-top: 28px; border-top: 1px solid #e5e5eb; padding-top: 24px; }
 .rr-observation h3 { margin: 16px 0 12px; font-size: 16px; font-weight: 650; }
 .rr-observation dl { display: grid; gap: 10px; }
