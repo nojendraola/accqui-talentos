@@ -59,6 +59,9 @@
     "vitest": "^4.1.11"
   },
   "overrides": {
+    "@next/eslint-plugin-next": {
+      "fast-glob": "npm:tinyglobby@0.2.17"
+    },
     "jwks-rsa": {
       "jose": "4.15.9"
     }
