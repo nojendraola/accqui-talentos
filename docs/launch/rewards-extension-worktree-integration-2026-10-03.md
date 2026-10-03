@@ -189,3 +189,11 @@ Resume from these integrated commits and the specific missing gates above.
 Do not rebuild baseline discovery, Club screens, consent/outbox, ledger or
 wallet generators. Do not use legacy approval wording to approve new commercial
 values, wallets, campaign policy or hosted migrations.
+
+Final local API source receipt: `33177e3` (routing at `88639ef`, rollout guards
+at `11b0c7d`, followed by synthetic-test-only type corrections). All 22 changed
+backend TypeScript files passed cached recommended lint with zero errors; the
+one existing unrelated unused-catch warning at `api.ts:1408` was preserved.
+Whole backend strict TypeScript and the 10 affected referral-authority tests
+passed after those corrections. Web source is unchanged from tested `9d9d688`;
+subsequent web commits contain this integration/ownership documentation only.
