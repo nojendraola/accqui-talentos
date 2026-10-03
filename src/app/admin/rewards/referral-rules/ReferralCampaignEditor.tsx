@@ -21,13 +21,13 @@ function PauseEnrollment({ campaign, requestId: initialRequestId, onSaved }: {
       let result; try { result = await pauseReferralCampaignEnrollment(input, requestId, true); } catch { result = uncertain(); }
       setFeedback(result);
       if (result.status === "saved") { onSaved(result.campaign); setRequestId(result.nextRequestId); setLocked(false); }
-      else setLocked(result.locked);
+      else setLocked(current => current || result.locked);
     });
   }
   return campaign.enrollmentPaused ? <p className="rw-notice">New enrollment paused. Existing enrollments keep their saved terms.</p>
     : <form onSubmit={submit} className="rr-form" aria-label={`Pause enrollment for campaign ${campaign.terms.campaignId} version ${campaign.terms.campaignVersion}`}>
       <label htmlFor={`${id}-pause`}>Reason to pause new enrollment<input id={`${id}-pause`} required minLength={10} maxLength={500} value={reason} readOnly={pending || locked}
-        onChange={event => setReason(event.target.value)} /></label>
+        onChange={event => { if (!pending && !locked) setReason(event.target.value); }} /></label>
       <label className="rr-check"><input type="checkbox" name="confirmPause" required disabled={pending} />Pause new enrollments only; keep existing completion terms.</label>
       <p className="rw-muted rr-break">Request ID: {requestId}</p>
       {feedback ? <p role={feedback.status === "error" ? "alert" : "status"}>{feedback.message}</p> : null}
@@ -62,7 +62,10 @@ export function ReferralCampaignEditor({ campaigns: initialCampaigns, requestId:
         // Pause and future save each receive a separate fresh idempotency ID;
         // no pause is called automatically after a successful schedule save.
         setPauseIds(current => ({ ...current, [`${result.campaign.terms.campaignId}:${result.campaign.terms.campaignVersion}`]: result.pauseRequestId }));
-      } else setLocked(result.locked);
+      } else {
+        // A later pre-dispatch refusal cannot reconcile an earlier unknown write.
+        setLocked(current => current || result.locked);
+      }
     });
   }
   return <section className="rw-panel rr-timing" aria-labelledby={`${id}-heading`}>

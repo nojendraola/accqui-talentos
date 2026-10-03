@@ -8,6 +8,9 @@ import { referralUuid } from "@/app/admin/rewards/referral-rules/contract";
 import { referralCampaign, referralCampaignList, referralCampaignPauseInput, referralCampaignProgress, referralCampaignVersionInput } from "./referral-campaign-contract";
 
 type Environment = Readonly<Record<string, string | undefined>>;
+// 200 maximum-width canonical DTOs use 110,215 compact bytes; allow bounded
+// JSON formatting overhead while retaining both declared and streamed limits.
+const MAX_CAMPAIGN_LIST_BYTES = 262144;
 export function referralCampaignsEnabled(env: Environment = process.env): boolean {
   return env.REWARDS_REFERRAL_CAMPAIGNS_ENABLED === "true" && env.REWARDS_PRIVATE_API_TRANSPORT_ENABLED === "true"
     && env.ACCQUI_BROWSER_IDENTITY_MODE === "identity-platform" && env.ACCQUI_PRODUCT_SURFACE === "rewards"
@@ -79,7 +82,7 @@ export function createReferralCampaignTransport(dependencies: {
           await response.body?.cancel();
           throw new ReferralCampaignTransportError(response.status === 400 ? "invalid" : response.status === 409 ? "conflict" : response.status === 503 ? "disabled" : "forbidden", attempted);
         }
-        const limit = operation === "list" ? 131072 : 4096;
+        const limit = operation === "list" ? MAX_CAMPAIGN_LIST_BYTES : 4096;
         if (response.status !== (operation === "version" ? 201 : 200) || response.redirected || (response.url && response.url !== target)
           || !/^application\/json(?:\s*;|$)/i.test(response.headers.get("content-type") ?? "") || !response.body) throw new Error();
         const length = response.headers.get("content-length");
@@ -93,7 +96,9 @@ export function createReferralCampaignTransport(dependencies: {
           const saved = referralCampaign.parse(result);
           if (operation === "version") {
             const supplied = referralCampaignVersionInput.parse(body);
-            if (saved.enrollmentPaused || Object.keys(supplied).some(key => key !== "reason" && saved.terms[key as keyof typeof saved.terms] !== supplied[key as keyof typeof supplied])) throw new Error();
+            // Replay includes the current pause projection; only committed terms
+            // must match the unchanged creation request.
+            if (Object.keys(supplied).some(key => key !== "reason" && saved.terms[key as keyof typeof saved.terms] !== supplied[key as keyof typeof supplied])) throw new Error();
           } else {
             const supplied = referralCampaignPauseInput.parse(body);
             if (!saved.enrollmentPaused || saved.terms.campaignId !== supplied.campaignId || saved.terms.campaignVersion !== supplied.campaignVersion) throw new Error();

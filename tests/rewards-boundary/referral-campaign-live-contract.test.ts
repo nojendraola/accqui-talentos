@@ -19,7 +19,11 @@ describe("durable referral campaign boundary codecs, no database evidence", () =
   });
   it("rejects duplicate versions and unbounded lists", () => {
     expect(referralCampaignList.safeParse({ campaigns: [campaign, campaign] }).success).toBe(false);
-    expect(referralCampaignList.safeParse({ campaigns: Array.from({ length: 101 }, (_, i) => ({ ...campaign, terms: { ...campaign.terms, campaignVersion: i + 1 } })) }).success).toBe(false);
+    expect(referralCampaignList.safeParse({ campaigns: Array.from({ length: 201 }, (_, i) => ({ ...campaign, terms: { ...campaign.terms, campaignVersion: i + 1 } })) }).success).toBe(false);
+  });
+  it.each([101, 200])("accepts all %i saved versions within the API bound", length => {
+    const campaigns = Array.from({ length }, (_, i) => ({ ...campaign, terms: { ...campaign.terms, campaignVersion: i + 1 } }));
+    expect(referralCampaignList.parse({ campaigns })).toEqual({ campaigns });
   });
   it.each([{ email: "private@example.test" }, { sourceMemberId: "forged" }, { awardPermitted: true }, { mode: "awarded" }, { status: "qualified" },
     { joinedAt: campaign.terms.signupClosesAt }, { joinedAt: "2028-02-27T10:00:00.000Z" }, { completionClosesAt: campaign.terms.signupClosesAt }])("rejects hostile member projection %j", patch => {

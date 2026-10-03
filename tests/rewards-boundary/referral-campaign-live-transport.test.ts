@@ -70,6 +70,52 @@ describe("saved campaign transport, mocked HTTP/authority only", () => {
     expect(f.dependencies.fetch).toHaveBeenCalledTimes(2);
     expect(f.dependencies.fetch.mock.calls[0]![1]?.body).toBe(f.dependencies.fetch.mock.calls[1]![1]?.body);
   });
+  it("reconciles unchanged create replay after the saved campaign is paused", async () => {
+    const f = fixture(), paused = { ...campaign, enrollmentPaused: true };
+    f.dependencies.fetch.mockRejectedValueOnce(new Error("lost creation receipt"))
+      .mockResolvedValueOnce(Response.json(paused, { status: 201 }));
+    await expect(f.transport.createVersion(versionInput, requestId, true)).rejects.toMatchObject({ attempted: true });
+    expect(await f.transport.createVersion(versionInput, requestId, true)).toEqual(paused);
+    expect(f.dependencies.fetch).toHaveBeenCalledTimes(2);
+    expect(f.dependencies.fetch.mock.calls[0]![1]?.body).toBe(f.dependencies.fetch.mock.calls[1]![1]?.body);
+    for (const [, init] of f.dependencies.fetch.mock.calls) expect(new Headers(init?.headers).get("x-request-id")).toBe(requestId);
+  });
+  it.each([
+    { campaignId: "00000000-0000-4000-8000-000000000099" }, { ruleVersion: 3 },
+    { startsAt: "2028-02-28T09:00:00.000Z" }, { signupClosesAt: "2028-02-29T09:00:00.000Z" },
+    { completionClosesAt: "2028-03-03T00:00:00.000Z" },
+  ])("paused create projection still rejects mismatched immutable terms %j", patch => {
+    const f = fixture();
+    f.dependencies.fetch.mockResolvedValue(Response.json({ ...campaign, enrollmentPaused: true, terms: { ...campaign.terms, ...patch } }, { status: 201 }));
+    return expect(f.transport.createVersion(versionInput, requestId, true)).rejects.toMatchObject({ code: "unavailable", attempted: true });
+  });
+  it.each([101, 200, 201])("campaign list transport enforces the API bound at %i maximum-width records", async length => {
+    const max = 2147483647, f = fixture(), campaigns = Array.from({ length }, (_, i) => ({
+      terms: { campaignId: "ffffffff-ffff-8fff-bfff-ffffffffffff", campaignVersion: max - i, ruleVersion: max,
+        startsAt: "9999-01-01T00:00:00.000Z", signupClosesAt: "9999-01-02T00:00:00.000Z", completionClosesAt: "9999-01-03T00:00:00.000Z",
+        rules: { enabled: true, sourcePoints: 1073741823, referredPoints: 1073741824, monthlyAwardCap: max, monthlyPointsCap: max,
+          fundingCeilingPoints: "9223372036854775807", campaignFundId: "ffffffff-ffff-8fff-bfff-ffffffffffff" } },
+      enrollmentPaused: false, createdAt: "9998-12-31T23:59:59.999Z",
+    }));
+    const body = JSON.stringify({ campaigns }, null, 2);
+    if (length === 200) {
+      // Both 10-digit point fields fit the pair limit; all other numbers,
+      // UUIDs and instants occupy their largest legal representation.
+      expect(Buffer.byteLength(JSON.stringify(campaigns[0]))).toBe(550);
+      expect(Buffer.byteLength(JSON.stringify({ campaigns }))).toBe(110215);
+      expect(Buffer.byteLength(body)).toBe(151023);
+      expect(Buffer.byteLength(body)).toBeGreaterThan(131072);
+    }
+    f.dependencies.fetch.mockResolvedValue(new Response(body, { headers: { "content-type": "application/json", "content-length": String(Buffer.byteLength(body)) } }));
+    if (length <= 200) expect(await f.transport.list()).toEqual({ campaigns });
+    else await expect(f.transport.list()).rejects.toMatchObject({ code: "unavailable" });
+  });
+  it.each(["declared", "streamed"])("campaign list rejects %s overflow above 256 KiB", async mode => {
+    const f = fixture(), limit = 262144, body = JSON.stringify({ campaigns: [campaign] });
+    f.dependencies.fetch.mockResolvedValue(new Response(mode === "streamed" ? body.padEnd(limit + 1, " ") : body,
+      { headers: { "content-type": "application/json", ...(mode === "declared" ? { "content-length": String(limit + 1) } : {}) } }));
+    await expect(f.transport.list()).rejects.toMatchObject({ code: "unavailable" });
+  });
   it("pause acknowledgement must name the exact saved version and paused state", async () => {
     const f = fixture();
     for (const item of [campaign, { ...campaign, enrollmentPaused: true, terms: { ...campaign.terms, campaignVersion: 2 } }]) {

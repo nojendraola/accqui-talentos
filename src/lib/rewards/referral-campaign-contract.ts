@@ -29,7 +29,7 @@ export const campaignRuleValues = z.unknown().transform((value, ctx) => {
 export const referralCampaignTerms = z.object({ campaignId: referralUuid, campaignVersion: version, ruleVersion: version,
   ...timing, rules: campaignRuleValues }).strict().refine(ordered);
 export const referralCampaign = z.object({ terms: referralCampaignTerms, enrollmentPaused: z.boolean(), createdAt: timestamp }).strict();
-export const referralCampaignList = z.object({ campaigns: z.array(referralCampaign).max(100) }).strict().refine(value =>
+export const referralCampaignList = z.object({ campaigns: z.array(referralCampaign).max(200) }).strict().refine(value =>
   new Set(value.campaigns.map(item => `${item.terms.campaignId}:${item.terms.campaignVersion}`)).size === value.campaigns.length);
 export const referralCampaignVersionInput = z.object({ campaignId: referralUuid, ruleVersion: version, ...timing, reason }).strict().refine(ordered);
 export const referralCampaignPauseInput = z.object({ campaignId: referralUuid, campaignVersion: version, reason }).strict();
