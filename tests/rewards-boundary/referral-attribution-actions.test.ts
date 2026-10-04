@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ claim: vi.fn() }));
+const mocks = vi.hoisted(() => ({ claim: vi.fn(), revalidate: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
 vi.mock("@/lib/rewards/referral-attribution", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/rewards/referral-attribution")>(),
   claimReferralAttribution: mocks.claim,
@@ -22,6 +23,7 @@ describe("explicit referral claim Server Action", () => {
     vi.stubEnv("REWARDS_REFERRAL_ATTRIBUTION_ENABLED", "TRUE");
     expect(await claimReferral(idle, form())).toMatchObject({ status: "failed" });
     expect(mocks.claim).not.toHaveBeenCalled();
+    expect(mocks.revalidate).not.toHaveBeenCalled();
   });
   it.each(["identity", "duplicate", "invalid-code", "invalid-key"])("refuses tampered form fields: %s", async (kind) => {
     const data = form();
@@ -39,6 +41,14 @@ describe("explicit referral claim Server Action", () => {
     expect(mocks.claim).toHaveBeenCalledWith({ code, idempotencyKey: key });
     expect(state.message).not.toContain("ignored-client-state");
     expect(state).not.toHaveProperty("points");
+    expect(mocks.revalidate).toHaveBeenCalledExactlyOnceWith("/app/referrals");
+  });
+  it("preserves the accepted claim if refreshing its view fails", async () => {
+    mocks.claim.mockResolvedValue({ status: "attributed" });
+    mocks.revalidate.mockImplementation(() => { throw new Error("private cache detail"); });
+    const state = await claimReferral(idle, form());
+    expect(state.status).toBe("attributed");
+    expect(JSON.stringify(state)).not.toContain("private cache detail");
   });
   it("offers reauthentication without dropping the validated code", async () => {
     mocks.claim.mockRejectedValue(new ReferralAttributionError("unauthenticated"));

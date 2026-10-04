@@ -489,3 +489,220 @@ Any project-scoped permission correction needs separate explicit approval and
 must disclose its cross-tenant staging scope. Do not rerun login or begin the
 positive journey until a concrete correction is accepted. Both hosted tests
 remain incomplete; production and existing points are unchanged.
+
+## Approved single-permission session experiment — 3 October
+
+The founder explicitly approved one project-scoped permission,
+`firebaseauth.users.createSession`, for the isolated staging web identity
+`accqui-club-e2e-web@accqui-rewards-staging.iam.gserviceaccount.com`, for no more
+than one hour and with removal after testing. This disclosed cross-tenant
+staging scope does not authorise account creation, editing or deletion, a
+broader predefined role, or any production change. The existing three-permission
+tenant binding is not promoted to the project.
+
+The bounded operator creates a separate one-permission custom role and an
+etag-protected conditional binding. The accepted grant expires at
+`2026-10-03T18:50:26.863Z`. Its `finally` path removes that exact membership,
+retires the temporary role, disables the isolated tenant, restores the paused
+web/API templates, and removes temporary private invocation/ID-token access.
+The grant was verified and subsequently removed, and the temporary role was
+retired. The run stopped before browser login, not at session-cookie issuance;
+neither the grant nor a successful preflight is a passed login receipt.
+
+Local preflight initially found an abandoned Unix proxy socket. Only its exact
+socket inode was removed after a connection was refused; no data file, running
+listener or cloud database was deleted. A replacement proxy uses an operator
+access token in memory, never an argv credential or downloadable key.
+
+The strict positive-readiness baseline then stopped because the retained
+synthetic fund and offers were not currently live. No fixture dates, funding or
+balances were altered. Login-only readiness is now explicitly separate from
+reward eligibility: it still verifies exact synthetic bindings, forced RLS,
+erased-primary history, zero consumer counters, offer ownership/capacity and the
+400 funded / 200 spent / 0 reserved / 200 available balance. It does not require
+spendability for a phase with every reward-write capability disabled. The
+default positive-readiness mode still requires live funding and offers, and
+reports `positiveFundingReady=false` / `positiveOffersReady=false` rather than
+reinterpreting expired terms as accepted.
+
+Do not begin the positive award/redemption journey, top up funding or extend
+fixture terms on this approval. Record the actual hosted result and independently
+verify cleanup before deciding any next permission or eligibility correction.
+
+### Stopped before login: expired isolated SQL access
+
+Private OpenID-only invocation became ready. The API's attempted read-only
+configuration revision `accqui-club-e2e-20261001-00016-4km` failed its unchanged
+deployment-contract startup probe. The operator therefore never thawed the web
+or reached browser login. The session-permission hypothesis remains untested.
+
+The exact initial-revision log projection returned `403`, `not authorized` and
+`cloudsql.instances.get`, without returning raw logs. Independent project-policy
+inspection found the existing API runtime `roles/cloudsql.client` binding is
+limited to the isolated instance and expired at `2026-10-03T00:00:00Z`. No SQL
+Admin role, project-wide client grant or expiry extension was applied.
+
+Recovery restored the desired partner-read flag to false, creating paused
+revision `00017-zjg`; it also cannot start with the expired SQL grant. Cloud Run
+still serves the previously ready `00015-wrh` at 100%. This is **not a successful
+healthy redeployment**. The independent read-only audit verified both the desired
+and serving API have empty write capabilities and partner reads off, the web is
+frozen with all nine features off, the tenant is disabled, both services remain
+private, the temporary project session binding is absent, its one-permission
+role is deleted, and temporary invocation/OpenID grants are absent.
+
+The retained read-only baseline still shows 400 funded / 200 spent / 0 reserved /
+200 available, zero consumer counters and preserved erased-primary history.
+There was no evidence submission, point award, redemption or production change.
+The local mock-only baseline-purpose regression suite passed 45 tests with zero
+failures/skips; those tests prove guard branching, not live login or new financial
+acceptance.
+
+Next user-only checkpoint: renew only the existing isolated-instance SQL Client
+access for a bounded test window, restore a healthy paused revision from the same
+accepted immutable image/probe, and rerun the no-points session test with the
+separately approved one-permission session grant. Restore the original expired
+SQL condition and remove temporary session/invocation grants afterwards. Do not
+retry the positive journey until its separate live-funding/offer prerequisites
+are approved and accepted.
+
+## Approved one-hour SQL/session renewal — 4 October
+
+The founder approved a one-hour staging-only renewal of the existing isolated
+SQL Client binding and the single project-scope session permission, followed by
+login-only acceptance and removal. GCP reauthentication completed; no production,
+Careers, account-data, funding, schema, offer-term or points change is included.
+
+The renewal operator was independently reviewed and its cleanup paths hardened:
+preserve the exact SQL instance/service restriction and fresh IAM etag; use one
+shared expiry; identify ownership of the temporary role with a unique creation
+marker and delete with its etag; revoke private invocation/OpenID grants even
+when startup fails; refuse configuration overwrites after a lost acknowledgement;
+and bound child termination/cleanup. Fifteen no-cloud scope and failure-path
+regressions passed, with zero failures or skips. They are not hosted acceptance.
+
+The first renewal expired at `2026-10-04T19:14:58.072Z`. The API successfully
+started paused revision `accqui-club-e2e-20261001-db1004` using the same
+`9309059…a4372` image, unchanged `/health/deployment-contract` probe, empty write
+capabilities and partner reads off. The prior failed startup prerequisite is
+resolved within that temporary access window; the window was not extended.
+
+The login child stopped at local browser launch before any hosted authentication
+request. A separate credential-free launch diagnostic classified a macOS process
+sandbox/Mach-lookup refusal, not a missing browser executable. No session-cookie
+RPC was reached, so the project-permission hypothesis remains unproven. A bounded
+outside-sandbox local launch request did not return an execution result; that
+pending request was stopped without starting a replacement cloud test. Explicit
+local browser-process permission is the next checkpoint. Do not call login
+passed or extend the authority window merely to work around that checkpoint.
+
+Independent teardown checks passed: tenant disabled; web `00012-bml` frozen and
+all nine features off; API desired/serving paused configuration on `db1004`;
+temporary session binding removed and its one-permission role soft-deleted;
+temporary invocation/OpenID grants absent; public invocation still refused; and
+the SQL binding's original expired condition restored. The paused revision passed
+startup **before** that restoration; future cold starts intentionally no longer
+have renewed SQL access. No award, spend or positive journey was performed.
+
+A separate read-only operator independently rechecked this exact state after the
+renewal operator exited. It passed with zero cloud mutations. The next run must
+not replay the successful startup restoration or other accepted financial tests.
+First establish browser launch without credentials/cloud calls, then resume only
+the unperformed login acceptance under a still-valid bounded authorisation.
+
+Read-only pre-renewal fixture reconciliation remained 400 funded / 200 spent /
+0 reserved / 200 available. The positive fund and offers remain expired and were
+not reinterpreted or extended. Audit receipt:
+`outputs/accqui-isolated-renewal-test-2026-10-04.json` in the parent workspace.
+
+## Hosted login passed and cleanup accepted — latest 4 October checkpoint
+
+This supersedes the local-browser/session-acceptance blocker above, not the
+unperformed positive rent/redemption journey or extension release gates.
+
+The user approved temporary local headless-browser execution outside the
+sandbox. Its credential-free probe passed with zero cloud calls. A separately
+reviewed resume reused healthy `db1004`, the same immutable images and unchanged
+startup probe. The original deadline `2026-10-04T19:14:58.072Z` was preserved;
+no fresh hour or duplicate startup-restoration deployment was performed.
+Seventeen no-cloud guard checks had passed; they were not rerun here.
+
+The genuine hosted `login-access` browser run passed **58 checks**, including
+secure GCP sessions and member/business isolation, without HTTP fixture
+interception. The accepted runtime sources remain web `1174270962ba3cd4c842666726bc4403d4905872`
+and API `f189a1e993c04c9f7630e7ef601f76997f6c6a8b`. This does not certify
+the later extension/campaign source, a verified renter, new points, merchant
+honour or a complete production release. There were zero new awards or spends.
+
+Read-only before/after reconciliation passed: retained renters are still
+unverified and zero-balance, the erased primary's history is preserved, and
+the fund remains 400 funded / 200 spent / 0 reserved / 200 available. Its live
+funding and offers remain expired; no dates, capacity, funding or records were
+changed to manufacture positive eligibility.
+
+Both operator cleanup and a separate actual read-only audit passed. Exact paused
+ready revisions are API `accqui-club-e2e-20261001-00020-8qf` and web
+`accqui-club-web-e2e-20261001-00014-v9c`: tenant disabled, web frozen/all nine
+features off, API capabilities empty and partner reads off. The original
+expired instance-scoped SQL condition is restored. Both temporary
+session-cookie roles are soft-deleted, their bindings absent, and private
+invocation/OpenID test grants removed. Public invocation remains refused.
+Healthy startup was accepted before SQL revocation, not a promise of access
+on future cold starts.
+
+The user subsequently requested the fastest parallel website release.
+Non-overlapping release/provider audits reused existing implementation and CI
+instead of rebuilding it. Fresh public GETs returned 200 for Rewards landing
+and sign-in, the main homepage and Events. The live catalogue contains all
+16 partners and 22 offers, no synthetic labels; all 16 have usable coordinates.
+Production still serves its prior accepted images. The six-PR source stack has
+current green application gates, but pending migration/grant, positive journey,
+provider/funding, policy/consent and candidate/rollback acceptance remain real
+conditions on promotion. The exact outbox product-routing gap is being fixed
+in a disjoint worktree, not by enabling mail or widening `/api/internal`.
+
+Audit receipt in the parent workspace:
+`outputs/accqui-isolated-hosted-login-2026-10-04.json`. Preserve prior attempt
+receipts. Do not repeat the accepted login/startup or financial HTTP jobs to
+resolve a funding, issuer, provider or rollout prerequisite.
+
+### Source consolidation and dispatcher guard — 4 October
+
+Under the latest request to finish and release, reviewed source was consolidated
+without activating production. API PR #51 merged as
+`88bdd998e6338202f4fd07370d9fb7a5834aee64`, #52 as
+`f2e1fd9359bc442d90852d21abe8530ae1468305`, and #53 as
+`55d95daa48aaf60c8b522396016daf706d512209`. Web PR #158 merged as
+`84d6be96192d61a330a70b4a214a6adf4244e6e7` and #159 as
+`12165290c4fc9d3fabf510ad8953157a7b12c9b9`. Each merge carries
+`[skip netlify]`; no release hook, schema, service, traffic or feature change was
+made by consolidation. All merged API-head CI workflows passed. Foundation
+PRs #50/#157 were already incorporated and were not merged again.
+
+The independent dispatcher worker's exact product route and pre-claim GCP guard
+were reviewed and integrated at `6ba1837d3fc09206eb142f6730a1c6489d5b2270`.
+Only `/api/internal/outbox-dispatch` is admitted on Rewards, not its children or
+the internal prefix. Real cron authentication remains first; the exact disabled
+kill switch remains a no-op. Enabled Rewards dispatch checks product-surface
+consistency and the full existing Cloud SQL selector before constructing its
+single repository. Invalid configuration returns a safe 503 without claiming
+rows or constructing Supabase. The global rollback selector and legacy
+main/Careers behavior are not changed. Consent refusal remains terminal; this
+does not approve or deliver a campaign.
+
+The parent updated one affected old consent-test persistence mock; this is not a
+relaxed runtime check. All 111 focused tests across four files passed, including
+the real selector/Cloud SQL repository with database, identity verification and
+mail transports mocked. Whole-web and e2e TypeScript, scoped ESLint and
+`git diff --check` passed. These checks do not prove hosted scheduler invocation,
+provider delivery, current consent or a live campaign. The current web PR #160
+must pass its new-head CI and review before promotion.
+
+An exact clean archive of API main `55d95da` has the same source tree as accepted
+head `035ed3096cab3a9f77fc0e7cd9c794c4d59820d3`; it was submitted to Cloud Build
+`83c8a445-c04b-40cf-aaca-15e6aaeb218f` with `_APPLY=0`, using the existing
+dedicated production builder. The build/push pipeline cannot deploy on this
+configuration. Record its actual result and immutable digest before using it.
+No migrations, traffic switch, top-up, live mail, native issuance or production
+authority change occurred. A separate bounded synthetic positive-test window
+was requested; absent that acceptance, do not present the release as complete.

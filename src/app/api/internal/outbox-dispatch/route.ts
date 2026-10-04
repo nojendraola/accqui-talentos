@@ -23,9 +23,14 @@ import { EMAIL_TEMPLATES } from "@/lib/email/templates";
 import { REWARDS_PROMOTIONAL_TEMPLATE_KEY } from "@/lib/email/rewards-promotional-template";
 import { authorizeCronRequest } from "@/lib/internal/cron-auth";
 import { checkMarketingDispatch } from "@/lib/messaging/marketing-dispatch";
+import { assertProductSurfaceConfiguration } from "@/lib/product-surface";
+import { platformCloudSqlExecutor } from "@/lib/platform/cloud-sql";
+import { CloudSqlMessagingRepository } from "@/lib/messaging/cloud-sql";
 import {
   messagingRepository,
+  resolveMessagingStore,
   type ClaimedOutboxRow,
+  type MessagingRepository,
   type OutboxPatch,
 } from "@/lib/messaging";
 
@@ -73,12 +78,13 @@ function rowVars(row: ClaimedOutboxRow): Record<string, unknown> {
  * 15-minute recovery clock does.
  */
 async function updateRow(
+  repository: MessagingRepository,
   id: string,
   patch: OutboxPatch,
 ): Promise<boolean> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      await messagingRepository().updateOutbox(id, patch);
+      await repository.updateOutbox(id, patch);
       return true;
     } catch (error) {
       console.error(
@@ -106,6 +112,25 @@ export async function POST(request: Request): Promise<Response> {
     return json({ enabled: false });
   }
 
+  // Dispatcher-only authority: never let an enabled Rewards job fall back to
+  // legacy rows. Validate once before constructing either store, then reuse the
+  // same repository for recovery, claims and every bookkeeping retry.
+  let rewardsStore = false;
+  try {
+    const surface = assertProductSurfaceConfiguration(process.env);
+    const invalidSurface = [process.env.ACCQUI_PRODUCT_SURFACE, process.env.NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE]
+      .some(value => value?.trim() && !["main", "careers", "rewards"].includes(value.trim().toLowerCase()));
+    if (invalidSurface) throw new Error("Invalid product surface.");
+    if (surface === "rewards") {
+      if (resolveMessagingStore(process.env) !== "cloud-sql") throw new Error("Invalid Rewards messaging store.");
+      rewardsStore = true;
+    }
+  } catch {
+    return Response.json({ error: "Outbox configuration unavailable." }, {
+      status: 503, headers: { "Cache-Control": "no-store" },
+    });
+  }
+
   const now = Date.now();
   const nowIso = new Date(now).toISOString();
 
@@ -118,8 +143,12 @@ export async function POST(request: Request): Promise<Response> {
   // manual fiddling; recover it too rather than leaving it stuck forever.
   const stuckCutoff = new Date(now - STUCK_AFTER_MINUTES * 60_000).toISOString();
   let claim: Awaited<ReturnType<ReturnType<typeof messagingRepository>["claimDue"]>>;
+  let repository: MessagingRepository;
   try {
-    claim = await messagingRepository().claimDue({
+    repository = rewardsStore
+      ? new CloudSqlMessagingRepository(platformCloudSqlExecutor())
+      : messagingRepository();
+    claim = await repository.claimDue({
       now: nowIso,
       stuckBefore: stuckCutoff,
       limit: CLAIM_LIMIT,
@@ -160,7 +189,7 @@ export async function POST(request: Request): Promise<Response> {
         if (!decision.allowed) {
           // A denied/unknown grant is NOT a provider failure or a sent row.
           // Never automatically resurrect it after later permission changes.
-          if (!await updateRow(row.id, { status: "failed", error: decision.code, nextAttemptAt: null })) terminalSettlementFailures += 1;
+          if (!await updateRow(repository, row.id, { status: "failed", error: decision.code, nextAttemptAt: null })) terminalSettlementFailures += 1;
           failed += 1;
           continue;
         }
@@ -178,10 +207,10 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     if (typeof outcome === "object" && outcome.outcome === "refused") {
-      if (!await updateRow(row.id, { status: "failed", error: outcome.code, nextAttemptAt: null })) terminalSettlementFailures += 1;
+      if (!await updateRow(repository, row.id, { status: "failed", error: outcome.code, nextAttemptAt: null })) terminalSettlementFailures += 1;
       failed += 1;
     } else if (outcome === "sent") {
-      await updateRow(row.id, {
+      await updateRow(repository, row.id, {
         status: "sent",
         sentAt: new Date().toISOString(),
         error: null,
@@ -192,10 +221,10 @@ export async function POST(request: Request): Promise<Response> {
       // unconfigured. Either way nothing was delivered — that must surface
       // as a failure the admin can see, never vanish as a phantom success.
       // The matching email_sends row records precisely which case it was.
-      await updateRow(row.id, { status: "failed", error: "template paused" });
+      await updateRow(repository, row.id, { status: "failed", error: "template paused" });
       failed += 1;
     } else if (failureDetail?.startsWith("Unknown template key")) {
-      await updateRow(row.id, {
+      await updateRow(repository, row.id, {
         status: "failed",
         attempts: row.attempts + 1,
         error: failureDetail,
@@ -205,7 +234,7 @@ export async function POST(request: Request): Promise<Response> {
       const attempts = row.attempts + 1;
       const errorMsg = failureDetail ?? "Send failed (see email_sends for detail).";
       if (attempts >= MAX_ATTEMPTS) {
-        await updateRow(row.id, {
+        await updateRow(repository, row.id, {
           status: "failed",
           attempts,
           error: errorMsg,
@@ -217,7 +246,7 @@ export async function POST(request: Request): Promise<Response> {
         const nextAttemptAt = new Date(
           Date.now() + 2 ** attempts * BACKOFF_BASE_MINUTES * 60_000,
         ).toISOString();
-        await updateRow(row.id, {
+        await updateRow(repository, row.id, {
           status: "queued",
           attempts,
           nextAttemptAt,

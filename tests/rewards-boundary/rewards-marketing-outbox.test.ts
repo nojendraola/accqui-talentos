@@ -3,7 +3,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ authorize: vi.fn(), send: vi.fn(), claim: vi.fn(), update: vi.fn() }));
 vi.mock("@/lib/internal/cron-auth", () => ({ authorizeCronRequest: mocks.authorize }));
 vi.mock("@/lib/email/resend", () => ({ sendByTemplateKey: mocks.send }));
-vi.mock("@/lib/messaging", () => ({ messagingRepository: () => ({ claimDue: mocks.claim, updateOutbox: mocks.update }) }));
+// This suite isolates consent behavior. The separate store-guard integration
+// suite exercises the real selector and refuses every legacy/invalid setting.
+vi.mock("@/lib/messaging", () => ({
+  resolveMessagingStore: () => "cloud-sql",
+  messagingRepository: () => ({ claimDue: mocks.claim, updateOutbox: mocks.update }),
+}));
+vi.mock("@/lib/platform/cloud-sql", () => ({ platformCloudSqlExecutor: () => ({}) }));
+vi.mock("@/lib/messaging/cloud-sql", () => ({
+  CloudSqlMessagingRepository: class {
+    claimDue = mocks.claim;
+    updateOutbox = mocks.update;
+  },
+}));
 import { POST } from "@/app/api/internal/outbox-dispatch/route";
 
 beforeEach(() => {

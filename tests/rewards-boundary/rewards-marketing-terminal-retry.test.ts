@@ -5,7 +5,16 @@ const mocks = vi.hoisted(() => ({ provider: vi.fn(), render: vi.fn(), record: vi
 vi.mock("resend", () => ({ Resend: class { emails = { send: mocks.provider }; } }));
 vi.mock("@/lib/email/template-loader", () => ({ renderWithOverrides: mocks.render }));
 vi.mock("@/lib/internal/cron-auth", () => ({ authorizeCronRequest: async () => true }));
-vi.mock("@/lib/messaging", () => ({ messagingRepository: () => ({ claimDue: mocks.claim, updateOutbox: mocks.update, recordSend: mocks.record }) }));
+// This persistence double isolates terminal consent/retry semantics. The real
+// GCP selector and invalid-store refusals have their own integration suite.
+vi.mock("@/lib/messaging", () => ({ resolveMessagingStore: () => "cloud-sql", messagingRepository: () => ({ claimDue: mocks.claim, updateOutbox: mocks.update, recordSend: mocks.record }) }));
+vi.mock("@/lib/platform/cloud-sql", () => ({ platformCloudSqlExecutor: () => ({}) }));
+vi.mock("@/lib/messaging/cloud-sql", () => ({
+  CloudSqlMessagingRepository: class {
+    claimDue = mocks.claim;
+    updateOutbox = mocks.update;
+  },
+}));
 import * as dispatch from "@/lib/messaging/marketing-dispatch";
 import { POST } from "@/app/api/internal/outbox-dispatch/route";
 

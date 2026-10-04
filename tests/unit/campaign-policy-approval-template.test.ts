@@ -63,6 +63,22 @@ describe("local approval evidence reuses the production promotional renderer (of
     expect(result.localEvidenceMatches).toBe(false);
     expect(result.codes).toContain("TEMPLATE_DIGEST_MISMATCH");
   });
+  it("rejects pinned subjects outside the existing production draft contract", () => {
+    for (const subject of [" Synthetic review", "Synthetic review ", "   ",
+      "Synthetic\r\nInjected: value", "Synthetic\tvalue", "Synthetic\u0000value", "Synthetic\u007fvalue"]) {
+      expect(() => campaignDraft({ ...draft, subject })).toThrow("Rewards campaign delivery is not permitted.");
+      const f = fixture();
+      const templateBytes = bytes({ ...JSON.parse(productionArtifact().toString("utf8")), subject });
+      const decisionBytes = bytes({ ...JSON.parse(f.input.decisionBytes.toString("utf8")),
+        templateSha256: sha(templateBytes) });
+      Object.assign(f.input, { decisionBytes, decisionSha256: sha(decisionBytes),
+        reviewedTemplateBytes: templateBytes, actualTemplateBytes: templateBytes });
+      const result = reconcileCampaignApproval(f.input, f.context, Date.parse("2026-10-03T12:00:00.000Z"));
+      expect(result.localEvidenceMatches).toBe(false);
+      expect(result.codes).toContain("TEMPLATE_BYTES_INVALID");
+      expect(result.sendPermitted).toBe(false);
+    }
+  });
   it("even matching local assertions cannot bypass the real checked-in policy gate", () => {
     expect(registry.REWARDS_POLICIES_REQUIRE_REVIEW).toBe(true);
     expect(() => requireRewardsCampaignConfiguration({ ACCQUI_PRODUCT_SURFACE: "rewards",

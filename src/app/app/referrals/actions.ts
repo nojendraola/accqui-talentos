@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import {
   isReferralAttributionEnabled,
   parseReferralClaimForm,
@@ -18,6 +19,9 @@ export async function claimReferral(_previous: ReferralClaimState, formData: For
   if (!input) return { status: "failed", message: "Enter a valid referral code and try again." };
   try {
     const result = await claimReferralAttribution(input);
+    // Read the enrollment committed atomically with first attribution in this
+    // same action response. A cache failure must not undo an accepted receipt.
+    try { revalidatePath("/app/referrals"); } catch { /* Explicit reload can recover the view. */ }
     return {
       status: result.status,
       message: result.status === "attributed"

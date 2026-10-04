@@ -4,8 +4,17 @@ import type { TemplateOverride } from "@/lib/messaging/contract";
 
 const sender = vi.hoisted(() => ({ provider: vi.fn(), record: vi.fn(), override: vi.fn(), claim: vi.fn(), update: vi.fn() }));
 vi.mock("resend", () => ({ Resend: class { emails = { send: sender.provider }; } }));
-vi.mock("@/lib/messaging", () => ({ messagingRepository: () => ({ recordSend: sender.record, getTemplateOverride: sender.override,
+// Consent/provider behavior is isolated here; the real pre-claim selector is
+// covered separately by rewards-outbox-store-guard.integration.test.ts.
+vi.mock("@/lib/messaging", () => ({ resolveMessagingStore: () => "cloud-sql", messagingRepository: () => ({ recordSend: sender.record, getTemplateOverride: sender.override,
   claimDue: sender.claim, updateOutbox: sender.update }) }));
+vi.mock("@/lib/platform/cloud-sql", () => ({ platformCloudSqlExecutor: () => ({}) }));
+vi.mock("@/lib/messaging/cloud-sql", () => ({
+  CloudSqlMessagingRepository: class {
+    claimDue = sender.claim;
+    updateOutbox = sender.update;
+  },
+}));
 vi.mock("@/lib/internal/cron-auth", () => ({ authorizeCronRequest: async () => true }));
 
 // Offline owner-review seam only. Checked-in policy review remains required.

@@ -1,5 +1,50 @@
 # Rewards extension integration — 3 October 2026
 
+## Latest campaign increment — integrated locally, not deployed
+
+Five disjoint workstreams completed this wave: durable campaign storage,
+deadline-aware award execution, saved admin/member screens, combined real
+PostgreSQL QA, and read-only release/dependency audit. The integration owner
+assembled reviewed commits without rebuilding the existing ledger, attribution,
+Daily workspace, Club, consent/outbox, radius discovery or wallet generators.
+
+Web source `14eeca5`: **1,637 Rewards tests passed across 86 files**, strict
+TypeScript and scoped Next lint/trust/whitespace checks passed; a clean GCP
+Rewards-selected production build passed. Responsive checks used cached offline
+Chromium at 320/390/768/1440px, not hosted login or physical wallet devices.
+
+API source `6816b826d5fb43690c7b8365a8402d88d9653475`: **1,370 backend tests
+passed**, whole-backend strict TypeScript, scoped recommended TypeScript lint
+and API/worker/acceptance bundles passed. Five integrated real local PostgreSQL
+checks passed over schema 001–039, with FORCE RLS and the actual non-owner role.
+The generic Node suite does not run the separate opt-in PostgreSQL acceptance.
+
+Super Admin can configure immutable campaign versions from an existing approved
+earning rule, with explicit start, signup cutoff and **one shared later completion
+cutoff**. First attribution enrolls atomically; replays cannot backfill enrollment
+or change rewards. Members see their own authoritative progress. Pausing stops
+new enrollment, not completion rights. Qualification requires trusted verified
+rent and business-honoured redemption clocks before the shared cutoff.
+
+Award SQL rechecks the original terms and qualification inside settlement, using
+the existing funded ledger and exactly-once family. The private campaign executor
+accepts only a pair/request UUID and remains off without reviewed current finance
+approval and person-risk providers. Publication is not funding or an award.
+Automatic async award triggering remains unwired, not presented as complete.
+
+Next source review stack: existing API #51 / web #158, accumulated extension
+foundation, then the narrow campaign increment. The foundation incorporates
+API #50 / web #157; do not merge or rebuild them separately. New draft PRs and
+web merge tips must carry `[skip netlify]`; current checks at each final head
+and shared authentication/Events review are required before consolidation.
+The cumulative foundation is not a campaign-only diff.
+
+Remaining live gates: secure wallet issuer setup and physical devices; campaign
+owner/consent policy; current referral approval/risk providers and automatic
+trigger identity; Super Admin-selected values/caps/funded pool; hosted auth and
+isolation; reviewed exact migrations and controlled rollout. No cloud changes,
+live awards, real emails or native passes were made in this wave.
+
 ## Authority and scope
 
 Local implementation requested by Ola: finish remaining Rewards functionality,
@@ -7,7 +52,9 @@ including radius discovery, Super Admin Club activity, promotional campaigns,
 native wallet passes and referral awards, using disjoint agent worktrees and
 integrating existing code instead of rebuilding it. Six agents were used. This
 is not permission to deploy cloud resources, send real email, issue real passes,
-fund or credit points, push branches, open PRs or merge into shared main.
+or fund or credit points. The later request authorises worktrees and source
+consolidation; new PRs are preparation only until the complete stack passes
+current review and CI. Do not bypass deployment-skip or merge gates.
 
 Production, Careers, Property AI/move-in, visits, open banking, banking and
 Events are unchanged. GCP Rewards identity remains the integration boundary.
@@ -261,3 +308,37 @@ lexicon and whitespace checks passed. A clean credential-free Rewards/GCP
 `next build --webpack` at exact web source `5c7b12d` passed with 82 generated
 static pages. The build-only checkout reused cached dependencies; no installation,
 credentials, cloud deployment or authority changes were involved.
+
+### Persisted campaign integration and parallel source QA
+
+The historical draft-only timing entries above have been superseded locally by
+the persisted campaign increment in web source `40e9130` and API source
+`69d0b80`. Immutable enrollment, shared campaign deadlines, pause, own-member
+progress and independently guarded execution are implemented behind default-off
+selectors. API candidate migrations 038/039 are **not hosted approvals**.
+
+Web source `40e9130` passed **1,653 Rewards tests in 86 files**, application and
+e2e TypeScript and a fresh credential-free/default-off GCP production build.
+Its campaign retry state stays locked after an uncertain committed mutation;
+paused creation replay accepts only matching immutable terms; list transport
+enforces 200 records and 256 KiB response bounds. The Events refund-policy test
+now checks the actual policy link and statutory-rights copy, not obsolete exact
+copy. This is a test correction, not a payment behavior change.
+
+API source `69d0b80` passed **1,436 synthetic backend tests**, strict TypeScript,
+43 source/cloud-contract checks and API/worker/acceptance bundles. Actual
+campaign PostgreSQL acceptance separately passed five checks in an owned
+disposable cluster with cleanup. Disposable CI role prerequisites are fixed
+without changes to accepted migrations or production grants. Independent
+agents separately passed seven workspace and 17 referral PostgreSQL fixture
+checks, preserving grants and rollback assertions. Stacked-CI readiness found
+that backend #53 requires base-branch ancestry consolidation before fresh CI;
+earlier remote-head receipts are not final acceptance. Both main branches are
+unprotected, so the integration owner must explicitly enforce every check.
+
+The existing source-only draft stack remains API #51 → #52 → #53 and web
+#158 → #159 → #160. No duplicate review or rebuilding is needed. Hold main
+until fresh full CI, cumulative review and hosting suppression are verified;
+mark every web merge `[skip netlify]`, never `[skip ci]`. Real approval/risk
+providers, automatic award-trigger wiring, funding/consent, hosted auth and
+wallet issuer/device acceptance remain independent live-release gates.

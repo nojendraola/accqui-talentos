@@ -218,6 +218,11 @@ export function productRouteDecision(
     if (COMMON_API_PREFIXES.some((prefix) => exactOrChild(pathname, prefix))) {
       return { action: "allow" };
     }
+    if (surface === "rewards" && pathname === "/api/internal/outbox-dispatch") {
+      // Admit only the existing scheduler endpoint. Its POST handler retains
+      // authority over cron authentication, the kill switch and dispatch consent.
+      return { action: "allow" };
+    }
     const prefixes = surface === "careers" ? CAREERS_API_PREFIXES : REWARDS_API_PREFIXES;
     return prefixes.some((prefix) => exactOrChild(pathname, prefix))
       ? { action: "allow" }

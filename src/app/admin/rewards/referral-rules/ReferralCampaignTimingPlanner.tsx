@@ -17,7 +17,7 @@ export function ReferralCampaignTimingPlanner() {
     <h2 id={`${id}-timing-title`}>Draft campaign timing</h2>
     <p className="rw-notice" id={`${id}-local-notice`}>
       Local preview only: not saved or scheduled. This draft is held in this page&apos;s memory and is lost when you leave or reload.
-      It does not enroll friends, establish qualification or authorise awards. The existing backend rule transport has no scheduling fields or endpoint.
+      It does not enroll friends, establish qualification or authorise awards. Saving a schedule uses the separate campaign editor when that control is enabled.
     </p>
     <p className="rw-muted">Set a campaign start, a signup closing deadline and one later completion deadline for every enrolled friend.
       The shared grace period runs from signup closing to completion closing, never from an individual friend&apos;s signup.

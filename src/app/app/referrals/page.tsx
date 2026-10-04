@@ -10,6 +10,8 @@ import {
   type ReferralSummary,
 } from "@/lib/rewards/referral-attribution-contract";
 import { getReferralAttributionSummary, ReferralAttributionError } from "@/lib/rewards/referral-attribution";
+import { ReferralCampaignProgress } from "@/components/rewards/ReferralCampaignProgress";
+import { referralCampaignsEnabled } from "@/lib/rewards/referral-campaign-transport";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Referrals", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -37,5 +39,6 @@ export default async function ReferralsPage({ searchParams }: {
   return <>
     <div className="rewards-page-head"><div><span>Your invitation</span><h1>Referrals</h1><p>Share your own link, or explicitly record a code someone shared with you.</p></div></div>
     <ReferralAttributionPanel summary={summary} incomingCode={incomingCode} invalidLink={ref !== undefined && !parsed.success} idempotencyKey={randomUUID()} />
+    {referralCampaignsEnabled() ? <ReferralCampaignProgress /> : null}
   </>;
 }
