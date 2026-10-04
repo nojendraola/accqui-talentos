@@ -2,6 +2,7 @@ import "server-only";
 
 import { pointsActivity, rewardPartners, type PointsActivity, type RewardPartner } from "./catalogue";
 import { getRewardsSnapshot, type LiveCatalogueOffer } from "./gateway";
+import { discoveryVenueCoordinates } from "./discovery-radius";
 
 export type RewardJourneyView = {
   id: string;
@@ -97,6 +98,7 @@ export async function getRewardsViewModel(): Promise<RewardsViewModel> {
         slug: partner.id,
         name: partner.name,
         category: partner.category,
+        locations: discoveryVenueCoordinates(partner.locations),
         distance: primary ? primary.postcode.trim().split(/\s+/)[0] : "Local",
         area: primary ? `${primary.address}, ${primary.postcode}` : "Location available in the app",
         headline: partner.featuredOffer?.title ?? `Earn ${partner.pointsPerVisit.toLocaleString()} points per visit`,

@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { productSurface } from "@/lib/product-surface";
+import { REWARDS_POLICIES_REQUIRE_REVIEW } from "@/lib/legal/rewards-policies";
 import { RETENTION_POLICY } from "@/lib/constants/uploads";
 import { DESK_RETENTION_MONTHS } from "@/lib/offers-desk/catalogue";
 import { LEGAL, legalLine } from "@/lib/legal";
@@ -18,6 +21,7 @@ export const metadata: Metadata = buildMetadata({
 });
 
 export default function PrivacyPage() {
+  if (productSurface() === "rewards" && !REWARDS_POLICIES_REQUIRE_REVIEW) redirect("/legal/privacy");
   return (
     <div className="dsgn-play">
       <a href="#main" className="play-skip">Skip to content</a>

@@ -15,6 +15,8 @@
 import { siteOrigin } from "@/lib/seo";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { suppressEmail } from "@/lib/email/suppression";
+import { marketingSurface } from "@/lib/messaging/marketing-contract";
+import { handleMarketingUnsubscribe, marketingUnsubscribeEntry } from "@/lib/messaging/marketing-unsubscribe";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -59,6 +61,7 @@ async function suppressByToken(token: string): Promise<void> {
 
 // One-click unsubscribe (RFC 8058). Always 200, regardless of token validity.
 export async function POST(req: Request): Promise<Response> {
+  if (marketingSurface(process.env) !== "legacy") return handleMarketingUnsubscribe(req);
   await suppressByToken(readToken(req));
   return new Response(null, { status: 200 });
 }
@@ -66,6 +69,11 @@ export async function POST(req: Request): Promise<Response> {
 // Human-facing link. Suppress (idempotent) then redirect to the confirmation
 // page, which renders success vs neutral copy and carries noindex.
 export async function GET(req: Request): Promise<Response> {
+  if (marketingSurface(process.env) !== "legacy") {
+    // Link GETs and scanners never unsubscribe Rewards members. The page asks
+    // for explicit POST; the signed capability is scoped to marketing only.
+    return marketingUnsubscribeEntry(req);
+  }
   const token = readToken(req);
   await suppressByToken(token);
 

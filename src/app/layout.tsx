@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Inter, DM_Serif_Display, Outfit } from "next/font/google";
 import { CookieBanner } from "@/components/CookieBanner";
+import { EssentialCookieNotice } from "@/components/legal/EssentialCookieNotice";
+import { productSurface } from "@/lib/product-surface";
 import { HashSessionHandler } from "@/components/portal/HashSessionHandler";
 import {
   browserIdentityMode,
@@ -38,6 +40,7 @@ import "./designs/play/giveaway.css";
 import "./designs/rewards.css";
 import "./designs/rewards-home.css";
 import "./designs/public-marketplace.css";
+import "./legal/policies.css";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -176,7 +179,7 @@ export default function RootLayout({
             self-heals, not just /portal. No-op when the hash is empty. */}
         {usesSupabaseIdentity && <HashSessionHandler />}
         {children}
-        <CookieBanner />
+        {productSurface() === "careers" ? <CookieBanner /> : <EssentialCookieNotice />}
         {/* JSON-LD structured data: Organization + WebSite. Rendered server-
             side, never re-renders on the client — no hydration risk.
             Helps Google Knowledge Panel + rich-snippet eligibility. */}

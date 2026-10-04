@@ -8,6 +8,7 @@ import {
 } from "./api-credential";
 import { discoveryState, favouriteInput, favouriteState } from "./favourites";
 import { type ConfirmedVisitCheckIn, visitCheckInInput } from "./visits";
+import { validDiscoveryCoordinates } from "./discovery-radius";
 
 export type LivePointsBalance = {
   available: number;
@@ -37,6 +38,8 @@ export type LiveCatalogueLocation = {
   address: string;
   postcode: string;
   primary: boolean;
+  latitude?: number;
+  longitude?: number;
 };
 
 export type LiveCatalogueOffer = {
@@ -506,6 +509,12 @@ function parsePartners(value: unknown): LiveCataloguePartner[] {
         address: text(location.address, "location address"),
         postcode: text(location.postcode, "location postcode"),
         primary: location.primary === true,
+        // Keep venue coordinates only as a valid pair. Bad/missing coordinates
+        // make distance unavailable, without hiding the partner or its offers.
+        ...(validDiscoveryCoordinates(location) ? {
+          latitude: location.latitude,
+          longitude: location.longitude,
+        } : {}),
       };
     });
     return {

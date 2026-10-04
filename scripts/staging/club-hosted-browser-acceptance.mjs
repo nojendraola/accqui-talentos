@@ -13,8 +13,8 @@ export const TARGET = Object.freeze({ projectId: "accqui-rewards-staging", tenan
   origin: WEB_ORIGIN, service: SERVICE_NAME, sqlInstance: "accqui-club-e2e-20261001", database: "accqui",
   bucket: "accqui-rewards-staging-club-e2e-20261001", ceilingPoints: 1450, awardPoints: 200, spendPoints: 200 });
 const API_SERVICE = "accqui-club-e2e-20261001";
-const WEB_SOURCE = "882fdaa961fc5c2e57f4873e418b62de253f8283";
-const GUARD_SOURCE = "a1cb971fa4a7764ee3e20072bba7523201319ac8";
+const WEB_SOURCE = "1174270962ba3cd4c842666726bc4403d4905872";
+const GUARD_SOURCE = "1174270962ba3cd4c842666726bc4403d4905872";
 const API_SOURCE = "f189a1e993c04c9f7630e7ef601f76997f6c6a8b";
 const API_DIGEST = "9309059ec5f27c4cd46f58b916fbce50627608c02cc99b503eca8b4f032a4372";
 const REGISTRY = "europe-west2-docker.pkg.dev/accqui-rewards-staging/accqui-rewards/";

@@ -1,3 +1,5 @@
+import type { DiscoveryCoordinates } from "./discovery-radius";
+
 export type RewardPartner = {
   slug: string;
   name: string;
@@ -11,6 +13,8 @@ export type RewardPartner = {
   repeatVisit: string;
   officialBrand?: OfficialPartnerBrand;
   google?: GooglePlaceEnrichment;
+  /** Validated public business venues only; never a member/home location. */
+  locations?: readonly DiscoveryCoordinates[];
 };
 
 export type OfficialPartnerBrand = {

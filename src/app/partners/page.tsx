@@ -56,6 +56,6 @@ export default function PartnersPage() {
 
     <section className="pw-close"><p className="pw-eyebrow">Partner with Accqui</p><h2>Bring renters a reason to choose you.</h2><p>Tell us whether you run a local business or organise events. We’ll discuss the right launch path.</p><div className="pw-actions"><a className="pw-button pw-button--mint" href="mailto:partners@accqui.com?subject=Accqui%20partner%20enquiry">Start the conversation <ArrowRight size={17} /></a><Link className="pw-button pw-button--ghost" href="/partners/portal">Open secure portal</Link></div></section>
 
-    <footer className="pw-footer"><Logo variant="wordmark" tone="paper" size="lg" ariaLabel="Accqui home" /><p>More from rent. More for everyone around it.</p><div><Link href="/">For renters</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><a href="mailto:partners@accqui.com">partners@accqui.com</a></div></footer>
+    <footer className="pw-footer"><Logo variant="wordmark" tone="paper" size="lg" ariaLabel="Accqui home" /><p>More from rent. More for everyone around it.</p><div><Link href="/">For renters</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/legal">Policy preview</Link><Link href="/cookies">Cookie settings</Link><a href="mailto:partners@accqui.com">partners@accqui.com</a></div></footer>
   </main>;
 }

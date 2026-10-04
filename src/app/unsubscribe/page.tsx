@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { suppressEmail } from "@/lib/email/suppression";
+import { marketingSurface } from "@/lib/messaging/marketing-contract";
+import { readMarketingUnsubscribeToken } from "@/lib/messaging/marketing-unsubscribe";
 
 // Public unsubscribe confirmation page. Keyed entirely off ?token. No auth.
 //
@@ -18,6 +20,7 @@ export const metadata: Metadata = buildMetadata({
   path: "/unsubscribe",
   noindex: true,
 });
+if (marketingSurface(process.env) !== "legacy") metadata.referrer = "no-referrer";
 
 // Reading ?token and writing to the DB at render time both opt this route into
 // dynamic rendering; make that explicit so it is never statically cached.
@@ -83,6 +86,27 @@ export default async function UnsubscribePage({
   // Only a single string token is valid. Arrays (?token=a&token=b) and missing
   // values fall through to the neutral message.
   const token = typeof raw === "string" ? raw.trim() : "";
+
+  if (marketingSurface(process.env) !== "legacy") {
+    let valid = false;
+    try { readMarketingUnsubscribeToken(token); valid = true; } catch { /* No token/PII/error output. */ }
+    return (
+      <UnsubscribeShell>
+        <header className="play-prose__header">
+          <p className="play-prose__lede">Email preferences</p>
+          <h1 className="play-prose__h1">Stop promotional emails</h1>
+        </header>
+        <p>This changes promotional emails only. Requested tickets, security and account messages are independent.</p>
+        {valid ? (
+          <form method="post" action={`/api/unsubscribe?token=${encodeURIComponent(token)}`}>
+            <button type="submit">Unsubscribe from promotional emails</button>
+          </form>
+        ) : (
+          <p>We could not confirm this link. No preference change is confirmed. Contact support@accqui.com for help.</p>
+        )}
+      </UnsubscribeShell>
+    );
+  }
 
   const unsubscribed = token ? await suppressByToken(token) : false;
 

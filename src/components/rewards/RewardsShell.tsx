@@ -40,6 +40,7 @@ export function RewardsShell({
   showJourneys = false,
   showLocalOffers = false,
   showReferrals = false,
+  showPreferences = false,
 }: {
   children: React.ReactNode;
   displayName: string;
@@ -51,6 +52,7 @@ export function RewardsShell({
   showJourneys?: boolean;
   showLocalOffers?: boolean;
   showReferrals?: boolean;
+  showPreferences?: boolean;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -101,6 +103,7 @@ export function RewardsShell({
           <Link className="rewards-points-pill" href="/app/activity"><span>{pointsLabel}</span><strong>{availablePoints === null ? "—" : availablePoints.toLocaleString("en-GB")} pts</strong></Link>
         </header>
         <main id="rewards-main" className="rewards-main">{children}</main>
+        <nav aria-label="Rewards policies" style={{ padding: "12px 24px", display: "flex", flexWrap: "wrap", gap: 20, marginBottom: 72 }}><Link href="/legal">Rewards policy preview</Link><Link href="/cookies">Cookie settings</Link>{showPreferences ? <Link href="/app/preferences">Email preferences</Link> : null}<a href="mailto:support@accqui.com">Support</a></nav>
         <nav className="rewards-bottom-nav" aria-label="Mobile rewards navigation">
           {/* Four stable primary destinations. Optional features remain reachable
               from the same menu on mobile, without displacing rent verification. */}

@@ -3,11 +3,31 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { ArrowUpRight, Building2, CalendarDays, ChevronRight, FileCheck2, Gift, LayoutDashboard, LogOut, Mail, Menu, ReceiptText, Search, Settings2, ShieldCheck, Users, X } from "lucide-react";
+import { ArrowUpRight, Building2, CalendarDays, ChevronRight, FileCheck2, Gift, LayoutDashboard, LogOut, Mail, Menu, ReceiptText, Search, Settings2, ShieldCheck, Users, X, type LucideIcon } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
 import { REWARDS_WORKSPACE_NAV, workspaceDestination } from "@/lib/rewards/admin-workspace-nav";
 
-const icons = [LayoutDashboard, Building2, Gift, FileCheck2, ReceiptText, Gift, Users, CalendarDays, Mail, ShieldCheck, Settings2];
+// Exact route keys make a new destination a compile-time mapping requirement,
+// rather than silently shifting icons or rendering an undefined component.
+const icons: Record<(typeof REWARDS_WORKSPACE_NAV)[number]["href"], LucideIcon> = {
+  "/admin/rewards": LayoutDashboard,
+  "/admin/rewards/partners": Building2,
+  "/admin/rewards/offers": Gift,
+  "/admin/rewards/rent": FileCheck2,
+  "/admin/rewards/evidence-holds": ShieldCheck,
+  "/admin/rewards/ledger": ReceiptText,
+  "/admin/rewards/redemptions": Gift,
+  "/admin/rewards/club": Users,
+  "/admin/rewards/rent-challenges": FileCheck2,
+  "/admin/rewards/privacy-cases": ShieldCheck,
+  "/admin/rewards/campaigns": Mail,
+  "/admin/rewards/referral-rules": Users,
+  "/admin/rewards/members": Users,
+  "/admin/rewards/events": CalendarDays,
+  "/admin/rewards/messages": Mail,
+  "/admin/rewards/audit": ShieldCheck,
+  "/admin/rewards/economics": Settings2,
+};
 
 export function RewardsAdminShell({ children, displayName, operationsEnabled, designPreview }: {
   children: React.ReactNode; displayName: string; operationsEnabled: boolean; designPreview: boolean;
@@ -68,9 +88,9 @@ export function RewardsAdminShell({ children, displayName, operationsEnabled, de
       <nav aria-label="Rewards administration">
         {(["workspace", "operations"] as const).map((group) => <div className="rw-nav-group" key={group}>
           <p>{group === "workspace" ? "Your workspace" : "Operations"}</p>
-          {REWARDS_WORKSPACE_NAV.map((item, index) => {
+          {REWARDS_WORKSPACE_NAV.map((item) => {
             if (item.group !== group) return null;
-            const Icon = icons[index];
+            const Icon = icons[item.href];
             const selected = active?.href === item.href;
             return <Link key={item.href} href={item.href} onClick={go} aria-current={selected ? "page" : undefined} className={selected ? "is-active" : ""}><Icon size={18} aria-hidden /><span>{item.label}</span>{selected && <ChevronRight size={14} aria-hidden />}</Link>;
           })}

@@ -36,6 +36,10 @@ const CAREERS_PAGE_PREFIXES = [
 ] as const;
 
 const REWARDS_PAGE_PREFIXES = [
+  "/legal",
+  "/cookies",
+  "/refunds",
+  "/accessibility",
   "/app",
   "/partners",
   "/admin/rewards",
@@ -186,6 +190,11 @@ export function productRouteDecision(
   pathname: string,
   options: { mainRewards?: MainRewardsRoutes; rewardsOrigin?: string; search?: string } = {},
 ): ProductRouteDecision {
+  // A wallet link is a member-bound one-time capability. Never redirect its
+  // token across product origins or let Careers refresh it as a legacy session.
+  if (exactOrChild(pathname, "/v1/wallet-card/exchange")) {
+    return surface === "rewards" ? { action: "allow" } : { action: "not-found" };
+  }
   if (surface === "main") {
     if (options.mainRewards !== "redirect") return { action: "allow" };
     // Rewards authority lives on its own origin with its own session cookie.

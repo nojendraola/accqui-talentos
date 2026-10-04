@@ -1,6 +1,6 @@
 # Accqui decision register
 
-Last updated: 23 September 2026
+Last updated: 3 October 2026 (referral campaign clarification; older entries retain their dated scope)
 
 Accepted decisions are changed through a reviewed pull request that explains the reason, migration and rollback. Do not silently replace them in implementation.
 
@@ -35,6 +35,72 @@ is a redemption reference, not a rent-earning rate. This clarification changes
 homepage messaging only; it does not enable or change financial behavior.
 
 ## Open decisions
+
+### Referral campaigns and shared grace deadline — 3 October 2026
+
+Founder-confirmed product requirements, not production activation or funding:
+
+- Super Admin decides each referral campaign's points amounts, caps, funded
+  budget and time window; no fixed welcome/referral amount is approved here.
+- A campaign has a signup closing deadline and a separate, later completion
+  deadline. Friends must join before signup closes, but may finish qualifying
+  during the additional grace period.
+- **Everyone enrolled in that campaign has the same extended completion date.**
+  Grace is not a rolling number of days from each friend's signup. Super Admin
+  sets the shared date; no actual campaign dates or grace length are chosen here.
+- Qualification remains verified rent plus the first business-confirmed
+  redemption. Customer redemption alone is not business confirmation, payment
+  verification or proof of spend.
+- Implementation must bind each enrollment to its campaign terms/version,
+  display both deadlines and avoid retroactively rewriting enrolled terms or
+  earned awards when another campaign or rule version is published.
+- Completing during grace must still satisfy trusted eligibility, current
+  authorization, idempotency, caps and approved funding. Extending a completion
+  deadline does not extend funding/approval authority automatically.
+
+Existing amount/cap controls are reused. Enrollment-window binding, the shared
+grace deadline and execution wiring are still implementation/acceptance work,
+not live functionality. No deployment, migration, award, top-up or signup bonus
+is authorized by this clarification.
+
+### Rewards & Events policy facts confirmed — 2 October 2026
+
+These are founder-confirmed policy inputs, not legal certification or production
+publication approval. The review-labelled policy branch keeps existing published
+Terms/Privacy assent and does not change Careers, auth, payments or deletion jobs.
+
+- Incorporation certificate inspected: ACCQUI LTD, company number 17247422,
+  incorporated 28 May 2026, England and Wales. Do not commit the certificate.
+- Registered office supplied by the founder. Display it only in the linked
+  `/legal/company-information` document, not homepage/portal/email footers or
+  every policy. Keep legacy shared `LEGAL` values unchanged to avoid leaking the
+  address into unrelated surfaces.
+- Official ICO entry `https://ico.org.uk/ESDWebPages/Entry/ZC164267` inspected:
+  ACCQUI LTD, reference ZC164267, registered 3 June 2026, expires 2 June 2027;
+  address matches the founder's input. Registration is not ICO certification.
+- Manual event refunds: support@accqui.com, each event's disclosed organiser
+  terms, mandatory consumer rights preserved. No automated refund feature.
+- Marketing: separate, unticked opt-in. Essential ticket and account messages
+  are not conditional on marketing consent. A choice requires purpose-specific
+  server receipts before any marketing activation; this copy update adds none.
+- Original rent evidence: 12 calendar months from the final verification
+  decision. Longer retention only for an active dispute, fraud investigation or
+  legal requirement, with accountable review. Other data classes need their own
+  schedules. This is not a blanket refusal of statutory erasure rights.
+- Source audit found a 365-day default and `COALESCE(decided_at, created_at)`
+  cutoff in backend `src/rent/manual-evidence.ts`, with no exception-hold
+  predicate in the inspected selection. It does not yet prove 12-calendar-month,
+  final-decision or hold semantics, nor production configuration. Policy release
+  must wait for runtime alignment; no job or backend mutation occurred here.
+- Founder confirms permission to use partner/event logos and promotional photos.
+  Per-asset permission scope, provenance and attribution receipts still need
+  review. The verbal confirmation is not an independent asset-rights audit.
+- support@accqui.com also handles privacy requests, account deletion and
+  challenges to automated rent-verification decisions.
+
+Supplier contracts/transfers, other retention schedules, acceptance receipts and
+final policy review remain open. No publication, deployment, IAM grant or actual
+data deletion is authorised by these answers.
 
 - Events v1 user brief (14 September): authorized allocation reseller; one GA type;
   200 points = £1, per-ticket price floors, no booking fee; ordinary Stripe Payments;

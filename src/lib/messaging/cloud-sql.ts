@@ -16,6 +16,7 @@ import type {
   TemplateOverride,
 } from "./contract";
 import { MessagingRepositoryError } from "./contract";
+import { MarketingBoundaryError, marketingEmail } from "./marketing-contract";
 
 type CountRow = QueryResultRow & { count: number };
 type BoolRow = QueryResultRow & { value: boolean };
@@ -41,6 +42,29 @@ function readError(cause: unknown): MessagingRepositoryError {
 
 export class CloudSqlMessagingRepository implements MessagingRepository {
   constructor(private readonly db: PlatformSqlExecutor) {}
+
+  async marketingSuppressionStatus(email: string): Promise<{ contractVersion: 1; suppressed: boolean }> {
+    try {
+      const result = await this.db.query<QueryResultRow & { contract_version: number; suppressed: boolean }>(
+        "SELECT * FROM accqui_runtime.messaging_marketing_suppression_status($1::text)", [marketingEmail(email)],
+      );
+      const row = one(result.rows);
+      if (row.contract_version !== 1 || typeof row.suppressed !== "boolean") throw new MarketingBoundaryError();
+      return { contractVersion: 1, suppressed: row.suppressed };
+    } catch { throw new MarketingBoundaryError(); }
+  }
+
+  async suppressMarketingEmail(email: string): Promise<void> {
+    try {
+      // A versioned, atomic GCP function, NOT the legacy/global suppress helper.
+      // It must refuse a partial migration that still blocks essential mail.
+      const result = await this.db.query<QueryResultRow & { contract_version: number; suppressed: boolean }>(
+        "SELECT * FROM accqui_runtime.messaging_suppress_marketing_email($1::text)", [marketingEmail(email)],
+      );
+      const row = one(result.rows);
+      if (row.contract_version !== 1 || row.suppressed !== true) throw new MarketingBoundaryError();
+    } catch { throw new MarketingBoundaryError(); }
+  }
 
   async enqueueBatch(input: Parameters<MessagingRepository["enqueueBatch"]>[0]) {
     try {

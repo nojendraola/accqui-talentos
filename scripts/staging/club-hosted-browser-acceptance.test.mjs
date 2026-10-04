@@ -10,8 +10,8 @@ import { fileURLToPath } from "node:url";
 import { TARGET, PHASES, plan, validateManifest, manifestDigest, HostedBrowserAcceptanceError, runHostedBrowserAcceptance } from "./club-hosted-browser-acceptance.mjs";
 
 const NOW = Date.UTC(2026, 9, 1, 12);
-const WEB_SOURCE = "882fdaa961fc5c2e57f4873e418b62de253f8283";
-const GUARD_SOURCE = "a1cb971fa4a7764ee3e20072bba7523201319ac8";
+const WEB_SOURCE = "1174270962ba3cd4c842666726bc4403d4905872";
+const GUARD_SOURCE = "1174270962ba3cd4c842666726bc4403d4905872";
 const API_SOURCE = "f189a1e993c04c9f7630e7ef601f76997f6c6a8b";
 const API_DIGEST = "9309059ec5f27c4cd46f58b916fbce50627608c02cc99b503eca8b4f032a4372";
 const REGISTRY = "europe-west2-docker.pkg.dev/accqui-rewards-staging/accqui-rewards/";

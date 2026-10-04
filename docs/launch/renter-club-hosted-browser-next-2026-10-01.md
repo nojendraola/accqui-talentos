@@ -331,3 +331,161 @@ after confirmed shutdown. Combined no-cloud contracts passed **230 tests** with
 two opt-in skips (232 total); the previously accepted unchanged redirect probe
 was not rerun. Cleanup failures retain a sanitized `cleanupFailed` boolean without
 overwriting the original phase code. These do not establish hosted login.
+
+## Diagnostic candidate acceptance — subsequent 1 October continuation
+
+Exact source `1174270962ba3cd4c842666726bc4403d4905872` passed the complete
+GitHub run `36807553298`, including both browser and connected Events jobs.
+The actual login-only UI assertions already belong to that source: they check
+the base account heading and zero available points, and require the club card,
+evidence submission and club activation to remain unavailable while flags are off.
+The local runner changes only its web/guard pins to this accepted source; all
+81 pure runner tests pass. Independent source review found no further UI mismatch.
+
+One new build was submitted: `5d1583a3-43aa-470a-bdbe-6efec04549b7`. It receives
+the verified tracked archive itself, not a separately mutable checkout. Tracked
+tar SHA-256 is `06c797bd620aa2fe44afb6f65209f059a3fc576c3a47d2d3fb87afe116112993`;
+uploaded gzip SHA-256 is `2b0b79fe82fa46ebb58e0702831338c9bc37f8ac1ecc340c7d79cecfe2951425`.
+This checkpoint records submission only, not a successful build or deployment.
+The tenant remains disabled and no new evidence, points or redemptions have been
+created. Hosted login must pass before the separately bounded positive journey.
+
+Build `5d1583a3-43aa-470a-bdbe-6efec04549b7` subsequently succeeded with immutable
+web digest `sha256:df15a84a81847ad0d8a4ec16df279c5dc87f4b38af5d48819713911c67b8878d`.
+The reviewed paused deployment created private isolated revision
+`accqui-club-web-e2e-20261001-00008-hc5`; all features remained off, tenant disabled,
+API image/configuration unchanged and no points awarded. No production change.
+
+The first diagnostic-image login operator stopped in read-only preflight with
+HTTP 400, before any temporary cloud mutation or application login. A separate
+bounded read-only projection confirmed that account lookup reports a disabled
+tenant. The previous claim that this lookup works while paused was incorrect.
+The corrected sequence must verify paused deployments, funding and SQL bindings,
+briefly enable the approved synthetic tenant, then immediately verify all five
+retained Auth identities and erased-primary absence before temporary ingress,
+web thaw or browser login. Failure still disables the tenant in `finally`.
+Neither this preflight refusal nor a successful image build is hosted acceptance.
+
+## Incomplete hosted attempt and recovery checkpoint
+
+The corrected account sequence passed exact retained-account verification. The
+initial one-minute ID-token readiness window refused; its cleanup completed.
+The reviewed replacement uses one monotonic seven-minute budget for both
+audiences, exact conditional-policy reads and bounded credential RPCs only,
+keeping the tenant disabled while waiting. It does not retry an application write
+or grant a broader permission. This bounded readiness subsequently succeeded.
+
+That run then stopped in `isolated_read_configuration`, before browser login,
+evidence or ledger writes. Its normal teardown reported tenant/flag/grant cleanup
+warnings. A fresh read-only REST check established this last verified state:
+
+- synthetic tenant **disabled**;
+- API `930905…`, revision `accqui-club-e2e-20261001-00012-vkc`, write capabilities
+  **empty**, partner reads **true**;
+- web `df15a84…`, revision `accqui-club-web-e2e-20261001-00009-dqq`, frozen flag
+  **false**; no new Rewards feature was enabled;
+- no positive journey, evidence submission, new point award or point spend ran.
+
+CLI IAM reads independently report reauthentication required. The remaining
+cached management session initially allowed read-only REST checks, but the
+guarded recovery operator later stopped before mutation when cached credentials
+were no longer obtainable. **Do not claim full pause or temporary-grant removal.**
+No production resource was changed.
+
+Google Cloud reauthentication is open in the browser via one local-callback
+`gcloud auth login --launch-browser` process (local exec session `6430`). The
+founder must complete it; do not copy any code/token into chat or start a second
+login flow. Before continuing tests, run the exact guarded recovery operator
+`/private/tmp/accqui-club-hosted-acceptance-20261001.CqabaC/restore-paused-rest.mjs`
+with `--restore-approved-isolated-pause`, inspect its outcome, and reconcile.
+It is restricted to these isolated services, immutable images, frozen/read flags,
+the exact conditional OpenID-only membership and two service-level invoker
+memberships; it preserves policy etags/other bindings and performs no data writes.
+Review any refused verification rather than blindly repeating it.
+
+Only after independently confirming frozen/default-off web, empty API capability
+set, partner reads off, disabled tenant and absent temporary grants may genuine
+login resume. Both requested hosted tests remain **incomplete**. Source-only
+positive-owner design is not an accepted executable or hosted receipt. Preserve
+the existing 400-funded/200-spent pool and erased primary; do not replay accepted
+HTTP/closure jobs or top up funding.
+
+## Recovery accepted — later 1 October continuation
+
+The single Google login completed. The subsequent CLI problem was restricted
+filesystem access to its credential cache, not another authentication failure;
+turn-scoped cache/network permissions resolved it without a second login.
+
+The independently reviewed guarded recovery completed successfully:
+
+- web `df15a84…`, ready/100% revision `accqui-club-web-e2e-20261001-00010-dj2`,
+  frozen and all nine features off;
+- API `930905…`, ready/100% revision `accqui-club-e2e-20261001-00013-725`,
+  empty write capabilities and partner reads off;
+- synthetic tenant disabled; exact temporary OpenID-only and service invoker
+  memberships absent; private invoker checks retained;
+- no data writes or production changes.
+
+An independent actual read-only PostgreSQL probe passed after restoration: all
+nine retained-renter counters remain zero; the existing fund remains 400 funded,
+200 spent, zero reserved and 200 available. Forced isolation and the erased
+primary's historical ledger remain intact.
+
+The login operator now tracks each attempted PATCH outcome separately and
+requires a definitive refusal or reconciled terminal operation before accepting
+an unchanged template or restoring flags. Structural comparison avoids object
+key-order false failures. Independent source review accepted this correction.
+One new genuine login attempt is in progress; its outcome is not yet accepted.
+
+The source-only positive owner sketch also passed 33 pure dependency-injected
+tests. These use test doubles and do not establish browser login, live ledger
+results, rent verification or redemption. Its actual owner bindings and fresh
+evidence still require acceptance after genuine login succeeds.
+
+## Session-cookie refusal localized — latest 1 October checkpoint
+
+The reviewed operator ran once in local execution `76191`. Temporary private
+ID-token access became ready without a broader grant. The genuine browser phase
+then stopped with `timeout`, no guard cleanup failure, and no positive journey.
+The operator completed its tenant/template/access teardown without warnings.
+
+The exact service/time-bounded diagnostic projection found one event:
+`stage=create-session-cookie`, `code=auth/insufficient-permission`. This localizes
+the refusal after ID-token verification; it is not a passed hosted session or
+access/isolation test. No raw Google error, token, account or log was printed.
+
+An independent actual post-teardown counter probe passed: all nine renter
+counters remain zero, the fund remains 400 funded / 200 spent / 200 available,
+and forced isolation plus the erased primary's ledger are preserved. It also
+confirmed disabled tenant, frozen web, empty API capabilities and partner reads
+off. No new evidence, award or point spend was attempted.
+
+Read-only role/runtime inspection confirmed the expected web service identity,
+the exact three session-role permissions, and a role that is neither deleted nor
+disabled. The tenant refuses policy reads while disabled. A separately reviewed
+brief synthetic-tenant resume therefore inspected the exact policy while web
+and API remained paused/private: exactly one unconditional binding of the
+expected role to the runtime identity exists. The tenant was restored disabled.
+No IAM, user or reward write was made by that binding inspection.
+
+The installed Firebase Admin SDK uses the tenant-specific cookie endpoint.
+Google's [session permission mapping](https://docs.cloud.google.com/identity-platform/docs/access-control)
+requires `firebaseauth.users.createSession`; neither source inspection nor the
+binding count proves why effective authorization is refused. No matching
+session Data Access audit entry was returned. A project-wide grant being needed
+remains an inference, not an accepted fix.
+
+The initial bounded Policy Troubleshooter calls returned `SERVICE_DISABLED`.
+After explicit user approval, only `policytroubleshooter.googleapis.com` was
+enabled in staging. The tenant-resource check returned HTTP 200 / **GRANTED**
+for the runtime principal's `firebaseauth.users.createSession`. A corrected
+project-ID resource check returned HTTP 200 / **NOT_GRANTED**. This difference
+does not itself prove the tenant RPC requires a project-scoped grant.
+
+A read-only runtime check confirmed the expected project, tenant and service
+identity, no ADC/quota-project/emulator overrides, disabled tenant, frozen web,
+and all nine feature flags off at revision `00012-bml`. No IAM grant was widened.
+Any project-scoped permission correction needs separate explicit approval and
+must disclose its cross-tenant staging scope. Do not rerun login or begin the
+positive journey until a concrete correction is accepted. Both hosted tests
+remain incomplete; production and existing points are unchanged.
