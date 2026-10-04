@@ -125,9 +125,23 @@ function captureDocker(config, privateValue) {
   assert.equal(result.signal, null);
   return { ...result, captured: result.stdout.split("\0").slice(0, -1) };
 }
+function syntheticShellFailure(result) {
+  // captureDocker supplies only synthetic inputs, never inherited credentials.
+  // Keep the failing shell useful to CI without exposing canaries or host paths.
+  const stderr = String(result.stderr ?? "")
+    .replaceAll(CANARY, "[redacted-canary]")
+    .replaceAll("synthetic-public-build-input", "[redacted-input]")
+    .replace(/https?:\/\/[^\s"'<>]+/g, "[redacted-url]")
+    .replace(/\b[^\s@]+@[^\s@]+\b/g, "[redacted-email]")
+    .replace(/\/[^\s"'<>]+/g, "[redacted-path]")
+    .replace(/[A-Za-z0-9+_-]{64,}={0,2}/g, "[redacted-value]")
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "?")
+    .slice(0, 512);
+  return JSON.stringify({ status: result.status, errorCode: result.error?.code ?? null, stderr });
+}
 function verifyCaptured(config) {
   const result = captureDocker(config, CANARY);
-  assert.equal(result.status, 0, "the synthetic configured build must reach mock Docker");
+  assert.equal(result.status, 0, `the synthetic configured build must reach mock Docker; ${syntheticShellFailure(result)}`);
   assert.equal(result.stderr.length, 0, "no shell diagnostics or xtrace");
   assert.equal(result.stdout.includes(CANARY), false, "private canary must not occur in argv or output");
   assert.equal(result.captured[0], "mock-docker-called");
@@ -143,6 +157,19 @@ function verifyCaptured(config) {
 // Transport protection is not whole-image key absence: Next intentionally
 // embeds the key in private server build artifacts. This suite makes no claim
 // about those artifacts, Docker history, runtime key alignment or hosted builds.
+test("synthetic shell failure diagnostics redact inputs and host details and stay bounded", () => {
+  const privateMarker = "x".repeat(80);
+  const diagnostic = syntheticShellFailure({ status: 48, error: { code: "ENOENT" },
+    stderr: `/synthetic/runner/bash: ${CANARY} synthetic-public-build-input https://synthetic.invalid identity@synthetic.invalid ${privateMarker}\n${"failure ".repeat(100)}` });
+  const decoded = JSON.parse(diagnostic);
+  assert.equal(decoded.status, 48);
+  assert.equal(decoded.errorCode, "ENOENT");
+  assert.equal(decoded.stderr.length, 512);
+  for (const value of [CANARY, "synthetic-public-build-input", "/synthetic/runner/bash", "https://synthetic.invalid", "identity@synthetic.invalid", privateMarker]) {
+    assert.equal(diagnostic.includes(value), false);
+  }
+  assert.equal(decoded.stderr.includes("failure"), true, "retain synthetic failure context");
+});
 test("shared Dockerfile pins the reviewed required build-only secret mount", () => verifyDocker(dockerfile));
 test("shared Dockerfile has no private-key ARG or persistent ENV in any stage", () => {
   assert.equal(instructions(dockerfile).some(line => /^(ARG|ENV)\s/i.test(line) && line.includes(KEY)), false);
@@ -165,7 +192,7 @@ for (const [path, baseline] of Object.entries(baselines)) {
       // Empty injection (or a :- guard) fails entirely silently.
       assert.equal(result.stderr.length === 0 || (value === undefined
         && /^\/bin\/bash: line \d+: NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: unbound variable\n$/.test(result.stderr)), true,
-      "only the value-free nounset diagnostic is permitted");
+      `only the value-free nounset diagnostic is permitted; ${syntheticShellFailure(result)}`);
     });
   }
   test(`${path}: product/flags/version pins/secret references/IAM meaning is unchanged`, () => {
