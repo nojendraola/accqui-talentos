@@ -1,6 +1,50 @@
 # Accqui workstreams
 
-Last updated: 3 October 2026 (REWARDS-FINAL-01; older rows retain their historical status, not current production claims)
+Last updated: 4 October 2026 (hosted login acceptance; older rows retain their historical status, not current production claims)
+
+## Latest release checkpoint — 4 October
+
+The isolated genuine hosted `login-access` run passed 58 checks. Secure GCP
+sessions and member/business isolation are accepted for web `1174270` and API
+`f189a1e`, not the later extension/campaign stack. Operator cleanup and a separate
+read-only audit both passed: isolated tenant disabled, web frozen/all nine
+features off, API capabilities empty/partner reads off, all temporary session and
+invocation grants removed, and the original expired instance-scoped SQL Client
+condition restored. Zero new awards or spends; retained funding remains 400
+funded / 200 spent / 200 available. Positive funding/offers remain expired.
+
+Four non-overlapping agents covered web release readiness, API/schema mapping,
+provider/dispatcher wiring and independent operator-delta review. Completed
+login, startup restoration and historical financial acceptance are not repeated
+to resolve provider or funding prerequisites. The dispatcher correction was
+reviewed from `codex/rewards-outbox-product-route-v1` and integrated as `6ba1837`:
+exact route admission plus a checked GCP-only repository before any Rewards
+claim. The 111 focused proxy/store/consent/admin checks, whole-web and e2e
+TypeScript, scoped lint and whitespace checks passed. Legacy main/Careers
+behavior remains separate. No worker activated sending or changed schema/cloud
+configuration.
+
+Fresh public read-only checks found all 16 partners and 22 offers, with no
+synthetic labels, and usable coordinates for every partner. Rewards landing and
+sign-in, the main homepage and Events returned HTTP 200. Production remains on
+its prior accepted revisions. Source consolidation has merged API PRs #51/#52/#53
+(main `55d95da`) and web PRs #158/#159 (main `1216529`) with deployment-skip
+markers. Every API merged-head CI gate passed. Web PR #160 now receives the
+narrow dispatcher fix; its updated head must pass CI before merge. API Cloud
+Build `83c8a445-c04b-40cf-aaca-15e6aaeb218f` uses the clean committed main tree,
+the existing dedicated builder and `_APPLY=0`: image preparation only, not a
+deployment, migration or traffic switch. Record its actual outcome/digest before
+calling the candidate accepted. The latest user requests a live release; this
+does not supply missing issuer credentials, campaign amounts/funding, policy
+decisions or acceptance evidence. Positive hosted rent/redemption, reviewed
+exact migration/grant and rollback acceptance, trusted referral providers,
+native-wallet device/provider setup and promotional consent/outbox acceptance
+remain gates on promotion. See the latest section of
+`docs/launch/renter-club-hosted-browser-next-2026-10-01.md` and parent receipt
+`outputs/accqui-isolated-hosted-login-2026-10-04.json`.
+
+The dated continuation below records earlier local work, not current cloud
+authentication, production catalogue counts or a reason to rebuild it.
 
 Continuation: seven bounded implementation/integration assignments finished locally
 for referral authority, wallet HTTP/APNs/lifecycle, campaign owner-review, rollout
@@ -55,7 +99,7 @@ than merged blindly or rewritten by these workers.
 | --- | --- | --- | --- | --- | --- |
 | REWARDS-FINAL-01 | Remaining v1 functionality (owner: Codex integration; six completed disjoint workers) | Web/API integrated and locally tested; combined 001–036 PostgreSQL coexistence/restore passed; not released | Radius `codex/rewards-radius-v1`; Club web/API `codex/rewards-club-admin-view-v1` / `codex/rewards-club-admin-api-v1`; API privacy/challenges/native wallet dedicated branches; web campaign producer dedicated branch | Main owns central routing, runtime composition/configuration, shared admin nav/page, referral configuration and integrated QA. No worker may edit another stream's files | No hosted migrations, IAM, email, issuance, rewards funding, deployments or pushes. Careers/Property/Events unchanged. Campaign sends/referral awards/certificates and policy/retention decisions remain separately gated. Never merge whole main into a worker to solve a conflict; integrate reviewed scoped commits. See `docs/launch/rewards-extension-worktree-integration-2026-10-03.md`. |
 | POLICY-01 | Rewards & Events policies and public QA (owner: Codex; four completed disjoint workers, main integration) | Readable offline HTML review, source-backed build-gap reports and separate finality preflight integrated locally. 79 new web checks and 34 planner/regression checks passed; TypeScript/lint/trust and local desktop/phone review artifact QA pass. Prior full/PG suites remain historical, not repeated. Not released | Web `codex/rewards-public-policies-v1`, HTML source `94306f0`; API `codex/rewards-policy-controls-api-v1`, plan source `689ce95`, reviewed runtime pin `8cb446e`; receipt includes explicit test type correction | Reviewed policies/supplier/asset scope; receipt/suppression retention; individual early-erasure and human rent-challenge workflows; historical generation/finality; narrow hosted-session checkpoint and approved exact staging resources/images/acceptance. Promotional producer work is a separate future gate | Careers, IAM, ledger and cloud state unchanged. Rewards 027–030 and messaging 004 hosted-unapplied; old planner still refuses 030, new planner forbids execution. New controls default-off, policy review flag true. Hosted old-executor quiescence unverified. Evidence: `docs/launch/rewards-v1-remaining-build-2026-10-02.md`, policy continuation and paired API receipt. |
-| CLUB-01 | Verified-rent Renter Club (owner: Codex; disjoint transport and read-only QA workers) | Diagnostic `1174270` CI/build accepted; private web `df15a84…`. Genuine login localized refusal to session-cookie issuance; teardown and zero-write probe passed. Approved staging Troubleshooter API enabled: tenant permission GRANTED, project-ID resource NOT_GRANTED; runtime project/tenant/identity exact | Web `codex/rewards-renter-club-v1`, PR #158; API `codex/rewards-renter-club-api-v1`, PR #51 | Resolve effective session-cookie authorization; any project-scoped grant requires separate explicit approval. No login rerun yet | Both hosted tests incomplete; no new evidence/award/spend. Troubleshooter does not prove the RPC requires a project grant. Tenant disabled, web frozen/all features off, no credential/emulator overrides; production unchanged. Existing pool unchanged; no top-up or erased-UID reuse. See `docs/launch/renter-club-hosted-browser-next-2026-10-01.md`. |
+| CLUB-01 | Verified-rent Renter Club (owner: Codex; disjoint transport and read-only QA workers) | Web `1174270` / API `f189a1e`: genuine hosted login-access passed 58 checks; operator cleanup and independent read-only teardown audit passed | Web `codex/rewards-renter-club-v1`, PR #158; API `codex/rewards-renter-club-api-v1`, PR #51 | Positive hosted rent/points/redemption acceptance needs separately accepted live synthetic funding/offers; exact migration/grant, rollback and immutable release gates remain | Login-only: zero new evidence/award/spend. Tenant disabled, web frozen/all nine features off, API capabilities empty/partner reads off; temporary session/invocation grants removed and expired SQL condition restored. Production and existing pool/history unchanged. Do not repeat accepted login/startup tests. See `docs/launch/renter-club-hosted-browser-next-2026-10-01.md`. |
 | ADMIN-DAILY-01 | Rewards Super Admin Daily workspace (owner: Codex; four disjoint workers) | Implemented and locally verified; hosted acceptance and rollout remain | Web `codex/rewards-daily-workspace-v1` from `cffb3cf`; API `codex/rewards-admin-workspace-api-v1` from `f219201` | API workspace readers, existing exact-UID staff grant, governed operation flags | Eleven responsive destinations, business/offer editing, review-first Vertex draft assistant, bounded private GCP readers; no new financial authority or Careers changes. See `docs/design/rewards-daily-workspace-v1.md`. |
 | WEB-01 | Rewards renter, partner and admin interface | In review | `feat/rewards-web-v1`, PR #23 | — | `src/app/app`, `src/app/partners`, `src/app/admin/rewards`, Rewards CSS/components |
 | SEC-01 | Dependency remediation (owner: Codex) | In review; CI passed | `fix/rewards-web-dependency-vulnerabilities`, PR #24; base WEB-01 | Maintainer review | Dependency manifests/locks, worker installs, regression tests; no financial behavior changes |

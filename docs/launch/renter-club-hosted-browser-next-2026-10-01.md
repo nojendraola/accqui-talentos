@@ -665,3 +665,44 @@ Audit receipt in the parent workspace:
 `outputs/accqui-isolated-hosted-login-2026-10-04.json`. Preserve prior attempt
 receipts. Do not repeat the accepted login/startup or financial HTTP jobs to
 resolve a funding, issuer, provider or rollout prerequisite.
+
+### Source consolidation and dispatcher guard — 4 October
+
+Under the latest request to finish and release, reviewed source was consolidated
+without activating production. API PR #51 merged as
+`88bdd998e6338202f4fd07370d9fb7a5834aee64`, #52 as
+`f2e1fd9359bc442d90852d21abe8530ae1468305`, and #53 as
+`55d95daa48aaf60c8b522396016daf706d512209`. Web PR #158 merged as
+`84d6be96192d61a330a70b4a214a6adf4244e6e7` and #159 as
+`12165290c4fc9d3fabf510ad8953157a7b12c9b9`. Each merge carries
+`[skip netlify]`; no release hook, schema, service, traffic or feature change was
+made by consolidation. All merged API-head CI workflows passed. Foundation
+PRs #50/#157 were already incorporated and were not merged again.
+
+The independent dispatcher worker's exact product route and pre-claim GCP guard
+were reviewed and integrated at `6ba1837d3fc09206eb142f6730a1c6489d5b2270`.
+Only `/api/internal/outbox-dispatch` is admitted on Rewards, not its children or
+the internal prefix. Real cron authentication remains first; the exact disabled
+kill switch remains a no-op. Enabled Rewards dispatch checks product-surface
+consistency and the full existing Cloud SQL selector before constructing its
+single repository. Invalid configuration returns a safe 503 without claiming
+rows or constructing Supabase. The global rollback selector and legacy
+main/Careers behavior are not changed. Consent refusal remains terminal; this
+does not approve or deliver a campaign.
+
+The parent updated one affected old consent-test persistence mock; this is not a
+relaxed runtime check. All 111 focused tests across four files passed, including
+the real selector/Cloud SQL repository with database, identity verification and
+mail transports mocked. Whole-web and e2e TypeScript, scoped ESLint and
+`git diff --check` passed. These checks do not prove hosted scheduler invocation,
+provider delivery, current consent or a live campaign. The current web PR #160
+must pass its new-head CI and review before promotion.
+
+An exact clean archive of API main `55d95da` has the same source tree as accepted
+head `035ed3096cab3a9f77fc0e7cd9c794c4d59820d3`; it was submitted to Cloud Build
+`83c8a445-c04b-40cf-aaca-15e6aaeb218f` with `_APPLY=0`, using the existing
+dedicated production builder. The build/push pipeline cannot deploy on this
+configuration. Record its actual result and immutable digest before using it.
+No migrations, traffic switch, top-up, live mail, native issuance or production
+authority change occurred. A separate bounded synthetic positive-test window
+was requested; absent that acceptance, do not present the release as complete.
