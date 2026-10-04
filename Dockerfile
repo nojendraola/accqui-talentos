@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.10
 FROM node:22-bookworm-slim AS dependencies
 
 WORKDIR /app
@@ -27,7 +28,6 @@ ARG NEXT_PUBLIC_ACCQUI_CAREERS_IDENTITY_PLATFORM_API_KEY
 ARG NEXT_PUBLIC_ACCQUI_REWARDS_IDENTITY_PLATFORM_API_KEY
 ARG NEXT_PUBLIC_ACCQUI_CAREERS_GOOGLE_CLIENT_ID
 ARG NEXT_PUBLIC_ACCQUI_REWARDS_GOOGLE_CLIENT_ID
-ARG NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
 ARG DEPLOYMENT_VERSION
 # Hosted staging ONLY. Unset (the default) keeps a production build's scanner
 # on the PRODUCTION trust domain. See scannerTrustDomain().
@@ -58,7 +58,6 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
     NEXT_PUBLIC_ACCQUI_REWARDS_IDENTITY_PLATFORM_API_KEY=${NEXT_PUBLIC_ACCQUI_REWARDS_IDENTITY_PLATFORM_API_KEY} \
     NEXT_PUBLIC_ACCQUI_CAREERS_GOOGLE_CLIENT_ID=${NEXT_PUBLIC_ACCQUI_CAREERS_GOOGLE_CLIENT_ID} \
     NEXT_PUBLIC_ACCQUI_REWARDS_GOOGLE_CLIENT_ID=${NEXT_PUBLIC_ACCQUI_REWARDS_GOOGLE_CLIENT_ID} \
-    NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY} \
     DEPLOYMENT_VERSION=${DEPLOYMENT_VERSION} \
     NEXT_PUBLIC_EVENTS_SCANNER_TRUST_DOMAIN=${NEXT_PUBLIC_EVENTS_SCANNER_TRUST_DOMAIN} \
     NEXT_PUBLIC_AUTH_DEFAULT_NEXT=${NEXT_PUBLIC_AUTH_DEFAULT_NEXT} \
@@ -66,7 +65,11 @@ ENV NEXT_TELEMETRY_DISABLED=1 \
 
 # The container builder has no browser-facing font resolver. Webpack uses
 # Next's stable font build pipeline here; local development can keep Turbopack.
-RUN npm run build -- --webpack
+# The private Actions key is available only to this instruction, not Docker
+# ARG/ENV metadata. Next's private server build artifacts still require the
+# corresponding pinned runtime key; a secret mount does not replace that check.
+RUN --mount=type=secret,id=next_server_actions_key,env=NEXT_SERVER_ACTIONS_ENCRYPTION_KEY,required=true \
+    test -n "$NEXT_SERVER_ACTIONS_ENCRYPTION_KEY" && npm run build -- --webpack
 
 FROM node:22-bookworm-slim AS runtime
 

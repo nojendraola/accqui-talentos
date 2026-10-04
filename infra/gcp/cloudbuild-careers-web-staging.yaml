@@ -16,6 +16,7 @@ steps:
   - id: build-careers-web
     name: gcr.io/cloud-builders/docker
     entrypoint: bash
+    env: [DOCKER_BUILDKIT=1]
     secretEnv:
       - PRODUCT_SUPABASE_URL
       - PRODUCT_SUPABASE_PUBLISHABLE_KEY
@@ -24,7 +25,9 @@ steps:
     args:
       - -ceu
       - |
+        test -n "$${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY}"
         docker build \
+          --secret id=next_server_actions_key,env=NEXT_SERVER_ACTIONS_ENCRYPTION_KEY \
           --build-arg ACCQUI_PRODUCT_SURFACE=careers \
           --build-arg NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE=careers \
           --build-arg NEXT_PUBLIC_SITE_URL="${_SITE_URL}" \
@@ -33,7 +36,6 @@ steps:
           --build-arg NEXT_PUBLIC_CAREERS_SUPABASE_PUBLISHABLE_KEY="$${PRODUCT_SUPABASE_PUBLISHABLE_KEY}" \
           --build-arg NEXT_PUBLIC_ACCQUI_CAREERS_IDENTITY_PLATFORM_API_KEY="$${PRODUCT_IDENTITY_PLATFORM_API_KEY}" \
           --build-arg NEXT_PUBLIC_ACCQUI_CAREERS_GOOGLE_CLIENT_ID="${_GOOGLE_CLIENT_ID}" \
-          --build-arg NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$${NEXT_SERVER_ACTIONS_ENCRYPTION_KEY}" \
           --build-arg DEPLOYMENT_VERSION="${BUILD_ID}" \
           --tag "${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}" \
           .
