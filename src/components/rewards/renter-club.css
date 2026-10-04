@@ -1,0 +1,52 @@
+.rewards-app .renter-club { color: var(--rw-ink, #0f111e); }
+.rewards-app .renter-club__eyebrow { display: block; font-size: .75rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.rewards-app .renter-club__offer { padding: clamp(1.5rem, 4vw, 3rem); border-radius: 24px; background: #e3ecff; }
+.rewards-app .renter-club__offer h1 { max-width: 24ch; margin: .7rem 0; font-size: clamp(1.9rem, 4vw, 3.1rem); line-height: 1.08; }
+.rewards-app .renter-club__zero { display: block; margin-top: 1.5rem; font-size: 2rem; }
+.rewards-app .renter-club__offer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1rem 0; }
+.rewards-app .renter-club__panel, .rewards-app .renter-club__spend { padding: 1.5rem; border: 1px solid var(--rw-line, #d8d7cf); border-radius: 20px; background: var(--rw-card, #fffdf8); margin-bottom: 1rem; }
+.rewards-app .renter-club__panel h2, .rewards-app .renter-club__spend h2 { margin: .3rem 0 .8rem; }
+.rewards-app .renter-club__terms { white-space: pre-wrap; overflow-wrap: anywhere; }
+.rewards-app .renter-club__notice { padding: 1rem; border-radius: 12px; background: #f2eee2; margin: 1rem 0; }
+.rewards-app .renter-club__notice a { display: inline-block; margin-right: 1rem; }
+.rewards-app .renter-club__button { display: inline-flex; justify-content: center; align-items: center; min-height: 48px; border: 1px solid #182d62; border-radius: 12px; padding: .8rem 1.2rem; background: #182d62; color: white; text-decoration: none; font: inherit; font-weight: 700; cursor: pointer; }
+.rewards-app .renter-club__button--quiet { background: transparent; color: #182d62; }
+.rewards-app .renter-club__button:disabled { opacity: .55; cursor: not-allowed; }
+.rewards-app .renter-club__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; }
+.rewards-app .renter-club :focus-visible { outline: 3px solid #2674ee; outline-offset: 4px; }
+.rewards-app .renter-club__staff-ready h3 { margin-top: 0; }
+.rewards-app .renter-club__confirmation { border-radius: 24px; background: #e9e8e2; padding: clamp(1.5rem, 4vw, 3rem); margin-bottom: 1rem; }
+.rewards-app .renter-club__confirmation.is-live { background: #11244d; color: #fff; }
+.rewards-app .renter-club__confirmation h1 { font-size: clamp(1.8rem, 4vw, 2.8rem); line-height: 1.1; }
+.rewards-app .renter-club__state { font-weight: 800; font-size: 1.3rem; }
+.rewards-app .renter-club__signal { width: 40px; height: 40px; border: 2px solid #6a6c70; border-radius: 50%; display: grid; place-items: center; }
+.rewards-app .renter-club__signal span { width: 12px; height: 12px; border-radius: 50%; background: #6a6c70; }
+.rewards-app .is-live .renter-club__signal { border-color: #86b6ff; }
+.rewards-app .is-live .renter-club__signal span { background: #86b6ff; animation: renter-club-live 2s ease-in-out infinite; }
+.rewards-app .renter-club__facts { display: grid; gap: .8rem; padding: 1rem 0; }
+.rewards-app .renter-club__facts div { display: grid; grid-template-columns: 110px 1fr; gap: 1rem; }
+.rewards-app .renter-club__facts dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.rewards-app .renter-club__disclaimer { font-size: .85rem; }
+.rewards-app .renter-club__spend form { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; }
+.rewards-app .renter-club__spend select { min-height: 48px; padding: .6rem; border: 1px solid var(--rw-line, #d8d7cf); border-radius: 8px; background: white; color: #0f111e; font: inherit; max-width: 100%; }
+.rewards-app .renter-club__history { display: grid; gap: .7rem; }
+.rewards-app .renter-club__history > a { display: flex; justify-content: space-between; gap: 1rem; padding: 1.3rem; border: 1px solid var(--rw-line, #d8d7cf); border-radius: 16px; background: var(--rw-card, #fffdf8); color: inherit; text-decoration: none; }
+.rewards-app .renter-club__history > a > div { display: grid; gap: .4rem; overflow-wrap: anywhere; }
+.rewards-app .renter-club__history time, .rewards-app .renter-club__history span { font-size: .85rem; color: var(--rw-muted, #5f6470); }
+.rewards-app .renter-club__text-link { display: inline-block; margin: 1rem 0; }
+.rewards-app .renter-club__membership { max-width: 680px; margin: 1rem 0 2rem; }
+.rewards-app .renter-club__card { position: relative; isolation: isolate; overflow: hidden; padding: clamp(1.5rem, 4vw, 2.4rem); border-radius: 24px; color: #fff; background: linear-gradient(120deg, #0d152c, #193b78); border: 1px solid #3a5891; box-shadow: 0 18px 35px #0d152c1a; }
+.rewards-app .renter-club__roofline { position: absolute; right: -10%; top: -5%; width: 85%; height: 110%; z-index: -1; stroke: #5798ff; stroke-width: 2; opacity: .32; }
+.rewards-app .renter-club__card-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.rewards-app .renter-club__card-top > span { text-transform: uppercase; font-size: .7rem; letter-spacing: .12em; }
+.rewards-app .renter-club__card-name { margin: 2.7rem 0 2rem; }
+.rewards-app .renter-club__card-name > span, .rewards-app .renter-club__card-bottom div > span { display: block; color: #bdd4f8; font-size: .75rem; }
+.rewards-app .renter-club__card-name h2 { margin: .4rem 0; font-size: 1.6rem; overflow-wrap: anywhere; }
+.rewards-app .renter-club__card-bottom { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 1rem; font-size: .85rem; }
+.rewards-app .renter-club__card-bottom strong { display: block; margin-top: .3rem; font-size: 1.7rem; }
+.rewards-app .renter-club__card-details { padding: 1rem 0; }
+.rewards-app .renter-club__card-details summary { cursor: pointer; font-weight: 700; }
+.rewards-app .renter-club__card-details dd { margin: .4rem 0; overflow-wrap: anywhere; font-family: monospace; }
+@keyframes renter-club-live { 50% { transform: scale(1.4); } }
+@media (prefers-reduced-motion: reduce) { .rewards-app .is-live .renter-club__signal span { animation: none; } }
+@media (max-width: 640px) { .rewards-app .renter-club__offer-grid { grid-template-columns: 1fr; } .rewards-app .renter-club__history > a { flex-direction: column; } .rewards-app .renter-club__facts div { grid-template-columns: 1fr; gap: .2rem; } }

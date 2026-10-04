@@ -1,11 +1,13 @@
 # Accqui workstreams
 
-Last updated: 23 September 2026
+Last updated: 1 October 2026 (Renter Club row; older rows retain their historical status)
 
 Claim an owner and branch before changing code. One person owns a workstream at a time. Work may run concurrently only when file and contract boundaries are clear.
 
 | ID | Workstream | State | Base / branch | Depends on | Primary boundary |
 | --- | --- | --- | --- | --- | --- |
+| CLUB-01 | Verified-rent Renter Club (owner: Codex; disjoint transport and read-only QA workers) | Private isolated web/API candidates built and deployed paused; previous source/guard CI passed; actual hosted login blocked by session POST 503 and masking cleanup failure; finite diagnostics and lifecycle fix in progress | Web `codex/rewards-renter-club-v1`, PR #158; API `codex/rewards-renter-club-api-v1`, PR #51 | Fresh exact-source CI/build for diagnostics, correct hosted login, then separately bounded +200/-200 browser journey; restore paused and reconcile; separately authorised rollout | Both isolated tests approved, no new award/spend begun. Tenant disabled, all capabilities off; existing pool 400 funded/200 spent/200 available. Reuse accepted receipts; do not repeat successful award or closure jobs. See `docs/launch/renter-club-hosted-browser-next-2026-10-01.md`. Production unchanged. |
+| ADMIN-DAILY-01 | Rewards Super Admin Daily workspace (owner: Codex; four disjoint workers) | Implemented and locally verified; hosted acceptance and rollout remain | Web `codex/rewards-daily-workspace-v1` from `cffb3cf`; API `codex/rewards-admin-workspace-api-v1` from `f219201` | API workspace readers, existing exact-UID staff grant, governed operation flags | Eleven responsive destinations, business/offer editing, review-first Vertex draft assistant, bounded private GCP readers; no new financial authority or Careers changes. See `docs/design/rewards-daily-workspace-v1.md`. |
 | WEB-01 | Rewards renter, partner and admin interface | In review | `feat/rewards-web-v1`, PR #23 | — | `src/app/app`, `src/app/partners`, `src/app/admin/rewards`, Rewards CSS/components |
 | SEC-01 | Dependency remediation (owner: Codex) | In review; CI passed | `fix/rewards-web-dependency-vulnerabilities`, PR #24; base WEB-01 | Maintainer review | Dependency manifests/locks, worker installs, regression tests; no financial behavior changes |
 | ID-01 | Supabase ↔ Rewards identity bridge | Staging deployed; signed-in read smoke passed | `ola/supabase-rewards-identity` in web and API repos | WEB-01 | ES256 issuer/audience verification; provider-namespaced member mapping |

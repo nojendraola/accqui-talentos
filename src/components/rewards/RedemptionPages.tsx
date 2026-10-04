@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import { CircleCheck, Clock3, Gift, ReceiptText, TimerOff } from "lucide-react";
 import { ConfirmRedemption } from "@/components/rewards/ConfirmRedemption";
 import { VoucherReveal } from "@/components/rewards/VoucherReveal";
+import { RenterClubOfferPage } from "@/components/rewards/RenterClubPages";
+import { isRenterClubEnabled } from "@/lib/rewards/renter-club-contract";
+import { getRenterClubStatus } from "@/lib/rewards/renter-club-transport";
 import {
   getMemberRedemption,
   getOfferQuote,
@@ -41,6 +44,10 @@ export async function OfferDetailPage({ offerId, rewards }: { offerId?: string; 
   if (!offerId || !UUID.test(offerId)) notFound();
   const listed = rewards.offers.find((offer) => offer.id === offerId);
 
+  // Only the actual catalogue's undefined cost is a standard club offer.
+  // Positive-point rewards keep their existing quote/reservation contract.
+  if (isRenterClubEnabled() && listed && listed.pointsCost === undefined) return <RenterClubOfferPage offerId={offerId} />;
+
   if (!isRedemptionEnabled()) {
     if (!listed) notFound();
     return (
@@ -55,6 +62,16 @@ export async function OfferDetailPage({ offerId, rewards }: { offerId?: string; 
         <p className="rewards-evidence-note">Using points on rewards opens soon. Nothing is reserved yet.</p>
       </>
     );
+  }
+
+  if (isRenterClubEnabled()) {
+    let rentVerified: boolean | null = null;
+    try { rentVerified = (await getRenterClubStatus()).rentVerified; } catch { /* Unknown never grants access. */ }
+    if (rentVerified === null) return <Unavailable title="Rent status is temporarily unavailable" copy="We couldn’t verify redemption access. Nothing has been reserved here." />;
+    if (!rentVerified) return <>
+        <Back href="/app/rewards" label="Back to rewards" />
+        <section className="rewards-launch-empty"><div><h1>Verify rent before redeeming</h1><p>All offer redemption requires verified rent, including points rewards. Your points balance alone does not grant access.</p></div><Link href="/app/rent">Verify rent →</Link></section>
+      </>;
   }
 
   let quote: OfferQuote;

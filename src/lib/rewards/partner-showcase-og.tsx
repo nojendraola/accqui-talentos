@@ -30,7 +30,7 @@ export async function showcaseOgImage(): Promise<ImageResponse> {
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ fontSize: 76, fontWeight: 600, letterSpacing: -3, lineHeight: 1.02, color: INK }}>{`Open offers at ${LEEDS_PARTNER_SHOWCASE.length} Leeds places.`}</div>
-          <div style={{ fontSize: 28, color: MUTED }}>Up to 50% off. Mention Accqui when you pay.</div>
+          <div style={{ fontSize: 28, color: MUTED }}>Verify rent. Unlock standard offers for zero points.</div>
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
           {LEEDS_PARTNER_SHOWCASE.map((partner) => (
@@ -41,7 +41,7 @@ export async function showcaseOgImage(): Promise<ImageResponse> {
           ))}
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 20, color: MUTED }}>
-          <span>Open to everyone · {SHOWCASE_OFFER_WINDOW_LABEL}</span>
+          <span>Free membership · {SHOWCASE_OFFER_WINDOW_LABEL}</span>
           <span>accqui.com/rent-rewards</span>
         </div>
       </div>
@@ -65,7 +65,7 @@ export async function partnerOgImage(partner: ShowcasePartner): Promise<ImageRes
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase", color: GREEN }}>{partner.offers.length > 1 ? "Open offers" : "Open offer"}</span>
             <span style={{ fontSize: partner.offers.length > 1 ? 50 : 64, fontWeight: 700, letterSpacing: -2, color: INK }}>{partner.offers.map((offer) => offer.title).join(" · ")}</span>
-            <span style={{ fontSize: 26, color: MUTED }}>{`${partner.offers[0]?.when ? `${partner.offers[0].when}. ` : ""}Mention Accqui when you pay.`}</span>
+            <span style={{ fontSize: 26, color: MUTED }}>{`${partner.offers[0]?.when ? `${partner.offers[0].when}. ` : ""}Verify rent before redeeming.`}</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <img src={logo} alt="Accqui" width={160} height={50} style={{ display: "block" }} />

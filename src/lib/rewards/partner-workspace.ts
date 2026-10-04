@@ -1,4 +1,5 @@
 import "server-only";
+import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 
 import { z } from "zod";
 import { rewardsApiBearerCredential } from "./api-credential";
@@ -69,7 +70,7 @@ async function token(): Promise<string> {
 
 export async function getPartnerWorkspace(partnerId: string): Promise<PartnerWorkspace> {
   if (!z.uuid().safeParse(partnerId).success) throw new PartnerWorkspaceError("Business access is invalid", 403);
-  const response = await fetch(`${origin()}/v1/web/partners/${partnerId}/workspace`, {
+  const response = await rewardsApiFetch(`${origin()}/v1/web/partners/${partnerId}/workspace`, {
     headers: { authorization: `Bearer ${await token()}`, accept: "application/json" },
     cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
   });
@@ -84,7 +85,7 @@ export async function submitPartnerCommand(partnerId: string, command: PartnerCo
   // The key is minted when the form renders, so a double-click or a retry of
   // the same form replays the first result instead of creating a second offer.
   if (!z.uuid().safeParse(idempotencyKey).success) throw new PartnerWorkspaceError("Refresh the page and try again", 400);
-  const response = await fetch(`${origin()}/v1/web/partners/${partnerId}/commands`, {
+  const response = await rewardsApiFetch(`${origin()}/v1/web/partners/${partnerId}/commands`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${await token()}`,
@@ -107,7 +108,7 @@ export async function validatePartnerRedemption(input: {
   const parsed = z.object({
     partnerId: z.uuid(), locationId: z.uuid(), code: z.string().trim().min(8).max(64), idempotencyKey: z.uuid(),
   }).parse(input);
-  const response = await fetch(`${origin()}/v1/web/partners/${parsed.partnerId}/redemptions/validate`, {
+  const response = await rewardsApiFetch(`${origin()}/v1/web/partners/${parsed.partnerId}/redemptions/validate`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${await token()}`,
@@ -123,7 +124,7 @@ export async function validatePartnerRedemption(input: {
 export async function getPartnerRedemptions(partnerId: string): Promise<PartnerRedemptionReceipt[]> {
   if (!isPartnerRedemptionEnabled()) return [];
   if (!z.uuid().safeParse(partnerId).success) throw new PartnerWorkspaceError("Business access is invalid", 403);
-  const response = await fetch(`${origin()}/v1/web/partners/${partnerId}/redemptions`, {
+  const response = await rewardsApiFetch(`${origin()}/v1/web/partners/${partnerId}/redemptions`, {
     headers: { authorization: `Bearer ${await token()}`, accept: "application/json" },
     cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
   });
@@ -145,7 +146,7 @@ export type PartnerAnalytics = z.infer<typeof analytics>;
 
 export async function getPartnerAnalytics(partnerId: string, days = 30): Promise<PartnerAnalytics> {
   if (!z.uuid().safeParse(partnerId).success) throw new PartnerWorkspaceError("Business access is invalid", 403);
-  const response = await fetch(`${origin()}/v1/web/partners/${partnerId}/analytics?days=${Math.min(90, Math.max(1, Math.trunc(days)))}`, {
+  const response = await rewardsApiFetch(`${origin()}/v1/web/partners/${partnerId}/analytics?days=${Math.min(90, Math.max(1, Math.trunc(days)))}`, {
     headers: { authorization: `Bearer ${await token()}`, accept: "application/json" },
     cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
   });

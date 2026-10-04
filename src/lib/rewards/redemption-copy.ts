@@ -20,6 +20,8 @@ export type RedemptionFailure = { message: string; retryable: boolean; refreshQu
 export function redemptionFailure(status: number | undefined, code: string | undefined): RedemptionFailure {
   if (status === 401) return { message: "Your session has ended. Sign in again to use your points.", retryable: false };
   switch (code) {
+    case "rent_verification_required":
+      return { message: "Verify your rent before redeeming an offer. No points were used.", retryable: false };
     case "quote_changed":
       return { message: "This offer changed while you were looking at it. We’ve loaded the latest details—check them and confirm again. No points were used.", retryable: false, refreshQuote: true };
     case "insufficient_points":

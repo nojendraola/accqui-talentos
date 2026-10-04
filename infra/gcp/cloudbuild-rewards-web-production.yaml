@@ -30,6 +30,8 @@ steps:
         test "${_REWARDS_PARTNER_INVITATIONS_ENABLED}" = "false"
         test "${_REWARDS_PARTNER_PROVISIONING_ENABLED}" = "false"
         test "${_REWARDS_VISIT_CHECKIN_ENABLED}" = "false"
+        test "${_REWARDS_RENTER_CLUB_ENABLED}" = "false"
+        test "${_REWARDS_REFERRAL_ATTRIBUTION_ENABLED}" = "false"
 
   - id: build-rewards-web
     name: gcr.io/cloud-builders/docker
@@ -78,6 +80,8 @@ substitutions:
   _REWARDS_PARTNER_INVITATIONS_ENABLED: "false"
   _REWARDS_PARTNER_PROVISIONING_ENABLED: "false"
   _REWARDS_VISIT_CHECKIN_ENABLED: "false"
+  _REWARDS_RENTER_CLUB_ENABLED: "false"
+  _REWARDS_REFERRAL_ATTRIBUTION_ENABLED: "false"
 
 availableSecrets:
   secretManager:

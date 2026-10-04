@@ -30,7 +30,9 @@ describe("rent earning-rule super-admin UI", () => {
     expect(html).toContain("Active version 3");
     expect(html).toContain("2 points / £1");
     expect(html).toContain("1,800 points");
-    expect(html).toContain("Launch default");
+    expect(html).toContain("Current service parameters");
+    expect(html).toContain("2 points per £1");
+    expect(html).not.toContain("instantly spendable");
     expect(html).toContain("Future awards only");
     expect(html).toContain("2:1800");
     expect(mocks.current).toHaveBeenCalledWith("live-session");

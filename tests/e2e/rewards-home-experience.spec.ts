@@ -1,4 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
+
+async function expectRendererReady(scene: Locator, state: "animated" | "static") {
+  // CI traces show the real renderer reaching static after 13–24 seconds of
+  // startup, beyond the default 5s assertion budget. Wait for that prerequisite,
+  // not an arbitrary delay; subsequent motion assertions retain their budget.
+  await expect(scene).toHaveAttribute("data-render-state", state, { timeout: 30_000 });
+  await expect(scene.locator("canvas")).toHaveCount(1);
+}
 
 test("ticket illustration responds to keyboard without changing the booking fee", async ({
   page,
@@ -23,6 +31,10 @@ test("ticket illustration responds to keyboard without changing the booking fee"
 
 test("motion can be paused and the 3D renderer stops", async ({ page }) => {
   await page.goto("/");
+  const scene = page.locator(".rh-world");
+  // The server initially shows the HTML fallback while the engine imports.
+  // A static 3D state is meaningful only after a renderer has actually started.
+  await expectRendererReady(scene, "animated");
   await page.getByRole("button", { name: "Pause page animations" }).click();
   await expect(page.locator(".rewards-home")).toHaveAttribute(
     "data-motion",
@@ -37,6 +49,7 @@ test("motion can be paused and the 3D renderer stops", async ({ page }) => {
     "data-motion",
     "playing",
   );
+  await expect(scene).toHaveAttribute("data-render-state", "animated");
 });
 
 test("reduced motion disables decorative movement and leaves content visible", async ({
@@ -44,10 +57,7 @@ test("reduced motion disables decorative movement and leaves content visible", a
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.locator(".rh-world")).toHaveAttribute(
-    "data-render-state",
-    /^(static|fallback)$/,
-  );
+  await expectRendererReady(page.locator(".rh-world"), "static");
   await expect(
     page.getByRole("button", { name: "Pause page animations" }),
   ).toBeHidden();
@@ -75,6 +85,10 @@ test("mobile navigation closes with Escape and after a route selection", async (
     .getByRole("link", { name: "Events · £0 booking fee" })
     .click();
   await expect(page.locator("#rh-mobile-menu")).toHaveCount(0);
+  // Cold Next dev compilation exceeded the 5s assertion budget in the trace.
+  // Use the configured navigation budget for readiness, keeping the immediate
+  // menu checks above and the exact destination assertion below unchanged.
+  await page.waitForURL(/\/events$/);
   await expect(page).toHaveURL(/\/events$/);
 });
 
@@ -186,14 +200,7 @@ test("3D scene follows the rent, points and ticket chapters without page errors"
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
   const scene = page.locator(".rh-world");
-  const renderState = await scene.getAttribute("data-render-state");
-  if (renderState === "fallback") {
-    await expect(page.locator(".rh-world__fallback")).toBeVisible();
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    expect(errors).toEqual([]);
-    return;
-  }
-  await expect(scene).toHaveAttribute("data-render-state", "animated");
+  await expectRendererReady(scene, "animated");
   await expect(scene).toHaveAttribute("data-chapter", "0");
   await page.locator('[data-world-stage="1"]').scrollIntoViewIfNeeded();
   await expect(scene).toHaveAttribute("data-chapter", "1");
@@ -202,18 +209,26 @@ test("3D scene follows the rent, points and ticket chapters without page errors"
   expect(errors).toEqual([]);
 });
 
-test("the page remains usable when WebGL is unavailable", async ({ page }) => {
+test("WebGL fallback stays visible when paused or reduced motion is requested", async ({ page }) => {
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (
       this: HTMLCanvasElement,
       ...args: Parameters<typeof original>
     ) {
-      if (String(args[0]).startsWith("webgl")) return null;
+      if (String(args[0]).startsWith("webgl")) {
+        document.documentElement.dataset.testWebglAttempted = "true";
+        return null;
+      }
       return original.apply(this, args);
     } as typeof original;
   });
   await page.goto("/");
+  // Do not mistake the initial server-rendered card for a tested GPU failure.
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-test-webgl-attempted",
+    "true",
+  );
   await expect(page.locator(".rh-world")).toHaveAttribute(
     "data-render-state",
     "fallback",
@@ -224,29 +239,39 @@ test("the page remains usable when WebGL is unavailable", async ({ page }) => {
     .getByRole("switch", { name: "Apply 1,000 example points" })
     .click();
   await expect(page.locator(".rh-demo-ticket__total")).toContainText("£24.00");
+  await page.getByRole("button", { name: "Pause page animations" }).click();
+  await expect(page.locator(".rewards-home")).toHaveAttribute("data-motion", "paused");
+  await expect(page.locator(".rh-world")).toHaveAttribute("data-render-state", "fallback");
+  await expect(page.locator(".rh-world__fallback")).toBeVisible();
+  await expect(page.locator(".rh-world__fallback")).toHaveCSS("animation-play-state", "paused");
+  await page.getByRole("button", { name: "Resume page animations" }).click();
+  await expect(page.locator(".rewards-home")).toHaveAttribute("data-motion", "playing");
+  await expect(page.locator(".rh-world")).toHaveAttribute("data-render-state", "fallback");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator(".rh-world__fallback")).toHaveCSS("animation-name", "none");
+  await expect(page.locator(".rh-world__fallback")).toHaveCSS("transition-duration", "0s");
+  await expect(page.getByRole("button", { name: "Pause page animations" })).toBeHidden();
+  await expect(page.locator(".rh-world")).toHaveAttribute("data-render-state", "fallback");
+  await expect(page.locator(".rh-world__fallback")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 test("context loss keeps the product journey and fallback available", async ({
   page,
 }) => {
   await page.goto("/");
-  test.skip(
-    (await page.locator(".rh-world").getAttribute("data-render-state")) !==
-      "animated",
-    "WebGL is unavailable in this browser; the fallback path is covered separately.",
-  );
-  await expect(page.locator(".rh-world")).toHaveAttribute(
-    "data-render-state",
-    "animated",
-  );
+  await expectRendererReady(page.locator(".rh-world"), "animated");
   await page.locator(".rh-world canvas").evaluate((canvas) => {
     const gl = (canvas as HTMLCanvasElement).getContext("webgl2");
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    const extension = gl?.getExtension("WEBGL_lose_context");
+    if (!extension) throw new Error("The real WebGL context must support deliberate context loss");
+    extension.loseContext();
   });
   await expect(page.locator(".rh-world")).toHaveAttribute(
     "data-render-state",
     "fallback",
   );
+  await expect(page.locator(".rh-world__fallback")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 

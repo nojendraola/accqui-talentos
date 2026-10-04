@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!partner) return { title: "Leeds partner offers" };
   const headline = partner.offers.map((offer) => offer.title).join(" · ");
   const title = `${partner.name}: ${headline}`;
-  const description = `${headline} at ${partner.name}, ${partner.area}. Open to everyone: mention Accqui when you pay.`;
+  const description = `${headline} at ${partner.name}, ${partner.area}. Sign in and verify rent before redeeming. Check current availability and terms in your Rewards account.`;
   return {
     title,
     description,
@@ -73,9 +73,10 @@ export default async function ShowcasePartnerPage({ params }: Props) {
         <div className="market-partner-hero__body">
           <section className="market-partner-offers" aria-label={partner.offers.length === 1 ? "Offer" : "Offers"}>
             <OfferList partner={partner} now={now} />
-            <p className="market-partner-note"><b>Mention Accqui when you pay.</b> No app, account or points needed. Valid {SHOWCASE_OFFER_WINDOW_LABEL}.</p>
+            <p className="market-partner-note"><b>Verified rent is required before any offer redemption.</b> Standard offers then cost zero points. Sign in to check the current offer and redeem while staff are ready. Showcase dates: {SHOWCASE_OFFER_WINDOW_LABEL}.</p>
+            <Link className="market-button market-button--ink" href="/auth/signin?next=/app/discover">Sign in to view your offers</Link>
             <div className="market-showcase-share">
-              <ShareLinkButton path={partnerPath(partner)} title={`${partner.name}: ${headline}`} text={`${headline} at ${partner.name}. Mention Accqui when you pay.`} />
+              <ShareLinkButton path={partnerPath(partner)} title={`${partner.name}: ${headline}`} text={`${headline} at ${partner.name}. Verified rent is required before redemption; check current availability in your Rewards account.`} />
             </div>
           </section>
           <div className="market-partner-details">

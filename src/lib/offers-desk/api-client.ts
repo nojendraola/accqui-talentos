@@ -1,4 +1,5 @@
 import "server-only";
+import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 
 import { z } from "zod";
 import { rewardsApiBearerCredential } from "@/lib/rewards/api-credential";
@@ -165,7 +166,7 @@ export function createOffersDeskApiClient(dependencies: ApiClientDependencies) {
     }
     let response: Response;
     try {
-      response = await fetcher(`${origin}${path}`, {
+      response = await rewardsApiFetch(`${origin}${path}`, {
         ...init,
         headers: {
           authorization: `Bearer ${await dependencies.credential()}`,
@@ -176,7 +177,7 @@ export function createOffersDeskApiClient(dependencies: ApiClientDependencies) {
         cache: "no-store",
         redirect: "error",
         signal: AbortSignal.timeout(10_000),
-      });
+      }, fetcher);
     } catch (error) {
       if (error instanceof OffersDeskApiError) throw error;
       throw new OffersDeskApiError("The Offers Desk service is unavailable.", 503);

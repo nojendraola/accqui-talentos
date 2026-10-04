@@ -12,7 +12,11 @@ describe("product-specific administration navigation", () => {
   });
 
   it("renders only Rent Rewards administration in the Rewards deployment", () => {
-    expect(hrefs("rewards")).toEqual(["/admin/rewards"]);
+    expect(hrefs("rewards")).toContain("/admin/rewards");
+    expect(hrefs("rewards")).toContain("/admin/rewards/members");
+    expect(hrefs("rewards")).toContain("/admin/rewards/messages");
+    expect(hrefs("rewards").every((href) => href.startsWith("/admin/rewards"))).toBe(true);
+    expect(hrefs("rewards")).not.toContain("/admin/applications");
   });
 
   it("keeps the existing combined navigation unchanged for the main deployment", () => {

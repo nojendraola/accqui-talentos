@@ -46,7 +46,7 @@ export async function RentEarningRulesAdmin() {
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--brand-gold)]">Super admin only</p>
             <h2 id="earning-rule-title" className="mt-2 text-xl font-bold">Rent points earning rule</h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--brand-gray-admin)]">
-              Decide how verified rent converts into instantly spendable Accqui Points, with a hard monthly limit for each renter.
+              Inspect the service’s earning parameters and monthly limit. Spending availability is governed separately by the active rewards policy.
             </p>
           </div>
           <span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800"><ShieldCheck size={15} /> Active version {rule.version}</span>
@@ -67,9 +67,9 @@ export async function RentEarningRulesAdmin() {
 
       <aside className="grid content-start gap-4">
         <section className="rounded-[var(--radius-lg)] bg-[var(--brand-navy)] p-6 text-white shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--brand-gold)]">Launch default</p>
-          <p className="mt-4 text-3xl font-bold">1 point per £1</p>
-          <p className="mt-2 text-sm text-white/70">Maximum 1,500 points per renter for each verified rent month.</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#aabfff]">Current service parameters</p>
+          <p className="mt-4 text-3xl font-bold">{rule.pointsPerPound} point{rule.pointsPerPound === 1 ? "" : "s"} per £1</p>
+          <p className="mt-2 text-sm text-white/80">Maximum {rule.monthlyMaxPoints.toLocaleString("en-GB")} points per renter for each eligible rent month. The active pilot and funding controls still apply.</p>
         </section>
         <section className="rounded-[var(--radius-lg)] border border-amber-200 bg-amber-50 p-5 text-amber-950">
           <h3 className="font-bold">Future awards only</h3>
@@ -77,7 +77,7 @@ export async function RentEarningRulesAdmin() {
         </section>
         <section className="rounded-[var(--radius-lg)] border border-[var(--brand-navy)]/10 bg-white p-5 shadow-sm">
           <h3 className="font-bold">How the award is calculated</h3>
-          <p className="mt-2 text-sm leading-6 text-[var(--brand-gray-admin)]">Verified rent × points per £1, rounded down to a whole point, then limited by the monthly maximum. The separate 3,000-point lifetime pilot ceiling remains active.</p>
+          <p className="mt-2 text-sm leading-6 text-[var(--brand-gray-admin)]">Verified rent × points per £1, rounded down to a whole point, then limited by the monthly maximum. The renter-club rollout removes the old lifetime pilot ceiling; the funded pool and one-award-per-rent-month checks remain.</p>
         </section>
       </aside>
     </div>

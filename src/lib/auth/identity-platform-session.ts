@@ -25,11 +25,54 @@ export class IdentityPlatformSessionRejectedError extends Error {
   }
 }
 
+const UNAVAILABLE_CODES = new Set([
+  "auth/insufficient-permission",
+  "auth/internal-error",
+  "auth/invalid-credential",
+  "auth/network-request-failed",
+  "auth/too-many-requests",
+  "auth/project-not-found",
+  "auth/tenant-not-found",
+  "app/invalid-credential",
+  "app/network-error",
+]);
+const SESSION_STAGES = new Set([
+  "initialize", "verify-id-token", "create-session-cookie", "verify-session-cookie",
+]);
+type SessionStage = "initialize" | "verify-id-token" | "create-session-cookie" | "verify-session-cookie";
+
+/** Only finite allowlisted values: never retain upstream messages or credentials. */
 export class IdentityPlatformSessionUnavailableError extends Error {
-  constructor(cause?: unknown) {
-    super("Identity Platform session verification is unavailable.", { cause });
+  readonly stage: SessionStage | "unknown";
+  readonly diagnosticCode: string;
+
+  constructor(cause?: unknown, stage?: SessionStage) {
+    super("Identity Platform session verification is unavailable.");
     this.name = "IdentityPlatformSessionUnavailableError";
+    this.stage = stage && SESSION_STAGES.has(stage) ? stage : "unknown";
+    let code: unknown;
+    try {
+      if (typeof cause === "object" && cause !== null) code = (cause as { code?: unknown }).code;
+    } catch { /* A throwing getter is unknown; never log the thrown value. */ }
+    this.diagnosticCode = typeof code === "string" && UNAVAILABLE_CODES.has(code) ? code : "unknown";
   }
+}
+
+/** Re-project at the logging boundary; even a mutated error cannot add raw text. */
+export function identityPlatformSessionDiagnostic(error: unknown): {
+  event: "identity_platform_session_unavailable"; stage: string; code: string;
+} {
+  let stage = "unknown";
+  let code = "unknown";
+  try {
+    if (error instanceof IdentityPlatformSessionUnavailableError) {
+      const candidateStage = error.stage;
+      const candidateCode = error.diagnosticCode;
+      if (SESSION_STAGES.has(candidateStage)) stage = candidateStage;
+      if (UNAVAILABLE_CODES.has(candidateCode)) code = candidateCode;
+    }
+  } catch { /* No raw cause, message, SDK response or identity is projected. */ }
+  return { event: "identity_platform_session_unavailable", stage, code };
 }
 
 export interface IdentityPlatformTenantAuthLike {
@@ -91,8 +134,10 @@ export async function createIdentityPlatformSession(
   config: IdentityPlatformSessionConfig,
   deps: IdentityPlatformSessionDeps = {},
 ): Promise<{ cookie: string; uid: string }> {
+  let stage: SessionStage = "initialize";
   try {
     const auth = tenantAuth(config, deps);
+    stage = "verify-id-token";
     const decoded = await auth.verifyIdToken(idToken, true);
     const identity = verifiedIdentity(decoded, config.tenantId);
     const nowSeconds = Math.floor((deps.now?.() ?? Date.now()) / 1000);
@@ -105,10 +150,11 @@ export async function createIdentityPlatformSession(
       throw new IdentityPlatformSessionRejectedError();
     }
 
+    stage = "create-session-cookie";
     const cookie = await auth.createSessionCookie(idToken, {
       expiresIn: config.sessionTtlMs,
     });
-    if (!cookie) throw new IdentityPlatformSessionUnavailableError();
+    if (!cookie) throw new IdentityPlatformSessionUnavailableError(undefined, stage);
     return { cookie, uid: identity.uid };
   } catch (error) {
     if (error instanceof IdentityPlatformSessionRejectedError) throw error;
@@ -116,7 +162,7 @@ export async function createIdentityPlatformSession(
     if (isCredentialVerdict(error)) {
       throw new IdentityPlatformSessionRejectedError();
     }
-    throw new IdentityPlatformSessionUnavailableError(error);
+    throw new IdentityPlatformSessionUnavailableError(error, stage);
   }
 }
 /** Verify the server cookie against the exact tenant and current revocation state. */
@@ -125,14 +171,17 @@ export async function verifyIdentityPlatformSession(
   config: IdentityPlatformSessionConfig,
   deps: IdentityPlatformSessionDeps = {},
 ): Promise<IdentityPlatformSessionIdentity> {
+  let stage: SessionStage = "initialize";
   try {
-    const decoded = await tenantAuth(config, deps).verifySessionCookie(cookie, true);
+    const auth = tenantAuth(config, deps);
+    stage = "verify-session-cookie";
+    const decoded = await auth.verifySessionCookie(cookie, true);
     return verifiedIdentity(decoded, config.tenantId);
   } catch (error) {
     if (error instanceof IdentityPlatformSessionRejectedError) throw error;
     if (isCredentialVerdict(error)) {
       throw new IdentityPlatformSessionRejectedError();
     }
-    throw new IdentityPlatformSessionUnavailableError(error);
+    throw new IdentityPlatformSessionUnavailableError(error, stage);
   }
 }

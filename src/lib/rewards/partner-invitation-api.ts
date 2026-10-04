@@ -1,4 +1,5 @@
 import "server-only";
+import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 import { z } from "zod";
 
 const role = z.literal("manager");
@@ -31,7 +32,7 @@ export async function activateRewardsPartnerInvitation(
     if (!base) return { state: "unavailable" };
     const url = new URL("/v1/web/partner-invitations/activate", base);
     if (url.protocol !== "https:" || url.username || url.password) return { state: "unavailable" };
-    const response = await fetcher(url, {
+    const response = await rewardsApiFetch(url, {
       method: "POST",
       headers: {
         authorization: `Bearer ${accessToken}`,
@@ -41,7 +42,7 @@ export async function activateRewardsPartnerInvitation(
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(10_000),
-    });
+    }, fetcher);
     if (response.status === 401 || response.status === 403) return { state: "forbidden" };
     if (response.status === 409) return { state: "conflict" };
     if (response.status === 503) {

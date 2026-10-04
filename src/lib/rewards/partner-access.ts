@@ -1,4 +1,5 @@
 import "server-only";
+import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 
 import { z } from "zod";
 import { rewardsApiBearerCredential } from "@/lib/rewards/api-credential";
@@ -25,7 +26,7 @@ function origin(): string {
 }
 
 async function authenticatedGet(path: string): Promise<Response> {
-  return fetch(`${origin()}${path}`, {
+  return rewardsApiFetch(`${origin()}${path}`, {
     headers: {
       authorization: `Bearer ${await rewardsApiBearerCredential()}`,
       accept: "application/json",
