@@ -91,8 +91,11 @@ export function createCurrentReturnReminderAuthority(dependencies: Dependencies 
     async selectDue(): Promise<ReturnReminderSelection[]> {
       gate();
       const selected: ReturnReminderSelection[] = [];
-      // Four bounded pages maximum. The protected durable cursor advances even
-      // over ineligible/no-permission contacts, which never reach claims/outbox.
+      const seen = new Set<string>();
+      // Four bounded pages maximum. SQL persists issued candidates before any
+      // I/O. Selection is not acknowledgement: null includes UNKNOWN, so neither
+      // null nor a positive snapshot consumes pending work. Only a durable 005
+      // claim checkpoints it; expiry/revocation cannot create resend authority.
       for (let page = 0; page < 4 && selected.length < 25; page++) {
         const result = await db.query<{ result: unknown }>(
           "SELECT accqui_runtime.messaging_return_reminder_audience_page($1::integer) AS result", [25 - selected.length]);
@@ -101,6 +104,9 @@ export function createCurrentReturnReminderAuthority(dependencies: Dependencies 
         const candidates = result.rows[0].result.map(parseReturnReminderSelection);
         if (!candidates.length) break;
         for (const candidate of candidates) {
+          const occurrence = JSON.stringify(candidate);
+          if (seen.has(occurrence)) continue;
+          seen.add(occurrence);
           if (await readCurrent(candidate, "admission")) selected.push(candidate);
           gate();
         }

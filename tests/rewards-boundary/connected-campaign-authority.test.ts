@@ -95,9 +95,37 @@ describe("connected campaign: synthetic sources, current SQL port and real loopb
     expect(await g.authority.readCurrent(g.selection)).toBeNull();
   });
   it("caps server-owned selection at 25 without any request selectors", async () => {
-    const f = fixture(); f.query.mockImplementation(async sql => ({ rows: [{ result: sql.includes("audience_page") ? Array(25).fill(f.selection) : f.state.record }] }));
+    const f = fixture();
+    const candidates = Array.from({ length: 25 }, (_, n) => ({ ...f.selection,
+      source: { ...f.selection.source, id: `${n.toString(16).padStart(8, "0")}-11f7-4c2a-af2d-ebd9aee35f6d` } }));
+    f.query.mockImplementation(async (sql, ...values: unknown[]) => {
+      const bound = values[0] as string[] | undefined;
+      const selection = bound?.[0] ? JSON.parse(bound[0]) as ReturnReminderSelection : f.selection;
+      return { rows: [{ result: sql.includes("audience_page") ? candidates
+        : { ...f.record, source: { ...f.record.source, id: selection.source.id } } }] };
+    });
+    f.sourceReader.mockImplementation(async (...values: unknown[]) => {
+      const request = values[0] as typeof f.request;
+      return { ...f.eligible, source: { ...request.source, eligible: true } };
+    });
     expect(await f.authority.selectDue()).toHaveLength(25);
     expect(f.query.mock.calls.filter(([sql]) => sql.includes("audience_page"))).toHaveLength(1);
+  });
+  it("successful selection does not acknowledge pending work or emit duplicate occurrences within an invocation", async () => {
+    const f = fixture();
+    f.query.mockImplementation(async sql => ({ rows: [{ result: sql.includes("audience_page") ? Array(2).fill(f.selection) : f.state.record }] }));
+    expect(await f.authority.selectDue()).toEqual([f.selection]);
+    expect(f.sourceReader).toHaveBeenCalledTimes(2);
+    expect(await f.authority.selectDue()).toEqual([f.selection]); // Still pending until a durable claim.
+    expect(f.query.mock.calls.every(([sql]) => /current_authority|audience_page/.test(sql))).toBe(true);
+  });
+  it("null/unknown remains retryable on the next invocation, never a fabricated definite refusal", async () => {
+    const f = fixture(); f.state.eligible = false;
+    expect(await f.authority.selectDue()).toEqual([]);
+    expect(f.sourceReader).toHaveBeenCalledTimes(1); // Reissued pages do not repeat this invocation's unknown.
+    f.state.eligible = true;
+    expect(await f.authority.selectDue()).toEqual([f.selection]);
+    expect(f.query.mock.calls.every(([sql]) => /current_authority|audience_page/.test(sql))).toBe(true);
   });
   it("review/default-off and JSON-credential gates perform zero SQL/source work", async () => {
     const f = fixture(); review.required = true;
