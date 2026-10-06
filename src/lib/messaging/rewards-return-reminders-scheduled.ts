@@ -24,13 +24,13 @@ export function createReturnReminderScheduledRun(dependencies: Omit<WorkerDepend
     const refuse = () => ({ status: "refused" as const, code: "reminder_scheduler_unavailable" as const });
     try {
       const env: MarketingEnvironment = environment();
-      if (env.REWARDS_RETURN_REMINDERS_ENABLED !== "true") return refuse();
+      if (env.REWARDS_RETURN_REMINDERS_ENABLED !== "true" || env.GOOGLE_APPLICATION_CREDENTIALS) return refuse();
       requireRewardsCampaignConfiguration(env, true);
       const audience = env.REWARDS_RETURN_REMINDERS_SCHEDULER_AUDIENCE;
       const account = env.REWARDS_RETURN_REMINDERS_SCHEDULER_SERVICE_ACCOUNT;
       if (!audience || !account || !/^[a-z][a-z0-9-]*@[a-z][a-z0-9-]*\.iam\.gserviceaccount\.com$/.test(account)) return refuse();
       const url = new URL(audience);
-      if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash || url.href !== audience
+      if (url.protocol !== "https:" || url.port || url.username || url.password || url.search || url.hash || url.href !== audience
         || request.method !== "POST" || request.url !== audience || request.body !== null) return refuse();
       const header = request.headers.get("authorization");
       if (!header?.startsWith("Bearer ")) return refuse();
@@ -40,7 +40,7 @@ export function createReturnReminderScheduledRun(dependencies: Omit<WorkerDepend
         (await oidc.verifyIdToken({ idToken, audience: aud })).getPayload()))(token, audience);
       const authority = (): RewardsCampaignAuthority | null => {
         const current = environment();
-        if (!payload || current.REWARDS_RETURN_REMINDERS_ENABLED !== "true"
+        if (!payload || current.REWARDS_RETURN_REMINDERS_ENABLED !== "true" || current.GOOGLE_APPLICATION_CREDENTIALS
           || current.REWARDS_RETURN_REMINDERS_SCHEDULER_AUDIENCE !== audience
           || current.REWARDS_RETURN_REMINDERS_SCHEDULER_SERVICE_ACCOUNT !== account
           || payload.aud !== audience || payload.email !== account || payload.email_verified !== true
