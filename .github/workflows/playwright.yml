@@ -137,12 +137,18 @@ jobs:
         run: npm run test:rewards-boundary
 
       - name: Isolated Rewards web build contract (no cloud access)
-        run: node --test tests/gcp/club-isolated-web-build.test.mjs tests/gcp/product-web-staging-contract.test.mjs tests/gcp/events-offline-camera-build-contract.test.mjs scripts/staging/club-private-browser-ingress.test.mjs scripts/staging/club-hosted-browser-acceptance.test.mjs
+        run: node --test tests/gcp/club-isolated-web-build.test.mjs tests/gcp/product-web-staging-contract.test.mjs tests/gcp/events-offline-camera-build-contract.test.mjs tests/gcp/playwright-production-ci.test.mjs scripts/staging/club-private-browser-ingress.test.mjs scripts/staging/club-hosted-browser-acceptance.test.mjs
 
       - name: Build
         run: npm run build
 
       - name: Run Playwright tests
+        # PR162's first signed-out admin request timed out on the dev server.
+        # Test the preceding production build so cold compilation cannot consume
+        # the authentication request budget or be mistaken for live latency.
+        # The separate Rewards design-preview server stays development-only.
+        env:
+          PLAYWRIGHT_PRODUCTION_SERVER: "true"
         run: npm run test:e2e
 
       # Upload artefacts only on failure — keeps the artefact tab tidy.
