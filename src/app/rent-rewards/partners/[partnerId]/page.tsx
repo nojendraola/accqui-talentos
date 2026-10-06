@@ -19,6 +19,8 @@ import {
   type Weekday,
 } from "@/lib/rewards/partner-showcase";
 import { findGooglePlace } from "@/lib/rewards/google-places";
+import { isRenterClubEnabled } from "@/lib/rewards/renter-club-contract";
+import { CLUB_NOT_OPEN, EXISTING_VOUCHER_TERMS, publicOfferReleaseCopy } from "@/lib/rewards/public-offer-release";
 
 // Dynamic so "Open now" and "Offer today" follow the venue's own clock.
 export const dynamic = "force-dynamic";
@@ -33,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!partner) return { title: "Leeds partner offers" };
   const headline = partner.offers.map((offer) => offer.title).join(" · ");
   const title = `${partner.name}: ${headline}`;
-  const description = `${headline} at ${partner.name}, ${partner.area}. Sign in and verify rent before redeeming. Check current availability and terms in your Rewards account.`;
+  const description = `${headline} at ${partner.name}, ${partner.area}. ${publicOfferReleaseCopy(isRenterClubEnabled()).partnerMetadata}`;
   return {
     title,
     description,
@@ -47,6 +49,8 @@ export default async function ShowcasePartnerPage({ params }: Props) {
   // An unknown or retired partner link returns to the list instead of a dead end.
   if (!partner) redirect(`${SHOWCASE_PATH}#live-rewards`);
   const now = londonNow();
+  const clubEnabled = isRenterClubEnabled();
+  const releaseCopy = publicOfferReleaseCopy(clubEnabled);
   const status = openStatus(partner, now);
   const directions = directionsUrl(partner);
   const google = await findGooglePlace({
@@ -56,7 +60,7 @@ export default async function ShowcasePartnerPage({ params }: Props) {
   const googleMapsUrl = google?.googleMapsUri ?? directions;
   const headline = partner.offers.map((offer) => offer.title).join(" · ");
 
-  return <main className="marketplace">
+  return <main className="marketplace" data-club-redemption={clubEnabled ? "enabled" : "not-open"}>
     <nav className="market-nav" aria-label="Accqui Rent Rewards">
       <Logo variant="wordmark" size="md" href="/" ariaLabel="Accqui home" />
       <div className="market-nav__links"><Link href="/rent-rewards">Rent rewards</Link><Link href="/events">Events</Link><Link href="/partners">For businesses</Link></div>
@@ -72,11 +76,11 @@ export default async function ShowcasePartnerPage({ params }: Props) {
         </header>
         <div className="market-partner-hero__body">
           <section className="market-partner-offers" aria-label={partner.offers.length === 1 ? "Offer" : "Offers"}>
-            <OfferList partner={partner} now={now} />
-            <p className="market-partner-note"><b>Verified rent is required before any offer redemption.</b> Standard offers then cost zero points. Sign in to check the current offer and redeem while staff are ready. Showcase dates: {SHOWCASE_OFFER_WINDOW_LABEL}.</p>
+            <OfferList partner={partner} now={now} clubEnabled={clubEnabled} />
+            <p className="market-partner-note">{clubEnabled ? <><b>Verified rent is required before any offer redemption.</b> Standard offers then cost zero points. Sign in to check the current offer and redeem while staff are ready.</> : <><b>{CLUB_NOT_OPEN}</b> {EXISTING_VOUCHER_TERMS} Check available account rewards and their exact conditions.</>} Showcase dates: {SHOWCASE_OFFER_WINDOW_LABEL}.</p>
             <Link className="market-button market-button--ink" href="/auth/signin?next=/app/discover">Sign in to view your offers</Link>
             <div className="market-showcase-share">
-              <ShareLinkButton path={partnerPath(partner)} title={`${partner.name}: ${headline}`} text={`${headline} at ${partner.name}. Verified rent is required before redemption; check current availability in your Rewards account.`} />
+              <ShareLinkButton path={partnerPath(partner)} title={`${partner.name}: ${headline}`} text={`${headline} at ${partner.name}. ${releaseCopy.partnerShare}`} />
             </div>
           </section>
           <div className="market-partner-details">
@@ -98,7 +102,7 @@ export default async function ShowcasePartnerPage({ params }: Props) {
           </div>
         </div>
       </article>
-      <section className="market-partner-section" aria-label="How to use this offer"><OfferSteps onPartnerPage /></section>
+      <section className="market-partner-section" aria-label="How to use this offer"><OfferSteps onPartnerPage clubEnabled={clubEnabled} /></section>
     </div>
 
     <footer className="market-footer"><Logo variant="wordmark" size="sm" href="/" /><div><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/support">Support</Link><Link href="/partners">For businesses</Link></div></footer>

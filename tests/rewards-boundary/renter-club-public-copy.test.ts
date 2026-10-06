@@ -11,24 +11,27 @@ vi.mock("@/lib/rewards/google-places", () => ({
   findGooglePlace: vi.fn(async () => undefined),
 }));
 
-import RentRewardsLanding, { metadata } from "@/app/rent-rewards/page";
+import RentRewardsLanding, { generateMetadata as generateLandingMetadata } from "@/app/rent-rewards/page";
 import ShowcasePartnerPage, { generateMetadata } from "@/app/rent-rewards/partners/[partnerId]/page";
 import { OfferList, OfferSteps } from "@/components/marketing/PartnerShowcaseParts";
 import { LEEDS_PARTNER_SHOWCASE } from "@/lib/rewards/partner-showcase";
+import { CLUB_NOT_OPEN, EXISTING_VOUCHER_TERMS } from "@/lib/rewards/public-offer-release";
 
 const partner = LEEDS_PARTNER_SHOWCASE[0];
 const visibleText = (markup: string) => markup.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 let html: string;
 let text: string;
 beforeAll(() => {
+  vi.stubEnv("REWARDS_RENTER_CLUB_ENABLED", "true");
   vi.useFakeTimers(); vi.setSystemTime(new Date("2026-09-30T12:00:00Z"));
   html = renderToStaticMarkup(React.createElement(RentRewardsLanding));
   text = visibleText(html);
 });
-afterAll(() => vi.useRealTimers());
+afterAll(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe("public renter club copy", () => {
   it("puts rent verification before any redemption in metadata and share text", () => {
+    const metadata = generateLandingMetadata();
     for (const description of [metadata.description, metadata.openGraph?.description, metadata.twitter?.description]) {
       expect(description).toContain("Verify rent before any offer redemption");
       expect(description).toContain("Standard offers cost zero points");
@@ -80,7 +83,7 @@ describe("public renter club copy", () => {
   });
 
   it.each([false, true])("requires verified rent in shared offer steps (partner page: %s)", (onPartnerPage) => {
-    const steps = renderToStaticMarkup(React.createElement(OfferSteps, { onPartnerPage }));
+    const steps = renderToStaticMarkup(React.createElement(OfferSteps, { onPartnerPage, clubEnabled: true }));
     const copy = visibleText(steps);
     expect(steps.match(/<li>/g)).toHaveLength(3);
     expect(copy).toContain(onPartnerPage ? "Check the hours" : "Choose a place");
@@ -95,6 +98,7 @@ describe("public renter club copy", () => {
   it("requires the current account offer in shared offer listings and keeps actual terms", () => {
     const copy = visibleText(renderToStaticMarkup(React.createElement(OfferList, {
       partner,
+      clubEnabled: true,
       now: { date: "2026-09-30", weekday: 3 },
     })));
     expect(copy).toContain("Sign in and verify rent before redeeming.");
@@ -130,5 +134,43 @@ describe("public renter club copy", () => {
       expect(description).toContain("Check current availability and terms in your Rewards account.");
       expect(description).not.toMatch(/mention Accqui|open to everyone|no account or points needed/i);
     }
+  });
+
+  it.each([undefined, "false", "TRUE", "1", " true "])("does not advertise unactivated Club redemption when its flag is %s", async (flag) => {
+    vi.stubEnv("REWARDS_RENTER_CLUB_ENABLED", flag);
+    try {
+      const landing = renderToStaticMarkup(React.createElement(RentRewardsLanding));
+      const detail = renderToStaticMarkup(await ShowcasePartnerPage({ params: Promise.resolve({ partnerId: partner.id }) }));
+      const metadata = generateLandingMetadata();
+      const partnerMetadata = await generateMetadata({ params: Promise.resolve({ partnerId: partner.id }) });
+      for (const markup of [landing, detail]) {
+        const copy = visibleText(markup);
+        expect(markup).toContain('data-club-redemption="not-open"');
+        expect(copy).toContain(CLUB_NOT_OPEN);
+        expect(copy).toContain(EXISTING_VOUCHER_TERMS);
+        expect(copy).not.toMatch(/tap Redeem|confirm staff are ready|standard offers.*(?:zero|0) points/i);
+        expect(markup).toContain('href="/auth/signup?next=/app/rent"');
+      }
+      expect(landing.match(/<article class="market-partner-card"/g)).toHaveLength(16);
+      for (const description of [metadata.description, metadata.openGraph?.description, metadata.twitter?.description,
+        partnerMetadata.description, partnerMetadata.openGraph?.description, partnerMetadata.twitter?.description]) {
+        expect(description).toContain(CLUB_NOT_OPEN);
+        expect(description).not.toMatch(/zero points|verify rent before.*redemption/i);
+      }
+      expect(landing).toContain('data-share-text="Browse offers at');
+      expect(landing).toContain(EXISTING_VOUCHER_TERMS);
+    } finally { vi.stubEnv("REWARDS_RENTER_CLUB_ENABLED", "true"); }
+  });
+
+  it("client showcase parts default off even if the server environment is enabled", () => {
+    // The server must explicitly pass its observed selector into client trees.
+    for (const markup of [renderToStaticMarkup(React.createElement(OfferList, { partner, now: { date: "2026-09-30", weekday: 3 } })),
+      renderToStaticMarkup(React.createElement(OfferSteps, {}))]) {
+      expect(visibleText(markup)).toContain(CLUB_NOT_OPEN);
+      expect(visibleText(markup)).not.toMatch(/tap Redeem|zero points/i);
+    }
+    const enabled = renderToStaticMarkup(React.createElement(RentRewardsLanding));
+    expect(enabled).toContain('data-club-redemption="enabled"');
+    expect(enabled).not.toContain(CLUB_NOT_OPEN);
   });
 });
