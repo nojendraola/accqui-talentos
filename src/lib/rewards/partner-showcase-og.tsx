@@ -3,6 +3,8 @@ import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { LEEDS_PARTNER_SHOWCASE, SHOWCASE_OFFER_WINDOW_LABEL, inkFor, type ShowcasePartner } from "./partner-showcase";
+import { publicOfferReleaseCopy } from "./public-offer-release";
+import { isRenterClubEnabled } from "./renter-club-contract";
 
 // Social preview cards for the Leeds partner showcase. Text only: no partner
 // artwork is fetched while rendering, so a slow or changed partner website
@@ -20,6 +22,8 @@ async function logoDataUri(): Promise<string> {
 }
 
 export async function showcaseOgImage(): Promise<ImageResponse> {
+  const enabled = isRenterClubEnabled();
+  const copy = publicOfferReleaseCopy(enabled);
   const logo = await logoDataUri();
   return new ImageResponse(
     (
@@ -29,8 +33,8 @@ export async function showcaseOgImage(): Promise<ImageResponse> {
           <span style={{ fontSize: 16, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase", color: GREEN }}>Leeds partner offers</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ fontSize: 76, fontWeight: 600, letterSpacing: -3, lineHeight: 1.02, color: INK }}>{`Open offers at ${LEEDS_PARTNER_SHOWCASE.length} Leeds places.`}</div>
-          <div style={{ fontSize: 28, color: MUTED }}>Verify rent. Unlock standard offers for zero points.</div>
+          <div style={{ fontSize: 76, fontWeight: 600, letterSpacing: -3, lineHeight: 1.02, color: INK }}>{enabled ? `Open offers at ${LEEDS_PARTNER_SHOWCASE.length} Leeds places.` : `Browse ${LEEDS_PARTNER_SHOWCASE.length} Leeds partners.`}</div>
+          <div style={{ fontSize: 26, lineHeight: 1.25, color: MUTED }}>{copy.share}</div>
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
           {LEEDS_PARTNER_SHOWCASE.map((partner) => (
@@ -51,6 +55,8 @@ export async function showcaseOgImage(): Promise<ImageResponse> {
 }
 
 export async function partnerOgImage(partner: ShowcasePartner): Promise<ImageResponse> {
+  const enabled = isRenterClubEnabled();
+  const copy = publicOfferReleaseCopy(enabled);
   const logo = await logoDataUri();
   const ink = inkFor(partner.tint);
   return new ImageResponse(
@@ -63,9 +69,9 @@ export async function partnerOgImage(partner: ShowcasePartner): Promise<ImageRes
         </div>
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", flexGrow: 1, padding: "40px 64px 48px" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase", color: GREEN }}>{partner.offers.length > 1 ? "Open offers" : "Open offer"}</span>
+            <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: 3, textTransform: "uppercase", color: GREEN }}>{enabled ? (partner.offers.length > 1 ? "Open offers" : "Open offer") : (partner.offers.length > 1 ? "Published offers" : "Published offer")}</span>
             <span style={{ fontSize: partner.offers.length > 1 ? 50 : 64, fontWeight: 700, letterSpacing: -2, color: INK }}>{partner.offers.map((offer) => offer.title).join(" · ")}</span>
-            <span style={{ fontSize: 26, color: MUTED }}>{`${partner.offers[0]?.when ? `${partner.offers[0].when}. ` : ""}Verify rent before redeeming.`}</span>
+            <span style={{ fontSize: 22, lineHeight: 1.25, color: MUTED }}>{`${enabled && partner.offers[0]?.when ? `${partner.offers[0].when}. ` : ""}${copy.partnerShare}`}</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <img src={logo} alt="Accqui" width={160} height={50} style={{ display: "block" }} />
