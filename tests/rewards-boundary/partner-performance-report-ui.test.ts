@@ -4,8 +4,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { chromium, expect as browserExpect, type Browser } from "@playwright/test";
 import { rolldown } from "rolldown";
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { PartnerPerformanceReport } from "@/components/rewards/PartnerPerformanceReport";
 import type { PartnerReportResult } from "@/lib/rewards/partner-reports";
 
@@ -22,6 +23,7 @@ const ready: PartnerReportResult = {
   },
 };
 let browser: Browser;
+let screenshotDirectory: string | undefined;
 let script: string;
 let css: string;
 const render = (result: PartnerReportResult) => renderToStaticMarkup(createElement(PartnerPerformanceReport, { result }));
@@ -54,8 +56,12 @@ beforeAll(async () => {
     "src/app/partners/portal/reports/performance/partner-performance-report.css",
   ].map(path => readFile(resolve(path), "utf8")))).join("\n");
   browser = await chromium.launch({ headless: true });
+  screenshotDirectory = await mkdtemp(join(tmpdir(), "accqui-partner-performance-"));
 });
-afterAll(async () => { await browser?.close(); });
+afterAll(async () => {
+  try { await browser?.close(); }
+  finally { if (screenshotDirectory) await rm(screenshotDirectory, { recursive: true, force: true }); }
+});
 
 describe("partner report responsive, keyboard and print surface", () => {
   it.each(["disabled", "forbidden", "unavailable", "invalid"] as const)("renders honest %s without figures or download controls", state => {
@@ -108,7 +114,10 @@ describe("partner report responsive, keyboard and print surface", () => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       expect(await page.locator(".pr-panel").first().evaluate(element => getComputedStyle(element).animationName)).toBe("none");
       expect(errors).toEqual([]);
-      if (width === 390) await page.screenshot({ path: "/private/tmp/accqui-partner-performance-synthetic-390.png", fullPage: true });
+      if (width === 390) {
+        if (!screenshotDirectory) throw new Error("Synthetic screenshot directory was not initialised");
+        await page.screenshot({ path: join(screenshotDirectory, "synthetic-390.png"), fullPage: true });
+      }
       expect(requests.every(url => url.endsWith("/accqui-logo.svg"))).toBe(true);
     } finally { await context.close(); }
   });
