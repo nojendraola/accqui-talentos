@@ -8,6 +8,7 @@ export const REWARDS_WORKSPACE_NAV = [
   { href: "/admin/rewards/ledger", label: "Points ledger", group: "workspace" },
   { href: "/admin/rewards/redemptions", label: "Redemptions", group: "workspace" },
   { href: "/admin/rewards/club", label: "Club activity", group: "workspace" },
+  { href: "/admin/rewards/loyalty", label: "Business loyalty", group: "operations" },
   { href: "/admin/rewards/rent-challenges", label: "Rent challenges", group: "operations" },
   { href: "/admin/rewards/privacy-cases", label: "Privacy requests", group: "operations" },
   { href: "/admin/rewards/campaigns", label: "Promotional campaigns", group: "operations" },
@@ -19,8 +20,12 @@ export const REWARDS_WORKSPACE_NAV = [
   { href: "/admin/rewards/economics", label: "Rules & settings", group: "operations" },
 ] as const;
 
-export function workspaceDestination(pathname: string) {
-  return [...REWARDS_WORKSPACE_NAV].reverse().find((item) =>
+export function rewardsWorkspaceNavigation(merchantLoyalty = false) {
+  return REWARDS_WORKSPACE_NAV.filter(item => merchantLoyalty === true || item.href !== "/admin/rewards/loyalty");
+}
+
+export function workspaceDestination(pathname: string, navigation: readonly (typeof REWARDS_WORKSPACE_NAV)[number][] = REWARDS_WORKSPACE_NAV) {
+  return [...navigation].reverse().find((item) =>
     pathname === item.href || (item.href !== "/admin/rewards" && pathname.startsWith(`${item.href}/`)),
   );
 }

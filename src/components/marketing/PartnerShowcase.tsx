@@ -20,7 +20,7 @@ import "./partner-showcase.css";
 
 type Filter = "All" | ShowcaseGroup;
 
-export function PartnerShowcase({ partners, now }: { partners: readonly ShowcasePartner[]; now: LondonMoment }) {
+export function PartnerShowcase({ partners, now, clubEnabled = false }: { partners: readonly ShowcasePartner[]; now: LondonMoment; clubEnabled?: boolean }) {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState<Filter>("All");
   const [offerToday, setOfferToday] = useState(false);
@@ -64,7 +64,7 @@ export function PartnerShowcase({ partners, now }: { partners: readonly Showcase
               <p className="market-location"><MapPin size={14} aria-hidden /> {partner.area}{partner.postcode ? `, ${partner.postcode}` : ""}</p>
               {status ? <OpenStatusBadge status={status} /> : null}
             </div>
-            <OfferList partner={partner} now={now} />
+            <OfferList partner={partner} now={now} clubEnabled={clubEnabled} />
             <ServiceBadges partner={partner} />
             {partner.address || today ? <p className="market-showcase-address">{partner.address ? `${partner.address} ${partner.postcode ?? ""}` : null}{partner.address && today ? <br /> : null}{today ? `Today: ${today}` : null}</p> : null}
             <div className="market-showcase-links">

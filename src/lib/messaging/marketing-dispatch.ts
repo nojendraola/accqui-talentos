@@ -6,12 +6,14 @@ import { resolveMessagingStore } from "./selector";
 import { marketingSuppressionRepository } from "./marketing-suppression";
 import { readMarketingUnsubscribeToken } from "./marketing-unsubscribe";
 import { createMarketingPermissionReader } from "./marketing-permission";
+import { createReturnReminderDispatchCheck, type ReturnReminderDispatchCode } from "./rewards-return-reminders-dispatch-authority";
+import { createCurrentReturnReminderAuthority } from "./rewards-return-reminders-authority-current";
 import { marketingEmail, marketingSurface, messagingPurpose, type MarketingEnvironment, type MarketingPermissionReader, type MarketingSuppressionRepository } from "./marketing-contract";
 
 export type MarketingDispatchDecision = { allowed: true } | { allowed: false; code:
   "marketing_configuration_unavailable" | "marketing_template_unreviewed" | "marketing_disabled"
   | "marketing_consent_unavailable" | "marketing_consent_not_granted" | "marketing_suppressed"
-  | "marketing_suppression_unavailable" | "marketing_unsubscribe_unavailable" | "marketing_documents_unavailable" };
+  | "marketing_suppression_unavailable" | "marketing_unsubscribe_unavailable" | "marketing_documents_unavailable" | ReturnReminderDispatchCode };
 
 export function createMarketingDispatchCheck(dependencies: {
   environment?: () => MarketingEnvironment;
@@ -20,6 +22,7 @@ export function createMarketingDispatchCheck(dependencies: {
   gcpStore?: (env: MarketingEnvironment) => boolean;
   suppression?: () => MarketingSuppressionRepository;
   permission?: MarketingPermissionReader;
+  reminder?: ReturnType<typeof createReturnReminderDispatchCheck>;
 } = {}) {
   return async (row: ClaimedOutboxRow): Promise<MarketingDispatchDecision> => {
     const refuse = (code: Extract<MarketingDispatchDecision, { allowed: false }>["code"]): MarketingDispatchDecision => ({ allowed: false, code });
@@ -76,14 +79,25 @@ export function createMarketingDispatchCheck(dependencies: {
         || permission.documentSet !== documentSet || typeof permission.currentApprovedGrant !== "boolean") throw new Error();
       if (!permission.currentApprovedGrant) return refuse("marketing_consent_not_granted");
     } catch { return refuse("marketing_consent_unavailable"); }
+    // The existing real sender re-enters here after rendering and before every
+    // provider retry. Only this promotional key can carry reminder admission.
+    const reminder = row.templateKey === "rewards-promotion-v1"
+      ? await (dependencies.reminder ?? createReturnReminderDispatchCheck({ environment: dependencies.environment }))(row)
+        .catch(() => ({ allowed: false as const, code: "reminder_dispatch_unavailable" as const }))
+      : { allowed: true as const, finish: () => ({ allowed: true as const }) };
+    if (!reminder.allowed) return refuse(reminder.code);
     // Permission lookup may await the API. Recheck opt-out after that wait,
     // rather than sending against a suppression result from before it.
     try {
       const status = await suppression.marketingSuppressionStatus(recipient);
       if (status.contractVersion !== 1 || typeof status.suppressed !== "boolean") throw new Error();
-      return status.suppressed ? refuse("marketing_suppressed") : { allowed: true };
+      return status.suppressed ? refuse("marketing_suppressed") : reminder.finish();
     } catch { return refuse("marketing_suppression_unavailable"); }
   };
 }
 
-export const checkMarketingDispatch = createMarketingDispatchCheck();
+// Same durable source authority as scheduled admission. Construction grants
+// nothing; every actual promotional send repeats all current refusal gates.
+export const checkMarketingDispatch = createMarketingDispatchCheck({
+  reminder: async row => createCurrentReturnReminderAuthority().dispatchCheck(row),
+});

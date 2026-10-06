@@ -1,0 +1,1022 @@
+{
+  "schemaVersion": 1,
+  "kind": "connected_wallet_web_device_recovery_readiness",
+  "date": "2026-10-06",
+  "status": "blocked_pending_external_acceptance",
+  "authority": "none",
+  "executable": false,
+  "activationPermitted": false,
+  "scope": {
+    "ownedFile": "docs/launch/connected-wallet-device-readiness-2026-10-06.json",
+    "localOnly": true,
+    "mobileAppWork": false,
+    "productionChanges": false,
+    "performed": [
+      "Local repository/source/receipt reads",
+      "New JSON handoff integrity checks only"
+    ],
+    "prohibited": [
+      "Credential retrieval or display",
+      "Pass issuance or publication",
+      "APNs sends or Google Wallet/IAM signing calls",
+      "Physical-device UI action",
+      "Live account/identity operation",
+      "Cloud metadata reinspection/build/deploy/IAM/DNS",
+      "Hosted migration or SQL execution",
+      "Funding/awards/charges/sends",
+      "Main/remote/push/PR changes"
+    ],
+    "unchanged": [
+      "Careers",
+      "PropertyAI",
+      "Move-in",
+      "Visits",
+      "Events",
+      "Banking",
+      "Existing wallet service/lifecycle/exchange",
+      "All feature defaults"
+    ],
+    "invariants": {
+      "rentPointsPerVerifiedWholeGBP": 1,
+      "rentMonthlyMemberCap": 1500,
+      "rentAwardsPerMemberMonth": 1,
+      "lifetimePilotPointsLimit": null,
+      "ledger": "Existing funded append-only Rewards ledger only; Wallet is a projection, not an award or balance authority.",
+      "evidenceRetention": "At least 12 calendar months from final verification decision, plus individual holds/exceptions; no shorter day-count substitution. Wallet revocation retention is a separate reviewed policy."
+    }
+  },
+  "provenance": {
+    "webCheckout": "accqui-next-wallet-device-readiness-20261006",
+    "webBranch": "ola/next-wallet-device-readiness-v1",
+    "webBase": "b2dc619613c93ddacb3effdf5e4e02daac1c1257",
+    "apiReadOnlyCheckout": "accqui-sx-api-integration-20261006",
+    "apiObservedHead": "41da813489af225e70d4338f094c041670dd3dd2",
+    "acceptedMainAncestry": {
+      "web": "e953744471912e82d752a4b973fe0470f152eb24",
+      "api": "b07a833a81e1e2cae1cbd20b04909fd14d093755"
+    },
+    "interpretation": "Local source pins, not serving-source/image/remote-freshness or approval evidence. Reconcile changed source hashes before using the checklist.",
+    "sourceRefs": [
+      {
+        "id": "web-page",
+        "repository": "web",
+        "path": "src/app/app/[[...section]]/page.tsx",
+        "anchor": "if (page === \"account\") return <AccountPage rewards={rewards} />;",
+        "line": 238,
+        "sha256": "3f220fa6283cfa660052bc067ef794cfa41a67ec990ecc969d7fc2fc4bf9f3a7"
+      },
+      {
+        "id": "web-membership",
+        "repository": "web",
+        "path": "src/components/rewards/RenterClubPages.tsx",
+        "anchor": "<NativeWalletActions enabled={nativeWalletLinksEnabled()} />",
+        "line": 108,
+        "sha256": "0723e493e673f699f37bf85788bb4f243e01d363df6e8e9c3d5f9774762a21fd"
+      },
+      {
+        "id": "web-actions",
+        "repository": "web",
+        "path": "src/app/app/card/actions.ts",
+        "anchor": "export async function requestNativeWalletLink",
+        "line": 7,
+        "sha256": "816f19f2a2ba449eec13baef7cdc253072259aa3282fdea4bfaad07dd2f381bf"
+      },
+      {
+        "id": "web-ui",
+        "repository": "web",
+        "path": "src/components/rewards/NativeWalletActions.tsx",
+        "anchor": "Request Apple Wallet link",
+        "line": 56,
+        "sha256": "c6d8f081923cb20bf8b944c3429cb4ddc5a77cc8f7346ff0107431f999cc2e45"
+      },
+      {
+        "id": "web-transport",
+        "repository": "web",
+        "path": "src/lib/rewards/native-wallet-transport.ts",
+        "anchor": "export function nativeWalletsEnabled",
+        "line": 14,
+        "sha256": "3c81a2a163216aafa38cf7c9025aa66cc42200198030d5c1b12ace5d9f834b3b"
+      },
+      {
+        "id": "web-exchange",
+        "repository": "web",
+        "path": "src/lib/rewards/native-wallet-exchange.ts",
+        "anchor": "export function createNativeWalletExchange",
+        "line": 50,
+        "sha256": "c849842883374f6aad1efb3b48618c99935215d764fa1c07da8a0c7a194df2e7"
+      },
+      {
+        "id": "web-route",
+        "repository": "web",
+        "path": "src/app/v1/wallet-card/exchange/[platform]/[passId]/[token]/route.ts",
+        "anchor": "export function HEAD()",
+        "line": 10,
+        "sha256": "f61e01af7d5b099543d6f81fcd5a99e8bcc5ef5ff4c061a2702c13cc517cb372"
+      },
+      {
+        "id": "web-credential",
+        "repository": "web",
+        "path": "src/lib/rewards/api-credential.ts",
+        "anchor": "await verifyIdentityPlatformSession(credential, config);",
+        "line": 29,
+        "sha256": "d73343cba76188f4e088a3d1c190a9e9526ab91c023daeb3a90e1d77a72a9a37"
+      },
+      {
+        "id": "web-session",
+        "repository": "web",
+        "path": "src/lib/auth/identity-platform-session.ts",
+        "anchor": "auth.verifySessionCookie(cookie, true)",
+        "line": 178,
+        "sha256": "195b3215a45c3c36040d20efe63c09a31150b6e6e8d2038f0794b999cbcbdae8"
+      },
+      {
+        "id": "web-cookie",
+        "repository": "web",
+        "path": "src/lib/auth/identity-platform-config.ts",
+        "anchor": "configuredSessionName !== \"__session\"",
+        "line": 32,
+        "sha256": "b970269f98b0cb71f04331aeb31d5c4a9712b469673a2ae12630b7d8691790c0"
+      },
+      {
+        "id": "web-private",
+        "repository": "web",
+        "path": "src/lib/rewards/private-api-transport.ts",
+        "anchor": "headers.set(\"X-Serverless-Authorization\"",
+        "line": 115,
+        "sha256": "9967bfb2ece7117883eefc9bdfbe8412fc832e9011019bac57052bcaaed10b87"
+      },
+      {
+        "id": "web-product",
+        "repository": "web",
+        "path": "src/lib/product-surface.ts",
+        "anchor": "exactOrChild(pathname, \"/v1/wallet-card/exchange\")",
+        "line": 202,
+        "sha256": "f613d6124ffdf9c98543d5d431c7f16902c98f2a6e012c90e6718ed82515cf64"
+      },
+      {
+        "id": "api-bootstrap",
+        "repository": "api",
+        "path": "backend/src/api.ts",
+        "anchor": "const runtime = await composeRuntime();",
+        "line": 231,
+        "sha256": "1dda5ec995922f7c0ca7c0e863aeceaad116ce611d5968a761bd737eb585dd03"
+      },
+      {
+        "id": "api-composition",
+        "repository": "api",
+        "path": "backend/src/runtime/composition.ts",
+        "anchor": "const walletInput = prepareWalletRuntimeInjection",
+        "line": 77,
+        "sha256": "baeae3ce5297d3e22852d7026822bb79bba25261be5e466e045b1ad929a58ed0"
+      },
+      {
+        "id": "api-runtime",
+        "repository": "api",
+        "path": "backend/src/runtime/wallet-runtime.ts",
+        "anchor": "export function prepareWalletRuntimeInjection",
+        "line": 38,
+        "sha256": "1db0fc8e10390d77580f9142999d531adb77f955293698d08272301a7bc3645b"
+      },
+      {
+        "id": "api-execution",
+        "repository": "api",
+        "path": "backend/src/runtime/wallet-execution.ts",
+        "anchor": "const approvalKeys =",
+        "line": 105,
+        "sha256": "fcc6f08bf926dc590e28fa3ce1e9db227b11ea71ae9c171b1e4332608fba1152"
+      },
+      {
+        "id": "api-flags",
+        "repository": "api",
+        "path": "backend/src/runtime/rewards-extension-config.ts",
+        "anchor": "REWARDS_NATIVE_WALLET_HTTP_ENABLED",
+        "line": 27,
+        "sha256": "4dd59ceed7ff5fd000437a5669040de9624ac169465fdba662f667894f39cf97"
+      },
+      {
+        "id": "api-issuer",
+        "repository": "api",
+        "path": "backend/src/wallet/apple-secret-issuer.ts",
+        "anchor": "loadPinnedAppleIssuer",
+        "line": 64,
+        "sha256": "75be555151d3490fcddead39912291cd69fded5b89dd347d34ca92ea6b3e8b14"
+      },
+      {
+        "id": "api-tls",
+        "repository": "api",
+        "path": "backend/src/wallet/apple-tls-context.ts",
+        "anchor": "loadPinnedAppleTlsContext",
+        "line": 34,
+        "sha256": "83c0dead330b7f6a48307c418ab002c46ce8e43e20b0b31f7a0f13f04271d86a"
+      },
+      {
+        "id": "api-protection",
+        "repository": "api",
+        "path": "backend/src/wallet/wallet-protection-loader.ts",
+        "anchor": "loadWalletProtection",
+        "line": 91,
+        "sha256": "f947cae86e2e0c4ac59d5f4a18775ce1a05a292122410d4a84e16616756a3d52"
+      },
+      {
+        "id": "api-assembly",
+        "repository": "api",
+        "path": "backend/src/wallet/apple-wallet-assembly.ts",
+        "anchor": "export function assembleAppleWallet",
+        "line": 89,
+        "sha256": "36142fb10f0cfc220990a9e7d856ef199ca813fd2dcf406e1813d7f894b62580"
+      },
+      {
+        "id": "api-apns",
+        "repository": "api",
+        "path": "backend/src/wallet/apple-apns-adapter.ts",
+        "anchor": "environment === 'production'",
+        "line": 59,
+        "sha256": "b65b14bcd206f9baf6fad2fb254bcc5d801087c49237224fa416ccddf5903852"
+      },
+      {
+        "id": "api-google",
+        "repository": "api",
+        "path": "backend/src/wallet/google-wallet-execution-ports.ts",
+        "anchor": "const approvals =",
+        "line": 32,
+        "sha256": "a856509f0a9062abb403fc3c42e584ab51e07c5c36d5dc86722fe49e4bb4bc10"
+      },
+      {
+        "id": "api-source",
+        "repository": "api",
+        "path": "backend/src/wallet/wallet-source-repository.ts",
+        "anchor": "class WalletSourceRepository",
+        "line": 39,
+        "sha256": "6d69acd5ae2b354cbef554939a8e9c1a1be2ae290fbdaa45db433c57e053fa14"
+      },
+      {
+        "id": "api-profile",
+        "repository": "api",
+        "path": "backend/src/wallet/wallet-profile-capture.ts",
+        "anchor": "createWalletProfileCapture",
+        "line": 82,
+        "sha256": "33e54f0e17acee4bcc090ec380bebab4478753942437f113bd702451311d75e3"
+      },
+      {
+        "id": "api-sweep",
+        "repository": "api",
+        "path": "backend/src/wallet/wallet-replay-sweep.ts",
+        "anchor": "class WalletReplaySweep",
+        "line": 86,
+        "sha256": "655a26cd687195edc055545e6127baf94d7ff10dbcff772cd8724b3277174d6e"
+      },
+      {
+        "id": "api-replay",
+        "repository": "api",
+        "path": "backend/src/wallet/wallet-replay-postgres.ts",
+        "anchor": "marker reset or quiescence/recovery port",
+        "line": 53,
+        "sha256": "8986a4119085e9e4d1229e018aecf73725b6ff66bd9d31e7b6047dd7b65f197d"
+      },
+      {
+        "id": "api-lifecycle",
+        "repository": "api",
+        "path": "backend/src/wallet/lifecycle-coordinator.ts",
+        "anchor": "async recover(binding: WalletBinding",
+        "line": 81,
+        "sha256": "ed0e4f43b829efd5df9af6325e75e24b23be8cbd755c8192efa5bb6d6ef13acf"
+      },
+      {
+        "id": "api-projection",
+        "repository": "api",
+        "path": "backend/src/wallet/projection-dispatch-repository.ts",
+        "anchor": "Closure is terminal.",
+        "line": 175,
+        "sha256": "f66b414dec780a7ea46c363b175e65af1502e4fe09e396313eb6156cfc511c6c"
+      },
+      {
+        "id": "api-domain",
+        "repository": "api",
+        "path": "backend/src/wallet/update-domain.ts",
+        "anchor": "async retryRevocation(",
+        "line": 327,
+        "sha256": "6a0107dd3db1b0fc8f4f009acd823a70d4943ab121a949713d412739ef675eb6"
+      },
+      {
+        "id": "api-http",
+        "repository": "api",
+        "path": "backend/src/wallet/native-wallet-http.ts",
+        "anchor": "export function nativeWalletHttpLogRoute",
+        "line": 71,
+        "sha256": "255c6bd2469dadd37c35dc9078d6064befb5afd18fe8d12e382799a5593eb2cc"
+      },
+      {
+        "id": "api-update-contracts",
+        "repository": "api",
+        "path": "backend/src/wallet/update-contracts.ts",
+        "anchor": "NOT device receipt/installation.",
+        "line": 74,
+        "sha256": "2b1875de8f01c81d7cc328ee04a87a8f4c908ef49aa3f1bcfd29113e42d08012"
+      }
+    ],
+    "handoffsRead": [
+      {
+        "repository": "web",
+        "path": "docs/TEAM_HANDOFF.md"
+      },
+      {
+        "repository": "web",
+        "path": "docs/DECISIONS.md"
+      },
+      {
+        "repository": "web",
+        "path": "docs/WORKSTREAMS.md"
+      },
+      {
+        "repository": "web",
+        "path": "docs/architecture/rewards-web-v1.md"
+      },
+      {
+        "repository": "web",
+        "path": "docs/launch/six-workstream-integration-2026-10-06.md"
+      },
+      {
+        "repository": "web",
+        "path": "docs/launch/rewards-extension-worktree-integration-2026-10-03.md"
+      },
+      {
+        "repository": "web",
+        "path": "docs/launch/connected-rewards-acceptance-2026-10-06.md"
+      },
+      {
+        "repository": "api",
+        "path": "backend/docs/six-workstream-integration-2026-10-06.md"
+      },
+      {
+        "repository": "api",
+        "path": "backend/docs/wallet-release-readiness-2026-10-06.md"
+      },
+      {
+        "repository": "api",
+        "path": "backend/docs/wallet-hosted-activation-checklist-2026-10-06.md"
+      },
+      {
+        "repository": "api",
+        "path": "backend/docs/wallet-hosted-ingress-review-2026-10-06.md"
+      },
+      {
+        "repository": "api",
+        "path": "backend/docs/wallet-launch-candidate-2026-10-06.md"
+      },
+      {
+        "repository": "api",
+        "path": "backend/docs/apple-wallet-issuer-integration-2026-10-06.md"
+      },
+      {
+        "repository": "api",
+        "path": "backend/docs/wallet-lifecycle-coordinator.md"
+      },
+      {
+        "repository": "api",
+        "path": "infra/gcp/STAGING_DEPLOY.md"
+      }
+    ]
+  },
+  "existingEvidence": [
+    {
+      "id": "offline-web-wallet",
+      "class": "historical_local_synthetic",
+      "reference": "web:docs/launch/six-workstream-integration-2026-10-06.md",
+      "reportedChecks": 77,
+      "rerun": false,
+      "limits": "Offline browser/boundary proof only; no signed pass, real member, provider or physical-device proof."
+    },
+    {
+      "id": "hosted-metadata",
+      "class": "historical_hosted_metadata_only",
+      "reference": "web:docs/launch/connected-rewards-acceptance-2026-10-06.md",
+      "reportedInspectionWindowUTC": [
+        "2026-10-06T19:45:56.099Z",
+        "2026-10-06T19:46:08.884Z"
+      ],
+      "rerun": false,
+      "reportedFacts": "New Wallet flags absent/not exact-true; bounded staging Wallet secret-name inventory zero; production three Apple secrets at enabled numeric version1. Serving traffic differs from latest-ready on staging API.",
+      "limits": "Not a fresh atomic snapshot, certificate validity/key match, runtime secret access, staging permission, Google issuer/class/IAM approval, secure ingress, signed issuance or device result."
+    },
+    {
+      "id": "metadata-adapter-tests",
+      "class": "historical_local_synthetic",
+      "reference": "web:docs/launch/connected-rewards-acceptance-2026-10-06.md",
+      "reportedChecks": 18,
+      "rerun": false,
+      "limits": "Synthetic metadata/input checks; never device/provider acceptance."
+    },
+    {
+      "id": "apple-cryptographic-probe",
+      "class": "historical_operator_local_cryptographic",
+      "reference": "api:backend/docs/apple-wallet-issuer-integration-2026-10-06.md",
+      "reportedAtUTC": "2026-10-06T11:17:21.868Z",
+      "rerun": false,
+      "reportedFacts": "Existing real key/certificate plus synthetic zero-point member; detached CMS verified locally against Apple root; no publication, registration, provider or device operation.",
+      "limits": "Not current deployed issuer/key access, APNs acceptance, coherent hosted balance or physical installation."
+    },
+    {
+      "id": "wallet-source-recovery",
+      "class": "historical_local_or_ci",
+      "reference": "api:backend/docs/wallet-launch-candidate-2026-10-06.md",
+      "rerun": false,
+      "limits": "Accepted source/PG17 replay/lifecycle receipts remain historical; no rerun and no promotion to hosted managed-role, provider, quiescence or physical proof."
+    }
+  ],
+  "entryPoint": {
+    "route": "/app/account",
+    "sourceRefs": [
+      "web-page",
+      "web-membership",
+      "web-actions",
+      "web-ui"
+    ],
+    "expectedLabels": [
+      "Take your membership with you",
+      "Request Apple Wallet link",
+      "Request Google Wallet link",
+      "Open Apple Wallet link",
+      "Open Google Wallet link"
+    ],
+    "correction": "Earlier device receipt names /app/card. At this web base it is a catch-all fallback to HomePage, not a dedicated card page. /app/account explicitly renders RenterClubMembership; /app also renders it. No route/UI redesign or implementation change is needed.",
+    "renderDependencies": "REWARDS_RENTER_CLUB_ENABLED exact true, actual live Rewards view model and current loadMembership response. Missing/nonlive data does not supply a usable preview card.",
+    "currentDeviceObservation": null
+  },
+  "defaultOffGates": {
+    "webRequiredForNativeLinks": [
+      "REWARDS_NATIVE_WALLETS_ENABLED",
+      "ACCQUI_PRODUCT_SURFACE=rewards",
+      "NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE=rewards",
+      "Identity Platform browser identity mode",
+      "Canonical HTTPS REWARDS_NATIVE_WALLET_LINK_ORIGIN"
+    ],
+    "webRequiredForExchange": [
+      "REWARDS_NATIVE_WALLET_EXCHANGE_ENABLED",
+      "Native link gates",
+      "No platform write freeze",
+      "Current verified Identity Platform session"
+    ],
+    "apiRequiredFlags": [
+      "REWARDS_NATIVE_WALLETS_ENABLED",
+      "REWARDS_NATIVE_WALLET_HTTP_ENABLED",
+      "REWARDS_NATIVE_WALLET_EXCHANGE_ENABLED"
+    ],
+    "apiRequiredBootstrap": "prepareWalletRuntimeInjection admits only API service, exact project/tenant/public origin and independently reviewed injected ports. Ordinary api.ts calls composeRuntime() with no injection; flags alone refuse HTTP/exchange activation before DB/secret work.",
+    "sourceRefs": [
+      "web-transport",
+      "web-exchange",
+      "web-membership",
+      "api-bootstrap",
+      "api-runtime",
+      "api-composition",
+      "api-flags"
+    ],
+    "policy": "Selectors require exact true where Boolean flags apply; absence remains off. No flag/client Boolean/key presence is current durable approval. Existing unrelated flags/capabilities/startup probe are preserved.",
+    "changed": false
+  },
+  "dependencies": [
+    {
+      "id": "release-source-schema",
+      "owner": "Parent/release owner",
+      "status": "unverified",
+      "evidenceRef": null,
+      "sourceRefs": [
+        "api-runtime",
+        "api-composition",
+        "api-execution",
+        "api-replay"
+      ],
+      "requiredReceipt": "Exact combined source/CI/image/configuration, full hosted registry/checksum/operator/grant/restore coexistence including genuine040/041 and later connected migrations. No historical suite or metadata success authorizes migration. Preserve all shared capabilities/startup probes/private identities.",
+      "stop": "Missing exact candidate or independent authority; never rerun generic migrate/dry-run as read-only inventory."
+    },
+    {
+      "id": "apple-certificate-custody",
+      "owner": "Issuer/custody owner",
+      "status": "unverified",
+      "evidenceRef": null,
+      "sourceRefs": [
+        "api-issuer",
+        "api-tls",
+        "api-execution"
+      ],
+      "reportedPublicIdentity": {
+        "passTypeIdentifier": "pass.com.accqui.rewards",
+        "teamIdentifier": "55846B66BY",
+        "certificateReference": "WU7Y977SG4",
+        "reportedExpiryUTC": "2027-11-05T10:35:02Z",
+        "meaning": "Historical operator receipt only; not reverified here. Existing public numeric-version pins are in API infra/gcp/wallet/apple-signing-production-v1.json; no credentials inspected."
+      },
+      "requiredReceipt": "Independently reviewed environment-specific numeric certificate/key/WWDR pins, actual matched chain/SPKI/validity and approved runtime identity access. Dedicated staging permission must be explicit; production metadata/probe does not authorize staging reuse.",
+      "stop": "Expired/mismatched cert, missing key/version/custody or unsupported environment; do not generate/discover/reuse credentials here."
+    },
+    {
+      "id": "protection-retention",
+      "owner": "Custody/privacy owner",
+      "status": "unverified",
+      "evidenceRef": null,
+      "sourceRefs": [
+        "api-protection",
+        "api-execution",
+        "api-domain"
+      ],
+      "requiredReceipt": "Dedicated Wallet protection current numeric version and retained ring continuity; no signing/banking/tombstone reuse. Independently approved revocation mode/cutoff/retention and erasure/hold handling. No retention duration selected here.",
+      "stop": "Missing retained key, unknown revocation policy or a purge being claimed as remote revocation."
+    },
+    {
+      "id": "https-ingress-privacy",
+      "owner": "Ingress/logging owner",
+      "status": "unverified",
+      "evidenceRef": null,
+      "sourceRefs": [
+        "api-http",
+        "api-assembly",
+        "web-exchange",
+        "web-route",
+        "web-private",
+        "web-product"
+      ],
+      "requiredReceipt": "Exact browser link origin, API origin/Host, Apple webServiceURL, private invoker/audience/allowlist and actual rewrite/tag/TLS map; bypass-denying trusted HTTPS verifier and privacy canaries at every edge/framework/parser/log/trace/export layer. Firebase web catchalls are not an API PassKit bridge.",
+      "stop": "Spoofable forwarded-header trust, wrong Host, unapproved public-IAM workaround, unresolved actual route/cookie delivery, or raw sensitive-path/header/artifact logging."
+    },
+    {
+      "id": "current-identity",
+      "owner": "Auth/source owner",
+      "status": "unverified",
+      "evidenceRef": null,
+      "sourceRefs": [
+        "web-cookie",
+        "web-credential",
+        "web-session",
+        "web-private",
+        "api-bootstrap",
+        "api-profile"
+      ],
+      "requiredReceipt": "Current project/tenant-bound revocation-checked session; Firebase cookie forwarding (__session only when approved) and Secure/HttpOnly/SameSite/host isolation. Exact existing active member and verified email, unique UID/tenant directory match, no ensure/bootstrap/email-linking fallback. Member Authorization and optional separate IAM header remain server-only.",
+      "stop": "Wrong/expired/revoked/disabled/foreign identity or member-B using member-A capability. UID/email is not natural-person/risk proof."
+    },
+    {
+      "id": "coherent-source-replay",
+      "owner": "Source/scheduler owner",
+      "status": "unverified",
+      "evidenceRef": null,
+      "sourceRefs": [
+        "api-source",
+        "api-profile",
+        "api-sweep",
+        "api-replay",
+        "api-runtime",
+        "api-projection"
+      ],
+      "requiredReceipt": "Same confirmed versioned encrypted profile + original member/balance source for issue/refresh/exchange; approved saved-name capture, exact source versions and durable current-member signals. Authenticated exact replay caller, fair bounded sweep, session-mode lease/cursor and capacity; closure-gap replay.",
+      "stop": "Invented versions/timestamps/names/zero balance, missing source treated as closure, automatic drain/retry of a blocked item or lost-admission takeover."
+    },
+    {
+      "id": "apple-apns-provider",
+      "owner": "APNs/provider owner",
+      "status": "unverified",
+      "evidenceRef": null,
+      "sourceRefs": [
+        "api-apns",
+        "api-tls",
+        "api-update-contracts"
+      ],
+      "requiredReceipt": "Independent outbound certificate-matching secure TLS context, valid production-only Pass Type ID APNs transport and approved provider receipt. Adapter sends empty payload; sandbox is refused even for staging acceptance. Actual APNs approval cannot be inferred from certificate presence.",
+      "stop": "Unapproved real send, sandbox substitution, mismatched issuer/TLS, unknown/partial delivery. APNs accepted is not installed-device receipt."
+    },
+    {
+      "id": "google-issuer-provider",
+      "owner": "Google issuer/IAM owner",
+      "status": "unverified",
+      "evidenceRef": null,
+      "sourceRefs": [
+        "api-google",
+        "api-assembly",
+        "api-execution"
+      ],
+      "selectedIssuerId": null,
+      "selectedClassId": null,
+      "selectedSigningIdentity": null,
+      "requiredReceipt": "Separate current issuer/class/signing/projection/branding/origin approvals; owner-provided existing approved class/official-logo/origin manifest, public-key/key-ID pin, keyless IAM signing and scoped Wallet callbacks. Combined execution still requires Apple configuration; no invented Google-only bootstrap.",
+      "stop": "Missing actual issuer/class/key/role authority or assuming no secret metadata proves Google absence/readiness. No IAM/signer/class/Wallet API request here."
+    },
+    {
+      "id": "operational-recovery",
+      "owner": "Recovery/security owner",
+      "status": "unverified",
+      "evidenceRef": null,
+      "sourceRefs": [
+        "api-lifecycle",
+        "api-domain",
+        "api-projection",
+        "api-replay",
+        "api-execution"
+      ],
+      "requiredReceipt": "Independent durable exact-target current authorization plus exclusive barrier across all old/new producers, provider requests and future continuations until commit/rollback. Fresh live verified GCP SuperAdmin rechecked with exact claims/state/lifecycle; known accepted or not-sent proof only.",
+      "stop": "Unknown outcome, expired/stale proof, client/env Boolean, time/lease/ETag/DB fence alone, or revoked staff. Current execution facades expose no recovery method/barrier; lost replay admission has no reset port."
+    },
+    {
+      "id": "physical-device",
+      "owner": "User/device owner + release owner",
+      "status": "unverified",
+      "evidenceRef": null,
+      "sourceRefs": [
+        "web-ui",
+        "web-exchange",
+        "api-http",
+        "api-domain"
+      ],
+      "requiredReceipt": "Fresh explicit authorization for exact isolated physical iPhone and Android, approved fixture identities/pass state, all earlier dependencies, observation window, privacy-safe evidence and exact cleanup/disabled rollback. Independently observe install, identity, refresh, reconnect and closure on each device.",
+      "stop": "Simulator, viewport, signed package, HTTP response, provider ACK or screenshot without a real observed device accepted as physical proof."
+    }
+  ],
+  "protocolMap": [
+    {
+      "hop": "Member action",
+      "path": "POST /v1/wallet-card/add-link",
+      "sourceRefs": [
+        "web-actions",
+        "web-transport",
+        "api-bootstrap"
+      ],
+      "expected": "Server action accepts only platform; current session/origin checks, exact existing member; durable API 200 validated link with at most five-minute future expiry. Request or link readiness is not installation."
+    },
+    {
+      "hop": "Browser to web",
+      "path": "GET /v1/wallet-card/exchange/:platform/:passId/:token",
+      "sourceRefs": [
+        "web-exchange",
+        "web-route"
+      ],
+      "expected": "Explicit same-origin navigation only; no query/hash/prefetch. HEAD405 without consumption. Apple200 application/vnd.apple.pkpass bounded2097152 bytes; Google303 only to strict pay.google.com Save JWT after bounded32768-byte upstream JSON. Private/no-store/no-referrer; no automatic retry."
+    },
+    {
+      "hop": "Web to private API",
+      "path": "GET /v1/wallet-card/exchange/:platform/:passId/:token",
+      "sourceRefs": [
+        "web-private",
+        "api-http"
+      ],
+      "expected": "Member-bound single-use API exchange over independently trusted HTTPS/exact Host; Google API200 JSON is not web303. Current member bearer and optional separate ADC invoker token; no redirects forwarding credentials."
+    },
+    {
+      "hop": "Apple to API protocol",
+      "path": "POST/DELETE /native-wallet/passkit/v1/devices/:deviceLibraryIdentifier/registrations/:passTypeIdentifier/:serialNumber",
+      "sourceRefs": [
+        "api-http",
+        "api-assembly"
+      ],
+      "expected": "ApplePass authorization, not browser Firebase/Google device token. Registration201 then replay200; removal200. Externally approved protocol ingress must preserve private API boundaries."
+    },
+    {
+      "hop": "Apple update list",
+      "path": "GET /native-wallet/passkit/v1/devices/:deviceLibraryIdentifier/registrations/:passTypeIdentifier",
+      "sourceRefs": [
+        "api-http"
+      ],
+      "expected": "Registered-device scoped list:204 for none or200 own serialNumbers/lastUpdated. Only passesUpdatedSince query accepted; no invented cross-device list."
+    },
+    {
+      "hop": "Apple updated pass",
+      "path": "GET /native-wallet/passkit/v1/passes/:passTypeIdentifier/:serialNumber",
+      "sourceRefs": [
+        "api-http"
+      ],
+      "expected": "ApplePass authorization; actual signed latest200, not invented304. /native-wallet/passkit/v1/log is unimplemented404 after enabled/HTTPS admission; disabled boundaries refuse503. Fetch/signature alone does not prove display refresh."
+    },
+    {
+      "hop": "Replay owner only",
+      "path": "POST /v1/internal/wallet-replay/sweep",
+      "sourceRefs": [
+        "api-runtime",
+        "api-bootstrap",
+        "api-replay"
+      ],
+      "expected": "Independently configured exact OIDC caller, no member/cursor/paging authority input; bounded API-role sweep. No call/scheduler construction here."
+    }
+  ],
+  "deviceChecklist": [
+    {
+      "id": "before-any-device",
+      "platforms": [
+        "apple",
+        "google"
+      ],
+      "dependsOn": [
+        "release-source-schema",
+        "apple-certificate-custody",
+        "protection-retention",
+        "https-ingress-privacy",
+        "current-identity",
+        "coherent-source-replay",
+        "apple-apns-provider",
+        "google-issuer-provider",
+        "operational-recovery",
+        "physical-device"
+      ],
+      "action": "Owner obtains independently retained prerequisite receipts, exact isolated fixtures/devices, selected images/config/origins and observation window. Keep all flags off until a separately authorized isolated acceptance procedure exists.",
+      "expected": "No pass, provider send or device interaction before authority. Missing/unknown gate stops.",
+      "status": "unverified",
+      "observed": null,
+      "receiptRef": null,
+      "executable": false
+    },
+    {
+      "id": "iphone-install",
+      "platforms": [
+        "apple"
+      ],
+      "dependsOn": [
+        "physical-device",
+        "apple-certificate-custody",
+        "apple-apns-provider"
+      ],
+      "action": "Only after separate authorization, on the physical iPhone open Safari on the approved Rewards web origin; sign in as isolated member; open /app/account; tap Request Apple Wallet link, then Open Apple Wallet link once; choose Add in the native sheet and open Apple Wallet.",
+      "expected": "Actual native pass installed with reviewed official branding, correct approved member display/confirmed existing balance and stable pass identity. Independently retained redacted registration/signature/issuer receipt; no raw pass/token/QR/device identifiers.",
+      "status": "unverified",
+      "observed": null,
+      "receiptRef": null,
+      "executable": false
+    },
+    {
+      "id": "android-install",
+      "platforms": [
+        "google"
+      ],
+      "dependsOn": [
+        "physical-device",
+        "google-issuer-provider"
+      ],
+      "action": "Only after separate authorization, on physical Android open Chrome at the approved Rewards origin; sign in as isolated member; open /app/account; tap Request Google Wallet link, then Open Google Wallet link once; complete Save to Google Wallet and open Google Wallet.",
+      "expected": "Actual installed pass for the current fixture with approved class/origins/branding and stable object identity. Save JWT or redirect alone is insufficient.",
+      "status": "unverified",
+      "observed": null,
+      "receiptRef": null,
+      "executable": false
+    },
+    {
+      "id": "current-auth-isolation",
+      "platforms": [
+        "apple",
+        "google"
+      ],
+      "dependsOn": [
+        "current-identity",
+        "https-ingress-privacy"
+      ],
+      "action": "In a separately authorized isolated browser/device matrix, compare two fixture members; missing, expired, revoked, disabled and wrong-tenant sessions. Attempt B using A's private link without copying sensitive values into receipts.",
+      "expected": "Denied paths never exchange/consume for B or produce a hidden pass; server-only member/invoker credentials and correct Firebase cookie delivery. Active fixture session works independently.",
+      "status": "unverified",
+      "observed": null,
+      "receiptRef": null,
+      "executable": false
+    },
+    {
+      "id": "one-use-expiry-handoff",
+      "platforms": [
+        "apple",
+        "google"
+      ],
+      "dependsOn": [
+        "current-identity",
+        "https-ingress-privacy"
+      ],
+      "action": "Under fresh isolated acceptance authority check HEAD, prefetch, query, foreign-origin navigation, expiry, replay and duplicate taps. For a lost response stop and reconcile rather than automatically reopen/resend.",
+      "expected": "HEAD405 does not consume; prefetch/query/foreign navigation refused; only current-member explicit navigation exchanges once. UI never claims added/confirmed after failed or ambiguous request. Request a new link only by explicit user choice after reconciliation; link expiry is not pass expiry.",
+      "status": "unverified",
+      "observed": null,
+      "receiptRef": null,
+      "executable": false
+    },
+    {
+      "id": "source-refresh",
+      "platforms": [
+        "apple",
+        "google"
+      ],
+      "dependsOn": [
+        "coherent-source-replay",
+        "apple-apns-provider",
+        "google-issuer-provider"
+      ],
+      "action": "Owner authorizes a nonfinancial fixture saved-profile change through the existing trusted capture path. Observe current source revision, pending replay, existing Apple APNs/fetch or Google object update and then the device display. Do not award/fund/spend points to create a test transition.",
+      "expected": "Same pass/object identity and current saved-name/confirmed existing ledger projection; actual display refresh within owner-selected window. Record source/server/provider/device outcomes separately; external Google-name changes alone are not the versioned Wallet profile.",
+      "status": "unverified",
+      "observed": null,
+      "receiptRef": null,
+      "executable": false
+    },
+    {
+      "id": "offline-reconnect",
+      "platforms": [
+        "apple",
+        "google"
+      ],
+      "dependsOn": [
+        "coherent-source-replay",
+        "physical-device"
+      ],
+      "action": "After explicit isolated authorization, put the physical device offline during an approved nonfinancial source transition; reconnect and reopen its Wallet.",
+      "expected": "Record any stale offline display honestly; no immediate remote-revocation claim. On reconnect observe actual current display with unchanged identity and no duplicate award/pass. Pending or partial server/provider work remains pending.",
+      "status": "unverified",
+      "observed": null,
+      "receiptRef": null,
+      "executable": false
+    },
+    {
+      "id": "fixture-closure",
+      "platforms": [
+        "apple",
+        "google"
+      ],
+      "dependsOn": [
+        "protection-retention",
+        "coherent-source-replay",
+        "operational-recovery"
+      ],
+      "action": "Only with separate destructive-fixture authority, close the isolated member through the existing account lifecycle. Observe committed closure signal/replay, retained revocation, Apple voided fetch/display or Google deactivation/display including offline/reconnect.",
+      "expected": "No new link/reactivation; source disappearance is not closure proof. Local revoked/purged, remote accepted/unconfirmed and device observed voided/unusable are different facts. Apple zero registered devices remains remote unconfirmed. Stop if the closed pass is still usable within the separately agreed acceptance window.",
+      "status": "unverified",
+      "observed": null,
+      "receiptRef": null,
+      "executable": false
+    },
+    {
+      "id": "restart-uncertain-recovery",
+      "platforms": [
+        "apple",
+        "google"
+      ],
+      "dependsOn": [
+        "operational-recovery",
+        "coherent-source-replay"
+      ],
+      "action": "Owner separately authorizes a controlled isolated interruption only after a reviewed operational exclusion/drain procedure exists. Record exact pending claims/continuations; select only the applicable recovery matrix branch below. No marker edit/reset, blind retry or fake accepted receipt.",
+      "expected": "Unknown/partial delivery remains blocked across restart. Lost replay-session admission prevents new takeover. Any accepted/not-sent reconciliation needs independent exact-target proof and current staff; never equate settled DB work with physical delivery.",
+      "status": "unverified",
+      "observed": null,
+      "receiptRef": null,
+      "executable": false
+    },
+    {
+      "id": "unregister-expiry-purge",
+      "platforms": [
+        "apple",
+        "google"
+      ],
+      "dependsOn": [
+        "protection-retention",
+        "physical-device"
+      ],
+      "action": "With separate fixture/privacy authority observe Apple removal/unregistration and owner-approved retained revocation expiry/purge; Google follows its approved object lifecycle. Record only actual platform behavior and private aggregate cleanup proof.",
+      "expected": "Unregistration is not account closure; link expiry is not pass expiry; purge does not prove the remote pass vanished. No chosen retention timer, recreated discarded payload or claimed offline invalidation.",
+      "status": "unverified",
+      "observed": null,
+      "receiptRef": null,
+      "executable": false
+    },
+    {
+      "id": "disabled-rollback-cleanup",
+      "platforms": [
+        "apple",
+        "google"
+      ],
+      "dependsOn": [
+        "release-source-schema",
+        "physical-device",
+        "operational-recovery"
+      ],
+      "action": "Under the external owner's scoped rollback authority restore exact previously reviewed Wallet gates/config/traffic, not broad template defaults. Verify refusal and reconcile in-flight work; remove/revoke only exact approved fixture artifacts/accounts/registrations with independent cleanup authority.",
+      "expected": "No new issuance/exchange/provider work through disabled admission. Disabling/disposal is not cancellation, provider rollback, installed-pass removal or quiescence. Preserve all shared capabilities/probes/history; record cleanup and unresolved retained state separately.",
+      "status": "unverified",
+      "observed": null,
+      "receiptRef": null,
+      "executable": false
+    }
+  ],
+  "recoveryMatrix": [
+    {
+      "case": "unknown_or_partial_delivery",
+      "permission": "blocked",
+      "sourceRefs": [
+        "api-lifecycle",
+        "api-domain",
+        "api-replay"
+      ],
+      "rule": "Unknown is not accepted or not-sent. Preserve sending/uncertain/pending states; no age/TTL/lease/ETag/fence-based reset or auto retry.",
+      "providerResendAuthorized": false,
+      "deviceSuccessInferred": false
+    },
+    {
+      "case": "exact_accepted_with_exclusive_proof",
+      "permission": "external_checkpoint",
+      "sourceRefs": [
+        "api-lifecycle",
+        "api-domain"
+      ],
+      "rule": "Approved barrier covers exact coordinator/native claims, generation/hash/lifecycle and all old/new tasks/future continuations through commit/rollback; short-lived known accepted proof plus rechecked current SuperAdmin. Acknowledge only exact durable receipt without provider send. Physical result remains independent.",
+      "providerResendAuthorized": false,
+      "deviceSuccessInferred": false
+    },
+    {
+      "case": "exact_not_sent_refresh_with_exclusive_proof",
+      "permission": "external_checkpoint",
+      "sourceRefs": [
+        "api-lifecycle",
+        "api-projection"
+      ],
+      "rule": "Only an approved exact-target known-not-sent barrier may clear the matching active refresh claim for a later serialized attempt or closure handoff. Current source/status rechecked. No public recovery route exists in the execution facade.",
+      "providerResendAuthorized": false,
+      "deviceSuccessInferred": false
+    },
+    {
+      "case": "exact_not_sent_retained_revocation",
+      "permission": "external_checkpoint",
+      "sourceRefs": [
+        "api-domain",
+        "api-assembly",
+        "api-execution"
+      ],
+      "rule": "Current domain already retains encrypted revocationPayload and retryRevocation; older discarded-payload blocker is historical. Retry requires independently enabled/approved revocation recovery, retained mode/unexpired cutoff, exact payload/claim, live staff and exclusive barrier. Coordinator claim also needs its separate reconciliation. Current factory does not expose/wire these recovery ports; this checklist grants no retry.",
+      "providerResendAuthorized": false,
+      "deviceSuccessInferred": false
+    },
+    {
+      "case": "purged_or_missing_historical_payload",
+      "permission": "blocked",
+      "sourceRefs": [
+        "api-domain"
+      ],
+      "rule": "Cannot reconstruct credentials/devices/object/artifact from old profile, guesses or a new pass. Accepted proof may only acknowledge its exact matching receipt where supported; missing/purged revocation is not safe reissuance/retry.",
+      "providerResendAuthorized": false,
+      "deviceSuccessInferred": false
+    },
+    {
+      "case": "lost_replay_admission_marker",
+      "permission": "blocked",
+      "sourceRefs": [
+        "api-replay",
+        "api-runtime"
+      ],
+      "rule": "Session lock ending/disconnect does not clear the durable admission. Adapter deliberately has no TTL, marker reset or recovery port. Requires a separately reviewed operational recovery protocol; never manually delete/clear it from this task.",
+      "providerResendAuthorized": false,
+      "deviceSuccessInferred": false
+    }
+  ],
+  "expectedReceipt": {
+    "interpretation": "A template of required future evidence, not a supplied success or approval. Empty/missing/failed/unknown evidence keeps acceptance blocked.",
+    "requiredFields": [
+      "Independent durable authority reference with exact scope/current reviewer",
+      "Exact API/web SHA/tree/image/configuration/revision and origin-map references",
+      "Actual physical device model/OS and Wallet/browser version (no unique device ID)",
+      "Owner-selected observation window and timestamps",
+      "Fixture pseudonym + same-pass/object-identity comparison (not raw IDs)",
+      "Expected and observed server/source/provider/device outcomes separately",
+      "Redacted independently retained physical observation reference",
+      "Exact cleanup and disabled rollback reference",
+      "Unresolved/partial/uncertain work and recovery branch"
+    ],
+    "unsafeToCommit": [
+      "Credentials/PEM/private keys/secret payloads",
+      "Session/member/invoker tokens/cookies",
+      "Add/exchange/Save URLs or JWTs",
+      "Push tokens/deviceLibraryIdentifier/pass serial/raw member UID",
+      "Full passes/QR codes or unredacted screenshots",
+      "Raw logs/traces containing request paths or personal data"
+    ],
+    "suppliedDeviceReceipt": null,
+    "suppliedProviderReceipt": null,
+    "suppliedRecoveryAuthority": null,
+    "receiptReferenceIsApproval": false
+  },
+  "verification": {
+    "class": "local_json_handoff_integrity_only",
+    "node": "/opt/homebrew/opt/node@22/bin/node",
+    "command": "env -i PATH=/opt/homebrew/opt/node@22/bin:/usr/bin:/bin /opt/homebrew/opt/node@22/bin/node --input-type=module (six inline node:test JSON/source-read assertions; no persisted runner or Wallet runtime import)",
+    "whitespace": "git diff --cached --check; owned JSON only",
+    "newCheckNames": [
+      "JSON shape and non-executable default-off scope",
+      "Exact source hash/anchor/reference closure",
+      "Dependency/checklist prerequisites and unverified receipts",
+      "Physical Apple/Android entry point and protocol mapping",
+      "Recovery matrix refusal and no inferred provider/device success",
+      "Historical receipt separation, privacy and invariant preservation"
+    ],
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0,
+    "excluded": "No prior77 Wallet or18 metadata tests, issuer probe, GCP inspection, build, browser, device, provider, PG/SQL or broad compiler/lint suite rerun.",
+    "noScriptReason": "Existing Wallet hosted preflight and connected acceptance readers already validate their inputs. No duplicate readiness/approval engine or extra executor added.",
+    "cacheLinkCreated": false,
+    "dependencyInstall": false,
+    "remainingGates": [
+      "Independent current release/schema/grant/restore acceptance",
+      "Dedicated environment-specific certificate/protection custody and retained policy",
+      "Reviewed real bootstrap, trusted HTTPS/private invoker and end-to-end logging privacy",
+      "Current identity/source/fair replay acceptance",
+      "Actual separately authorized Apple APNs and Google issuer/IAM/provider acceptance",
+      "Operational recovery/exclusion/drain authority, including lost replay admission",
+      "Physical iPhone/Android install/update/closure/reconnect and exact cleanup/rollback"
+    ],
+    "result": "Document source mapping only; activation and physical/provider/recovery acceptance remain blocked."
+  }
+}

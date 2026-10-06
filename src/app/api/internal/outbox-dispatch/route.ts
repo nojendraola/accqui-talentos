@@ -7,8 +7,8 @@
 //
 // Safety properties (the 500-application test):
 //   nothing lost            — a row only leaves 'queued' via the CAS claim;
-//                             a crash mid-send is undone by stuck-row
-//                             recovery on a later run.
+//                             a crash mid-send is recovered on a later run;
+//                             reminders are quarantined for reconciliation.
 //   nothing duplicated      — the claim is a compare-and-set (see below);
 //                             two overlapping runs can never both own a row.
 //   nothing silently skipped — a paused template surfaces as status='failed'
@@ -37,7 +37,7 @@ export const runtime = "nodejs";
  *  5-minute cadence drains 300 rows an hour, plenty for a 500-batch day. */
 const CLAIM_LIMIT = 25;
 
-/** A row 'sending' for longer than this is presumed crashed and re-queued. */
+/** Stale claims are revisited; reminder SQL quarantines instead of re-queuing. */
 const STUCK_AFTER_MINUTES = 15;
 
 /** After this many failed attempts a row is permanently 'failed'. */
@@ -115,7 +115,9 @@ export async function POST(request: Request): Promise<Response> {
   // died mid-send. Flip it back to 'queued' (attempts preserved — the crashed
   // attempt was already counted into nothing; the retry ladder still applies
   // on its next failure). A null stamp on a 'sending' row can only come from
-  // manual fiddling; recover it too rather than leaving it stuck forever.
+  // manual fiddling; revisit it too rather than leaving it stuck forever.
+  // The 006 reminder guard converts recovery to terminal reconciliation;
+  // recovered counts touched rows, NOT a promise that they were requeued.
   const stuckCutoff = new Date(now - STUCK_AFTER_MINUTES * 60_000).toISOString();
   let claim: Awaited<ReturnType<ReturnType<typeof messagingRepository>["claimDue"]>>;
   try {
@@ -132,7 +134,7 @@ export async function POST(request: Request): Promise<Response> {
   }
   const { recovered, rows } = claim;
   if (recovered > 0) {
-    console.warn(`[outbox-dispatch] recovered ${recovered} stuck 'sending' row(s).`);
+    console.warn(`[outbox-dispatch] recovery touched ${recovered} stale row(s); reminders require reconciliation, not automatic replay.`);
   }
 
   if (rows.length === 0) {
@@ -148,6 +150,8 @@ export async function POST(request: Request): Promise<Response> {
   for (const row of rows) {
     let outcome: TemplateSendOutcome;
     let failureDetail: string | null = null;
+    const reminder = row.templateKey === REWARDS_PROMOTIONAL_TEMPLATE_KEY
+      && Object.hasOwn(rowVars(row), "returnReminderKey");
 
     if (!isTemplateKey(row.templateKey)) {
       // A retry can never fix an unknown key — fail it permanently, loudly.
@@ -165,6 +169,7 @@ export async function POST(request: Request): Promise<Response> {
           continue;
         }
         outcome = await sendByTemplateKey(row.templateKey, row.toEmail, rowVars(row), {
+          outboxId: row.id,
           entityType: row.entityType ?? undefined,
           entityId: row.entityId ?? undefined,
           ...(row.templateKey === REWARDS_PROMOTIONAL_TEMPLATE_KEY ? { idempotencyKey: `rewards-campaign-outbox-${row.id}` } : {}),
@@ -172,12 +177,15 @@ export async function POST(request: Request): Promise<Response> {
       } catch (err) {
         // sendByTemplateKey is contracted not to throw, but a crash here must
         // count as a failed attempt, not kill the rest of the batch.
-        outcome = "failed";
-        failureDetail = err instanceof Error ? err.message : String(err);
+        outcome = reminder ? { outcome: "refused", code: "reminder_reconciliation_required" } : "failed";
+        failureDetail = reminder ? null : err instanceof Error ? err.message : String(err);
       }
     }
 
-    if (typeof outcome === "object" && outcome.outcome === "refused") {
+    if (reminder && outcome === "failed") {
+      if (!await updateRow(row.id, { status: "failed", error: "reminder_reconciliation_required", nextAttemptAt: null })) terminalSettlementFailures += 1;
+      failed += 1;
+    } else if (typeof outcome === "object" && outcome.outcome === "refused") {
       if (!await updateRow(row.id, { status: "failed", error: outcome.code, nextAttemptAt: null })) terminalSettlementFailures += 1;
       failed += 1;
     } else if (outcome === "sent") {

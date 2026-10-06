@@ -11,6 +11,18 @@ import {
 } from "@/lib/product-surface";
 
 describe("product deployment isolation", () => {
+  it("exposes the exact return-reminder controller only on Rewards and never redirects it", () => {
+    const path = "/api/internal/rewards-return-reminders";
+    expect(productRouteDecision("rewards", path)).toEqual({ action: "allow" });
+    for (const surface of ["main", "careers"] as const) {
+      expect(productRouteDecision(surface, path)).toEqual({ action: "not-found" });
+      expect(productRouteDecision(surface, path, { mainRewards: "redirect" })).toEqual({ action: "not-found" });
+    }
+    for (const surface of ["main", "careers", "rewards"] as const) {
+      expect(productRouteDecision(surface, `${path}/extra`)).toEqual({ action: "not-found" });
+    }
+    expect(productRouteDecision("rewards", "/api/internal/other")).toEqual({ action: "not-found" });
+  });
   it("defaults to the existing combined main surface", () => {
     expect(productSurfaceFromEnv({})).toBe("main");
     expect(productSignedInHome("main")).toBe("/portal");

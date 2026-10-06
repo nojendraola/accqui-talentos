@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { ArrowUpRight, Building2, CalendarDays, ChevronRight, FileCheck2, Gift, LayoutDashboard, LogOut, Mail, Menu, ReceiptText, Search, Settings2, ShieldCheck, Users, X, type LucideIcon } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
-import { REWARDS_WORKSPACE_NAV, workspaceDestination } from "@/lib/rewards/admin-workspace-nav";
+import { REWARDS_WORKSPACE_NAV, rewardsWorkspaceNavigation, workspaceDestination } from "@/lib/rewards/admin-workspace-nav";
 
 // Exact route keys make a new destination a compile-time mapping requirement,
 // rather than silently shifting icons or rendering an undefined component.
@@ -18,6 +18,7 @@ const icons: Record<(typeof REWARDS_WORKSPACE_NAV)[number]["href"], LucideIcon> 
   "/admin/rewards/ledger": ReceiptText,
   "/admin/rewards/redemptions": Gift,
   "/admin/rewards/club": Users,
+  "/admin/rewards/loyalty": Gift,
   "/admin/rewards/rent-challenges": FileCheck2,
   "/admin/rewards/privacy-cases": ShieldCheck,
   "/admin/rewards/campaigns": Mail,
@@ -29,8 +30,8 @@ const icons: Record<(typeof REWARDS_WORKSPACE_NAV)[number]["href"], LucideIcon> 
   "/admin/rewards/economics": Settings2,
 };
 
-export function RewardsAdminShell({ children, displayName, operationsEnabled, designPreview }: {
-  children: React.ReactNode; displayName: string; operationsEnabled: boolean; designPreview: boolean;
+export function RewardsAdminShell({ children, displayName, operationsEnabled, designPreview, merchantLoyalty = false }: {
+  children: React.ReactNode; displayName: string; operationsEnabled: boolean; designPreview: boolean; merchantLoyalty?: boolean;
 }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -41,7 +42,8 @@ export function RewardsAdminShell({ children, displayName, operationsEnabled, de
   const searchButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const [mobile, setMobile] = useState(false);
-  const active = workspaceDestination(pathname);
+  const navigation = rewardsWorkspaceNavigation(merchantLoyalty);
+  const active = workspaceDestination(pathname, navigation);
   const closeSearch = () => { setSearchOpen(false); searchButtonRef.current?.focus(); };
   const closeMenu = () => { setMenuOpen(false); menuRef.current?.focus(); };
 
@@ -67,7 +69,7 @@ export function RewardsAdminShell({ children, displayName, operationsEnabled, de
   }, [menuOpen, mobile]);
 
   const go = () => { setMenuOpen(false); setSearchOpen(false); setSearch(""); };
-  const results = REWARDS_WORKSPACE_NAV.filter((item) => item.label.toLowerCase().includes(search.toLowerCase()));
+  const results = navigation.filter((item) => item.label.toLowerCase().includes(search.toLowerCase()));
 
   return <div className="rw-shell" data-brand="rewards-workspace">
     <a className="rw-skip" href="#main-content">Skip to workspace</a>
@@ -88,7 +90,7 @@ export function RewardsAdminShell({ children, displayName, operationsEnabled, de
       <nav aria-label="Rewards administration">
         {(["workspace", "operations"] as const).map((group) => <div className="rw-nav-group" key={group}>
           <p>{group === "workspace" ? "Your workspace" : "Operations"}</p>
-          {REWARDS_WORKSPACE_NAV.map((item) => {
+          {navigation.map((item) => {
             if (item.group !== group) return null;
             const Icon = icons[item.href];
             const selected = active?.href === item.href;

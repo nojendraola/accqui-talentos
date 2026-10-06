@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   REWARDS_WORKSPACE_NAV,
+  rewardsWorkspaceNavigation,
   workspaceDestination,
 } from "@/lib/rewards/admin-workspace-nav";
 
@@ -8,6 +9,7 @@ import {
 const routes = [
   "/admin/rewards",
   "/admin/rewards/club",
+  "/admin/rewards/loyalty",
   "/admin/rewards/partners",
   "/admin/rewards/offers",
   "/admin/rewards/rent",
@@ -26,6 +28,14 @@ const routes = [
 ] as const;
 
 describe("Rewards Daily workspace navigation", () => {
+  it("keeps loyalty out of sidebar, tool search and selected destinations until its server gate is on", () => {
+    for (const enabled of [undefined, false]) {
+      const navigation = rewardsWorkspaceNavigation(enabled);
+      expect(navigation.some(item => item.href === "/admin/rewards/loyalty")).toBe(false);
+      expect(workspaceDestination("/admin/rewards/loyalty", navigation)).toBeUndefined();
+    }
+    expect(workspaceDestination("/admin/rewards/loyalty", rewardsWorkspaceNavigation(true))?.label).toBe("Business loyalty");
+  });
   it("exposes each agreed destination exactly once", () => {
     expect(REWARDS_WORKSPACE_NAV.map(({ href }) => href).sort()).toEqual([...routes].sort());
     expect(new Set(REWARDS_WORKSPACE_NAV.map(({ href }) => href)).size).toBe(routes.length);

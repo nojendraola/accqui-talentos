@@ -87,6 +87,7 @@ beforeEach(() => {
   vi.stubEnv("ACCQUI_REWARDS_DESIGN_PREVIEW", "false");
   vi.stubEnv("REWARDS_RENTER_CLUB_ENABLED", undefined);
   vi.stubEnv("REWARDS_REFERRAL_ATTRIBUTION_ENABLED", undefined);
+  vi.stubEnv("REWARDS_MERCHANT_LOYALTY_ENABLED", undefined);
   mocks.pathname.mockReturnValue("/app");
   mocks.identity.mockResolvedValue({ ok: true, identity });
   mocks.profile.mockResolvedValue({ displayName: "Synthetic member" });
@@ -97,6 +98,17 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("actual RewardsShell gated navigation", () => {
+  it("keeps loyalty off by default and marks its enabled menu link current", () => {
+    expectLink(nav(renderShell(), "Rewards navigation"), "/app/loyalty", false);
+    mocks.childRender.mockClear();
+    mocks.pathname.mockReturnValue("/app/loyalty");
+    const html = renderShell({ showLoyalty: true });
+    const current=Array.from(nav(html,"Rewards navigation").matchAll(/<a\b[^>]*>/g))
+      .find(([tag])=>tag.includes('href="/app/loyalty"'))?.[0];
+    expect(current).toContain('aria-current="page"');
+    expectLink(nav(html, "Mobile rewards navigation"), "/app/loyalty", false);
+    expectRentRetained(html);
+  });
   it("defaults both new links off in desktop and mobile, retaining rent and children", () => {
     const html = renderShell();
     expectGatedLinks(html, false, false);
@@ -136,6 +148,13 @@ describe("actual RewardsShell gated navigation", () => {
 });
 
 describe("actual asynchronous RewardsLayout boundary", () => {
+  it.each([undefined, "false", "TRUE", "true ", "true"])("advertises loyalty only for exact server gate %s", async flag => {
+    vi.stubEnv("REWARDS_MERCHANT_LOYALTY_ENABLED", flag);
+    const html = await renderLayout();
+    expectLink(nav(html, "Rewards navigation"), "/app/loyalty", flag === "true");
+    expectLink(nav(html, "Mobile rewards navigation"), "/app/loyalty", false);
+    expectRentRetained(html);
+  });
   it.each([
     { flag: undefined, enabled: false }, { flag: "false", enabled: false },
     { flag: "TRUE", enabled: false }, { flag: "true ", enabled: false },
