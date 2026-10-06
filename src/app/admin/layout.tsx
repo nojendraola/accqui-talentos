@@ -97,7 +97,7 @@ export default async function AdminLayout({
   const displayName = profile.full_name?.trim() || profile.email;
 
   if (surface === "rewards") {
-    return <RewardsAdminShell displayName={displayName} operationsEnabled={isSuperAdminOperationsEnabled()} designPreview={designPreview}>{children}</RewardsAdminShell>;
+    return <RewardsAdminShell displayName={displayName} operationsEnabled={isSuperAdminOperationsEnabled()} designPreview={designPreview} merchantLoyalty={process.env.REWARDS_MERCHANT_LOYALTY_ENABLED === "true"}>{children}</RewardsAdminShell>;
   }
 
   return (

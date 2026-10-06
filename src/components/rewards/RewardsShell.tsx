@@ -12,6 +12,7 @@ import {
   UserRound,
   WalletCards,
   ReceiptText,
+  Gift,
   UsersRound,
   X,
 } from "lucide-react";
@@ -23,6 +24,7 @@ const navigation = [
   { href: "/app/discover", label: "Discover", icon: Compass },
   { href: "/app/rewards", label: "Rewards", icon: WalletCards },
   { href: "/app/local-offers", label: "My local offers", icon: ReceiptText },
+  { href: "/app/loyalty", label: "Local loyalty", icon: Gift },
   { href: "/app/referrals", label: "Invite a friend", icon: UsersRound },
   { href: "/app/journeys", label: "Journeys", icon: Repeat2 },
   { href: "/app/rent", label: "Rent", icon: BadgePoundSterling },
@@ -40,6 +42,7 @@ export function RewardsShell({
   showJourneys = false,
   showLocalOffers = false,
   showReferrals = false,
+  showLoyalty = false,
   showPreferences = false,
 }: {
   children: React.ReactNode;
@@ -52,11 +55,12 @@ export function RewardsShell({
   showJourneys?: boolean;
   showLocalOffers?: boolean;
   showReferrals?: boolean;
+  showLoyalty?: boolean;
   showPreferences?: boolean;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const visibleNavigation = navigation.filter((item) => (showJourneys || item.href !== "/app/journeys") && (showLocalOffers || item.href !== "/app/local-offers") && (showReferrals || item.href !== "/app/referrals"));
+  const visibleNavigation = navigation.filter((item) => (showJourneys || item.href !== "/app/journeys") && (showLocalOffers || item.href !== "/app/local-offers") && (showReferrals || item.href !== "/app/referrals") && (showLoyalty || item.href !== "/app/loyalty"));
 
   return (
     <div className="rewards-app" data-rewards-shell>
@@ -76,7 +80,7 @@ export function RewardsShell({
             const Icon = item.icon;
             const isActive = active(pathname, item.href, item.exact);
             return (
-              <Link key={item.href} href={item.href} className={isActive ? "is-active" : ""} onClick={() => setOpen(false)}>
+              <Link key={item.href} href={item.href} className={isActive ? "is-active" : ""} aria-current={isActive ? "page" : undefined} onClick={() => setOpen(false)}>
                 <Icon size={19} strokeWidth={1.8} />
                 <span>{item.label}</span>
               </Link>

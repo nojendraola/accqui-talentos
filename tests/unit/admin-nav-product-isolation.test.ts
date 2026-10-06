@@ -6,6 +6,14 @@ const hrefs = (surface: "main" | "careers" | "rewards") =>
   adminNavSections(surface).flatMap((section) => section.links.map((link) => link.href));
 
 describe("product-specific administration navigation", () => {
+  it("exposes optional business loyalty only within explicitly enabled Rewards administration", () => {
+    const loyalty = "/admin/rewards/loyalty";
+    expect(hrefs("rewards")).not.toContain(loyalty);
+    expect(adminNavSections("rewards", true).flatMap(section => section.links.map(link => link.href))).toContain(loyalty);
+    for (const surface of ["main", "careers"] as const) {
+      expect(adminNavSections(surface, true).flatMap(section => section.links.map(link => link.href))).not.toContain(loyalty);
+    }
+  });
   it("removes Rent Rewards from Careers administration", () => {
     expect(hrefs("careers")).toContain("/admin/applications");
     expect(hrefs("careers")).not.toContain("/admin/rewards");

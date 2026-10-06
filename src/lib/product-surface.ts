@@ -56,6 +56,7 @@ const CAREERS_API_PREFIXES = [
 ] as const;
 
 const REWARDS_API_PREFIXES = ["/api/rewards"] as const;
+const REWARDS_INTERNAL_PATH = "/api/internal/rewards-return-reminders";
 
 function exactOrChild(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
@@ -190,6 +191,12 @@ export function productRouteDecision(
   pathname: string,
   options: { mainRewards?: MainRewardsRoutes; rewardsOrigin?: string; search?: string } = {},
 ): ProductRouteDecision {
+  // Scheduled promotional admission belongs only to the dedicated Rewards
+  // runtime. Never forward its service-account capability to another origin.
+  if (exactOrChild(pathname, REWARDS_INTERNAL_PATH)) {
+    return surface === "rewards" && pathname === REWARDS_INTERNAL_PATH
+      ? { action: "allow" } : { action: "not-found" };
+  }
   // A wallet link is a member-bound one-time capability. Never redirect its
   // token across product origins or let Careers refresh it as a legacy session.
   if (exactOrChild(pathname, "/v1/wallet-card/exchange")) {

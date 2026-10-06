@@ -15,12 +15,21 @@ beforeEach(() => {
   vi.stubEnv("ACCQUI_REWARDS_DESIGN_PREVIEW", "false");
   vi.stubEnv("REWARDS_PARTNER_REPORTS_ENABLED", "false");
   vi.stubEnv("REWARDS_RENTER_CLUB_ENABLED", "true");
+  vi.stubEnv("REWARDS_MERCHANT_LOYALTY_ENABLED", "false");
   mocks.identity.mockResolvedValue({ ok: true });
   mocks.redirect.mockImplementation((path: string) => { throw new Error(`REDIRECT:${path}`); });
 });
 afterEach(() => vi.unstubAllEnvs());
 
 const html = async () => renderToStaticMarkup(await Layout({ children: createElement("p", null, "Synthetic workspace") }));
+
+it.each([undefined, "false", "TRUE", "true ", "true"])("connects optional business loyalty only for exact true: %s", async flag => {
+  vi.stubEnv("REWARDS_MERCHANT_LOYALTY_ENABLED", flag);
+  const output=await html();
+  if(flag === "true") expect(output).toContain('href="/partners/portal/loyalty"');
+  else expect(output).not.toContain('href="/partners/portal/loyalty"');
+  expect(output).toContain('href="/partners/portal/offers"');
+});
 
 it.each([undefined, "false", "TRUE", "1", "true "])("does not advertise paused reports for %s", async flag => {
   vi.stubEnv("REWARDS_PARTNER_REPORTS_ENABLED", flag);

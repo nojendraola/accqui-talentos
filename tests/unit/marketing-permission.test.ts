@@ -119,6 +119,22 @@ describe("marketing permission adapter (offline private transport; no IAM/backen
     }
     expect(f.tokenProvider).toHaveBeenCalledTimes(1);
   });
+  it("allows only the exact current reminder source path using the same signed service identity", async () => {
+    const f = fixture();
+    const target = `${origin}/internal/marketing/return-reminder-source`;
+    await f.transport(target, { method: "POST", body: "{}" });
+    expect(f.tokenProvider).toHaveBeenCalledExactlyOnceWith(origin);
+    expect(f.fetcher.mock.calls[0][0]).toBe(target);
+    const headers = new Headers(f.fetcher.mock.calls[0][1]!.headers);
+    expect(headers.get("authorization")).toBe(`Bearer ${f.token}`);
+    expect(headers.get("x-serverless-authorization")).toBe(`Bearer ${f.token}`);
+    expect(headers.has("cookie")).toBe(false);
+    for (const path of [`${target}?approved=true`, `${target}/`, `${target}/extra`, `${origin}/internal/marketing/return-reminder-sources`]) {
+      await expect(f.transport(path, { method: "POST" })).rejects.toBeInstanceOf(MarketingBoundaryError);
+    }
+    expect(f.tokenProvider).toHaveBeenCalledTimes(1);
+    expect(f.fetcher).toHaveBeenCalledTimes(1);
+  });
   it.each(["", "not-a-token", "x.e30.x"])("invalid Google token %s never reaches HTTP", async (token) => {
     const f = fixture(); f.tokenProvider.mockResolvedValue(token);
     await expect(f.read(input)).rejects.toBeInstanceOf(MarketingBoundaryError); expect(f.fetcher).not.toHaveBeenCalled();

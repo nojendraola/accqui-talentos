@@ -34,9 +34,12 @@ export default async function PartnerPortalLayout({ children }: { children: Reac
 function PartnerPortalFrame({ children, preview = false }: { children: React.ReactNode; preview?: boolean }) {
   // A navigation destination is not data authority: the report and every export
   // independently reauthorize the active business. Keep the new entry default-off.
-  const visibleLinks = isPartnerReportsEnabled() && isRenterClubEnabled()
+  const reportLinks = isPartnerReportsEnabled() && isRenterClubEnabled()
     ? [...links.slice(0, -1), [PARTNER_REPORT_PATH, "Reports"], links[links.length - 1]]
     : links;
+  const visibleLinks = process.env.REWARDS_MERCHANT_LOYALTY_ENABLED === "true"
+    ? [...reportLinks.slice(0, -1), ["/partners/portal/loyalty", "Loyalty"], reportLinks[reportLinks.length - 1]]
+    : reportLinks;
   return <div className={`partner-portal partner-portal--accqui ${archivo.variable}`}>
     <header className="partner-portal__top"><Logo variant="wordmark" size="md" href="/partners" ariaLabel="Accqui partner home" /><div><span>{preview ? "Green Room Kitchen · Design preview" : "Secure partner workspace"}</span><form action="/auth/signout" method="post"><button type="submit">Sign out</button></form></div></header>
     <div className="partner-portal__body"><PartnerPortalNav links={visibleLinks} /><main className="partner-portal__content">{children}</main></div>

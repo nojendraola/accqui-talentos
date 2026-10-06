@@ -7,6 +7,7 @@ import { marketingSuppressionRepository } from "./marketing-suppression";
 import { readMarketingUnsubscribeToken } from "./marketing-unsubscribe";
 import { createMarketingPermissionReader } from "./marketing-permission";
 import { createReturnReminderDispatchCheck, type ReturnReminderDispatchCode } from "./rewards-return-reminders-dispatch-authority";
+import { createCurrentReturnReminderAuthority } from "./rewards-return-reminders-authority-current";
 import { marketingEmail, marketingSurface, messagingPurpose, type MarketingEnvironment, type MarketingPermissionReader, type MarketingSuppressionRepository } from "./marketing-contract";
 
 export type MarketingDispatchDecision = { allowed: true } | { allowed: false; code:
@@ -95,4 +96,8 @@ export function createMarketingDispatchCheck(dependencies: {
   };
 }
 
-export const checkMarketingDispatch = createMarketingDispatchCheck();
+// Same durable source authority as scheduled admission. Construction grants
+// nothing; every actual promotional send repeats all current refusal gates.
+export const checkMarketingDispatch = createMarketingDispatchCheck({
+  reminder: async row => createCurrentReturnReminderAuthority().dispatchCheck(row),
+});
