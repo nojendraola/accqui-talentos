@@ -190,3 +190,13 @@ existing Property AI worker lockfile patch; no Property AI authority changes
 were introduced by this merge. No dependencies were downloaded/installed.
 Nothing was pushed, deployed, funded, mailed, migrated on hosted infrastructure
 or activated by this task. Keep the genuine release gates above intact.
+
+Final source-hash-frozen driver passed **19 checks** plus scoped TypeScript on
+clean web `10e7d35f4e1ca49e107cd5741a53b69eb137bc42` and API
+`b38459232699838640f48ad2d636ba96ed0e1244`, with identical before/after
+inventories. Result remains `synthetic_pass_release_blocked`. Whole-web and
+backend TypeScript, scoped merge/inventory lint, banned-lexicon and whitespace
+checks passed. The companion updated actual PG17.11 receipt covers 46 migrations
+in 12 checks with no extra fixtures. Both temporary dependency-cache links were
+removed; committed worktrees are retained. Later receipt-only commits change
+no tested runtime source or release authority.
