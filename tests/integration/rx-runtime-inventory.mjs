@@ -48,6 +48,9 @@ export function inventory(webPath, backendPath) {
   const messaging = migrations(web, 'infra/gcp/sql/messaging');
   assert.equal(digest(join(web, 'infra/gcp/sql/messaging/005_return_reminder_claims.sql')),
     'c5b8baee7281aed4eca843950cb411e59c304c462ab3e7775faba31787813ec4', 'Messaging 005 changed');
+  assert.equal(digest(join(web, 'infra/gcp/sql/messaging/007_return_reminder_authority.sql')),
+    '117a2ee015b3cb676801c3fdd4103b446b92eba6c680e7acb9b896ecbcfd84ac',
+    'Proposed messaging 007 durable-pending candidate bytes changed; hosted application remains separately gated');
   const api = readFileSync(join(backend, 'backend/src/api.ts'), 'utf8');
   const evidenceMount = api.indexOf("app.use('/v1/web/admin/ops/rent-challenges/evidence'");
   const existingChallengeMount = api.indexOf("app.use('/v1/web/admin/ops/rent-challenges',");
