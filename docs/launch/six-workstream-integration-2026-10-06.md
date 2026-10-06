@@ -57,8 +57,24 @@ gates; no assumed approval or fabricated provider is supplied here.
   keyboard controls, reduced motion and print checks.
 - Reminder worker: **29 actual disposable PostgreSQL checks passed**, separately
   from its synthetic tests. Not hosted Cloud SQL, real identity or mail proof.
-- Whole-web TypeScript, scoped lint and build receipts are recorded in the final
-  parent receipt after completion; pending execution is not a pass.
+- Whole-web TypeScript passed, scoped lint passed on all new report/reminder
+  files and the connected navigation, and the banned-lexicon/whitespace checks
+  passed. Tested source is `216b7e467b795cd5d24531a3dd689ce642c92935`;
+  handoff-only `2221411` changes no runtime source.
+- Local production-format Next **webpack build passed, exit 0**, including
+  built-in TypeScript, all 82 static pages and final trace generation. Both new
+  report routes appear in the build manifest. A restricted-network attempt could
+  not access existing Google Fonts and was stopped; the successful retry used
+  cleared credentials, inert CI placeholders and default-off features. Webpack
+  was used for the read-only cache-link layout; no shared build configuration was
+  changed. This is not the deployment pipeline's immutable image or hosted
+  identity/rollout acceptance. No mock font response or check-skipping was used.
+
+The companion parent API source/check SHA
+`e19977402b718a82773c8fe68a038330df0665f1` passed 191 focused checks, whole
+backend/core strict TypeScript, scoped lint, local Node22 bundles and 4 actual
+PG17 schema coexistence checks. Its later receipt-only commit is `c570fbc`.
+These are separate local proofs, not real provider, funding or live flow proof.
 
 Only local source integration and synthetic/disposable testing are authorized
 by this workstream task. No push, PR, main merge, hosted migration, provider setup,
