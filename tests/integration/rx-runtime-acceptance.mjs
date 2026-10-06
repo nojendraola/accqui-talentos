@@ -47,6 +47,7 @@ return {url:pathToFileURL(cache.resolve(s)).href,shortCircuit:true};return n(s,c
   run('scoped acceptance TypeScript', ['tests/integration/rx-runtime-typecheck.mjs']);
   const after = inventory(web, backend);
   assert.deepEqual(after, before, 'Sources changed while acceptance ran; rerun on a frozen snapshot');
-  const partial = [...after.sources.backend, ...after.sources.web].some(source => source.missing);
+  const partial = [...after.sources.backend, ...after.sources.web,
+    ...after.connectedSources.backend, ...after.connectedSources.web].some(source => source.missing);
   console.log(JSON.stringify({ status: partial ? 'synthetic_pass_partial_composition_release_blocked' : 'synthetic_pass_release_blocked', ...after }, null, 2));
 }
