@@ -93,3 +93,74 @@ Do not enable these features from the local test results alone.
    before proposing controlled activation. Keep default-off during review.
 5. Ask separately for external publication/production changes; this handoff does
    not authorize them or broaden any previously scoped approval.
+
+## Runtime increment — connected dispatch, not live sending
+
+Current tested web source: `d39956a409ef648ec0710ffd8589c33df4516dbd`.
+API source: `3e42a0c03f6daefb4d38a36a56f52741f5583036`. The earlier foundation
+receipt/build above remains historical; it is not a new production-image proof.
+
+Reminder worker `bb8f40d` integrated as `03ee273`: dispatch now identifies the
+exact protected outbox batch, revalidates current source/campaign/offer/account/
+contact/expiry and checks durable cancellation again after the source await.
+Current consent, signed unsubscribe and suppression checks remain authoritative.
+An unbound direct promotional send cannot stand in for an approved scheduled row.
+The new scheduled-run seam verifies Google caller/audience and accepts only a
+bounded server-owned audience; it is deliberately unmounted until real sources
+and approved operational policy exist. Defaults and review remain off/required.
+
+Parent `d39956a` completes the shared sender/route changes:
+
+- `outboxId` is carried through render-time and pre-provider rechecks. It is an
+  exact stored-row identifier, never an authorization grant.
+- A reminder provider error/throw or missing provider receipt requires terminal
+  `reminder_reconciliation_required`, without an automatic second call. The
+  route also treats reminder failures as terminal instead of generic backoff.
+- Non-reminder campaigns and essential messages preserve their existing retry
+  behavior. Actual synthetic tests verify that ordinary campaign dispatch still
+  works with the newly forwarded row ID.
+- Recovery logging describes touched stale rows, not proven safe requeues.
+  SQL006 independently prevents reminder stale-claim/backoff resurrection even
+  if process bookkeeping is lost. No reservation is stolen/released and no new
+  occurrence key is created as an uncertainty-recovery shortcut.
+
+Worker handoff `rx-reminder-dispatch-2026-10-06.md` documents the original parent
+asks. Items 2/3 (row-ID forwarding and terminal provider handling), plus the
+recovery wording in item 4, are now implemented; source/audience/scheduler,
+commercial/consent/retention decisions and hosted migration/acceptance remain.
+Cross-service revocation and the provider call are not an atomic transaction;
+no instantaneous revocation guarantee is invented.
+
+### Current checks and scope
+
+- **220 distinct focused web boundary tests passed** across the 11 reminder,
+  campaign, marketing, sender/outbox, consent and unsubscribe files. This
+  includes five new parent checks: three uncertain provider outcomes, exact
+  inner outbox-ID forwarding and unchanged non-reminder campaign retry.
+- Frozen composed driver: **12 web + 7 backend synthetic checks passed** with
+  stable source hashes and clean checkouts; scoped TypeScript passed. Result:
+  `synthetic_pass_release_blocked`. No database/provider/browser claim follows
+  from that receipt. An earlier run intentionally refused a changing snapshot.
+- Whole-web strict TypeScript, scoped lint and banned-lexicon/diff checks passed
+  on this final source and driver; the already accepted full webpack build
+  and report Chromium suite were not redundantly repeated for server-only edits.
+- Messaging worker independently passed **38 actual disposable PG17 checks**
+  for 001–006. This is not hosted Cloud SQL, IAM authentication, actual consent
+  or delivered-mail proof. Schema/restore, source authority, scheduler identity,
+  approved templates/suppliers and uncertainty reconciliation remain live gates.
+
+The companion API now includes private evidence HTTP/GCS transport, referral
+readiness diagnostics, reciprocal original prepaid receipt exclusion and
+protected loyalty offers. Its exact remaining implementation and source/migration
+dependencies are listed in its updated integration handoff. The unchanged
+modern portal/official logo and existing performance reports are reused; no
+alternative design or duplicate dashboard was introduced.
+
+No new provider configuration, real audience/send, cloud write, hosted migration,
+push, PR, main merge, traffic/DNS switch or production activation occurred.
+
+The parent strengthens the driver's byte inventory with actual sender/outbox,
+legacy redemption, catalogue, prepaid award guard and report-route sources plus
+the frozen 046/047 migration digests. Composed backend QA separately passed 12
+actual local PG17 checks; see its exact source/grant/cleanup handoff. It is not
+hosted acceptance, and the driver continues to report release blocked.

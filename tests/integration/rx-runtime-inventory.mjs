@@ -10,6 +10,8 @@ const pins = {
   '042_rent_challenge_evidence_access.sql': '7b2877ac257895e2798a60e2d0d61c4588bfad023dbf31431639917ff8c503c9',
   '043_sponsored_prepaid_rent.sql': 'f307c4fed96a08dd5175614e6c64ba4bc92a50821f37e68dc259067aeae1e4f5',
   '044_merchant_loyalty.sql': '0c1dd1f8b11025e0934f44a7362c4b97d8d744124636249508812ee8fe331a1b',
+  '046_prepaid_receipt_use_guard.sql': 'b68847445b0b98aa2205a1b936e2bc932a183cbea45435b05ce749d77460429f',
+  '047_merchant_loyalty_protected_offers.sql': '26c2ebca2d31bf33d85ac08907722b6e7753091902cbdfa04f02afae0c6f70d6',
 };
 const digest = path => createHash('sha256').update(readFileSync(path)).digest('hex');
 const git = (root, ...args) => execFileSync('git', ['-C', root, ...args], {
@@ -38,7 +40,7 @@ export function inventory(webPath, backendPath) {
   git(backend, 'merge-base', '--is-ancestor', BACKEND_BASE, 'HEAD');
   const rewards = migrations(backend, 'backend/db/migrations');
   for (const [name, pin] of Object.entries(pins)) {
-    assert.equal(digest(join(backend, 'backend/db/migrations', name)), pin, `Previously inventoried baseline migration bytes changed: ${name}`);
+    assert.equal(digest(join(backend, 'backend/db/migrations', name)), pin, `Reviewed migration candidate bytes changed: ${name}`);
   }
   const messaging = migrations(web, 'infra/gcp/sql/messaging');
   assert.equal(digest(join(web, 'infra/gcp/sql/messaging/005_return_reminder_claims.sql')),
@@ -70,8 +72,14 @@ export function inventory(webPath, backendPath) {
         'backend/src/cases/rent-challenge-evidence-router.ts', 'backend/src/club/renter-club-repository.ts',
         'backend/src/rent-challenges/evidence-read-gcs-transport.ts', 'backend/src/rent-challenges/evidence-read-http.ts',
         'backend/src/loyalty/merchant-loyalty-club-binding.ts', 'backend/src/loyalty/merchant-loyalty-repository.ts',
+        'backend/src/loyalty/merchant-loyalty-offer.ts', 'backend/src/redemptions/redemption-repository.ts',
+        'backend/src/catalogue/catalogue-repository.ts', 'backend/src/rent/manual-evidence.ts',
+        'backend/src/rent/prepaid-allocation-persistence.ts',
         'backend/src/referrals/referral-execution-factory.ts', 'backend/src/referrals/referral-runtime-readiness.ts'].map(path => source(backend, path)),
       web: ['src/app/partners/portal/layout.tsx', 'src/lib/rewards/partner-reports.ts',
+        'src/app/partners/portal/reports/performance/page.tsx',
+        'src/app/partners/portal/reports/performance/download/route.ts',
+        'src/app/api/internal/outbox-dispatch/route.ts', 'src/lib/email/resend.ts',
         'src/lib/messaging/rewards-return-reminders.ts', 'src/lib/messaging/marketing-dispatch.ts',
         'src/lib/messaging/rewards-return-reminders-dispatch-authority.ts',
         'src/lib/messaging/rewards-return-reminders-scheduled.ts'].map(path => source(web, path)),
