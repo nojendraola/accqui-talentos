@@ -41,6 +41,7 @@ const snapshotSchema = z.object({ contractVersion: z.literal(1), asOf: timestamp
  * DTO checks validate bindings, not the authority of whoever supplied the DTO.
  * No browser endpoint, member enumeration, visit authority or contact registry. */
 export type ReturnReminderSelection = z.infer<typeof selectionSchema>;
+export function parseReturnReminderSelection(input: unknown): ReturnReminderSelection { return selectionSchema.parse(input); }
 export type ReturnReminderSnapshot = z.infer<typeof snapshotSchema>;
 export type ReturnReminderLimits = z.infer<typeof limitsSchema>;
 export type ReturnReminderCode = "reminder_disabled" | "reminder_input_invalid" | "reminder_source_unavailable"
@@ -65,7 +66,8 @@ export interface ReturnReminderRepository {
   claim(input: ReturnReminderClaim): Promise<ReturnReminderClaimResult>;
   /** Enqueue one existing promotional outbox row and settle the claim in ONE
    * short transaction. Reuse messaging_enqueue_batch; never send a provider. */
-  enqueue(input: { key: string; token: string; args: EnqueueBatchArgs; scheduledFor: string }):
+  enqueue(input: { key: string; token: string; args: EnqueueBatchArgs; scheduledFor: string;
+    dispatchSelection?: ReturnReminderSelection }):
     Promise<{ status: "queued"; batchId: string; count: 1 } | { status: "refused"; code: "reminder_suppressed" | "reminder_expired" }>;
   /** Only called when it is certain enqueue was never attempted. Terminal for
    * this due key, including after renewed consent or cancellation reversal. */
@@ -81,7 +83,7 @@ function deny(code: ReturnReminderCode): never { throw new ReminderRefusal(code)
 /** Explicit offsets from a server-owned saved-offer/approved-return anchor.
  * Each slot is one occurrence, bounded by the approved half-open window. No
  * implicit recurrence, catch-up schedule, timezone or commercial default. */
-export function planReturnReminder(selectionInput: unknown, snapshotInput: unknown, now: Date) {
+export function planReturnReminder(selectionInput: unknown, snapshotInput: unknown, now: Date, phase: "admission" | "dispatch" = "admission") {
   const selection = selectionSchema.parse(selectionInput);
   const snapshot = snapshotSchema.parse(snapshotInput);
   const { source, campaign, recipient, offer } = snapshot;
@@ -103,7 +105,7 @@ export function planReturnReminder(selectionInput: unknown, snapshotInput: unkno
   if (end <= start || offset === undefined || anchor > clock) deny("reminder_input_invalid");
   const due = Math.max(start, anchor + offset);
   const expires = Math.min(end, due + campaign.timing.expiresAfterMillis);
-  const scheduled = clock + campaign.timing.queueDelayMillis;
+  const scheduled = clock + (phase === "admission" ? campaign.timing.queueDelayMillis : 0);
   if (![due, expires, scheduled].every(value => Number.isSafeInteger(value) && Math.abs(value) <= 8.64e15)) deny("reminder_input_invalid");
   if (clock < due) deny("reminder_not_due");
   if (clock >= expires || scheduled >= expires) deny("reminder_expired");
@@ -133,9 +135,8 @@ type Dependencies = { environment?: () => MarketingEnvironment; now?: () => Date
   checkDispatch?: ProducerDependencies["checkDispatch"];
   readOverride?: ProducerDependencies["readOverride"] };
 
-/** Admission only. Queued/provider-accepted/delivered are distinct. Parent must
- * add/accept expiry, current campaign/offer/source and cancellation rechecks at
- * actual dispatch before activation; this module does not alter that pipeline. */
+/** Queued/provider-accepted/delivered are distinct. Dispatch reuses this plan
+ * through marketing-dispatch; missing current source authority denies delivery. */
 export function createRewardsReturnReminders(dependencies: Dependencies = {}) {
   const environment = dependencies.environment ?? (() => process.env);
   const now = dependencies.now ?? (() => new Date());
@@ -199,7 +200,8 @@ export function createRewardsReturnReminders(dependencies: Dependencies = {}) {
               // Permission read cannot extend the approved expiry/freshness.
               const final = planReturnReminder(plan.selection, fresh.snapshot, now());
               enqueueAttempted = true;
-              const result = await repository!.enqueue({ ...claim!, args, scheduledFor: final.scheduledFor });
+              const result = await repository!.enqueue({ ...claim!, args, scheduledFor: final.scheduledFor,
+                dispatchSelection: final.selection });
               if (result.status === "refused") { enqueueRefusal = result; throw new Error(); }
               if (result.count !== 1 || !uuid.safeParse(result.batchId).success) throw new Error();
               return { batchId: result.batchId, count: result.count };

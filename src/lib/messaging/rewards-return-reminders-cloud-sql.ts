@@ -47,9 +47,11 @@ export class CloudSqlReturnReminderRepository implements ReturnReminderRepositor
       [input.key, input.fingerprint, input.memberId, input.contactDigest, input.expiresAt, JSON.stringify(input.limits)]));
   }
   async enqueue(input: Parameters<ReturnReminderRepository["enqueue"]>[0]) {
+    // 006 pins the exact source selection atomically with existing enqueue.
+    // No fallback to unbound 005 admission if this migration is unavailable.
     return checked(enqueueResult, await this.call(
-      "SELECT accqui_runtime.messaging_return_reminder_enqueue($1::text,$2::uuid,$3::jsonb,$4::timestamptz) AS result",
-      [input.key, input.token, JSON.stringify(input.args), input.scheduledFor]));
+      "SELECT accqui_runtime.messaging_return_reminder_enqueue($1::text,$2::uuid,$3::jsonb,$4::timestamptz,$5::jsonb) AS result",
+      [input.key, input.token, JSON.stringify(input.args), input.scheduledFor, JSON.stringify(input.dispatchSelection ?? null)]));
   }
   async refuse(input: Parameters<ReturnReminderRepository["refuse"]>[0]) {
     // Withdrawal denies NEW admission, not definite no-enqueue cleanup. Only
