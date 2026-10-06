@@ -185,12 +185,49 @@ describe("existing real route → sender → reminder check; provider/authority/
     expect(await (await f.run()).json()).toMatchObject({ sent: 0, failed: 1, requeued: 0 });
     expect(transport.provider).not.toHaveBeenCalled(); expect(f.status()).toBe("failed");
   });
-  it("existing provider retry revalidates expiry/source rather than reusing the initial decision", async () => {
+  it("provider uncertainty is quarantined without an automatic second send", async () => {
     transport.provider.mockClear(); vi.useFakeTimers(); const f = runtime();
     transport.provider.mockImplementationOnce(async () => { f.snapshot.source.status = "cancelled"; return { data: null, error: { message: "synthetic failure" } }; });
     const pending = f.run(); await vi.runAllTimersAsync();
     expect(await (await pending).json()).toMatchObject({ sent: 0, failed: 1, requeued: 0 });
     expect(transport.provider).toHaveBeenCalledTimes(1); expect(f.status()).toBe("failed");
+    expect(transport.update).toHaveBeenLastCalledWith(f.row.id, {
+      status: "failed", error: "reminder_reconciliation_required", nextAttemptAt: null,
+    });
+  });
+  it.each(["provider_error", "provider_throw", "missing_provider_receipt"] as const)("quarantines %s without a provider retry or error-detail leak", async failure => {
+    transport.provider.mockClear(); const f = runtime();
+    if (failure === "provider_throw") transport.provider.mockRejectedValueOnce(new Error("private provider details"));
+    else transport.provider.mockResolvedValueOnce(failure === "provider_error"
+      ? { data: null, error: { message: "private provider details" } }
+      : { data: null, error: null });
+    expect(await (await f.run()).json()).toMatchObject({ sent: 0, failed: 1, requeued: 0 });
+    expect(transport.provider).toHaveBeenCalledTimes(1);
+    expect(f.status()).toBe("failed");
+    expect(transport.update).toHaveBeenLastCalledWith(f.row.id, {
+      status: "failed", error: "reminder_reconciliation_required", nextAttemptAt: null,
+    });
+    expect(transport.record).toHaveBeenLastCalledWith(expect.objectContaining({
+      status: "failed", error: "reminder_reconciliation_required",
+    }));
+  });
+  it("forwards the actual durable outbox ID through every inner sender recheck", async () => {
+    transport.provider.mockClear(); const f = runtime();
+    expect(await (await f.run()).json()).toMatchObject({ sent: 1, failed: 0, requeued: 0 });
+    expect(f.inspect.mock.calls.length).toBeGreaterThanOrEqual(6);
+    expect(f.inspect.mock.calls.every(([row]) => row.id === f.row.id)).toBe(true);
+    expect(transport.provider).toHaveBeenCalledTimes(1);
+  });
+  it("preserves non-reminder campaign dispatch and its existing bounded provider retry", async () => {
+    transport.provider.mockClear(); vi.useFakeTimers(); const f = runtime();
+    delete (f.row.vars as Record<string, unknown>).returnReminderKey;
+    f.inspect.mockResolvedValue({ status: "not_reminder" });
+    transport.provider.mockResolvedValueOnce({ data: null, error: { message: "synthetic campaign failure" } });
+    const pending = f.run(); await vi.runAllTimersAsync();
+    expect(await (await pending).json()).toMatchObject({ sent: 1, failed: 0, requeued: 0 });
+    expect(transport.provider).toHaveBeenCalledTimes(2);
+    expect(f.readCurrent).not.toHaveBeenCalled();
+    expect(f.inspect.mock.calls.every(([row]) => row.id === f.row.id)).toBe(true);
   });
 });
 

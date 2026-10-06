@@ -32,6 +32,8 @@ export type TemplateSendOutcome = "sent" | "failed" | "skipped" | TerminalEmailR
 /** Optional entity context recorded on the email_sends row so a send can be
  *  traced back to the applicant/interview/etc. it relates to. */
 export interface SendContext {
+  /** Exact durable row for inner dispatch checks; never an authorization grant. */
+  outboxId?: string;
   entityType?: string;
   entityId?: string;
   /** Stable provider key for a durable business transition. */
@@ -52,9 +54,10 @@ interface SendOpts extends SendContext {
 
 type SendLogStatus = "sent" | "failed" | "skipped_disabled" | "skipped_no_key";
 
-// One retry on a provider failure, after a short pause. Transient Resend
+// One retry for existing non-reminder sends, after a short pause. Transient Resend
 // hiccups (rate-limit blips, network wobbles) usually clear immediately;
 // anything that fails twice is logged as failed and surfaced to the caller.
+// Return reminders never retry uncertainty automatically; reconciliation is required.
 const RETRY_DELAY_MS = 2_000;
 
 function sleep(ms: number): Promise<void> {
@@ -105,7 +108,7 @@ type CoreOutcome =
  * send(), sendByTemplateKey() and sendTemplateWithResult() wrap this — do not
  * add a path that BYPASSES it. The rule is about the choke point, not the
  * count: every wrapper must still render with overrides, respect a disabled
- * template, retry once, and log the true outcome to email_sends.
+ * template, retain existing non-reminder retries, and log the true outcome.
  */
 async function sendCore(
   templateKey: SendableEmailTemplateKey,
@@ -117,7 +120,7 @@ async function sendCore(
     let code: TerminalEmailRefusal["code"];
     try {
       const decision = await checkMarketingDispatch({
-        id: "direct-send", templateKey, toEmail: to, vars,
+        id: context.outboxId ?? "direct-send", templateKey, toEmail: to, vars,
         entityType: context.entityType ?? null, entityId: context.entityId ?? null, attempts: 0,
       });
       if (decision.allowed) return null;
@@ -130,6 +133,14 @@ async function sendCore(
     return { kind: "refused", code, error: new Error("Email delivery is not permitted.") };
   }
   const campaign = templateKey === REWARDS_PROMOTIONAL_TEMPLATE_KEY;
+  // This marker only RESTRICTS retries. Current SQL/source/consent checks still
+  // authorize each attempt; the queue payload cannot grant permission.
+  const reminder = campaign && Object.hasOwn(vars, "returnReminderKey");
+  async function uncertainReminder(): Promise<CoreOutcome> {
+    const code = "reminder_reconciliation_required" as const;
+    await logEmailSend({ templateKey, to, status: "failed", error: code, context });
+    return { kind: "refused", code, error: new Error("Email delivery requires reconciliation.") };
+  }
   async function campaignRender() {
     return reviewedRewardsPromotion({ vars, to, env: process.env, sending: true,
       readOverride: () => messagingRepository().getTemplateOverride(REWARDS_PROMOTIONAL_TEMPLATE_KEY) });
@@ -219,7 +230,7 @@ async function sendCore(
   };
 
   let lastError: Error = new Error("Resend failed: unknown error");
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < (reminder ? 1 : 2); attempt += 1) {
     if (attempt > 0) await sleep(RETRY_DELAY_MS);
     // Rendering and retry delays may outlive a grant or an unsubscribe. Never
     // reuse a previous positive permission for the next provider attempt.
@@ -245,9 +256,11 @@ async function sendCore(
           : undefined,
       );
       if (error) {
+        if (reminder) return uncertainReminder();
         lastError = new Error(`Resend failed: ${error.message ?? String(error)}`);
         continue;
       }
+      if (reminder && (typeof data?.id !== "string" || !data.id.trim())) return uncertainReminder();
       // Logged AFTER the provider accepted the message — with its Resend id
       // so deliveries can be cross-checked in the Resend dashboard.
       await logEmailSend({
@@ -262,6 +275,7 @@ async function sendCore(
       // delivery confirmation to it.
       return { kind: "sent", rendered, providerMessageId: data?.id ?? null };
     } catch (err) {
+      if (reminder) return uncertainReminder();
       lastError = err instanceof Error ? err : new Error(String(err));
     }
   }
@@ -291,6 +305,7 @@ async function send(
     entityType: opts.entityType,
     entityId: opts.entityId,
     idempotencyKey: opts.idempotencyKey,
+    outboxId: opts.outboxId,
   });
   switch (outcome.kind) {
     case "sent":
@@ -321,7 +336,7 @@ export async function sendByTemplateKey(
   templateKey: SendableEmailTemplateKey,
   to: string,
   vars: Record<string, unknown>,
-  opts?: Pick<SendContext, "entityType" | "entityId" | "idempotencyKey">,
+  opts?: Pick<SendContext, "entityType" | "entityId" | "idempotencyKey" | "outboxId">,
 ): Promise<TemplateSendOutcome> {
   let outcome: CoreOutcome;
   try {
@@ -330,7 +345,9 @@ export async function sendByTemplateKey(
     // A render-time crash (e.g. an unknown template key from a stale outbox
     // row) must surface as an honest, logged failure — never an unlogged
     // exception that the dispatcher might misread.
-    const error = err instanceof Error ? err : new Error(String(err));
+    const reminder = templateKey === REWARDS_PROMOTIONAL_TEMPLATE_KEY && Object.hasOwn(vars, "returnReminderKey");
+    const error = reminder ? new Error("reminder_reconciliation_required")
+      : err instanceof Error ? err : new Error(String(err));
     await logEmailSend({
       templateKey,
       to,
@@ -338,7 +355,7 @@ export async function sendByTemplateKey(
       error: error.message,
       context: opts,
     });
-    return "failed";
+    return reminder ? { outcome: "refused", code: "reminder_reconciliation_required" } : "failed";
   }
   switch (outcome.kind) {
     case "sent":
