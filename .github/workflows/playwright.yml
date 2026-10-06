@@ -137,7 +137,7 @@ jobs:
         run: npm run test:rewards-boundary
 
       - name: Isolated Rewards web build contract (no cloud access)
-        run: node --test tests/gcp/club-isolated-web-build.test.mjs tests/gcp/product-web-staging-contract.test.mjs scripts/staging/club-private-browser-ingress.test.mjs scripts/staging/club-hosted-browser-acceptance.test.mjs
+        run: node --test tests/gcp/club-isolated-web-build.test.mjs tests/gcp/product-web-staging-contract.test.mjs tests/gcp/events-offline-camera-build-contract.test.mjs scripts/staging/club-private-browser-ingress.test.mjs scripts/staging/club-hosted-browser-acceptance.test.mjs
 
       - name: Build
         run: npm run build
@@ -390,7 +390,10 @@ jobs:
           # `next build` type-checks them. A dev server stopped mid-write left a
           # truncated validator.ts that failed this build (TS1128). Build clean.
           rm -rf .next
-          npx next build
+          # Match the production Dockerfile's compiler. Pinned Next 16.3.8's
+          # Turbopack Google-font resolver fails before the camera tests; keep
+          # the real production build and both offline decoder assertions.
+          npx next build --webpack
           npx playwright test events-scanner-offline.spec.ts -g "first time the camera opens|fails its check"
 
       - name: Service logs
