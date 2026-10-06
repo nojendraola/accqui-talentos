@@ -4,9 +4,10 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const WEB_BASE = '15cd78760dee2a683781ce233924aa7a632319e2';
-export const BACKEND_BASE = '8465c95ae27e2b03df7d7cd64ce925d03c943ee5';
+export const WEB_BASE = 'e953744471912e82d752a4b973fe0470f152eb24';
+export const BACKEND_BASE = 'b07a833a81e1e2cae1cbd20b04909fd14d093755';
 const pins = {
+  '041_wallet_replay_cursor.sql': '6cef0fe14ba9e71dc7bf265cd2157781183550aaedd23d590cbe9b3c50d27371',
   '042_rent_challenge_evidence_access.sql': '7b2877ac257895e2798a60e2d0d61c4588bfad023dbf31431639917ff8c503c9',
   '043_sponsored_prepaid_rent.sql': 'f307c4fed96a08dd5175614e6c64ba4bc92a50821f37e68dc259067aeae1e4f5',
   '044_merchant_loyalty.sql': '0c1dd1f8b11025e0934f44a7362c4b97d8d744124636249508812ee8fe331a1b',
@@ -27,9 +28,7 @@ function migrations(root, path) {
     const number = Number(name.split('_')[0]);
     assert.ok(!seen.has(number), `Duplicate migration number in ${path}: ${number}`);
     seen.add(number);
-    // Independent Wallet migration is reserved, outside this acceptance.
-    return number === 41 ? { number, path: `${path}/${name}`, excluded: 'Independent Wallet 041' }
-      : { number, ...source(root, `${path}/${name}`), appliedHere: false };
+    return { number, ...source(root, `${path}/${name}`), appliedHere: false };
   });
 }
 
@@ -60,9 +59,9 @@ export function inventory(webPath, backendPath) {
   return {
     evidenceClass: 'local-source-inventory-only', releasePermitted: false,
     web: { head: git(web, 'rev-parse', 'HEAD'), base: WEB_BASE, dirty: Boolean(git(web, 'status', '--porcelain')) },
-    backend: { head: git(backend, 'rev-parse', 'HEAD'), base: BACKEND_BASE, acceptedMainGivenByParent: '55d95da',
-      baseStatus: 'WalletPR54 candidate; NOT accepted backend main',
-      dirty: Boolean(git(backend, 'status', '--porcelain')), releaseAncestryResolved: false },
+    backend: { head: git(backend, 'rev-parse', 'HEAD'), base: BACKEND_BASE, acceptedMainGivenByParent: BACKEND_BASE,
+      baseStatus: 'Accepted main includes Wallet PR54/55; locally merged without activation',
+      dirty: Boolean(git(backend, 'status', '--porcelain')), releaseAncestryResolved: true },
     evidenceMount: { present: evidenceMount >= 0,
       beforeTerminalChallengeRouter: evidenceMount >= 0 && existingChallengeMount > evidenceMount,
       proof: 'source placement only; parent owns rx-evidence-router.test.ts' },
@@ -86,34 +85,33 @@ export function inventory(webPath, backendPath) {
     },
     referralLiveProviderReadiness: 'unverified; current approval protocol/register and natural-person/risk source unavailable',
     migrations: { reserved041: { present: presentNumbers.has(41),
-      releaseSequenceStatus: 'blocked until genuine reviewed independent Wallet 041 source is resolved',
-      action: 'No noop, renumbering of 042–044, or hosted batch is authorized' },
+      releaseSequenceStatus: 'accepted-main source pinned; hosted application and Wallet activation remain unverified',
+      action: 'No hosted batch or activation is authorized by this source inventory' },
       reserved045: { present: presentNumbers.has(45),
         releaseSequenceStatus: 'blocked; evidence worker produced no genuine writer-coordination barrier migration',
         action: 'No placeholder; preserve prepaid 046 and loyalty 047 reservations' },
       sequenceThroughReservation: { through: reservedThrough, missingNumbers,
-        intentionalUnresolvedGaps: [41, 45].filter(number => !presentNumbers.has(number)),
+        intentionalUnresolvedGaps: [45].filter(number => !presentNumbers.has(number)),
         workerReservations: [46, 47].map(number => ({ number, present: presentNumbers.has(number) })),
         deploymentPermitted: false },
-      rewardsBaseline001Through040: { count: rewards.filter(row => row.number <= 40).length,
-      inventorySha256: createHash('sha256').update(JSON.stringify(rewards.filter(row => row.number <= 40))).digest('hex') },
-      rewardsProposed: rewards.filter(row => row.number > 40), messaging,
+      rewardsBaseline001Through041: { count: rewards.filter(row => row.number <= 41).length,
+      inventorySha256: createHash('sha256').update(JSON.stringify(rewards.filter(row => row.number <= 41))).digest('hex') },
+      rewardsProposed: rewards.filter(row => row.number > 41), messaging,
       proof: 'Number/checksum coexistence inventory; no SQL/ACL/RLS/restore proof',
       priorReceipt: { backendSource: 'e19977402b718a82773c8fe68a038330df0665f1', actualDisposablePG17Checks: 4,
         repeatedHere: false, doesNotCoverNewMigrations: true } },
     openReleaseGates: [
-      'Review backend WalletPR54 candidate ancestry separately; do not bundle unrelated Wallet release',
-      'Resolve absent reserved 041 from genuine reviewed independent source; never fill a noop or renumber 042–044',
+      'Wallet accepted-main source is integrated; hosted registry/grants, trusted bootstrap, issuer/device/recovery acceptance remain separate',
       'Resolve absent 045 with genuine reviewed evidence writer coordination; preserve 046/047 and never add placeholders',
-      'Freeze/review final worker commits and immutable migration/checksum/grant plans',
-      'Accept new proposed migrations together against actual disposable PostgreSQL with exact nonowner roles',
+      'Freeze/review final integrated commits and immutable migration/checksum/grant plans',
+      'Retain the exact combined disposable-PostgreSQL receipt; accept hosted schema/grants separately',
       'Review exact hosted resources/operator authority, backup/restore and bounded grant cleanup',
-      'Evidence: genuine lifecycle/revocation barrier, cancellation-safe sink, retention/erasure and hosted identity',
-      'Club: transaction-bound protected-offer entitlement, policy/deadline/lifecycle authorities, merchant terms',
-      'Rent: reviewed sponsored/prepaid policy, existing funded award binding and reciprocal receipt/month duplicate exclusion',
+      'Evidence: genuine lifecycle/revocation barrier, retention/erasure, real composition and hosted identity; reuse completed transports',
+      'Club: real policy/deadline/lifecycle authorities, merchant terms, provisioning and authenticated API/UI; reuse completed entitlement protection',
+      'Rent: reviewed sponsored/prepaid timing policy and allocation provenance in the existing funded ledger; reuse completed receipt exclusion',
       'Referrals: reviewed current approval/revocation and natural-person/risk sources, frozen terms/caps/funding/provenance',
       'Reports: real session/private ingress, two-business isolation/revocation, native POST export and rollback',
-      'Reminders: trusted schedule/source, dispatch expiry/offer/campaign/cancellation/closure rechecks, current consent/suppression',
+      'Reminders: real approved source/audience/scheduler and hosted consent/suppression acceptance; reuse completed dispatch rechecks',
       'Review policies/templates/suppliers, campaign windows/contact caps, receipt/claim retention and uncertainty reconciliation',
       'Separately authorized hosted acceptance, immutable release artifacts, rollback and controlled activation',
     ],

@@ -1,5 +1,13 @@
 # Bounded local release acceptance — Stream 6
 
+Superseding parent integration: accepted web main
+`e953744471912e82d752a4b973fe0470f152eb24` and backend main
+`b07a833a81e1e2cae1cbd20b04909fd14d093755` are now merged locally. The driver
+verifies those ancestors and pins genuine Wallet 041. Only evidence barrier 045
+remains an unresolved source sequence gap. Historical partial-worker receipts
+below are not the current composition; use the central six-stream handoffs for
+the latest frozen receipt. Source integration still does not authorize release.
+
 Assigned branch `codex/rx-release-acceptance-20261006`, exact web base
 `15cd78760dee2a683781ce233924aa7a632319e2`. Only new
 `tests/integration/rx-runtime-*` and this handoff belong to this increment.

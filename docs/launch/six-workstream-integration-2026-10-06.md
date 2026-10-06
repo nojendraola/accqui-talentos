@@ -1,7 +1,9 @@
 # Six-stream web integration — 6 October 2026
 
 Local integration branch: `codex/six-web-integration-20261006`.
-Accepted web base: `12165290c4fc9d3fabf510ad8953157a7b12c9b9`.
+Original accepted web base: `12165290c4fc9d3fabf510ad8953157a7b12c9b9`.
+Superseding accepted-main merge: `0fc2724` incorporates web main
+`e953744471912e82d752a4b973fe0470f152eb24` (Wallet PR #161) without activation.
 This is a source/readiness handoff, not rollout approval or a live-feature claim.
 
 ## Reuse and ownership
@@ -15,8 +17,9 @@ Careers, Property AI, Move-In, Events, banking and visits authority are unchange
 Partner reports are integrated in `a15786d`; existing portal navigation is
 connected in `cd90821`. Reminder admission is integrated in `216b7e4`.
 The companion API branch is `codex/six-api-integration-20261006` in the separate
-`accqui-mobile` repository. Its base includes the independent Wallet PR #54
-candidate, not an assertion that that candidate has merged to backend main.
+`accqui-mobile` repository. Its original base included Wallet PR #54's candidate.
+Accepted backend main now includes Wallet PRs #54/#55 and is merged locally in
+`60459cf`; the older source-dependency warning below is historical.
 Each domain's detailed handoff records its actual interface and proof boundary.
 
 ## Connected report surface
@@ -85,8 +88,9 @@ Do not enable these features from the local test results alone.
 
 1. Use the exact two integration branches and domain handoffs; do not reconstruct
    modules from older chats or copy unrelated worktree contents.
-2. Review and resolve the existing backend Wallet-base dependency separately.
-   Wallet replay migration 041 remains reserved; it is not in this acceptance.
+2. Wallet accepted-main ancestry and genuine migration 041 are now resolved in
+   source. Hosted registry/grants, trusted bootstrap, issuer/device and recovery
+   acceptance remain separate. Reserved evidence barrier 045 remains missing.
 3. Implement only the remaining real server bindings and release gates listed
    here and in the API handoff, using existing authoritative paths.
 4. Review exact migration/checksum/grant plans and run isolated hosted acceptance
@@ -164,3 +168,25 @@ legacy redemption, catalogue, prepaid award guard and report-route sources plus
 the frozen 046/047 migration digests. Composed backend QA separately passed 12
 actual local PG17 checks; see its exact source/grant/cleanup handoff. It is not
 hosted acceptance, and the driver continues to report release blocked.
+
+## Accepted-main reconciliation — 6 October 2026
+
+Local merge `0fc2724` preserves the six-workstream changes and incorporates
+accepted Wallet UI main `e953744471912e82d752a4b973fe0470f152eb24`. Companion
+API merge `60459cf` incorporates accepted backend main
+`b07a833a81e1e2cae1cbd20b04909fd14d093755`, including genuine migration 041.
+The source inventory now verifies both accepted-main ancestors, pins 041 and
+reports only the unresolved 045 sequence gap. Hosted application is unverified.
+
+Only affected Wallet regressions were rerun: **77 checks passed** in four files,
+including isolated Chromium, keyboard/expiry/navigation and duplicate-click
+refusal. Every external browser request was blocked; no pass was issued and no
+provider or real-user connection was made. The prior 220-check reminder/server
+receipt and earlier production-format build remain historical, not new image
+or live-delivery proof. Companion changed API runtime checks passed **24**.
+
+The accepted main's dependency patch is retained unchanged, including its
+existing Property AI worker lockfile patch; no Property AI authority changes
+were introduced by this merge. No dependencies were downloaded/installed.
+Nothing was pushed, deployed, funded, mailed, migrated on hosted infrastructure
+or activated by this task. Keep the genuine release gates above intact.
