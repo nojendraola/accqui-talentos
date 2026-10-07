@@ -147,11 +147,11 @@ describe("proxy-owned preferences return path", () => {
     expect(upstream(await proxy(request(onboard(), { method, spoof: onboard() }))).has(header)).toBe(false);
   });
 
-  it("keeps the exact historical redirect and avoids headers when the feature is off", async () => {
+  it("keeps the historical fallback while checking the independent navigation header when the feature is off", async () => {
     mocks.enabled.mockReturnValue(false);
     const response = await proxy(request(onboard(), { spoof: onboard() }));
     expect(upstream(response).has(header)).toBe(false);
-    await redirected(response); expect(mocks.headers).not.toHaveBeenCalled();
+    await redirected(response); expect(mocks.headers).toHaveBeenCalledTimes(1);
   });
 
   it("uses the actual draft gate even with runtime flag true, not a new bypass", async () => {
@@ -159,7 +159,7 @@ describe("proxy-owned preferences return path", () => {
     mocks.enabled.mockImplementation(actual.isMemberConsentFlowEnabled);
     const response = await proxy(request(onboard(), { spoof: onboard() }));
     expect(upstream(response).has(header)).toBe(false); await redirected(response);
-    expect(mocks.headers).not.toHaveBeenCalled();
+    expect(mocks.headers).toHaveBeenCalledTimes(1);
   });
 
   it("keeps platform write freeze ahead of any downstream rendering or auth work", async () => {

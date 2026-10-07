@@ -15,6 +15,7 @@ import { productHome, productLabel, productSurface } from "@/lib/product-surface
 import { getAdminPartnerAccessSummary } from "@/lib/rewards/partner-access";
 import { RewardsAdminShell } from "@/components/rewards/admin/RewardsAdminShell";
 import { isSuperAdminOperationsEnabled } from "@/app/admin/rewards/config";
+import { layoutSignInHref } from "@/lib/auth/layout-navigation";
 import "./rewards/workspace.css";
 
 // Privileged pages must be rendered for the current request, never baked into
@@ -57,9 +58,11 @@ export default async function AdminLayout({
   let pausedTemplateKeys: string[] = [];
   if (!designPreview) {
     const current = await currentBrowserIdentity();
-    if (!current.ok) redirect("/");
+    if (!current.ok) redirect(await layoutSignInHref("/admin", { fallback: surface === "rewards" ? "/admin/rewards" : "/admin" }));
     if (surface === "rewards") {
       const authority = await getAdminPartnerAccessSummary();
+      if (authority.state === "unauthenticated") redirect(await layoutSignInHref("/admin", { reauth: true, fallback: "/admin/rewards" }));
+      if (authority.state === "unavailable") return <AdminAccessUnavailable />;
       if (authority.state !== "ready") redirect("/");
       profile = {
         role: "super_admin",
@@ -68,11 +71,13 @@ export default async function AdminLayout({
       };
     } else {
       const supabase = supabaseAdmin();
-      const { data: accountProfile } = await supabase
+      const { data: accountProfile, error } = await supabase
         .from("profiles")
         .select("role, full_name, email")
         .eq("id", current.identity.userId)
         .maybeSingle();
+
+      if (error) return <AdminAccessUnavailable />;
 
       if (!accountProfile ||
           (accountProfile.role !== "admin" && accountProfile.role !== "super_admin")) {
@@ -209,4 +214,8 @@ export default async function AdminLayout({
       </div>
     </div>
   );
+}
+
+function AdminAccessUnavailable() {
+  return <main className="mx-auto max-w-xl px-6 py-16"><h1>Admin access could not be checked</h1><p role="status">The access service is unavailable. Refresh this page to retry.</p></main>;
 }

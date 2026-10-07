@@ -29,7 +29,6 @@ import {
 import { sendMagicLink, sendPasswordResetLink } from "@/lib/email/resend";
 import { safeNext } from "@/lib/auth/safe-next";
 import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
-import { productSignedInHome, productSurface } from "@/lib/product-surface";
 import { productSupabasePublicConfig } from "@/lib/supabase/product-config";
 import { productSupabaseServiceRoleKey } from "@/lib/supabase/product-admin-config";
 import { authFlowOrigin, siteOrigin } from "@/lib/auth/site-origin";
@@ -52,6 +51,7 @@ import {
   registrationAllowed,
 } from "@/lib/auth/end-user-auth-flow";
 import { registerIdentityPlatformAccount } from "@/lib/auth/identity-platform-registration";
+import { recoveryHref, recoveryReturnPath } from "@/lib/auth/recovery-navigation";
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const PASSWORD_MIN = 8;
@@ -497,6 +497,7 @@ export async function signUpAction(
 
 export async function requestPasswordResetAction(
   rawEmail: string,
+  rawNext?: string,
 ): Promise<ActionResult> {
   if (passwordResetAuthority(browserIdentityMode()) !== "supabase") {
     return {
@@ -516,7 +517,7 @@ export async function requestPasswordResetAction(
     return { ok: false, message: "Password reset isn't configured. Please try again." };
   }
 
-  const redirectTo = `${getOrigin()}/auth/reset`;
+  const redirectTo = `${getOrigin()}${recoveryHref("/auth/reset", recoveryReturnPath(rawNext, getOrigin()), getOrigin())}`;
 
   try {
     const resp = await fetch(`${supabaseUrl}/auth/v1/admin/generate_link`, {
@@ -568,6 +569,7 @@ export async function requestPasswordResetAction(
 
 export async function updatePasswordAction(
   rawPassword: string,
+  rawNext?: string,
 ): Promise<ActionResult> {
   if (passwordResetAuthority(browserIdentityMode()) !== "supabase") {
     return {
@@ -600,7 +602,7 @@ export async function updatePasswordAction(
     return { ok: false, message: "We couldn't update your password. Please try again." };
   }
 
-  return { ok: true, message: "Password updated. You're signed in.", redirectTo: DEFAULT_NEXT };
+  return { ok: true, message: "Password updated. You're signed in.", redirectTo: recoveryReturnPath(rawNext, getOrigin()) };
 }
 
 // ─── UPDATE OWN PROFILE NAME ────────────────────────────────────────────────

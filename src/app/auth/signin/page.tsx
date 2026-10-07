@@ -8,7 +8,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { buildMetadata } from "@/lib/seo";
-import { safeNext } from "@/lib/auth/safe-next";
+import { recoveryReturnPath } from "@/lib/auth/recovery-navigation";
 import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
 import { siteOrigin } from "@/lib/auth/site-origin";
 import { AuthShell } from "@/components/auth/AuthShell";
@@ -34,7 +34,7 @@ export default async function SignInPage({
   // Renamed from `safeNext` so it does not shadow the shared helper it now
   // calls; the local prefix check it replaced passed "/\evil.com" into
   // redirect() below.
-  const requestedNext = safeNext(next, siteOrigin(), DEFAULT_NEXT);
+  const requestedNext = recoveryReturnPath(next, siteOrigin(), DEFAULT_NEXT);
   const nextPath = memberConsentPostLoginPath(requestedNext, intent !== "delete" && isMemberConsentFlowEnabled());
   const identity = browserIdentityBootstrap();
 
@@ -55,6 +55,7 @@ export default async function SignInPage({
 
   return (
     <AuthShell
+      nextPath={nextPath}
       title={<>Sign in to {productLabel(surface)}</>}
       subtitle={
         <>

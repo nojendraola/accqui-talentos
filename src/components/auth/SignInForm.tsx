@@ -30,6 +30,7 @@ import {
 } from "@/lib/auth/identity-platform-browser";
 import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
 import { stashAuthEmail, useAuthEmailPrefill } from "@/lib/auth/email-handoff";
+import { recoveryHref } from "@/lib/auth/recovery-navigation";
 
 type Status =
   | { kind: "idle" }
@@ -311,7 +312,7 @@ export function SignInForm({
             Password
           </label>
           <Link
-            href="/auth/forgot"
+            href={recoveryHref("/auth/forgot", next, "https://accqui.com")}
             onClick={() => stashAuthEmail(email)}
             className="play-auth__textlink play-auth__textlink--inline"
           >

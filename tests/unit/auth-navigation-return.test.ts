@@ -47,7 +47,8 @@ describe("recovery carries navigation without carrying capabilities", () => {
     const next = `/partners/portal/reports/performance?partner=${id}&days=7`;
     for (const page of ["/auth/forgot", "/auth/reset", "/auth/signin"] as const) {
       const url = new URL(recoveryHref(page, next, origin), origin);
-      expect(url.searchParams.get("next")).toBe(next);
+      expect(url.searchParams.get(page === "/auth/reset" ? "returnTo" : "next")).toBe(next);
+      if (page === "/auth/reset") expect(url.searchParams.has("next")).toBe(false);
     }
   });
   it("reads only next from a safe local action continue URL", () => {

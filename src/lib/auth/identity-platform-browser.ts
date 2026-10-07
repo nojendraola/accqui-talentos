@@ -1,6 +1,7 @@
 "use client";
 
 import type { IdentityPlatformBrowserPublicConfig } from "@/lib/auth/browser-identity-types";
+import { recoveryHref } from "@/lib/auth/recovery-navigation";
 
 const IDENTITY_TOOLKIT_ORIGIN = "https://identitytoolkit.googleapis.com";
 const SESSION_ENDPOINT = "/api/auth/identity-platform/session";
@@ -168,6 +169,7 @@ export async function requestIdentityPlatformPasswordReset(
   config: IdentityPlatformBrowserPublicConfig,
   email: string,
   deps: BrowserIdentityDependencies = {},
+  nextPath?: string,
 ): Promise<void> {
   await identityToolkitActionRequest(
     "sendOobCode",
@@ -176,6 +178,7 @@ export async function requestIdentityPlatformPasswordReset(
       requestType: "PASSWORD_RESET",
       email,
       tenantId: config.tenantId,
+      ...(nextPath === undefined ? {} : { continueUrl: `${currentOrigin(deps)}${recoveryHref("/auth/reset", nextPath, currentOrigin(deps))}` }),
     },
     deps,
   );

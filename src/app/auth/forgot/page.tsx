@@ -7,6 +7,8 @@ import { buildMetadata } from "@/lib/seo";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 import { browserIdentityBootstrap } from "@/lib/auth/browser-identity-config";
+import { recoveryHref, recoveryReturnPath } from "@/lib/auth/recovery-navigation";
+import { siteOrigin } from "@/lib/auth/site-origin";
 
 export const metadata: Metadata = buildMetadata({
   title: "Reset password",
@@ -14,15 +16,17 @@ export const metadata: Metadata = buildMetadata({
   path: "/auth/forgot",
 });
 
-export default function ForgotPasswordPage() {
+export default async function ForgotPasswordPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const identity = browserIdentityBootstrap();
+  const nextPath = recoveryReturnPath((await searchParams).next, siteOrigin());
   return (
     <AuthShell
+      nextPath={nextPath}
       title={<>Reset your password.</>}
       subtitle={
         <>
           Remembered it?{" "}
-          <Link href="/auth/signin" className="play-auth__textlink play-auth__textlink--inline">
+          <Link href={recoveryHref("/auth/signin", nextPath, siteOrigin(), { reauth: true })} className="play-auth__textlink play-auth__textlink--inline">
             Sign in
           </Link>
           .
@@ -30,7 +34,7 @@ export default function ForgotPasswordPage() {
       }
     >
       <Suspense fallback={<div style={{ minHeight: 220 }} aria-hidden />}>
-        <ForgotPasswordForm identity={identity} />
+        <ForgotPasswordForm identity={identity} nextPath={nextPath} />
       </Suspense>
     </AuthShell>
   );
