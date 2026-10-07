@@ -1,7 +1,6 @@
 import type { RewardPartner } from "./catalogue";
-import { LEEDS_PARTNER_SHOWCASE, partnerPath, type ShowcasePartner } from "./partner-showcase";
 import { discoveryVenueCoordinates } from "./discovery-radius";
-import { APPROVED_PARTNER_IDENTITIES, attachOfficialPartnerBrands, partnerIdentityMap, type ApprovedPartnerIdentity } from "./official-partner-brands";
+import { attachOfficialPartnerBrands } from "./official-partner-brands";
 
 /** Venue-local weekly periods. Multiple periods and overnight closing are retained. */
 export type CatalogueOpeningPeriod = Readonly<{ day: number; opens: string; closes: string }>;
@@ -79,34 +78,6 @@ export function matchesDiscoveryQuery(partner: MemberCataloguePartner, query: st
     .join(" ").toLocaleLowerCase("en-GB").includes(needle);
 }
 
-function publicPartner(partner: ShowcasePartner): DiscoveryPartner {
-  const primaryOffer = partner.offers[0];
-  const outwardCode = partner.postcode?.trim().split(/\s+/)[0] ?? "Leeds";
-  return {
-    slug: partner.id,
-    name: partner.name,
-    category: partner.category,
-    distance: outwardCode,
-    area: partner.address
-      ? `${partner.address}${partner.postcode ? `, ${partner.postcode}` : ""}`
-      : partner.area,
-    headline: partner.offers.map((offer) => offer.title).join(" · "),
-    detail: primaryOffer?.conditions ?? "See the published Accqui offer terms before visiting.",
-    points: 0,
-    tint: partner.tint,
-    repeatVisit: "Open offer—mention Accqui before you pay.",
-    ...(partner.logo ? {
-      officialBrand: {
-        key: partner.id,
-        logoUrl: partner.logo.src,
-        sourceUrl: partner.link?.href ?? partnerPath(partner),
-      },
-    } : {}),
-    href: partnerPath(partner),
-    saveable: false,
-  };
-}
-
 function livePartner(partner: MemberCataloguePartner): DiscoveryPartner {
   const visitHours = partnerVisitHours(partner);
   return {
@@ -119,34 +90,11 @@ function livePartner(partner: MemberCataloguePartner): DiscoveryPartner {
 }
 
 /**
- * The public launch catalogue contains open, merchant-funded offers, while the
- * governed API contains member/points partners. Discovery must not silently
- * lose a public launch partner just because its points record has not been
- * promoted yet. Only a reviewed stable UUID mapping can supersede a source
- * entry. A mapped UUID missing from this bounded API response gets no source
- * fallback or member action; absence does not establish withdrawal. Unmapped
- * source offers keep their public terms links and never gain member authority.
+ * GCP is the sole publication authority. Never resurrect hidden, suspended or
+ * unavailable records from the archived launch list, or join by display name.
  */
 export function discoveryPartners(
   livePartners: readonly MemberCataloguePartner[],
-  showcase: readonly ShowcasePartner[] = LEEDS_PARTNER_SHOWCASE,
-  identities: readonly ApprovedPartnerIdentity[] = APPROVED_PARTNER_IDENTITIES,
 ): DiscoveryPartner[] {
-  const mapping = partnerIdentityMap(identities);
-  const branded = attachOfficialPartnerBrands(livePartners, identities);
-  const used = new Set<string>();
-  const launchPartners = showcase.flatMap((publicEntry) => {
-    const mappedId = [...mapping].find(([, sourceId]) => sourceId === publicEntry.id)?.[0];
-    if (!mappedId) return [publicPartner(publicEntry)];
-    const live = branded.find((candidate) => candidate.slug.toLowerCase() === mappedId);
-    if (!live) return [];
-    used.add(live.slug);
-    return [livePartner(live)];
-  });
-
-  const additionalLivePartners = branded
-    .filter((partner) => !used.has(partner.slug))
-    .map(livePartner);
-
-  return [...launchPartners, ...additionalLivePartners];
+  return attachOfficialPartnerBrands(livePartners).map(livePartner);
 }

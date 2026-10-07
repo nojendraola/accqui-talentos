@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateCatalogueViews } from "@/lib/rewards/catalogue-revalidation";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { partnerRedemptionInput, type PartnerRedemptionActionState } from "@/lib/rewards/partner-redemption-action";
@@ -127,6 +128,7 @@ async function run(previous: PartnerFormState, form: FormData, section: string, 
   // Only an authoritative acknowledgement releases the old operation reference.
   // Returning state also keeps another rejected editor on this page intact.
   revalidatePath(`/partners/portal/${section}`);
+  revalidateCatalogueViews();
   return { status: "success", message: "Saved successfully.", idempotencyKey: randomUUID(), values: command.type === "offer.create" ? {} : values, fieldErrors: {}, uncertain: false };
 }
 

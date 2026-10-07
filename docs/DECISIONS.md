@@ -34,6 +34,17 @@ HOME-01 must not promise a fixed percentage, monthly award or cash payout. ACC-0
 is a redemption reference, not a rent-earning rate. This clarification changes
 homepage messaging only; it does not enable or change financial behavior.
 
+## Catalogue authority clarification — 7 October 2026
+
+Founder selected the live GCP catalogue as the single public/member source.
+Confirmed Super Admin and business changes flow to public partner pages and
+signed-in discovery, subject to unchanged publication/eligibility predicates.
+Static launch content must never resurrect unpublished records or overwrite
+current terms. Reviewed artwork and old source links bind to the server's exact
+allowlisted intake reference, never a display-name match. Issued stand vouchers
+retain original codes and terms; correcting Accqui artwork is not a resend or
+commercial rewrite. This decision does not authorize deployment or cloud mutation.
+
 ## Open decisions
 
 ### Referral campaigns and shared grace deadline — 3 October 2026

@@ -33,7 +33,7 @@ describe("catalogue owned fields from API to member discovery", () => {
     catalogue([{ ...venue, primary: false, name: "Secondary", openingHours: [{ day: 0, opens: "09:00", closes: "10:00" }] }, { ...venue, openingHours: periods }]);
     const model = await getRewardsViewModel();
     const enriched = await enrichPartnersWithGoogle(model.partners, {});
-    const [result] = discoveryPartners(enriched, []);
+    const [result] = discoveryPartners(enriched);
     expect(model.mode).toBe("live");
     expect(result).toMatchObject({ tags: partner.tags, ownedOpeningHours: periods, ownedHoursLocationName: "Owned venue", visitHours: { source: "partner" } });
     expect(matchesDiscoveryQuery(result, "STUDY SPACE")).toBe(true);

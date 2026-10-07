@@ -4,7 +4,9 @@ import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 import { cache } from "react";
 import { z } from "zod";
 import type { OfficialPartnerBrand } from "./catalogue";
-import { officialPartnerBrand } from "./official-partner-brands";
+import { cataloguePartnerBrand } from "./official-partner-brands";
+import { catalogueSourceKey } from "./catalogue-source-key";
+import { catalogueOpeningHours, type CatalogueOpeningPeriod } from "./discovery-partners";
 
 const uuid = z.string().uuid();
 const sourceLocation = z.object({
@@ -19,7 +21,7 @@ const sourceLocation = z.object({
     day: z.number().int().min(0).max(6),
     opens: z.string(),
     closes: z.string(),
-  })).max(14).default([]),
+  })).max(42).default([]),
 });
 const sourceOffer = z.object({
   id: uuid,
@@ -40,6 +42,7 @@ const sourceOffer = z.object({
 });
 const sourcePartner = z.object({
   id: uuid,
+  sourceKey: z.string().max(80).optional(),
   name: z.string().min(1).max(200),
   category: z.string().min(1).max(120),
   description: z.string().max(1_000),
@@ -52,7 +55,10 @@ const sourcePartner = z.object({
 const partnerResponse = z.object({ items: z.array(sourcePartner).max(50), nextCursor: uuid.optional() });
 const offerResponse = z.object({ items: z.array(sourceOffer).max(50), nextCursor: uuid.optional() });
 
-export type PublicCatalogueLocation = { name: string; area: string; primary: boolean };
+export type PublicCatalogueLocation = {
+  id?: string; name: string; area: string; primary: boolean;
+  address?: string; postcode?: string; openingHours?: readonly CatalogueOpeningPeriod[];
+};
 export type PublicCatalogueOffer = {
   id: string;
   partnerId: string;
@@ -61,12 +67,23 @@ export type PublicCatalogueOffer = {
   tint: string;
   title: string;
   type: "discount" | "cashback" | "gift" | "points_bonus";
+  description?: string;
+  terms?: string;
+  validTo?: string;
+  pointsCost?: number;
+  discountPercent?: number;
+  pointsBonus?: number;
+  cashbackPence?: number;
+  voucherValidityMinutes?: number;
 };
 export type PublicCataloguePartner = {
   id: string;
+  sourceKey?: string;
   name: string;
   category: string;
   tint: string;
+  description?: string;
+  tags?: readonly string[];
   locations: readonly PublicCatalogueLocation[];
   offers: readonly PublicCatalogueOffer[];
   officialBrand?: OfficialPartnerBrand;
@@ -109,20 +126,36 @@ function safeOffer(value: z.infer<typeof sourceOffer>): PublicCatalogueOffer {
     tint: value.tint,
     title: value.title,
     type: value.type,
+    description: value.description,
+    terms: value.terms,
+    validTo: value.validTo,
+    ...(value.pointsCost !== undefined ? { pointsCost: value.pointsCost } : {}),
+    ...(value.discountPercent !== undefined ? { discountPercent: value.discountPercent } : {}),
+    ...(value.pointsBonus !== undefined ? { pointsBonus: value.pointsBonus } : {}),
+    ...(value.cashbackPence !== undefined ? { cashbackPence: value.cashbackPence } : {}),
+    voucherValidityMinutes: value.voucherValidityMinutes,
   };
 }
 
 function preparePartner(value: z.infer<typeof sourcePartner>, offers: readonly z.infer<typeof sourceOffer>[]): PublicCataloguePartner {
-  const officialBrand = officialPartnerBrand(value.name);
+  const sourceKey = catalogueSourceKey(value.sourceKey);
+  const officialBrand = cataloguePartnerBrand(sourceKey);
   return {
     id: value.id,
+    ...(sourceKey ? { sourceKey } : {}),
     name: value.name,
     category: value.category,
     tint: value.tint,
+    description: value.description,
+    tags: value.tags,
     locations: value.locations.map((location) => ({
+      id: location.id,
       name: location.name,
       area: broadArea(location.postcode),
       primary: location.primary,
+      address: location.address,
+      postcode: location.postcode,
+      openingHours: catalogueOpeningHours(location.openingHours),
     })),
     offers: offers.filter((offer) => offer.partnerId === value.id).map(safeOffer),
     ...(officialBrand ? { officialBrand } : {}),
@@ -168,6 +201,10 @@ export async function listPublicPartners(fetcher: Fetcher = fetch, now: Date = n
       collectPublicPages("/v1/public/catalogue/offers?limit=50", offerResponse, fetcher),
     ]);
     const safePartners = partners.map((partner) => preparePartner(partner, offers));
+    if (new Set(safePartners.map((partner) => partner.id)).size !== safePartners.length ||
+        new Set(offers.map((offer) => offer.id)).size !== offers.length) throw new Error("Catalogue identity repeated");
+    const keys = safePartners.flatMap((partner) => partner.sourceKey ? [partner.sourceKey] : []);
+    if (new Set(keys).size !== keys.length) throw new Error("Catalogue source identity repeated");
     return safePartners.length ? { state: "ready", partners: safePartners } : { state: "empty", partners: [] };
   } catch {
     return { state: "unavailable" };
@@ -183,7 +220,13 @@ export async function getPublicCatalogue(fetcher: Fetcher = fetch): Promise<Publ
 
 export async function findPublicPartner(partnerId: string, fetcher: Fetcher = fetch, now: Date = new Date()): Promise<PublicPartnerResult> {
   void now;
-  if (!uuid.safeParse(partnerId).success) return { state: "not_found" };
+  if (!uuid.safeParse(partnerId).success) {
+    if (!catalogueSourceKey(partnerId)) return { state: "not_found" };
+    const catalogue = await listPublicPartners(fetcher);
+    if (catalogue.state === "unavailable") return { state: "unavailable" };
+    const partner = catalogue.partners.find((item) => item.sourceKey === partnerId);
+    return partner ? { state: "ready", partner } : { state: "not_found" };
+  }
   try {
     const [partnerResult, offers] = await Promise.all([
       publicGet(`/v1/public/catalogue/partners/${encodeURIComponent(partnerId)}`, fetcher),
@@ -193,6 +236,8 @@ export async function findPublicPartner(partnerId: string, fetcher: Fetcher = fe
     if (!partnerResult.ok) return { state: "unavailable" };
     const parsed = sourcePartner.safeParse(await partnerResult.json());
     if (!parsed.success || parsed.data.id !== partnerId) return { state: "unavailable" };
+    if (offers.some((offer) => offer.partnerId !== partnerId) ||
+        new Set(offers.map((offer) => offer.id)).size !== offers.length) return { state: "unavailable" };
     return { state: "ready", partner: preparePartner(parsed.data, offers) };
   } catch {
     return { state: "unavailable" };
@@ -200,3 +245,8 @@ export async function findPublicPartner(partnerId: string, fetcher: Fetcher = fe
 }
 
 export const getPublicPartner = cache((partnerId: string) => findPublicPartner(partnerId));
+
+export function publicPartnerHref(partner: Pick<PublicCataloguePartner, "id">): string {
+  if (!uuid.safeParse(partner.id).success) throw new Error("Invalid catalogue identity");
+  return `/rent-rewards/partners/${encodeURIComponent(partner.id)}`;
+}

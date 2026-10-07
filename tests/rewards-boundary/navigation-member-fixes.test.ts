@@ -8,7 +8,7 @@ vi.mock("@/components/rewards/RentEvidencePanel", () => ({ RentEvidencePanel: ()
 vi.mock("@/components/rewards/RenterClubPages", () => ({ RenterClubMembership: () => null, RenterClubConfirmationPage: () => null, RenterClubHistoryPage: () => null }));
 vi.mock("@/components/rewards/RedemptionPages", () => ({ OfferDetailPage: () => null, VoucherPage: () => null }));
 vi.mock("@/lib/rewards/gateway", () => ({ isVisitCheckInEnabled: () => false, isRedemptionEnabled: () => false, prepareRecentViewWrite: mocks.recent }));
-vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND"); } }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), notFound: () => { throw new Error("NEXT_NOT_FOUND"); } }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
 vi.mock("@/lib/rewards/google-places", () => ({ enrichPartnersWithGoogle: async (items: unknown) => items }));
 import RewardsPage from "@/app/app/[[...section]]/page";

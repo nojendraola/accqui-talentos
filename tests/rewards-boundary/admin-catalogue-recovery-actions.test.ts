@@ -49,7 +49,10 @@ describe("admin catalogue draft and hours recovery", () => {
   it("returns to the exact confirmed offer editor only after matching acknowledgement", async () => {
     const request = offer(); request.set("offerId", existingId);
     await expect(saveAdminOffer(request)).resolves.toMatchObject({ status: "done", destination: `/admin/rewards/partners?business=${partnerId}&saved=1#offer-${existingId}` });
-    expect(mocks.authorize).toHaveBeenCalledOnce(); expect(mocks.revalidate).toHaveBeenCalledOnce();
+    expect(mocks.authorize).toHaveBeenCalledOnce();
+    expect(mocks.revalidate).toHaveBeenCalledWith("/admin/rewards", "layout");
+    expect(mocks.revalidate).toHaveBeenCalledWith("/rent-rewards");
+    expect(mocks.revalidate).toHaveBeenCalledWith("/app/[[...section]]", "page");
     mocks.command.mockResolvedValue({ state: "ok", data: { status: "authorised", resourceId: key } });
     await expect(saveAdminOffer(request)).resolves.toMatchObject({ status: "unknown" });
   });

@@ -10,6 +10,7 @@ import { discoveryState, favouriteInput, favouriteState } from "./favourites";
 import { type ConfirmedVisitCheckIn, visitCheckInInput } from "./visits";
 import { validDiscoveryCoordinates } from "./discovery-radius";
 import { catalogueOpeningHours, type CatalogueOpeningPeriod } from "./discovery-partners";
+import { catalogueSourceKey } from "./catalogue-source-key";
 
 export type LivePointsBalance = {
   available: number;
@@ -63,6 +64,7 @@ export type LiveCatalogueOffer = {
 
 export type LiveCataloguePartner = {
   id: string;
+  sourceKey?: string;
   name: string;
   category: string;
   description: string;
@@ -424,6 +426,11 @@ function list(value: unknown, name: string): unknown[] {
   return value;
 }
 
+function catalogueCopy(value: unknown, name: string, max: number): string {
+  if (typeof value !== "string" || value.length > max) throw new RewardsGatewayError(`Invalid ${name}`);
+  return value;
+}
+
 function parseOffer(value: unknown): LiveCatalogueOffer {
   const item = record(value, "offer");
   const type = text(item.type, "offer type");
@@ -437,13 +444,13 @@ function parseOffer(value: unknown): LiveCatalogueOffer {
     category: text(item.category, "offer category"),
     tint: text(item.tint, "offer tint"),
     title: text(item.title, "offer title"),
-    description: text(item.description, "offer description"),
+    description: catalogueCopy(item.description, "offer description", 2_000),
     type: type as LiveCatalogueOffer["type"],
     ...(Number.isSafeInteger(item.discountPercent) ? { discountPercent: Number(item.discountPercent) } : {}),
     ...(Number.isSafeInteger(item.pointsBonus) ? { pointsBonus: Number(item.pointsBonus) } : {}),
     ...(Number.isSafeInteger(item.cashbackPence) ? { cashbackPence: Number(item.cashbackPence) } : {}),
     ...(Number.isSafeInteger(item.pointsCost) ? { pointsCost: Number(item.pointsCost) } : {}),
-    terms: text(item.terms, "offer terms"),
+    terms: catalogueCopy(item.terms, "offer terms", 4_000),
     validTo: text(item.validTo, "offer expiry"),
   };
 }
@@ -523,9 +530,10 @@ function parsePartners(value: unknown): LiveCataloguePartner[] {
     });
     return {
       id: text(item.id, "partner id"),
+      ...(catalogueSourceKey(item.sourceKey) ? { sourceKey: catalogueSourceKey(item.sourceKey) } : {}),
       name: text(item.name, "partner name"),
       category: text(item.category, "partner category"),
-      description: text(item.description, "partner description"),
+      description: catalogueCopy(item.description, "partner description", 1_000),
       tags: list(item.tags, "partner tags").filter((tag): tag is string => typeof tag === "string"),
       tint: text(item.tint, "partner tint"),
       pointsPerVisit: integer(item.pointsPerVisit, "points per visit"),
@@ -661,19 +669,52 @@ export const getRewardsBalance = cache(async (): Promise<LivePointsBalance> =>
   parseBalance(await rewardsGet("/v1/points/balance"))
 );
 
+/** Never silently truncate a published catalogue at its first page. */
+async function cataloguePages<T extends { id: string }>(path: string, parse: (value: unknown) => T[]): Promise<T[]> {
+  const items: T[] = [];
+  const identities = new Set<string>();
+  const cursors = new Set<string>();
+  let next: string | undefined = `${path}?limit=50`;
+  for (let page = 0; next && page < 20; page += 1) {
+    const body = record(await rewardsGet(next), "catalogue page");
+    if (list(body.items, "catalogue items").length > 50) throw new RewardsGatewayError("Catalogue page exceeds limit");
+    for (const item of parse(body)) {
+      if (!UUID.test(item.id) || identities.has(item.id)) throw new RewardsGatewayError("Catalogue identity repeated or invalid");
+      identities.add(item.id);
+      items.push(item);
+    }
+    const cursor = body.nextCursor;
+    if (cursor === undefined || cursor === null) { next = undefined; break; }
+    if (typeof cursor !== "string" || !UUID.test(cursor) || cursors.has(cursor)) throw new RewardsGatewayError("Invalid catalogue cursor");
+    cursors.add(cursor);
+    next = `${path}?limit=50&after=${encodeURIComponent(cursor)}`;
+  }
+  if (next) throw new RewardsGatewayError("Catalogue exceeds safe page limit");
+  return items;
+}
+
+export const getRewardsCatalogue = cache(async (): Promise<Pick<RewardsSnapshot, "partners" | "offers">> => {
+  const [partners, offers] = await Promise.all([
+    cataloguePages("/v1/catalogue/partners", parsePartners),
+    cataloguePages("/v1/catalogue/offers", parseOffers),
+  ]);
+  const keys = partners.flatMap((partner) => partner.sourceKey ? [partner.sourceKey] : []);
+  if (new Set(keys).size !== keys.length) throw new RewardsGatewayError("Catalogue source identity repeated");
+  return { partners, offers };
+});
+
 export const getRewardsSnapshot = cache(async (): Promise<RewardsSnapshot> => {
-  const [balance, activity, partners, offers, journeys] = await Promise.all([
+  const [balance, activity, catalogue, journeys] = await Promise.all([
     getRewardsBalance(),
     rewardsGet("/v1/points/activity"),
-    rewardsGet("/v1/catalogue/partners?limit=50"),
-    rewardsGet("/v1/catalogue/offers?limit=50"),
+    getRewardsCatalogue(),
     rewardsGet("/v1/visits/journeys"),
   ]);
   return {
     balance,
     activity: parseActivity(activity),
-    partners: parsePartners(partners),
-    offers: parseOffers(offers),
+    partners: catalogue.partners,
+    offers: catalogue.offers,
     journeys: parseJourneys(journeys),
   };
 });

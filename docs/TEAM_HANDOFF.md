@@ -4,6 +4,15 @@ Last updated: 18 September 2026
 
 This file is the durable starting point for developers and coding agents on any computer. GitHub synchronises code; these checked-in documents synchronise context. A chat transcript is useful history, but it is not the source of truth for architecture, ownership or release state.
 
+## 7 October live catalogue and voucher-brand continuation — local only
+
+Founder chose the GCP catalogue as the sole public/member source. Continue from
+`ola/catalogue-single-source-20261007`, not a replay of the navigation tasks.
+See `docs/audits/catalogue-single-source-2026-10-07.md` for ownership, source-key
+contract, refresh behavior, official artwork evidence and release boundaries.
+No cloud mutation, push, PR or deployment is included. Existing voucher terms
+and codes remain unchanged; live template overrides need release-time review.
+
 ## 7 October navigation-repair handoff — local only
 
 `ola/navigation-fix-integration-20261007` integrates six isolated implementation

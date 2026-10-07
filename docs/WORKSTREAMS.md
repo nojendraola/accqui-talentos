@@ -1,6 +1,14 @@
 # Accqui workstreams
 
-Last updated: 3 October 2026 (REWARDS-FINAL-01; older rows retain their historical status, not current production claims)
+Last updated: 7 October 2026 (catalogue/artwork continuation; older rows retain their historical status, not current production claims)
+
+7 October catalogue continuation: parent owns gateway/projections/refresh,
+one worker owns modern public pages, one owns official voucher artwork, and one
+owns the optional API source key/OpenAPI contract. Disjoint local worktrees are
+listed in `docs/audits/catalogue-single-source-2026-10-07.md`. This implements
+founder-selected GCP-only public/member authority without imports, migrations,
+production sends or deployment. Preserve existing issued vouchers and do not
+repeat completed navigation repairs.
 
 Continuation: seven bounded implementation/integration assignments finished locally
 for referral authority, wallet HTTP/APNs/lifecycle, campaign owner-review, rollout

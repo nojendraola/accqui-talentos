@@ -1,9 +1,10 @@
 import "server-only";
 
 import { pointsActivity, rewardPartners, type PointsActivity } from "./catalogue";
-import { getRewardsSnapshot, type LiveCatalogueOffer } from "./gateway";
+import { getRewardsCatalogue, getRewardsSnapshot, type LiveCatalogueOffer, type LiveCataloguePartner } from "./gateway";
 import { discoveryVenueCoordinates } from "./discovery-radius";
 import type { MemberCataloguePartner } from "./discovery-partners";
+import { attachOfficialPartnerBrands } from "./official-partner-brands";
 
 export type RewardJourneyView = {
   id: string;
@@ -20,6 +21,8 @@ export type RewardJourneyView = {
 
 export type RewardsViewModel = {
   mode: "live" | "preview" | "unavailable";
+  /** Separate from financial availability; a ledger outage must not hide the catalogue. */
+  catalogueAvailable?: boolean;
   balance: { available: number; pending: number; confirmed: number };
   activity: readonly PointsActivity[];
   partners: readonly MemberCataloguePartner[];
@@ -66,10 +69,37 @@ function safeTint(value: string): string {
   return /^#[0-9a-f]{6}$/i.test(value) ? value : "#d5e6ff";
 }
 
+function memberPartners(partners: readonly LiveCataloguePartner[], journeys: readonly RewardJourneyView[] = []): MemberCataloguePartner[] {
+  return attachOfficialPartnerBrands(partners.map((partner) => {
+    const primary = partner.locations.find((location) => location.primary) ?? partner.locations[0];
+    const journey = journeys.find((item) => item.partnerId === partner.id && !item.completed);
+    return {
+      slug: partner.id,
+      ...(partner.sourceKey ? { sourceKey: partner.sourceKey } : {}),
+      name: partner.name,
+      category: partner.category,
+      tags: [...partner.tags],
+      ...(primary?.openingHours !== undefined ? {
+        ownedOpeningHours: primary.openingHours,
+        ownedHoursLocationName: primary.name,
+      } : {}),
+      locations: discoveryVenueCoordinates(partner.locations),
+      distance: primary ? primary.postcode.trim().split(/\s+/)[0] : "Local",
+      area: primary ? `${primary.address}, ${primary.postcode}` : "Location unavailable",
+      headline: partner.featuredOffer?.title ?? "View this business",
+      detail: partner.description,
+      points: partner.pointsPerVisit,
+      tint: safeTint(partner.tint),
+      repeatVisit: journey ? `${journey.title}: ${journey.visits} of ${journey.target} visits` : "More member journeys coming soon",
+    };
+  }));
+}
+
 export async function getRewardsViewModel(): Promise<RewardsViewModel> {
   if (process.env.NODE_ENV !== "production" && process.env.ACCQUI_REWARDS_DESIGN_PREVIEW === "true") {
     return {
       mode: "preview",
+      catalogueAvailable: true,
       balance: { available: 2_470, pending: 1_000, confirmed: 3_270 },
       activity: pointsActivity,
       partners: rewardPartners,
@@ -92,30 +122,7 @@ export async function getRewardsViewModel(): Promise<RewardsViewModel> {
       endsAt: journey.endsAt,
       completed: journey.completed,
     }));
-    const partners: MemberCataloguePartner[] = snapshot.partners.map((partner) => {
-      const primary = partner.locations.find((location) => location.primary) ?? partner.locations[0];
-      const journey = journeys.find((item) => item.partnerId === partner.id && !item.completed);
-      return {
-        slug: partner.id,
-        name: partner.name,
-        category: partner.category,
-        tags: [...partner.tags],
-        ...(primary?.openingHours !== undefined ? {
-          ownedOpeningHours: primary.openingHours,
-          ownedHoursLocationName: primary.name,
-        } : {}),
-        locations: discoveryVenueCoordinates(partner.locations),
-        distance: primary ? primary.postcode.trim().split(/\s+/)[0] : "Local",
-        area: primary ? `${primary.address}, ${primary.postcode}` : "Location available in the app",
-        headline: partner.featuredOffer?.title ?? `Earn ${partner.pointsPerVisit.toLocaleString()} points per visit`,
-        detail: partner.featuredOffer?.description ?? partner.description,
-        points: partner.pointsPerVisit,
-        tint: safeTint(partner.tint),
-        repeatVisit: journey
-          ? `${journey.title}: ${journey.visits} of ${journey.target} visits`
-          : "More member journeys coming soon",
-      };
-    });
+    const partners = memberPartners(snapshot.partners, journeys);
     const activity: PointsActivity[] = snapshot.activity.map((entry) => ({
       id: entry.id,
       title: titleFromEvent(entry.eventType),
@@ -126,6 +133,7 @@ export async function getRewardsViewModel(): Promise<RewardsViewModel> {
     }));
     return {
       mode: "live",
+      catalogueAvailable: true,
       balance: snapshot.balance,
       activity,
       partners,
@@ -134,12 +142,16 @@ export async function getRewardsViewModel(): Promise<RewardsViewModel> {
     };
   } catch (error) {
     console.error("Rewards live data unavailable", error instanceof Error ? error.message : "unknown error");
+    // React.cache reuses the catalogue read within this server render. Never
+    // manufacture partners or balances when another snapshot domain fails.
+    const catalogue = await getRewardsCatalogue().catch(() => null);
     return {
       mode: "unavailable",
+      catalogueAvailable: catalogue !== null,
       balance: { available: 0, pending: 0, confirmed: 0 },
       activity: [],
-      partners: [],
-      offers: [],
+      partners: catalogue ? memberPartners(catalogue.partners) : [],
+      offers: catalogue?.offers ?? [],
       journeys: [],
     };
   }

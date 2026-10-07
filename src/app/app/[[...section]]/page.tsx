@@ -20,6 +20,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { DiscoveryFilters } from "@/components/rewards/DiscoveryFilters";
+import { CatalogueRefresh } from "@/components/rewards/CatalogueRefresh";
+import { PartnerRecentView } from "@/components/rewards/PartnerRecentView";
 import { WonVouchers } from "@/components/rewards/WonVouchers";
 import { VisitCheckInForm } from "@/components/rewards/VisitCheckInForm";
 import { RentEvidencePanel } from "@/components/rewards/RentEvidencePanel";
@@ -29,8 +31,7 @@ import { isRenterClubEnabled } from "@/lib/rewards/renter-club-contract";
 import { isMemberConsentFlowEnabled } from "@/lib/rewards/consent-flow";
 import { DeleteAccountForm } from "@/components/rewards/DeleteAccountForm";
 import { isRewardsAccountDeletionEnabled } from "@/lib/rewards/account-deletion";
-import { after } from "next/server";
-import { getMemberDiscoveryState, getMemberRedemptions, prepareRecentViewWrite, isRedemptionEnabled, isVisitCheckInEnabled, type MemberRedemption } from "@/lib/rewards/gateway";
+import { getMemberDiscoveryState, getMemberRedemptions, isRedemptionEnabled, isVisitCheckInEnabled, type MemberRedemption } from "@/lib/rewards/gateway";
 import { REDEMPTION_STATUS_LABEL, redemptionIsOpen } from "@/lib/rewards/redemption-copy";
 import type { PointsActivity } from "@/lib/rewards/catalogue";
 import { getRewardsViewModel, type RewardsViewModel } from "@/lib/rewards/view-model";
@@ -133,9 +134,11 @@ async function DiscoverPage({ rewards }: { rewards: RewardsViewModel }) {
   }
   return (
     <>
+      <CatalogueRefresh />
       {eventsEnabled ? <PartnersJourneyNav active="partners" /> : null}
       <PageHead eyebrow="Local discovery" title="Find a new favourite." copy="Explore independent places, everyday offers and reasons to return." />
       {eventsEnabled ? <EventsEntryCard count={onSaleCount} /> : null}
+      {rewards.catalogueAvailable === false ? <p role="status">The live catalogue is temporarily unavailable. Please try again shortly.</p> : null}
       {recents.length > 0 ? <section className="rewards-recents" aria-labelledby="recently-viewed-title"><h2 id="recently-viewed-title">Recently viewed</h2><div>{recents.map((partner) => <Link key={partner.slug} href={`/app/partner/${partner.slug}`}><strong>{partner.name}</strong><span>{partner.category}</span></Link>)}</div></section> : null}
       <DiscoveryFilters partners={partners} initialFavourites={favourites} locationDiscoveryEnabled={isLocationRadiusDiscoveryEnabled()} />
     </>
@@ -199,21 +202,17 @@ function AccountPage({ rewards }: { rewards: RewardsViewModel }) {
 async function PartnerPage({ slug, rewards }: { slug?: string; rewards: RewardsViewModel }) {
   const basePartner = rewards.partners.find((item) => item.slug === slug);
   const partner = basePartner ? (await enrichPartnersWithGoogle([basePartner]))[0] : undefined;
-  if (partner && rewards.mode === "live") {
-    // Recently viewed (and the business's aggregate view count) are recorded
-    // after the response so they never slow the page or fail it.
-    const write = await prepareRecentViewWrite(partner.slug);
-    after(write);
-  }
-  if (!partner) return <>{isEventsSurfaceEnabled() ? <PartnersJourneyNav active="partners" /> : null}<Link className="rewards-back" href="/app/discover">← Back to discovery</Link><PageHead eyebrow="Local discovery" title="Place unavailable" copy="This business is not currently published on Accqui Rewards." /></>;
+  if (!partner) return <><CatalogueRefresh />{isEventsSurfaceEnabled() ? <PartnersJourneyNav active="partners" /> : null}<Link className="rewards-back" href="/app/discover">← Back to discovery</Link><PageHead eyebrow="Local discovery" title="Place unavailable" copy={rewards.catalogueAvailable === false ? "The live catalogue is temporarily unavailable. Please try again shortly." : "This business is not currently published on Accqui Rewards."} /></>;
   const offers = rewards.offers.filter((offer) => offer.partnerId === partner.slug);
   const visitHours = partnerVisitHours(partner);
   return <>
+    <CatalogueRefresh />
+    {rewards.mode === "live" ? <PartnerRecentView partnerId={partner.slug} /> : null}
     {isEventsSurfaceEnabled() ? <PartnersJourneyNav active="partners" /> : null}
     <Link className="rewards-back" href="/app/discover">← Back to discovery</Link>
     <section className={`rewards-partner-hero${partner.officialBrand ? " has-official-logo" : ""}`} style={{ background: partner.tint }}>
       {partner.officialBrand ? <div className="rewards-official-logo">{partner.officialBrand.logoUrl ? <img src={partner.officialBrand.logoUrl} alt={`${partner.name} official logo`} /> : <strong className="rewards-partner-wordmark">{partner.name}</strong>}<small><a href={partner.officialBrand.sourceUrl} target="_blank" rel="noreferrer">Official business identity ↗</a></small></div> : null}
-      <div><span>{partner.category}</span><h1>{partner.name}</h1><p>{partner.detail}</p><div><MapPin size={18} aria-hidden /> {partner.google?.formattedAddress ?? partner.area}</div>{partner.google ? <small className="rewards-google-attribution">Details from Google</small> : null}</div>
+      <div><span>{partner.category}</span><h1>{partner.name}</h1><p>{partner.detail}</p><div><MapPin size={18} aria-hidden /> {partner.area}</div></div>
     </section>
     {visitHours ? <section className="rewards-google-place" aria-labelledby="partner-hours-title">
       <div><span>{visitHours.source === "partner" ? "Business hours" : "Google hours"}</span><h2 id="partner-hours-title">Opening hours</h2>{visitHours.openNow !== undefined ? <strong className={visitHours.openNow ? "is-open" : "is-closed"}>{visitHours.openNow ? "Open now" : "Closed now"}</strong> : null}</div>

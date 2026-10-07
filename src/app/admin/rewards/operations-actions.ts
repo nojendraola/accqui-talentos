@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateCatalogueViews } from "@/lib/rewards/catalogue-revalidation";
 import { z } from "zod";
 import { requireRewardsSuperAdmin } from "@/lib/rewards/partner-access";
 import { rewardsApiBearerCredential } from "@/lib/rewards/api-credential";
@@ -58,6 +59,7 @@ export async function adminCommandAction(previous: AdminCommandState, formData: 
   revalidatePath("/admin/rewards", "layout");
   if (result.data.status === "denied") return { status: "failed", message: result.data.message, idempotencyKey: fresh() };
   if (result.data.status === "pending_server_authorisation") return { status: "pending", message: "Recorded for second approval. Nothing has changed yet.", idempotencyKey: fresh() };
+  if (parsed.data.type.startsWith("catalogue.") || parsed.data.type === "partner.suspend" || parsed.data.type === "partner.reinstate") revalidateCatalogueViews();
   return { status: "done", message: "Done. The change is recorded in the audit trail.", idempotencyKey: fresh() };
 }
 
@@ -96,6 +98,7 @@ async function runCatalogueCommand(
   if (result.data.resourceId !== command.resourceId) return { status: "unknown", message: "The save acknowledgement did not match this record. Check the business and audit trail before retrying.", idempotencyKey, values: adminCatalogueValues(formData) };
   if (result.data.status === "pending_server_authorisation") return { status: "pending", message: "Recorded for second approval. The catalogue change is not confirmed yet.", idempotencyKey: crypto.randomUUID(), values: adminCatalogueValues(formData) };
   revalidatePath("/admin/rewards", "layout");
+  revalidateCatalogueViews();
   const target = command.type.startsWith("catalogue.offer.") ? "offer-" + command.resourceId : command.type.startsWith("catalogue.location.") ? "location-" + command.resourceId : "profile";
   return { status: "done", message: "Saved in the catalogue workspace and recorded in the audit trail.", idempotencyKey: crypto.randomUUID(), destination: `/admin/rewards/partners?business=${encodeURIComponent(partnerId)}&saved=1#${target}` };
 }

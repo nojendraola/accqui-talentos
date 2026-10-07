@@ -1,6 +1,7 @@
 import type { OfficialPartnerBrand, RewardPartner } from "./catalogue";
 import { LEEDS_PARTNER_SHOWCASE, partnerPath } from "./partner-showcase";
-import { partnerLogoSource } from "./partner-logos";
+import { partnerLogo, partnerLogoSource } from "./partner-logos";
+import { catalogueSourceKey } from "./catalogue-source-key";
 
 export type ApprovedPartnerIdentity = Readonly<{ partnerId: string; sourceId: string }>;
 
@@ -34,6 +35,15 @@ export function officialPartnerBrandForSource(sourceId: string): OfficialPartner
     ...(source.logo ? { logoUrl: source.logo.src } : {}),
     sourceUrl: source.link?.href ?? partnerLogoSource(source.id) ?? partnerPath(source),
   };
+}
+
+/** Artwork follows a server-derived stable key, never a mutable display name. */
+export function cataloguePartnerBrand(value: unknown): OfficialPartnerBrand | undefined {
+  const key = catalogueSourceKey(value);
+  if (!key) return undefined;
+  const logo = partnerLogo(key);
+  const sourceUrl = partnerLogoSource(key);
+  return sourceUrl ? { key, ...(logo ? { logoUrl: logo.src } : {}), sourceUrl } : undefined;
 }
 
 type BrandDefinition = OfficialPartnerBrand & { names: readonly string[]; assetUrl?: string };
@@ -75,7 +85,8 @@ export function attachOfficialPartnerBrands<T extends RewardPartner>(
   const mapping = partnerIdentityMap(identities);
   return partners.map((partner) => {
     const sourceId = mapping.get(partner.slug.toLowerCase());
-    const officialBrand = sourceId ? officialPartnerBrandForSource(sourceId) : undefined;
+    const officialBrand = cataloguePartnerBrand(partner.sourceKey)
+      ?? (sourceId ? officialPartnerBrandForSource(sourceId) : undefined);
     return officialBrand ? { ...partner, officialBrand } : partner;
   });
 }
