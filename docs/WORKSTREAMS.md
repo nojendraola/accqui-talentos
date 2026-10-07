@@ -1,8 +1,23 @@
 # Accqui workstreams
 
-Last updated: 7 October 2026 (original-layout/official-logo restoration; older rows are historical, not current production claims)
+Last updated: 7 October 2026 (accepted catalogue/navigation/logo release; older rows are historical)
 
-7 October current design choice: one integration owner on
+7 October accepted scoped release: web PR #164 and API PR #58 are merged. The
+pinned API and both webs serve 100% production traffic; final public HTTP and
+20/20 phone/desktop navigation acceptance pass. Three additional bounded workers
+(source/compiled navigation review, release-invariant/guard review, receipt)
+finished without duplicate implementation. The integration owner handled cache
+diagnosis, verified first rollback and final promotion. See
+`docs/launch/catalogue-logo-production-2026-10-07.md` for exact pins, CI and
+rollback commands. Original voucher layout is retained with proper official logo.
+The GCP catalogue exposes 16 live partners/22 offers; no synthetic fixture.
+Only the approved Rewards VPC path was added; service caps remain 2/10.
+No migrations, auth/feature changes, customer sends, charges, funding or DNS.
+Rewards outbox remains off; provider/financial pending work is not activated.
+Older local-only and deferred rows below are historical; do not restart their
+completed code or treat them as proof of current hosted acceptance.
+
+7 October historical design-choice checkpoint: one integration owner on
 `ola/rewards-original-layout-logo-only-20261007`. Founder chose the original
 layout with corrected official Accqui logo only. Runtime/tests/public assets
 match `bcc83df` exactly. Keep the GCP catalogue integration; do not redo or release
