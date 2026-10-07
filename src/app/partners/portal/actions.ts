@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { partnerRedemptionInput, type PartnerRedemptionActionState } from "@/lib/rewards/partner-redemption-action";
@@ -9,11 +8,12 @@ import { getOwnPartnerAccess } from "@/lib/rewards/partner-access";
 import { analyzeDealWithGemini, DealAssistantUnavailableError } from "@/lib/rewards/deal-assistant-gemini";
 import { isDealAssistantEnabled, type DealAnalysisResult } from "@/lib/rewards/deal-assistant";
 import { consumeDealAssistantQuota } from "@/lib/rewards/deal-assistant-rate-limit";
-import { isPartnerRedemptionEnabled, submitPartnerCommand, type PartnerCommand, validatePartnerRedemption } from "@/lib/rewards/partner-workspace";
+import { isPartnerRedemptionEnabled, PartnerWorkspaceError, submitPartnerCommand, type PartnerCommand, validatePartnerRedemption } from "@/lib/rewards/partner-workspace";
+import { parsePartnerOpeningHours } from "@/lib/rewards/partner-opening-hours";
+import type { PartnerFormState } from "./form-state";
 
 const id = z.uuid();
 const optionalInt = (value: FormDataEntryValue | null) => value === null || value === "" ? undefined : Number(value);
-const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 export type PartnerDealAssistantState = {
   status: "idle" | "success" | "error";
@@ -87,26 +87,55 @@ export async function analysePartnerDeal(
   }
 }
 
-async function run(formData: FormData, command: PartnerCommand, section: string): Promise<never> {
-  const partnerId = id.parse(formData.get("partnerId"));
-  const idempotencyKey = String(formData.get("idempotencyKey") ?? "");
-  try {
-    await submitPartnerCommand(partnerId, command, idempotencyKey);
-  } catch {
-    redirect(`/partners/portal/${section}?partner=${partnerId}&error=save`);
-  }
-  revalidatePath("/partners/portal");
-  redirect(`/partners/portal/${section}?partner=${partnerId}&saved=1`);
+const editableFields = ["partnerId", "offerId", "offerAction", "locationId", "displayName", "category", "description", "tags", "brandTint", "title", "type", "discountPercent", "pointsBonus", "cashbackPence", "terms", "maxRedemptions", "validFrom", "validTo", "pointsCost", "redemptionLimitPerMember", "voucherValidityMinutes", "name", "address", "postcode", "latitude", "longitude", "visible", "primary",
+  ...Array.from({ length: 7 }, (_, day) => [`opens-${day}`, `closes-${day}`]).flat()];
+
+function submittedValues(form: FormData): Record<string, string[]> {
+  return Object.fromEntries(editableFields.map(name => [name, form.getAll(name).filter((value): value is string => typeof value === "string")]));
 }
 
-export async function updatePartnerProfile(formData: FormData): Promise<never> {
-  return run(formData, { type: "profile.update", payload: {
-    displayName: z.string().trim().min(1).max(200).parse(formData.get("displayName")),
-    category: z.string().trim().min(1).max(120).parse(formData.get("category")),
-    description: z.string().trim().min(20).max(1000).parse(formData.get("description")),
-    tags: z.string().trim().min(1).max(900).parse(formData.get("tags")),
-    brandTint: z.string().regex(/^#[0-9a-f]{6}$/i).parse(formData.get("brandTint")),
-  } }, "business");
+async function run(previous: PartnerFormState, form: FormData, section: string, build: () => PartnerCommand): Promise<PartnerFormState> {
+  const values = submittedValues(form);
+  const failure = (code: PartnerFormState["code"], message: string, fieldErrors: Record<string, string> = {}, uncertain = false): PartnerFormState =>
+    ({ status: "error", code, message, values, fieldErrors, uncertain, idempotencyKey: previous.idempotencyKey });
+  const partner = id.safeParse(form.get("partnerId"));
+  if (!partner.success || !id.safeParse(previous.idempotencyKey).success || form.get("idempotencyKey") !== previous.idempotencyKey) {
+    return failure("invalid", "The business or operation reference is invalid. Reload this workspace to continue.");
+  }
+  let command: PartnerCommand;
+  try { command = build(); } catch (error) {
+    const fieldErrors: Record<string, string> = {};
+    if (error instanceof z.ZodError) for (const issue of error.issues) fieldErrors[issue.path[0] === "termsAndConditions" ? "terms" : String(issue.path[0] ?? "form")] = issue.message;
+    if (error instanceof OpeningHoursValidationError) Object.assign(fieldErrors, error.fieldErrors);
+    return failure("invalid", "Check the highlighted fields. Your draft is still here.", fieldErrors);
+  }
+  const access = await getOwnPartnerAccess();
+  if (access.state === "unauthenticated") return failure("authentication", "Sign in again before saving. Your draft is still here.");
+  if (access.state !== "ready") return failure("unavailable", "Business access is temporarily unavailable. Your draft is still here.");
+  if (!access.assignments.some(row => row.partner_id === partner.data && row.status === "active")) {
+    return failure("forbidden", "Business access could not be confirmed. Your draft is still here.");
+  }
+  try {
+    await submitPartnerCommand(partner.data, command, previous.idempotencyKey);
+  } catch (error) {
+    const status = error instanceof PartnerWorkspaceError ? error.status : undefined;
+    if (status === 401) return failure("authentication", "Sign in again before saving. Your draft is still here.");
+    if (status === 403 || status === 404) return failure("forbidden", "This change was not authorised. Check your business access.");
+    if (status === 400 || status === 422 || status === 409) return failure("rejected", "The service rejected this change. Review the fields and the saved record before trying again.");
+    return failure("unavailable", "We couldn’t confirm whether this change was saved. Check the saved record or retry this same change.", {}, true);
+  }
+  // Only an authoritative acknowledgement releases the old operation reference.
+  // Returning state also keeps another rejected editor on this page intact.
+  revalidatePath(`/partners/portal/${section}`);
+  return { status: "success", message: "Saved successfully.", idempotencyKey: randomUUID(), values: command.type === "offer.create" ? {} : values, fieldErrors: {}, uncertain: false };
+}
+
+export async function updatePartnerProfile(previous: PartnerFormState, form: FormData): Promise<PartnerFormState> {
+  return run(previous, form, "business", () => ({ type: "profile.update", payload: z.object({
+    displayName: z.string().trim().min(1).max(200), category: z.string().trim().min(1).max(120),
+    description: z.string().trim().min(20).max(1000), tags: z.string().trim().min(1).max(900),
+    brandTint: z.string().regex(/^#[0-9a-f]{6}$/i),
+  }).parse(Object.fromEntries(["displayName", "category", "description", "tags", "brandTint"].map(name => [name, form.get(name)]))) }));
 }
 
 function offerPayload(formData: FormData) {
@@ -121,35 +150,47 @@ function offerPayload(formData: FormData) {
   };
 }
 
-export async function savePartnerOffer(formData: FormData): Promise<never> {
-  const offerId = formData.get("offerId");
-  return run(formData, {
-    type: typeof offerId === "string" && offerId ? "offer.update" : "offer.create",
-    resourceId: typeof offerId === "string" && offerId ? id.parse(offerId) : undefined,
-    payload: offerPayload(formData),
-  }, "offers");
-}
+const positiveInt = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).optional();
+const offerFormSchema = z.object({
+  title: z.string().trim().min(1).max(200), description: z.string().max(2000),
+  type: z.enum(["discount", "points_bonus", "cashback", "gift"]),
+  discountPercent: z.number().int().min(1).max(100).optional(), pointsBonus: positiveInt,
+  cashbackPence: positiveInt, pointsCost: positiveInt, maxRedemptions: positiveInt,
+  termsAndConditions: z.string().max(4000), validFrom: z.iso.date(), validTo: z.iso.date(),
+  redemptionLimitPerMember: z.number().int().min(1).max(100), voucherValidityMinutes: z.number().int().min(2).max(60),
+}).refine(value => value.validFrom <= value.validTo, { path: ["validTo"], message: "The end date must be on or after the start date." });
 
-export async function setPartnerOfferStatus(formData: FormData): Promise<never> {
-  const action = formData.get("offerAction");
-  return run(formData, {
-    type: action === "publish" ? "offer.publish" : "offer.pause",
-    resourceId: id.parse(formData.get("offerId")),
-  }, "offers");
-}
-
-export async function updatePartnerLocation(formData: FormData): Promise<never> {
-  const hours = days.flatMap((_, day) => {
-    const opens = String(formData.get(`opens-${day}`) ?? "");
-    const closes = String(formData.get(`closes-${day}`) ?? "");
-    return opens && closes ? [{ day, opens, closes }] : [];
+export async function savePartnerOffer(previous: PartnerFormState, formData: FormData): Promise<PartnerFormState> {
+  return run(previous, formData, "offers", () => {
+    const offerId = formData.get("offerId");
+    return { type: typeof offerId === "string" && offerId ? "offer.update" : "offer.create",
+      resourceId: typeof offerId === "string" && offerId ? id.parse(offerId) : undefined,
+      payload: offerFormSchema.parse(offerPayload(formData)) };
   });
-  return run(formData, { type: "location.update", resourceId: id.parse(formData.get("locationId")), payload: {
-    name: String(formData.get("name") ?? ""), address: String(formData.get("address") ?? ""),
-    postcode: String(formData.get("postcode") ?? ""), latitude: Number(formData.get("latitude")),
-    longitude: Number(formData.get("longitude")), openingHours: JSON.stringify(hours),
-    visible: formData.get("visible") === "on", primary: formData.get("primary") === "on",
-  } }, "locations");
+}
+
+export async function setPartnerOfferStatus(previous: PartnerFormState, formData: FormData): Promise<PartnerFormState> {
+  return run(previous, formData, "offers", () => ({
+    type: z.enum(["publish", "pause"]).parse(formData.get("offerAction")) === "publish" ? "offer.publish" : "offer.pause",
+    resourceId: id.parse(formData.get("offerId")),
+  }));
+}
+
+class OpeningHoursValidationError extends Error {
+  constructor(readonly fieldErrors: Record<string, string>) { super("Opening hours are incomplete."); }
+}
+
+export async function updatePartnerLocation(previous: PartnerFormState, form: FormData): Promise<PartnerFormState> {
+  return run(previous, form, "locations", () => {
+    const hours = parsePartnerOpeningHours(form);
+    if (!hours.success) throw new OpeningHoursValidationError(hours.fieldErrors);
+    const fields = z.object({ name: z.string().trim().min(1), address: z.string().trim().min(1), postcode: z.string().trim().min(1),
+      latitude: z.coerce.number().min(-90).max(90), longitude: z.coerce.number().min(-180).max(180),
+    }).parse(Object.fromEntries(["name", "address", "postcode", "latitude", "longitude"].map(name => [name, form.get(name) || undefined])));
+    return { type: "location.update", resourceId: id.parse(form.get("locationId")), payload: { ...fields,
+      openingHours: JSON.stringify(hours.hours), visible: form.get("visible") === "on", primary: form.get("primary") === "on",
+    } };
+  });
 }
 
 export async function validateRewardCode(
@@ -173,7 +214,14 @@ export async function validateRewardCode(
       ok: true, code: "redeemed", message: "Reward accepted.", idempotencyKey: randomUUID(),
       receipt: { offerTitle: receipt.offerTitle, pointsCost: receipt.pointsCost, memberRef: receipt.memberRef, redeemedAt: receipt.redeemedAt },
     };
-  } catch {
-    return { ok: false, code: "unavailable", message: "This code is invalid, expired or already used.", idempotencyKey: randomUUID() };
+  } catch (error) {
+    const status = error instanceof PartnerWorkspaceError ? error.status : undefined;
+    const message = status === 401 ? "Sign in again before validating this reward."
+      : status === 403 ? "Your business access could not be confirmed. Contact your partner manager."
+        : status === 400 || status === 404 || status === 409 || status === 422 ? "This code is invalid, expired or already used."
+          : "Reward validation is unavailable. Acceptance is unconfirmed; check recent validations or retry the same code and location.";
+    const code = status === 401 ? "authentication" : status === 403 ? "forbidden"
+      : status === 400 || status === 404 || status === 409 || status === 422 ? "invalid" : "unavailable";
+    return { ok: false, code, message, uncertain: code === "unavailable", idempotencyKey: previous.idempotencyKey };
   }
 }
