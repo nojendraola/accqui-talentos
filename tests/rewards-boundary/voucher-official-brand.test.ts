@@ -99,7 +99,7 @@ describe("offline voucher visual checks", () => {
       });
       const output = process.env.VOUCHER_BRAND_PREVIEW_DIR;
       if (output) await mkdir(output, { recursive: true });
-      for (const [width, colorScheme] of [[800, "light"], [390, "light"], [800, "dark"]] as const) {
+      for (const [width, colorScheme] of [[800, "light"], [320, "light"], [390, "light"], [430, "light"], [390, "dark"], [800, "dark"]] as const) {
         await page.setViewportSize({ width, height: 900 });
         await page.emulateMedia({ media: "screen", colorScheme });
         const html = documentHtml(template.render(vars).html);
@@ -128,14 +128,30 @@ describe("offline voucher visual checks", () => {
 
       const css = await readFile(resolve("src/components/rewards/won-vouchers.css"), "utf8");
       await page.emulateMedia({ media: "screen", colorScheme: "light" });
-      await page.setViewportSize({ width: 390, height: 900 });
       await page.setContent(documentHtml(`<main style="padding:16px">${renderToStaticMarkup(await WonVouchers())}</main>`, css).replace("<head>", '<head><base href="https://voucher.example.test/">'));
       const portalBrand = page.getByRole("img", { name: "Accqui", exact: true });
       await browserExpect(portalBrand).toHaveAttribute("src", "/accqui-logo.svg");
       await browserExpect(portalBrand).toBeVisible();
       expect(await portalBrand.evaluate((node: HTMLImageElement) => [node.naturalWidth, node.naturalHeight])).toEqual([490, 154]);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-      if (output) await page.screenshot({ path: join(output, "portal-390.png"), fullPage: true });
+      for (const width of [320, 390, 430, 800]) {
+        await page.setViewportSize({ width, height: 900 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+        await browserExpect(page.getByText(voucher.terms, { exact: true })).not.toBeVisible();
+        const summary = page.getByText("Terms and conditions", { exact: true });
+        expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        if (output) await page.screenshot({ path: join(output, `portal-${width}.png`), fullPage: true });
+        await summary.focus();
+        await page.keyboard.press("Enter");
+        await browserExpect(page.getByText(voucher.terms, { exact: true })).toBeVisible();
+        await browserExpect(page.getByText(voucher.code, { exact: true })).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+        await page.keyboard.press("Enter");
+      }
+      mocks.vouchers.mockResolvedValue([{ ...voucher, status: "redeemed" }]);
+      await page.setContent(documentHtml(renderToStaticMarkup(await WonVouchers()), css));
+      await browserExpect(page.getByText("Used", { exact: true })).toBeVisible();
+      await browserExpect(page.getByText("Already used. Kept here for your records.", { exact: true })).toBeVisible();
+      await browserExpect(page.getByText("Show staff. Mention Accqui before you pay.", { exact: true })).toHaveCount(0);
       expect(unexpected).toEqual([]);
     } finally { await browser.close(); }
   }, 30_000);

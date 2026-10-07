@@ -129,7 +129,7 @@ describe("public renter club copy", () => {
     for (const offer of partner.offers) expect(copy).toContain((offer.terms ?? "").replace(/\s+/g, " "));
     expect(copy).toContain("Verified rent is required before any offer redemption.");
     expect(copy).toContain("Standard offers then cost zero points.");
-    expect(copy).toContain("Sign in to view your offers");
+    expect(copy).toContain("Sign in to view offer");
     expect(markup).toContain(`/auth/signin?next=${encodeURIComponent(`/app/partner/${partner.id}`)}`);
     expect(markup).toContain('data-share-text="');
     expect(markup).toContain("Verified rent is required before redemption; check current availability in your Rewards account.");

@@ -31,4 +31,31 @@ test.describe("public Rewards catalogue", () => {
     await expect(page.getByRole("heading", { level: 1, name: "This partner is no longer available." })).toBeVisible();
     await expect(page.locator("main").getByText("not-a-partner", { exact: false })).toHaveCount(0);
   });
+
+  test("mobile navigation exposes the right destinations without crowding the header", async ({ page }) => {
+    await page.goto("/rent-rewards");
+    const nav = page.getByRole("navigation", { name: "Accqui Rent Rewards", exact: true });
+    for (const width of [320, 390, 430, 768]) {
+      await page.setViewportSize({ width, height: 844 });
+      const menu = nav.getByLabel("Menu", { exact: true });
+      await expect(menu).toBeVisible();
+      await expect(nav.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
+      await expect(nav.getByRole("link", { name: "Events", exact: true })).not.toBeVisible();
+      await menu.focus();
+      await page.keyboard.press("Enter");
+      const panel = nav.locator(".market-nav__mobile-links");
+      await expect(panel.getByRole("link", { name: "Events", exact: true })).toHaveAttribute("href", /\/events$/);
+      await expect(panel.getByRole("link", { name: "For businesses", exact: true })).toHaveAttribute("href", /\/partners$/);
+      await expect(panel.getByRole("link", { name: "Join free", exact: true })).toHaveAttribute("href", /\/auth\/signup\?next=\/app\/rent$/);
+      await expect(panel.getByRole("link", { name: "Help", exact: true })).toHaveAttribute("href", "/support");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+      if (width === 390 && process.env.REWARDS_MOBILE_PREVIEW_DIR) await page.screenshot({ path: `${process.env.REWARDS_MOBILE_PREVIEW_DIR}/landing-390-menu.png` });
+      await page.keyboard.press("Enter");
+      await expect(panel).not.toBeVisible();
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(nav.getByLabel("Menu", { exact: true })).not.toBeVisible();
+    await expect(nav.getByRole("link", { name: "Events", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Join free", exact: true })).toBeVisible();
+  });
 });

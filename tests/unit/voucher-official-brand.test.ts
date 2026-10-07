@@ -28,16 +28,24 @@ describe("official voucher artwork", () => {
     expect(html).toContain('src="https://accqui.com/partner-logos/uyare.png"');
   });
 
-  it("changes only artwork in the original voucher rendering", () => {
+  it("preserves the original subject, plain text and voucher terms in the simpler layout", () => {
     const rendered = template.render(sample);
-    const original = {
-      ...rendered,
-      html: rendered.html
-        .replace(`src="${officialEmailUrl}" alt="Accqui" width="240"`, 'src="https://accqui.com/logo-wide-1200.png" alt="Accqui" width="240"')
-        .replaceAll(`src="${officialEmailUrl}" alt="Accqui" width="112" height="35" style="width:112px;height:35px;`, 'src="https://accqui.com/logo-lockup-ink-on-white.png" alt="Accqui" width="112" height="31" style="width:112px;height:31px;'),
-    };
-    // c67b715's complete sample subject/text/HTML, with only brand replacements reversed.
-    expect(hash(original)).toBe("7f3fea2001e00e279f11e18340a497f717fc0e1099923f3186c2d0e84215cb3f");
+    const voucher = (sample.vouchers as Record<string, string>[])[0];
+    expect(rendered.subject).toBe("You've won: 25% off at UYARE");
+    expect(rendered.text).toBe([
+      "Hi Ola,", "", "Here is the Accqui voucher you won.", "",
+      `${voucher.partnerName}: ${voucher.offerTitle}`,
+      `  Voucher no. ${voucher.code} · valid until ${voucher.validUntil}`,
+      `  When: ${voucher.when}`, `  Conditions: ${voucher.conditions}`,
+      `  Where: ${voucher.where}`, `  Terms: ${voucher.terms}`, "",
+      "Present this pass, on paper or in this email, and mention Accqui before you pay.", "",
+      "Your vouchers are also in your Rent Rewards portal. Sign in or join free at https://accqui.com/app with ola@example.com to see them.", "",
+      "We keep your details for 12 months from the day you gave them to us.",
+      "Questions about a voucher? Email support@accqui.com.", "", "The Accqui team",
+    ].join("\n"));
+    for (const value of [voucher.partnerName, voucher.offerTitle, voucher.code, voucher.validUntil, voucher.when, voucher.conditions, voucher.where, voucher.terms]) expect(rendered.html).toContain(value);
+    expect(rendered.html).toContain("View my vouchers");
+    expect(rendered.html).not.toMatch(/BOARDING PASS|FIRST CLASS|PARTNER BRAND|<details|<script/);
   });
 
   it("preserves all 24 other email templates byte for byte", () => {

@@ -1,21 +1,28 @@
 /* Stand rewards use the current Rewards visual language, not travel passes. */
 .won-vouchers{margin:8px 0 28px}
-.won-vouchers__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
-.won-pass{display:grid;gap:12px;padding:20px;border:1px solid #20495929;border-radius:24px;background:linear-gradient(145deg,#f4faf9,#fff 60%);color:#0f111e;box-shadow:0 8px 28px #122d4210}
+.won-vouchers__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:14px;align-items:start}
+.won-pass{display:grid;min-width:0;gap:14px;padding:20px;border:1px solid #20495929;border-radius:24px;background:linear-gradient(145deg,#f4faf9,#fff 60%);color:#0f111e;box-shadow:0 8px 28px #122d4210;overflow-wrap:anywhere}
 .won-pass header{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1px solid #0f111e1f}
 .won-pass__brand{display:block;width:auto;height:28px}
-.won-pass__partner-logo{display:block;width:auto;height:auto;max-width:120px;max-height:44px;margin:4px 0 6px auto}
-.won-pass header span{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.won-pass__partner-logo{display:block;flex:none;width:auto;height:auto;max-width:80px;max-height:40px;margin:0 0 0 auto}
+.won-pass__status{padding:6px 9px;border-radius:999px;background:#d5efdf;color:#24533e;font-size:11px;font-weight:750}
+.won-pass__status.is-used{background:#eceeec;color:#525b64}
 .won-pass__route{display:flex;justify-content:space-between;gap:12px}
 .won-vouchers__notice{padding:22px;border:1px solid #20495929;border-radius:24px;background:#f4faf9}
 .won-vouchers__notice h2{margin-top:0}
 .won-vouchers__notice a{display:inline-flex;padding:12px 18px;border-radius:999px;background:#0f111e;color:white;text-decoration:none;font-weight:700}
-.won-pass small,.won-pass dt{display:block;color:#5d626c;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
-.won-pass__route b{font-size:20px}
-.won-pass dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}
-.won-pass dd{margin:2px 0 0;font-weight:700}
-.won-pass code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px;letter-spacing:.06em}
+.won-pass small,.won-pass dt{display:block;color:#525b64;font-size:11px;font-weight:750;letter-spacing:.06em;text-transform:uppercase}
+.won-pass__route h3{min-width:0;margin:0;font-size:21px;line-height:1.25;letter-spacing:-.02em}
+.won-pass p.won-pass__offer{color:#1f6b52;font-size:29px;font-weight:800;line-height:1.1;letter-spacing:-.03em}
+.won-pass dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:0;padding:16px 0;border-top:1px dashed #8faa9d;border-bottom:1px dashed #8faa9d}
+.won-pass dd{margin:6px 0 0;font-size:14px;font-weight:700;line-height:1.4}
+.won-pass code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px;letter-spacing:.015em;user-select:all}
 .won-pass p{margin:0;color:#4e5560;font-size:14px;line-height:1.5}
 .won-pass p.won-pass__rule{color:#0f111e}
-.won-pass details summary{cursor:pointer;font-size:14px;font-weight:800}
-.won-pass details p{margin-top:6px;font-size:13px}
+.won-pass details summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;border-top:1px solid #0f111e1f;cursor:pointer;font-size:14px;font-weight:750;list-style:none}
+.won-pass details summary::-webkit-details-marker{display:none}
+.won-pass details summary:after{content:"+";font-size:22px;font-weight:500}
+.won-pass details[open] summary:after{content:"−"}
+.won-pass details summary:focus-visible{outline:3px solid #27765c;outline-offset:3px;border-radius:6px}
+.won-pass details p{margin-top:8px;font-size:14px;white-space:pre-wrap}
+@media(max-width:360px){.won-pass{padding:16px}.won-pass dl{grid-template-columns:1fr}.won-pass__route h3{font-size:19px}}

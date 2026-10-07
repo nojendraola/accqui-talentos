@@ -1,8 +1,21 @@
 # Accqui team handoff
 
-Last updated: 7 October 2026 (local catalogue/voucher continuation; older entries retain their historical release state)
+Last updated: 7 October 2026 (local mobile simplicity continuation; older entries retain their historical release state)
 
 This file is the durable starting point for developers and coding agents on any computer. GitHub synchronises code; these checked-in documents synchronise context. A chat transcript is useful history, but it is not the source of truth for architecture, ownership or release state.
+
+## 7 October mobile simplicity continuation — local only
+
+Founder requested cleaner phone layouts and less confusing copy. Continue on
+`ola/rewards-mobile-simplicity-20261007`, based on catalogue integration `bcc83df`.
+Public Rewards landing/list/detail, shared mobile navigation, issued portal
+vouchers and the offer-vouchers HTML email are simplified. Original issued
+codes/terms, ownership, mail idempotency, release flags, rent rules and GCP-only
+catalogue reads are unchanged. Other 24 email templates remain byte-identical.
+See `docs/audits/rewards-mobile-simplicity-2026-10-07.md` for scope and validation.
+No push, deployment, live data mutation or email send/resend is included.
+An unrelated untracked duplicate test is preserved; full build/type acceptance
+will run from a clean checkout of the focused source commit.
 
 ## 7 October live catalogue and voucher-brand continuation — local only
 

@@ -2,6 +2,14 @@
 
 Last updated: 7 October 2026 (catalogue/artwork continuation; older rows retain their historical status, not current production claims)
 
+7 October mobile simplicity: one integration owner on
+`ola/rewards-mobile-simplicity-20261007`, based on `bcc83df`. Existing completed
+catalogue and branding work is reused, not rebuilt. Scope is public Rewards
+mobile layout/navigation and issued voucher presentation/email. Authority,
+ownership, redemption, email delivery and commercial policy remain unchanged.
+No new workers, live data, push or release are needed for this local UX request.
+See `docs/audits/rewards-mobile-simplicity-2026-10-07.md`.
+
 7 October catalogue continuation: parent owns gateway/projections/refresh,
 one worker owns modern public pages, one owns official voucher artwork, and one
 owns the optional API source key/OpenAPI contract. Disjoint local worktrees are
