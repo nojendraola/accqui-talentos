@@ -12,7 +12,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { CalendarDays, Clock, MapPin, Ticket } from "lucide-react";
-import { formatEventWhen, formatPence } from "@/lib/events/preview-fixtures";
+import { formatEventWhen, formatPence, saleState } from "@/lib/events/preview-fixtures";
+import { readAdministration } from "@/lib/events/administration/read-state";
 import { AdminForm } from "@/components/events/staff/AdminForm";
 import { EventFields, PricingFields } from "@/components/events/staff/EventFields";
 import {
@@ -36,11 +37,13 @@ function meaning(event: StaffEvent): { label: string; tone: string; note: string
         label: "Draft", tone: "ev-pill",
         note: "Not published. Customers cannot find this event or open its page.",
       };
-    case "PUBLISHED":
+    case "PUBLISHED": {
+      const sale = saleState({ ...event, allocationSold: event.allocation - event.remaining });
       return {
-        label: "On sale", tone: "ev-pill ev-pill--ok",
-        note: "Customers can find this event and buy tickets.",
+        label: sale.label, tone: sale.kind === "on_sale" ? "ev-pill ev-pill--ok" : "ev-pill ev-pill--closed",
+        note: sale.message,
       };
+    }
     case "SALES_CLOSED":
       return {
         label: "Sales closed", tone: "ev-pill ev-pill--closed",
@@ -68,7 +71,7 @@ export default async function ManageEventPage({ params, searchParams }: {
     if (error instanceof AdministrationError && error.status === 404) notFound();
     throw error;
   }
-  const audit = await listAudit(eventId).catch(() => []);
+  const { data: audit, problem: auditProblem } = await readAdministration(() => listAudit(eventId), "Event history");
   // Both ends, in the venue's zone. Until now this page showed only the start,
   // so an administrator who set an event to run 14:00–20:00 could not see the
   // 20:00 anywhere except by opening the edit form.
@@ -237,7 +240,7 @@ export default async function ManageEventPage({ params, searchParams }: {
           Every privileged change, and every refused attempt, recorded by the Events
           service in the same transaction as the change itself.
         </p>
-        {audit.length === 0 ? (
+        {auditProblem ? <p className="ev-note ev-note--error" role="alert">{auditProblem}</p> : !audit || audit.length === 0 ? (
           <p>Nothing recorded yet.</p>
         ) : (
           <table className="ev-admin__table" data-testid="audit">

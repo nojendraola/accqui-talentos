@@ -3,12 +3,12 @@ import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 
 import { z } from "zod";
 import { rewardsApiBearerCredential } from "./api-credential";
+import { partnerOpeningHourSchema } from "./partner-opening-hours";
 
-const openingHour = z.object({ day: z.number().int().min(0).max(6), opens: z.string(), closes: z.string() });
 const location = z.object({
   id: z.uuid(), name: z.string(), address: z.string(), postcode: z.string(),
   status: z.enum(["active", "inactive"]), latitude: z.number().optional(), longitude: z.number().optional(),
-  openingHours: z.array(openingHour), visible: z.boolean(), primary: z.boolean(),
+  openingHours: z.array(partnerOpeningHourSchema), visible: z.boolean(), primary: z.boolean(),
 });
 const offer = z.object({
   id: z.uuid(), title: z.string(), description: z.string(),
@@ -95,7 +95,8 @@ export async function submitPartnerCommand(partnerId: string, command: PartnerCo
   });
   if (!response.ok) throw new PartnerWorkspaceError("We couldn’t save that change", response.status);
   const result = z.object({ status: z.enum(["authorised", "denied", "pending_server_authorisation"]) }).safeParse(await response.json());
-  if (!result.success || result.data.status !== "authorised") throw new PartnerWorkspaceError("This change was not authorised", 403);
+  if (!result.success || result.data.status === "pending_server_authorisation") throw new PartnerWorkspaceError("The save outcome is unconfirmed", 502);
+  if (result.data.status === "denied") throw new PartnerWorkspaceError("This change was not authorised", 403);
 }
 
 export async function validatePartnerRedemption(input: {
@@ -118,7 +119,9 @@ export async function validatePartnerRedemption(input: {
     cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
   });
   if (!response.ok) throw new PartnerWorkspaceError("The reward code could not be validated", response.status);
-  return redemptionReceipt.parse(await response.json());
+  const receipt = redemptionReceipt.safeParse(await response.json());
+  if (!receipt.success || receipt.data.locationId !== parsed.locationId) throw new PartnerWorkspaceError("Reward validation outcome is unconfirmed", 502);
+  return receipt.data;
 }
 
 export async function getPartnerRedemptions(partnerId: string): Promise<PartnerRedemptionReceipt[]> {

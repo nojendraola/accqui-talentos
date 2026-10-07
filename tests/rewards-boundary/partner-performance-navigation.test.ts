@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ identity: vi.fn(), redirect: vi.fn() }));
 vi.mock("@/lib/auth/current-browser-identity", () => ({ currentBrowserIdentity: mocks.identity }));
-vi.mock("next/navigation", () => ({ redirect: mocks.redirect, usePathname: () => "/partners/portal/reports/performance" }));
+vi.mock("next/navigation", () => ({ redirect: mocks.redirect, usePathname: () => "/partners/portal/reports/performance", useSearchParams: () => new URLSearchParams() }));
 vi.mock("next/font/google", () => ({ Archivo: () => ({ variable: "synthetic-archivo" }) }));
 vi.mock("next/link", () => ({ default: "a" }));
 import Layout from "@/app/partners/portal/layout";

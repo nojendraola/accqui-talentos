@@ -1,42 +1,27 @@
-// Shared platform navigation for focused public pages outside the homepage.
-//
-// Pure Server Component — uses the Logo component which is itself server-safe
-// (no client hooks).
-
 import Link from "next/link";
 import { Logo } from "@/components/ui/Logo";
+import { publicProductHref } from "@/lib/public-navigation";
+import { productHome, productSurface } from "@/lib/product-surface";
 
 interface PublicNavProps {
-  /** Optional: override the "Sign in" CTA label (e.g. "Portal" if signed-in). */
   signInLabel?: string;
-  /** Optional: override the sign-in destination (defaults to the unified portal). */
+  /** Optional same-product sign-in destination. */
   signInHref?: string;
-  /** Optional: hide the sign-in link entirely (rare). */
   hideSignIn?: boolean;
 }
 
-export function PublicNav({
-  signInLabel = "Sign in",
-  signInHref = "/auth/signin?next=/portal",
-  hideSignIn = false,
-}: PublicNavProps) {
-  return (
-    <nav className="play-publicnav" aria-label="Site navigation">
-      <div className="play-publicnav__inner">
-        <Logo variant="wordmark" size="sm" href="/" ariaLabel="Accqui platform home" />
-        <div className="play-publicnav__links">
-          <Link href="/app">Rewards</Link>
-          <Link href="/partners">For partners</Link>
-          <Link href="/review">Renter reviews</Link>
-          <Link href="/story">Research</Link>
-          <Link href="/careers">Careers</Link>
-        </div>
-        {!hideSignIn && (
-          <Link href={signInHref} className="play-publicnav__signin">
-            {signInLabel} <span aria-hidden>→</span>
-          </Link>
-        )}
-      </div>
-    </nav>
-  );
+export function PublicNav({ signInLabel = "Sign in", signInHref, hideSignIn = false }: PublicNavProps) {
+  const surface = productSurface();
+  const defaultSignIn = surface === "rewards" ? "/auth/signin?next=/app" : publicProductHref("careers", "/auth/signin?next=/portal");
+  return <nav className="market-nav accqui-public-nav" aria-label="Site navigation">
+    <Logo variant="wordmark" size="sm" href={productHome(surface)} ariaLabel="Accqui home" />
+    <div className="market-nav__links">
+      <Link href={publicProductHref("rewards", "/rent-rewards")}>Rewards</Link>
+      <Link href={publicProductHref("main", "/events")}>Events</Link>
+      <Link href={publicProductHref("rewards", "/partners")}>For partners</Link>
+      <Link href={publicProductHref("main", "/review")}>Renter reviews</Link>
+      <Link href={publicProductHref("careers", "/careers")}>Careers</Link>
+    </div>
+    <div className="market-nav__actions">{!hideSignIn && <Link href={signInHref ?? defaultSignIn} className="market-button market-button--line">{signInLabel} <span aria-hidden>→</span></Link>}</div>
+  </nav>;
 }

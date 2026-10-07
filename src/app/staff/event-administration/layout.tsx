@@ -35,6 +35,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { FlaskConical, ShieldCheck, ShieldAlert } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
+import { ReadRetry } from "@/components/events/staff/ReadRetry";
 import {
   AdministrationError, StaffSessionRequired, administrationAccess, administrationMode,
   developmentActor, type AdministrationActor,
@@ -137,6 +138,7 @@ function NoGrant({ message }: { message: string }) {
   return (
     <div className="ev-journey ev-admin">
       <main className="ev-admin__main">
+        <Logo variant="wordmark" size="sm" href="/events" ariaLabel="Accqui Events" />
         <div className="ev-head">
           <span>Accqui event administration</span>
           <h1>You do not have access</h1>
@@ -162,6 +164,7 @@ function Unavailable({ message }: { message: string }) {
   return (
     <div className="ev-journey ev-admin">
       <main className="ev-admin__main">
+        <Logo variant="wordmark" size="sm" href="/events" ariaLabel="Accqui Events" />
         <div className="ev-head">
           <span>Accqui event administration</span>
           <h1>Not available just now</h1>
@@ -171,6 +174,8 @@ function Unavailable({ message }: { message: string }) {
           This is not a refusal: your sign-in may be perfectly good and unusable only because we
           could not check it. Try again shortly.
         </p>
+        <ReadRetry />
+        <p className="ev-note"><Link href="/events">Back to events</Link> · <a href="mailto:support@accqui.com">Contact support</a></p>
       </main>
     </div>
   );

@@ -10,6 +10,7 @@ import { authFlowOrigin } from "@/lib/auth/site-origin";
 import { browserIdentityMode } from "@/lib/auth/browser-identity-mode";
 import { identityPlatformCallbackDecision } from "@/lib/auth/end-user-auth-flow";
 import { productSignedInHome, productSurface } from "@/lib/product-surface";
+import { recoveryActionNext } from "@/lib/auth/recovery-navigation";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -39,6 +40,7 @@ export async function GET(request: Request) {
     mode,
     searchParams.get("mode") ?? undefined,
     searchParams.get("oobCode") ?? undefined,
+    { next: recoveryActionNext(searchParams.get("next") ?? undefined, searchParams.get("continueUrl") ?? undefined, origin), origin },
   );
   if (callback.kind === "redirect") {
     return NextResponse.redirect(new URL(callback.path, origin));

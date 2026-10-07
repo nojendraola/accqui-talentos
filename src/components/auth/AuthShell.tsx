@@ -15,6 +15,9 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { Archivo } from "next/font/google";
 import { Logo } from "@/components/ui/Logo";
+import { productSurface } from "@/lib/product-surface";
+import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
+import { authShellContext } from "@/lib/auth/shell-context";
 
 const archivo = Archivo({
   subsets: ["latin"],
@@ -37,72 +40,70 @@ interface AuthShellProps {
    * Optional — sensible default in signin/signup, omitted on forgot/reset.
    */
   legalNote?: ReactNode;
+  nextPath?: string;
 }
 
-export function AuthShell({ title, subtitle, children, legalNote }: AuthShellProps) {
+export function AuthShell({ title, subtitle, children, legalNote, nextPath = DEFAULT_NEXT }: AuthShellProps) {
+  const story = authShellContext(productSurface(), nextPath);
   return (
     <div className={`dsgn-play ${archivo.variable}`}>
       <a href="#main" className="play-skip">Skip to content</a>
       <main id="main" className="play-auth">
-        <aside className="play-auth__story" aria-label="What Accqui unlocks">
-          <Link href="/" className="play-auth__story-logo" aria-label="Accqui home">
+        <aside className="play-auth__story" aria-label={story.homeLabel}>
+          <Link href={story.home} className="play-auth__story-logo" aria-label={`${story.homeLabel} home`}>
             <Logo variant="wordmark" tone="paper" size="lg" asLink={false} />
           </Link>
 
           <div className="play-auth__story-copy">
             <p className="play-auth__eyebrow">
-              <span aria-hidden="true" /> Rent rewards + events
+              <span aria-hidden="true" /> {story.eyebrow}
             </p>
-            <h2>Your rent.<br /><em>More possibilities.</em></h2>
-            <p>
-              Earn points on eligible rent, use them with local partners and
-              put them towards event tickets—with £0 Accqui booking fees.
-            </p>
+            <h2>{story.title}<br /><em>{story.emphasis}</em></h2>
+            <p>{story.description}</p>
           </div>
 
           <div className="play-auth__product-preview" aria-hidden="true">
             <div className="play-auth__member-card">
               <div className="play-auth__member-topline">
                 <Logo variant="wordmark" tone="paper" size="sm" asLink={false} />
-                <span>MEMBER</span>
+                <span>{story.cardLabel}</span>
               </div>
               <div className="play-auth__member-copy">
-                <small>Rent status</small>
-                <strong>Points confirmed</strong>
+                <small>{story.cardSmall}</small>
+                <strong>{story.cardTitle}</strong>
               </div>
               <div className="play-auth__member-track"><span /></div>
             </div>
 
             <div className="play-auth__ticket-card">
-              <span className="play-auth__ticket-label">EVENT BOOKING</span>
-              <strong><small>£</small>0</strong>
-              <span>Accqui booking fee</span>
-              <small>Ticket price still applies</small>
+              <span className="play-auth__ticket-label">{story.sideLabel}</span>
+              <strong>{story.rewards ? <small>£</small> : null}{story.sideTitle}</strong>
+              <span>{story.sideDescription}</span>
+              <small>{story.sideSmall}</small>
             </div>
 
-            <span className="play-auth__coin play-auth__coin--one">A</span>
-            <span className="play-auth__coin play-auth__coin--two">A</span>
+            {story.rewards ? <><span className="play-auth__coin play-auth__coin--one">A</span><span className="play-auth__coin play-auth__coin--two">A</span></> : null}
           </div>
 
           <p className="play-auth__story-note">
-            Points are for eligible rewards and tickets, not cash withdrawal.
+            {story.note}
           </p>
         </aside>
 
         <section className="play-auth__form-panel">
           <header className="play-auth__topbar">
-            <Link href="/" className="play-auth__home-link">
+            <Link href={story.home} className="play-auth__home-link">
               <span aria-hidden="true" className="play-auth__home-link__arrow">←</span>
-              <span>Back to Accqui</span>
+              <span>Back to {story.homeLabel}</span>
             </Link>
           </header>
 
           <div className="play-auth__container">
             <div className="play-auth__hero">
-              <Link href="/" className="play-auth__mobile-logo" aria-label="Accqui home">
+              <Link href={story.home} className="play-auth__mobile-logo" aria-label={`${story.homeLabel} home`}>
                 <Logo variant="wordmark" size="lg" asLink={false} />
               </Link>
-              <p className="play-auth__form-kicker">Your Accqui account</p>
+              <p className="play-auth__form-kicker">{story.kicker}</p>
               <h1 className="play-auth__h1">{title}</h1>
               {subtitle ? <p className="play-auth__subtitle">{subtitle}</p> : null}
             </div>

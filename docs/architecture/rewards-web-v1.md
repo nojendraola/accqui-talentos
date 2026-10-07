@@ -1,5 +1,17 @@
 # Accqui Rewards web v1
 
+## Catalogue source continuation — 7 October 2026, local only
+
+Public marketing/detail pages and signed-in discovery share the existing GCP
+catalogue repository through their appropriately authorized API contracts. Both
+readers are uncached and paginated, with UUID links and server-derived reviewed
+artwork keys. No runtime static partner/offer fallback is permitted. Confirmed
+workspace writes invalidate the catalogue views; active browsing tabs refresh
+within about 30 seconds. Publication rules and financial authority are unchanged.
+See `../audits/catalogue-single-source-2026-10-07.md` for implementation and
+verification limits. Dated rollout notes below remain historical, not a current
+production claim.
+
 ## Current partner-location rollout — 13 September 2026
 
 Enabled browser acceptance passed in run `6542020f`. Two independent authenticated

@@ -14,6 +14,7 @@ function saveForm() {
   return form({ ...fields, reviewValidUntil: program.endsAt, limitsReviewed: "yes" });
 }
 beforeEach(() => { vi.resetAllMocks(); vi.stubEnv("REWARDS_MERCHANT_LOYALTY_ENABLED", "true");
+  vi.stubEnv("REWARDS_RENTER_CLUB_ENABLED", "true");
   mocks.redirect.mockImplementation((path: string) => { throw Object.assign(new Error("NEXT_REDIRECT"), { path }); }); });
 afterEach(() => { vi.unstubAllEnvs(); });
 describe("loyalty server actions", () => {
@@ -59,11 +60,21 @@ describe("loyalty server actions", () => {
     await expect(redeemLoyaltyReward({ status: "idle" }, redeemForm())).rejects.toMatchObject({ path: `/app/local-offers/${redemptionId}` });
     expect(mocks.redeem).toHaveBeenCalledWith(input); expect(mocks.revalidate).toHaveBeenCalledWith("/app/loyalty");
   });
-  it.each(["unavailable", "rent_unverified", "forbidden", "conflict", "authentication"] as const)("never confirms, redirects or updates progress on %s", async code => {
+  it.each(["unavailable", "rent_unverified", "forbidden", "conflict"] as const)("never confirms, redirects or updates progress on %s", async code => {
     mocks.redeem.mockRejectedValue(new MerchantLoyaltyError(code));
     const state = await redeemLoyaltyReward({ status: "idle" }, redeemForm());
     expect(state).toMatchObject({ status: "failed", retryable: code === "unavailable" });
     expect(mocks.redirect).not.toHaveBeenCalled(); expect(mocks.revalidate).not.toHaveBeenCalled();
+  });
+  it("reauthenticates at the exact loyalty destination without confirming an award", async () => {
+    mocks.redeem.mockRejectedValue(new MerchantLoyaltyError("authentication"));
+    await expect(redeemLoyaltyReward({ status: "idle" }, redeemForm())).rejects.toMatchObject({ path: "/auth/signin?reauth=1&next=%2Fapp%2Floyalty" });
+    expect(mocks.revalidate).not.toHaveBeenCalled();
+  });
+  it.each([undefined, "false", "1"])("refuses activation while the required Club confirmation surface is off (%s)", async flag => {
+    vi.stubEnv("REWARDS_RENTER_CLUB_ENABLED", flag);
+    expect(await redeemLoyaltyReward({ status: "idle" }, redeemForm())).toMatchObject({ status: "failed", message: expect.stringContaining("not open yet") });
+    expect(mocks.redeem).not.toHaveBeenCalled(); expect(mocks.redirect).not.toHaveBeenCalled();
   });
   it("preserves exact entitlement on explicit uncertain retry", async () => {
     mocks.redeem.mockRejectedValueOnce(new MerchantLoyaltyError("unavailable")).mockResolvedValueOnce(redemption());

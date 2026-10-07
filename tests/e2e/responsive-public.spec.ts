@@ -64,9 +64,26 @@ async function expectPublicPageReady(page: Page, path: (typeof PUBLIC_ROUTES)[nu
 
   if (path === "/rent-rewards") {
     await expect(page.getByRole("heading", { name: "Live partners and offers.", exact: true })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "Search partners", exact: true })).toBeVisible();
-    await expect(page.locator(".market-partner-card")).toHaveCount(16);
-    await expect(page.locator(".market-result-count")).toHaveText("16 places");
+    const catalogue = page.locator("[data-catalogue-state]");
+    await expect(catalogue).toBeVisible();
+    const state = await catalogue.getAttribute("data-catalogue-state");
+    if (state === "live") {
+      await expect(page.getByRole("textbox", { name: "Search partners", exact: true })).toBeVisible();
+      const count = await page.locator(".market-partner-card").count();
+      expect(count, "a live catalogue has published records").toBeGreaterThan(0);
+      await expect(page.locator(".market-result-count")).toHaveText(`${count} ${count === 1 ? "place" : "places"}`);
+    } else {
+      // A CI server has no live Rewards API. The accepted single-source design
+      // must show an honest empty/outage state, never its old static sixteen.
+      // Populated DTO/layout coverage lives in public-gcp-catalogue-ui.test.ts.
+      expect(["empty", "unavailable"]).toContain(state);
+      await expect(page.locator(".market-partner-card")).toHaveCount(0);
+      await expect(page.getByRole("textbox", { name: "Search partners", exact: true })).toHaveCount(0);
+      await expect(catalogue.getByRole("heading", {
+        name: state === "empty" ? "No partners are published yet." : "The partner catalogue is temporarily unavailable.",
+        exact: true,
+      })).toBeVisible();
+    }
     await expect(page.getByRole("heading", { name: "It might as well bring something back.", exact: true })).toBeVisible();
   } else if (path === "/auth/signin") {
     await expect(page.getByRole("textbox", { name: "Email", exact: true })).toBeVisible();
@@ -137,7 +154,7 @@ test.describe("Cookie banner at 360px", () => {
 test.describe("Rent Rewards render readiness at 1440px", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("content and overflow checks complete while partner logos are pending", async ({ page }) => {
+  test("content and overflow checks do not depend on partner logo readiness", async ({ page }) => {
     let releaseLogos!: () => void;
     const logosReleased = new Promise<void>((resolve) => { releaseLogos = resolve; });
     let pendingLogos = 0;
@@ -149,13 +166,21 @@ test.describe("Rent Rewards render readiness at 1440px", () => {
     });
 
     try {
-      const logoRequested = page.waitForRequest("**/partner-logos/*.png");
       await page.goto("/rent-rewards", { waitUntil: "domcontentloaded" });
-      await page.locator(".market-partner-card").first().scrollIntoViewIfNeeded();
-      await logoRequested;
       await expectPublicPageReady(page, "/rent-rewards");
       await expectNoHorizontalOverflow(page, "/rent-rewards", 1440);
-      expect(pendingLogos, "logo requests remain pending after the UI checks").toBeGreaterThan(0);
+      const state = await page.locator("[data-catalogue-state]").getAttribute("data-catalogue-state");
+      if (state === "live") {
+        await page.locator(".market-partner-card").first().scrollIntoViewIfNeeded();
+        // Official artwork is optional; a published venue without it is valid.
+        // Intercept any requests, but never wait for an image that is absent.
+        if (await page.locator('.market-showcase-logo img[src^="/partner-logos/"]').count() > 0) {
+          await expect.poll(() => pendingLogos, { message: "published logo requests can stay pending while the page is usable" }).toBeGreaterThan(0);
+        }
+      } else {
+        expect(["empty", "unavailable"]).toContain(state);
+        expect(pendingLogos).toBe(0);
+      }
     } finally {
       releaseLogos();
       await page.unrouteAll({ behavior: "wait" });

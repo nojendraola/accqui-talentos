@@ -39,7 +39,8 @@ test.describe("Signed-out access to auth-gated portal routes", () => {
       // either `?next=/portal/feedback` or `?next=%2Fportal%2Ffeedback`;
       // both decode to the same query value when read by the receiving
       // page via URLSearchParams.get("next").
-      const url = new URL(location, "http://localhost:3000");
+      const url = new URL(location, response.url());
+      expect(url.origin).toBe(new URL(response.url()).origin);
       expect(url.pathname).toBe("/auth/signin");
       expect(url.searchParams.get("next")).toBe(next);
     });
@@ -81,29 +82,50 @@ test.describe("Public routes remain public", () => {
 });
 
 test.describe("Admin route bounces unauthenticated visitors", () => {
-  // /admin layout calls redirect("/") for non-admins; sub-routes inherit.
-  // The redirect uses Next's redirect() which returns 307.
+  // The layout checks identity before reading the admin profile. Signed-out
+  // requests get 401 or sign-in with the guarded path preserved. Streaming
+  // redirects can include that /admin path in a Next redirect hint.
   for (const path of ["/admin", "/admin/applications", "/admin/settings"]) {
     test(`${path} signed-out → does not expose admin shell`, async ({
       request,
+      page,
     }) => {
       const response = await unfollowedGet(request, path);
-      // Either 307 to / OR 200 with the public homepage content.
-      // (Next's redirect() in a server component renders the destination
-      // server-side in some configurations.) Both are acceptable —
-      // critical is that the admin Navy/Gold chrome is NOT served.
+      expect([200, 307, 401]).toContain(response.status());
+      const body = await response.text();
+      // Parse inert HTML so route names in RSC scripts or redirect hints are
+      // not mistaken for rendered admin UI or applicant/account data.
+      const markup = await page.evaluate((html) => {
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        const refresh = doc.querySelector('meta[http-equiv="refresh"]')?.getAttribute("content");
+        return {
+          redirect: refresh?.match(/^\s*\d+(?:\.\d+)?;\s*url=(.+)$/i)?.[1] ?? null,
+          adminShell: doc.querySelector('a.admin-skip, a[aria-label="Admin dashboard"], nav[aria-label="Admin"], [data-brand="rewards-workspace"]') !== null,
+          adminData: doc.querySelector('#applications-search, form[action="/admin/applications"]') !== null,
+          headings: Array.from(doc.querySelectorAll("h1, h2"), (heading) => heading.textContent?.trim()),
+        };
+      }, body);
+      expect(markup.adminShell).toBe(false);
+      expect(markup.adminData).toBe(false);
+      for (const heading of ["Dashboard", "Total applications", "Recent applications", "Applications", "Settings", "Your account"]) {
+        expect(markup.headings).not.toContain(heading);
+      }
+
+      let location = markup.redirect;
       if (response.status() === 307) {
-        const location = response.headers()["location"];
+        location = response.headers()["location"];
         expect(location).toBeDefined();
-        // Must redirect to "/" or to /auth/signin — anywhere except an
-        // admin page.
-        expect(location).not.toContain("/admin");
-      } else {
-        expect(response.status()).toBe(200);
-        const body = await response.text();
-        // Admin layout markers should not appear.
-        expect(body).not.toContain("Accqui TalentOS</span>");
-        expect(body).not.toContain("admin-skip");
+      } else if (response.status() === 200) {
+        // A successful HTTP response still must contain the streamed sign-in
+        // redirect; an arbitrary public page is not proof of the auth guard.
+        expect(location).not.toBeNull();
+      }
+      if (location) {
+        const url = new URL(location, response.url());
+        expect(url.origin).toBe(new URL(response.url()).origin);
+        expect(url.pathname).toBe("/auth/signin");
+        expect([...url.searchParams.entries()]).toEqual([["next", path]]);
+        expect(url.hash).toBe("");
       }
     });
   }

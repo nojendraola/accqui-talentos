@@ -48,7 +48,7 @@ export async function WonVouchers() {
       const logo = findDeskPartner(voucher.partnerId)?.logo;
       const details = passDetails(voucher.offerKey, voucher.terms);
       return <article className="won-pass" key={voucher.id}>
-        <header><img className="won-pass__brand" src="/logo-lockup-ink.png" alt="Accqui" width={965} height={268} /><span>Your local reward</span></header>
+        <header><img className="won-pass__brand" src="/accqui-logo.svg" alt="Accqui" width={490} height={154} /><span>Your local reward</span></header>
         <div className="won-pass__route"><div><small>Partner business</small><b>{voucher.partnerName}</b></div>{logo ? <img className="won-pass__partner-logo" src={logo.src} alt="" width={logo.width} height={logo.height} /> : null}</div>
         <dl>
           <div><dt>Discount</dt><dd>{voucher.offerTitle}</dd></div>

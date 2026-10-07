@@ -25,6 +25,7 @@ import {
   formatPence,
   formatPoints,
   isOnSale,
+  saleState,
   purchasableQuantity,
 } from "@/lib/events/preview-fixtures";
 import { findCatalogueEvent } from "@/lib/events/catalogue";
@@ -81,8 +82,7 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
         <Info size={30} aria-hidden />
         <h2>These tickets are no longer available</h2>
         <p>
-          This event stopped selling while you were choosing. Nothing has been charged
-          and no points have been spent.
+          {saleState(event).message} Check any existing order before starting another booking.
         </p>
         <Link className="ev-cta" href="/app/events">
           Back to events
@@ -271,13 +271,7 @@ export default async function CheckoutPage({ params, searchParams }: Props) {
           )}
           <p className="ev-note" style={{ marginTop: 10, textAlign: "center" }}>
             {canReserve
-              ? balance.mode === "live" && balance.source === "rewards-service"
-                ? "This holds real inventory in PostgreSQL and places a points hold in the "
-                  + "local Rewards service (development identity and database). It charges "
-                  + "nothing here and issues no ticket."
-                : "This holds real inventory in PostgreSQL and places a points hold with the "
-                  + "development Rewards adapter. It charges nothing here, issues no ticket, "
-                  + "and spends nothing in the real Rewards ledger."
+              ? "This reserves tickets at the accepted price and holds any applied points for this order. Payment and ticket issuance are separate steps."
               : "This button charges nothing and spends no points."}
           </p>
         </aside>

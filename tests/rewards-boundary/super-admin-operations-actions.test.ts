@@ -90,9 +90,21 @@ describe("Super Admin catalogue operation actions", () => {
 
   it("blocks a forged direct editor action before parsing or downstream access", async () => {
     vi.stubEnv("REWARDS_SUPER_ADMIN_OPERATIONS_ENABLED", "false");
-    await expect(updateAdminBusinessProfile(new FormData())).rejects.toThrow("redirect:/admin/rewards/partners?error=disabled");
+    await expect(updateAdminBusinessProfile(new FormData())).resolves.toMatchObject({ status: "failed", message: expect.stringContaining("switched off") });
     expect(mocks.requireSuperAdmin).not.toHaveBeenCalled();
     expect(mocks.server).not.toHaveBeenCalled();
     expect(mocks.runAdminCommand).not.toHaveBeenCalled();
+  });
+
+  it("retains the request and key after a lost acknowledgement and refuses changed retries", async () => {
+    mocks.runAdminCommand.mockResolvedValue({ state: "unavailable" });
+    const uncertain = await adminCommandAction(initial, commandForm());
+    expect(uncertain).toMatchObject({ status: "unknown", idempotencyKey: key, retry: { type: "catalogue.partner.publish", resourceId: partnerId } });
+    expect(uncertain.message).not.toMatch(/Nothing was changed|did not save/);
+    await adminCommandAction(uncertain, commandForm());
+    expect(mocks.runAdminCommand).toHaveBeenCalledTimes(2);
+    const changed = commandForm(); changed.set("resourceId", actorId);
+    await expect(adminCommandAction(uncertain, changed)).resolves.toMatchObject({ status: "unknown", idempotencyKey: key });
+    expect(mocks.runAdminCommand).toHaveBeenCalledTimes(2);
   });
 });

@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { supabaseServer } from "@/lib/supabase/server";
 import { ROLE_LABELS } from "@/lib/constants/roles";
 import { StatusBadge } from "@/components/admin/StatusBadge";
+import { ReadUnavailable } from "@/components/admin/ReadUnavailable";
 import type { ApplicationStatus } from "@/lib/admin/status";
 
 // Server-rendered on demand. This page reads Supabase, so prerendering it at
@@ -31,11 +32,11 @@ async function getStats(supabase: Awaited<ReturnType<typeof supabaseServer>>) {
   ]);
 
   return {
-    total: total.count ?? 0,
-    new: fresh.count ?? 0,
-    shortlisted: shortlisted.count ?? 0,
-    interview: interview.count ?? 0,
-    accepted: accepted.count ?? 0,
+    total: total.error ? null : total.count,
+    new: fresh.error ? null : fresh.count,
+    shortlisted: shortlisted.error ? null : shortlisted.count,
+    interview: interview.error ? null : interview.count,
+    accepted: accepted.error ? null : accepted.count,
   };
 }
 
@@ -71,7 +72,7 @@ export default async function AdminDashboardPage() {
   // express, so it links to the dedicated Interviews page instead.
   const cards: {
     label: string;
-    value: number;
+    value: number | null;
     href: string;
     /** Gold accent for the actionable queue (only when non-empty). */
     accent?: boolean;
@@ -105,7 +106,7 @@ export default async function AdminDashboardPage() {
             className={[
               "rounded-[var(--radius-card)] border border-[var(--border)] bg-white p-5 shadow-[0_1px_2px_rgba(12,35,72,0.04)] transition-colors hover:border-[var(--brand-gold)]/40",
               card.wide ? "col-span-2 sm:col-span-1" : "",
-              card.accent && card.value > 0
+              card.accent && card.value !== null && card.value > 0
                 ? "border-l-2 border-l-[var(--brand-gold)]"
                 : "",
             ]
@@ -116,7 +117,7 @@ export default async function AdminDashboardPage() {
               {card.label}
             </p>
             <p className="mt-2 text-3xl font-semibold tabular-nums text-[var(--brand-navy)]">
-              {card.value}
+              {card.value === null ? <span className="text-sm">Unavailable</span> : card.value}
             </p>
           </Link>
         ))}
@@ -136,7 +137,7 @@ export default async function AdminDashboardPage() {
           </Link>
         </div>
 
-        {recentRows.length === 0 ? (
+        {recent.error ? <ReadUnavailable subject="recent applications" /> : recentRows.length === 0 ? (
           <p className="px-6 pb-6 text-sm text-[var(--brand-gray-admin)]">
             No applications submitted yet.
           </p>

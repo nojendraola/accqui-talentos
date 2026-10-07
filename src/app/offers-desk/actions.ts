@@ -16,6 +16,7 @@ import {
   revokeDeskAccess,
   updateRecipientContact,
   voidVoucher,
+  type RecipientRow,
 } from "@/lib/offers-desk/repository";
 import {
   parseContact,
@@ -42,11 +43,12 @@ export type DeskActionState = {
   nextResendKey?: string;
   /** The email or phone is already on the desk, so nothing was saved. */
   duplicate?: boolean;
+  duplicatePeople?: RecipientRow[];
 };
 
 function failure(error: unknown): DeskActionState {
   if (error instanceof DeskAccessError || error instanceof DeskError) return { ok: false, message: error.message };
-  return { ok: false, message: "Something went wrong. Nothing was saved; please try again." };
+  return { ok: false, message: "We could not confirm the result. Check the existing record before repeating this action." };
 }
 
 const summarise = (vouchers: { code: string; offerKey: string }[]): IssuedSummary[] => vouchers.map((voucher) => {
@@ -85,11 +87,15 @@ async function issueToNewPerson(form: FormData): Promise<DeskActionState> {
     if (form.get("differentPerson") !== "on") {
       const duplicates = await findDuplicateRecipients(person.value, submitted.value);
       if (duplicates.length > 0) {
+        // Fetch the authorized matches by ID; they may be outside the latest
+        // 500-row list. Never tell staff to search a page that cannot hold them.
+        const matches = (await Promise.all(duplicates.slice(0, 20).map(id => getRecipient(id)))).filter((person): person is RecipientRow => Boolean(person));
         // Refresh the desk so the person they match is on screen to add the offers to.
         revalidatePath("/offers-desk");
         return {
           ok: false,
           duplicate: true,
+          duplicatePeople: matches,
           message: "This email or phone number is already on the desk. Add the offers to that person, or tick “This is a different person”.",
           nextSubmissionKey: retryKey,
         };
@@ -128,12 +134,12 @@ async function addToPersonOnDesk(form: FormData): Promise<DeskActionState> {
     if (!person) return { ok: false, message: "That person could not be found. Reload the page.", nextSubmissionKey: retryKey };
 
     const issued = await addVouchers(ctx, person.id, offers.value);
-    await markRecipientFlags(person.id, parseFlags(form));
+    const flagsSaved = await markRecipientFlags(person.id, parseFlags(form)).then(() => true, () => false);
     const email = await emailVouchers(person, issued);
     revalidatePath("/offers-desk");
     return {
       ok: true,
-      message: `Added to ${person.fullName ?? "their record"}. ${emailMessage[email]}`,
+      message: `Vouchers saved. ${emailMessage[email]}${flagsSaved ? "" : " The activity ticks could not be confirmed; check them separately. Do not issue these vouchers again."}`,
       issued: summarise(issued),
       email,
       nextSubmissionKey: randomUUID(),

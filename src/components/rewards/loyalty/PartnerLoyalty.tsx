@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { PartnerLoyaltyEditor } from "./PartnerLoyaltyEditor";
 import { PartnerLoyaltySources } from "./PartnerLoyaltySources";
-import { LoyaltyUnavailable } from "./MemberLoyalty";
+import { partnerPortalHref } from "@/app/partners/portal/navigation";
 import { loyaltyWhen } from "@/lib/rewards/merchant-loyalty-contract";
 import type { PartnerLoyaltyResult } from "@/lib/rewards/merchant-loyalty-partner";
 
-export function PartnerLoyalty({ result, newProgramId }: { result: PartnerLoyaltyResult; newProgramId: string }) {
-  if (result.state !== "ready") return <LoyaltyUnavailable code={result.state} partner />;
+export function PartnerLoyalty({ result, newProgramId, recoveryHref = "/partners/portal/loyalty" }: { result: PartnerLoyaltyResult; newProgramId: string; recoveryHref?: string }) {
+  if (result.state !== "ready") return <section className="partner-panel merchant-loyalty"><h1>Merchant loyalty</h1><p role="status">{result.state === "disabled" ? "Merchant loyalty is not open yet." : result.state === "forbidden" ? "You do not have access to this business’s loyalty programs." : result.state === "invalid" ? "Choose a valid business to continue." : "Loyalty progress is temporarily unavailable."}</p><p>No rewards or progress have been estimated.</p><Link href={recoveryHref}>Reload loyalty</Link></section>;
   const latest = new Map<string, number>();
   for (const { program } of result.items) latest.set(program.programId, Math.max(latest.get(program.programId) ?? 0, program.version));
   return <section className="merchant-loyalty">
@@ -28,8 +28,8 @@ export function PartnerLoyalty({ result, newProgramId }: { result: PartnerLoyalt
       </article>;
     })}</div>
     {result.canEdit ? <details><summary>Create another program</summary><PartnerLoyaltyEditor partnerId={result.partnerId} programId={newProgramId} offerOptions={result.offerOptions} /></details> : <p>Owner or manager access is required to submit a program and merchant review.</p>}
-    <p><Link href="/partners/portal/offers">Review business offers</Link></p>
-    <p><Link href="/partners/portal/validate">Confirm a member’s benefit in the existing validation workspace</Link></p>
+    <p><Link href={partnerPortalHref("/partners/portal/offers", result.partnerId)}>Review business offers</Link></p>
+    <p><Link href={partnerPortalHref("/partners/portal/validate", result.partnerId)}>Confirm a member’s benefit in the existing validation workspace</Link></p>
     <PartnerLoyaltySources partnerId={result.partnerId} sources={result.sources} canEdit={result.canEdit} />
   </section>;
 }

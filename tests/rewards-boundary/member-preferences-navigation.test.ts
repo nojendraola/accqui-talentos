@@ -35,12 +35,14 @@ import { proxy, config } from "@/proxy";
 import RewardsLayout from "@/app/app/layout";
 
 const header = "x-accqui-member-preferences-path";
+const navigationHeader = "x-accqui-navigation-return-path";
 const base = "https://web.example.test";
 const onboard = (next = "/app/referrals") => `/app/preferences?mode=onboarding&next=${encodeURIComponent(next)}`;
 function child() { mocks.child(); return createElement("p", null, "PRIVATE_MEMBER_CONTENT"); }
 function request(path: string, options: { method?: string; spoof?: string } = {}) {
   return new NextRequest(`${base}${path}`, { method: options.method ?? "GET", headers: {
     [header]: options.spoof ?? "https://evil.example.test/admin",
+    [navigationHeader]: "/admin/rewards?token=untrusted-client-value",
     authorization: "synthetic-application-header", cookie: "existing=synthetic",
   } });
 }
@@ -82,6 +84,29 @@ beforeEach(async () => {
   mocks.store.mockReturnValue({});
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+
+describe("general proxy navigation handoff integrates with protected layouts", () => {
+  it.each(["GET", "HEAD"])("uses the actual %s deep path, not the incoming hint", async method => {
+    const path = "/app/vouchers/00000000-0000-4000-8000-000000000001";
+    const response = await proxy(request(`${path}?token=private`, { method }));
+    expect(upstream(response).get(navigationHeader)).toBe(path);
+    expect(response.headers.has(navigationHeader)).toBe(false);
+    await redirected(response, `/auth/signin?next=${encodeURIComponent(path)}`);
+  });
+  it.each(["POST", "PUT", "OPTIONS"])("strips client hints and does not stamp a navigation return for %s", async method => {
+    const response = await proxy(request("/app/rent", { method }));
+    expect(upstream(response).has(navigationHeader)).toBe(false);
+  });
+  it("leaves preferences exclusively with its stricter gated projection", async () => {
+    const response = await proxy(request(onboard()));
+    expect(upstream(response).has(navigationHeader)).toBe(false);
+    expect(upstream(response).get(header)).toBe(onboard());
+  });
+  it("does not carry a spoofed protected destination from a public page", async () => {
+    const response = await proxy(request("/rent-rewards?token=private"));
+    expect(upstream(response).has(navigationHeader)).toBe(false);
+  });
+});
 
 describe("proxy-owned preferences return path", () => {
   it.each(["GET", "HEAD"])("preserves actual onboarding/referral intent on %s, ignoring spoofed headers", async (method) => {
@@ -147,11 +172,11 @@ describe("proxy-owned preferences return path", () => {
     expect(upstream(await proxy(request(onboard(), { method, spoof: onboard() }))).has(header)).toBe(false);
   });
 
-  it("keeps the exact historical redirect and avoids headers when the feature is off", async () => {
+  it("keeps the historical fallback while checking the independent navigation header when the feature is off", async () => {
     mocks.enabled.mockReturnValue(false);
     const response = await proxy(request(onboard(), { spoof: onboard() }));
     expect(upstream(response).has(header)).toBe(false);
-    await redirected(response); expect(mocks.headers).not.toHaveBeenCalled();
+    await redirected(response); expect(mocks.headers).toHaveBeenCalledTimes(1);
   });
 
   it("uses the actual draft gate even with runtime flag true, not a new bypass", async () => {
@@ -159,7 +184,7 @@ describe("proxy-owned preferences return path", () => {
     mocks.enabled.mockImplementation(actual.isMemberConsentFlowEnabled);
     const response = await proxy(request(onboard(), { spoof: onboard() }));
     expect(upstream(response).has(header)).toBe(false); await redirected(response);
-    expect(mocks.headers).not.toHaveBeenCalled();
+    expect(mocks.headers).toHaveBeenCalledTimes(1);
   });
 
   it("keeps platform write freeze ahead of any downstream rendering or auth work", async () => {

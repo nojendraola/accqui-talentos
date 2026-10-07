@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LoyaltyRedeem } from "./LoyaltyRedeem";
 import { loyaltyWhen, type MemberLoyalty as MemberLoyaltyData, type LoyaltyFailure } from "@/lib/rewards/merchant-loyalty-contract";
+import { isRenterClubEnabled } from "@/lib/rewards/renter-club-contract";
 
 export function LoyaltyUnavailable({ code, partner = false }: { code: LoyaltyFailure; partner?: boolean }) {
   const message = code === "disabled" ? "Merchant loyalty is not open yet."
@@ -14,6 +15,7 @@ export function LoyaltyUnavailable({ code, partner = false }: { code: LoyaltyFai
 }
 
 export function MemberLoyalty({ data, serverNow }: { data: MemberLoyaltyData; serverNow: number }) {
+  const clubEnabled = isRenterClubEnabled();
   return <div className="renter-club merchant-loyalty">
     <div className="rewards-page-head"><div><span>Renter club</span><h1>Your merchant loyalty.</h1><p>Track qualifying benefits reported as honoured by businesses and use your earned rewards.</p></div></div>
     <p>Business confirmation records a benefit being honoured. It does not verify a purchase, payment or sales. Customer spending declarations do not add progress.</p>
@@ -36,13 +38,14 @@ export function MemberLoyalty({ data, serverNow }: { data: MemberLoyaltyData; se
                 <h3>Earned reward · cycle {entitlement.cycle}</h3>
                 <p>Earned <time dateTime={entitlement.earnedAt}>{loyaltyWhen(entitlement.earnedAt)}</time></p>
                 <p>Use before <time dateTime={entitlement.expiresAt}>{loyaltyWhen(entitlement.expiresAt)}</time></p>
-                {entitlement.status === "issued" && entitlement.redemptionId ? <><p>Activation recorded. Business honour is tracked separately.</p><Link className="renter-club__button" href={`/app/local-offers/${entitlement.redemptionId}`}>View recorded activation</Link></>
+                {entitlement.status === "issued" && entitlement.redemptionId ? <><p>Activation recorded. Business honour is tracked separately.</p>{clubEnabled ? <Link className="renter-club__button" href={`/app/local-offers/${entitlement.redemptionId}`}>View recorded activation</Link> : <p>Activation confirmation is not open here yet. Contact support if you need help with this recorded reward.</p>}</>
                   : expired ? <p>The earning record remains; its redemption window has ended.</p>
+                    : !clubEnabled ? <p>Loyalty activation is not open yet. Your recorded progress is still shown.</p>
                     : <LoyaltyRedeem programId={program.programId} version={program.version} entitlement={entitlement} />}
               </article>;
             })}</div>
           </section>;
         })}
-    <Link className="renter-club__text-link" href="/app/local-offers">Your local offer history →</Link>
+    {clubEnabled ? <Link className="renter-club__text-link" href="/app/local-offers">Your local offer history →</Link> : null}
   </div>;
 }

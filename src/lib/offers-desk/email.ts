@@ -4,6 +4,7 @@ import { sendTemplateWithResult } from "@/lib/email/resend";
 import { DESK_RETENTION_MONTHS, VOUCHER_VALID_UNTIL_LABEL, findDeskOffer, findDeskPartner, passDetails } from "./catalogue";
 import { voucherEmailKey } from "./email-key";
 import { setEmailStatus, type IssuedVoucher } from "./repository";
+import { publicProductHref } from "@/lib/public-navigation";
 
 // Emails a person the vouchers they were just given, or resends them. Sent only
 // after the vouchers are saved, only when there is an address and the person
@@ -48,7 +49,7 @@ export async function emailVouchers(recipient: {
         ...(partner?.logo ? { logo: { url: `${SITE}${partner.logo.src}`, width: partner.logo.width, height: partner.logo.height } } : {}),
       };
     }),
-    portalUrl: `${SITE}/app`,
+    portalUrl: new URL(publicProductHref("rewards", "/app"), SITE).href,
     retentionNote: RETENTION_NOTE,
     supportEmail: "support@accqui.com",
   }, {

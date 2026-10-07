@@ -19,11 +19,11 @@ const messages = {
   invalid: ["Choose a valid report", "Select a business and a discovery period of 7, 30 or 90 days."],
 } as const;
 
-export function PartnerPerformanceReport({ result }: { result: PartnerReportResult }) {
+export function PartnerPerformanceReport({ result, recoveryHref = reportPath }: { result: PartnerReportResult; recoveryHref?: string }) {
   if (result.state !== "ready") return <section className="partner-report" aria-labelledby="partner-report-title">
     <span className="portal-kicker">Partner performance</span><h1 id="partner-report-title">Performance reports</h1>
     <div className="pr-panel" role="status"><h2>{messages[result.state][0]}</h2><p>{messages[result.state][1]}</p>
-      <a className="pr-button" href={reportPath}>Reload reports</a><p>No figures have been estimated.</p>
+      <a className="pr-button" href={recoveryHref}>Reload reports</a><p>No figures have been estimated.</p>
     </div>
   </section>;
   const { report, businesses, hasMoreBusinesses } = result;

@@ -23,6 +23,7 @@ import {
   artworkStyle,
   formatPence,
   isOnSale,
+  saleState,
   purchasableQuantity,
   remaining,
 } from "@/lib/events/preview-fixtures";
@@ -104,12 +105,11 @@ export default async function EventDetailPage({ params }: Props) {
             </div>
           ) : null}
 
-          {event.status === "SALES_CLOSED" ? (
+          {!onSale && saleState(event).kind !== "sold_out" ? (
             <div className="ev-banner ev-banner--closed" role="status">
               <Info size={17} aria-hidden />
               <div>
-                <b>Sales have closed</b> for this event. The door list is final. If you
-                already have tickets, they are still valid and are in{" "}
+                <b>{saleState(event).message}</b> Check issued tickets and their entry status in{" "}
                 <Link href="/app/events/tickets">My tickets</Link>.
               </div>
             </div>

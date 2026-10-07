@@ -23,16 +23,16 @@ const PLAY_INK = "#111111";
 const PLAY_BLUE = "#2D5BFF";
 const PLAY_MUTED = "#6B675F";
 const BRAND_LOCKUP_URL = "https://accqui.com/logo-wide-1200.png";
-/** The horizontal lockup flattened onto white, so it stays visible when an email app darkens the message. 448×124. */
-const BRAND_LOCKUP_ON_WHITE_URL = "https://accqui.com/logo-lockup-ink-on-white.png";
+/** Exact 2× raster of the supplied accqui-logo.svg (980×308), flattened onto white for email clients. */
+const VOUCHER_LOCKUP_ON_WHITE_URL = "https://accqui.com/accqui-logo-email-on-white.png";
 
 /** Standard email header with the wide horizontal Accqui lockup. */
-function emailHeader(eyebrow: string, accentColor: string = PLAY_BLUE): string {
+function emailHeader(eyebrow: string, accentColor: string = PLAY_BLUE, lockupUrl: string = BRAND_LOCKUP_URL): string {
   return `
     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 32px;">
       <tr>
         <td align="center" style="padding:0 0 16px;">
-          <img src="${BRAND_LOCKUP_URL}" alt="Accqui" width="240" style="display:block;max-width:240px;height:auto;border:0;outline:none;text-decoration:none;" />
+          <img src="${lockupUrl}" alt="Accqui" width="240" style="display:block;max-width:240px;height:auto;border:0;outline:none;text-decoration:none;" />
         </td>
       </tr>
       <tr>
@@ -1529,7 +1529,7 @@ const offerVouchers: EmailTemplate = {
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 22px;background:#ffffff;border:1px solid #E4E0D8;border-radius:16px;">
         <tr><td style="padding:16px 20px;border-bottom:1px solid #E4E0D8;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-            <td style="line-height:0;font-size:0;"><img src="${BRAND_LOCKUP_ON_WHITE_URL}" alt="Accqui" width="112" height="31" style="width:112px;height:31px;border:0;outline:none;text-decoration:none;" /></td>
+            <td style="line-height:0;font-size:0;"><img src="${VOUCHER_LOCKUP_ON_WHITE_URL}" alt="Accqui" width="112" height="35" style="width:112px;height:35px;border:0;outline:none;text-decoration:none;" /></td>
             <td align="right" style="font-size:12px;font-weight:800;letter-spacing:0.14em;color:${PLAY_INK};">BOARDING PASS &#9992;</td>
           </tr></table>
         </td></tr>
@@ -1575,7 +1575,7 @@ const offerVouchers: EmailTemplate = {
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
     <div style="max-width:560px;margin:0 auto;padding:44px 22px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
-      ${emailHeader("Accqui · Rent Rewards", PLAY_BLUE)}
+      ${emailHeader("Accqui · Rent Rewards", PLAY_BLUE, VOUCHER_LOCKUP_ON_WHITE_URL)}
       <h1 style="margin:0 0 14px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
         ${vouchers.length === 1 ? "You've won a partner offer" : `You've won ${vouchers.length} partner offers`}
       </h1>

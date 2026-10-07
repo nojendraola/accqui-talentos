@@ -18,6 +18,7 @@ import {
   verifyIdentityPlatformPasswordResetCode,
 } from "@/lib/auth/identity-platform-browser";
 import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
+import { recoveryHref } from "@/lib/auth/recovery-navigation";
 
 type Status =
   | { kind: "idle" }
@@ -32,10 +33,12 @@ export function ResetPasswordForm({
   identity = { mode: "supabase", identityPlatform: null },
   actionMode,
   oobCode,
+  nextPath = DEFAULT_NEXT,
 }: {
   identity?: BrowserIdentityBootstrap;
   actionMode?: string;
   oobCode?: string;
+  nextPath?: string;
 }) {
   const router = useRouter();
   const authority = passwordResetAuthority(identity.mode);
@@ -122,7 +125,7 @@ export function ResetPasswordForm({
       }
 
       try {
-        const r = await updatePasswordAction(password);
+        const r = await updatePasswordAction(password, nextPath);
         if (!r.ok) {
           setStatus({ kind: "error", message: r.message });
           return;
@@ -147,7 +150,7 @@ export function ResetPasswordForm({
       <div role="alert" className="play-auth__success">
         <div className="play-auth__success-title">This reset link can&apos;t be used.</div>
         <p className="play-auth__success-body">It may have expired or already been used.</p>
-        <Link href="/auth/forgot" className="play-auth__textlink">
+        <Link href={recoveryHref("/auth/forgot", nextPath, "https://accqui.com")} className="play-auth__textlink">
           Request a new link
         </Link>
       </div>
@@ -159,7 +162,7 @@ export function ResetPasswordForm({
       <div role="alert" className="play-auth__success">
         <div className="play-auth__success-title">Password reset is temporarily unavailable.</div>
         <p className="play-auth__success-body">Please try again shortly.</p>
-        <Link href="/auth/signin" className="play-auth__textlink">
+        <Link href={recoveryHref("/auth/signin", nextPath, "https://accqui.com", { reauth: true })} className="play-auth__textlink">
           Back to sign-in
         </Link>
       </div>
@@ -171,7 +174,7 @@ export function ResetPasswordForm({
       <div role="status" aria-live="polite" className="play-auth__success">
         <div className="play-auth__success-title">Password updated.</div>
         <p className="play-auth__success-body">Sign in with your new password.</p>
-        <Link href="/auth/signin?reset=success" className="play-btn play-btn-primary play-auth__submit">
+        <Link href={recoveryHref("/auth/signin", nextPath, "https://accqui.com", { reauth: true, resetSuccess: true })} className="play-btn play-btn-primary play-auth__submit">
           Continue to sign-in
         </Link>
       </div>

@@ -5,6 +5,7 @@ import { authFlowOrigin } from "@/lib/auth/site-origin";
 import { browserIdentityMode } from "@/lib/auth/browser-identity-mode";
 import { identityPlatformCallbackDecision } from "@/lib/auth/end-user-auth-flow";
 import { productSignedInHome, productSurface } from "@/lib/product-surface";
+import { recoveryActionNext } from "@/lib/auth/recovery-navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ export async function GET(request: Request) {
     browserIdentityMode(),
     url.searchParams.get("mode") ?? undefined,
     url.searchParams.get("oobCode") ?? undefined,
+    { next: recoveryActionNext(url.searchParams.get("next") ?? undefined, url.searchParams.get("continueUrl") ?? undefined, origin), origin },
   );
   if (decision.kind === "redirect") {
     return NextResponse.redirect(new URL(decision.path, origin));

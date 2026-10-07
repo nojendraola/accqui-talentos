@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { ArrowUpRight, Building2, CalendarDays, ChevronRight, FileCheck2, Gift, LayoutDashboard, LogOut, Mail, Menu, ReceiptText, Search, Settings2, ShieldCheck, Users, X, type LucideIcon } from "lucide-react";
@@ -40,22 +40,35 @@ export function RewardsAdminShell({ children, displayName, operationsEnabled, de
   const searchRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLButtonElement>(null);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
+  const searchOpenerRef = useRef<HTMLElement | null>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const [mobile, setMobile] = useState(false);
   const navigation = rewardsWorkspaceNavigation(merchantLoyalty);
   const active = workspaceDestination(pathname, navigation);
-  const closeSearch = () => { setSearchOpen(false); searchButtonRef.current?.focus(); };
+  const closeSearch = useCallback(() => {
+    setSearchOpen(false);
+    const opener = searchOpenerRef.current;
+    const target = opener?.isConnected && !opener.closest('[inert]') ? opener : searchButtonRef.current;
+    target?.focus();
+    if (document.activeElement !== target) searchButtonRef.current?.focus();
+    searchOpenerRef.current = null;
+  }, []);
+  const openSearch = useCallback(() => {
+    searchOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSearchOpen(true);
+  }, []);
   const closeMenu = () => { setMenuOpen(false); menuRef.current?.focus(); };
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault(); setSearchOpen((value) => !value);
+        event.preventDefault();
+        if (searchOpen) closeSearch(); else openSearch();
       }
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, []);
+  }, [searchOpen, closeSearch, openSearch]);
 
   useEffect(() => { if (searchOpen) searchRef.current?.focus(); }, [searchOpen]);
   useEffect(() => {
@@ -108,7 +121,7 @@ export function RewardsAdminShell({ children, displayName, operationsEnabled, de
       <header className="rw-topbar">
         <button ref={menuRef} type="button" className="rw-mobile-toggle" aria-expanded={menuOpen} aria-controls="rewards-workspace-navigation" onClick={() => setMenuOpen((value) => !value)} aria-label="Open workspace navigation"><Menu size={22} /></button>
         <div className="rw-breadcrumb"><span>Accqui</span><ChevronRight size={14} aria-hidden /><strong>{active?.label ?? "Workspace"}</strong></div>
-        <button ref={searchButtonRef} className="rw-search-trigger" type="button" aria-label="Jump to a tool" onClick={() => setSearchOpen(true)}><Search size={16} aria-hidden /><span>Jump to a tool</span><kbd>⌘ K</kbd></button>
+        <button ref={searchButtonRef} className="rw-search-trigger" type="button" aria-label="Jump to a tool" onClick={openSearch}><Search size={16} aria-hidden /><span>Jump to a tool</span><kbd>⌘ K</kbd></button>
         <span className={`rw-environment ${designPreview || !operationsEnabled ? "is-preview" : ""}`}><i />{designPreview ? "Design preview" : operationsEnabled ? "Connected workspace" : "Controls off"}</span>
       </header>
       <main className="rw-content" id="main-content" tabIndex={-1}>{children}</main>

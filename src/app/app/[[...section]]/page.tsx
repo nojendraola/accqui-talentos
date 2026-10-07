@@ -20,6 +20,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { DiscoveryFilters } from "@/components/rewards/DiscoveryFilters";
+import { CatalogueRefresh } from "@/components/rewards/CatalogueRefresh";
+import { PartnerRecentView } from "@/components/rewards/PartnerRecentView";
 import { WonVouchers } from "@/components/rewards/WonVouchers";
 import { VisitCheckInForm } from "@/components/rewards/VisitCheckInForm";
 import { RentEvidencePanel } from "@/components/rewards/RentEvidencePanel";
@@ -29,8 +31,7 @@ import { isRenterClubEnabled } from "@/lib/rewards/renter-club-contract";
 import { isMemberConsentFlowEnabled } from "@/lib/rewards/consent-flow";
 import { DeleteAccountForm } from "@/components/rewards/DeleteAccountForm";
 import { isRewardsAccountDeletionEnabled } from "@/lib/rewards/account-deletion";
-import { after } from "next/server";
-import { getMemberDiscoveryState, getMemberRedemptions, prepareRecentViewWrite, isRedemptionEnabled, isVisitCheckInEnabled, type MemberRedemption } from "@/lib/rewards/gateway";
+import { getMemberDiscoveryState, getMemberRedemptions, isRedemptionEnabled, isVisitCheckInEnabled, type MemberRedemption } from "@/lib/rewards/gateway";
 import { REDEMPTION_STATUS_LABEL, redemptionIsOpen } from "@/lib/rewards/redemption-copy";
 import type { PointsActivity } from "@/lib/rewards/catalogue";
 import { getRewardsViewModel, type RewardsViewModel } from "@/lib/rewards/view-model";
@@ -39,7 +40,7 @@ import { PartnersJourneyNav } from "@/components/events/PartnersJourneyNav";
 import { isEventsSurfaceEnabled, isOnSale } from "@/lib/events/preview-fixtures";
 import { listCatalogueEvents } from "@/lib/events/catalogue";
 import { enrichPartnersWithGoogle } from "@/lib/rewards/google-places";
-import { discoveryPartners } from "@/lib/rewards/discovery-partners";
+import { discoveryPartners, partnerVisitHours } from "@/lib/rewards/discovery-partners";
 import { isLocationRadiusDiscoveryEnabled } from "@/lib/rewards/discovery-config";
 // The Partners area renders the shared journey navigation and Events entry
 // card, so it needs their stylesheet as well as the Events subtree does.
@@ -64,13 +65,14 @@ function BalanceCard({ rewards }: { rewards: RewardsViewModel }) {
       <div className="rewards-balance-card__top"><span>Your Accqui Points</span><Sparkles size={20} /></div>
       <strong>{rewards.mode === "unavailable" ? "—" : rewards.balance.available.toLocaleString()}</strong>
       <p>{rewards.mode === "unavailable" ? "Live balance is temporarily unavailable" : `About £${(rewards.balance.available / 200).toFixed(2)} in reference value`}</p>
-      <div className="rewards-balance-card__split"><span><b>{rewards.balance.pending.toLocaleString()}</b> pending</span><span><b>{ready}</b> rewards within balance</span></div>
+      <div className="rewards-balance-card__split"><span><b>{rewards.mode === "unavailable" ? "—" : rewards.balance.pending.toLocaleString()}</b> pending</span><span><b>{rewards.mode === "unavailable" ? "—" : ready}</b> rewards within balance</span></div>
       <Link href="/app/rewards">Use your points <ArrowRight size={17} /></Link>
     </section>
   );
 }
 
-function ActivityList({ items, limit = items.length }: { items: readonly PointsActivity[]; limit?: number }) {
+function ActivityList({ items, limit = items.length, unavailable = false }: { items: readonly PointsActivity[]; limit?: number; unavailable?: boolean }) {
+  if (unavailable) return <p className="rewards-evidence-note" role="status">Points activity is temporarily unavailable. No balance or history has been estimated. Reload to check the live ledger.</p>;
   if (items.length === 0) return <div className="rewards-list"><div className="rewards-list-row"><div><strong>No points activity yet</strong><span>Confirmed earnings and redemptions will appear here.</span></div></div></div>;
   return <div className="rewards-list">{items.slice(0, limit).map((item) => <div className="rewards-list-row" key={item.id}><span className={item.points > 0 ? "is-positive" : "is-negative"}>{item.state === "pending" ? <Clock3 size={19} /> : <CircleCheck size={19} />}</span><div><strong>{item.title}</strong><span>{item.detail} · {item.date}</span></div><b className={item.state === "pending" ? "is-pending" : ""}>{item.points > 0 ? "+" : ""}{item.points.toLocaleString()}</b></div>)}</div>;
 }
@@ -88,7 +90,7 @@ function HomePage({ rewards, won }: { rewards: RewardsViewModel; won?: React.Rea
     {rewards.partners.length > 0 ? <div className="rewards-feature-strip">{rewards.partners.slice(0, 3).map((partner) => <Link href={`/app/partner/${partner.slug}`} key={partner.slug} className="rewards-feature-card" style={{ background: partner.tint }}><span>{partner.category}</span><h3>{partner.name}</h3><strong>{partner.headline}</strong><p>{partner.area}</p><ArrowRight size={20} /></Link>)}</div> : <section className="rewards-launch-empty rewards-launch-empty--compact"><MapPin size={22} /><div><strong>{rewards.mode === "unavailable" ? "Discovery is temporarily unavailable" : "Local partners are on the way"}</strong><p>{rewards.mode === "unavailable" ? "We could not load the live catalogue. Try again shortly." : "Published places and their verified offers will appear here."}</p></div><Link href="/app/discover">Open discovery <ArrowRight size={16} /></Link></section>}
     {journeysOn ? <><div className="rewards-section-head"><div><span>Keep coming back</span><h2>Your active journeys</h2></div><Link href="/app/journeys">View journeys <ArrowRight size={17} /></Link></div>
     {activeJourney ? <section className="rewards-journey-card"><div className="rewards-journey-card__mark">{activeJourney.partnerName.slice(0, 1)}</div><div><span>{activeJourney.partnerName}</span><h3>{activeJourney.title}</h3><p>{activeJourney.visits} of {activeJourney.target} visits · {activeJourney.completionBonus.toLocaleString()} bonus points</p></div><div className="rewards-journey-dots"><i className={activeJourney.visits > 0 ? "done" : ""} /><i /><span>{activeJourney.visits}/{activeJourney.target}</span></div></section> : <section className="rewards-launch-empty rewards-launch-empty--compact"><Repeat2 size={22} /><div><strong>{rewards.mode === "unavailable" ? "Journeys are temporarily unavailable" : "No active journeys yet"}</strong><p>{rewards.mode === "unavailable" ? "We could not load your live journey status. Try again shortly." : "Return journeys will appear after participating partners publish them."}</p></div><Link href="/app/journeys">View journeys <ArrowRight size={16} /></Link></section>}</> : null}
-    <div className="rewards-section-head"><div><span>Clear by design</span><h2>Recent points activity</h2></div><Link href="/app/activity">See the ledger <ArrowRight size={17} /></Link></div><ActivityList items={rewards.activity} limit={3} />
+    <div className="rewards-section-head"><div><span>Clear by design</span><h2>Recent points activity</h2></div><Link href="/app/activity">See the ledger <ArrowRight size={17} /></Link></div><ActivityList items={rewards.activity} limit={3} unavailable={rewards.mode === "unavailable"} />
   </>;
 }
 
@@ -132,9 +134,11 @@ async function DiscoverPage({ rewards }: { rewards: RewardsViewModel }) {
   }
   return (
     <>
+      <CatalogueRefresh />
       {eventsEnabled ? <PartnersJourneyNav active="partners" /> : null}
       <PageHead eyebrow="Local discovery" title="Find a new favourite." copy="Explore independent places, everyday offers and reasons to return." />
       {eventsEnabled ? <EventsEntryCard count={onSaleCount} /> : null}
+      {rewards.catalogueAvailable === false ? <p role="status">The live catalogue is temporarily unavailable. Please try again shortly.</p> : null}
       {recents.length > 0 ? <section className="rewards-recents" aria-labelledby="recently-viewed-title"><h2 id="recently-viewed-title">Recently viewed</h2><div>{recents.map((partner) => <Link key={partner.slug} href={`/app/partner/${partner.slug}`}><strong>{partner.name}</strong><span>{partner.category}</span></Link>)}</div></section> : null}
       <DiscoveryFilters partners={partners} initialFavourites={favourites} locationDiscoveryEnabled={isLocationRadiusDiscoveryEnabled()} />
     </>
@@ -164,7 +168,7 @@ function JourneysPage({ rewards }: { rewards: RewardsViewModel }) {
 
 function RentPage() {
   return <>
-    <PageHead eyebrow="Rent rewards" title="Earn points for paying rent." copy={`Free for every renter. Earn 1 point for each whole £1 of verified rent, up to 1,500 points per rent month${isRenterClubEnabled() ? ". No lifetime pilot points ceiling." : " and 3,000 points during the launch pilot."} Confirmed points are ready to spend immediately, subject to the funded pool.`} />
+    <PageHead eyebrow="Rent rewards" title="Earn points for paying rent." copy="Free for every renter. Earn 1 point for each whole £1 of verified rent, up to 1,500 points per rent month. Confirmed points are ready to spend immediately, subject to the funded pool." />
     <ol className="rent-how" aria-label="How rent rewards work">
       <li><b>1</b><span><strong>Tell us about the payment</strong>Who you paid, who paid it, the month and the amount.</span></li>
       <li><b>2</b><span><strong>Add your evidence</strong>A banking screenshot, receipt or statement.</span></li>
@@ -176,7 +180,7 @@ function RentPage() {
 
 function ActivityPage({ rewards }: { rewards: RewardsViewModel }) {
   const used = Math.abs(rewards.activity.filter((item) => item.points < 0).reduce((sum, item) => sum + item.points, 0));
-  return <><PageHead eyebrow="Your points" title="Nothing hidden in the balance." copy="Every earning, pending award, redemption and reversal appears here with its source and state." action={<div className="rewards-mini-balance"><span>Available</span><strong>{rewards.mode === "unavailable" ? "—" : rewards.balance.available.toLocaleString()} pts</strong></div>} /><div className="rewards-ledger-summary"><div><span>Confirmed earned</span><strong>{rewards.balance.confirmed.toLocaleString()}</strong></div><div><span>Used</span><strong>{used.toLocaleString()}</strong></div><div><span>Pending</span><strong>{rewards.balance.pending.toLocaleString()}</strong></div></div><ActivityList items={rewards.activity} /><section className="rewards-evidence-note"><ReceiptText size={24} /><div><h2>An auditable ledger</h2><p>Accqui never edits a points amount in place. Corrections are recorded as linked entries, so your history remains understandable.</p></div></section></>;
+  return <><PageHead eyebrow="Your points" title="Nothing hidden in the balance." copy="Every earning, pending award, redemption and reversal appears here with its source and state." action={<div className="rewards-mini-balance"><span>Available</span><strong>{rewards.mode === "unavailable" ? "—" : rewards.balance.available.toLocaleString()} pts</strong></div>} /><div className="rewards-ledger-summary"><div><span>Confirmed earned</span><strong>{rewards.mode === "unavailable" ? "—" : rewards.balance.confirmed.toLocaleString()}</strong></div><div><span>Used</span><strong>{rewards.mode === "unavailable" ? "—" : used.toLocaleString()}</strong></div><div><span>Pending</span><strong>{rewards.mode === "unavailable" ? "—" : rewards.balance.pending.toLocaleString()}</strong></div></div><ActivityList items={rewards.activity} unavailable={rewards.mode === "unavailable"} /><section className="rewards-evidence-note"><ReceiptText size={24} /><div><h2>An auditable ledger</h2><p>Accqui never edits a points amount in place. Corrections are recorded as linked entries, so your history remains understandable.</p></div></section></>;
 }
 
 function AccountPage({ rewards }: { rewards: RewardsViewModel }) {
@@ -198,22 +202,24 @@ function AccountPage({ rewards }: { rewards: RewardsViewModel }) {
 async function PartnerPage({ slug, rewards }: { slug?: string; rewards: RewardsViewModel }) {
   const basePartner = rewards.partners.find((item) => item.slug === slug);
   const partner = basePartner ? (await enrichPartnersWithGoogle([basePartner]))[0] : undefined;
-  if (partner && rewards.mode === "live") {
-    // Recently viewed (and the business's aggregate view count) are recorded
-    // after the response so they never slow the page or fail it.
-    const write = await prepareRecentViewWrite(partner.slug);
-    after(write);
-  }
-  if (!partner) return <>{isEventsSurfaceEnabled() ? <PartnersJourneyNav active="partners" /> : null}<Link className="rewards-back" href="/app/discover">← Back to discovery</Link><PageHead eyebrow="Local discovery" title="Place unavailable" copy="This business is not currently published on Accqui Rewards." /></>;
+  if (!partner) return <><CatalogueRefresh />{isEventsSurfaceEnabled() ? <PartnersJourneyNav active="partners" /> : null}<Link className="rewards-back" href="/app/discover">← Back to discovery</Link><PageHead eyebrow="Local discovery" title="Place unavailable" copy={rewards.catalogueAvailable === false ? "The live catalogue is temporarily unavailable. Please try again shortly." : "This business is not currently published on Accqui Rewards."} /></>;
   const offers = rewards.offers.filter((offer) => offer.partnerId === partner.slug);
+  const visitHours = partnerVisitHours(partner);
   return <>
+    <CatalogueRefresh />
+    {rewards.mode === "live" ? <PartnerRecentView partnerId={partner.slug} /> : null}
     {isEventsSurfaceEnabled() ? <PartnersJourneyNav active="partners" /> : null}
     <Link className="rewards-back" href="/app/discover">← Back to discovery</Link>
     <section className={`rewards-partner-hero${partner.officialBrand ? " has-official-logo" : ""}`} style={{ background: partner.tint }}>
       {partner.officialBrand ? <div className="rewards-official-logo">{partner.officialBrand.logoUrl ? <img src={partner.officialBrand.logoUrl} alt={`${partner.name} official logo`} /> : <strong className="rewards-partner-wordmark">{partner.name}</strong>}<small><a href={partner.officialBrand.sourceUrl} target="_blank" rel="noreferrer">Official business identity ↗</a></small></div> : null}
-      <div><span>{partner.category}</span><h1>{partner.name}</h1><p>{partner.detail}</p><div><MapPin size={18} aria-hidden /> {partner.google?.formattedAddress ?? partner.area}</div>{partner.google ? <small className="rewards-google-attribution">Details from Google</small> : null}</div>
+      <div><span>{partner.category}</span><h1>{partner.name}</h1><p>{partner.detail}</p><div><MapPin size={18} aria-hidden /> {partner.area}</div></div>
     </section>
-    {partner.google ? <section className="rewards-google-place" aria-labelledby="google-place-title"><div><span>Google business details</span><h2 id="google-place-title">Plan your visit</h2>{partner.google.openNow !== undefined ? <strong className={partner.google.openNow ? "is-open" : "is-closed"}>{partner.google.openNow ? "Open now" : "Closed now"}</strong> : null}</div><div className="rewards-google-place__facts">{partner.google.rating !== undefined ? <p><b>{partner.google.rating.toFixed(1)} ★</b>{partner.google.userRatingCount ? ` from ${partner.google.userRatingCount.toLocaleString("en-GB")} Google reviews` : " on Google"}</p> : null}{partner.google.primaryType ? <p><b>{partner.google.primaryType}</b>{partner.google.priceLevel ? ` · ${partner.google.priceLevel}` : ""}</p> : null}{partner.google.phone ? <a href={`tel:${partner.google.phone}`}>{partner.google.phone}</a> : null}<a href={partner.google.googleMapsUri} target="_blank" rel="noreferrer">Directions in Google Maps ↗</a>{partner.google.websiteUri ? <a href={partner.google.websiteUri} target="_blank" rel="noreferrer">Visit website ↗</a> : null}</div><div className="rewards-google-popular-times"><BarChart3 size={22} aria-hidden /><div><h3>Popular times</h3><p>See Google’s live busyness and popular-times chart for this place, when available.</p><a href={partner.google.googleMapsUri} target="_blank" rel="noreferrer">View popular times on Google Maps ↗</a></div></div>{partner.google.weekdayDescriptions.length ? <details><summary>Opening hours</summary><ul>{partner.google.weekdayDescriptions.map((day) => <li key={day}>{day}</li>)}</ul></details> : null}{partner.google.serviceOptions.length ? <div className="rewards-google-place__chips">{partner.google.serviceOptions.map((item) => <span key={item}>{item}</span>)}</div> : null}{partner.google.accessibilityOptions.length ? <div><h3>Accessibility</h3><ul>{partner.google.accessibilityOptions.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}<small className="rewards-google-attribution">Google</small></section> : null}
+    {visitHours ? <section className="rewards-google-place" aria-labelledby="partner-hours-title">
+      <div><span>{visitHours.source === "partner" ? "Business hours" : "Google hours"}</span><h2 id="partner-hours-title">Opening hours</h2>{visitHours.openNow !== undefined ? <strong className={visitHours.openNow ? "is-open" : "is-closed"}>{visitHours.openNow ? "Open now" : "Closed now"}</strong> : null}</div>
+      {visitHours.locationName ? <p>{visitHours.locationName}</p> : null}
+      {visitHours.weekdayDescriptions.length ? <ul>{visitHours.weekdayDescriptions.map((day) => <li key={day}>{day}</li>)}</ul> : null}
+    </section> : null}
+    {partner.google ? <section className="rewards-google-place" aria-labelledby="google-place-title"><div><span>Google business details</span><h2 id="google-place-title">Plan your visit</h2></div><div className="rewards-google-place__facts">{partner.google.rating !== undefined ? <p><b>{partner.google.rating.toFixed(1)} ★</b>{partner.google.userRatingCount ? ` from ${partner.google.userRatingCount.toLocaleString("en-GB")} Google reviews` : " on Google"}</p> : null}{partner.google.primaryType ? <p><b>{partner.google.primaryType}</b>{partner.google.priceLevel ? ` · ${partner.google.priceLevel}` : ""}</p> : null}{partner.google.phone ? <a href={`tel:${partner.google.phone}`}>{partner.google.phone}</a> : null}<a href={partner.google.googleMapsUri} target="_blank" rel="noreferrer">Directions in Google Maps ↗</a>{partner.google.websiteUri ? <a href={partner.google.websiteUri} target="_blank" rel="noreferrer">Visit website ↗</a> : null}</div><div className="rewards-google-popular-times"><BarChart3 size={22} aria-hidden /><div><h3>Popular times</h3><p>See Google’s live busyness and popular-times chart for this place, when available.</p><a href={partner.google.googleMapsUri} target="_blank" rel="noreferrer">View popular times on Google Maps ↗</a></div></div>{partner.google.serviceOptions.length ? <div className="rewards-google-place__chips">{partner.google.serviceOptions.map((item) => <span key={item}>{item}</span>)}</div> : null}{partner.google.accessibilityOptions.length ? <div><h3>Accessibility</h3><ul>{partner.google.accessibilityOptions.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}<small className="rewards-google-attribution">Google</small></section> : null}
     {partner.google?.reviews.length ? <section className="rewards-google-reviews" aria-labelledby="google-reviews-title"><div><span>Google reviews</span><h2 id="google-reviews-title">What visitors say</h2></div><div>{partner.google.reviews.map((review) => <blockquote key={`${review.authorUri}-${review.relativeTime}`}><div><a href={review.authorUri} target="_blank" rel="noreferrer">{review.authorName}</a><span>{review.rating.toFixed(1)} ★ · {review.relativeTime}</span></div><p>{review.text}</p>{review.googleMapsUri ? <a href={review.googleMapsUri} target="_blank" rel="noreferrer">Read on Google Maps ↗</a> : null}</blockquote>)}</div><small className="rewards-google-attribution">Reviews from Google</small></section> : null}
     <section className="rewards-partner-offers" aria-labelledby="partner-offers-title">
       <h2 id="partner-offers-title">Rewards here</h2>
@@ -229,6 +235,9 @@ export default async function RewardsPageRouter({ params }: Props) {
     if (segments.length > 2) notFound();
     return segments[1] ? <RenterClubConfirmationPage redemptionId={segments[1]} /> : <RenterClubHistoryPage />;
   }
+  const detailPages = ["partner", "offer", "vouchers"];
+  const simplePages = ["home", "discover", "rewards", "journeys", "rent", "activity", "account"];
+  if (detailPages.includes(page) ? segments.length !== 2 : !simplePages.includes(page) || segments.length > 1) notFound();
   const rewards = await getRewardsViewModel();
   if (page === "discover") return <DiscoverPage rewards={rewards} />;
   if (page === "rewards") return <RewardsPage rewards={rewards} />;

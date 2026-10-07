@@ -38,6 +38,8 @@ interface ServiceEvent {
   venue: { name: string; address: string; city: string };
   startsAt: string;
   endsAt: string;
+  salesOpenAt?: string | null;
+  salesCloseAt?: string | null;
   timezone: string;
   entryConditions: string[];
   artworkObject?: string | null;
@@ -87,6 +89,8 @@ function isServiceEvent(value: unknown): value is ServiceEvent {
     typeof e.title === "string" &&
     typeof e.startsAt === "string" &&
     typeof e.endsAt === "string" &&
+    (e.salesOpenAt == null || typeof e.salesOpenAt === "string") &&
+    (e.salesCloseAt == null || typeof e.salesCloseAt === "string") &&
     Number.isSafeInteger(e.regularPence) &&
     Number.isSafeInteger(e.minimumPence) &&
     Number.isSafeInteger(e.allocation) &&
@@ -121,6 +125,8 @@ function toPreviewEvent(e: ServiceEvent): PreviewEvent {
     city: e.venue.city,
     startsAt: e.startsAt,
     endsAt: e.endsAt,
+    salesOpenAt: e.salesOpenAt,
+    salesCloseAt: e.salesCloseAt,
     timezone: e.timezone,
     entryConditions: e.entryConditions ?? [],
     regularPence: e.regularPence,
@@ -129,7 +135,7 @@ function toPreviewEvent(e: ServiceEvent): PreviewEvent {
     allocationSold: Math.max(0, e.allocation - e.remaining),
     pricingVersion: e.pricingVersion,
     // The service only publishes through a view that filters on PUBLISHED, so
-    // an event that arrives here is on sale by construction.
+    // lifecycle is published; its sale window and remaining inventory still apply.
     status: "PUBLISHED" as EventStatus,
   };
 }
@@ -161,7 +167,8 @@ export async function listCatalogueEvents(): Promise<readonly PreviewEvent[]> {
   const payload = await fetchJson(`${base}/v1/events?limit=50`);
   const items = (payload as { items?: unknown }).items;
   if (!Array.isArray(items)) throw new Error("Events service returned an unexpected catalogue");
-  return items.filter(isServiceEvent).map(toPreviewEvent);
+  if (!items.every(isServiceEvent)) throw new Error("Events service returned malformed events");
+  return items.map(toPreviewEvent);
 }
 
 export async function findCatalogueEvent(id: string): Promise<PreviewEvent | undefined> {
@@ -176,7 +183,8 @@ export async function findCatalogueEvent(id: string): Promise<PreviewEvent | und
   if (response.status === 404) return undefined;
   if (!response.ok) throw new Error(`Events service returned ${response.status}`);
   const body: unknown = await response.json();
-  return isServiceEvent(body) ? toPreviewEvent(body) : undefined;
+  if (!isServiceEvent(body)) throw new Error("Events service returned a malformed event");
+  return toPreviewEvent(body);
 }
 
 /** Which source is in use, so the preview banner can say so honestly rather

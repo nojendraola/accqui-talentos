@@ -59,6 +59,13 @@ describe("evidence holds private transport (mocked boundary, not hosted authoris
   });
   it("releases the stream reader after a successful bounded read",async()=>{const response=Response.json({holds:[serviceHold]});const {dependency,transport}=testTransport();dependency.fetch.mockResolvedValue(response);await transport.list();expect(response.body?.locked).toBe(false);});
   it.each([401,403,404,409,500,503])("sanitises HTTP %s failures", async (status) => { const {dependency,transport}=testTransport(); dependency.fetch.mockResolvedValue(new Response("private SQL credential",{status})); await expect(transport.list()).rejects.toBeInstanceOf(EvidenceHoldTransportError); });
+  it("distinguishes the explicit operations gate from a service 503 for reads and writes", async () => {
+    for (const [body, code] of [[{ code: "web_operations_unavailable" }, "disabled"], [{ code: "database_unavailable" }, "unavailable"], [{}, "unavailable"]] as const) {
+      const {dependency,transport}=testTransport(); dependency.fetch.mockImplementation(async () => Response.json(body, {status:503}));
+      await expect(transport.list()).rejects.toMatchObject({code});
+      await expect(transport.mutate(place)).rejects.toMatchObject({code});
+    }
+  });
   it.each([{ok:false},{ok:true,hold:serviceHold},{status:"placed",hold:serviceHold}])("refuses invented or expanded mutation acknowledgements", async (body) => { const {dependency,transport}=testTransport(); dependency.fetch.mockResolvedValue(Response.json(body)); await expect(transport.mutate(place)).rejects.toMatchObject({code:"unavailable"}); });
   it("sends only empty release body and accepts only the authoritative acknowledgement", async () => { const {dependency,transport}=testTransport(); const release={operation:"release",memberId,evidenceId,holdId:requestId,requestId:"00000000-0000-4000-8000-000000000004"}; expect(await transport.mutate(release)).toEqual({ok:true}); expect(dependency.fetch.mock.calls[0][0]).toContain(`/${memberId}/${evidenceId}/${requestId}/release`); expect(dependency.fetch.mock.calls[0][1]).toMatchObject({ body:"{}",method:"POST" }); expect(dependency.fetch).toHaveBeenCalledTimes(1); });
   it("reviews only the exact unreleased hold", async () => { const {transport}=testTransport(); await transport.mutate({operation:"review",memberId,evidenceId,holdId:requestId,requestId:"00000000-0000-4000-8000-000000000004",reviewAt:hold.reviewAt}); });

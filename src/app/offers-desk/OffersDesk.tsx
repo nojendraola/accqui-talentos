@@ -143,7 +143,7 @@ function NewPersonForm({ submissionKey, offers, people, state, dispatch, pending
   const [phone, setPhone] = useState("");
   const [chosen, setChosen] = useState<string[]>([]);
   const [differentPerson, setDifferentPerson] = useState(false);
-  const matches = useMemo(() => people.filter((person) => sameContact({ email, phone }, person)).slice(0, 3), [people, email, phone]);
+  const matches = useMemo(() => [...new Map([...people, ...(state.duplicatePeople ?? [])].map(person => [person.id, person])).values()].filter((person) => sameContact({ email, phone }, person)).slice(0, 20), [people, state.duplicatePeople, email, phone]);
   const blocked = matches.length > 0 && !differentPerson;
 
   function toggle(key: string, checked: boolean) {
@@ -168,7 +168,7 @@ function NewPersonForm({ submissionKey, offers, people, state, dispatch, pending
       <label>Address<input name="address" autoComplete="off" maxLength={500} /></label>
     </div>
     <DuplicateWarning matches={matches} chosen={chosen} pending={pending} differentPerson={differentPerson}
-      onDifferentPerson={setDifferentPerson} onAdd={addToExisting} serverSaysDuplicate={Boolean(state.duplicate)} />
+      onDifferentPerson={setDifferentPerson} onAdd={addToExisting} serverSaysDuplicate={Boolean(state.duplicate) && matches.length > 0} />
     <div className="desk-ticks">
       <label><input type="checkbox" name="spunWheel" /> Spun the wheel</label>
       <label><input type="checkbox" name="gaveFeedback" /> Gave feedback</label>
@@ -297,8 +297,9 @@ function People({ people, offers, role, total }: { people: readonly RecipientRow
   }, [people, query]);
   return <section className="desk-card" aria-labelledby="desk-people">
     <h2 id="desk-people"><Ticket size={20} aria-hidden /> People and vouchers <small>{total}</small></h2>
+    <p className="desk-hint">Showing {people.length.toLocaleString("en-GB")} of {total.toLocaleString("en-GB")} records. Search filters this loaded list, not the whole database. Matching existing contacts are checked by the service when adding a person.</p>
     <label className="desk-search"><Search size={16} aria-hidden /><span className="sr-only">Search people and vouchers</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search name, email, phone, voucher or partner" /></label>
-    {results.length === 0 ? <p className="desk-hint">{people.length ? "Nobody matches that search." : "Nobody has been added yet."}</p> : <ul className="desk-people">
+    {results.length === 0 ? <p className="desk-hint">{people.length ? "No loaded records match that search." : total > 0 ? "No records were loaded. This is not an empty database." : "Nobody has been added yet."}</p> : <ul className="desk-people">
       {results.map((person) => <li key={person.id}>
         <div className="desk-person">
           <strong>{person.fullName ?? "No name given"}</strong>

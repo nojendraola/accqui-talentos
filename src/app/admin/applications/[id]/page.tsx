@@ -23,19 +23,24 @@ import { StatusTimeline } from "@/components/admin/StatusTimeline";
 import {
   SCORE_DIMENSIONS,
   humaniseQuestionKey,
-  isApplicationStatus,
   type ApplicationStatus,
 } from "@/lib/admin/status";
 import { InterviewWorkspace } from "@/components/admin/interview/InterviewWorkspace";
+import { ReadUnavailable } from "@/components/admin/ReadUnavailable";
+import {
+  applicationListContext,
+  applicationContextSearch,
+  applicationsHref,
+  applicationsQuery,
+  rankedApplicantSample,
+  inProgressHref,
+  singleParam,
+} from "@/lib/admin/applications-query";
 
 export const metadata: Metadata = { title: "Candidate" };
 
 // Live pipeline data + signed upload URLs — never serve a cached render.
 export const dynamic = "force-dynamic";
-
-function firstParam(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
 
 const dateFmt = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -76,35 +81,27 @@ export default async function CandidateProfilePage({
   // List context (status/q/sort/page) handed over by the pipeline list so the
   // back-link and next/previous links keep the founder inside the same
   // filtered, sorted view. Mirrors listHref() composition in ../page.tsx.
-  const ctxStatusParam = firstParam(sp.status);
-  const ctxStatus =
-    ctxStatusParam && isApplicationStatus(ctxStatusParam)
-      ? ctxStatusParam
-      : undefined;
-  const ctxQ = (firstParam(sp.q) ?? "").trim().slice(0, 200) || undefined;
-  const ctxSort = firstParam(sp.sort) === "score" ? "score" : "submitted";
-  const ctxPageParam = Number.parseInt(firstParam(sp.page) ?? "1", 10);
-  const ctxPage =
-    Number.isFinite(ctxPageParam) && ctxPageParam >= 1 ? ctxPageParam : 1;
-
-  const ctxParams = new URLSearchParams();
-  if (ctxStatus) ctxParams.set("status", ctxStatus);
-  if (ctxQ) ctxParams.set("q", ctxQ);
-  if (ctxSort === "score") ctxParams.set("sort", "score");
-  if (ctxPage > 1) ctxParams.set("page", String(ctxPage));
-  const ctxQs = ctxParams.toString();
+  const ctx = applicationListContext(sp);
+  const fromInProgress = singleParam(sp.origin) === "in-progress";
+  const ctxQs = applicationContextSearch(ctx);
   const ctxSuffix = ctxQs ? `?${ctxQs}` : "";
-  const backHref = `/admin/applications${ctxSuffix}`;
+  let backHref = fromInProgress
+    ? inProgressHref(ctx.q, singleParam(sp.country))
+    : applicationsHref(ctx);
 
   const supabase = await supabaseServer();
 
-  const { data: applicant } = await supabase
+  const { data: applicant, error: applicantError } = await supabase
     .from("applicants")
     .select("*")
     .eq("id", id)
     .maybeSingle();
 
+  if (applicantError) {
+    return <div className="space-y-4"><Link href={backHref}>← Back to applications</Link><ReadUnavailable subject="this applicant" /></div>;
+  }
   if (!applicant) notFound();
+  if (applicant.draft) backHref = inProgressHref(fromInProgress ? ctx.q : undefined, singleParam(sp.country));
 
   // Next/previous applicant within the same status filter, walking the list's
   // canonical order (submitted_at DESC NULLS LAST, id ASC). Keyset, not
@@ -115,22 +112,26 @@ export default async function CandidateProfilePage({
   let prevId: string | null = null;
   let nextId: string | null = null;
   let adjacentFailed = false;
-  if (applicant.submitted_at) {
+  if (!applicant.draft && !fromInProgress && ctx.sort === "score") {
+    const sample = await rankedApplicantSample(supabase, ctx);
+    if (!sample.ok) adjacentFailed = true;
+    else {
+      const index = sample.rows.findIndex((row) => row.id === id);
+      if (index >= 0) {
+        prevId = sample.rows[index - 1]?.id ?? null;
+        nextId = sample.rows[index + 1]?.id ?? null;
+      }
+    }
+  } else if (!applicant.draft && !fromInProgress && applicant.submitted_at) {
     const ts = applicant.submitted_at;
-    const neighbourQuery = () => {
-      let nq = supabase.from("applicants").select("id").eq("draft", false);
-      if (ctxStatus) nq = nq.eq("status", ctxStatus);
-      return nq;
-    };
+    const neighbourQuery = (predicate: string) => applicationsQuery(supabase, ctx, predicate);
     const [nextRes, prevRes] = await Promise.all([
-      neighbourQuery()
-        .or(`submitted_at.lt."${ts}",and(submitted_at.eq."${ts}",id.gt."${id}")`)
+      neighbourQuery(`submitted_at.lt."${ts}",and(submitted_at.eq."${ts}",id.gt."${id}")`)
         .order("submitted_at", { ascending: false, nullsFirst: false })
         .order("id", { ascending: true })
         .limit(1)
         .maybeSingle(),
-      neighbourQuery()
-        .or(`submitted_at.gt."${ts}",and(submitted_at.eq."${ts}",id.lt."${id}")`)
+      neighbourQuery(`submitted_at.gt."${ts}",and(submitted_at.eq."${ts}",id.lt."${id}")`)
         .order("submitted_at", { ascending: true })
         .order("id", { ascending: false })
         .limit(1)
@@ -201,20 +202,8 @@ export default async function CandidateProfilePage({
   const score = scoreRes.data;
   const interview = interviewRes.data;
 
-  // Identify the current viewer's role so we can gate super-admin actions
-  // (approve + send feedback) in the UI. This runs in the same server render so
-  // no round-trip is added — the supabase client is already initialised above.
-  const {
-    data: { user: currentUser },
-  } = await supabase.auth.getUser();
-  const profileRes = currentUser?.id
-    ? await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", currentUser.id)
-        .maybeSingle()
-    : { data: null };
-  const isSuperAdmin = profileRes.data?.role === "super_admin";
+  // Use the same verified role as this page's authority check.
+  const isSuperAdmin = auth.ctx.role === "super_admin";
 
   // If there is an interview row, load the latest scorecard AND the latest
   // candidate_feedback_reports row for it. Both are sequential (depend on
@@ -236,7 +225,7 @@ export default async function CandidateProfilePage({
           .limit(1)
           .maybeSingle(),
       ])
-    : [{ data: null }, { data: null }];
+    : [{ data: null, error: null }, { data: null, error: null }];
 
   const scorecard = scorecardRes.data ?? null;
   const feedbackReport = feedbackReportRes.data ?? null;
@@ -317,7 +306,7 @@ export default async function CandidateProfilePage({
             href={backHref}
             className="text-xs font-medium text-[var(--brand-gray-admin)] transition-colors hover:text-[var(--brand-navy)]"
           >
-            ← Applications
+            ← {applicant.draft || fromInProgress ? "In progress" : "Applications"}
           </Link>
           {/* Quiet next/previous within the same status filter + sort context. */}
           {adjacentFailed ? (
@@ -439,7 +428,7 @@ export default async function CandidateProfilePage({
           </Card>
 
           {/* Answers grouped by step */}
-          {steps.length > 0 && (
+          {answersRes.error ? <ReadUnavailable subject="application answers" /> : steps.length > 0 && (
             <Card title="Application answers">
               <div className="space-y-6">
                 {steps.map(([step, items]) => (
@@ -470,7 +459,7 @@ export default async function CandidateProfilePage({
 
           {/* Uploads */}
           <Card title="Uploads">
-            {signedUploads.length === 0 ? (
+            {uploadsRes.error ? <ReadUnavailable subject="uploads" /> : signedUploads.length === 0 ? (
               <p className="text-sm text-[var(--brand-gray-admin)]">No uploads.</p>
             ) : (
               <ul className="divide-y divide-[var(--border)]">
@@ -512,7 +501,7 @@ export default async function CandidateProfilePage({
 
           {/* AI review */}
           <Card title="AI review">
-            {score ? (
+            {scoreRes.error ? <ReadUnavailable subject="the AI review" /> : score ? (
               <div className="space-y-5">
                 <div className="flex items-baseline gap-3">
                   <span className="text-4xl font-semibold tabular-nums text-[var(--brand-navy)]">
@@ -573,25 +562,25 @@ export default async function CandidateProfilePage({
                 No AI review yet.
               </p>
             )}
-            <div className="mt-4 flex flex-wrap items-center gap-3">
+            {!scoreRes.error && <div className="mt-4 flex flex-wrap items-center gap-3">
               {score && <DownloadAiReviewPdfButton applicantId={id} />}
               <RunAiReviewButton applicantId={id} hasExistingReview={!!score} />
-            </div>
+            </div>}
           </Card>
 
           {/* Interview — clean state-aware scheduler (invite → offer times →
               awaiting pick → booked), plus the post-interview workspace once an
               interview row exists. */}
           <Card title="Interview">
-            <InterviewScheduleCard
+            {interviewRes.error ? <ReadUnavailable subject="this interview" /> : <InterviewScheduleCard
               applicantId={id}
               candidateName={applicant.full_name || "this candidate"}
               interview={scheduleInterview}
-            />
+            />}
             {interview && (
               <div className="mt-6 border-t border-[var(--border)] pt-6">
                 {/* Interview workspace — transcript, AI summary, scorecard, decision */}
-                <InterviewWorkspace
+                {scorecardRes.error || feedbackReportRes.error ? <ReadUnavailable subject="the interview workspace" /> : <InterviewWorkspace
                   interviewId={interview.id}
                   applicantId={id}
                   interview={interview}
@@ -600,7 +589,7 @@ export default async function CandidateProfilePage({
                   isSuperAdmin={isSuperAdmin}
                   feedbackEligible={feedbackEligible}
                   feedbackConsent={feedbackConsent}
-                />
+                />}
               </div>
             )}
           </Card>
@@ -615,11 +604,11 @@ export default async function CandidateProfilePage({
             />
           </Card>
           <Card title={null}>
-            <NotesEditor
+            {noteRes.error ? <ReadUnavailable subject="the saved note" /> : <NotesEditor
               applicantId={id}
               initialNote={currentNote}
               lastSavedAt={noteSavedAt}
-            />
+            />}
           </Card>
           {/* Status history — async Server Component; renders its own panel. */}
           <StatusTimeline applicantId={id} />

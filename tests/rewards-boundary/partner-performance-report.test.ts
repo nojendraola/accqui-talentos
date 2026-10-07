@@ -145,7 +145,7 @@ describe("partner performance report reader and page", () => {
     const unavailable = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
     expect(unavailable).toContain("report is unavailable"); expect(unavailable).not.toContain("Download CSV"); expect(unavailable).not.toContain("private diagnostic");
     fetchMock.mockResolvedValue(new Response(null, { status: 401 }));
-    await expect(Page({ searchParams: Promise.resolve({}) })).rejects.toThrow("REDIRECT:/auth/signin?next=%2Fpartners%2Fportal%2Freports%2Fperformance");
+    await expect(Page({ searchParams: Promise.resolve({}) })).rejects.toThrow("REDIRECT:/auth/signin?reauth=1&next=%2Fpartners%2Fportal%2Freports%2Fperformance");
   });
 });
 

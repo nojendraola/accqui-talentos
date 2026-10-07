@@ -1,10 +1,11 @@
-// Spec 1 — Sign-in flow entry from the marketing homepage.
+// Spec 1 — Rewards sign-in entry and the local Careers sign-in flow.
 //
 // Verifies the Phase 1 fix (homepage NAV had no Sign-in link before) and the
 // Phase 5 fix (form inputs get aria-invalid on validation failure).
 //
 // The canonical marketing homepage lives at `/`; its sign-in entry targets
-// the isolated Rewards product surface under `/app`.
+// the isolated Rewards host with `/app` as the return destination. Returning
+// applicants use the local Careers entry with `/portal` as the destination.
 //
 // Does NOT test real magic-link delivery — that involves Resend + Supabase
 // admin API and is exercised manually. We stop at the point where the server
@@ -12,7 +13,7 @@
 
 import { test, expect } from "@playwright/test";
 
-test.describe("Sign-in entry from the marketing homepage", () => {
+test.describe("Sign-in entry and form validation", () => {
   test("marketing homepage loads", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator(".rewards-home")).toBeVisible();
@@ -24,16 +25,16 @@ test.describe("Sign-in entry from the marketing homepage", () => {
       .getByRole("navigation", { name: "Main navigation" })
       .getByRole("link", { name: /^Sign in$/ });
     await expect(signInLink).toBeVisible();
-    await expect(signInLink).toHaveAttribute("href", "/auth/signin?next=/app");
+    await expect(signInLink).toHaveAttribute("href", "https://rewards.accqui.com/auth/signin?next=/app");
   });
 
-  test("a returning applicant can reach /auth/signin from the marketing homepage", async ({ page }) => {
-    await page.goto("/");
-    await page
-      .getByRole("navigation", { name: "Main navigation" })
-      .getByRole("link", { name: /^Sign in$/ })
-      .click();
-    await expect(page).toHaveURL(/\/auth\/signin(\?.*)?$/);
+  test("a returning applicant can reach local sign-in from Careers with /portal preserved", async ({ page }) => {
+    await page.goto("/careers");
+    const origin = new URL(page.url()).origin;
+    const signInLink = page.getByRole("link", { name: "Sign in to your portal" });
+    await expect(signInLink).toHaveAttribute("href", "/auth/signin?next=/portal");
+    await signInLink.click();
+    await expect(page).toHaveURL(`${origin}/auth/signin?next=/portal`);
     // Page is the SignInForm — find the email input by label.
     await expect(page.getByLabel("Email")).toBeVisible();
   });

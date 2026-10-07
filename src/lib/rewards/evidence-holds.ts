@@ -103,7 +103,12 @@ export function createEvidenceHoldsTransport(dependencies: Dependencies) {
     if (response.status === 401 || response.status === 403) throw new EvidenceHoldTransportError("forbidden");
     if (response.status === 409) throw new EvidenceHoldTransportError("conflict");
     if (response.status === 404) throw new EvidenceHoldTransportError("missing");
-    if (response.status === 503) throw new EvidenceHoldTransportError("disabled");
+    if (response.status === 503) {
+      const failure = z.object({ code: z.string() }).safeParse(await boundedJson(response, signal));
+      // The common web operations gate has an explicit documented refusal.
+      // An unrecognised 503 cannot establish that a feature was switched off.
+      throw new EvidenceHoldTransportError(failure.success && failure.data.code === "web_operations_unavailable" ? "disabled" : "unavailable");
+    }
     if (!response.ok) throw new EvidenceHoldTransportError("unavailable");
     return { response, signal };
   }

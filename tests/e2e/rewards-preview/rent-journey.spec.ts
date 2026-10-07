@@ -136,7 +136,7 @@ test("shows server field errors and a sign-in recovery path", async ({ page }) =
   await fillValidForm(page);
   await page.getByRole("button", { name: "Submit rent evidence" }).click();
   await expect(page.getByText("Your session has ended.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", "/auth/signin?next=/app/rent");
+  await expect(page.getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", "/auth/signin?reauth=1&next=/app/rent");
 });
 
 test("offers a clearer-document path when more information is needed", async ({ page }) => {

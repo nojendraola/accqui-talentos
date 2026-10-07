@@ -140,7 +140,7 @@ describe("voucher email", () => {
 
   it("puts Accqui's logo at the top of every pass, in place of the plain-text name", () => {
     const { html } = template.render({ vouchers: [pass, { ...pass, code: "ACV-8L4R3S" }] });
-    expect(html.match(/<img src="https:\/\/accqui\.com\/logo-lockup-ink-on-white\.png" alt="Accqui" width="112" height="31"/g)).toHaveLength(2);
+    expect(html.match(/<img src="https:\/\/accqui\.com\/accqui-logo-email-on-white\.png" alt="Accqui" width="112" height="35"/g)).toHaveLength(2);
     expect(html).not.toContain(">Accqui</td>");
   });
 

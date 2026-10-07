@@ -179,3 +179,18 @@
 @media(max-width:560px){
   .market-nav{background:#f7f5ef}
 }
+/* Shared modern fallback and navigation, including narrow mobile screens. */
+.accqui-public-nav { color: #0f111e; background: #f7f5ef; font-family: var(--font-archivo), sans-serif; }
+.accqui-public-nav .market-nav__actions > :first-child { display: inline-flex; }
+@media (max-width: 560px) {
+  .accqui-public-nav .market-nav__links {
+    flex-wrap: wrap;
+    gap: .25rem 1.25rem;
+    overflow: visible;
+  }
+}
+.accqui-route-state { max-width: 960px; min-height: 65svh; margin: 0 auto; padding: clamp(32px, 7vw, 88px) 24px; text-align: center; }
+.accqui-route-state h1 { font-size: clamp(32px, 6vw, 68px); line-height: 1.06; letter-spacing: -.045em; margin: 24px 0; }
+.accqui-route-state p { max-width: 60ch; margin: 24px auto; line-height: 1.65; }
+.accqui-route-state .market-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.accqui-route-state__number { display: block; font-size: clamp(96px, 20vw, 220px); line-height: 1; font-weight: 800; color: #1f6b52; letter-spacing: -.08em; }

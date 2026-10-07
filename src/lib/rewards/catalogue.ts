@@ -2,6 +2,7 @@ import type { DiscoveryCoordinates } from "./discovery-radius";
 
 export type RewardPartner = {
   slug: string;
+  sourceKey?: string;
   name: string;
   category: string;
   distance: string;

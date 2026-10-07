@@ -1,6 +1,28 @@
 # Accqui workstreams
 
-Last updated: 3 October 2026 (REWARDS-FINAL-01; older rows retain their historical status, not current production claims)
+Last updated: 7 October 2026 (original-layout/official-logo restoration; older rows are historical, not current production claims)
+
+7 October current design choice: one integration owner on
+`ola/rewards-original-layout-logo-only-20261007`. Founder chose the original
+layout with corrected official Accqui logo only. Runtime/tests/public assets
+match `bcc83df` exactly. Keep the GCP catalogue integration; do not redo or release
+the superseded mobile proposal. No live mutation, push, deployment or resend.
+
+7 October mobile simplicity (superseded historical proposal): one integration owner on
+`ola/rewards-mobile-simplicity-20261007`, based on `bcc83df`. Existing completed
+catalogue and branding work is reused, not rebuilt. Scope is public Rewards
+mobile layout/navigation and issued voucher presentation/email. Authority,
+ownership, redemption, email delivery and commercial policy remain unchanged.
+No new workers, live data, push or release are needed for this local UX request.
+See `docs/audits/rewards-mobile-simplicity-2026-10-07.md`.
+
+7 October catalogue continuation: parent owns gateway/projections/refresh,
+one worker owns modern public pages, one owns official voucher artwork, and one
+owns the optional API source key/OpenAPI contract. Disjoint local worktrees are
+listed in `docs/audits/catalogue-single-source-2026-10-07.md`. This implements
+founder-selected GCP-only public/member authority without imports, migrations,
+production sends or deployment. Preserve existing issued vouchers and do not
+repeat completed navigation repairs.
 
 Continuation: seven bounded implementation/integration assignments finished locally
 for referral authority, wallet HTTP/APNs/lifecycle, campaign owner-review, rollout
@@ -92,6 +114,17 @@ read-only inventory
 ```
 
 ## Coordination updates
+
+7 October (navigation repairs, local only): six disjoint implementation workers
+and one independent UI QA worker completed on their own worktrees. The parent
+integrated each exact commit once on `ola/navigation-fix-integration-20261007`;
+tested source is `a1c0e9c`. Workers are closed and worktrees remain recoverable.
+The receipt at `docs/audits/navigation-repair-2026-10-07.json` is the continuation
+ledger: it records full local gates and the remaining catalogue identity/lifecycle,
+global recipients continuation, authoritative ticket delivery and hosted release
+acceptance dependencies. Do not restart these completed slices or infer a live
+deployment from the source changes. No production, schema, provider, finance,
+Careers migration or paused Property/Restart authority was changed.
 
 23 September (Rent World recovered): the founder clarified that the requested
 full animated version was the later uncommitted WebGL build, not `28802fd`. Its

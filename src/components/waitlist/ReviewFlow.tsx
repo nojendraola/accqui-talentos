@@ -616,8 +616,8 @@ export function ReviewFlow() {
           <p className="q">Review your landlord</p>
           <p className="q-help">Honest and fair. Published anonymously, never your name.</p>
           <div className="field">
-            <label className="lbl">Landlord name</label>
-            <input className="inp" placeholder="Landlord or company name" value={landlord.name}
+            <label className="lbl" htmlFor="review-landlord-name">Landlord name</label>
+            <input id="review-landlord-name" className="inp" placeholder="Landlord or company name" value={landlord.name}
               onChange={(e) => setLandlord({ ...landlord, name: e.target.value })} />
           </div>
           <div className="field">
@@ -629,8 +629,8 @@ export function ReviewFlow() {
             <FlagPicker sets={FLAGS.landlord} value={landlord.flags} onToggle={(f) => toggleFlag(setLandlord, f)} />
           </div>
           <div className="field">
-            <label className="lbl">One thing future tenants should know before renting?</label>
-            <textarea className="txta" placeholder="The thing you wish someone had told you…" value={landlord.text}
+            <label className="lbl" htmlFor="review-landlord-note">One thing future tenants should know before renting?</label>
+            <textarea id="review-landlord-note" className="txta" placeholder="The thing you wish someone had told you…" value={landlord.text}
               onChange={(e) => setLandlord({ ...landlord, text: e.target.value })} />
             <Suggs items={SUGG.landlord} onPick={(t) => setLandlord((p) => ({ ...p, text: appendText(p.text, t) }))} />
           </div>
@@ -644,8 +644,8 @@ export function ReviewFlow() {
           <p className="q">Review the letting agent</p>
           <p className="q-help">The agency you dealt with, if any.</p>
           <div className="field">
-            <label className="lbl">Agent or agency name</label>
-            <input className="inp" placeholder="Agency name" value={agent.name}
+            <label className="lbl" htmlFor="review-agent-name">Agent or agency name</label>
+            <input id="review-agent-name" className="inp" placeholder="Agency name" value={agent.name}
               onChange={(e) => setAgent({ ...agent, name: e.target.value })} />
           </div>
           <div className="field">
@@ -657,8 +657,8 @@ export function ReviewFlow() {
             <FlagPicker sets={FLAGS.agent} value={agent.flags} onToggle={(f) => toggleFlag(setAgent, f)} />
           </div>
           <div className="field">
-            <label className="lbl">One thing future tenants should know about this agent?</label>
-            <textarea className="txta" placeholder="Fees, referencing, responsiveness?" value={agent.text}
+            <label className="lbl" htmlFor="review-agent-note">One thing future tenants should know about this agent?</label>
+            <textarea id="review-agent-note" className="txta" placeholder="Fees, referencing, responsiveness?" value={agent.text}
               onChange={(e) => setAgent({ ...agent, text: e.target.value })} />
             <Suggs items={SUGG.agent} onPick={(t) => setAgent((p) => ({ ...p, text: appendText(p.text, t) }))} />
           </div>
@@ -684,8 +684,8 @@ export function ReviewFlow() {
             <FlagPicker sets={FLAGS.property} value={property.flags} onToggle={(f) => toggleFlag(setProperty, f)} />
           </div>
           <div className="field">
-            <label className="lbl">What surprised you after moving in that the viewing didn&apos;t show?</label>
-            <textarea className="txta" placeholder="The hidden stuff a listing never tells you…" value={property.text}
+            <label className="lbl" htmlFor="review-property-note">What surprised you after moving in that the viewing didn&apos;t show?</label>
+            <textarea id="review-property-note" className="txta" placeholder="The hidden stuff a listing never tells you…" value={property.text}
               onChange={(e) => setProperty({ ...property, text: e.target.value })} />
             <Suggs items={SUGG.property} onPick={(t) => setProperty((p) => ({ ...p, text: appendText(p.text, t) }))} />
           </div>
@@ -697,8 +697,8 @@ export function ReviewFlow() {
           <div className="qgroup">
             <p className="qsub">Now the neighbourhood</p>
             <div className="field">
-              <label className="lbl">Area</label>
-              <input className="inp" placeholder="Filled from your postcode, or type it" value={area.name}
+              <label className="lbl" htmlFor="review-area">Area</label>
+              <input id="review-area" className="inp" placeholder="Filled from your postcode, or type it" value={area.name}
                 onChange={(e) => setArea({ ...area, name: e.target.value })} />
             </div>
             <div className="field">
@@ -711,8 +711,8 @@ export function ReviewFlow() {
             </div>
             {areaNoteOpen || area.text.trim() !== "" ? (
               <div className="field">
-                <label className="lbl">Anything people only learn after living here? <span className="opt">Optional</span></label>
-                <textarea className="txta" placeholder="Local knowledge a newcomer wouldn't have…" value={area.text}
+                <label className="lbl" htmlFor="review-area-note">Anything people only learn after living here? <span className="opt">Optional</span></label>
+                <textarea id="review-area-note" className="txta" placeholder="Local knowledge a newcomer wouldn't have…" value={area.text}
                   onChange={(e) => setArea({ ...area, text: e.target.value })} />
                 <Suggs items={SUGG.area} onPick={(t) => setArea((p) => ({ ...p, text: appendText(p.text, t) }))} />
               </div>
@@ -733,8 +733,8 @@ export function ReviewFlow() {
           <p className="q">Wrap up your review</p>
           <p className="q-help">A title, one overall score, then a few quick taps.</p>
           <div className="field">
-            <label className="lbl">Title your review</label>
-            <input className="inp" placeholder="e.g. Lovely flat, slow landlord" value={overall.title}
+            <label className="lbl" htmlFor="review-title">Title your review</label>
+            <input id="review-title" className="inp" placeholder="e.g. Lovely flat, slow landlord" value={overall.title}
               onChange={(e) => setOverall({ ...overall, title: e.target.value })} />
             <div className="sugg-lbl">Quick pick — tap to use, then edit</div>
             <div className="suggs">
@@ -793,8 +793,8 @@ export function ReviewFlow() {
             {student === "yes" ? (
               <div className="uni on">
                 <div className="field" style={{ marginTop: 14 }}>
-                  <label className="lbl">Which university?</label>
-                  <input className="inp" list="wl-unis" placeholder="Start typing…" value={university}
+                  <label className="lbl" htmlFor="review-university">Which university?</label>
+                  <input id="review-university" className="inp" list="wl-unis" placeholder="Start typing…" value={university}
                     onChange={(e) => setUniversity(e.target.value)} />
                   <datalist id="wl-unis">
                     {UK_UNIVERSITIES.map((u) => (
@@ -819,13 +819,13 @@ export function ReviewFlow() {
           </div>
           <p className="q">Where should we send your confirmation?</p>
           <div className="field">
-            <label className="lbl">Your first name <span className="q-help" style={{ display: "inline" }}>— we never publish it</span></label>
-            <input className="inp" placeholder="Your first name" autoComplete="given-name" value={name}
+            <label className="lbl" htmlFor="review-first-name">Your first name <span className="q-help" style={{ display: "inline" }}>— we never publish it</span></label>
+            <input id="review-first-name" className="inp" placeholder="Your first name" autoComplete="given-name" value={name}
               onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="field">
-            <label className="lbl">Email</label>
-            <input className="inp" type="email" placeholder="you@example.com" autoComplete="email" value={email}
+            <label className="lbl" htmlFor="review-email">Email</label>
+            <input id="review-email" className="inp" type="email" placeholder="you@example.com" autoComplete="email" value={email}
               onChange={(e) => setEmail(e.target.value)} />
           </div>
           <label className="consent">

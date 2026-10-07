@@ -11,6 +11,7 @@ import { useAuthEmailPrefill } from "@/lib/auth/email-handoff";
 import type { BrowserIdentityBootstrap } from "@/lib/auth/browser-identity-types";
 import { passwordResetAuthority } from "@/lib/auth/end-user-auth-flow";
 import { requestIdentityPlatformPasswordReset } from "@/lib/auth/identity-platform-browser";
+import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
 
 type Status =
   | { kind: "idle" }
@@ -20,8 +21,10 @@ type Status =
 
 export function ForgotPasswordForm({
   identity = { mode: "supabase", identityPlatform: null },
+  nextPath = DEFAULT_NEXT,
 }: {
   identity?: BrowserIdentityBootstrap;
+  nextPath?: string;
 }) {
   const params = useSearchParams();
   const initialError = params.get("error");
@@ -81,6 +84,8 @@ export function ForgotPasswordForm({
           await requestIdentityPlatformPasswordReset(
             identity.identityPlatform,
             cleanEmail,
+            {},
+            nextPath,
           );
         } catch {
           // Identity Platform may distinguish unknown accounts in its raw
@@ -96,7 +101,7 @@ export function ForgotPasswordForm({
       }
 
       try {
-        const r = await requestPasswordResetAction(cleanEmail);
+        const r = await requestPasswordResetAction(cleanEmail, nextPath);
         if (!r.ok) {
           setStatus({ kind: "error", message: r.message });
           return;

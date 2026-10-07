@@ -1,3 +1,4 @@
+import { publicProductHref } from "@/lib/public-navigation";
 import Link from "next/link";
 import { Archivo } from "next/font/google";
 import {
@@ -77,7 +78,7 @@ export function RewardsEventsHomepage() {
               apply only where offered at checkout.
             </p>
             <div className="rh-actions">
-              <Link className="rh-button" href="/auth/signup?next=/app">
+              <Link className="rh-button" href={publicProductHref("rewards", "/auth/signup?next=/app")}>
                 Join Accqui for free <ArrowRight size={18} aria-hidden="true" />
               </Link>
               <Link className="rh-link" href="#how-it-works">
@@ -159,7 +160,7 @@ export function RewardsEventsHomepage() {
                 </div>
               </li>
             </ol>
-            <Link className="rh-inline-cta" href="/rent-rewards">
+            <Link className="rh-inline-cta" href={publicProductHref("rewards", "/rent-rewards")}>
               Explore rent rewards <ArrowRight size={18} aria-hidden="true" />
             </Link>
             <p className="rh-policy-note">
@@ -195,7 +196,7 @@ export function RewardsEventsHomepage() {
             </Link>
             <div className="rh-reward-routes">
               <span>Or keep it closer to home.</span>
-              <Link href="/rent-rewards#live-rewards">
+              <Link href={publicProductHref("rewards", "/rent-rewards#live-rewards")}>
                 Explore local rewards{" "}
                 <ArrowRight size={16} aria-hidden="true" />
               </Link>
@@ -243,7 +244,7 @@ export function RewardsEventsHomepage() {
                 Pay for the ticket, with £0 Accqui booking fee. Points can
                 reduce the price only where offered and accepted at checkout.
               </p>
-              <Link className="rh-button rh-button--mint" href="/events">
+              <Link className="rh-button rh-button--mint" href={publicProductHref("main", "/events")}>
                 Explore events <ArrowRight size={18} aria-hidden="true" />
               </Link>
               <span className="rh-events__note">
@@ -255,7 +256,7 @@ export function RewardsEventsHomepage() {
           <div className="rh-events__catalogue rh-section" data-reveal>
             <div className="rh-catalogue-heading">
               <h3>What’s on.</h3>
-              <Link href="/events">
+              <Link href={publicProductHref("main", "/events")}>
                 All events <ArrowRight size={17} aria-hidden="true" />
               </Link>
             </div>
@@ -280,7 +281,7 @@ export function RewardsEventsHomepage() {
               cost zero points, with no minimum balance. Check your account for feature
               availability and each offer’s terms.
             </p>
-            <Link className="rh-inline-cta" href="/app/discover">
+            <Link className="rh-inline-cta" href={publicProductHref("rewards", "/app/discover")}>
               Explore local rewards <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
@@ -381,7 +382,7 @@ export function RewardsEventsHomepage() {
             <div>
               <Link
                 className="rh-button rh-button--mint"
-                href="/auth/signup?next=/app"
+                href={publicProductHref("rewards", "/auth/signup?next=/app")}
               >
                 Join Accqui for free <ArrowRight size={18} aria-hidden="true" />
               </Link>
@@ -391,7 +392,7 @@ export function RewardsEventsHomepage() {
         </section>
         <div className="rh-partners">
           <p>Own a local business or organise events?</p>
-          <Link className="rh-inline-cta" href="/partners">
+          <Link className="rh-inline-cta" href={publicProductHref("rewards", "/partners")}>
             Let’s work together <ArrowRight size={18} aria-hidden="true" />
           </Link>
         </div>
@@ -409,14 +410,14 @@ export function RewardsEventsHomepage() {
           </div>
           <div>
             <h2>For renters</h2>
-            <Link href="/rent-rewards">Rent rewards</Link>
-            <Link href="/rent-rewards#live-rewards">Local rewards</Link>
-            <Link href="/events">Events</Link>
+            <Link href={publicProductHref("rewards", "/rent-rewards")}>Rent rewards</Link>
+            <Link href={publicProductHref("rewards", "/rent-rewards#live-rewards")}>Local rewards</Link>
+            <Link href={publicProductHref("main", "/events")}>Events</Link>
           </div>
           <div>
             <h2>Accqui</h2>
-            <Link href="/partners">For businesses</Link>
-            <Link href="/careers">Careers</Link>
+            <Link href={publicProductHref("rewards", "/partners")}>For businesses</Link>
+            <Link href={publicProductHref("careers", "/careers")}>Careers</Link>
             <a href="mailto:hello@accqui.com">Get in touch</a>
           </div>
           <div>
@@ -426,7 +427,7 @@ export function RewardsEventsHomepage() {
             <Link href="/legal">Rewards policy preview</Link>
             <Link href="/cookies">Cookie settings</Link>
             <Link href="/refunds">Refund information</Link>
-            <Link href="/auth/signin?next=/app">Sign in</Link>
+            <Link href={publicProductHref("rewards", "/auth/signin?next=/app")}>Sign in</Link>
           </div>
         </div>
         <div className="rh-footer__bottom">

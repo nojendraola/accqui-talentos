@@ -86,9 +86,9 @@ export interface OrderPageEvent {
  */
 export function orderPageEvent(
   catalogue: { id: string; title: string; venueName: string; city: string; startsAt: string } | undefined,
-  reservation: Reservation | undefined,
+  reservation: Pick<Reservation, "eventId" | "event"> | undefined,
 ): OrderPageEvent | undefined {
-  if (catalogue) return catalogue;
+  if (catalogue && (!reservation || catalogue.id === reservation.eventId)) return catalogue;
   const event = reservation?.event;
   if (!event || event.id !== reservation.eventId) return undefined;
   return { id: event.id, title: event.title, venueName: event.venueName, city: event.venueCity,
