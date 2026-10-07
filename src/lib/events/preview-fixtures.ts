@@ -47,6 +47,8 @@ export interface PreviewEvent {
    *  a door time is a fact about the venue, not about where you are reading. */
   startsAt: string;
   endsAt: string;
+  salesOpenAt?: string | null;
+  salesCloseAt?: string | null;
   timezone: string;
   entryConditions: readonly string[];
   regularPence: number;
@@ -242,7 +244,7 @@ export function previewEvent(id: string): PreviewEvent | undefined {
 
 /** Tickets Accqui still holds. Allocation is Accqui's purchased block, not the
  *  venue's capacity, so this can reach zero while the venue is half empty. */
-export function remaining(event: PreviewEvent): number {
+export function remaining(event: Pick<PreviewEvent, "allocation" | "allocationSold">): number {
   return Math.max(0, event.allocation - event.allocationSold);
 }
 
@@ -254,7 +256,25 @@ export function isEventEnded(event: Pick<PreviewEvent, "endsAt">, now: Date = ne
 }
 
 export function isOnSaleAt(event: PreviewEvent, now: Date): boolean {
-  return event.status === "PUBLISHED" && remaining(event) > 0 && !isEventEnded(event, now);
+  return saleState(event, now).kind === "on_sale";
+}
+
+/** Presentation only; the service rechecks the window and inventory at reserve. */
+export function saleState(event: Pick<PreviewEvent, "endsAt" | "salesOpenAt" | "salesCloseAt" | "allocation" | "allocationSold"> & { status: string }, now: Date = new Date()) {
+  if (event.status === "CANCELLED") return { kind: "cancelled", label: "Cancelled", message: "This event has been cancelled." } as const;
+  if (!Number.isFinite(Date.parse(event.endsAt))) return { kind: "unavailable", label: "Sales unavailable", message: "The event timing could not be confirmed." } as const;
+  if (isEventEnded(event, now)) return { kind: "ended", label: "Event ended", message: "This event has finished." } as const;
+  if (event.status === "SALES_CLOSED") return { kind: "closed", label: "Sales closed", message: "Ticket sales have closed." } as const;
+  if (event.status !== "PUBLISHED" && event.status !== "SOLD_OUT") return { kind: "unavailable", label: "Not on sale", message: "This event is not available for new bookings." } as const;
+  const opens = event.salesOpenAt != null ? Date.parse(event.salesOpenAt) : null;
+  const closes = event.salesCloseAt != null ? Date.parse(event.salesCloseAt) : null;
+  if ((opens !== null && !Number.isFinite(opens)) || (closes !== null && !Number.isFinite(closes))) {
+    return { kind: "unavailable", label: "Sales unavailable", message: "The ticket sale window could not be confirmed." } as const;
+  }
+  if (opens !== null && opens > now.getTime()) return { kind: "not_open", label: "Not on sale yet", message: "Ticket sales have not opened yet." } as const;
+  if (closes !== null && closes <= now.getTime()) return { kind: "closed", label: "Sales closed", message: "Ticket sales have closed." } as const;
+  if (event.status === "SOLD_OUT" || remaining(event) === 0) return { kind: "sold_out", label: "Sold out", message: "Accqui’s allocation for this event has sold out." } as const;
+  return { kind: "on_sale", label: "On sale", message: "Tickets are available." } as const;
 }
 
 /** The production predicate deliberately accepts one argument so it is safe to

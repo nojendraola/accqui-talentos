@@ -32,7 +32,7 @@ export default async function PayPage({ params, searchParams }: Props) {
   // The catalogue while the event is published; after sales close it has left
   // the catalogue, and a checkout already in progress may still be paid inside
   // the checkout window, so the page is drawn from the customer's own order.
-  const event = orderPageEvent(await findCatalogueEvent(eventId), reservation);
+  const event = orderPageEvent(await findCatalogueEvent(eventId).catch(() => undefined), reservation);
   if (!event) notFound();
 
   // Already paid: send them to the confirmation rather than offering to pay
@@ -41,7 +41,7 @@ export default async function PayPage({ params, searchParams }: Props) {
     return (
       <div className="ev-state">
         <ShieldCheck size={30} aria-hidden />
-        <h2>This order is already paid</h2>
+        <h2>{reservation.status === "REFUNDED" ? "This order is recorded as refunded" : "This order is already paid"}</h2>
         <Link className="ev-cta" href={`/app/events/${event.id}/confirmation?order=${orderId}`}>
           See your order
         </Link>
@@ -81,8 +81,9 @@ export default async function PayPage({ params, searchParams }: Props) {
             <div className="ev-banner ev-banner--closed">
               <Info size={17} aria-hidden />
               <div>
-                <b>Payment could not be started.</b> {refusal} Your tickets are still
-                reserved and nothing has been charged.
+                <b>Payment could not be started.</b> {refusal} We cannot confirm the
+                current payment or reservation state here. Check this order before
+                trying to pay again, or contact support.
               </div>
             </div>
           ) : session ? (

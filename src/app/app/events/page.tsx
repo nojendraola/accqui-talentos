@@ -16,6 +16,7 @@ import {
   formatPence,
   isOnSale,
   remaining,
+  saleState,
   type PreviewEvent,
 } from "@/lib/events/preview-fixtures";
 import { catalogueSource, listCatalogueEvents } from "@/lib/events/catalogue";
@@ -26,9 +27,8 @@ export const metadata: Metadata = { title: "Events near you" };
  *  would call "nearly gone". It never appears for a sold-out or closed event,
  *  which have their own, unambiguous states. */
 function availability(event: PreviewEvent) {
-  if (event.status === "SALES_CLOSED") {
-    return { tone: "closed" as const, label: "Sales closed" };
-  }
+  const state = saleState(event);
+  if (state.kind !== "on_sale") return { tone: state.kind === "sold_out" ? "sold" as const : "closed" as const, label: state.label };
   const left = remaining(event);
   if (left === 0) return { tone: "sold" as const, label: "Sold out" };
   if (left <= 10) return { tone: "low" as const, label: `Only ${left} left` };

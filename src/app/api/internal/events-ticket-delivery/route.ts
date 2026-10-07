@@ -101,12 +101,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const references = Array.isArray(vars.ticketReferences)
-    ? vars.ticketReferences.map((value) => String(value)) : [];
-  const credentials = Array.isArray(vars.ticketCredentials)
-    ? vars.ticketCredentials.filter((value): value is string => typeof value === "string") : [];
-  if (credentials.length === 0 || credentials.length > 10 || credentials.length !== references.length
-    || credentials.some((value) => !TICKET_CREDENTIAL.test(value))) {
+  const references = Array.isArray(vars.ticketReferences) ? vars.ticketReferences : [];
+  const credentials = Array.isArray(vars.ticketCredentials) ? vars.ticketCredentials : [];
+  // Same quantity bound as Events allocation/orders (migration 009), never the
+  // guest basket limit. Refuse partial or malformed sets rather than dropping a ticket.
+  if (!Number.isSafeInteger(vars.ticketCount) || (vars.ticketCount as number) < 1
+    || (vars.ticketCount as number) > 1_000_000 || credentials.length !== vars.ticketCount
+    || credentials.length !== references.length
+    || references.some((value) => typeof value !== "string" || !/^[0-9A-F]{5}-[0-9A-F]{5}$/i.test(value))
+    || credentials.some((value) => typeof value !== "string" || !TICKET_CREDENTIAL.test(value))) {
     return NextResponse.json(
       { outcome: "invalid", message: "Issued ticket credentials are required for email delivery." },
       { status: 422 },
@@ -116,7 +119,8 @@ export async function POST(request: Request) {
   const ticketQrs = credentials.map((_, index) => ({
     reference: references[index], contentId: `accqui-ticket-${index + 1}`,
   }));
-  const attachments = await Promise.all(credentials.map(async (credential, index) => {
+  // Bound QR rendering concurrency independently of the allowed order size.
+  const renderAttachment = async (credential: string, index: number) => {
     const qr = ticketQrMatrix(credential);
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${qr.size} ${qr.size}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${qr.path}" fill="#101425"/></svg>`;
     return {
@@ -125,7 +129,7 @@ export async function POST(request: Request) {
       contentType: "image/png",
       contentId: ticketQrs[index].contentId,
     };
-  }));
+  };
   const safeVars: Record<string, unknown> = { ...vars, ticketQrs };
   delete safeVars.ticketCredentials;
 
@@ -152,6 +156,12 @@ export async function POST(request: Request) {
       },
       { status: 503 },
     );
+  }
+
+  const attachments: Awaited<ReturnType<typeof renderAttachment>>[] = [];
+  for (let offset = 0; offset < credentials.length; offset += 4) {
+    attachments.push(...await Promise.all(credentials.slice(offset, offset + 4)
+      .map((credential, index) => renderAttachment(credential, offset + index))));
   }
 
   const result = await sendTemplateWithResult(

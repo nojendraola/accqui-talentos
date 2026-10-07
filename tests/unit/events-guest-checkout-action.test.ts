@@ -5,12 +5,13 @@ class Redirected extends Error {
 }
 
 const reserveGuestTickets = vi.fn();
+const checkoutEnabled = vi.fn(() => true);
 
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => { throw new Redirected(url); },
 }));
 vi.mock("@/lib/events/guest-checkout", () => ({
-  guestCheckoutEnabled: () => true,
+  guestCheckoutEnabled: checkoutEnabled,
   reserveGuestTickets,
 }));
 vi.mock("@/lib/events/reservations", () => ({
@@ -32,7 +33,7 @@ function validForm(): FormData {
 }
 
 describe("guest event checkout action", () => {
-  beforeEach(() => reserveGuestTickets.mockReset());
+  beforeEach(() => { reserveGuestTickets.mockReset(); checkoutEnabled.mockReturnValue(true); });
 
   it("continues to payment after a successful reservation", async () => {
     reserveGuestTickets.mockResolvedValue({ id: "order-123" });
@@ -42,5 +43,19 @@ describe("guest event checkout action", () => {
       url: "/events/261715fd-dcdb-4808-a8b9-ef9aa9842c35/pay?order=order-123",
     });
     expect(reserveGuestTickets).toHaveBeenCalledOnce();
+  });
+
+  it("reports disabled checkout as unavailable instead of invalid contact details", async () => {
+    checkoutEnabled.mockReturnValue(false);
+    const { guestReserveAction } = await import("@/app/events/[eventId]/checkout/actions");
+    await expect(guestReserveAction(validForm())).rejects.toMatchObject({ url: expect.stringContaining("error=unavailable") });
+    expect(reserveGuestTickets).not.toHaveBeenCalled();
+  });
+
+  it.each(["1.5", "1ticket", "0", "11"])("rejects malformed guest quantity %s without reserving", async (quantity) => {
+    const form = validForm(); form.set("quantity", quantity);
+    const { guestReserveAction } = await import("@/app/events/[eventId]/checkout/actions");
+    await expect(guestReserveAction(form)).rejects.toMatchObject({ url: expect.stringContaining("error=quantity") });
+    expect(reserveGuestTickets).not.toHaveBeenCalled();
   });
 });

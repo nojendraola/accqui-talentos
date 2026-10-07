@@ -34,4 +34,9 @@ describe("orderPageEvent", () => {
     expect(orderPageEvent(undefined, reservation(undefined))).toBeUndefined();
     expect(orderPageEvent(undefined, reservation({ ...summary, id: OTHER }))).toBeUndefined();
   });
+
+  it("never describes a different catalogue event under an existing order", () => {
+    expect(orderPageEvent({ ...catalogue, id: OTHER }, reservation(summary))?.id).toBe(EVENT);
+    expect(orderPageEvent({ ...catalogue, id: OTHER }, reservation(undefined))).toBeUndefined();
+  });
 });

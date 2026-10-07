@@ -256,9 +256,9 @@ function IssuedTickets({ orders }: { orders: readonly IssuedOrder[] }) {
         <h1>My tickets</h1>
         {testTickets ? (
           <p>
-            Every person needs their own ticket. These are <b>test tickets</b> issued by the
-            local booking service with a development signing key — they are real, scannable
-            codes, and they are <b>not valid for entry</b>.
+            Every person needs their own ticket. Check each code’s label below.
+            Tickets signed with a development key are <b>test tickets</b> and are
+            <b> not valid for entry</b>.
           </p>
         ) : (
           <p>Every person needs their own ticket.</p>
@@ -327,8 +327,8 @@ function IssuedTickets({ orders }: { orders: readonly IssuedOrder[] }) {
 
       <p className="ev-note">
         Entry conditions are set by the venue and shown on each event page. Tickets
-        cannot be transferred in this version. The confirmation email, when captured,
-        links here and does not contain the codes.
+        cannot be transferred in this version. Email delivery is separate from issuance;
+        check each ticket’s entry status here before attending.
       </p>
       <RefundContact />
     </>

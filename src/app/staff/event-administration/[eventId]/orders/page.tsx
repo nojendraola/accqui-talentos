@@ -20,6 +20,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Search } from "lucide-react";
 import { formatPence } from "@/lib/events/preview-fixtures";
+import { readAdministration } from "@/lib/events/administration/read-state";
 import {
   AdministrationError, findTicketsByReference, getEvent, getOrder, listEventOrders,
   type StaffEvent, type StaffOrderSummary, type StaffTicket,
@@ -43,6 +44,7 @@ function statusNote(order: StaffOrderSummary): string {
       : "Paid. Tickets are still being issued.";
   }
   if (order.status === "RELEASED") return "Released. The tickets went back to the allocation.";
+  if (order.status === "REFUNDED") return "Recorded as refunded. Check the individual tickets’ entry status separately.";
   if (order.overdue) return "Past its checkout window and still holding tickets. A payment may still complete.";
   return "In checkout. Holding tickets until it is paid or released.";
 }
@@ -106,7 +108,7 @@ export default async function EventOrdersPage({ params, searchParams }: {
     throw error;
   }
 
-  const orders = await listEventOrders(eventId).catch(() => [] as StaffOrderSummary[]);
+  const { data: orders, problem: ordersProblem } = await readAdministration(() => listEventOrders(eventId), "Orders");
 
   // A ticket reference search. The service requires a COMPLETE reference and
   // refuses a fragment, so this cannot be used to walk the ticket table.
@@ -122,9 +124,9 @@ export default async function EventOrdersPage({ params, searchParams }: {
     }
   }
 
-  const selected = orderId
-    ? await getOrder(orderId).catch(() => null)
-    : null;
+  const { data: selected, problem: selectedProblem } = orderId
+    ? await readAdministration(() => getOrder(orderId), "Order")
+    : { data: null, problem: null };
 
   return (
     <main className="ev-admin__main">
@@ -172,7 +174,7 @@ export default async function EventOrdersPage({ params, searchParams }: {
               <p className="ev-note">
                 {found.map((ticket) => (
                   <Link key={ticket.id}
-                    href={`/staff/event-administration/${event.id}/orders?order=${ticket.orderId}`}>
+                    href={`/staff/event-administration/${ticket.eventId ?? event.id}/orders?order=${ticket.orderId}`}>
                     Open the order for {ticket.reference}
                   </Link>
                 ))}
@@ -187,7 +189,9 @@ export default async function EventOrdersPage({ params, searchParams }: {
         <section className="ev-panel" aria-labelledby="h-order" data-testid="order-detail">
           <h2 id="h-order">Order</h2>
           {!selected ? (
-            <p className="ev-note ev-note--error">That order could not be found.</p>
+            <p className="ev-note ev-note--error" role="alert">{selectedProblem ?? "That order could not be found."}</p>
+          ) : selected.order.eventId !== eventId ? (
+            <p className="ev-note" role="status">This order belongs to another event. <Link href={`/staff/event-administration/${encodeURIComponent(selected.order.eventId)}/orders?order=${encodeURIComponent(selected.order.id)}`}>Open the order under its event</Link>.</p>
           ) : (
             <>
               <dl className="ev-facts">
@@ -246,7 +250,7 @@ export default async function EventOrdersPage({ params, searchParams }: {
       {/* Every order ─────────────────────────────────────────────────────── */}
       <section className="ev-panel" aria-labelledby="h-orders">
         <h2 id="h-orders">Every order for this event</h2>
-        {orders.length === 0 ? (
+        {ordersProblem ? <p className="ev-note ev-note--error" role="alert">{ordersProblem}</p> : !orders || orders.length === 0 ? (
           <p data-testid="no-orders">Nobody has booked yet.</p>
         ) : (
           <table className="ev-admin__table" data-testid="orders">

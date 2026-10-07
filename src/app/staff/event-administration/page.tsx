@@ -8,7 +8,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, Clock, MapPin, Plus, Ticket } from "lucide-react";
-import { formatEventWhen, formatPence } from "@/lib/events/preview-fixtures";
+import { formatEventWhen, formatPence, saleState } from "@/lib/events/preview-fixtures";
 import { AdministrationError, listEvents, type StaffEvent } from "@/lib/events/administration/server";
 
 export const metadata: Metadata = { title: "Events" };
@@ -43,10 +43,11 @@ export default async function EventAdministrationListPage() {
     );
   }
 
-  const onSale = events.filter((event) => event.status === "PUBLISHED").length;
+  const sale = (event: StaffEvent) => saleState({ ...event, allocationSold: event.allocation - event.remaining });
+  const onSale = events.filter((event) => sale(event).kind === "on_sale").length;
   const drafts = events.filter((event) => event.status === "DRAFT").length;
   const available = events
-    .filter((event) => event.status === "PUBLISHED")
+    .filter((event) => sale(event).kind === "on_sale")
     .reduce((total, event) => total + event.remaining, 0);
 
   return (
@@ -85,7 +86,7 @@ export default async function EventAdministrationListPage() {
       ) : (
         <ul className="ev-admin__list">
           {events.map((event) => {
-            const status = STATUS[event.status] ?? { label: event.status, tone: "ev-pill" };
+            const status = event.status === "PUBLISHED" ? { label: sale(event).label, tone: sale(event).kind === "on_sale" ? "ev-pill ev-pill--ok" : "ev-pill ev-pill--closed" } : STATUS[event.status] ?? { label: event.status, tone: "ev-pill" };
             const schedule = formatEventWhen(event.startsAt, event.endsAt, event.timezone);
             return (
               <li key={event.id} className="ev-panel ev-admin__row">

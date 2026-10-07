@@ -4,6 +4,7 @@ import {
   isEventEnded,
   isOnSale,
   isOnSaleAt,
+  saleState,
   type PreviewEvent,
 } from "@/lib/events/preview-fixtures";
 
@@ -48,6 +49,7 @@ describe("the public event sale window", () => {
     const malformed = event({ endsAt: "not-an-instant" });
     expect(isEventEnded(malformed, beforeEnd)).toBe(true);
     expect(isOnSaleAt(malformed, beforeEnd)).toBe(false);
+    expect(saleState(malformed, beforeEnd).kind).toBe("unavailable");
   });
 
   it("still respects status and inventory before the end", () => {
@@ -57,5 +59,22 @@ describe("the public event sale window", () => {
 
   it("exposes a one-argument predicate that remains safe for Array.filter", () => {
     expect([event({ endsAt: "2999-01-01T00:00:00.000Z" })].filter(isOnSale)).toHaveLength(1);
+  });
+
+  it("opens and closes at the service's exact configured instants", () => {
+    const e = event({ salesOpenAt: "2026-09-26T18:00:00.000Z", salesCloseAt: "2026-09-26T22:00:00.000Z" });
+    expect(isOnSaleAt(e, new Date("2026-09-26T17:59:59.999Z"))).toBe(false);
+    expect(isOnSaleAt(e, new Date(e.salesOpenAt!))).toBe(true);
+    expect(isOnSaleAt(e, new Date("2026-09-26T21:59:59.999Z"))).toBe(true);
+    expect(saleState(e, new Date(e.salesCloseAt!)).kind).toBe("closed");
+  });
+
+  it("distinguishes future sold-out, not-open, closed and ended events", () => {
+    expect(saleState(event({ allocationSold: 50 }), beforeEnd).kind).toBe("sold_out");
+    expect(saleState(event({ salesOpenAt: "2026-09-27T00:00:00Z" }), beforeEnd).kind).toBe("not_open");
+    expect(saleState(event({ salesCloseAt: "2026-09-25T00:00:00Z" }), beforeEnd).kind).toBe("closed");
+    expect(saleState(event(), atEnd).kind).toBe("ended");
+    expect(saleState(event({ salesCloseAt: "invalid" }), beforeEnd).kind).toBe("unavailable");
+    expect(saleState(event({ salesOpenAt: "" }), beforeEnd).kind).toBe("unavailable");
   });
 });
