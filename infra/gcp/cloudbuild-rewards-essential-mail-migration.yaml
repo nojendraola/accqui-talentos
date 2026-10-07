@@ -1,0 +1,51 @@
+{
+  "steps": [
+    {
+      "id": "assert-rewards-essential-mail-build-boundary",
+      "name": "gcr.io/cloud-builders/gcloud",
+      "entrypoint": "bash",
+      "args": [
+        "-ceu",
+        "test \"${PROJECT_ID}\" = \"accqui-rewards-production\"\ntest \"${_AR_HOST}\" = \"europe-west2-docker.pkg.dev\"\ntest \"${_REPO}\" = \"accqui-rewards\"\ntest \"${_IMAGE_NAME}\" = \"accqui-rewards-essential-mail-migration\"\n[[ \"${_NODE_IMAGE}\" =~ ^node:22([.][0-9]+[.][0-9]+)?-bookworm-slim@sha256:[0-9a-f]{64}$$ ]]"
+      ]
+    },
+    {
+      "id": "build-rewards-essential-mail-migration",
+      "name": "gcr.io/cloud-builders/docker",
+      "args": [
+        "build",
+        "--platform",
+        "linux/amd64",
+        "--file",
+        "infra/gcp/rewards-essential-mail-migration.Dockerfile",
+        "--build-arg",
+        "NODE_IMAGE=${_NODE_IMAGE}",
+        "--tag",
+        "${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}",
+        "."
+      ]
+    },
+    {
+      "id": "push-rewards-essential-mail-migration",
+      "name": "gcr.io/cloud-builders/docker",
+      "args": [
+        "push",
+        "${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}"
+      ]
+    }
+  ],
+  "images": [
+    "${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}"
+  ],
+  "substitutions": {
+    "_AR_HOST": "europe-west2-docker.pkg.dev",
+    "_REPO": "accqui-rewards",
+    "_IMAGE_NAME": "accqui-rewards-essential-mail-migration",
+    "_NODE_IMAGE": ""
+  },
+  "serviceAccount": "projects/${PROJECT_ID}/serviceAccounts/accqui-rw-build-production@${PROJECT_ID}.iam.gserviceaccount.com",
+  "options": {
+    "logging": "CLOUD_LOGGING_ONLY"
+  },
+  "timeout": "1200s"
+}

@@ -2,7 +2,7 @@ import "server-only";
 import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 
 import { z } from "zod";
-import { rewardsApiBearerCredential } from "@/lib/rewards/api-credential";
+import { RewardsApiCredentialError, rewardsApiBearerCredential } from "@/lib/rewards/api-credential";
 
 const deskRole = z.enum(["super_admin", "admin", "desk"]);
 const voucherStatus = z.enum(["issued", "redeemed", "void"]);
@@ -180,6 +180,9 @@ export function createOffersDeskApiClient(dependencies: ApiClientDependencies) {
       }, fetcher);
     } catch (error) {
       if (error instanceof OffersDeskApiError) throw error;
+      if (error instanceof RewardsApiCredentialError && error.reason === "unauthenticated") {
+        throw new OffersDeskApiError("Please sign in again.", 401);
+      }
       throw new OffersDeskApiError("The Offers Desk service is unavailable.", 503);
     }
     if (!response.ok) throw await responseError(response);

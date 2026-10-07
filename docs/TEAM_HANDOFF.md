@@ -1,6 +1,49 @@
 # Accqui team handoff
 
-Last updated: 7 October 2026 (founder-selected original layout with official logo only; older entries are historical)
+## 7 October Rewards-only essential mail — current, not activated
+
+The user confirmed the single approved provider test reached the inbox. Do not
+send another. Dedicated secret copies and the dedicated scheduler are prepared;
+the scheduler remains paused and `OUTBOX_ENABLED=false`. Production queue audit
+found zero active/stale/uncertain rows; historical repeated groups are not proof
+of duplicate delivery and must not be replayed.
+
+Local integration `ola/rewards-essential-mail-20261007` adds a fresh-only nonce
+queue, a dedicated OIDC route/provider, strict current-voucher consent/contact/
+expiry checks, truthful pending outcomes and canonical voucher batches. Companion
+API `ola/rewards-essential-mail-authority-20261007` owns the narrow eligibility /
+monotonic status-acknowledgement bridge. Scoped local source commits; default-off and undeployed.
+567 focused web checks, 6 action checks, 2,252 Rewards boundary checks (Events
+excluded), web TypeScript, current runner87 and packaging20 checks pass.
+Final SQL passed fresh PG17 direct-owner47/19 skipped and exact staging-split66/0
+skipped fixtures, including10 static checks in each run. Shared ownership/RLS/ACLs
+remain unchanged. An earlier dedicated migration image built successfully but
+its safe read-only staging gate refused the intentional split ownership. The
+compatible seven-file build `dc74974f-f22c-4e9f-a090-1ac335063024` now succeeds;
+its exact-image read-only staging preflight passed at22:57UTC without SQL writes.
+The temporary audit job was removed. The user approved the exact staging-only
+008/009 plan. Execution `accqui-rewards-essential-mail-staging-008-l7xqf`
+committed008 and passed009 rollback acceptance at23:07UTC; five relations/four
+routines, unchanged message aggregates and zero synthetic bindings were verified.
+The completed one-shot job was removed; do not replay it. Runtime/private/
+production gates stay separate. API passes83
+synthetic authority/config/HTTP checks, whole-backend types and compilation.
+Production web build and scoped lint pass; hosted/release validation remains gated.
+Messaging008 is accepted in staging; production is unapproved and unapplied.
+The authority bridge also has a source-only exact staging branch using the
+existing fixed staging IAM identity, platform-staging SQL and staging API/tenant.
+286 focused checks (217 original, 69 staging), web types and scoped lint pass.
+Mail/outbox must be explicitly false for that branch; dispatcher/provider/scheduler
+are unchanged. No candidate image or actual private connection/fixture acceptance
+has run. The API build remains gated by its required excluded suites.
+
+Next: immutable runtime candidates and private checks, then separate production
+migration approval and controlled activation.
+No Events, main/Careers sender, marketing, rent/points authority or second test.
+See `docs/launch/rewards-essential-email-activation-2026-10-07.md` for exact
+resources, hashes, completed receipts and exclusions.
+
+Last updated: 8 October 2026 (founder-selected original layout with official logo only; older entries are historical)
 
 This file is the durable starting point for developers and coding agents on any computer. GitHub synchronises code; these checked-in documents synchronise context. A chat transcript is useful history, but it is not the source of truth for architecture, ownership or release state.
 

@@ -1,5 +1,42 @@
 # Accqui workstreams
 
+## 7 October essential-mail continuation — disjoint, local source
+
+- Integration owner: Rewards-only dispatcher, reviewed source integration,
+  central API configuration/composition, release gates and receipts.
+- Completed workers: queue policy/SQL, provider preparation, runtime tests,
+  producer wiring tests, private authority transport, migration runner,
+  isolated migration packaging and launch document. Do not repeat their test send.
+- API authority worker: recipient/voucher current-state and monotonic delivery
+  acknowledgement only; no member/staff/funding capabilities.
+- One actual provider test accepted and inbox-confirmed by user; its authority
+  is spent. Marketing and Events unchanged, customer sending remains off.
+- Current source passes 567 focused web checks, 6 action checks, 2,252 Rewards
+  boundary checks (Events excluded), current runner87/packaging20 checks,
+  PostgreSQL17 direct-owner47 passed/19 split-only skipped and staging-split66
+  passed/0 skipped (10 static checks included per run),83 API checks and types.
+  API compilation, production web build and scoped lint pass. Hosted migrations/acceptance,
+  controlled activation remain gates. Compatible dedicated migration build
+  `dc74974f-f22c-4e9f-a090-1ac335063024` and exact-image read-only staging preflight
+  passed; audit job removed. User-approved one-shot staging008/009 execution
+  `accqui-rewards-essential-mail-staging-008-l7xqf` then passed at23:07UTC:
+  008 committed,009 test data rolled back, exactly five relations/four routines,
+  unchanged message aggregates and no retained synthetic bindings. The completed
+  job was deleted; preserve its receipt and never replay it. Production008 remains
+  unapproved and unapplied.
+  The intentional inherited schema-owner model is supported without hosted
+  ownership/grant/policy changes. Runtime images/private acceptance remain separate.
+  See the launch receipt.
+- Follow-up staging-source owner: fixed staging authority bridge only, with exact
+  SQL/tenant/API/caller and disabled-send controls. 286 focused checks (217 original
+  plus 69 staging), web types/scoped lint and independent review pass. No dispatcher,
+  provider, scheduler, grants, SQL or service change. Existing private IAM path
+  is mapped; actual runtime image/connection/status fixture acceptance remains.
+- Three continuation agents have disjoint ownership: recovered API extension
+  source in its own worktree; reminder source reader in two new API files; pure
+  verified-rent contract/template in three new web files. Root owns central
+  integration and release. These separate preparations do not expand mail scope.
+
 Last updated: 7 October 2026 (original-layout/official-logo restoration; older rows are historical, not current production claims)
 
 7 October current design choice: one integration owner on

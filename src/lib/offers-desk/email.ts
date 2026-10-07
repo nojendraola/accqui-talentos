@@ -12,7 +12,7 @@ import { publicProductHref } from "@/lib/public-navigation";
 // resend key, so a retry never sends twice but a corrected address or a
 // deliberate resend does send. The outcome is recorded per voucher.
 
-export type EmailOutcome = "sent" | "failed" | "skipped";
+export type EmailOutcome = "sent" | "failed" | "skipped" | "pending";
 
 export const RETENTION_NOTE = `We keep your details for ${DESK_RETENTION_MONTHS} months from the day you gave them to us, unless you asked to hear about Rent Rewards, in which case we keep them until you ask us to stop.`;
 
@@ -25,15 +25,19 @@ export async function emailVouchers(recipient: {
   email?: string | null;
   emailConsent: boolean;
 }, vouchers: readonly IssuedVoucher[], resendKey?: string): Promise<EmailOutcome> {
-  const ids = vouchers.map((voucher) => voucher.id);
+  const rewardsLane = process.env.ACCQUI_PRODUCT_SURFACE === "rewards" || process.env.NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE === "rewards";
+  // The occurrence key already sorts IDs; its payload must use the same order.
+  // Keep the legacy/main payload and outcome bookkeeping unchanged.
+  const ordered = rewardsLane ? [...vouchers].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : vouchers;
+  const ids = ordered.map((voucher) => voucher.id);
   if (!recipient.email || !recipient.emailConsent || vouchers.length === 0) {
-    await setEmailStatus(ids, "skipped");
+    if (!rewardsLane) await setEmailStatus(ids, "skipped");
     return "skipped";
   }
-  const result = await sendTemplateWithResult("offer-vouchers", recipient.email, {
+  const vars = {
     recipientName: recipient.fullName ?? "",
     recipientEmail: recipient.email,
-    vouchers: vouchers.map((voucher) => {
+    vouchers: ordered.map((voucher) => {
       const offer = findDeskOffer(voucher.offerKey);
       // By partner, not offer, so a voucher for an offer since renamed or split still says where to use it.
       const partner = findDeskPartner(voucher.partnerId ?? offer?.partnerId ?? "");
@@ -52,12 +56,28 @@ export async function emailVouchers(recipient: {
     portalUrl: new URL(publicProductHref("rewards", "/app"), SITE).href,
     retentionNote: RETENTION_NOTE,
     supportEmail: "support@accqui.com",
-  }, {
+  };
+  const options = {
     entityType: "offer_recipient",
     entityId: recipient.id,
     idempotencyKey: voucherEmailKey(recipient.id, ids, recipient.email, resendKey),
-  }).catch(() => ({ outcome: "failed" as const }));
-  const outcome: EmailOutcome = result.outcome === "sent" ? "sent" : result.outcome === "skipped" ? "skipped" : "failed";
-  await setEmailStatus(ids, outcome);
+  };
+  let outcome: EmailOutcome;
+  if (rewardsLane) {
+    // Dedicated credentials and durable Rewards claims cannot activate the
+    // legacy sender, marketing, or another product's delivery routes.
+    try {
+      const { createRewardsEssentialMailRuntime } = await import("@/lib/messaging/rewards-essential-mail-runtime");
+      outcome = await createRewardsEssentialMailRuntime().sendVoucher({ recipientId: recipient.id,
+        to: recipient.email, vars, voucherIds: ids, occurrenceKey: options.idempotencyKey });
+    } catch { outcome = "failed"; }
+  } else {
+    const result = await sendTemplateWithResult("offer-vouchers", recipient.email, vars, options)
+      .catch(() => ({ outcome: "failed" as const }));
+    outcome = result.outcome === "sent" ? "sent" : result.outcome === "skipped" ? "skipped" : "failed";
+  }
+  // Dedicated dispatch synchronises provider-confirmed status through its
+  // machine-only API lane. A queued/uncertain result must not overwrite it.
+  if (!rewardsLane && outcome !== "pending") await setEmailStatus(ids, outcome);
   return outcome;
 }

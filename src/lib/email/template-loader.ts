@@ -139,6 +139,22 @@ export async function renderWithOverrides(
   });
 }
 
+/** Rewards' strict caller supplies its successful lookup; no hidden DB fallback. */
+export function renderWithVerifiedOverride(
+  key: EmailTemplateKey,
+  vars: Record<string, unknown>,
+  override: Awaited<ReturnType<typeof getOverride>>,
+): RenderedEmail | null {
+  if (override?.disabled) return null;
+  const defaults = getTemplate(key).render(vars);
+  if (!override) return withLegalFooter(defaults);
+  return withLegalFooter({
+    subject: override.subject != null ? interpolate(override.subject, vars) : defaults.subject,
+    text: override.text_body != null ? interpolate(override.text_body, vars) : defaults.text,
+    html: override.html_body != null ? interpolate(override.html_body, vars, { html: true }) : defaults.html,
+  });
+}
+
 /** All template keys — for the admin index page. */
 export function allTemplateKeys(): EmailTemplateKey[] {
   return Object.keys(EMAIL_TEMPLATES) as EmailTemplateKey[];
