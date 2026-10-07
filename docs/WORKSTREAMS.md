@@ -27,6 +27,11 @@
   The intentional inherited schema-owner model is supported without hosted
   ownership/grant/policy changes. Runtime images/private acceptance remain separate.
   See the launch receipt.
+- Follow-up staging-source owner: fixed staging authority bridge only, with exact
+  SQL/tenant/API/caller and disabled-send controls. 286 focused checks (217 original
+  plus 69 staging), web types/scoped lint and independent review pass. No dispatcher,
+  provider, scheduler, grants, SQL or service change. Existing private IAM path
+  is mapped; actual runtime image/connection/status fixture acceptance remains.
 - Three continuation agents have disjoint ownership: recovered API extension
   source in its own worktree; reminder source reader in two new API files; pure
   verified-rent contract/template in three new web files. Root owns central

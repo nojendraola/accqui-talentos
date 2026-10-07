@@ -51,13 +51,15 @@ export type RewardsEssentialMailSettleInput = z.infer<typeof settleSchema>;
 const TIMEOUT_MS = 5_000;
 const MAX_RESPONSE_BYTES = 1_024;
 const auth = new GoogleAuth();
+const STAGING_AUDIENCE = "https://accqui-rewards-api-staging-iri6v57qwq-nw.a.run.app";
+const STAGING_CALLER = "accqui-platform-runtime-stg@accqui-rewards-production.iam.gserviceaccount.com";
 
 async function adcToken(audience: string, signal: AbortSignal): Promise<string> {
   signal.throwIfAborted();
   const client = await auth.getIdTokenClient(audience);
   signal.throwIfAborted();
   // Cloud Run's attached identity only. ADC can otherwise resolve a key file or
-  // an impersonated client; neither may mint a token for this production lane.
+  // an impersonated client; neither may mint a token for this authority bridge.
   if (!(client.idTokenProvider instanceof Compute)) throw new RewardsEssentialMailAuthorityError();
   const authorization = (await client.getRequestHeaders()).get("authorization");
   signal.throwIfAborted();
@@ -83,28 +85,40 @@ function serviceHostname(url: URL): string {
   return parts[1];
 }
 
-function configuration(env: Environment): { base: string; audience: string } {
+function configuration(env: Environment): { base: string; audience: string; caller?: string } {
   if (env.ACCQUI_PRODUCT_SURFACE !== "rewards" || env.NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE !== "rewards"
     || env.GOOGLE_CLOUD_PROJECT !== "accqui-rewards-production"
-    || env.ACCQUI_DEPLOYMENT_ENVIRONMENT !== "production"
     || env.REWARDS_ESSENTIAL_MAIL_AUTHORITY_ENABLED !== "true"
     || env.REWARDS_PRIVATE_API_TRANSPORT_ENABLED !== "true") throw new RewardsEssentialMailAuthorityError();
+  const staging = env.ACCQUI_DEPLOYMENT_ENVIRONMENT === "staging";
+  if (!staging && env.ACCQUI_DEPLOYMENT_ENVIRONMENT !== "production") throw new RewardsEssentialMailAuthorityError();
+  // Authority-only staging runs beside platform-staging in its actual Cloud Run
+  // project. It cannot borrow production SQL, tenant, caller or send controls.
+  if (staging && (env.ACCQUI_PLATFORM_SQL_INSTANCE !== "accqui-rewards-production:europe-west2:accqui-platform-staging"
+    || env.ACCQUI_PLATFORM_SQL_DATABASE !== "accqui_platform"
+    || env.ACCQUI_PLATFORM_SQL_USER?.trim().replace(/\.gserviceaccount\.com$/u, "") !== "accqui-platform-runtime-stg@accqui-rewards-production.iam"
+    || env.ACCQUI_REWARDS_IDENTITY_PLATFORM_PROJECT_ID !== "accqui-rewards-staging"
+    || env.ACCQUI_REWARDS_IDENTITY_PLATFORM_TENANT_ID !== "Accqui-Rewards-Stg-xa37s"
+    || env.REWARDS_ESSENTIAL_MAIL_ENABLED !== "false" || env.OUTBOX_ENABLED !== "false")) {
+    throw new RewardsEssentialMailAuthorityError();
+  }
   const audience = exactOrigin(env.REWARDS_PRIVATE_API_AUDIENCE);
-  // Canonical regional and hashed Cloud Run production service hostnames.
-  if (!/^accqui-rewards-api-production-[a-z0-9]+(?:\.[a-z0-9-]+\.run\.app|-[a-z0-9]+\.a\.run\.app)$/u.test(audience.hostname)
+  // Preserve production host admission; staging pins one known untagged service.
+  if ((staging ? audience.origin !== STAGING_AUDIENCE
+    : !/^accqui-rewards-api-production-[a-z0-9]+(?:\.[a-z0-9-]+\.run\.app|-[a-z0-9]+\.a\.run\.app)$/u.test(audience.hostname))
     || env.REWARDS_ESSENTIAL_MAIL_AUTHORITY_OIDC_AUDIENCE !== audience.origin) {
     throw new RewardsEssentialMailAuthorityError();
   }
   const configured = env.REWARDS_PRIVATE_API_ALLOWED_ORIGINS?.split(",").map(value => value.trim());
-  if (!configured?.length || configured.length > 10) throw new RewardsEssentialMailAuthorityError();
+  if (!configured?.length || configured.length > 10 || (staging && configured.length !== 1)) throw new RewardsEssentialMailAuthorityError();
   const allowed = configured.map(exactOrigin);
   if (allowed.some(origin => serviceHostname(origin) !== audience.hostname)) throw new RewardsEssentialMailAuthorityError();
   const base = exactOrigin(env.REWARDS_API_BASE_URL);
   if (!allowed.some(origin => origin.origin === base.origin)) throw new RewardsEssentialMailAuthorityError();
-  return { base: base.origin, audience: audience.origin };
+  return { base: base.origin, audience: audience.origin, ...(staging ? { caller: STAGING_CALLER } : {}) };
 }
 
-function checkedToken(value: string, audience: string): string {
+function checkedToken(value: string, audience: string, caller?: string): string {
   if (typeof value !== "string" || value.length > 16_384 || value !== value.trim()
     || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/u.test(value)) {
     throw new RewardsEssentialMailAuthorityError();
@@ -115,7 +129,8 @@ function checkedToken(value: string, audience: string): string {
   // signature; the API must verify Google's signature and exact web caller SA.
   if (!claims || Array.isArray(claims) || claims.aud !== audience
     || !Number.isSafeInteger(claims.exp) || claims.exp <= Date.now() / 1_000
-    || !["https://accounts.google.com", "accounts.google.com"].includes(claims.iss)) {
+    || !["https://accounts.google.com", "accounts.google.com"].includes(claims.iss)
+    || (caller !== undefined && (claims.email !== caller || claims.email_verified !== true))) {
     throw new RewardsEssentialMailAuthorityError();
   }
   return value;
@@ -180,14 +195,14 @@ export function createRewardsEssentialMailAuthority(dependencies: Dependencies =
         timer = setTimeout(() => { controller.abort(); reject(new RewardsEssentialMailAuthorityError()); }, TIMEOUT_MS);
       });
       return await Promise.race([deadline, (async () => {
-        const { base, audience } = configuration(environment());
+        const { base, audience, caller } = configuration(environment());
         // Parse/clone and serialize before ADC yields: later caller mutation
         // cannot change the destination, recipient or voucher snapshot.
         const body = JSON.stringify(inputSchema.parse(input));
         const target = `${base}/internal/rewards-essential-mail/${path}`;
         controller.signal.throwIfAborted();
         const credential = await (tokenProvider ? tokenProvider(audience) : adcToken(audience, controller.signal));
-        const token = checkedToken(credential, audience);
+        const token = checkedToken(credential, audience, caller);
         controller.signal.throwIfAborted();
         const response = await fetcher(target, {
           method: "POST", credentials: "omit", cache: "no-store", redirect: "error", signal: controller.signal,

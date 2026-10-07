@@ -30,6 +30,12 @@ production gates stay separate. API passes83
 synthetic authority/config/HTTP checks, whole-backend types and compilation.
 Production web build and scoped lint pass; hosted/release validation remains gated.
 Messaging008 is accepted in staging; production is unapproved and unapplied.
+The authority bridge also has a source-only exact staging branch using the
+existing fixed staging IAM identity, platform-staging SQL and staging API/tenant.
+286 focused checks (217 original, 69 staging), web types and scoped lint pass.
+Mail/outbox must be explicitly false for that branch; dispatcher/provider/scheduler
+are unchanged. No candidate image or actual private connection/fixture acceptance
+has run. The API build remains gated by its required excluded suites.
 
 Next: immutable runtime candidates and private checks, then separate production
 migration approval and controlled activation.

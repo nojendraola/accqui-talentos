@@ -26,6 +26,12 @@ staging preflight passed. The subsequently approved single staging008/009 job
 committed008 and passed synthetic rollback acceptance at23:07UTC; message
 aggregates are unchanged and the completed job was removed. Runtime images and
 private acceptance remain separate gates; production008 is unapproved and unapplied.
+The authority port now supports one fixed source-only staging tuple under the
+existing production-project staging runtime. It requires platform-staging SQL,
+the existing staging identity tenant/API audience, fixed verified caller and
+both mail/outbox explicitly false. Production behavior and dispatch policy are
+unchanged. 286 focused checks, types and scoped lint pass; live private acceptance
+and fixture/status mutation remain separate review gates.
 
 ## Catalogue source continuation — 7 October 2026, local only
 

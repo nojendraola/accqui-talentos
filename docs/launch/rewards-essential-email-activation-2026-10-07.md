@@ -235,6 +235,22 @@ before application deployment; do not infer it from SQL acceptance. Web build
 preparation pins the two existing enabled staging secret versions to1 without
 accessing their values. No runtime candidate is deployed by this preparation.
 
+The follow-up source review established an existing fixed staging runtime with
+conditional Cloud SQL client/instance-user permissions and a staging SQL IAM
+user. The web authority bridge now has a narrowly pinned staging-only branch:
+actual runtime project remains `accqui-rewards-production`, deployment metadata
+is honestly `staging`, SQL points only to platform-staging, Identity Platform is
+the existing staging project/tenant, and the audience is the exact untagged
+staging Rewards API. The bridge requires the fixed verified staging caller,
+attached Compute ADC, a single explicit same-service base origin, and both
+mail/outbox controls explicitly false. Production admission is unchanged;
+dispatcher, provider, scheduler and SQL artifacts remain production-only or
+unchanged. 286 focused authority checks pass (217 original plus 69 added staging
+cases), with web types and scoped lint. This is source evidence only: no new
+image, live connection, signed API caller, fixture settlement or deployment is
+accepted by these checks. Positive hosted settlement requires its own bounded
+synthetic fixture/mutation authority even with mail disabled.
+
 The read-only audit established the intentional staging restore model from
 `infra/gcp/sql/staging/000_platform_schema_ownership.sql`: the schema and five
 shared messaging tables belong to `accqui-platform-schema-owner-stg`, an exact

@@ -583,3 +583,179 @@ describe("Rewards essential mail authority (offline contract/transport only)", (
     expect(f.fetcher).toHaveBeenCalledTimes(1); expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+const STAGING_ORIGIN = "https://accqui-rewards-api-staging-iri6v57qwq-nw.a.run.app";
+const STAGING_TAG = "https://authority-candidate---accqui-rewards-api-staging-iri6v57qwq-nw.a.run.app";
+const STAGING_CALLER = "accqui-platform-runtime-stg@accqui-rewards-production.iam.gserviceaccount.com";
+const STAGING_ENVIRONMENT = {
+  ...ENVIRONMENT,
+  ACCQUI_DEPLOYMENT_ENVIRONMENT: "staging",
+  ACCQUI_PLATFORM_SQL_INSTANCE: "accqui-rewards-production:europe-west2:accqui-platform-staging",
+  ACCQUI_PLATFORM_SQL_DATABASE: "accqui_platform",
+  ACCQUI_PLATFORM_SQL_USER: "accqui-platform-runtime-stg@accqui-rewards-production.iam",
+  ACCQUI_REWARDS_IDENTITY_PLATFORM_PROJECT_ID: "accqui-rewards-staging",
+  ACCQUI_REWARDS_IDENTITY_PLATFORM_TENANT_ID: "Accqui-Rewards-Stg-xa37s",
+  REWARDS_API_BASE_URL: STAGING_ORIGIN,
+  REWARDS_PRIVATE_API_AUDIENCE: STAGING_ORIGIN,
+  REWARDS_PRIVATE_API_ALLOWED_ORIGINS: STAGING_ORIGIN,
+  REWARDS_ESSENTIAL_MAIL_AUTHORITY_OIDC_AUDIENCE: STAGING_ORIGIN,
+  REWARDS_ESSENTIAL_MAIL_ENABLED: "false",
+  OUTBOX_ENABLED: "false",
+};
+
+function stagingToken(patch: Record<string, unknown> = {}): string {
+  return token({ aud: STAGING_ORIGIN, email: STAGING_CALLER, email_verified: true, ...patch });
+}
+
+function stagingFixture(patch: Record<string, string | undefined> = {}, method: Method = "eligible") {
+  const f = fixture({ ...STAGING_ENVIRONMENT, ...patch }, method);
+  const credential = stagingToken();
+  f.tokenProvider.mockResolvedValue(credential);
+  return { ...f, credential };
+}
+
+describe("Rewards essential mail staging authority (offline, sending disabled)", () => {
+  it.each<Method>(["eligible", "settle"])("%s uses the exact staging tuple and fixed caller without sending", async method => {
+    const f = stagingFixture({}, method);
+    expect(await call(f, method)).toBe(true);
+    expect(f.tokenProvider).toHaveBeenCalledExactlyOnceWith(STAGING_ORIGIN);
+    expect(f.fetcher).toHaveBeenCalledTimes(1);
+    expect(f.fetcher.mock.calls[0][0]).toBe(`${STAGING_ORIGIN}/internal/rewards-essential-mail/${method}`);
+    expect(Object.fromEntries(new Headers(f.fetcher.mock.calls[0][1]!.headers))).toMatchObject({
+      authorization: `Bearer ${f.credential}`, "x-serverless-authorization": `Bearer ${f.credential}`,
+    });
+    expect(f.env.GOOGLE_CLOUD_PROJECT).toBe("accqui-rewards-production");
+    expect(f.env.ACCQUI_DEPLOYMENT_ENVIRONMENT).toBe("staging");
+    expect(f.env.REWARDS_ESSENTIAL_MAIL_ENABLED).toBe("false");
+    expect(f.env.OUTBOX_ENABLED).toBe("false");
+    expect(GoogleAuth.prototype.getIdTokenClient).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each<Method>(["eligible", "settle"])("%s allows only the explicitly pinned staging candidate origin", async method => {
+    const f = stagingFixture({ REWARDS_API_BASE_URL: STAGING_TAG, REWARDS_PRIVATE_API_ALLOWED_ORIGINS: STAGING_TAG }, method);
+    expect(await call(f, method)).toBe(true);
+    expect(f.tokenProvider).toHaveBeenCalledExactlyOnceWith(STAGING_ORIGIN);
+    expect(f.fetcher.mock.calls[0][0]).toBe(`${STAGING_TAG}/internal/rewards-essential-mail/${method}`);
+  });
+
+  it("canonicalizes the same fixed SQL service identity exactly as the connector", async () => {
+    for (const value of [STAGING_CALLER, ` ${STAGING_CALLER} `]) {
+      const f = stagingFixture({ ACCQUI_PLATFORM_SQL_USER: value });
+      expect(await f.authority.eligible(eligibleInput())).toBe(true);
+    }
+  });
+
+  it.each([
+    { GOOGLE_CLOUD_PROJECT: "accqui-rewards-staging" },
+    { GOOGLE_CLOUD_PROJECT: undefined },
+    { ACCQUI_DEPLOYMENT_ENVIRONMENT: "production" },
+    { ACCQUI_DEPLOYMENT_ENVIRONMENT: "staging " },
+    { ACCQUI_PLATFORM_SQL_INSTANCE: undefined },
+    { ACCQUI_PLATFORM_SQL_INSTANCE: "accqui-rewards-production:europe-west2:accqui-platform-production" },
+    { ACCQUI_PLATFORM_SQL_INSTANCE: "accqui-rewards-staging:europe-west2:accqui-rewards-staging" },
+    { ACCQUI_PLATFORM_SQL_DATABASE: undefined },
+    { ACCQUI_PLATFORM_SQL_DATABASE: "accqui" },
+    { ACCQUI_PLATFORM_SQL_USER: undefined },
+    { ACCQUI_PLATFORM_SQL_USER: "accqui-platform-runtime-prod@accqui-rewards-production.iam" },
+    { ACCQUI_PLATFORM_SQL_USER: "accqui-web-rewards-stg@accqui-rewards-staging.iam" },
+    { ACCQUI_PLATFORM_SQL_USER: "accqui-platform-migrate-stg@accqui-rewards-production.iam" },
+    { ACCQUI_REWARDS_IDENTITY_PLATFORM_PROJECT_ID: undefined },
+    { ACCQUI_REWARDS_IDENTITY_PLATFORM_PROJECT_ID: "accqui-rewards-production" },
+    { ACCQUI_REWARDS_IDENTITY_PLATFORM_TENANT_ID: undefined },
+    { ACCQUI_REWARDS_IDENTITY_PLATFORM_TENANT_ID: "another-staging-tenant" },
+    { REWARDS_ESSENTIAL_MAIL_ENABLED: undefined },
+    { REWARDS_ESSENTIAL_MAIL_ENABLED: "true" },
+    { REWARDS_ESSENTIAL_MAIL_ENABLED: "false " },
+    { REWARDS_ESSENTIAL_MAIL_ENABLED: "FALSE" },
+    { OUTBOX_ENABLED: undefined },
+    { OUTBOX_ENABLED: "true" },
+    { OUTBOX_ENABLED: "false " },
+    { OUTBOX_ENABLED: "FALSE" },
+    { REWARDS_ESSENTIAL_MAIL_AUTHORITY_ENABLED: "false" },
+    { REWARDS_PRIVATE_API_TRANSPORT_ENABLED: "false" },
+    { ACCQUI_PRODUCT_SURFACE: "careers" },
+    { NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE: undefined },
+    { REWARDS_PRIVATE_API_ALLOWED_ORIGINS: `${STAGING_ORIGIN},${STAGING_TAG}`, REWARDS_API_BASE_URL: STAGING_TAG },
+    { REWARDS_PRIVATE_API_ALLOWED_ORIGINS: `${STAGING_ORIGIN},${STAGING_ORIGIN}` },
+    { REWARDS_PRIVATE_API_ALLOWED_ORIGINS: ORIGIN, REWARDS_API_BASE_URL: ORIGIN },
+    { REWARDS_API_BASE_URL: STAGING_TAG },
+    { REWARDS_PRIVATE_API_AUDIENCE: STAGING_TAG, REWARDS_ESSENTIAL_MAIL_AUTHORITY_OIDC_AUDIENCE: STAGING_TAG },
+    { REWARDS_ESSENTIAL_MAIL_AUTHORITY_OIDC_AUDIENCE: ORIGIN },
+  ])("rejects a missing/crossed staging tuple %j before ADC or HTTP", async patch => {
+    for (const method of ["eligible", "settle"] as const) {
+      const f = stagingFixture(patch, method);
+      await expect(call(f, method)).rejects.toBeInstanceOf(RewardsEssentialMailAuthorityError);
+      expect(f.tokenProvider).not.toHaveBeenCalled();
+      expect(f.fetcher).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each([
+    ORIGIN, TAG,
+    "https://accqui-rewards-api-staging-different-nw.a.run.app",
+    "https://accqui-rewards-api-staging-123456789.europe-west2.run.app",
+    "https://other-api-iri6v57qwq-nw.a.run.app",
+    "https://accqui-rewards-api-staging-iri6v57qwq-nw.a.run.app.evil.test",
+  ])("refuses a consistently configured unreviewed staging target %s", async origin => {
+    const f = stagingFixture({ REWARDS_PRIVATE_API_AUDIENCE: origin, REWARDS_API_BASE_URL: origin,
+      REWARDS_ESSENTIAL_MAIL_AUTHORITY_OIDC_AUDIENCE: origin, REWARDS_PRIVATE_API_ALLOWED_ORIGINS: origin });
+    await expect(f.authority.eligible(eligibleInput())).rejects.toBeInstanceOf(RewardsEssentialMailAuthorityError);
+    expect(f.tokenProvider).not.toHaveBeenCalled(); expect(f.fetcher).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { email: undefined }, { email: null }, { email: [STAGING_CALLER] },
+    { email: "accqui-web-rewards-stg@accqui-rewards-staging.iam.gserviceaccount.com" },
+    { email: "accqui-platform-runtime-prod@accqui-rewards-production.iam.gserviceaccount.com" },
+    { email: "accqui-rw-mail-schedule-prod@accqui-rewards-production.iam.gserviceaccount.com" },
+    { email: "member@example.test" }, { email: `${STAGING_CALLER} ` },
+    { email_verified: undefined }, { email_verified: false }, { email_verified: "true" }, { email_verified: 1 },
+    { aud: ORIGIN }, { aud: STAGING_TAG }, { iss: "https://evil.example.test" }, { exp: 1 },
+  ])("refuses unbound staging caller claims %j before HTTP", async patch => {
+    for (const method of ["eligible", "settle"] as const) {
+      const f = stagingFixture({}, method);
+      f.tokenProvider.mockResolvedValue(stagingToken(patch));
+      await expect(call(f, method)).rejects.toBeInstanceOf(RewardsEssentialMailAuthorityError);
+      expect(f.tokenProvider).toHaveBeenCalledExactlyOnceWith(STAGING_ORIGIN);
+      expect(f.fetcher).not.toHaveBeenCalled();
+    }
+  });
+
+  it("uses only mocked attached Compute ADC for the staging caller", async () => {
+    const getRequestHeaders = vi.fn(async () => new Headers({ Authorization: `Bearer ${stagingToken()}` }));
+    vi.mocked(GoogleAuth.prototype.getIdTokenClient).mockResolvedValue({ idTokenProvider: new Compute(), getRequestHeaders } as never);
+    vi.mocked(fetch).mockImplementation(async () => response("eligible"));
+    expect(await createRewardsEssentialMailAuthority({ environment: () => STAGING_ENVIRONMENT }).eligible(eligibleInput())).toBe(true);
+    expect(GoogleAuth.prototype.getIdTokenClient).toHaveBeenCalledExactlyOnceWith(STAGING_ORIGIN);
+    expect(getRequestHeaders).toHaveBeenCalledTimes(1); expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["key-backed", "impersonated", "user", "external-account"])("staging refuses %s ADC before minting", async kind => {
+    const getRequestHeaders = vi.fn(); const fetchIdToken = vi.fn();
+    vi.mocked(GoogleAuth.prototype.getIdTokenClient).mockResolvedValue({ idTokenProvider: { kind, fetchIdToken }, getRequestHeaders } as never);
+    await expect(createRewardsEssentialMailAuthority({ environment: () => STAGING_ENVIRONMENT }).eligible(eligibleInput()))
+      .rejects.toBeInstanceOf(RewardsEssentialMailAuthorityError);
+    expect(getRequestHeaders).not.toHaveBeenCalled(); expect(fetchIdToken).not.toHaveBeenCalled(); expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("preserves the required staging caller when environment labels change during ADC", async () => {
+    const f = stagingFixture();
+    let resolveToken!: (value: string) => void;
+    f.tokenProvider.mockImplementation(() => new Promise(resolve => { resolveToken = resolve; }));
+    const pending = f.authority.eligible(eligibleInput());
+    f.env.ACCQUI_DEPLOYMENT_ENVIRONMENT = "production";
+    f.env.REWARDS_API_BASE_URL = ORIGIN;
+    resolveToken(stagingToken({ email: "accqui-platform-runtime-prod@accqui-rewards-production.iam.gserviceaccount.com" }));
+    await expect(pending).rejects.toBeInstanceOf(RewardsEssentialMailAuthorityError);
+    expect(f.fetcher).not.toHaveBeenCalled();
+  });
+
+  it("rechecks the disabled mail controls before every staging authority request", async () => {
+    const f = stagingFixture();
+    expect(await f.authority.eligible(eligibleInput())).toBe(true);
+    f.env.REWARDS_ESSENTIAL_MAIL_ENABLED = "true";
+    await expect(f.authority.eligible(eligibleInput())).rejects.toBeInstanceOf(RewardsEssentialMailAuthorityError);
+    expect(f.fetcher).toHaveBeenCalledTimes(1); expect(f.tokenProvider).toHaveBeenCalledTimes(1);
+  });
+});
