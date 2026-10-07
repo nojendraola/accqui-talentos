@@ -19,21 +19,21 @@ test.describe("Rent Rewards and Events homepage", () => {
     ).toHaveAttribute("href", "/");
     await expect(
       page.getByRole("link", { name: "Join free", exact: true }).first(),
-    ).toHaveAttribute("href", "/auth/signup?next=/app");
+    ).toHaveAttribute("href", "https://rewards.accqui.com/auth/signup?next=/app");
     await expect(
       page
         .getByRole("navigation", { name: "Main navigation" })
         .getByRole("link", { name: "Sign in", exact: true }),
-    ).toHaveAttribute("href", "/auth/signin?next=/app");
+    ).toHaveAttribute("href", "https://rewards.accqui.com/auth/signin?next=/app");
     await expect(
       page.getByRole("link", { name: "Rent rewards", exact: true }).first(),
-    ).toHaveAttribute("href", "/rent-rewards");
+    ).toHaveAttribute("href", "https://rewards.accqui.com/rent-rewards");
     await expect(
       page.getByRole("link", { name: "Explore events", exact: true }).first(),
     ).toHaveAttribute("href", "/events");
     await expect(
       page.getByRole("link", { name: "For businesses", exact: true }).first(),
-    ).toHaveAttribute("href", "/partners");
+    ).toHaveAttribute("href", "https://rewards.accqui.com/partners");
   });
 
   test("contains the complete decision journey", async ({ page }) => {
@@ -120,14 +120,14 @@ test.describe("Rent Rewards and Events homepage", () => {
     const footer = page.locator(".rh-footer");
     await expect(
       footer.getByRole("link", { name: "Rent rewards", exact: true }),
-    ).toHaveAttribute("href", "/rent-rewards");
+    ).toHaveAttribute("href", "https://rewards.accqui.com/rent-rewards");
     await expect(footer.getByRole("link", { name: "Events" })).toHaveAttribute(
       "href",
       "/events",
     );
     await expect(
       footer.getByRole("link", { name: "For businesses" }),
-    ).toHaveAttribute("href", "/partners");
+    ).toHaveAttribute("href", "https://rewards.accqui.com/partners");
     await expect(footer.getByRole("link", { name: "Careers" })).toHaveAttribute(
       "href",
       "/careers",
@@ -148,18 +148,21 @@ test.describe("Shared public navigation", () => {
       page,
     }) => {
       await page.goto(path);
-      const nav = page.locator(".play-publicnav");
+      const nav = page.getByRole("navigation", { name: "Site navigation" });
       await expect(nav).toBeVisible();
       await expect(
-        nav.getByRole("link", { name: "Accqui platform home" }),
+        nav.getByRole("link", { name: "Accqui home" }),
       ).toHaveAttribute("href", "/");
       await expect(
         nav.getByRole("link", { name: "Renter reviews" }),
       ).toHaveAttribute("href", "/review");
-      await expect(nav.getByRole("link", { name: "Research" })).toHaveAttribute(
+      await expect(nav.getByRole("link", { name: "Rewards", exact: true })).toHaveAttribute(
         "href",
-        "/story",
+        "https://rewards.accqui.com/rent-rewards",
       );
+      await expect(nav.getByRole("link", { name: "Events", exact: true })).toHaveAttribute("href", "/events");
+      await expect(nav.getByRole("link", { name: "For partners" })).toHaveAttribute("href", "https://rewards.accqui.com/partners");
+      await expect(nav.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/auth/signin?next=/portal");
       await expect(nav.getByRole("link", { name: "Careers" })).toHaveAttribute(
         "href",
         "/careers",
