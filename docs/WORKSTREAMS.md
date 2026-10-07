@@ -16,10 +16,12 @@
   PostgreSQL17 direct-owner47 passed/19 split-only skipped and staging-split66
   passed/0 skipped (10 static checks included per run),83 API checks and types.
   API compilation, production web build and scoped lint pass. Hosted migrations/acceptance,
-  current compatible immutable image/read-only preflight and controlled activation
-  remain gates. The first migration image built; its read-only check exposed the
-  intentional inherited schema-owner model, now supported in source without
-  hosted ownership/grant/policy changes. See the launch receipt.
+  controlled activation remain gates. Compatible dedicated migration build
+  `dc74974f-f22c-4e9f-a090-1ac335063024` and exact-image read-only staging preflight
+  passed; audit job removed. Actual staging008/009 approval remains outstanding.
+  The intentional inherited schema-owner model is supported without hosted
+  ownership/grant/policy changes. Runtime images/private acceptance remain separate.
+  See the launch receipt.
 - Three continuation agents have disjoint ownership: recovered API extension
   source in its own worktree; reminder source reader in two new API files; pure
   verified-rent contract/template in three new web files. Root owns central

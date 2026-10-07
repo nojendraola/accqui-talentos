@@ -16,9 +16,12 @@ Offers Desk vouchers, with their original codes and terms. It does not provide
 member rent-decision or account-notice email. Its staging/production migrations
 and hosted release gates remain open; see the current
 [activation receipt](../launch/rewards-essential-email-activation-2026-10-07.md).
-Completed referral, loyalty and prepaid source remains on recovered worker commits
-outside accepted API main; integrate the recorded scoped deltas once before
-claiming those capabilities are composed or hosted-accepted.
+Completed referral, loyalty and prepaid source is recovered in API draft PR60,
+including the default-off reminder mount. It remains outside accepted API main.
+Central reconciliation with essential-mail API PR59, missing migration045,
+current-chain Wallet acceptance and hosted/provider/financial authority still
+gate a combined release. The dedicated migration image and exact-image read-only
+staging preflight passed; actual staging008/009 approval remains outstanding.
 
 ## Catalogue source continuation — 7 October 2026, local only
 

@@ -187,10 +187,26 @@ The first seven-file build from source `90a7af5` succeeded as Cloud Build
 using reviewed Node22 base
 `node:22-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392`.
 That image is superseded for staging: its read-only preflight safely refused the
-existing split ownership before any database mutation. A rebuilt image containing
-the current raw pins and successful read-only preflight are required before the
-separately approved staging migration. The first build does not attest these new
-bytes. Staging migration approval is still outstanding.
+existing split ownership before any database mutation. The compatible build from source
+`83dc75f78840e8534c6788f105d174cb114131cc` succeeded as Cloud Build
+`dc74974f-f22c-4e9f-a090-1ac335063024`, producing
+`europe-west2-docker.pkg.dev/accqui-rewards-production/accqui-rewards/accqui-rewards-essential-mail-migration@sha256:2438792943366eedb37758f4f25ac2edd22fed30c9a99caee67499d75e0d5c00`.
+Its seven-file source archive SHA256 is
+`55616b13689c0b6c596dcc8e4abb86591755d8166ec2b645f326982019ddecb8`, independently
+matched to Cloud Build provenance. The first image does not attest these bytes.
+
+Read-only staging execution
+`accqui-rewards-essential-mail-stg-audit-d2351bf1-tj66q` passed at
+`2026-10-07T22:57:16.994Z` using this exact image and all three raw artifact pins.
+It confirmed the exact IAM actor/database, least privilege, foundation ownership,
+10 current registry keys with SHA256
+`21a1884696e3883eee2356ca12a0ac6ccc48a7a8fbb222a90d1efd6dd0128808`,008 absent,
+zero companion relations/routines, and aggregate baseline outbox1549/sends2850/
+suppressions25/bindings0. Transaction was READ ONLY and explicitly rolled back.
+The temporary audit job was removed after preserving receipts. No migration,
+shared ownership/role/policy change, service release or provider send occurred.
+Staging migration approval is still outstanding. New web/API runtime image and
+private acceptance gates are separate from this dedicated migration image.
 
 The read-only audit established the intentional staging restore model from
 `infra/gcp/sql/staging/000_platform_schema_ownership.sql`: the schema and five
