@@ -16,10 +16,17 @@ preserved. Careers, Events payments, banking, Property AI and move-in are unchan
 
 - Web integration: `ola/catalogue-single-source-20261007`, base `c67b715`.
 - Public modern pages: `ola/catalogue-public-pages-20261007`, same base.
+  Source `a323f31eebcf68a1b3b1d6339cb890ee1f3d2b19` integrated as `7b9fea3`.
 - Voucher artwork: `ola/voucher-official-brand-20261007`, same base, source
-  commit `f7c2f14dff4b9d7280a04b6d05bba5e0fc73816e`.
+  commit `f7c2f14dff4b9d7280a04b6d05bba5e0fc73816e`, integrated as `fa74c79`.
 - API identity: `ola/catalogue-source-key-api-20261007`, base `2f4f1e8`, source
-  commit `85cb8569efb50117956305f61af57af3d107978a`; companion OpenAPI update required.
+  commits `85cb8569efb50117956305f61af57af3d107978a` and
+  `86cbc44a86cf6b3cac8aeb709bfbf3812e06a4ee`. Optional OpenAPI contract and
+  public no-store cache middleware are complete locally.
+
+Parent projections, bounded reads, write-confirmed revalidation and browsing
+refresh are integrated in `4fdbba4`. All three isolated workers finished and
+were closed; do not dispatch duplicate implementations of their completed scope.
 
 Keep this stacked on the prior navigation repair integration. Do not repeat its
 completed workstreams. Refresh accepted-main ancestry before any release review.
@@ -90,3 +97,43 @@ Release requires accepted-main review, coordinated optional API contract and
 web deployment, hosted identity/isolation acceptance, published-count checks,
 live-template override review and cache/rollback verification. No production
 activation, real mail delivery or live-data parity has been proved by local tests.
+
+## Integrated local verification
+
+Node 22 was used with the existing shared dependency installation; no package
+or lockfile change was needed. The integrated web source is `7b9fea3` plus the
+focused regression adaptations recorded by this receipt's commit.
+
+- `npm run test:unit`: **2,367 passed**, 150 files.
+- `npm run test:rewards-boundary`: **2,287 passed**, 124 files. Includes full
+  synthetic published-catalogue, mutation, pagination, alias, hidden/outage,
+  refresh, recent-view write and official-artwork checks.
+- Application TypeScript and e2e TypeScript: passed.
+- `npm run build -- --webpack`: passed, including the dynamic catalogue,
+  partner pages, OG handlers and sitemap.
+- Actual built-Next Chromium smoke: **20 passed**, covering navigation,
+  modern recovery, public catalogue mobile layout/accessibility and invalid
+  partner identifiers. The cross-product alias is inspected without following
+  its redirect into production; the canonical handler is exercised locally.
+  The catalogue browser fixture checks publishable data synthetically, not
+  current production record parity.
+- `npm run lint`: zero errors, 19 warnings in unchanged files.
+- Banned-lexicon trust gate and `git diff --check`: passed.
+- Backend worker receipt at `86cbc44`: **30 targeted checks passed**, backend
+  TypeScript and API/worker build passed. Three opt-in PostgreSQL suites were
+  not run; this is not hosted SQL, IAM or tenant-isolation acceptance.
+
+Initial stale tests expected synchronous pages and the static Leeds showcase.
+They now await the async handlers and supply synthetic GCP-shaped records;
+rendered whitespace is normalized when comparing exact published terms.
+Disabled Club, verified-rent gating and existing-voucher assertions remain.
+
+The sandbox initially denied Chromium's macOS Mach port and a local fixture
+listener. The full boundary run was repeated successfully with the approved
+local browser/localhost permissions, without disabling any test assertions.
+
+Already delivered mail is not altered. No customer send/resend, account or
+catalogue mutation, database migration, hosted acceptance, build upload,
+Git push, PR or deployment was performed. The release must verify the new
+PNG is reachable at its exact `https://accqui.com/` URL and inspect any live
+voucher-template override before provider delivery is claimed.

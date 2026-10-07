@@ -1,6 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+const catalogue = vi.hoisted(() => ({ list: vi.fn() }));
+vi.mock("@/lib/rewards/public-catalogue", () => ({ listPublicPartners: catalogue.list, publicPartnerHref: (partner: { id: string }) => `/rent-rewards/partners/${partner.id}` }));
 import { PublicNav } from "@/components/marketing/PublicNav";
 import NotFound from "@/app/not-found";
 import AccountDeletionResult from "@/app/account-deletion/confirmed/page";
@@ -35,16 +37,17 @@ describe("public navigation fixes (offline rendering, not hosted acceptance)", (
     expect(productRouteDecision("careers", "/api/ai-review/other")).toEqual({ action: "not-found" });
     expect(productRouteDecision("rewards", "/api/ai-review")).toEqual({ action: "not-found" });
   });
-  it("indexes only the canonical public product with all 16 source partner pages on Rewards", () => {
+  it("indexes only the canonical public product with all returned GCP partner pages on Rewards", async () => {
     surface("rewards");
-    const paths = sitemap().map(item => new URL(item.url).pathname);
+    catalogue.list.mockResolvedValue({ state: "ready", partners: Array.from({ length: 16 }, (_, index) => ({ id: `11111111-1111-4111-8111-${String(index + 1).padStart(12, "0")}` })) });
+    const paths = (await sitemap()).map(item => new URL(item.url).pathname);
     expect(paths).toContain("/rent-rewards");
     expect(paths.filter(path => path.startsWith("/rent-rewards/partners/"))).toHaveLength(16);
     for (const path of ["/careers", "/events", "/review", "/waitlist", "/join/apply"]) expect(paths).not.toContain(path);
-    expect(sitemap().every(item => item.url.startsWith("https://rewards.accqui.com/"))).toBe(true);
+    expect((await sitemap()).every(item => item.url.startsWith("https://rewards.accqui.com/"))).toBe(true);
     expect(robots().sitemap).toBe("https://rewards.accqui.com/sitemap.xml");
     surface("careers");
-    expect(sitemap().some(item => item.url.includes("/rent-rewards"))).toBe(false);
+    expect((await sitemap()).some(item => item.url.includes("/rent-rewards"))).toBe(false);
   });
   it("uses modern product-correct dead-link recovery and does not claim deletion from a URL", () => {
     surface("rewards");

@@ -4,6 +4,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { syntheticPublicPartners } from "../rewards-boundary/public-gcp-catalogue-fixtures";
+vi.mock("@/lib/rewards/public-catalogue", () => ({
+  listPublicPartners: async () => ({ state: "ready", partners: syntheticPublicPartners() }),
+  getPublicPartner: async (id: string) => {
+    const partner = syntheticPublicPartners().find((item) => item.id === id);
+    return partner ? { state: "ready", partner } : { state: "not_found" };
+  },
+}));
 
 vi.mock("next/og", () => ({
   ImageResponse: class {
@@ -13,7 +21,6 @@ vi.mock("next/og", () => ({
 
 import RootImage, { alt as rootAlt, dynamic as rootDynamic } from "@/app/rent-rewards/opengraph-image";
 import PartnerImage, { alt as partnerAlt, dynamic as partnerDynamic } from "@/app/rent-rewards/partners/[partnerId]/opengraph-image";
-import { LEEDS_PARTNER_SHOWCASE } from "@/lib/rewards/partner-showcase";
 import { SHOWCASE_OG_SIZE } from "@/lib/rewards/partner-showcase-og";
 import { CLUB_NOT_OPEN, EXISTING_VOUCHER_TERMS, publicOfferReleaseCopy } from "@/lib/rewards/public-offer-release";
 
@@ -32,8 +39,9 @@ describe("public offer release gate on social images", () => {
     ]) {
       const source = readFileSync(path, "utf8");
       expect(source).toMatch(/export const alt = "[^"]+";/);
-      expect(alt).toContain("Accqui Leeds partner offer");
-      expect(alt).toContain("published conditions");
+      expect(alt).toContain("Accqui");
+      expect(alt).toContain("partner");
+      expect(alt).toContain("published");
       expect(alt).not.toMatch(noAvailabilityPromise);
       expect(source).toContain('export const dynamic = "force-dynamic";');
     }
@@ -47,22 +55,21 @@ describe("public offer release gate on social images", () => {
     vi.stubGlobal("fetch", fetcher);
     const root = await RootImage();
     const rootText = textOf(root);
-    expect(rootText).toContain("Browse 16 Leeds partners.");
+    expect(rootText).toContain("Browse 16 published partners.");
     expect(rootText).toContain(publicOfferReleaseCopy(false).share);
-    expect(imageTree(root).options).toEqual(SHOWCASE_OG_SIZE);
-    for (const partner of LEEDS_PARTNER_SHOWCASE) {
-      expect(rootText).toContain(partner.name.replace(/&/g, "&amp;"));
+    expect(imageTree(root).options).toMatchObject({ ...SHOWCASE_OG_SIZE, headers: { "Cache-Control": "no-store" } });
+    for (const partner of syntheticPublicPartners()) {
       const image = await PartnerImage({ params: Promise.resolve({ partnerId: partner.id }) });
       const text = textOf(image);
       expect(text).toContain(partner.name.replace(/&/g, "&amp;"));
       expect(text).toContain(publicOfferReleaseCopy(false).partnerShare);
-      expect(text).toContain(partner.offers.length > 1 ? "Published offers" : "Published offer");
+      expect(text).toContain("Published offers");
       for (const copy of [rootText, text]) {
         expect(copy).toContain(CLUB_NOT_OPEN);
         expect(copy).toContain(EXISTING_VOUCHER_TERMS);
         expect(copy).not.toMatch(noAvailabilityPromise);
       }
-      expect(imageTree(image).options).toEqual(SHOWCASE_OG_SIZE);
+      expect(imageTree(image).options).toMatchObject({ ...SHOWCASE_OG_SIZE, headers: { "Cache-Control": "no-store" } });
     }
     expect(fetcher).not.toHaveBeenCalled();
     const markup = renderToStaticMarkup(imageTree(root).element);
@@ -73,14 +80,14 @@ describe("public offer release gate on social images", () => {
   it("exact true restores the approved rent and account-availability terms on root and every partner", async () => {
     vi.stubEnv("REWARDS_RENTER_CLUB_ENABLED", "true");
     const root = textOf(await RootImage());
-    expect(root).toContain("Open offers at 16 Leeds places.");
+    expect(root).toContain("Browse 16 published partners.");
     expect(root).toContain(publicOfferReleaseCopy(true).share);
     expect(root).toContain("standard offers cost zero points after verification");
     expect(root).not.toContain(CLUB_NOT_OPEN);
-    for (const partner of LEEDS_PARTNER_SHOWCASE) {
+    for (const partner of syntheticPublicPartners()) {
       const text = textOf(await PartnerImage({ params: Promise.resolve({ partnerId: partner.id }) }));
       expect(text).toContain(publicOfferReleaseCopy(true).partnerShare);
-      expect(text).toContain(partner.offers.length > 1 ? "Open offers" : "Open offer");
+      expect(text).toContain("Published offers");
       for (const offer of partner.offers) expect(text).toContain(offer.title.replace(/&/g, "&amp;"));
       expect(text).not.toContain(CLUB_NOT_OPEN);
     }
@@ -89,11 +96,12 @@ describe("public offer release gate on social images", () => {
   it("unknown-partner fallback observes off/on/off changes at render time without caching a module-level gate", async () => {
     for (const flag of ["false", "true", "false"]) {
       vi.stubEnv("REWARDS_RENTER_CLUB_ENABLED", flag);
-      for (const image of [await RootImage(), await PartnerImage({ params: Promise.resolve({ partnerId: "unknown-partner" }) })]) {
-        const text = textOf(image);
-        expect(text).toContain(publicOfferReleaseCopy(flag === "true").share);
-        expect(text.includes(CLUB_NOT_OPEN)).toBe(flag !== "true");
-      }
+      const root = textOf(await RootImage());
+      expect(root).toContain(publicOfferReleaseCopy(flag === "true").share);
+      expect(root.includes(CLUB_NOT_OPEN)).toBe(flag !== "true");
+      const unknown = textOf(await PartnerImage({ params: Promise.resolve({ partnerId: "unknown-partner" }) }));
+      expect(unknown).toContain("This partner is no longer available.");
+      expect(unknown).not.toMatch(/zero points|redeem|unlock/i);
     }
   });
 
@@ -115,7 +123,7 @@ describe("public offer release gate on social images", () => {
     });
     vi.stubGlobal("fetch", fetcher);
     const { ImageResponse } = await vi.importActual<typeof import("next/og")>("next/og");
-    for (const image of [await RootImage(), await PartnerImage({ params: Promise.resolve({ partnerId: "hyde-park-cafe" }) })]) {
+    for (const image of [await RootImage(), await PartnerImage({ params: Promise.resolve({ partnerId: syntheticPublicPartners()[0].id }) })]) {
       const tree = imageTree(image);
       const response = new ImageResponse(tree.element, tree.options);
       expect(response.headers.get("content-type")).toBe("image/png");

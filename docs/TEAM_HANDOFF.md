@@ -1,6 +1,6 @@
 # Accqui team handoff
 
-Last updated: 18 September 2026
+Last updated: 7 October 2026 (local catalogue/voucher continuation; older entries retain their historical release state)
 
 This file is the durable starting point for developers and coding agents on any computer. GitHub synchronises code; these checked-in documents synchronise context. A chat transcript is useful history, but it is not the source of truth for architecture, ownership or release state.
 
@@ -12,6 +12,12 @@ See `docs/audits/catalogue-single-source-2026-10-07.md` for ownership, source-ke
 contract, refresh behavior, official artwork evidence and release boundaries.
 No cloud mutation, push, PR or deployment is included. Existing voucher terms
 and codes remain unchanged; live template overrides need release-time review.
+All three isolated workers are integrated/complete. Final web checks: 2,367
+unit tests, 2,287 Rewards boundary tests, 20 built-Next browser checks,
+application/e2e types, production Webpack build, trust and diff checks passed.
+Lint has zero errors and 19 unchanged warnings. Companion backend source
+`86cbc44` has 30 targeted checks plus backend types/build passing; hosted
+database and provider delivery remain release-time checks.
 
 ## 7 October navigation-repair handoff — local only
 
