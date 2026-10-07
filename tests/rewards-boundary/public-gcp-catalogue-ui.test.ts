@@ -1,6 +1,7 @@
 // Real React and Chromium with sixteen synthetic DTOs and intercepted assets.
 // This verifies UI behaviour; it is not hosted API or publication acceptance.
 import { existsSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { chromium, expect as browserExpect, type Browser, type BrowserContext, type Page } from "@playwright/test";
@@ -89,7 +90,7 @@ describe("public catalogue live DTO interface", () => {
     await browserExpect(page.getByText("Closed now", { exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(await page.locator("main").evaluate((node) => getComputedStyle(node).backgroundColor)).toBe("rgb(247, 245, 239)");
-    await page.screenshot({ path: "/private/tmp/accqui-public-catalogue-mobile.png" });
+    await page.screenshot({ path: resolve(tmpdir(), "accqui-public-catalogue-mobile.png") });
   });
 
   it("searches published tags and composes category filters without day restrictions", async () => {
@@ -153,10 +154,10 @@ describe("public catalogue live DTO interface", () => {
     await browserExpect(page.getByRole("cell", { name: "Not published", exact: true })).toHaveCount(5);
     await browserExpect(page.getByRole("cell", { name: "Closed", exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({ path: "/private/tmp/accqui-public-partner-mobile.png", fullPage: true });
+    await page.screenshot({ path: resolve(tmpdir(), "accqui-public-partner-mobile.png"), fullPage: true });
     await page.setViewportSize({ width: 1280, height: 960 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({ path: "/private/tmp/accqui-public-partner-desktop.png", fullPage: true });
+    await page.screenshot({ path: resolve(tmpdir(), "accqui-public-partner-desktop.png"), fullPage: true });
   });
 
   it("renders a partner without locations, hours, offer dates or artwork without fabricating them", async () => {
