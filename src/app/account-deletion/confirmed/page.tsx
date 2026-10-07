@@ -1,28 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicNav } from "@/components/marketing/PublicNav";
+import { productHome, productSurface } from "@/lib/product-surface";
 
-export const metadata: Metadata = {
-  title: "Account deleted",
-  robots: { index: false, follow: false },
-};
+export const metadata: Metadata = { title: "Account deletion help", robots: { index: false, follow: false } };
 
-export default function AccountDeletedPage() {
-  return (
-    <div className="dsgn-play">
-      <a href="#main" className="play-skip">Skip to content</a>
-      <PublicNav hideSignIn />
-      <main id="main">
-        <article className="play-prose">
-          <header className="play-prose__header">
-            <p className="play-prose__lede">Account and data controls</p>
-            <h1 className="play-prose__h1">Your account has been deleted.</h1>
-          </header>
-          <p>You’ve been signed out. Your points, vouchers, uploaded rent documents and the names you entered have been removed. Records of past points movements are kept without your name or email so every point stays accounted for.</p>
-          <p>If you change your mind, you’re welcome to create a new free account at any time. Questions? Email <a href="mailto:hello@accqui.com">hello@accqui.com</a>.</p>
-          <p><Link href="/">Return to Accqui</Link></p>
-        </article>
-      </main>
-    </div>
-  );
+export default function AccountDeletionResultPage() {
+  // Visiting a URL is not proof of a successful account-erasure command.
+  return <div className="marketplace"><PublicNav hideSignIn /><main className="accqui-route-state">
+    <p className="market-kicker">Account and data controls</p><h1>Check your account deletion result.</h1>
+    <p>This page alone does not confirm that an account was deleted. Only the successful response to your authenticated deletion request confirms completion.</p>
+    <p>If you did not see that confirmation, contact <a href="mailto:support@accqui.com">support@accqui.com</a> before submitting another request. Some records may remain under the retention rules explained in our privacy policy.</p>
+    <div className="market-actions"><Link className="market-button" href={productHome(productSurface())}>Return to Accqui</Link><Link className="market-button market-button--line" href="/privacy">Privacy and retention</Link></div>
+  </main></div>;
 }

@@ -231,7 +231,7 @@ export function RentEvidenceForm() {
           <h3 ref={resultRef} tabIndex={-1}>We couldn’t finish the check</h3>
           <p>{phase.message}</p>
           <div className="rent-result__actions">
-            {phase.signIn ? <Link className="rent-button" href="/auth/signin?next=/app/rent">Sign in again</Link> : null}
+            {phase.signIn ? <Link className="rent-button" href="/auth/signin?reauth=1&next=/app/rent">Sign in again</Link> : null}
             {phase.retryable ? <button type="button" className="rent-button" onClick={send}><RotateCcw size={16} aria-hidden /> Try again</button> : null}
           </div>
         </div>

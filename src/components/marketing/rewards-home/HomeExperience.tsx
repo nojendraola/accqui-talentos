@@ -1,5 +1,6 @@
 "use client";
 
+import { browserPublicProductHref } from "@/lib/public-navigation";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -115,16 +116,16 @@ export function HomeNavigation() {
           ariaLabel="Accqui home"
         />
         <div className="rh-nav__links">
-          <Link href="/rent-rewards">Rent rewards</Link>
-          <Link href="/events">Events</Link>
+          <Link href={browserPublicProductHref("rewards", "/rent-rewards")}>Rent rewards</Link>
+          <Link href={browserPublicProductHref("main", "/events")}>Events</Link>
           <Link href="#how-it-works">How it works</Link>
-          <Link href="/partners">For businesses</Link>
+          <Link href={browserPublicProductHref("rewards", "/partners")}>For businesses</Link>
         </div>
         <div className="rh-nav__actions">
-          <Link href="/auth/signin?next=/app">Sign in</Link>
+          <Link href={browserPublicProductHref("rewards", "/auth/signin?next=/app")}>Sign in</Link>
           <Link
             className="rh-button rh-button--small"
-            href="/auth/signup?next=/app"
+            href={browserPublicProductHref("rewards", "/auth/signup?next=/app")}
           >
             Join free <ArrowRight size={14} aria-hidden="true" />
           </Link>
@@ -142,19 +143,19 @@ export function HomeNavigation() {
       </nav>
       {open && (
         <div className="rh-mobile-menu" id="rh-mobile-menu">
-          <Link href="/rent-rewards" onClick={() => setOpen(false)}>
+          <Link href={browserPublicProductHref("rewards", "/rent-rewards")} onClick={() => setOpen(false)}>
             Rent rewards
           </Link>
-          <Link href="/events" onClick={() => setOpen(false)}>
+          <Link href={browserPublicProductHref("main", "/events")} onClick={() => setOpen(false)}>
             Events · £0 booking fee
           </Link>
           <Link href="#how-it-works" onClick={() => setOpen(false)}>
             How it works
           </Link>
-          <Link href="/partners" onClick={() => setOpen(false)}>
+          <Link href={browserPublicProductHref("rewards", "/partners")} onClick={() => setOpen(false)}>
             For businesses
           </Link>
-          <Link href="/auth/signin?next=/app">Sign in</Link>
+          <Link href={browserPublicProductHref("rewards", "/auth/signin?next=/app")}>Sign in</Link>
         </div>
       )}
     </header>

@@ -53,7 +53,7 @@ function explain(error: unknown): DeskError {
     if (error.status === 401) return new DeskError("Please sign in again.");
     if (error.status === 403) return new DeskError("You do not have access to the offers desk.");
   }
-  return new DeskError("The vouchers could not be saved. Nothing was issued; please try again.");
+  return new DeskError("The voucher result could not be confirmed. Check the existing record before trying again.");
 }
 
 const codeClash = (error: unknown) => error instanceof OffersDeskApiError && error.code === "voucher_code_conflict";

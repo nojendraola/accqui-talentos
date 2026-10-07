@@ -19,6 +19,7 @@ import { PartnerLoyalty } from "@/components/rewards/loyalty/PartnerLoyalty";
 import { member, partnerId, foreignId, policy, programId, offerOptions, source } from "./connected-loyalty-fixture";
 
 beforeEach(() => { vi.resetAllMocks(); vi.stubEnv("REWARDS_MERCHANT_LOYALTY_ENABLED", "true");
+  vi.stubEnv("REWARDS_RENTER_CLUB_ENABLED", "true");
   mocks.access.mockResolvedValue({ state: "ready", hasMore: false, assignments: [{ partner_id: partnerId, status: "active", role: "readonly" }] });
   mocks.workspace.mockResolvedValue({ id: partnerId, name: "Synthetic business", status: "active" }); mocks.programs.mockResolvedValue({ items: [policy] });
   mocks.options.mockResolvedValue({ items: offerOptions });
@@ -28,6 +29,13 @@ beforeEach(() => { vi.resetAllMocks(); vi.stubEnv("REWARDS_MERCHANT_LOYALTY_ENAB
 afterEach(() => vi.unstubAllEnvs());
 
 describe("connected loyalty pages and dashboard selection", () => {
+  it("does not offer activation or link to a disabled Club confirmation/history surface", () => {
+    vi.stubEnv("REWARDS_RENTER_CLUB_ENABLED", "false");
+    const html = renderToStaticMarkup(createElement(MemberLoyalty, { data: member, serverNow: Date.parse("2026-10-06T11:05:00.000Z") }));
+    expect(html).toContain("Loyalty activation is not open yet");
+    expect(html).not.toContain("Redeem earned reward");
+    expect(html).not.toContain('href="/app/local-offers');
+  });
   it("keeps disabled and unavailable distinct, never substitutes an empty list", async () => {
     vi.stubEnv("REWARDS_MERCHANT_LOYALTY_ENABLED", "false");
     expect(renderToStaticMarkup(await LoyaltyPage())).toContain("not open yet");
@@ -37,7 +45,7 @@ describe("connected loyalty pages and dashboard selection", () => {
   });
   it("redirects an expired member credential to the exact loyalty return path", async () => {
     mocks.member.mockRejectedValue(new MerchantLoyaltyError("authentication"));
-    await expect(LoyaltyPage()).rejects.toMatchObject({ path: "/auth/signin?next=%2Fapp%2Floyalty" });
+    await expect(LoyaltyPage()).rejects.toMatchObject({ path: "/auth/signin?reauth=1&next=%2Fapp%2Floyalty" });
   });
   it("never falls back from a requested foreign business to the first assignment", async () => {
     expect(await getPartnerLoyaltyDashboard(foreignId)).toEqual({ state: "forbidden" });

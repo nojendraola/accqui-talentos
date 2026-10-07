@@ -1,3 +1,4 @@
+import { publicProductHref } from "@/lib/public-navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -63,8 +64,8 @@ export default async function ShowcasePartnerPage({ params }: Props) {
   return <main className="marketplace" data-club-redemption={clubEnabled ? "enabled" : "not-open"}>
     <nav className="market-nav" aria-label="Accqui Rent Rewards">
       <Logo variant="wordmark" size="md" href="/" ariaLabel="Accqui home" />
-      <div className="market-nav__links"><Link href="/rent-rewards">Rent rewards</Link><Link href="/events">Events</Link><Link href="/partners">For businesses</Link></div>
-      <div className="market-nav__actions"><Link href="/auth/signin?next=/app/discover">Sign in</Link><Link className="market-button market-button--ink" href="/auth/signup?next=/app/rent">Join free</Link></div>
+      <div className="market-nav__links"><Link href={publicProductHref("rewards", "/rent-rewards")}>Rent rewards</Link><Link href={publicProductHref("main", "/events")}>Events</Link><Link href={publicProductHref("rewards", "/partners")}>For businesses</Link></div>
+      <div className="market-nav__actions"><Link href={publicProductHref("rewards", "/auth/signin?next=/app/discover")}>Sign in</Link><Link className="market-button market-button--ink" href={publicProductHref("rewards", "/auth/signup?next=/app/rent")}>Join free</Link></div>
     </nav>
 
     <div className="market-partner-page">
@@ -78,7 +79,7 @@ export default async function ShowcasePartnerPage({ params }: Props) {
           <section className="market-partner-offers" aria-label={partner.offers.length === 1 ? "Offer" : "Offers"}>
             <OfferList partner={partner} now={now} clubEnabled={clubEnabled} />
             <p className="market-partner-note">{clubEnabled ? <><b>Verified rent is required before any offer redemption.</b> Standard offers then cost zero points. Sign in to check the current offer and redeem while staff are ready.</> : <><b>{CLUB_NOT_OPEN}</b> {EXISTING_VOUCHER_TERMS} Check available account rewards and their exact conditions.</>} Showcase dates: {SHOWCASE_OFFER_WINDOW_LABEL}.</p>
-            <Link className="market-button market-button--ink" href="/auth/signin?next=/app/discover">Sign in to view your offers</Link>
+            <Link className="market-button market-button--ink" href={publicProductHref("rewards", "/auth/signin?next=/app/discover")}>Sign in to view your offers</Link>
             <div className="market-showcase-share">
               <ShareLinkButton path={partnerPath(partner)} title={`${partner.name}: ${headline}`} text={`${headline} at ${partner.name}. ${releaseCopy.partnerShare}`} />
             </div>
@@ -105,6 +106,6 @@ export default async function ShowcasePartnerPage({ params }: Props) {
       <section className="market-partner-section" aria-label="How to use this offer"><OfferSteps onPartnerPage clubEnabled={clubEnabled} /></section>
     </div>
 
-    <footer className="market-footer"><Logo variant="wordmark" size="sm" href="/" /><div><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/support">Support</Link><Link href="/partners">For businesses</Link></div></footer>
+    <footer className="market-footer"><Logo variant="wordmark" size="sm" href="/" /><div><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/support">Support</Link><Link href={publicProductHref("rewards", "/partners")}>For businesses</Link></div></footer>
   </main>;
 }

@@ -1,3 +1,4 @@
+import { publicProductHref } from "@/lib/public-navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BadgePoundSterling, ShieldCheck, Store, Ticket } from "lucide-react";
@@ -35,13 +36,13 @@ export default function RentRewardsLanding() {
   return <main className="marketplace" data-club-redemption={clubEnabled ? "enabled" : "not-open"}>
     <nav className="market-nav" aria-label="Accqui Rent Rewards">
       <Logo variant="wordmark" size="md" href="/" ariaLabel="Accqui home" />
-      <div className="market-nav__links"><Link aria-current="page" href="/rent-rewards">Rent rewards</Link><Link href="/events">Events</Link><Link href="/partners">For businesses</Link></div>
-      <div className="market-nav__actions"><Link href="/auth/signin?next=/app/discover">Sign in</Link><Link className="market-button market-button--ink" href="/auth/signup?next=/app/rent">Join free</Link></div>
+      <div className="market-nav__links"><Link aria-current="page" href={publicProductHref("rewards", "/rent-rewards")}>Rent rewards</Link><Link href={publicProductHref("main", "/events")}>Events</Link><Link href={publicProductHref("rewards", "/partners")}>For businesses</Link></div>
+      <div className="market-nav__actions"><Link href={publicProductHref("rewards", "/auth/signin?next=/app/discover")}>Sign in</Link><Link className="market-button market-button--ink" href={publicProductHref("rewards", "/auth/signup?next=/app/rent")}>Join free</Link></div>
     </nav>
 
     <header className="market-work-head">
       <div><span className="market-kicker">Accqui Rent Rewards</span><h1>Rent paid.<br />Something back.</h1></div>
-      <div><p>{copy.introduction}</p><div className="market-actions"><Link className="market-button market-button--ink" href="/auth/signup?next=/app/rent">Join free <ArrowRight size={15} aria-hidden /></Link><Link className="market-button market-button--line" href="/auth/signin?next=/app/discover">Sign in</Link></div></div>
+      <div><p>{copy.introduction}</p><div className="market-actions"><Link className="market-button market-button--ink" href={publicProductHref("rewards", "/auth/signup?next=/app/rent")}>Join free <ArrowRight size={15} aria-hidden /></Link><Link className="market-button market-button--line" href={publicProductHref("rewards", "/auth/signin?next=/app/discover")}>Sign in</Link></div></div>
     </header>
 
     <section className="market-section market-section--catalogue" id="live-rewards">
@@ -55,13 +56,13 @@ export default function RentRewardsLanding() {
       <PartnerShowcase partners={LEEDS_PARTNER_SHOWCASE} now={now} clubEnabled={clubEnabled} />
       <aside className="market-showcase-cta" aria-label="For businesses">
         <div><span>Run a Leeds business?</span><h3>Be where renters decide what’s next.</h3><p>Offer terms and limits are agreed with you before anything goes live.</p></div>
-        <Link className="market-button market-button--mint" href="/partners">Become a partner <ArrowRight size={15} aria-hidden /></Link>
+        <Link className="market-button market-button--mint" href={publicProductHref("rewards", "/partners")}>Become a partner <ArrowRight size={15} aria-hidden /></Link>
       </aside>
     </section>
 
     <section className="market-section"><div className="market-section__head"><div><span className="market-kicker">How it works</span><h2>One clear journey.</h2></div><p>Earn 1 point for each whole £1 of verified rent, capped at 1,500 points per member per rent month. Accepted awards are confirmed and immediately spendable. {clubEnabled ? null : "Published earning limits and enabled rewards apply; check your account. "}Points are not cash or guaranteed cashback. Businesses never receive your rent evidence.</p></div><div className="market-steps">{visibleSteps.map(({ icon: Icon, title, copy }, index) => <article key={title}><span>0{index + 1}</span><Icon size={22} aria-hidden /><h3>{title}</h3><p>{copy}</p></article>)}</div></section>
 
-    <section className="market-close"><span className="market-kicker">Your rent already leaves your account</span><h2>It might as well bring something back.</h2><p>{copy.close}</p><Link className="market-button market-button--mint" href="/auth/signup?next=/app/rent">Join Accqui free <ArrowRight size={15} aria-hidden /></Link></section>
-    <footer className="market-footer"><Logo variant="wordmark" size="sm" href="/" /><div><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/legal">Policy preview</Link><Link href="/cookies">Cookie settings</Link><Link href="/support">Support</Link><Link href="/partners">For businesses</Link></div></footer>
+    <section className="market-close"><span className="market-kicker">Your rent already leaves your account</span><h2>It might as well bring something back.</h2><p>{copy.close}</p><Link className="market-button market-button--mint" href={publicProductHref("rewards", "/auth/signup?next=/app/rent")}>Join Accqui free <ArrowRight size={15} aria-hidden /></Link></section>
+    <footer className="market-footer"><Logo variant="wordmark" size="sm" href="/" /><div><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/legal">Policy preview</Link><Link href="/cookies">Cookie settings</Link><Link href="/support">Support</Link><Link href={publicProductHref("rewards", "/partners")}>For businesses</Link></div></footer>
   </main>;
 }

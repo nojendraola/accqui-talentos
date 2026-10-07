@@ -1,3 +1,4 @@
+import { publicProductHref } from "@/lib/public-navigation";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/ui/Logo";
@@ -9,8 +10,8 @@ export function RewardsLegalLayout({ children }: { children: ReactNode }) {
     <a className="legal-skip" href="#legal-main">Skip to content</a>
     <nav className="market-nav" aria-label="Accqui policies navigation">
       <Logo variant="wordmark" size="md" href="/" ariaLabel="Accqui home" />
-      <div className="market-nav__links"><Link href="/rent-rewards">Rent rewards</Link><Link href="/events">Events</Link><Link href="/legal">Policies</Link></div>
-      <div className="market-nav__actions"><Link className="market-button market-button--ink" href="/auth/signin?next=/app">Sign in</Link></div>
+      <div className="market-nav__links"><Link href={publicProductHref("rewards", "/rent-rewards")}>Rent rewards</Link><Link href={publicProductHref("main", "/events")}>Events</Link><Link href="/legal">Policies</Link></div>
+      <div className="market-nav__actions"><Link className="market-button market-button--ink" href={publicProductHref("rewards", "/auth/signin?next=/app")}>Sign in</Link></div>
     </nav>
     <main id="legal-main" className="legal-main" tabIndex={-1}>
       {REWARDS_POLICIES_REQUIRE_REVIEW ? <aside className="legal-review" aria-label="Policy review status">Policy preview · prepared for review, not a replacement for existing published terms. Company details and core product choices are confirmed; retention enforcement, supplier arrangements and final policy review remain outstanding.</aside> : null}

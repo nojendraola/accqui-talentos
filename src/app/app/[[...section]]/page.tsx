@@ -64,13 +64,14 @@ function BalanceCard({ rewards }: { rewards: RewardsViewModel }) {
       <div className="rewards-balance-card__top"><span>Your Accqui Points</span><Sparkles size={20} /></div>
       <strong>{rewards.mode === "unavailable" ? "—" : rewards.balance.available.toLocaleString()}</strong>
       <p>{rewards.mode === "unavailable" ? "Live balance is temporarily unavailable" : `About £${(rewards.balance.available / 200).toFixed(2)} in reference value`}</p>
-      <div className="rewards-balance-card__split"><span><b>{rewards.balance.pending.toLocaleString()}</b> pending</span><span><b>{ready}</b> rewards within balance</span></div>
+      <div className="rewards-balance-card__split"><span><b>{rewards.mode === "unavailable" ? "—" : rewards.balance.pending.toLocaleString()}</b> pending</span><span><b>{rewards.mode === "unavailable" ? "—" : ready}</b> rewards within balance</span></div>
       <Link href="/app/rewards">Use your points <ArrowRight size={17} /></Link>
     </section>
   );
 }
 
-function ActivityList({ items, limit = items.length }: { items: readonly PointsActivity[]; limit?: number }) {
+function ActivityList({ items, limit = items.length, unavailable = false }: { items: readonly PointsActivity[]; limit?: number; unavailable?: boolean }) {
+  if (unavailable) return <p className="rewards-evidence-note" role="status">Points activity is temporarily unavailable. No balance or history has been estimated. Reload to check the live ledger.</p>;
   if (items.length === 0) return <div className="rewards-list"><div className="rewards-list-row"><div><strong>No points activity yet</strong><span>Confirmed earnings and redemptions will appear here.</span></div></div></div>;
   return <div className="rewards-list">{items.slice(0, limit).map((item) => <div className="rewards-list-row" key={item.id}><span className={item.points > 0 ? "is-positive" : "is-negative"}>{item.state === "pending" ? <Clock3 size={19} /> : <CircleCheck size={19} />}</span><div><strong>{item.title}</strong><span>{item.detail} · {item.date}</span></div><b className={item.state === "pending" ? "is-pending" : ""}>{item.points > 0 ? "+" : ""}{item.points.toLocaleString()}</b></div>)}</div>;
 }
@@ -88,7 +89,7 @@ function HomePage({ rewards, won }: { rewards: RewardsViewModel; won?: React.Rea
     {rewards.partners.length > 0 ? <div className="rewards-feature-strip">{rewards.partners.slice(0, 3).map((partner) => <Link href={`/app/partner/${partner.slug}`} key={partner.slug} className="rewards-feature-card" style={{ background: partner.tint }}><span>{partner.category}</span><h3>{partner.name}</h3><strong>{partner.headline}</strong><p>{partner.area}</p><ArrowRight size={20} /></Link>)}</div> : <section className="rewards-launch-empty rewards-launch-empty--compact"><MapPin size={22} /><div><strong>{rewards.mode === "unavailable" ? "Discovery is temporarily unavailable" : "Local partners are on the way"}</strong><p>{rewards.mode === "unavailable" ? "We could not load the live catalogue. Try again shortly." : "Published places and their verified offers will appear here."}</p></div><Link href="/app/discover">Open discovery <ArrowRight size={16} /></Link></section>}
     {journeysOn ? <><div className="rewards-section-head"><div><span>Keep coming back</span><h2>Your active journeys</h2></div><Link href="/app/journeys">View journeys <ArrowRight size={17} /></Link></div>
     {activeJourney ? <section className="rewards-journey-card"><div className="rewards-journey-card__mark">{activeJourney.partnerName.slice(0, 1)}</div><div><span>{activeJourney.partnerName}</span><h3>{activeJourney.title}</h3><p>{activeJourney.visits} of {activeJourney.target} visits · {activeJourney.completionBonus.toLocaleString()} bonus points</p></div><div className="rewards-journey-dots"><i className={activeJourney.visits > 0 ? "done" : ""} /><i /><span>{activeJourney.visits}/{activeJourney.target}</span></div></section> : <section className="rewards-launch-empty rewards-launch-empty--compact"><Repeat2 size={22} /><div><strong>{rewards.mode === "unavailable" ? "Journeys are temporarily unavailable" : "No active journeys yet"}</strong><p>{rewards.mode === "unavailable" ? "We could not load your live journey status. Try again shortly." : "Return journeys will appear after participating partners publish them."}</p></div><Link href="/app/journeys">View journeys <ArrowRight size={16} /></Link></section>}</> : null}
-    <div className="rewards-section-head"><div><span>Clear by design</span><h2>Recent points activity</h2></div><Link href="/app/activity">See the ledger <ArrowRight size={17} /></Link></div><ActivityList items={rewards.activity} limit={3} />
+    <div className="rewards-section-head"><div><span>Clear by design</span><h2>Recent points activity</h2></div><Link href="/app/activity">See the ledger <ArrowRight size={17} /></Link></div><ActivityList items={rewards.activity} limit={3} unavailable={rewards.mode === "unavailable"} />
   </>;
 }
 
@@ -164,7 +165,7 @@ function JourneysPage({ rewards }: { rewards: RewardsViewModel }) {
 
 function RentPage() {
   return <>
-    <PageHead eyebrow="Rent rewards" title="Earn points for paying rent." copy={`Free for every renter. Earn 1 point for each whole £1 of verified rent, up to 1,500 points per rent month${isRenterClubEnabled() ? ". No lifetime pilot points ceiling." : " and 3,000 points during the launch pilot."} Confirmed points are ready to spend immediately, subject to the funded pool.`} />
+    <PageHead eyebrow="Rent rewards" title="Earn points for paying rent." copy="Free for every renter. Earn 1 point for each whole £1 of verified rent, up to 1,500 points per rent month. Confirmed points are ready to spend immediately, subject to the funded pool." />
     <ol className="rent-how" aria-label="How rent rewards work">
       <li><b>1</b><span><strong>Tell us about the payment</strong>Who you paid, who paid it, the month and the amount.</span></li>
       <li><b>2</b><span><strong>Add your evidence</strong>A banking screenshot, receipt or statement.</span></li>
@@ -176,7 +177,7 @@ function RentPage() {
 
 function ActivityPage({ rewards }: { rewards: RewardsViewModel }) {
   const used = Math.abs(rewards.activity.filter((item) => item.points < 0).reduce((sum, item) => sum + item.points, 0));
-  return <><PageHead eyebrow="Your points" title="Nothing hidden in the balance." copy="Every earning, pending award, redemption and reversal appears here with its source and state." action={<div className="rewards-mini-balance"><span>Available</span><strong>{rewards.mode === "unavailable" ? "—" : rewards.balance.available.toLocaleString()} pts</strong></div>} /><div className="rewards-ledger-summary"><div><span>Confirmed earned</span><strong>{rewards.balance.confirmed.toLocaleString()}</strong></div><div><span>Used</span><strong>{used.toLocaleString()}</strong></div><div><span>Pending</span><strong>{rewards.balance.pending.toLocaleString()}</strong></div></div><ActivityList items={rewards.activity} /><section className="rewards-evidence-note"><ReceiptText size={24} /><div><h2>An auditable ledger</h2><p>Accqui never edits a points amount in place. Corrections are recorded as linked entries, so your history remains understandable.</p></div></section></>;
+  return <><PageHead eyebrow="Your points" title="Nothing hidden in the balance." copy="Every earning, pending award, redemption and reversal appears here with its source and state." action={<div className="rewards-mini-balance"><span>Available</span><strong>{rewards.mode === "unavailable" ? "—" : rewards.balance.available.toLocaleString()} pts</strong></div>} /><div className="rewards-ledger-summary"><div><span>Confirmed earned</span><strong>{rewards.mode === "unavailable" ? "—" : rewards.balance.confirmed.toLocaleString()}</strong></div><div><span>Used</span><strong>{rewards.mode === "unavailable" ? "—" : used.toLocaleString()}</strong></div><div><span>Pending</span><strong>{rewards.mode === "unavailable" ? "—" : rewards.balance.pending.toLocaleString()}</strong></div></div><ActivityList items={rewards.activity} unavailable={rewards.mode === "unavailable"} /><section className="rewards-evidence-note"><ReceiptText size={24} /><div><h2>An auditable ledger</h2><p>Accqui never edits a points amount in place. Corrections are recorded as linked entries, so your history remains understandable.</p></div></section></>;
 }
 
 function AccountPage({ rewards }: { rewards: RewardsViewModel }) {
@@ -229,6 +230,9 @@ export default async function RewardsPageRouter({ params }: Props) {
     if (segments.length > 2) notFound();
     return segments[1] ? <RenterClubConfirmationPage redemptionId={segments[1]} /> : <RenterClubHistoryPage />;
   }
+  const detailPages = ["partner", "offer", "vouchers"];
+  const simplePages = ["home", "discover", "rewards", "journeys", "rent", "activity", "account"];
+  if (detailPages.includes(page) ? segments.length !== 2 : !simplePages.includes(page) || segments.length > 1) notFound();
   const rewards = await getRewardsViewModel();
   if (page === "discover") return <DiscoverPage rewards={rewards} />;
   if (page === "rewards") return <RewardsPage rewards={rewards} />;

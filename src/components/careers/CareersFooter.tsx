@@ -1,3 +1,4 @@
+import { publicProductHref } from "@/lib/public-navigation";
 import Link from "next/link";
 import { Logo } from "@/components/ui/Logo";
 
@@ -10,7 +11,7 @@ export function CareersFooter() {
             variant="wordmark"
             tone="paper"
             size="md"
-            href="/"
+            href={publicProductHref("main", "/")}
             ariaLabel="Accqui platform home"
             hideMark
           />
@@ -25,10 +26,10 @@ export function CareersFooter() {
           </div>
           <div>
             <h2>Accqui</h2>
-            <Link href="/">Platform</Link>
-            <Link href="/review">Renter reviews</Link>
-            <Link href="/story">Share a story</Link>
-            <Link href="/heard">What we heard</Link>
+            <Link href={publicProductHref("main", "/")}>Platform</Link>
+            <Link href={publicProductHref("main", "/review")}>Renter reviews</Link>
+            <Link href={publicProductHref("main", "/story")}>Share a story</Link>
+            <Link href={publicProductHref("main", "/heard")}>What we heard</Link>
           </div>
           <div>
             <h2>Your application</h2>

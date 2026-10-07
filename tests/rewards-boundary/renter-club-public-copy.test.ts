@@ -22,6 +22,8 @@ const visibleText = (markup: string) => markup.replace(/<[^>]*>/g, " ").replace(
 let html: string;
 let text: string;
 beforeAll(() => {
+  vi.stubEnv("ACCQUI_PRODUCT_SURFACE", "rewards");
+  vi.stubEnv("NEXT_PUBLIC_ACCQUI_PRODUCT_SURFACE", "rewards");
   vi.stubEnv("REWARDS_RENTER_CLUB_ENABLED", "true");
   vi.useFakeTimers(); vi.setSystemTime(new Date("2026-09-30T12:00:00Z"));
   html = renderToStaticMarkup(React.createElement(RentRewardsLanding));

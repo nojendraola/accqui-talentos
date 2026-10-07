@@ -222,6 +222,10 @@ export function productRouteDecision(
   }
 
   if (pathname.startsWith("/api/")) {
+    if (exactOrChild(pathname, "/api/ai-review")) {
+      return surface === "careers" && pathname === "/api/ai-review"
+        ? { action: "allow" } : { action: "not-found" };
+    }
     if (COMMON_API_PREFIXES.some((prefix) => exactOrChild(pathname, prefix))) {
       return { action: "allow" };
     }

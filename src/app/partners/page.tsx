@@ -1,3 +1,4 @@
+import { publicProductHref } from "@/lib/public-navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Archivo } from "next/font/google";
@@ -16,7 +17,7 @@ export default function PartnersPage() {
     <nav className="pw-nav" aria-label="Partner navigation">
       <Logo variant="wordmark" tone="paper" size="lg" href="/" ariaLabel="Accqui home" />
       <div className="pw-nav__links"><a href="#who">Who it’s for</a><a href="#portal">Partner portal</a><a href="#how">How it works</a></div>
-      <div className="pw-nav__actions"><Link href="/auth/signin?next=/partners/portal">Partner sign in</Link><a className="pw-button pw-button--mint" href="mailto:partners@accqui.com?subject=Accqui%20partner%20enquiry">Talk to Accqui <ArrowRight size={16} /></a></div>
+      <div className="pw-nav__actions"><Link href={publicProductHref("rewards", "/auth/signin?next=/partners/portal")}>Partner sign in</Link><a className="pw-button pw-button--mint" href="mailto:partners@accqui.com?subject=Accqui%20partner%20enquiry">Talk to Accqui <ArrowRight size={16} /></a></div>
     </nav>
 
     <section className="pw-hero">
