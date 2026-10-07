@@ -109,6 +109,23 @@ export function AdminSaveButton({ children }: { children: ReactNode }) {
   return <button type="submit" className="rw-button justify-self-start disabled:cursor-wait disabled:opacity-60" disabled={pending}>{pending ? "Saving…" : children}</button>;
 }
 
+export function AdminOpeningHoursFields({ hours = [] }: { hours?: AdminBusinessDetail["locations"][number]["openingHours"] }) {
+  const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const [counts, setCounts] = useState(() => names.map((_, day) => Math.max(2, hours.filter((period) => period.day === day).length + 1)));
+  return <fieldset className="rounded-xl border border-[#0f111e]/10 p-4"><legend className="px-2 text-sm font-semibold">Opening hours</legend>
+    <p className="rw-muted mb-4 text-xs">Enter both times for each opening period. Leave both blank to remove a period or mark a day closed; at least one open day is required. Split-day and overnight periods are preserved.</p>
+    <div className="grid gap-4">{names.map((name, day) => {
+      const periods = hours.filter((period) => period.day === day);
+      return <fieldset key={name} className="min-w-0"><legend className="mb-2 text-xs font-semibold">{name}</legend>
+        <div className="grid gap-2">{Array.from({ length: counts[day] }, (_, index) => <div key={index} className="grid grid-cols-[minmax(0,1fr)_18px_minmax(0,1fr)] items-center gap-2 text-xs">
+          <input aria-label={`${name} opening time, period ${index + 1}`} name={"opens-" + day} type="time" defaultValue={periods[index]?.opens} /><span>to</span><input aria-label={`${name} closing time, period ${index + 1}`} name={"closes-" + day} type="time" defaultValue={periods[index]?.closes} />
+        </div>)}</div>
+        <button type="button" className="mt-2 min-h-11 text-xs font-semibold text-[#355cff] underline" onClick={() => setCounts((previous) => previous.map((count, index) => index === day ? count + 1 : count))}>Add {name} opening period</button>
+      </fieldset>;
+    })}</div>
+  </fieldset>;
+}
+
 export function AdminOfferBenefitFields({ offer }: { offer?: AdminBusinessDetail["offers"][number] }) {
   const [type, setType] = useState(offer?.type ?? "discount");
   return <>

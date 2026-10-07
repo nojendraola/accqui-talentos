@@ -6,6 +6,7 @@ import { Logo } from "@/components/ui/Logo";
 import { Archivo } from "next/font/google";
 import { isPartnerReportsEnabled, PARTNER_REPORT_PATH } from "@/lib/rewards/partner-reports";
 import { isRenterClubEnabled } from "@/lib/rewards/renter-club-contract";
+import { layoutSignInHref } from "@/lib/auth/layout-navigation";
 
 const archivo = Archivo({ subsets: ["latin"], display: "swap", variable: "--font-accqui-partner" });
 
@@ -26,7 +27,7 @@ export default async function PartnerPortalLayout({ children }: { children: Reac
     return <PartnerPortalFrame preview>{children}</PartnerPortalFrame>;
   }
   const current = await currentBrowserIdentity();
-  if (!current.ok) redirect("/auth/signin?next=/partners/portal");
+  if (!current.ok) redirect(await layoutSignInHref("/partners/portal"));
   // Pages independently verify identity and expose only the user's own assignments.
   return <PartnerPortalFrame>{children}</PartnerPortalFrame>;
 }

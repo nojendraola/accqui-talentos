@@ -25,7 +25,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { FlaskConical } from "lucide-react";
-import { PartnersJourneyNav } from "@/components/events/PartnersJourneyNav";
+import { EventsJourneyNav } from "@/components/events/EventsJourneyNav";
 import { isEventsSurfaceEnabled } from "@/lib/events/preview-fixtures";
 import { catalogueSource } from "@/lib/events/catalogue";
 import { memberPointsBalance } from "@/lib/events/reservations";
@@ -58,7 +58,7 @@ export default async function EventsJourneyLayout({ children }: { children: Reac
 
   return (
     <div className="ev-journey">
-      <PartnersJourneyNav active="events" />
+      <EventsJourneyNav />
 
       {/* The banner has to match what is actually on the page. Once the booking
           service is supplying the catalogue, "these events are invented" is no

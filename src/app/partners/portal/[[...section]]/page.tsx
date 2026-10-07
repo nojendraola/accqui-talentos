@@ -1,15 +1,19 @@
 import type { Metadata } from "next";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
+import { z } from "zod";
 import { notFound, redirect } from "next/navigation";
 import { PartnerAccessStatus } from "@/components/rewards/PartnerAccessStatus";
 import { PartnerCodeValidator } from "@/components/rewards/PartnerCodeValidator";
 import { PartnerDealAssistant } from "@/components/rewards/PartnerDealAssistant";
+import { PartnerCommandForm } from "@/components/rewards/PartnerCommandForm";
+import { PartnerOpeningHoursEditor } from "@/components/rewards/PartnerOpeningHoursEditor";
 import { ClubPartnerActivity } from "@/components/rewards/ClubPartnerActivity";
 import { isDealAssistantEnabled } from "@/lib/rewards/deal-assistant";
 import { getOwnPartnerAccess } from "@/lib/rewards/partner-access";
 import { getPartnerAnalytics, getPartnerRedemptions, getPartnerWorkspace, isPartnerRedemptionEnabled, PartnerWorkspaceError, type PartnerAnalytics, type PartnerRedemptionReceipt, type PartnerWorkspace } from "@/lib/rewards/partner-workspace";
 import { savePartnerOffer, setPartnerOfferStatus, updatePartnerLocation, updatePartnerProfile } from "../actions";
+import { partnerPortalHref, partnerSignInHref } from "../navigation";
 
 type Query = { partner?: string | string[]; saved?: string | string[]; error?: string | string[] };
 type Props = { params: Promise<{ section?: string[] }>; searchParams: Promise<Query> };
@@ -34,7 +38,7 @@ function Notice({ query }: { query: Query }) {
 }
 
 function PartnerPicker({ rows, selected, section }: { rows: { id: string; partner_id: string }[]; selected: string; section: string }) {
-  if (rows.length < 2) return null;
+  if (rows.length === 0 || (rows.length < 2 && selected)) return null;
   return <nav className="partner-picker" aria-label="Select business">{rows.map((row, index) =>
     <Link key={row.id} aria-current={row.partner_id === selected ? "page" : undefined} href={`/partners/portal/${section === "overview" ? "" : section}?partner=${row.partner_id}`}>Business {index + 1}</Link>)}</nav>;
 }
@@ -56,7 +60,7 @@ function Overview({ data, analytics }: { data: PartnerWorkspace; analytics: Part
 }
 
 function BusinessForm({ data }: { data: PartnerWorkspace }) {
-  return <form action={updatePartnerProfile} className="partner-form partner-panel"><input type="hidden" name="partnerId" value={data.id} /><input type="hidden" name="idempotencyKey" value={randomUUID()} /><div className="partner-form-grid"><label>Display name<input name="displayName" required maxLength={200} defaultValue={data.name} /></label><label>Category<input name="category" required maxLength={120} defaultValue={data.category} /></label><label className="partner-form-wide">Customer description<textarea name="description" required minLength={20} maxLength={1000} rows={5} defaultValue={data.description} /></label><label className="partner-form-wide">Discovery tags<input name="tags" required defaultValue={data.tags.join(", ")} /><small>Comma-separated, for example coffee, brunch, student-friendly.</small></label><label>Brand colour<input name="brandTint" required pattern="#[0-9A-Fa-f]{6}" defaultValue={data.brandTint} /></label></div><button type="submit">Save business profile</button></form>;
+  return <PartnerCommandForm action={updatePartnerProfile} idempotencyKey={randomUUID()} className="partner-form partner-panel" submitLabel="Save business profile"><input type="hidden" name="partnerId" value={data.id} /><div className="partner-form-grid"><label>Display name<input name="displayName" required maxLength={200} defaultValue={data.name} /></label><label>Category<input name="category" required maxLength={120} defaultValue={data.category} /></label><label className="partner-form-wide">Customer description<textarea name="description" required minLength={20} maxLength={1000} rows={5} defaultValue={data.description} /></label><label className="partner-form-wide">Discovery tags<input name="tags" required maxLength={900} defaultValue={data.tags.join(", ")} /><small>Comma-separated, for example coffee, brunch, student-friendly.</small></label><label>Brand colour<input name="brandTint" required pattern="#[0-9A-Fa-f]{6}" defaultValue={data.brandTint} /></label></div></PartnerCommandForm>;
 }
 
 function OfferFields({ offer }: { offer?: PartnerWorkspace["offers"][number] }) {
@@ -64,26 +68,26 @@ function OfferFields({ offer }: { offer?: PartnerWorkspace["offers"][number] }) 
 }
 
 function Offers({ data }: { data: PartnerWorkspace }) {
-  return <div className="partner-stack">{isDealAssistantEnabled() ? <PartnerDealAssistant partnerId={data.id} /> : null}<details className="partner-panel" open={data.offers.length === 0}><summary>Create a new offer manually</summary><form action={savePartnerOffer} className="partner-form"><input type="hidden" name="partnerId" value={data.id} /><input type="hidden" name="idempotencyKey" value={randomUUID()} /><OfferFields /><button type="submit">Create draft offer</button></form></details>{data.offers.map((offer) => <details className="partner-panel" key={offer.id}><summary><span>{offer.title}</span><b className={`portal-status portal-status--${offer.status}`}>{offer.status}</b></summary><form action={savePartnerOffer} className="partner-form"><input type="hidden" name="partnerId" value={data.id} /><input type="hidden" name="idempotencyKey" value={randomUUID()} /><input type="hidden" name="offerId" value={offer.id} /><OfferFields offer={offer} /><button type="submit">Save offer</button></form><p className={offer.fundingAttestationId ? "partner-funding partner-funding--ok" : "partner-funding"}>{offer.fundingAttestationId ? "Funding confirmed: Accqui has recorded who pays for this offer." : "Awaiting funding confirmation. Accqui must record who pays for this offer before it can go live—contact your Accqui partner manager."}</p><form action={setPartnerOfferStatus} className="partner-inline-form"><input type="hidden" name="partnerId" value={data.id} /><input type="hidden" name="idempotencyKey" value={randomUUID()} /><input type="hidden" name="offerId" value={offer.id} /><input type="hidden" name="offerAction" value={offer.status === "active" ? "pause" : "publish"} /><button type="submit" className="portal-secondary" disabled={offer.status !== "active" && !offer.fundingAttestationId}>{offer.status === "active" ? "Pause offer" : "Publish offer"}</button></form></details>)}</div>;
+  return <div className="partner-stack">{isDealAssistantEnabled() ? <PartnerDealAssistant partnerId={data.id} /> : null}<details className="partner-panel" open={data.offers.length === 0}><summary>Create a new offer manually</summary><PartnerCommandForm action={savePartnerOffer} idempotencyKey={randomUUID()} className="partner-form" submitLabel="Create draft offer"><input type="hidden" name="partnerId" value={data.id} /><OfferFields /></PartnerCommandForm></details>{data.offers.map((offer) => <details className="partner-panel" key={offer.id}><summary><span>{offer.title}</span><b className={`portal-status portal-status--${offer.status}`}>{offer.status}</b></summary><PartnerCommandForm action={savePartnerOffer} idempotencyKey={randomUUID()} className="partner-form" submitLabel="Save offer"><input type="hidden" name="partnerId" value={data.id} /><input type="hidden" name="offerId" value={offer.id} /><OfferFields offer={offer} /></PartnerCommandForm><p className={offer.fundingAttestationId ? "partner-funding partner-funding--ok" : "partner-funding"}>{offer.fundingAttestationId ? "Funding confirmed: Accqui has recorded who pays for this offer." : "Awaiting funding confirmation. Accqui must record who pays for this offer before it can go live—contact your Accqui partner manager."}</p>{offer.status === "active" || offer.fundingAttestationId ? <PartnerCommandForm action={setPartnerOfferStatus} idempotencyKey={randomUUID()} className="partner-inline-form" submitLabel={offer.status === "active" ? "Pause offer" : "Publish offer"}><input type="hidden" name="partnerId" value={data.id} /><input type="hidden" name="offerId" value={offer.id} /><input type="hidden" name="offerAction" value={offer.status === "active" ? "pause" : "publish"} /></PartnerCommandForm> : <button type="button" className="portal-secondary" disabled>Publish offer</button>}</details>)}</div>;
 }
 
-const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 function Locations({ data }: { data: PartnerWorkspace }) {
-  return <div className="partner-stack">{data.locations.length === 0 ? <section className="partner-panel"><h2>No locations yet</h2><p>Accqui creates the first verified branch for each partner. Contact us to add one.</p></section> : data.locations.map((location) => <form action={updatePartnerLocation} className="partner-form partner-panel" key={location.id}><input type="hidden" name="partnerId" value={data.id} /><input type="hidden" name="idempotencyKey" value={randomUUID()} /><input type="hidden" name="locationId" value={location.id} /><div className="partner-form-grid"><label>Location name<input name="name" required defaultValue={location.name} /></label><label>Postcode<input name="postcode" required defaultValue={location.postcode} /></label><label className="partner-form-wide">Address<input name="address" required defaultValue={location.address} /></label><label>Latitude<input name="latitude" type="number" step="any" required defaultValue={location.latitude} /></label><label>Longitude<input name="longitude" type="number" step="any" required defaultValue={location.longitude} /></label></div><fieldset className="partner-hours"><legend>Opening hours</legend>{dayNames.map((name, day) => { const hours = location.openingHours.find((item) => item.day === day); return <div key={name}><span>{name}</span><input aria-label={`${name} opening time`} name={`opens-${day}`} type="time" defaultValue={hours?.opens} /><span>to</span><input aria-label={`${name} closing time`} name={`closes-${day}`} type="time" defaultValue={hours?.closes} /></div>; })}</fieldset><div className="partner-checks"><label><input name="visible" type="checkbox" defaultChecked={location.visible} /> Show in discovery</label><label><input name="primary" type="checkbox" defaultChecked={location.primary} /> Primary location</label></div><button type="submit">Save location</button></form>)}</div>;
+  return <div className="partner-stack">{data.locations.length === 0 ? <section className="partner-panel"><h2>No locations yet</h2><p>Accqui creates the first verified branch for each partner. Contact us to add one.</p></section> : data.locations.map((location) => <PartnerCommandForm action={updatePartnerLocation} idempotencyKey={randomUUID()} className="partner-form partner-panel" submitLabel="Save location" key={location.id}><input type="hidden" name="partnerId" value={data.id} /><input type="hidden" name="locationId" value={location.id} /><div className="partner-form-grid"><label>Location name<input name="name" required defaultValue={location.name} /></label><label>Postcode<input name="postcode" required defaultValue={location.postcode} /></label><label className="partner-form-wide">Address<input name="address" required defaultValue={location.address} /></label><label>Latitude<input name="latitude" type="number" step="any" required defaultValue={location.latitude} /></label><label>Longitude<input name="longitude" type="number" step="any" required defaultValue={location.longitude} /></label></div><PartnerOpeningHoursEditor hours={location.openingHours} /><div className="partner-checks"><label><input name="visible" type="checkbox" defaultChecked={location.visible} /> Show in discovery</label><label><input name="primary" type="checkbox" defaultChecked={location.primary} /> Primary location</label></div></PartnerCommandForm>)}</div>;
 }
 
-function ValidationHistory({ items }: { items: readonly PartnerRedemptionReceipt[] }) {
-  if (items.length === 0) return null;
+function ValidationHistory({ items }: { items: readonly PartnerRedemptionReceipt[] | null }) {
+  if (items === null) return <section className="partner-panel"><h2>Recent validations</h2><p role="status">Redemption history is unavailable. No empty history or acceptance has been inferred.</p></section>;
+  if (items.length === 0) return <section className="partner-panel"><h2>Recent validations</h2><p>No redeemed rewards were returned.</p></section>;
   return <section className="partner-panel"><span className="portal-kicker">Recent validations</span><h2>Redeemed rewards</h2><div className="partner-panel-list">{items.slice(0, 12).map((item) => <div key={item.id}><span>{item.offerTitle} · Member {item.memberRef}</span><strong>{item.pointsCost.toLocaleString()} pts</strong></div>)}</div></section>;
 }
 
-function WorkspaceUnavailable({ title, section, status }: { title: string; section: string; status?: number }) {
+function WorkspaceUnavailable({ title, section, partner, status }: { title: string; section: string; partner?: string; status?: number }) {
   const [heading, copy] = status === 403 || status === 401
     ? ["We couldn’t confirm your business access", "Your login is linked to a business, but the Rewards service didn’t confirm it just now. If your access was recently changed, contact the Accqui partner team."]
     : status === 503
-      ? ["Business tools are paused", "The business dashboard is temporarily switched off. Nothing about your business or your customers’ vouchers has changed."]
+      ? ["Business tools are unavailable", "The service is temporarily unavailable. Try reading your workspace again in a moment."]
       : ["We couldn’t load your business", "The Rewards service didn’t respond. Nothing has been changed—try again in a moment."];
-  return <><span className="portal-kicker">Partner workspace</span><h1>{title}</h1><section className="partner-panel" role="alert"><h2>{heading}</h2><p>{copy}</p><div className="mt-4 flex flex-wrap gap-3"><Link className="portal-secondary" href={`/partners/portal/${section === "overview" ? "" : section}`}>Try again</Link><Link className="portal-secondary" href="mailto:partners@accqui.com?subject=Partner%20portal%20access">Contact partner support</Link></div></section></>;
+  return <><span className="portal-kicker">Partner workspace</span><h1>{title}</h1><section className="partner-panel" role="alert"><h2>{heading}</h2><p>{copy}</p><div className="mt-4 flex flex-wrap gap-3"><Link className="portal-secondary" href={partnerPortalHref(`/partners/portal${section === "overview" ? "" : `/${section}`}`, partner)}>Try again</Link><Link className="portal-secondary" href="mailto:partners@accqui.com?subject=Partner%20portal%20access">Contact partner support</Link></div></section></>;
 }
 
 export default async function PartnerPortalPage({ params, searchParams }: Props) {
@@ -92,17 +96,34 @@ export default async function PartnerPortalPage({ params, searchParams }: Props)
   if ((segments?.length ?? 0) > 1 || !Object.hasOwn(sections, section)) notFound();
   const query = await searchParams;
   const access = await getOwnPartnerAccess();
-  if (access.state === "unauthenticated") redirect(`/auth/signin?next=/partners/portal/${section}`);
+  if (access.state === "unauthenticated") redirect(partnerSignInHref(`/partners/portal${section === "overview" ? "" : `/${section}`}`, query.partner));
   if (access.state !== "ready") return <PartnerAccessStatus title={sections[section][0]} />;
   const active = access.assignments.filter((row) => row.status === "active");
-  const requested = typeof query.partner === "string" ? query.partner : undefined;
-  const selected = requested && active.some((row) => row.partner_id === requested) ? requested : active[0]?.partner_id;
+  if (query.partner !== undefined && (!z.uuid().safeParse(query.partner).success || !active.some(row => row.partner_id === query.partner))) {
+    return <><h1>{sections[section][0]}</h1><section className="partner-panel" role="alert"><h2>Business access could not be confirmed</h2><p>Choose a business with active access. The requested business has not been replaced.</p><PartnerPicker rows={active} selected="" section={section} /></section></>;
+  }
+  const selected = query.partner === undefined ? active[0]?.partner_id : query.partner as string;
   if (!selected) return <PartnerAccessStatus title={sections[section][0]} />;
   let data: PartnerWorkspace;
-  try { data = await getPartnerWorkspace(selected); } catch (error) { return <WorkspaceUnavailable title={sections[section][0]} section={section} status={error instanceof PartnerWorkspaceError ? error.status : undefined} />; }
+  try { data = await getPartnerWorkspace(selected); } catch (error) {
+    if (error instanceof PartnerWorkspaceError && error.status === 401) redirect(partnerSignInHref(`/partners/portal${section === "overview" ? "" : `/${section}`}`, selected));
+    return <WorkspaceUnavailable title={sections[section][0]} section={section} partner={selected} status={error instanceof PartnerWorkspaceError ? error.status : undefined} />;
+  }
   const redemptionEnabled = isPartnerRedemptionEnabled();
   const analytics = section === "overview" ? await getPartnerAnalytics(selected).catch(() => null) : null;
-  const redemptionHistory = section === "validate" && redemptionEnabled ? await getPartnerRedemptions(selected).catch(() => []) : [];
+  const redemptionHistory = section === "validate" && redemptionEnabled ? await getPartnerRedemptions(selected).catch(() => null) : [];
   const [title, copy] = sections[section];
-  return <><span className="portal-kicker">Partner workspace · Live business data</span><h1>{title}</h1><p className="partner-portal__lede">{copy}</p><PartnerPicker rows={active} selected={selected} section={section} /><Notice query={query} />{section === "overview" ? <Overview data={data} analytics={analytics} /> : section === "business" ? <BusinessForm data={data} /> : section === "offers" ? <Offers data={data} /> : section === "locations" ? <Locations data={data} /> : section === "validate" ? <><PartnerCodeValidator partnerId={selected} locations={data.locations} enabled={redemptionEnabled} idempotencyKey={randomUUID()} /><ValidationHistory items={redemptionHistory} /></> : <section className="partner-panel"><h2>Need help?</h2><p>Email the Accqui partner team for access, location or offer support. Include your business name, not customer information.</p><Link className="portal-secondary" href="mailto:partners@accqui.com?subject=Partner%20portal%20support">Email partner support</Link></section>}{section === "overview" || section === "validate" ? <ClubPartnerActivity partnerId={selected} canConfirm={active.some((row) => row.partner_id === selected && ["owner", "manager", "staff"].includes(row.role))} /> : null}</>;
+  return <>
+    <span className="portal-kicker">Partner workspace · Live business data</span><h1>{title}</h1><p className="partner-portal__lede">{copy}</p>
+    <PartnerPicker rows={active} selected={selected} section={section} /><Notice query={query} />
+    {section === "overview" ? <Overview data={data} analytics={analytics} />
+      : section === "business" ? <BusinessForm key={selected} data={data} />
+        : section === "offers" ? <Offers key={selected} data={data} />
+          : section === "locations" ? <Locations key={selected} data={data} />
+            : section === "validate" ? <>
+              <PartnerCodeValidator key={selected} partnerId={selected} locations={data.locations} enabled={redemptionEnabled} idempotencyKey={randomUUID()} />
+              {redemptionEnabled ? <ValidationHistory items={redemptionHistory} /> : null}
+            </> : <section className="partner-panel"><h2>Need help?</h2><p>Email the Accqui partner team for access, location or offer support. Include your business name, not customer information.</p><Link className="portal-secondary" href="mailto:partners@accqui.com?subject=Partner%20portal%20support">Email partner support</Link></section>}
+    {section === "overview" || section === "validate" ? <ClubPartnerActivity partnerId={selected} canConfirm={active.some((row) => row.partner_id === selected && ["owner", "manager", "staff"].includes(row.role))} /> : null}
+  </>;
 }

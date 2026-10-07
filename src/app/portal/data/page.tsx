@@ -12,6 +12,7 @@ import { accountPortalReadRepository } from "@/lib/portal";
 import { DataRights } from "@/components/portal/DataRights";
 import { PortalTopBar } from "@/components/portal/PortalTopBar";
 import { buildMetadata } from "@/lib/seo";
+import { portalLegacyWritesAvailable } from "../write-capability";
 
 export const metadata: Metadata = buildMetadata({
   title: "Your data rights",
@@ -56,6 +57,7 @@ export default async function DataRightsPage() {
   const role = account?.role ?? null;
 
   const firstName = applicantName ? applicantName.split(" ")[0] : null;
+  const legacyWritesAvailable = portalLegacyWritesAvailable(current.identity);
 
   return (
     <div className="dsgn-play">
@@ -101,7 +103,7 @@ export default async function DataRightsPage() {
               </p>
               <ul>
                 <li>
-                  <strong>Download</strong>: a complete JSON export of your application data, ready now.
+                  <strong>Download</strong>: {legacyWritesAvailable ? "a JSON export of your application data." : "contact us for a copy of your application data."}
                 </li>
                 <li>
                   <strong>Delete</strong>: request removal of all personal data; we act within 30 days.
@@ -137,10 +139,12 @@ export default async function DataRightsPage() {
           )}
 
           {/* Interactive actions panel */}
-          <DataRights
+          {legacyWritesAvailable ? <DataRights
             deletionRequestedAt={deletionRequestedAt}
             exportRequestedAt={exportRequestedAt}
-          />
+          /> : <div className="play-card" role="status">
+            Online export and deletion requests are unavailable for this account connection. Email <a href="mailto:hello@accqui.com" className="play-portal__link">hello@accqui.com</a> to exercise your data rights.
+          </div>}
 
           {/* Footer note */}
           <div className="play-portal__foot">

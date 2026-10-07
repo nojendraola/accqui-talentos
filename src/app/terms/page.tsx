@@ -6,6 +6,7 @@ import { PublicNav } from "@/components/marketing/PublicNav";
 import { redirect } from "next/navigation";
 import { productSurface } from "@/lib/product-surface";
 import { REWARDS_POLICIES_REQUIRE_REVIEW } from "@/lib/legal/rewards-policies";
+import { publicProductHref } from "@/lib/public-navigation";
 
 // Terms copy changes only by hand (see LEGAL.documentsUpdated) — daily ISR
 // keeps the page warm without implying daily review.
@@ -105,7 +106,7 @@ export default function TermsPage() {
             like: Rewards members can do this in the app or through the{" "}
             <Link href="/account-deletion">account-deletion page</Link>;
             website members can use their{" "}
-            <Link href="/portal/data">data rights page</Link>. See also our{" "}
+            <Link href={publicProductHref("careers", "/portal/data")}>Careers data rights page</Link>. See also our{" "}
             <Link href="/privacy">privacy notice</Link>.
           </p>
 

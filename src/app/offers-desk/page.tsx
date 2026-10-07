@@ -9,6 +9,7 @@ import { findShowcasePartner, inkFor } from "@/lib/rewards/partner-showcase";
 import { deskOverview, listDeskStaff, listRecipients, type DeskStaff, type RecipientRow } from "@/lib/offers-desk/repository";
 import { OffersDesk, type DeskOfferView } from "./OffersDesk";
 import "./offers-desk.css";
+import { productHome, productSurface } from "@/lib/product-surface";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Offers desk", robots: { index: false, follow: false } };
@@ -16,9 +17,9 @@ export const metadata: Metadata = { title: "Offers desk", robots: { index: false
 function Shell({ children, role }: { children: React.ReactNode; role?: string }) {
   return <main className="marketplace offers-desk">
     <header className="desk-top">
-      <Logo variant="wordmark" size="md" href="/" ariaLabel="Accqui home" />
+      <Logo variant="wordmark" size="md" href={productHome(productSurface())} ariaLabel="Accqui home" />
       <div><strong>Offers desk</strong>{role ? <span className="desk-role">{role === "desk" ? "Desk staff" : role === "super_admin" ? "Super admin" : "Admin"}</span> : null}</div>
-      {role && role !== "desk" ? <Link href="/admin">Back to admin</Link> : <span />}
+      {role && role !== "desk" ? <Link href={productSurface() === "rewards" ? "/admin/rewards" : "/admin"}>Back to admin</Link> : <span />}
     </header>
     {children}
   </main>;
@@ -26,7 +27,7 @@ function Shell({ children, role }: { children: React.ReactNode; role?: string })
 
 export default async function OffersDeskPage() {
   const auth = await authorizeOffersDesk();
-  if (!auth.ok && auth.status === 401) redirect("/auth/signin?next=/offers-desk");
+  if (!auth.ok && auth.status === 401) redirect("/auth/signin?reauth=1&next=/offers-desk");
   if (!auth.ok && auth.status === 503) {
     return <Shell><section className="desk-card desk-empty"><h1>The desk could not load</h1><p>Nothing has been lost. Please refresh in a moment; if it keeps happening, tell an Accqui admin.</p></section></Shell>;
   }

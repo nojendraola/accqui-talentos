@@ -406,7 +406,7 @@ export class PaymentsRepository {
       productName: claim.order.event_title,
       description: `${claim.order.quantity} × Standard ticket · ${start} · ${venue}`,
       imageUrl: `${base}/events/${encodeURIComponent(claim.order.event_id)}/hero.png`,
-      customText: "Your Accqui ticket confirmation will be emailed immediately after payment. Refund support: support@accqui.com",
+      customText: "Tickets are issued after payment is confirmed. Email delivery is a separate step. Booking and refund support: support@accqui.com",
       customerEmail: claim.order.contact_email,
       successUrl: `${base}/events/${encodeURIComponent(claim.order.event_id)}/confirmation?order=${encodeURIComponent(orderId)}&session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl: `${base}/events/${encodeURIComponent(claim.order.event_id)}/pay?order=${encodeURIComponent(orderId)}`,

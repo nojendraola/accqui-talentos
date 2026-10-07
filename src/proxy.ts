@@ -15,6 +15,7 @@ import { productSupabasePublicConfig } from "@/lib/supabase/product-config";
 import { createSessionBridge, WEB_SESSION_COOKIE, webSessionStoreEnabled } from "@/lib/supabase/web-session";
 import { supabaseWebSessionStore } from "@/lib/supabase/web-session-store";
 import { isMemberConsentFlowEnabled, memberConsentReturnPath } from "@/lib/rewards/consent-flow";
+import { NAVIGATION_RETURN_PATH_HEADER, navigationReturnPath } from "@/lib/auth/navigation-return";
 
 const MEMBER_PREFERENCES_PATH_HEADER = "x-accqui-member-preferences-path";
 
@@ -70,10 +71,16 @@ export async function proxy(request: NextRequest) {
   }
 
   const preferencesPath = preferencesReturnPath(request);
+  // Preferences has its own stricter, release-gated onboarding projection.
+  // Do not let the general hint override that sanitizer or the feature gate.
+  const navigationPath = request.nextUrl.pathname !== "/app/preferences" && ["GET", "HEAD"].includes(request.method)
+    ? navigationReturnPath(request.nextUrl.pathname + request.nextUrl.search, request.nextUrl.origin) : null;
   function nextResponse() {
     // Reclone after cookie refresh so the established Supabase path keeps its
     // updated cookies. Always remove/overwrite the client's reserved header.
     const requestHeaders = new Headers(request.headers);
+    requestHeaders.delete(NAVIGATION_RETURN_PATH_HEADER);
+    if (navigationPath !== null) requestHeaders.set(NAVIGATION_RETURN_PATH_HEADER, navigationPath);
     requestHeaders.delete(MEMBER_PREFERENCES_PATH_HEADER);
     if (preferencesPath !== null) requestHeaders.set(MEMBER_PREFERENCES_PATH_HEADER, preferencesPath);
     return NextResponse.next({ request: { headers: requestHeaders } });

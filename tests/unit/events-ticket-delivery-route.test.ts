@@ -37,6 +37,7 @@ const ORDER = {
     eventTitle: "Leicester Jazz Nights: Opening Set",
     ticketReferences: ["C1AE9-ADE1C"],
     ticketCredentials: [CREDENTIAL],
+    ticketCount: 1,
   },
   idempotencyKey: "events-ticket:11111111-1111-4111-8111-111111111111",
 };
@@ -115,5 +116,37 @@ describe("ticket delivery and the suppression list", () => {
 
     await expect(post(ORDER)).rejects.toThrow();
     expect(sendMock).not.toHaveBeenCalled();
+  });
+
+  it("delivers every ticket in an allowed member order above the guest limit with one stable send", async () => {
+    statusMock.mockResolvedValue("not-suppressed");
+    const credentials = Array.from({ length: 11 }, (_, index) => CREDENTIAL.replace(
+      "11111111-1111-4111-8111-111111111111", `${String(index + 1).padStart(8, "0")}-1111-4111-8111-111111111111`));
+    const references = credentials.map((_, index) => `${String(index).padStart(5, "0")}-ADE1C`);
+    const res = await post({ ...ORDER, vars: { ...ORDER.vars, ticketCount: 11, ticketReferences: references, ticketCredentials: credentials } });
+    expect(res.status).toBe(200);
+    expect(sendMock).toHaveBeenCalledOnce();
+    const [, , vars, options] = sendMock.mock.calls[0];
+    expect(options.idempotencyKey).toBe(ORDER.idempotencyKey);
+    expect(options.attachments).toHaveLength(11);
+    expect(vars.ticketQrs).toHaveLength(11);
+    expect(options.attachments[10].contentId).toBe("accqui-ticket-11");
+  });
+
+  it.each([
+    { ticketCount: 2 },
+    { ticketCount: 0 },
+    { ticketCount: 1_000_001 },
+    { ticketCount: "1" },
+    { ticketCredentials: [CREDENTIAL, null], ticketCount: 1 },
+    { ticketCredentials: [null] },
+    { ticketCredentials: ["not-a-credential"] },
+    { ticketReferences: [] },
+    { ticketReferences: ["not-a-reference"] },
+  ])("refuses incomplete or malformed delivery sets before rendering or sending: %j", async (overrides) => {
+    const res = await post({ ...ORDER, vars: { ...ORDER.vars, ...overrides } });
+    expect(res.status).toBe(422);
+    expect(sendMock).not.toHaveBeenCalled();
+    expect(statusMock).not.toHaveBeenCalled();
   });
 });

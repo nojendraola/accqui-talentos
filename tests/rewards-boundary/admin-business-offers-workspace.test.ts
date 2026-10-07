@@ -9,6 +9,7 @@ vi.mock("@/lib/rewards/partner-access", () => ({ requireRewardsSuperAdmin: mocks
 vi.mock("@/lib/rewards/api-credential", () => ({ rewardsApiBearerCredential: mocks.credential }));
 vi.mock("@/lib/rewards/web-admin-ops", () => ({ listAdminBusinesses: mocks.list, getAdminBusiness: mocks.detail, listAdminAudit: vi.fn() }));
 vi.mock("@/app/admin/rewards/operations-actions", () => ({ saveAdminLocation: mocks.save, saveAdminOffer: mocks.save, updateAdminBusinessProfile: mocks.save }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/components/rewards/AdminCommandButton", () => ({ AdminCommandButton: (props: { type: string; idempotencyKey: string; disabled: boolean }) => React.createElement("button", { "data-command": props.type, "data-key": props.idempotencyKey, disabled: props.disabled }, props.type) }));
 vi.mock("@/components/rewards/AdminDealAssistant", () => ({ AdminDealAssistant: (props: { businessId: string }) => { mocks.assistant(props); return React.createElement("div", null, "AI review for " + props.businessId); } }));
 
@@ -106,6 +107,14 @@ describe("Business and Offers modules", () => {
     for (const field of ["displayName", "tags", "brandTint", "latitude", "longitude", "opens-0", "closes-6", "pointsCost", "benefitValuePence", "fundingAttestationId", "voucherValidityMinutes", "maxRedemptions"]) expect(html).toContain(`name="${field}"`);
     const keys = [...html.matchAll(/name="idempotencyKey" value="([^"]+)"/g)].map((match) => match[1]);
     expect(keys.length).toBe(4); expect(new Set(keys).size).toBe(4); expect(mocks.save).not.toHaveBeenCalled();
+  });
+  it("renders every split-day period in the location editor", async () => {
+    const item = business();
+    item.locations = [{ id: "20000000-0000-4000-8000-000000000001", name: "Venue", address: "Synthetic street", postcode: "AB1 2CD", status: "active", latitude: 51, longitude: 0, visible: true, primary: true, openingHours: [{ day: 1, opens: "12:00", closes: "14:00" }, { day: 1, opens: "17:00", closes: "22:00" }] }];
+    mocks.detail.mockResolvedValue({ state: "ok", data: item });
+    const html = renderToStaticMarkup(await AdminBusinessOperations({ selectedBusinessId: item.id }));
+    for (const time of ["12:00", "14:00", "17:00", "22:00"]) expect(html).toContain(`value="${time}"`);
+    expect(html).toContain("Mon opening time, period 2"); expect(html).toContain("Add Mon opening period");
   });
   it("filters names, tags, category and publication requirements together", () => {
     const items = [business(1), { ...business(2), ready: true }, { ...business(3), category: "Gym", tags: ["fitness"] }];

@@ -16,6 +16,7 @@ export function AdminCommandButton({
 }) {
   const [state, action, pending] = useActionState<AdminCommandState, FormData>(adminCommandAction, { status: "idle", message: "", idempotencyKey });
   const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
   const base = tone === "danger"
     ? "border-red-200 text-red-700 hover:bg-red-50"
     : "border-[var(--brand-navy)]/15 text-[var(--brand-navy)] hover:bg-slate-50";
@@ -30,16 +31,16 @@ export function AdminCommandButton({
           <input type="hidden" name="idempotencyKey" value={state.idempotencyKey} />
           {needsReason ? (
             <label className="grid gap-1 text-xs font-semibold">Reason (kept in the audit trail)
-              <textarea name="reason" required minLength={3} maxLength={1000} rows={2} className="rounded-md border border-slate-300 p-2 text-sm font-normal" />
+              <textarea name="reason" required minLength={3} maxLength={1000} rows={2} value={reason} onChange={(event) => setReason(event.target.value)} readOnly={pending || state.status === "unknown"} className="rounded-md border border-slate-300 p-2 text-sm font-normal" />
             </label>
           ) : null}
           <div className="flex gap-2">
-            <button type="submit" disabled={pending} className={`min-h-11 rounded-lg border px-3 text-sm font-semibold ${base}`}>{pending ? "Working…" : `Confirm: ${label.toLowerCase()}`}</button>
+            <button type="submit" disabled={pending} className={`min-h-11 rounded-lg border px-3 text-sm font-semibold ${base}`}>{pending ? "Working…" : state.status === "unknown" ? "Retry unchanged request" : `Confirm: ${label.toLowerCase()}`}</button>
             <button type="button" disabled={pending} onClick={() => setOpen(false)} className="min-h-11 rounded-lg px-3 text-sm">Cancel</button>
           </div>
         </form>
       )}
-      {state.status !== "idle" ? <p role={state.status === "failed" ? "alert" : "status"} className={`text-xs ${state.status === "failed" ? "text-red-700" : "text-emerald-700"}`}>{state.message}</p> : null}
+      {state.status !== "idle" ? <p role={state.status === "failed" || state.status === "unknown" ? "alert" : "status"} className={`text-xs ${state.status === "failed" || state.status === "unknown" ? "text-red-700" : "text-emerald-700"}`}>{state.message}</p> : null}
     </div>
   );
 }

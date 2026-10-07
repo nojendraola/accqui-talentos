@@ -242,10 +242,10 @@ export async function findGooglePlace(
   return toEnrichment(parsed.data.places[0], env);
 }
 
-export async function enrichPartnersWithGoogle(
-  partners: readonly RewardPartner[],
+export async function enrichPartnersWithGoogle<T extends RewardPartner>(
+  partners: readonly T[],
   env: Readonly<Record<string, string | undefined>> = process.env,
-): Promise<RewardPartner[]> {
+): Promise<T[]> {
   const branded = attachOfficialPartnerBrands(partners);
   if (!config(env)) return branded;
   const selected = branded.slice(0, MAX_PARTNERS_PER_PAGE);

@@ -9,9 +9,10 @@ export const partnerRedemptionInput = z.object({
 
 export type PartnerRedemptionActionState = {
   ok: boolean;
-  code: "idle" | "disabled" | "invalid" | "unavailable" | "redeemed";
+  code: "idle" | "disabled" | "invalid" | "authentication" | "forbidden" | "unavailable" | "redeemed";
   message: string;
   idempotencyKey: string;
+  uncertain?: boolean;
   receipt?: { offerTitle: string; pointsCost: number; memberRef: string; redeemedAt: string };
 };
 

@@ -42,9 +42,31 @@ describe("web admin operations client", () => {
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe(`https://rewards.example.test/v1/web/admin/ops/local-catalogue/partners/${partnerId}`);
   });
 
-  it.each([[401, "forbidden"], [403, "forbidden"], [503, "disabled"], [500, "unavailable"]])("maps HTTP %i to %s", async (status, state) => {
+  it.each([[401, "forbidden"], [403, "forbidden"], [503, "unavailable"], [500, "unavailable"]])("maps HTTP %i to %s", async (status, state) => {
     fetchMock.mockResolvedValue(new Response("x", { status }));
     await expect(listAdminBusinesses("tok", fetchMock)).resolves.toEqual({ state });
+  });
+
+  it.each([listAdminBusinesses, getCurrentRentEarningRule])("reserves disabled for an explicit operations gate response", async (read) => {
+    fetchMock.mockResolvedValueOnce(Response.json({ code: "web_operations_unavailable" }, { status: 503 }));
+    await expect(read("tok", fetchMock)).resolves.toEqual({ state: "disabled" });
+    for (const body of [{ code: "database_unavailable" }, {}, { code: 503 }]) {
+      fetchMock.mockResolvedValueOnce(Response.json(body, { status: 503 }));
+      await expect(read("tok", fetchMock)).resolves.toEqual({ state: "unavailable" });
+    }
+  });
+
+  it.each(["lost", "malformed", "outage"])("cannot confirm a write after %s acknowledgement", async (mode) => {
+    if (mode === "lost") fetchMock.mockRejectedValue(new Error("private transport detail"));
+    else fetchMock.mockResolvedValue(mode === "outage" ? Response.json({ code: "database_unavailable" }, { status: 503 }) : Response.json({ status: "authorised" }));
+    await expect(runAdminCommand("tok", { type: "catalogue.partner.publish", resourceId: partnerId }, key, fetchMock)).resolves.toEqual({ state: "unavailable" });
+    await expect(createRentEarningRule("tok", { pointsPerPound: 2, monthlyMaxPoints: 1800, reason: "Rule review" }, key, fetchMock)).resolves.toEqual({ state: "unavailable" });
+  });
+
+  it("accepts a full split-day week without discarding later periods", async () => {
+    const hours = Array.from({ length: 14 }, (_, index) => ({ day: Math.floor(index / 2), opens: index % 2 ? "17:00" : "12:00", closes: index % 2 ? "22:00" : "14:00" }));
+    fetchMock.mockResolvedValue(Response.json({ id: partnerId, name: "Test Cafe", legalName: "Test Cafe Ltd", category: "Cafe", status: "active", published: false, locationCount: 1, visibleLocationCount: 1, activeOfferCount: 0, ready: false, readinessIssues: [], locations: [{ id: key, name: "Venue", address: "Synthetic street", postcode: "AB1 2CD", status: "active", openingHours: hours, visible: true, primary: true }], offers: [], journeys: [] }));
+    await expect(getAdminBusiness("tok", partnerId, fetchMock)).resolves.toMatchObject({ state: "ok", data: { locations: [{ openingHours: hours }] } });
   });
 
   it("rejects malformed business lists instead of rendering them", async () => {

@@ -9,6 +9,7 @@ const now = new Date("2026-09-30T12:00:00.000Z");
 function partner(overrides: Record<string, unknown> = {}) {
   return {
     id: partnerId,
+    sourceKey: "uyare",
     name: "UYARE",
     category: "Restaurant",
     description: "South Indian food in Leeds.",
@@ -89,17 +90,18 @@ describe("public Rewards catalogue boundary", () => {
       state: "ready",
       partners: [{
         id: partnerId,
-        officialBrand: { key: "uyare", logoUrl: "/api/rewards/partner-logo?brand=uyare" },
+        officialBrand: { key: "uyare", logoUrl: "/partner-logos/uyare.png" },
         locations: [{ name: "Victoria Gate", area: "LS2", primary: true }],
         offers: [{ id: offerId }],
       }],
     });
     expect(JSON.stringify(result)).not.toContain("privateContact");
     expect(JSON.stringify(result)).not.toContain("fundingReference");
-    expect(JSON.stringify(result)).not.toContain("George Street");
-    expect(JSON.stringify(result)).not.toContain("pointsCost");
-    expect(JSON.stringify(result)).not.toContain("Selected items only");
-    expect(JSON.stringify(result)).not.toContain("2026-10-26");
+    expect(JSON.stringify(result)).toContain("George Street");
+    expect(JSON.stringify(result)).toContain("pointsCost");
+    expect(JSON.stringify(result)).toContain("Selected items only");
+    expect(JSON.stringify(result)).toContain("2026-10-26");
+    expect(JSON.stringify(result)).not.toContain("latitude");
   });
 
   it("keeps only offers tied to the published partner", async () => {
@@ -124,7 +126,7 @@ describe("public Rewards catalogue boundary", () => {
           : { items: [offer()], nextCursor: offerCursor });
       }
       return Response.json(after
-        ? { items: [partner({ id: secondPartnerId, name: "Second partner" })] }
+        ? { items: [partner({ id: secondPartnerId, sourceKey: undefined, name: "Second partner" })] }
         : { items: [partner()], nextCursor: partnerCursor });
     });
     const result = await listPublicPartners(request, now);
@@ -153,6 +155,24 @@ describe("public Rewards catalogue boundary", () => {
   it("distinguishes an empty published catalogue from an outage", async () => {
     const request = catalogueFetcher([], []);
     await expect(listPublicPartners(request, now)).resolves.toEqual({ state: "empty", partners: [] });
+  });
+
+  it("resolves a legacy source link through live identity after renaming, never by name", async () => {
+    const request = catalogueFetcher([partner({ name: "Updated published business" })]);
+    await expect(findPublicPartner("uyare", request, now)).resolves.toMatchObject({ state: "ready", partner: { id: partnerId, name: "Updated published business", officialBrand: { key: "uyare" } } });
+    await expect(findPublicPartner("uyare", catalogueFetcher([partner({ sourceKey: undefined })]), now)).resolves.toEqual({ state: "not_found" });
+    await expect(findPublicPartner("uyare", catalogueFetcher([], []), now)).resolves.toEqual({ state: "not_found" });
+    await expect(findPublicPartner("uyare", vi.fn(async () => new Response(null, { status: 503 })), now)).resolves.toEqual({ state: "unavailable" });
+  });
+
+  it("uses updated live fields on each read and refuses duplicate identity mappings", async () => {
+    let published = partner(); let benefits = offer();
+    const request = vi.fn(async (url: string | URL | Request) => Response.json(new URL(String(url)).pathname.endsWith("offers") ? { items: [benefits] } : { items: [published] }));
+    expect((await listPublicPartners(request, now)).state).toBe("ready");
+    published = partner({ name: "Updated name", description: "Updated description", locations: [{ id: locationId, name: "Changed venue", address: "New address", postcode: "LS6 1AA", latitude: 53.8, longitude: -1.55, openingHours: [{ day: 2, opens: "10:00", closes: "21:00" }], primary: true }] });
+    benefits = offer({ title: "Updated 10% offer", terms: "Updated restrictions", validTo: "2026-11-01", discountPercent: 10 });
+    await expect(listPublicPartners(request, now)).resolves.toMatchObject({ state: "ready", partners: [{ name: "Updated name", description: "Updated description", locations: [{ address: "New address", openingHours: [{ day: 2, opens: "10:00", closes: "21:00" }] }], offers: [{ title: "Updated 10% offer", terms: "Updated restrictions", validTo: "2026-11-01", discountPercent: 10 }] }] });
+    await expect(listPublicPartners(catalogueFetcher([partner(), partner({ id: "22222222-2222-4222-8222-222222222222" })]), now)).resolves.toEqual({ state: "unavailable" });
   });
 
   it("validates detail identifiers and response identity before rendering", async () => {

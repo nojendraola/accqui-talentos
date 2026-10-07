@@ -9,14 +9,17 @@ export async function guestReserveAction(formData: FormData): Promise<void> {
   const fullName = String(formData.get("fullName") ?? "").trim().replace(/\s+/g, " ");
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const mobile = normaliseCheckoutMobile(String(formData.get("mobile") ?? ""));
-  const quantity = Number.parseInt(String(formData.get("quantity") ?? "1"), 10);
+  const quantity = Number(String(formData.get("quantity") ?? ""));
   const pricingVersion = Number.parseInt(String(formData.get("pricingVersion") ?? ""), 10);
   const idempotencyKey = String(formData.get("idempotencyKey") ?? "");
   const invalid = fullName.length < 2 || fullName.length > 120
     || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    || !validCheckoutMobile(mobile)
-    || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10;
-  if (!guestCheckoutEnabled() || invalid) {
+    || !validCheckoutMobile(mobile);
+  if (!guestCheckoutEnabled()) redirect(`/events/${encodeURIComponent(eventId)}/checkout?error=unavailable`);
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10) {
+    redirect(`/events/${encodeURIComponent(eventId)}/checkout?error=quantity`);
+  }
+  if (invalid) {
     redirect(`/events/${encodeURIComponent(eventId)}/checkout?error=details`);
   }
   let order: Awaited<ReturnType<typeof reserveGuestTickets>>;

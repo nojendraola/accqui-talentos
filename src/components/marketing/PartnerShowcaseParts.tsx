@@ -17,7 +17,7 @@ export function OfferList({ partner, now, clubEnabled = false }: { partner: Show
   return <div className="market-offer-list">{partner.offers.map((offer) => {
     const limit = offerLimitLabel(offer);
     return <div key={offer.title}>
-      <span>Open offer</span>{isOfferRunning(offer, now) ? <em className="market-showcase-today">Offer today</em> : null}
+      <span>Published offer</span>{isOfferRunning(offer, now) ? <em className="market-showcase-today">Scheduled today · check availability</em> : null}
       <strong>{offer.title}</strong>
       <p>{offer.when ? `${offer.when}. ` : ""}{offer.conditions} {publicOfferReleaseCopy(clubEnabled).listing}</p>
       {limit ? <p className="market-showcase-limit">{limit}</p> : null}

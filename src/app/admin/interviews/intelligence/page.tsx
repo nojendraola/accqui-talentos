@@ -10,6 +10,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { supabaseServer } from "@/lib/supabase/server";
+import { ReadUnavailable } from "@/components/admin/ReadUnavailable";
 
 export const metadata: Metadata = { title: "Interview intelligence" };
 
@@ -208,6 +209,7 @@ export default async function InterviewIntelligencePage() {
   const scorecards = scorecardsRes.data ?? [];
   const candidateScores = candidateScoresRes.data ?? [];
   const applicants = applicantsRes.data ?? [];
+  const comparisonFailed = Boolean(interviewsRes.error || candidateScoresRes.error || applicantsRes.error);
 
   // Build fast lookup maps so JS stitching is O(1) per row.
   const applicantById = new Map(applicants.map((a) => [a.id, a]));
@@ -386,7 +388,7 @@ export default async function InterviewIntelligencePage() {
           Interview intelligence
         </h1>
         <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
-          {totalInterviews === 0
+          {interviewsRes.error ? "Interview data is unavailable. Reload to retry." : totalInterviews === 0
             ? "No interviews on record yet."
             : `${numberFmt.format(totalInterviews)} ${
                 totalInterviews === 1 ? "interview" : "interviews"
@@ -395,7 +397,7 @@ export default async function InterviewIntelligencePage() {
       </header>
 
       {/* ── Section 1: Overview counts ──────────────────────────────────── */}
-      <section>
+      {interviewsRes.error ? <ReadUnavailable subject="the interview overview" /> : <section>
         <h2 className="mb-4 text-sm font-semibold text-[var(--brand-navy)]">
           Overview
         </h2>
@@ -429,7 +431,7 @@ export default async function InterviewIntelligencePage() {
           />
           <StatCard
             label="Comparison data available"
-            value={numberFmt.format(comparisonRows.length)}
+            value={comparisonFailed ? "Unavailable" : numberFmt.format(comparisonRows.length)}
             caption="candidates with both scores"
           />
         </div>
@@ -473,14 +475,14 @@ export default async function InterviewIntelligencePage() {
             )}
           </Card>
         </div>
-      </section>
+      </section>}
 
       {/* ── Section 2: Application vs interview score comparison ─────────── */}
       <Card
         title="Application score vs interview score"
         hint="Candidates who have both an AI application score and an AI interview score. Delta = interview score minus application score."
       >
-        {comparisonRows.length === 0 ? (
+        {comparisonFailed ? <ReadUnavailable subject="score comparisons" /> : comparisonRows.length === 0 ? (
           <Empty message="No candidates have both an application score and an interview score yet. Scores appear here once AI review and interview analysis have both run." />
         ) : (
           <div className="overflow-x-auto">
@@ -548,12 +550,12 @@ export default async function InterviewIntelligencePage() {
       <Card
         title="Scorecard dimension averages"
         hint={
-          scorecards.length > 0
+          scorecardsRes.error ? "Scorecard data is unavailable." : scorecards.length > 0
             ? `Averaged across ${numberFmt.format(scorecards.length)} ${scorecards.length === 1 ? "scorecard" : "scorecards"}. Scores are out of 100.`
             : "Averages appear here once interviewers have submitted scorecards."
         }
       >
-        {scorecards.length === 0 ? (
+        {scorecardsRes.error ? <ReadUnavailable subject="scorecard averages" /> : scorecards.length === 0 ? (
           <Empty message="No scorecards have been submitted yet." />
         ) : (
           <ul className="space-y-4">
@@ -583,7 +585,7 @@ export default async function InterviewIntelligencePage() {
         title="Talent pool to re-engage"
         hint="Candidates marked as rejected who nonetheless achieved a strong score (≥ 70 on application or interview). Worth keeping in mind for future roles."
       >
-        {reEngageList.length === 0 ? (
+        {comparisonFailed ? <ReadUnavailable subject="the talent pool" /> : reEngageList.length === 0 ? (
           <Empty message="No rejected candidates with a score of 70 or above. This list will populate as the pipeline grows." />
         ) : (
           <>

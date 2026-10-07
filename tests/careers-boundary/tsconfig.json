@@ -1,0 +1,27 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "incremental": false, "plugins": [] },
+  "include": [
+    "../../next-env.d.ts",
+    "./**/*.ts",
+    "../../src/app/admin/applications/**/*.tsx",
+    "../../src/app/admin/page.tsx",
+    "../../src/app/admin/interviews/page.tsx",
+    "../../src/app/admin/interviews/intelligence/page.tsx",
+    "../../src/app/admin/reviews/**/*.tsx",
+    "../../src/app/admin/stories/page.tsx",
+    "../../src/app/admin/settings/page.tsx",
+    "../../src/app/admin/email-templates/[key]/history/page.tsx",
+    "../../src/app/portal/settings/**/*.tsx",
+    "../../src/app/portal/data/**/*.ts",
+    "../../src/app/portal/data/**/*.tsx",
+    "../../src/app/portal/write-capability.ts",
+    "../../src/app/join/apply/submitted/page.tsx",
+    "../../src/components/admin/InProgressFollowUp.tsx",
+    "../../src/components/admin/ReadUnavailable.tsx",
+    "../../src/lib/admin/applications-query.ts",
+    "../../src/lib/admin/reviews-query.ts",
+    "../../src/lib/admin/stories-query.ts"
+  ],
+  "exclude": ["../../node_modules"]
+}

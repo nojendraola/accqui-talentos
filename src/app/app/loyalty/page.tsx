@@ -21,7 +21,7 @@ export default async function LoyaltyPage() {
   try { loaded = await loadLoyalty(); }
   catch (error) {
     const code = error instanceof MerchantLoyaltyError ? error.code : "unavailable";
-    if (code === "authentication") redirect(`/auth/signin?next=${encodeURIComponent(MEMBER_LOYALTY_PATH)}`);
+    if (code === "authentication") redirect(`/auth/signin?reauth=1&next=${encodeURIComponent(MEMBER_LOYALTY_PATH)}`);
     return <LoyaltyUnavailable code={code} />;
   }
   // Reuse the actual Club card only with its existing authoritative profile/balance/status reads.

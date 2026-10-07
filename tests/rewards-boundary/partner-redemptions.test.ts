@@ -12,7 +12,7 @@ vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 
 import { validateRewardCode } from "@/app/partners/portal/actions";
 import { initialPartnerRedemptionState } from "@/lib/rewards/partner-redemption-action";
-import { getPartnerRedemptions } from "@/lib/rewards/partner-workspace";
+import { getPartnerRedemptions, submitPartnerCommand } from "@/lib/rewards/partner-workspace";
 
 const partnerId = "62b4f614-b8ed-46f9-b46f-8ded74139b47";
 const locationId = "e40f2b5c-47ec-4693-b675-599ef94aaf37";
@@ -81,7 +81,7 @@ describe("partner redemption web boundary", () => {
   it("does not accept a malformed, expired or replayed voucher response", async () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ private: "ACQ-4827-XP" }), { status: 409 }));
     const result = await validateRewardCode(initial, form());
-    expect(result).toMatchObject({ ok: false, code: "unavailable" });
+    expect(result).toMatchObject({ ok: false, code: "invalid", idempotencyKey });
     expect(JSON.stringify(result)).not.toContain("ACQ-4827-XP");
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
@@ -93,5 +93,34 @@ describe("partner redemption web boundary", () => {
       `https://rewards.example.test/v1/web/partners/${partnerId}/redemptions`,
       expect.objectContaining({ headers: expect.objectContaining({ authorization: "Bearer partner-token" }) }),
     );
+  });
+
+  it.each([401, 403, 503, 500])("distinguishes access or service failure from a bad voucher (%i)", async status => {
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status }));
+    const result = await validateRewardCode(initial, form());
+    expect(result).toMatchObject({ ok: false, idempotencyKey, code: status === 401 ? "authentication" : status === 403 ? "forbidden" : "unavailable" });
+    expect(result.message).not.toContain("invalid, expired"); expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+  it("keeps an unknown validation key and retries only on explicit submission", async () => {
+    fetchMock.mockRejectedValueOnce(new Error("timeout"));
+    const result = await validateRewardCode(initial, form());
+    expect(result).toMatchObject({ ok: false, code: "unavailable", uncertain: true, idempotencyKey });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockResolvedValueOnce(Response.json(receipt()));
+    await validateRewardCode(result, form());
+    expect(fetchMock.mock.calls[1][1].headers["idempotency-key"]).toBe(idempotencyKey);
+  });
+  it("rejects a malformed or wrong-location acknowledgement as unconfirmed", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json(receipt({ locationId: partnerId })));
+    expect(await validateRewardCode(initial, form())).toMatchObject({ code: "unavailable", uncertain: true, idempotencyKey });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+  it.each([{ status: "pending_server_authorisation" }, { private: "raw internal detail" }])("treats an ambiguous command acknowledgement as unknown", async body => {
+    fetchMock.mockResolvedValueOnce(Response.json(body));
+    await expect(submitPartnerCommand(partnerId, { type: "offer.create", payload: { title: "Synthetic draft" } }, idempotencyKey)).rejects.toMatchObject({ status: 502 });
+  });
+  it("keeps an explicit command denial distinct from an ambiguous acknowledgement", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ status: "denied" }));
+    await expect(submitPartnerCommand(partnerId, { type: "offer.create" }, idempotencyKey)).rejects.toMatchObject({ status: 403 });
   });
 });

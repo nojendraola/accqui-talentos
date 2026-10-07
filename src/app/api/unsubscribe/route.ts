@@ -5,10 +5,8 @@
 // ALWAYS return 200, even for a missing or unknown token. Returning 404 for an
 // unknown token would be an enumeration oracle; 200 reveals nothing.
 //
-// GET: a human clicked the link. We run the same idempotent suppression and
-// then redirect to /unsubscribe?token=... so the page is the single source of
-// truth for the human-facing confirmation, neutral-message, and noindex
-// handling.
+// GET is informational only; a scanner, prefetch or link open cannot opt out.
+// A human confirms with POST on the page, independently of RFC 8058 POSTs.
 //
 // The token is a random secret and is case-sensitive: we trim it but never
 // lowercase it. Only the email address is lowercased (on store/compare).
@@ -24,7 +22,7 @@ export const dynamic = "force-dynamic";
 function readToken(req: Request): string {
   try {
     const value = new URL(req.url).searchParams.get("token");
-    return value ? value.trim() : "";
+    return value && value.length <= 4096 ? value.trim() : "";
   } catch {
     return "";
   }
@@ -54,8 +52,8 @@ async function suppressByToken(token: string): Promise<void> {
       .from("restart_london_recipients")
       .update({ suppressed: true })
       .eq("id", row.id);
-  } catch (err) {
-    console.error("[api/unsubscribe] suppression failed:", err);
+  } catch {
+    console.error("[api/unsubscribe] suppression unavailable");
   }
 }
 
@@ -63,11 +61,13 @@ async function suppressByToken(token: string): Promise<void> {
 export async function POST(req: Request): Promise<Response> {
   if (marketingSurface(process.env) !== "legacy") return handleMarketingUnsubscribe(req);
   await suppressByToken(readToken(req));
-  return new Response(null, { status: 200 });
+  const body = await req.text().catch(() => "");
+  const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
+  if (new URLSearchParams(body).get("intent") !== "confirm") return new Response(null, { status: 200, headers });
+  return new Response(null, { status: 303, headers: { ...headers, Location: siteOrigin() + "/unsubscribe?status=requested" } });
 }
 
-// Human-facing link. Suppress (idempotent) then redirect to the confirmation
-// page, which renders success vs neutral copy and carries noindex.
+// Human-facing links and mailbox scans may only open the confirmation form.
 export async function GET(req: Request): Promise<Response> {
   if (marketingSurface(process.env) !== "legacy") {
     // Link GETs and scanners never unsubscribe Rewards members. The page asks
@@ -75,12 +75,11 @@ export async function GET(req: Request): Promise<Response> {
     return marketingUnsubscribeEntry(req);
   }
   const token = readToken(req);
-  await suppressByToken(token);
 
   const target =
     siteOrigin() +
     "/unsubscribe" +
     (token ? `?token=${encodeURIComponent(token)}` : "");
 
-  return Response.redirect(target, 303);
+  return new Response(null, { status: 303, headers: { Location: target, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 }

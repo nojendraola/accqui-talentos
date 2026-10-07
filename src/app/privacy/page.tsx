@@ -266,9 +266,9 @@ export default function PrivacyPage() {
           <h2>Cookies</h2>
           <p>
             We use essential cookies only, to keep you signed in and your
-            application secure. No analytics cookies run today; the consent
-            banner records your preference in case we add privacy-friendly
-            analytics later, and nothing is set unless and until we do. No
+            application secure. No analytics cookies run today. Acknowledging
+            an essential-cookie notice is not consent to future analytics;
+            optional cookies would need a separate choice before they run. No
             third-party trackers, no marketing pixels.
           </p>
 

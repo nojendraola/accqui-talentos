@@ -20,8 +20,10 @@ import {
   formatPence,
   formatPoints,
   purchasableQuantity,
+  isPreviewEnabled,
 } from "@/lib/events/preview-fixtures";
-import { findCatalogueEvent } from "@/lib/events/catalogue";
+import { catalogueSource, findCatalogueEvent } from "@/lib/events/catalogue";
+import { orderState, UNCONFIRMED_TICKET_DELIVERY } from "@/lib/events/order-state";
 import { memberPointsBalance } from "@/lib/events/reservations";
 import { findReservation, orderPageEvent } from "@/lib/events/reservations";
 import { orderTickets } from "@/lib/events/tickets";
@@ -44,7 +46,11 @@ function clampInt(raw: string | undefined, fallback: number, min: number, max: n
 export default async function ConfirmationPage({ params, searchParams }: Props) {
   const { eventId } = await params;
   const query = await searchParams;
-  const catalogueEvent = await findCatalogueEvent(eventId);
+  if (!query.order && (catalogueSource() !== "fixtures" || !isPreviewEnabled())) notFound();
+  const catalogueEvent = await findCatalogueEvent(eventId).catch((error) => {
+    if (!query.order) throw error;
+    return undefined;
+  });
 
   // A REAL reservation, when one was made. Its figures come from the row in
   // PostgreSQL, not from the URL — so a hand-edited quantity cannot change what
@@ -62,13 +68,15 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
   const event = orderPageEvent(catalogueEvent, reservation);
   if (!event) notFound();
 
-  const issued = reservation?.fulfilmentStatus === "ISSUED" ? await orderTickets(reservation.id) : undefined;
-  const issuedCount = issued?.tickets.length ?? 0;
+  const issued = reservation?.status === "PAID" && reservation.fulfilmentStatus === "ISSUED" ? await orderTickets(reservation.id) : undefined;
+  const issuedCount = issued?.tickets.length;
+  const ticketDetailsAvailable = issuedCount !== undefined && issuedCount > 0;
   // Test wording unless this is the live site AND no issued ticket says, in its
   // own trust domain, that it is anything other than PRODUCTION.
   const testTickets = !isLiveTicketing()
     || (issued?.tickets.some((ticket) => ticket.trustDomain !== "PRODUCTION") ?? false);
-  const balance = await memberPointsBalance();
+  const balance = reservation ? undefined : await memberPointsBalance();
+  const state = reservation ? orderState(reservation) : undefined;
 
   // A REAL order is drawn ONLY from its stored, frozen figures — lines and
   // totals exactly as the booking service wrote them. Nothing is re-quoted:
@@ -106,7 +114,7 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
     // Sample mode only: priced from the published event, which must exist.
     if (!catalogueEvent) notFound();
     unitPence = catalogueEvent.regularPence;
-    const sampleAvailable = balance.mode === "sample" ? balance.available : 0;
+    const sampleAvailable = balance?.mode === "sample" ? balance.available : 0;
     const outcome = quoteTickets({
       quantity: clampInt(query.quantity, 1, 1, Math.max(purchasableQuantity(catalogueEvent), 1)),
       regularPence: catalogueEvent.regularPence,
@@ -121,52 +129,23 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
 
   return (
     <>
-      <div className="ev-banner ev-banner--ok" role="status">
+      <div className={`ev-banner ${reservation && reservation.status !== "PAID" ? "ev-banner--closed" : "ev-banner--ok"}`} role="status">
         <CheckCircle2 size={18} aria-hidden />
-        {reservation && reservation.status === "PAID" && reservation.fulfilmentStatus === "ISSUED" && !testTickets ? (
+        {reservation && reservation.status === "PAID" && reservation.fulfilmentStatus === "ISSUED" && ticketDetailsAvailable && !testTickets ? (
           <div>
             <b>Payment received. Your tickets are issued.</b> The server issued them
             after confirming the payment{reservation.pointsApplied > 0 ? " and the points redemption" : ""}.
             This page reads that from the database; arriving here did not create them.
           </div>
-        ) : reservation && reservation.status === "PAID" && reservation.fulfilmentStatus === "ISSUED" ? (
+        ) : reservation && reservation.status === "PAID" && reservation.fulfilmentStatus === "ISSUED" && ticketDetailsAvailable ? (
           <div>
             <b>Payment received. Your test tickets are issued.</b> The server issued them
             after confirming the payment{reservation.pointsApplied > 0 ? " and the points redemption" : ""}.
             This page reads that from the database; arriving here did not create them. They
             are signed with a development key and are <b>not valid for entry</b>.
           </div>
-        ) : reservation && (reservation.status === "PAID" || reservation.status === "REFUNDED") ? (
-          <div>
-            <b>Payment received. Your tickets are not issued yet.</b> This state is read
-            from the order in the database, never from the fact that your browser landed
-            on this page — arriving at a success URL must never be what creates a ticket.
-            Tickets are issued by the server once it has confirmed the payment and any
-            points redemption; if issuance is not enabled on this instance, the order
-            stays in <b>preparing</b>.
-          </div>
-        ) : reservation && reservation.status === "PENDING_PAYMENT" ? (
-          <div>
-            <b>Your payment is still being confirmed.</b> Your tickets are held and nothing
-            has been lost. We confirm orders from the payment provider directly, server to
-            server, so this page may say this for a moment after you pay.
-          </div>
-        ) : reservation && isLiveTicketing() ? (
-          <div>
-            <b>Tickets reserved.</b> Your {reservation.quantity === 1 ? "ticket is" : "tickets are"} held
-            for you while you pay. Nothing has been charged yet.
-          </div>
-        ) : reservation ? (
-          <div>
-            <b>Tickets reserved.</b> This is a real row in PostgreSQL, holding{" "}
-            {reservation.quantity} {reservation.quantity === 1 ? "ticket" : "tickets"}{" "}
-            of Accqui&rsquo;s allocation, with its per-ticket prices frozen. It is{" "}
-            <b>not paid</b>: no payment was taken and no ticket was issued. The points
-            are only held, not spent —{" "}
-            {balance.mode === "live" && balance.source === "rewards-service"
-              ? "by the local Rewards service, in its development database."
-              : "by the development Rewards adapter, not in the Accqui Rewards ledger."}
-          </div>
+        ) : state ? (
+          <div><b>{state.title}</b> {state.message}</div>
         ) : (
           <div>
             <b>Sample order confirmed.</b> This is a demonstration. No payment was taken,
@@ -179,14 +158,10 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
         <span>
           {reservation
             ? `Order ${reservation.id.slice(0, 8)} · ${reservation.status}`
-              + (reservation.status === "PAID"
-                ? ` · tickets ${(reservation.fulfilmentStatus ?? "PENDING").toLowerCase()}`
-                : " · holds until "
-                  + new Date(reservation.reservationExpiresAt).toISOString().slice(11, 16) + " UTC")
             : "Sample order ACQ-DEMO-0001"}
         </span>
         <h1>
-          {event.status === "CANCELLED" ? <>Your order for {event.title}</> : <>You&rsquo;re going to {event.title}</>}
+          Your order for {event.title}
         </h1>
         <p>
           {quantity} {quantity === 1 ? "ticket" : "tickets"} ·{" "}
@@ -199,7 +174,7 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
       <div className="ev-detail">
         <div className="ev-detail__main">
           <section className="ev-panel">
-            <h2>{reservation ? "What you will pay" : "What you paid"}</h2>
+            <h2>{reservation ? "Order amounts" : "Sample order amounts"}</h2>
             <div className="ev-summary" style={{ borderTop: 0, paddingTop: 0 }}>
               <div className="ev-summary__row">
                 <span>
@@ -218,13 +193,21 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
                 <span>None</span>
               </div>
               <div className="ev-summary__total">
-                <span>{reservation ? "To pay" : "Paid"}</span>
+                <span>{state?.amountLabel ?? "Sample total"}</span>
                 <strong>{formatPence(quote.cashTotalPence)}</strong>
               </div>
             </div>
           </section>
 
-          {reservation && reservation.status === "PAID" && reservation.fulfilmentStatus === "ISSUED" && !testTickets ? (
+          {reservation && reservation.status === "PAID" && reservation.fulfilmentStatus === "ISSUED" && !ticketDetailsAvailable ? (
+            <section className="ev-panel">
+              <h2>Your tickets</h2>
+              <p>This order is recorded as issued, but its ticket details could not be loaded. Check My tickets for the codes and their current entry status.</p>
+              <Link className="ev-cta" href="/app/events/tickets">
+                <Ticket size={17} aria-hidden /> Open My tickets
+              </Link>
+            </section>
+          ) : reservation && reservation.status === "PAID" && reservation.fulfilmentStatus === "ISSUED" && !testTickets ? (
             <section className="ev-panel">
               <h2>Your tickets</h2>
               <p>
@@ -266,8 +249,7 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
           <section className="ev-panel">
             <h2>Your tickets</h2>
             <p>
-              Each person needs their own ticket. They are grouped under this order and
-              are always available in My tickets — you do not need the email to get in.
+              {reservation ? "Check My tickets for any issued tickets and their current entry status. This order state does not confirm admission." : "These are sample tickets for design review; they are not valid for entry."}
             </p>
             <Link className="ev-cta" href="/app/events/tickets">
               <Ticket size={17} aria-hidden /> Open My tickets
@@ -280,10 +262,7 @@ export default async function ConfirmationPage({ params, searchParams }: Props) 
             <div className="ev-banner ev-banner--closed" style={{ marginBottom: 0 }}>
               <Mail size={17} aria-hidden />
               <div>
-                <b>No email was sent.</b> This development build does not send email: a
-                confirmation is <b>captured to a local file</b> for preview once tickets are
-                issued, and no email provider is integrated. If delivery fails the tickets
-                still stand in My tickets — the same tickets are re-sent, never new ones.
+                {reservation ? UNCONFIRMED_TICKET_DELIVERY : "No email was sent for this sample order."}
               </div>
             </div>
           </section>

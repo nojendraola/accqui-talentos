@@ -1,0 +1,98 @@
+{
+  "workstream": "independent offline public navigation UI regression",
+  "date": "2026-10-07",
+  "branch": "ola/navigation-fix-ui-qa-20261007",
+  "worktree": "/Users/ola/Documents/Codex/2026-09-04/you/work/accqui-nav-fix-ui-qa-20261007",
+  "base_commit": "1810e696d7613a16a64c30eedfdd6a738278ef07",
+  "integration_status": "Tests complete; baseline intentionally remains red for one reproduced production CSS defect. Parent owns the source fix and integration.",
+  "changed_files": [
+    "tests/rewards-boundary/navigation-public-ui.test.ts",
+    "tests/e2e/navigation-and-footer.spec.ts",
+    "navigation-public-ui.handoff.json"
+  ],
+  "coverage": {
+    "new_browser_tests": 51,
+    "viewport_widths_px": [320, 390, 768, 1440],
+    "surfaces": ["main", "rewards", "careers"],
+    "nav_shells": ["marketplace", "dsgn-play"],
+    "checks": [
+      "Visible mobile sign-in, product-specific home and return destinations, configured canonical origins, Careers main-site fallback, hideSignIn and custom sign-in props",
+      "Tab order, focused-link visibility and focus outlines through the native mobile overflow row; document/body width",
+      "Keyboard activation of three configured cross-product links into intercepted synthetic destination documents",
+      "Reduced-motion CSS at all four widths",
+      "Modern not-found recovery, skip-link keyboard behavior, support/Events/home destinations",
+      "Deletion-result page does not claim deletion from a URL; product home, privacy and support links; hidden sign-in",
+      "Eight axe scans of not-found/deletion states against WCAG A/AA and 2.1 A/AA tags",
+      "ShareLinkButton native success, DOMException AbortError cancellation/retry, clipboard success, repeated-copy timer reset and unmount cleanup",
+      "Absent/denied clipboard and non-AbortError native sharing failures; read-only manual link selected on keyboard focus; retry replaces manual fallback with copy feedback"
+    ]
+  },
+  "verification": {
+    "node_version": "22.23.2",
+    "dependencies": "Existing node_modules symlink only; no installation or manifest changes",
+    "baseline": {
+      "command": "PATH=/opt/homebrew/opt/node@22/bin:$PATH node node_modules/vitest/vitest.mjs run --config vitest.rewards.config.ts tests/rewards-boundary/navigation-public-ui.test.ts tests/rewards-boundary/navigation-public-fixes.test.ts",
+      "total": 56,
+      "passed": 41,
+      "failed": 15,
+      "skipped": 0,
+      "new_suite_passed": 36,
+      "new_suite_failed": 15,
+      "existing_public_boundary_passed": 5,
+      "failures": "All 15 failures reproduce the same mobile focused-link clipping: 12 surface/shell/phone matrix cases, hideSignIn at 320px, and reduced-motion 320/390px cases.",
+      "machine_report": "/private/tmp/accqui-navigation-ui-types.ECEO56/baseline-results.json"
+    },
+    "configured_origin_keyboard_followup": {
+      "command_suffix": "tests/rewards-boundary/navigation-public-ui.test.ts -t 'honours configured public origins'",
+      "passed": 3,
+      "note": "Native keyboard navigation assertions were added after baseline capture; all three pass without any proposed source overlay. Suite test count remains 51."
+    },
+    "proposed_patch_overlay": {
+      "total": 56,
+      "passed": 56,
+      "failed": 0,
+      "note": "Exact proposed CSS was temporarily injected into the browser harness; all focused tests passed. Overlay was removed before commit. No production file was edited."
+    },
+    "lint": {
+      "status": "passed",
+      "command": "PATH=/opt/homebrew/opt/node@22/bin:$PATH node node_modules/eslint/bin/eslint.js tests/rewards-boundary/navigation-public-ui.test.ts tests/e2e/navigation-and-footer.spec.ts"
+    },
+    "scoped_types": {
+      "status": "passed",
+      "command": "PATH=/opt/homebrew/opt/node@22/bin:$PATH node node_modules/typescript/bin/tsc --noEmit --project /private/tmp/accqui-navigation-ui-types.ECEO56/tsconfig.json",
+      "scope": "Strict project config extended by a temporary no-incremental config including the two owned TypeScript test files and next-env.d.ts; explicit installed Node type root."
+    },
+    "e2e_discovery": {
+      "status": "passed",
+      "command": "PATH=/opt/homebrew/opt/node@22/bin:$PATH node node_modules/@playwright/test/cli.js test tests/e2e/navigation-and-footer.spec.ts --list --project=chromium",
+      "discovered": 12,
+      "executed": 0,
+      "reason": "No parent-provided running server. Did not start a Next server or build. Existing e2e href/selector expectations updated for the new main-site public navigation."
+    },
+    "diff_check": "passed",
+    "browser_permission": "Default sandbox launch failed at Chromium MachPortRendezvousServer bootstrap_check_in. Approved require_escalated local Chromium runs completed; no installation or sandbox workaround."
+  },
+  "production_defects": [
+    {
+      "id": "PUBLIC-NAV-UI-01",
+      "priority": "P2",
+      "title": "Keyboard-focused public navigation links remain clipped on phones",
+      "source_path": "src/app/designs/public-marketplace.css",
+      "source_line": 183,
+      "reproduction": "Render actual PublicNav in either existing shell at 320px or 390px; Tab from the logo through the public links. Native focus leaves scrollLeft=0 even after settling; focused link is partially outside the clipped row and viewport.",
+      "evidence_320px": { "link": "Renter reviews", "left": 245.6875, "right": 335, "viewport": 320, "row_left": 14.40625, "row_right": 302.40625, "scroll_left": 0, "row_scroll_width": 389, "row_client_width": 288 },
+      "evidence_390px": { "link": "Careers", "left": 355, "right": 402.171875, "viewport": 390, "row_left": 14.40625, "row_right": 372.40625, "scroll_left": 0, "row_scroll_width": 389, "row_client_width": 358 },
+      "proposed_patch": "diff --git a/src/app/designs/public-marketplace.css b/src/app/designs/public-marketplace.css\n--- a/src/app/designs/public-marketplace.css\n+++ b/src/app/designs/public-marketplace.css\n@@ -183,2 +183,9 @@\n .accqui-public-nav { color: #0f111e; background: #f7f5ef; font-family: var(--font-archivo), sans-serif; }\n .accqui-public-nav .market-nav__actions > :first-child { display: inline-flex; }\n+@media (max-width: 560px) {\n+  .accqui-public-nav .market-nav__links {\n+    flex-wrap: wrap;\n+    gap: .25rem 1.25rem;\n+    overflow: visible;\n+  }\n+}\n",
+      "tradeoff": "Shared public nav gains a wrapped link row on phones; all destinations remain visible with no client JavaScript. Other marketplace navigation is outside this selector.",
+      "validation": "Exact wrapped-row CSS made all 56 focused checks pass in a temporary browser overlay. scroll-padding/scroll-margin alone did not resolve the 320px clipping. Parent must apply/review production CSS and rerun the suite."
+    }
+  ],
+  "limits": [
+    "Synthetic offline Chromium only; not hosted, real-user, cross-browser, live Auth, API, ledger, payment or account-erasure acceptance.",
+    "Actual components and root/play/marketplace CSS are bundled. next/link is replaced only by native anchors; Next client transitions, prefetch, server routing and hydration are not exercised.",
+    "Installed Tailwind preflight is used; remote font imports are stripped and layout uses system font fallback. No hosted font or visual acceptance claim.",
+    "All browser requests are intercepted and service workers blocked; unexpected requests and page errors fail each case. Clipboard/share APIs are synthetic and no actions are called.",
+    "No navigation-fallbacks e2e file was needed: the new isolated boundary suite contains fallback/UI coverage.",
+    "No source/style edits, dependencies, cloud APIs, real users, payments, mail, migrations, flags, pushes, PRs or deployment. Excluded file:// visualization was not inspected or opened."
+  ]
+}

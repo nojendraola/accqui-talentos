@@ -1,8 +1,9 @@
 "use client";
 
 import { AlertCircle, Check, LoaderCircle, Sparkles } from "lucide-react";
-import { useActionState, useId, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { analysePartnerDeal, savePartnerOffer, type PartnerDealAssistantState } from "@/app/partners/portal/actions";
+import { PartnerCommandForm } from "./PartnerCommandForm";
 
 const initialState: PartnerDealAssistantState = { status: "idle", code: "idle", message: "" };
 
@@ -31,6 +32,10 @@ export function PartnerDealAssistant({ partnerId }: { partnerId: string }) {
   const [state, action, pending] = useActionState(analysePartnerDeal, initialState);
   const formId = useId().replace(/:/g, "");
   const draft = state.draft;
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (state.status === "success" && state.draft) reviewHeading.current?.focus();
+  }, [state]);
   const succeeded = state.status === "success";
   const failed = state.status === "error";
   const inferred = new Set(state.inferredFields ?? []);
@@ -74,15 +79,14 @@ export function PartnerDealAssistant({ partnerId }: { partnerId: string }) {
 
     {succeeded && draft ? <div className="deal-assistant__result">
       <div className="deal-assistant__review-head">
-        <div><span className="portal-kicker">Human review required</span><h3>Check every detail before saving</h3><p>Highlighted values were inferred or need clarification. Saving creates a draft only; it does not make the offer visible to customers.</p></div>
+        <div><span className="portal-kicker">Human review required</span><h3 ref={reviewHeading} tabIndex={-1}>Check every detail before saving</h3><p role="status">Draft prepared. Check every field before saving.</p><p>Highlighted values were inferred or need clarification. Saving creates a draft only; it does not make the offer visible to customers.</p></div>
         <span className="deal-assistant__draft-badge">{Math.round(draft.confidence * 100)}% AI confidence · draft only</span>
       </div>
 
       {draft.warnings.length ? <div className="deal-assistant__warnings" role="status"><AlertCircle size={18} /><div><strong>Confirm before saving</strong><ul>{draft.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul></div></div> : null}
 
-      <form key={`${draft.title}-${draft.validFrom}-${draft.validTo}-${draft.discountPercent}`} action={savePartnerOffer} className="partner-form deal-assistant__form">
+      <PartnerCommandForm key={state.idempotencyKey} action={savePartnerOffer} idempotencyKey={state.idempotencyKey ?? ""} className="partner-form deal-assistant__form" submitLabel="Save as draft">
         <input type="hidden" name="partnerId" value={partnerId} />
-        <input type="hidden" name="idempotencyKey" value={state.idempotencyKey} />
         <div className="partner-form-grid">
           <label>Offer title<input name="title" required maxLength={200} defaultValue={value(draft.title)} /><FieldSignal name="title" inferred={inferred} uncertainty={uncertainties.title} /></label>
           <label>Offer type<select name="type" defaultValue={draft.type ?? "discount"}><option value="discount">Percentage discount</option><option value="points_bonus">Points bonus</option><option value="cashback">Cashback</option><option value="gift">Gift or free item</option></select><FieldSignal name="type" inferred={inferred} uncertainty={uncertainties.type} /></label>
@@ -100,9 +104,8 @@ export function PartnerDealAssistant({ partnerId }: { partnerId: string }) {
         </div>
         <div className="deal-assistant__save-row">
           <p><Check size={16} />You remain responsible for confirming the offer with the partner.</p>
-          <button type="submit" disabled={!state.idempotencyKey}>Save as draft</button>
         </div>
-      </form>
+      </PartnerCommandForm>
     </div> : null}
   </section>;
 }

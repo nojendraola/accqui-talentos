@@ -21,9 +21,14 @@ test.describe("public Rewards catalogue", () => {
   });
 
   test("invalid partner identifiers reveal no catalogue data", async ({ page }) => {
-    await page.goto("/discover/not-a-partner");
-    await expect(page).toHaveURL(/\/auth\/signin\?next=%2Fapp%2Fpartner%2Fnot-a-partner$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Sign in to Accqui" })).toBeVisible();
+    // Inspect the alias without following a main-to-Rewards cross-product
+    // redirect into production. Exercise the canonical handler locally.
+    const alias = await page.request.get("/discover/not-a-partner", { maxRedirects: 0 });
+    expect([307, 308]).toContain(alias.status());
+    expect(new URL(alias.headers().location, alias.url()).pathname).toBe("/rent-rewards/partners/not-a-partner");
+    await page.goto("/rent-rewards/partners/not-a-partner");
+    await expect(page).toHaveURL(/\/rent-rewards\/partners\/not-a-partner$/);
+    await expect(page.getByRole("heading", { level: 1, name: "This partner is no longer available." })).toBeVisible();
     await expect(page.locator("main").getByText("not-a-partner", { exact: false })).toHaveCount(0);
   });
 });

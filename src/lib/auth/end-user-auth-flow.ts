@@ -1,4 +1,5 @@
 import type { BrowserIdentityMode } from "@/lib/auth/browser-identity-mode";
+import { recoveryReturnPath } from "./recovery-navigation";
 
 const MAX_OOB_CODE_LENGTH = 4_096;
 
@@ -39,34 +40,37 @@ export type IdentityPlatformCallbackDecision =
   | { kind: "redirect"; path: string };
 
 /**
- * Classify an email-action callback without trusting the API key or continue
- * URL carried in the link. The deployment's configured API key is the only
- * key the reset adapter will use, and every destination is local.
+ * Classify an email-action callback without trusting its API key. The reset
+ * adapter uses the deployment's key; continuation is validated navigation,
+ * separate from the email action capability, and every destination is local.
  */
 export function identityPlatformCallbackDecision(
   identityMode: BrowserIdentityMode,
   actionMode: string | string[] | undefined,
   oobCode: string | string[] | undefined,
+  continuation?: { next: string; origin: string },
 ): IdentityPlatformCallbackDecision {
   if (identityMode === "supabase") return { kind: "supabase-callback" };
+  const encodedNext = continuation ? encodeURIComponent(recoveryReturnPath(continuation.next, continuation.origin)) : undefined;
+  const next = encodedNext === undefined ? "" : `&next=${encodedNext}`;
 
   if (actionMode !== "resetPassword") {
-    return { kind: "redirect", path: "/auth/signin?error=auth" };
+    return { kind: "redirect", path: `/auth/signin?error=auth${next}` };
   }
 
   if (identityMode === "dual") {
     return {
       kind: "redirect",
-      path: "/auth/forgot?error=reset-unavailable",
+      path: `/auth/forgot?error=reset-unavailable${next}`,
     };
   }
 
   if (!validOobCode(oobCode)) {
-    return { kind: "redirect", path: "/auth/forgot?error=invalid-reset-link" };
+    return { kind: "redirect", path: `/auth/forgot?error=invalid-reset-link${next}` };
   }
 
   return {
     kind: "redirect",
-    path: `/auth/reset?mode=resetPassword&oobCode=${encodeURIComponent(oobCode)}`,
+    path: `/auth/reset?mode=resetPassword&oobCode=${encodeURIComponent(oobCode)}${encodedNext === undefined ? "" : `&returnTo=${encodedNext}`}`,
   };
 }

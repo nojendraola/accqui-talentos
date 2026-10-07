@@ -11,6 +11,7 @@ import {
 import { getRewardsViewModel } from "@/lib/rewards/view-model";
 import { isRenterClubEnabled } from "@/lib/rewards/renter-club-contract";
 import { isMemberConsentFlowEnabled, memberConsentReturnPath } from "@/lib/rewards/consent-flow";
+import { layoutSignInHref } from "@/lib/auth/layout-navigation";
 
 /** Validate the bounded proxy-owned navigation hint; it never grants access. */
 async function signedOutPreferencesPath(): Promise<string> {
@@ -62,11 +63,8 @@ export default async function RewardsLayout({ children }: { children: React.Reac
   // Careers `profiles` table is intentionally not part of this product.
   const current = await currentBrowserIdentity();
   if (!current.ok) {
-    if (isMemberConsentFlowEnabled()) {
-      const path = await signedOutPreferencesPath();
-      if (path !== "/app") redirect(`/auth/signin?next=${encodeURIComponent(path)}`);
-    }
-    redirect("/auth/signin?next=/app");
+    const fallback = isMemberConsentFlowEnabled() ? await signedOutPreferencesPath() : "/app";
+    redirect(await layoutSignInHref("/app", { fallback }));
   }
   // Both reads share the cached Cloud SQL-backed balance request. A SIGNED-IN
   // member sees the authoritative balance (WEB-01), or "—" when it cannot be

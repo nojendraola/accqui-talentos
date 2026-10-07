@@ -1,6 +1,6 @@
 # Accqui decision register
 
-Last updated: 3 October 2026 (referral campaign clarification; older entries retain their dated scope)
+Last updated: 7 October 2026 (original-layout and official-logo clarification; older entries retain their dated scope)
 
 Accepted decisions are changed through a reviewed pull request that explains the reason, migration and rollback. Do not silently replace them in implementation.
 
@@ -33,6 +33,26 @@ event tickets, not withdrawable cash. Rent earning rates and caps are not yet se
 HOME-01 must not promise a fixed percentage, monthly award or cash payout. ACC-002
 is a redemption reference, not a rent-earning rate. This clarification changes
 homepage messaging only; it does not enable or change financial behavior.
+
+## Catalogue authority clarification — 7 October 2026
+
+Founder selected the live GCP catalogue as the single public/member source.
+Confirmed Super Admin and business changes flow to public partner pages and
+signed-in discovery, subject to unchanged publication/eligibility predicates.
+Static launch content must never resurrect unpublished records or overwrite
+current terms. Reviewed artwork and old source links bind to the server's exact
+allowlisted intake reference, never a display-name match. Issued stand vouchers
+retain original codes and terms; correcting Accqui artwork is not a resend or
+commercial rewrite. This decision does not authorize deployment or cloud mutation.
+
+## Rewards presentation clarification — 7 October 2026
+
+Founder selected the existing layout with the proper official Accqui logo only.
+This supersedes the subsequent mobile simplification proposal. Restore runtime
+and tests to `bcc83df`, which already includes corrected voucher artwork and the
+independent GCP single-source catalogue. Preserve voucher wording, codes, terms
+and delivery behavior. No production deployment or email resend is authorized
+by this presentation-only request.
 
 ## Open decisions
 

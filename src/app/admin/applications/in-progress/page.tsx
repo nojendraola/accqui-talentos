@@ -15,6 +15,7 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { SCREENS } from "@/components/join/flow/screens";
 import { LiveRefresh } from "@/components/admin/LiveRefresh";
 import { messagingRepository } from "@/lib/messaging";
+import { singleParam, type AdminSearchParams } from "@/lib/admin/applications-query";
 import {
   InProgressFollowUp,
   type InProgressRow,
@@ -51,7 +52,8 @@ function formatExact(ms: number): string {
   return ms ? EXACT_FMT.format(new Date(ms)) : "—";
 }
 
-export default async function InProgressPage() {
+export default async function InProgressPage({ searchParams }: { searchParams: Promise<AdminSearchParams> }) {
+  const sp = await searchParams;
   const supabase = await supabaseServer();
 
   const { data: drafts, error: draftsErr } = await supabase
@@ -64,7 +66,7 @@ export default async function InProgressPage() {
   // and completed under a new row, or re-applied after submitting) — they are
   // not genuinely in progress, so showing them here is misleading. Emails are
   // stored lowercased, so a lowercased Set is an exact anti-join.
-  const { data: submittedRows } = await supabase
+  const { data: submittedRows, error: submittedErr } = await supabase
     .from("applicants")
     .select("email")
     .eq("draft", false);
@@ -79,13 +81,13 @@ export default async function InProgressPage() {
 
   // Answers for these drafts (only when there ARE drafts — avoids an empty .in()).
   const ids = liveDrafts.map((d) => d.id);
-  const { data: answers } =
+  const { data: answers, error: answersErr } =
     ids.length > 0
       ? await supabase
           .from("candidate_answers")
           .select("applicant_id, step, updated_at")
           .in("applicant_id", ids)
-      : { data: [] as { applicant_id: string; step: number; updated_at: string }[] };
+      : { data: [] as { applicant_id: string; step: number; updated_at: string }[], error: null };
 
   // Aggregate per applicant in JS (Supabase JS can't GROUP BY in one call).
   const agg = new Map<string, { furthest: number; count: number; lastAnswer: number }>();
@@ -100,14 +102,14 @@ export default async function InProgressPage() {
 
   // CV presence — read-only lookup of the uploads table (kind = 'cv'). Used only
   // for a small "CV uploaded" hint; this page never writes uploads.
-  const { data: cvUploads } =
+  const { data: cvUploads, error: uploadsErr } =
     ids.length > 0
       ? await supabase
           .from("uploads")
           .select("applicant_id")
           .eq("kind", "cv")
           .in("applicant_id", ids)
-      : { data: [] as { applicant_id: string | null }[] };
+      : { data: [] as { applicant_id: string | null }[], error: null };
   const cvByApplicant = new Set<string>();
   for (const u of cvUploads ?? []) {
     if (u.applicant_id) cvByApplicant.add(u.applicant_id);
@@ -117,6 +119,7 @@ export default async function InProgressPage() {
   // table (no new table), filtered to this feature's template key. Reduced to a
   // map of entity_id → max(created_at). Read-only.
   let followUps: Array<{ entity_id: string | null; created_at: string }> = [];
+  let followUpsFailed = false;
   if (ids.length > 0) {
     try {
       followUps = (await messagingRepository().listSendRecords({
@@ -125,6 +128,7 @@ export default async function InProgressPage() {
         limit: 20000,
       })).map((row) => ({ entity_id: row.entityId, created_at: row.createdAt }));
     } catch (error) {
+      followUpsFailed = true;
       console.error("admin/in-progress follow-up log read failed", error);
     }
   }
@@ -182,7 +186,7 @@ export default async function InProgressPage() {
       {/* Auto-refresh so the board reflects edits as applicants type. */}
       <LiveRefresh />
 
-      {draftsErr ? (
+      {draftsErr || submittedErr || answersErr || uploadsErr || followUpsFailed ? (
         <div
           role="alert"
           className="rounded-[var(--radius-card)] border border-red-300 bg-red-50 p-6 text-sm text-red-800"
@@ -198,7 +202,7 @@ export default async function InProgressPage() {
           </p>
         </section>
       ) : (
-        <InProgressFollowUp rows={rows} />
+        <InProgressFollowUp rows={rows} initialQuery={(singleParam(sp.q) ?? "").trim().slice(0, 200)} initialCountry={(singleParam(sp.country) ?? "").slice(0, 100)} />
       )}
     </div>
   );

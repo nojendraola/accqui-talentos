@@ -19,7 +19,7 @@ afterEach(() => vi.unstubAllEnvs());
 async function snapshot(coordinates: Record<string, unknown>) {
   mocks.fetch.mockImplementation(async (url: string) => Response.json(
     url.includes("/points/balance") ? { available: 0, pending: 0, confirmed: 0, asOf: "2026-10-02" } :
-    url.includes("/catalogue/partners") ? { items: [{ id: "partner", name: "Test business", category: "Food", description: "Test offer", tags: [], tint: "#142c49", pointsPerVisit: 0, locations: [{ ...venue, ...coordinates }] }] } : { items: [] },
+    url.includes("/catalogue/partners") ? { items: [{ id: "11111111-1111-4111-8111-111111111111", name: "Test business", category: "Food", description: "Test offer", tags: [], tint: "#142c49", pointsPerVisit: 0, locations: [{ ...venue, ...coordinates }] }] } : { items: [] },
   ));
   return getRewardsSnapshot();
 }
@@ -44,7 +44,7 @@ describe("discovery venue coordinate propagation", () => {
   });
   it("keeps only valid venue pairs through discovery composition", () => {
     const live = { slug: "partner", name: "Test business", category: "Food", distance: "LS1", area: "Test area", headline: "Test offer", detail: "Test terms", points: 0, tint: "#142c49", repeatVisit: "", locations: [{ latitude: 53.8, longitude: -1.5, privateField: "omit" }, { latitude: 999, longitude: 0 }] };
-    const [result] = discoveryPartners([live], []);
+    const [result] = discoveryPartners([live]);
     expect(result.locations).toEqual([{ latitude: 53.8, longitude: -1.5 }]);
     expect(result).toMatchObject({ href: "/app/partner/partner", saveable: true, headline: "Test offer" });
     expect(live.locations).toHaveLength(2);

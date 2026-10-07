@@ -137,7 +137,7 @@ export function PaymentPanel({ provider, clientSecret, publishableKey, amountLab
         <>
           {payError ? (
             <p className="ev-note ev-note--error" role="alert" style={{ marginTop: 10 }}>
-              {payError} Nothing has been charged, and your tickets are still reserved.
+              {payError} Check the existing order before trying to pay again, or contact support.
             </p>
           ) : null}
           <button
@@ -180,8 +180,9 @@ export function PaymentPanel({ provider, clientSecret, publishableKey, amountLab
               ? "This payment could not be resumed from here."
               : !publishableKey
                 ? "No Stripe publishable key is configured."
-                : "Stripe.js was blocked or is unreachable.")} Your tickets are still
-            reserved and nothing has been charged.
+                : "Stripe.js was blocked or is unreachable.")} This does not confirm
+            whether a previous payment succeeded. Check the existing order before
+            trying to pay again, or contact support.
           </div>
         </div>
       ) : null}

@@ -1,6 +1,7 @@
 import "server-only";
 import { rewardsApiFetch } from "@/lib/rewards/private-api-transport";
 import { z } from "zod";
+import { partnerOpeningHourSchema } from "@/lib/rewards/partner-opening-hours";
 
 // Server-side client for the Rewards API web administration bridge. The API
 // independently re-checks the Supabase super_admin profile AND an active Cloud
@@ -42,16 +43,10 @@ const business = z.object({
 });
 export type AdminBusiness = z.infer<typeof business>;
 
-const openingHour = z.object({
-  day: z.number().int().min(0).max(6),
-  opens: z.string().regex(/^\d{2}:\d{2}$/),
-  closes: z.string().regex(/^\d{2}:\d{2}$/),
-});
-
 const location = z.object({
   id: z.uuid(), name: z.string(), address: z.string(), postcode: z.string(),
   status: z.string(), latitude: z.number().optional(), longitude: z.number().optional(),
-  openingHours: z.array(openingHour).max(7), visible: z.boolean(), primary: z.boolean(),
+  openingHours: z.array(partnerOpeningHourSchema), visible: z.boolean(), primary: z.boolean(),
 });
 
 const offer = z.object({
@@ -137,7 +132,10 @@ async function call<T>(path: string, token: string, schema: z.ZodType<T>, init: 
       signal: AbortSignal.timeout(10_000),
     }, fetcher);
     if (response.status === 401 || response.status === 403) return { state: "forbidden" };
-    if (response.status === 503) return { state: "disabled" };
+    if (response.status === 503) {
+      const failure = z.object({ code: z.string() }).safeParse(await response.json());
+      return { state: failure.success && failure.data.code === "web_operations_unavailable" ? "disabled" : "unavailable" };
+    }
     if (!response.ok) return { state: "unavailable" };
     const parsed = schema.safeParse(await response.json());
     return parsed.success ? { state: "ok", data: parsed.data } : { state: "unavailable" };

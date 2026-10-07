@@ -1,37 +1,30 @@
 import type { MetadataRoute } from "next";
 import { CAREER_VACANCIES } from "@/lib/careers/vacancies";
+import { listPublicPartners, publicPartnerHref } from "@/lib/rewards/public-catalogue";
+import { productCanonicalOrigin, productRouteDecision, productSurface, mainRewardsRoutes } from "@/lib/product-surface";
 
-// Generates /sitemap.xml for the active public product journeys.
-// Admin, API, authentication and dormant product routes stay out of search.
-export default function sitemap(): MetadataRoute.Sitemap {
-  const base =
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
-    "https://accqui.com";
-  const now = new Date();
-  const urls = [
-    { url: "/",            priority: 1.0,  freq: "weekly"  as const },
-    { url: "/rent-rewards", priority: 0.95, freq: "weekly" as const },
-    { url: "/review",      priority: 0.95, freq: "weekly"  as const },
-    { url: "/partners",    priority: 0.9,  freq: "weekly"  as const },
-    { url: "/waitlist",    priority: 0.9,  freq: "weekly"  as const },
-    { url: "/careers",     priority: 0.9,  freq: "weekly"  as const },
-    { url: "/join/apply",  priority: 0.85, freq: "weekly"  as const },
-    { url: "/story",       priority: 0.8,  freq: "monthly" as const },
-    { url: "/heard",       priority: 0.75, freq: "monthly" as const },
-    { url: "/privacy",     priority: 0.3,  freq: "yearly"  as const },
-    { url: "/support",     priority: 0.3,  freq: "yearly"  as const },
-    { url: "/account-deletion", priority: 0.3, freq: "yearly" as const },
-    { url: "/terms",       priority: 0.3,  freq: "yearly"  as const },
-    ...CAREER_VACANCIES.map((vacancy) => ({
-      url: `/careers/${vacancy.id}`,
-      priority: 0.75,
-      freq: "weekly" as const,
-    })),
+// Index only canonical public pages actually served by this product.
+// Account, admin, preview, token and booking-confirmation routes are omitted.
+export const dynamic = "force-dynamic";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const surface = productSurface();
+  const base = productCanonicalOrigin(process.env);
+  const rewardsAllowed = productRouteDecision(surface, "/rent-rewards", { mainRewards: mainRewardsRoutes(process.env) }).action === "allow";
+  const catalogue = rewardsAllowed ? await listPublicPartners() : undefined;
+  // Failed reads must fail this response so an outage cannot publish a sitemap
+  // that falsely claims every partner has been withdrawn.
+  if (catalogue?.state === "unavailable") throw new Error("Public catalogue sitemap is temporarily unavailable");
+  const paths = [
+    "/", "/rent-rewards", "/partners", "/events", "/review", "/waitlist",
+    "/careers", "/join/apply", "/story", "/heard", "/privacy", "/terms",
+    "/support", "/account-deletion", "/cookies", "/refunds", "/accessibility",
+    ...CAREER_VACANCIES.map(vacancy => `/careers/${vacancy.id}`),
+    ...(catalogue?.state === "ready" ? catalogue.partners.map(publicPartnerHref) : []),
   ];
-  return urls.map((u) => ({
-    url: `${base}${u.url}`,
-    lastModified: now,
-    changeFrequency: u.freq,
-    priority: u.priority,
+  return paths.filter(path => productRouteDecision(surface, path, {
+    mainRewards: mainRewardsRoutes(process.env),
+  }).action === "allow").map(path => ({
+    url: base + path, changeFrequency: "weekly", priority: path === "/" ? 1 : 0.7,
   }));
 }

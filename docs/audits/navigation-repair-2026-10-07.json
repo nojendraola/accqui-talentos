@@ -1,0 +1,235 @@
+{
+  "date": "2026-10-07",
+  "status": "local-source-repairs-integrated-and-tested; not deployed",
+  "repository": "nojendraola/accqui-talentos",
+  "branch": "ola/navigation-fix-integration-20261007",
+  "testedSourceHead": "a1c0e9c011ab29549ec0b1842e5ad98833eef9ec",
+  "base": {
+    "localCommit": "951421660094bf9f05caf4ebe134f6fe2fbec41a",
+    "tree": "e65791d91910967892a1dc36bd99b0e0524f2d5c",
+    "mainCommitReadOnlyVerifiedAtStart": "cb4e11472bc6abf09f38e178da3e602e7a9e918c",
+    "relationship": "Tree equivalence, not claimed commit ancestry. Refresh remote main before any future integration/push; do not overwrite unrelated work."
+  },
+  "parallelWork": {
+    "implementationWorkers": 6,
+    "independentUIQAWorkers": 1,
+    "integrationOwner": "parent",
+    "isolation": "One branch and worktree per worker; exact local commits cherry-picked once. All workers closed after integration.",
+    "cloudOperations": false
+  },
+  "integrated": [
+    {
+      "stream": "Public/member/Offers Desk and integration",
+      "commits": [
+        "f2736c8",
+        "d48eae9",
+        "f613f23",
+        "a1c0e9c"
+      ],
+      "repairs": [
+        "Correct product origins across public navigation, footers and renter CTAs; Careers fallback remains the working main domain until its dedicated origin is configured.",
+        "Modern branded not-found/error/deletion-help states; no deletion claim from a URL alone.",
+        "Visible keyboard-focused navigation on phones, labelled review inputs, manual share fallback and reduced-motion checks.",
+        "Unknown ledger reads are not zero or empty; unsupported route tails refuse before private reads; monthly rent policy copy is consistent.",
+        "Loyalty activation requires both existing prerequisites; rent, loyalty and Offers Desk 401 recovery requests explicit reauthentication.",
+        "Offers Desk preserves confirmed voucher codes if ancillary updates fail, retrieves authorized duplicate contacts beyond its bounded list, and discloses the list/search ceiling.",
+        "Legacy unsubscribe GET is informational; explicit POST and existing RFC 8058 behavior remain. No feature/provider authority change.",
+        "General proxy hints are bounded, stripped of untrusted client values, GET/HEAD-only and layout-revalidated; the stricter gated preferences projection stays independent.",
+        "Direct Careers profile actions refuse unsupported selected identity/repository modes before provider access."
+      ]
+    },
+    {
+      "stream": "Authentication",
+      "commits": [
+        "f6d2cf7",
+        "e4cbd9f"
+      ],
+      "repairs": [
+        "Protected deep paths and valid selections survive enclosing layout sign-in and recovery.",
+        "Tenant/provider reset navigation preserves the task without retaining action credentials.",
+        "Explicit reauthentication avoids accepted-browser-identity/downstream-401 loops; role denials and provider outages remain fail-closed.",
+        "Product-specific AuthShell labels and destinations do not select authentication authority."
+      ]
+    },
+    {
+      "stream": "Catalogue",
+      "commits": [
+        "1810e69"
+      ],
+      "repairs": [
+        "Preserve API tags and all primary-venue business opening periods, including split and overnight periods.",
+        "Business-managed hours take precedence; Google fallback is explicitly source-labelled.",
+        "Replace mutable display-name identity joins with a validated reviewed-UUID register; the production register remains empty rather than fabricated.",
+        "All sixteen static source partners and their official assets remain available without granting unreviewed member/transactional authority."
+      ]
+    },
+    {
+      "stream": "Careers/general administration",
+      "commits": [
+        "3053623"
+      ],
+      "repairs": [
+        "Applicant search/score adjacency and draft-board return context follow the same filters.",
+        "Score pagination truthfully covers the returned ranked sample, not an invented global ranking.",
+        "Review context persists; story queues have deterministic bounded continuation and exact counts.",
+        "Read failures differ from authoritative empty and missing states, including independently failed panels.",
+        "Unsupported portal writes are gated; invitation and submission copy no longer promises unconfirmed mail."
+      ]
+    },
+    {
+      "stream": "Business dashboard",
+      "commits": [
+        "6014f84",
+        "5ed4fd8"
+      ],
+      "repairs": [
+        "Selected-business and reporting-period context persists through navigation, auth recovery and downloads.",
+        "Explicit foreign business selections refuse rather than silently choosing another business.",
+        "Rejected drafts and uncertain-operation keys persist; validation outages are not grant denials.",
+        "Opening-hours editors preserve split periods and reject incomplete pairs; overview active state and AI draft focus are repaired."
+      ]
+    },
+    {
+      "stream": "Rewards Super Admin",
+      "commits": [
+        "302e5db"
+      ],
+      "repairs": [
+        "Outages are not falsely classified as disabled capabilities.",
+        "Rejected catalogue/rent-rule drafts and uncertain-command recovery state are retained.",
+        "Split/incomplete business-hours edits are validated.",
+        "Command palette traps/restores focus; AI draft success hands off visibly to the real review form.",
+        "Existing eighteen workspace destinations, server grants and feature controls remain; no invented financial operations."
+      ]
+    },
+    {
+      "stream": "Events",
+      "commits": [
+        "de82fd4"
+      ],
+      "repairs": [
+        "Order/event matching, quantity validation, reservation reuse and sale-window presentation.",
+        "Paid/refunded/reserved/pending states and confirmation instructions reflect known order authority.",
+        "Admin read errors and mismatched records are recoverable/refused instead of empty/404 fabrication.",
+        "Tickets active navigation and branded outage exits are corrected.",
+        "Ticket mail validation and payment-confirmation continuation are regression-tested; actual delivery remains unknown when the API contract supplies no authoritative evidence."
+      ]
+    },
+    {
+      "stream": "Independent UI regression",
+      "commits": [
+        "57c3069"
+      ],
+      "repairs": [
+        "Fifty-one new offline browser checks across main, Rewards and Careers at 320/390/768/1440px, including eight accessibility scans and share fallbacks.",
+        "Reproduced fifteen failures from one clipped-focus mobile navigation defect; the production CSS repair passes all checks.",
+        "Updated actual-Next public navigation e2e selectors/origins and added six recovery/mobile e2e tests."
+      ]
+    }
+  ],
+  "verification": {
+    "node": "22.23.2",
+    "unit": {
+      "files": 148,
+      "passed": 2362,
+      "command": "npm run test:unit -- --reporter=dot"
+    },
+    "rewardsBoundary": {
+      "files": 119,
+      "passed": 2249,
+      "command": "npm run test:rewards-boundary -- --configLoader runner --no-cache --maxWorkers=2",
+      "scope": "Mocked/pure boundaries and fully intercepted offline Chromium, not hosted financial or identity acceptance."
+    },
+    "careersBoundary": {
+      "files": 3,
+      "passed": 25,
+      "command": "node node_modules/vitest/vitest.mjs run --config tests/careers-boundary/vitest.config.ts",
+      "scope": "Mocked source and identity repositories only."
+    },
+    "eventsServiceStubs": {
+      "passed": 26,
+      "command": "node --test services/events-ticketing/test/checkout-confirmation.test.js services/events-ticketing/test/ticket-mail.test.js services/events-ticketing/test/stripe-requests.test.js",
+      "scope": "In-memory/stub transports; no database, provider, actual mail or charge."
+    },
+    "gcpContracts": {
+      "passed": 235,
+      "skipped": 2,
+      "failed": 0,
+      "command": "node --test tests/gcp/club-isolated-web-build.test.mjs tests/gcp/product-web-staging-contract.test.mjs tests/gcp/events-offline-camera-build-contract.test.mjs tests/gcp/playwright-production-ci.test.mjs scripts/staging/club-private-browser-ingress.test.mjs scripts/staging/club-hosted-browser-acceptance.test.mjs",
+      "scope": "Offline contract assertions only."
+    },
+    "productionBuild": {
+      "passed": true,
+      "command": "npm run build -- --webpack",
+      "compiler": "Same Webpack compiler used by the checked-in production Dockerfile; no production image pushed/deployed.",
+      "scope": "Local default-off/unconfigured build, not a cloud release candidate or proof of hosted provider readiness."
+    },
+    "playwright": {
+      "passed": 18,
+      "command": "CI=true PLAYWRIGHT_PRODUCTION_SERVER=true PLAYWRIGHT_BASE_URL=http://localhost:3278 NEXT_PUBLIC_SUPABASE_URL=https://example.com NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=ci-placeholder-publishable-key SUPABASE_SERVICE_ROLE_KEY=ci-placeholder-service-role-key npx playwright test tests/e2e/navigation-and-footer.spec.ts tests/e2e/navigation-fallbacks.spec.ts --project=chromium --workers=2 --retries=0",
+      "scope": "Actual local production Next public navigation/recovery at f613f23. Later a1c0e9c only changes Offers Desk 401 handling, verified separately and included in the final build/boundary sweep. Non-secret documented CI placeholders; /heard exercised unavailable data, not live source content."
+    },
+    "types": {
+      "application": "Passed standalone noEmit check and final production build TypeScript.",
+      "e2e": "Passed npx tsc --noEmit -p tests/e2e/tsconfig.json; changed boundary tests also received scoped strict checks."
+    },
+    "lint": {
+      "errors": 0,
+      "warnings": 19,
+      "note": "Warnings remain in unchanged files; changed source/test paths passed scoped lint."
+    },
+    "trustGate": "bash scripts/banned-lexicon.sh passed",
+    "diff": "git diff --check across the entire base-to-source range passed",
+    "initialFailuresResolved": [
+      "First sandboxed browser/local-server checks lacked required macOS permissions; approved local-only execution supplied them.",
+      "Initial tests needed explicit synthetic Club availability and async server-component rendering, without weakening production gates.",
+      "One browser launch timed out under unbounded parallel suite contention; isolated replay passed and the final whole suite passed with two workers and unchanged assertions/timeouts.",
+      "First production browser server lacked the documented local CI provider configuration; corrected synthetic configuration passed all eighteen tests.",
+      "Independent mobile focus failures were an actual CSS defect and are repaired, not skipped."
+    ]
+  },
+  "remaining": [
+    {
+      "id": "CATALOGUE-IDENTITY",
+      "status": "authoritative-data-contract-needed",
+      "description": "Reviewed production UUID-to-static-source associations and a lifecycle/tombstone projection are still required to reconcile all sixteen source entries with live API rename/hide/suspend operations. Do not guess UUIDs or infer withdrawal from a bounded/missing API response.",
+      "safeState": "Static source terms/assets retained, no unreviewed member actions/brand joins. Unmapped API/source entries can coexist."
+    },
+    {
+      "id": "DESK-GLOBAL-CONTINUATION",
+      "status": "backend-contract-needed",
+      "description": "The existing recipients API returns a bounded list of at most 500 and has no global paging/search contract. The UI now discloses this accurately and duplicate recovery fetches authorized records by ID; full global recipient search/continuation remains future API work."
+    },
+    {
+      "id": "EVENTS-DELIVERY-AUTHORITY",
+      "status": "provider-contract-acceptance-needed",
+      "description": "The order DTO does not attest email delivery, and arbitrary large-ticket email delivery is not guaranteed by the current transport. Unknown delivery is shown truthfully. Extend/review a provider-backed contract and exercise actual delivery with an approved synthetic recipient before claiming inbox acceptance."
+    },
+    {
+      "id": "HOSTED-ACCEPTANCE-AND-RELEASE",
+      "status": "not-run-not-authorized-by-this-repair-pass",
+      "description": "No push, PR, main merge, staging/prod deployment, provider identity change, migration, DNS/traffic change, fixture creation, financial feature activation, mail or real charge occurred. Hosted positive authentication, tenant/grant isolation, persistence and provider/device checks still need an approved controlled candidate. Existing live/source legal-route mismatch needs verification after that release."
+    },
+    {
+      "id": "PAUSED-LEGACY",
+      "status": "deliberately-preserved-out-of-scope",
+      "description": "Dormant Property AI/Move-In/record/bookmark mismatches and paused Restart operational routes were not reactivated, migrated or rebuilt. Intentional pause redirects and preserved legacy source remain; no assertion that these dormant workflows are newly working."
+    }
+  ],
+  "nextOwner": "Single integration/release owner",
+  "nextSteps": [
+    "Review this local branch and the base-to-source diff; refresh accepted remote ancestry safely before proposing any PR.",
+    "Obtain reviewed catalogue identity/lifecycle evidence rather than name-match static entries.",
+    "Review/implement separate recipient continuation and authoritative ticket-delivery contracts where needed.",
+    "Approve a default-off staged candidate and run hosted synthetic authentication/grant/data acceptance.",
+    "Only after accepted evidence request a separately scoped production rollout."
+  ],
+  "preserved": [
+    "Careers and Rewards identity boundaries",
+    "Rewards financial/rent/consent/grant controls",
+    "No change to production authorities or funding",
+    "No database or schema edits",
+    "No bank/open-banking/visit/Property AI activation",
+    "No service-account keys, broad IAM, exposed secrets, real-user mutations or destructive operations"
+  ]
+}

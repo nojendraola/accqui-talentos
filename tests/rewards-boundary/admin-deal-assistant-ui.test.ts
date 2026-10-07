@@ -11,6 +11,7 @@ vi.mock("react", async (importOriginal) => {
 });
 vi.mock("@/app/admin/rewards/deal-assistant-actions", () => ({ analyseAdminDeal: mocks.analyse }));
 vi.mock("@/app/admin/rewards/operations-actions", () => ({ saveAdminOffer: mocks.save }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 import { AdminDealAssistant } from "@/components/rewards/AdminDealAssistant";
 
@@ -55,5 +56,12 @@ describe("admin AI review form", () => {
   it("shows provider failure without an editable stale draft", () => {
     mocks.state = { status: "error", code: "unavailable", message: "Analysis unavailable" };
     const html = render(); expect(html).toContain('role="alert"'); expect(html).toContain("Analysis unavailable"); expect(html).not.toContain("Create reviewed draft");
+  });
+  it("announces a successful review even without warnings and supplies a focus target", () => {
+    mocks.state.draft = { ...draft, warnings: [] };
+    const html = render();
+    expect(html).toContain("Analysis ready. Review the suggested details");
+    expect(html).toContain('aria-live="polite"');
+    expect(html).toMatch(/<h3[^>]*tabindex="-1"[^>]*>Check the details/);
   });
 });

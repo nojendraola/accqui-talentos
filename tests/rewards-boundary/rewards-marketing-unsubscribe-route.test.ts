@@ -37,7 +37,7 @@ describe("actual unsubscribe route/page Rewards boundary (offline mocks, no host
     const response = await POST(new Request(url, { method: "POST", headers: { accept: "text/html" } }));
     const html = await response.text();
     expect(response.status).toBe(200); expect(response.headers.get("cache-control")).toBe("private, no-store");
-    expect(html).toContain('/logo-lockup-ink.png'); expect(html).toContain('alt="Accqui"');
+    expect(html).toContain('/accqui-logo.svg'); expect(html).toContain('alt="Accqui"');
     expect(html).toContain('prefers-reduced-motion:reduce'); expect(html).toContain('Promotional emails stopped.');
     expect(html).toContain('Requested tickets, security and account messages are independent');
     expect(html).not.toContain('synthetic@example.test'); expect(html).not.toContain(url.searchParams.get("token")!);
