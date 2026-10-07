@@ -14,8 +14,12 @@ codes/terms, ownership, mail idempotency, release flags, rent rules and GCP-only
 catalogue reads are unchanged. Other 24 email templates remain byte-identical.
 See `docs/audits/rewards-mobile-simplicity-2026-10-07.md` for scope and validation.
 No push, deployment, live data mutation or email send/resend is included.
-An unrelated untracked duplicate test is preserved; full build/type acceptance
-will run from a clean checkout of the focused source commit.
+Final tested source is `e6f377b`: 2,367 unit tests, 2,292 Rewards tests, application
+and e2e types, production Webpack build, 21 built-Next navigation/public-browser
+checks, trust and diff checks pass. Lint has zero errors and 19 unchanged warnings.
+An unrelated untracked duplicate test is preserved; build/type acceptance ran
+from a separate clean checkout of that exact focused source commit. The
+phone-header regression caught by the first browser run is corrected and retested.
 
 ## 7 October live catalogue and voucher-brand continuation — local only
 
