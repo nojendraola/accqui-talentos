@@ -1467,7 +1467,7 @@ function offerVoucherList(value: unknown): OfferVoucherVar[] {
   });
 }
 
-const PASS_LABEL = "font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#525B64;";
+const PASS_LABEL = "font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#7A7F8A;";
 
 const offerVouchers: EmailTemplate = {
   key: "offer-vouchers",
@@ -1524,58 +1524,76 @@ const offerVouchers: EmailTemplate = {
     ].join("\n");
 
     const passes = vouchers.map((v) => {
-      const logo = v.logo ? { url: v.logo.url, ...fitLogo(v.logo, 80, 36) } : undefined;
+      const logo = v.logo ? { url: v.logo.url, ...fitLogo(v.logo, 120, 48) } : undefined;
       return `
-      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 18px;background:#ffffff;border:1px solid #E4E0D8;border-radius:20px;table-layout:fixed;overflow-wrap:anywhere;">
-        <tr><td style="padding:18px;border-bottom:1px solid #E4E0D8;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 22px;background:#ffffff;border:1px solid #E4E0D8;border-radius:16px;">
+        <tr><td style="padding:16px 20px;border-bottom:1px solid #E4E0D8;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
             <td style="line-height:0;font-size:0;"><img src="${VOUCHER_LOCKUP_ON_WHITE_URL}" alt="Accqui" width="112" height="35" style="width:112px;height:35px;border:0;outline:none;text-decoration:none;" /></td>
-            <td align="right" style="line-height:0;font-size:0;">${logo ? `<img src="${escapeHtml(logo.url)}" alt="" width="${logo.width}" height="${logo.height}" style="width:${logo.width}px;height:${logo.height}px;border:0;outline:none;text-decoration:none;" />` : ""}</td>
+            <td align="right" style="font-size:12px;font-weight:800;letter-spacing:0.14em;color:${PLAY_INK};">BOARDING PASS &#9992;</td>
           </tr></table>
         </td></tr>
-        <tr><td style="padding:20px 18px 14px;">
-          <div style="font-size:20px;font-weight:750;line-height:1.3;color:${PLAY_INK};">${escapeHtml(v.partnerName)}</div>
-          <div style="margin:8px 0 0;font-size:30px;font-weight:800;letter-spacing:-0.03em;line-height:1.15;color:#1F6B52;">${escapeHtml(v.offerTitle)}</div>
+        <tr><td style="padding:18px 20px 6px;">
+          <div style="${PASS_LABEL}">Pass</div>
+          <div style="font-size:15px;font-weight:700;margin:2px 0 14px;color:${PLAY_INK};">RENT REWARDS</div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td valign="bottom" style="width:40%;">
+              <div style="${PASS_LABEL}">From</div>
+              <div style="font-size:30px;font-weight:800;line-height:1.1;color:${PLAY_INK};">ACV</div>
+              <div style="font-size:12px;color:${PLAY_MUTED};">ACCQUI</div>
+            </td>
+            <td valign="middle" align="center" style="width:20%;font-size:22px;color:${PLAY_INK};">&#9992;</td>
+            <td valign="bottom" align="right" style="width:40%;">
+              <div style="${PASS_LABEL}">To</div>
+              ${logo ? `<div style="margin:6px 0 6px;line-height:0;font-size:0;"><img src="${escapeHtml(logo.url)}" alt="" width="${logo.width}" height="${logo.height}" style="width:${logo.width}px;height:${logo.height}px;border:0;outline:none;text-decoration:none;" /></div>` : ""}
+              <div style="font-size:18px;font-weight:800;line-height:1.2;color:${PLAY_INK};">${escapeHtml(v.partnerName)}</div>
+              <div style="font-size:12px;color:${PLAY_MUTED};">PARTNER BRAND</div>
+            </td>
+          </tr></table>
         </td></tr>
-        <tr><td style="padding:14px 18px;background:#EFF7F3;border-top:1px dashed #B3C9BD;border-bottom:1px dashed #B3C9BD;">
+        <tr><td style="padding:14px 20px 4px;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
             <tr>
-              <td valign="top" style="width:50%;padding:0 8px 0 0;"><div style="${PASS_LABEL}">Voucher code</div><div style="margin-top:5px;font-size:16px;font-weight:800;letter-spacing:0.02em;font-family:Menlo,Consolas,monospace;color:${PLAY_INK};">${escapeHtml(v.code)}</div></td>
-              <td valign="top" style="width:50%;padding:0 0 0 8px;"><div style="${PASS_LABEL}">Valid until</div><div style="margin-top:5px;font-size:14px;font-weight:700;line-height:1.4;color:${PLAY_INK};">${escapeHtml(v.validUntil)}</div></td>
+              <td valign="top" style="width:50%;padding:0 8px 12px 0;"><div style="${PASS_LABEL}">Discount</div><div style="font-size:16px;font-weight:800;color:${PLAY_INK};">${escapeHtml(v.offerTitle)}</div></td>
+              <td valign="top" style="width:50%;padding:0 0 12px 8px;"><div style="${PASS_LABEL}">Valid until</div><div style="font-size:16px;font-weight:700;color:${PLAY_INK};">${escapeHtml(v.validUntil)}</div></td>
+            </tr>
+            <tr>
+              <td valign="top" style="width:50%;padding:0 8px 12px 0;"><div style="${PASS_LABEL}">Voucher no.</div><div style="font-size:18px;font-weight:800;letter-spacing:0.06em;font-family:Menlo,Consolas,monospace;color:${PLAY_INK};">${escapeHtml(v.code)}</div></td>
+              <td valign="top" style="width:50%;padding:0 0 12px 8px;"><div style="${PASS_LABEL}">Class</div><div style="font-size:16px;font-weight:700;color:${PLAY_INK};">FIRST CLASS</div></td>
             </tr>
           </table>
         </td></tr>
-        <tr><td style="padding:18px;">
+        <tr><td style="padding:4px 20px 18px;">
           ${v.when ? `<p style="margin:0 0 8px;font-size:14px;line-height:1.55;color:${PLAY_INK};"><b>When:</b> ${escapeHtml(v.when)}</p>` : ""}
           ${v.conditions ? `<p style="margin:0 0 8px;font-size:14px;line-height:1.55;color:${PLAY_INK};"><b>Conditions:</b> ${escapeHtml(v.conditions)}</p>` : ""}
-          <p style="margin:0 0 12px;font-size:14px;line-height:1.55;color:${PLAY_INK};"><b>Where:</b> ${escapeHtml(v.where)}${v.website ? ` · <a href="${escapeHtml(v.website)}" style="color:#1F6B52;">website</a>` : ""}</p>
-          <p style="margin:0;font-size:14px;line-height:1.55;color:#525B64;white-space:pre-wrap;"><b>Terms:</b> ${escapeHtml(v.terms)}</p>
+          <p style="margin:0 0 8px;font-size:14px;line-height:1.55;color:${PLAY_INK};"><b>Where:</b> ${escapeHtml(v.where)}${v.website ? ` · <a href="${escapeHtml(v.website)}" style="color:${PLAY_BLUE};">website</a>` : ""}</p>
+          <p style="margin:0;font-size:12px;line-height:1.55;color:${PLAY_MUTED};"><b>Terms:</b> ${escapeHtml(v.terms)}</p>
         </td></tr>
       </table>`;
     }).join("");
 
     const html = `
   <div style="margin:0;padding:0;background:${PLAY_PAPER};">
-    <div style="max-width:560px;margin:0 auto;padding:28px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};overflow-wrap:anywhere;">
-      <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 22px;"><tr><td style="line-height:0;font-size:0;"><img src="${VOUCHER_LOCKUP_ON_WHITE_URL}" alt="Accqui" width="120" height="38" style="display:block;width:120px;height:38px;border:0;outline:none;text-decoration:none;" /></td><td align="right" style="font-size:11px;font-weight:750;letter-spacing:0.06em;color:#525B64;">REWARDS</td></tr></table>
+    <div style="max-width:560px;margin:0 auto;padding:44px 22px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:${PLAY_INK};">
+      ${emailHeader("Accqui · Rent Rewards", PLAY_BLUE, VOUCHER_LOCKUP_ON_WHITE_URL)}
       <h1 style="margin:0 0 14px;font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-0.02em;color:${PLAY_INK};">
         ${vouchers.length === 1 ? "You've won a partner offer" : `You've won ${vouchers.length} partner offers`}
       </h1>
-      <p style="margin:0 0 20px;font-size:15px;line-height:1.5;color:#525B64;">
-        ${name ? `Hi ${escapeHtml(name)}. ` : ""}Show ${vouchers.length === 1 ? "this voucher" : "these vouchers"} to staff and mention Accqui before you pay.
+      <p style="margin:0 0 22px;font-size:16px;line-height:1.6;color:${PLAY_INK};">
+        ${name ? `Hi ${escapeHtml(name)}, present` : "Present"} ${vouchers.length === 1 ? "this pass" : "these passes"}, on paper or in this email, and mention Accqui before you pay.
       </p>
       ${passes}
       <p style="margin:0 0 22px;">
-        <a href="${escapeHtml(portal)}" style="display:block;background:#0F111E;color:#ffffff;text-align:center;text-decoration:none;font-weight:750;font-size:16px;padding:16px 22px;border-radius:999px;">
-          View my vouchers
+        <a href="${escapeHtml(portal)}" style="display:inline-block;background:${PLAY_BLUE};color:#ffffff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 22px;border-radius:10px;">
+          See it in Rent Rewards
         </a>
       </p>
       <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
-        Sign in or join free${email ? ` with <b>${escapeHtml(email)}</b>` : ""} to keep your vouchers in one place.
+        Your ${vouchers.length === 1 ? "voucher is" : "vouchers are"} also in your Rent Rewards portal. Sign in or join free${email ? ` with <b>${escapeHtml(email)}</b>` : ""} to see ${vouchers.length === 1 ? "it" : "them"}.
       </p>
-      ${retention ? `<p style="margin:0 0 18px;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">${escapeHtml(retention)} <a href="https://accqui.com/privacy" style="color:#1F6B52;">Privacy notice</a>.</p>` : ""}
+      ${retention ? `<p style="margin:0 0 18px;font-size:13px;line-height:1.6;color:${PLAY_MUTED};">${escapeHtml(retention)} <a href="https://accqui.com/privacy" style="color:${PLAY_BLUE};">Privacy notice</a>.</p>` : ""}
       <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">
-        Need help? <a href="mailto:${escapeHtml(support)}" style="color:#1F6B52;">${escapeHtml(support)}</a>.
+        Questions about a voucher? Email <a href="mailto:${escapeHtml(support)}" style="color:${PLAY_BLUE};">${escapeHtml(support)}</a>.
       </p>
       <p style="margin:0;font-size:14px;line-height:1.6;color:${PLAY_MUTED};">The Accqui team</p>
     </div>

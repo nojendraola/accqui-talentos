@@ -1,10 +1,27 @@
 # Accqui team handoff
 
-Last updated: 7 October 2026 (local mobile simplicity continuation; older entries retain their historical release state)
+Last updated: 7 October 2026 (founder-selected original layout with official logo only; older entries are historical)
 
 This file is the durable starting point for developers and coding agents on any computer. GitHub synchronises code; these checked-in documents synchronise context. A chat transcript is useful history, but it is not the source of truth for architecture, ownership or release state.
 
-## 7 October mobile simplicity continuation — local only
+## 7 October original-layout restoration — current, local only
+
+Founder subsequently requested: "leave it as it is with just proper Accqui Logo".
+Current branch is `ola/rewards-original-layout-logo-only-20261007`. Runtime,
+tests and artwork are restored byte-identically to catalogue/branding source
+`bcc83df`; the mobile simplification below is superseded, not a release candidate.
+The corrected official SVG and opaque email PNG remain. Voucher layout, copy,
+codes and agreed terms match that baseline; independent GCP catalogue work stays.
+The unused mobile navigation helper introduced by the proposal is removed and
+recoverable from Git. No push, deployment, live mutation or email resend occurred.
+The unrelated untracked duplicate test remains untouched.
+Restoration checks: 34 focused unit checks and 44 catalogue/brand boundary checks
+pass, including real local Chromium phone/dark/print artwork checks. The initial
+sandbox browser launch was denied; the approved unsandboxed rerun passed.
+`git diff --exit-code bcc83df -- src tests public` and `git diff --check` pass.
+This is exact baseline restoration, not a new full build or hosted acceptance.
+
+## 7 October mobile simplicity continuation — superseded historical proposal
 
 Founder requested cleaner phone layouts and less confusing copy. Continue on
 `ola/rewards-mobile-simplicity-20261007`, based on catalogue integration `bcc83df`.

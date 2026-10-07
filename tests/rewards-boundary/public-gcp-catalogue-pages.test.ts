@@ -50,19 +50,15 @@ beforeEach(() => {
 afterEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe("GCP public catalogue page boundaries", () => {
-  it("renders all sixteen service records with compact cards and complete linked details", async () => {
+  it("renders all sixteen service records in the retained market UI with published terms and UUID links", async () => {
     const html = markup(await ListPage());
     expect(html.match(/class="market-partner-card"/g)).toHaveLength(16);
     for (const partner of partners) {
       expect(html).toContain(partner.name);
-      expect(html).not.toContain(partner.description);
-      expect(html).toContain(partner.offers[0].title);
+      expect(html).toContain(partner.description);
       expect(html).toContain(partner.offers[0].terms);
       expect(html).toContain(`/rent-rewards/partners/${partner.id}`);
-      const detail = markup(await DetailPage(params(partner.id)));
-      expect(detail).toContain(partner.description);
-      expect(detail).toContain(encodeURIComponent(`/app/offer/${partner.offers[0].id}`));
-      expect(detail).toContain('class="market-offer-expiry"');
+      expect(html).toContain(encodeURIComponent(`/app/offer/${partner.offers[0].id}`));
     }
     expect(html).toContain('data-catalogue-refresh="mounted"');
     expect(html).toContain(EXISTING_VOUCHER_TERMS);
@@ -160,8 +156,7 @@ describe("GCP public catalogue page boundaries", () => {
     vi.stubEnv("NEXT_PUBLIC_REWARDS_SITE_URL", "https://rewards.synthetic.invalid");
     const html = markup(await ListPage());
     expect(html).toContain(`https://rewards.synthetic.invalid/rent-rewards/partners/${partners[0].id}`);
-    const detail = markup(await DetailPage(params(partners[0].id)));
-    expect(detail).toContain(`https://rewards.synthetic.invalid/auth/signin?next=${encodeURIComponent(`/app/offer/${partners[0].offers[0].id}`)}`);
+    expect(html).toContain(`https://rewards.synthetic.invalid/auth/signin?next=${encodeURIComponent(`/app/offer/${partners[0].offers[0].id}`)}`);
     expect(html).toContain("https://rewards.synthetic.invalid/auth/signup?next=/app/rent");
   });
 

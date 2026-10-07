@@ -1,7 +1,7 @@
 // Real React and Chromium with sixteen synthetic DTOs and intercepted assets.
 // This verifies UI behaviour; it is not hosted API or publication acceptance.
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { chromium, expect as browserExpect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { rolldown } from "rolldown";
@@ -16,12 +16,6 @@ let browser: Browser, context: BrowserContext, page: Page, script: string;
 const outbound: string[] = [];
 const errors: string[] = [];
 const styles = ["src/app/designs/public-marketplace.css", "src/components/marketing/partner-showcase.css"].map((file) => readFileSync(file, "utf8")).join("\n");
-const output = process.env.REWARDS_MOBILE_PREVIEW_DIR;
-const screenshot = async (name: string, fullPage = false) => {
-  if (!output) return;
-  mkdirSync(output, { recursive: true });
-  await page.screenshot({ path: join(output, name), fullPage });
-};
 
 beforeAll(async () => {
   const bundle = await rolldown({
@@ -46,13 +40,12 @@ beforeAll(async () => {
           import {PublicRewardsCatalogue,PublicPartnerHeading,PublicLocationDetails,PublicOfferList,PublicPartnerTags} from ${JSON.stringify(resolve("src/components/marketing/PublicRewardsCatalogue.tsx"))};
           import {syntheticPublicPartners,fixtureCatalogueProps} from ${JSON.stringify(resolve("tests/rewards-boundary/public-gcp-catalogue-fixtures.ts"))};
           const root=createRoot(document.getElementById("root"));
-          const wrap=(child)=>React.createElement("main",{className:"marketplace market-rewards-simple"},React.createElement("section",{className:"market-section"},child));
+          const wrap=(child)=>React.createElement("main",{className:"marketplace"},React.createElement("section",{className:"market-section"},child));
           window.publicCatalogueFixture={
             replace(partners){root.render(wrap(React.createElement(PublicRewardsCatalogue,fixtureCatalogueProps(partners))));},
             detail(partner){
               const props=fixtureCatalogueProps([partner]);
-              const about=React.createElement("details",{className:"market-disclosure"},React.createElement("summary",null,"About "+partner.name),React.createElement("p",null,partner.description),React.createElement(PublicPartnerTags,{partner}));
-              const offers=React.createElement("section",{className:"market-partner-offers"},React.createElement(PublicOfferList,{offers:partner.offers,offerHrefs:props.offerHrefs,detailed:true}),about);
+              const offers=React.createElement("section",{className:"market-partner-offers"},React.createElement(PublicPartnerTags,{partner}),React.createElement(PublicOfferList,{offers:partner.offers,offerHrefs:props.offerHrefs,detailed:true}));
               const locations=React.createElement("div",{className:"market-partner-details"},partner.locations.map((location,index)=>React.createElement(PublicLocationDetails,{key:index,location})));
               const body=React.createElement("div",{className:"market-partner-hero__body"},offers,locations);
               root.render(wrap(React.createElement("article",{className:"market-partner-hero"},React.createElement(PublicPartnerHeading,{partner}),body)));
@@ -96,7 +89,7 @@ describe("public catalogue live DTO interface", () => {
     await browserExpect(page.getByText("Closed now", { exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(await page.locator("main").evaluate((node) => getComputedStyle(node).backgroundColor)).toBe("rgb(247, 245, 239)");
-    await screenshot("catalogue-390.png");
+    await page.screenshot({ path: "/private/tmp/accqui-public-catalogue-mobile.png" });
   });
 
   it("searches published tags and composes category filters without day restrictions", async () => {
@@ -115,12 +108,10 @@ describe("public catalogue live DTO interface", () => {
     const card = page.locator(".market-partner-card").first();
     await card.getByText("Offer terms and details", { exact: true }).click();
     await browserExpect(card.getByText(/Exact terms 1: mention Accqui before paying/)).toBeVisible();
-    await browserExpect(card.locator(".market-offer-cost")).toHaveText("0 points");
-    await browserExpect(card.getByRole("link", { name: "View offers" })).toHaveAttribute("href", `/rent-rewards/partners/${partner.id}`);
-    await browserExpect(card.locator(".market-button")).toHaveCount(1);
-    await page.evaluate((item) => window.publicCatalogueFixture.detail(item), partner);
-    await browserExpect(page.getByRole("link", { name: "Sign in to view offer" })).toHaveAttribute("href", `/auth/signin?next=${encodeURIComponent(`/app/offer/${partner.offers[0].id}`)}`);
-    await browserExpect(page.getByRole("link", { name: /^Directions/ })).toHaveAttribute("href", "https://www.google.com/maps/dir/?api=1&destination=1%20Synthetic%20Street%2C%20LS1%201AA");
+    await browserExpect(card.getByText("0 points", { exact: true })).toBeVisible();
+    await browserExpect(card.getByRole("link", { name: "Sign in to check this offer" })).toHaveAttribute("href", `/auth/signin?next=${encodeURIComponent(`/app/offer/${partner.offers[0].id}`)}`);
+    await browserExpect(card.getByRole("link", { name: "See offers and details" })).toHaveAttribute("href", `/rent-rewards/partners/${partner.id}`);
+    await browserExpect(card.getByRole("link", { name: /^Directions/ })).toHaveAttribute("href", "https://www.google.com/maps/dir/?api=1&destination=1%20Synthetic%20Street%2C%20LS1%201AA");
   });
 
   it("updates rename, description, terms and category after a new server projection", async () => {
@@ -131,12 +122,9 @@ describe("public catalogue live DTO interface", () => {
     await browserExpect(page.getByRole("heading", { name: "Fixture venue 1", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Bakery", exact: true }).click();
     await browserExpect(page.locator(".market-partner-card")).toHaveCount(1);
-    await browserExpect(page.getByText("Edited business description", { exact: true })).toHaveCount(0);
+    await browserExpect(page.getByText("Edited business description", { exact: true })).toBeVisible();
     await page.getByText("Offer terms and details", { exact: true }).click();
     await browserExpect(page.getByText("Updated terms: take away only.", { exact: true })).toBeVisible();
-    await page.evaluate((item) => window.publicCatalogueFixture.detail(item), partners[0]);
-    await page.getByText("About Renamed fixture", { exact: true }).click();
-    await browserExpect(page.getByText("Edited business description", { exact: true })).toBeVisible();
   });
 
   it("removes hidden records and their offers on refresh without retaining stale names", async () => {
@@ -160,16 +148,15 @@ describe("public catalogue live DTO interface", () => {
 
   it("keeps split and overnight hours readable on mobile and desktop, with omitted days unknown", async () => {
     await page.evaluate((partner) => window.publicCatalogueFixture.detail(partner), syntheticPublicPartners()[0]);
-    await page.getByText("Opening hours", { exact: true }).click();
     await browserExpect(page.getByRole("cell", { name: "12:00–14:00, 17:00–22:00", exact: true })).toBeVisible();
     await browserExpect(page.getByRole("cell", { name: "22:00–02:00 (next day)", exact: true })).toBeVisible();
     await browserExpect(page.getByRole("cell", { name: "Not published", exact: true })).toHaveCount(5);
     await browserExpect(page.getByRole("cell", { name: "Closed", exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await screenshot("partner-390-hours.png", true);
+    await page.screenshot({ path: "/private/tmp/accqui-public-partner-mobile.png", fullPage: true });
     await page.setViewportSize({ width: 1280, height: 960 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await screenshot("partner-desktop.png", true);
+    await page.screenshot({ path: "/private/tmp/accqui-public-partner-desktop.png", fullPage: true });
   });
 
   it("renders a partner without locations, hours, offer dates or artwork without fabricating them", async () => {
@@ -177,38 +164,10 @@ describe("public catalogue live DTO interface", () => {
     partner.locations = [{ name: "Unspecified venue", area: "LS1", primary: true }];
     partner.offers = [{ ...partner.offers[0], validTo: undefined }];
     await page.evaluate((item) => window.publicCatalogueFixture.detail(item), partner);
-    await page.getByText("Opening hours", { exact: true }).click();
-    await page.getByText("Offer terms and details", { exact: true }).click();
     await browserExpect(page.getByText("Opening hours are not published. Check with the business before you travel.", { exact: true })).toBeVisible();
     await browserExpect(page.getByText("Street address is not published.", { exact: true })).toBeVisible();
     await browserExpect(page.getByRole("link", { name: /^Directions/ })).toHaveCount(0);
     await browserExpect(page.getByRole("img")).toHaveCount(0);
     await browserExpect(page.getByText("Not published", { exact: true })).toBeVisible();
-  });
-
-  it.each([320, 390, 430, 768, 1280])("keeps %ipx screens compact with readable costs and keyboard-accessible full terms", async (width) => {
-    await page.setViewportSize({ width, height: 844 });
-    const card = page.locator(".market-partner-card").first();
-    const terms = card.getByText(/Exact terms 1: mention Accqui before paying/);
-    await browserExpect(terms).not.toBeVisible();
-    await browserExpect(card.locator(".market-offer-cost")).toHaveText("0 points");
-    await browserExpect(page.locator(".market-partner-card").nth(1).locator(".market-offer-cost")).toHaveText("200 points");
-    await browserExpect(card.locator(".market-offer-expiry")).toHaveText("Until 30 Nov 2026");
-    const action = card.getByRole("link", { name: "View offers" });
-    expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    const summary = card.locator("summary");
-    expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await summary.focus();
-    await page.keyboard.press("Enter");
-    await browserExpect(terms).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.keyboard.press("Enter");
-    await browserExpect(terms).not.toBeVisible();
-    expect(await page.getByRole("textbox", { name: "Search partners" }).evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
-    await page.evaluate((partner) => window.publicCatalogueFixture.detail(partner), syntheticPublicPartners()[0]);
-    await browserExpect(page.getByRole("link", { name: "Sign in to view offer" })).toBeVisible();
-    await browserExpect(page.getByText("Opening hours", { exact: true })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await screenshot(`partner-${width}-clean.png`, true);
   });
 });

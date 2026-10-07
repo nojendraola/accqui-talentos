@@ -44,9 +44,11 @@ export function PublicRewardsCatalogue({ catalogue, partnerHrefs, offerHrefs }: 
         return <article className="market-partner-card" key={partner.id} style={{ overflowWrap: "anywhere" }}>
           <div className="market-partner-card__top" style={{ backgroundColor: partner.tint, color: publicCatalogueInk(partner.tint) }}><span>{partner.category}</span><PublicPartnerLogo partner={partner} /></div>
           <div className="market-partner-card__body">
-            <div><h3><Link className="market-showcase-name" href={partnerHrefs[partner.id]}>{partner.name}</Link></h3>{location ? <p className="market-location"><MapPin size={14} aria-hidden />{location.area}</p> : null}</div>
-            <PublicOfferList offers={partner.offers} offerHrefs={offerHrefs} compact />
-            <Link className="market-button market-button--ink market-card-action" href={partnerHrefs[partner.id]}>View offers <ArrowRight size={15} aria-hidden /></Link>
+            <div><h3><Link className="market-showcase-name" href={partnerHrefs[partner.id]}>{partner.name}</Link></h3>{partner.description ? <p style={{ whiteSpace: "pre-wrap" }}>{partner.description}</p> : null}</div>
+            <PublicPartnerTags partner={partner} />
+            {location ? <PublicLocationDetails location={location} compact /> : <p className="market-partner-note">Location details are not published.</p>}
+            <PublicOfferList offers={partner.offers} offerHrefs={offerHrefs} />
+            <Link className="market-partner-card__link" href={partnerHrefs[partner.id]}>See offers and details <ArrowRight size={15} aria-hidden /></Link>
           </div>
         </article>;
       })}</div>}
@@ -83,8 +85,7 @@ export function PublicPartnerHeading({ partner }: { partner: PublicCataloguePart
 function offerDetails(offer: PublicCatalogueOffer) {
   const expiry = offer.validTo ? new Date(offer.validTo) : undefined;
   return <>
-    {offer.description ? <p style={{ whiteSpace: "pre-wrap" }}>{offer.description}</p> : null}
-    <dl className="market-offer-facts">
+    <dl style={{ margin: "12px 0", fontSize: 14, lineHeight: 1.6 }}>
       {typeof offer.pointsCost === "number" ? <><dt>Published points cost</dt><dd style={{ marginLeft: 0 }}>{offer.pointsCost.toLocaleString("en-GB")} points</dd></> : null}
       {typeof offer.discountPercent === "number" ? <><dt>Published discount</dt><dd style={{ marginLeft: 0 }}>{offer.discountPercent}%</dd></> : null}
       {typeof offer.pointsBonus === "number" ? <><dt>Published points bonus</dt><dd style={{ marginLeft: 0 }}>{offer.pointsBonus.toLocaleString("en-GB")} points</dd></> : null}
@@ -96,19 +97,12 @@ function offerDetails(offer: PublicCatalogueOffer) {
   </>;
 }
 
-function offerExpiry(offer: PublicCatalogueOffer) {
-  if (!offer.validTo) return null;
-  const end = new Date(offer.validTo);
-  return Number.isFinite(end.getTime()) ? <time className="market-offer-expiry" dateTime={offer.validTo}>Until {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" }).format(end)}</time> : null;
-}
-
-export function PublicOfferList({ offers, offerHrefs, detailed = false, compact = false }: { offers: readonly PublicCatalogueOffer[]; offerHrefs: Hrefs; detailed?: boolean; compact?: boolean }) {
+export function PublicOfferList({ offers, offerHrefs, detailed = false }: { offers: readonly PublicCatalogueOffer[]; offerHrefs: Hrefs; detailed?: boolean }) {
   return <div className="market-offer-list">{offers.length ? offers.map((offer) => <div key={offer.id}>
-    <span>Offer</span><strong>{offer.title}</strong>
-    <p className="market-offer-cost">{typeof offer.pointsCost === "number" ? `${offer.pointsCost.toLocaleString("en-GB")} points` : "Check points cost in your account"}</p>
-    {offerExpiry(offer)}
-    <details className="market-disclosure"><summary>Offer terms and details</summary><section aria-label={`Terms and details: ${offer.title}`}>{offerDetails(offer)}</section></details>
-    {!compact ? <Link className={detailed ? "market-button market-button--ink market-offer-action" : undefined} href={offerHrefs[offer.id]}>Sign in to view offer <ArrowRight size={14} aria-hidden /></Link> : null}
+    <span>Published offer</span><strong>{offer.title}</strong>
+    {offer.description ? <p style={{ whiteSpace: "pre-wrap" }}>{offer.description}</p> : null}
+    {detailed ? <section aria-label={`Terms and details: ${offer.title}`}>{offerDetails(offer)}</section> : <details><summary style={{ cursor: "pointer", padding: "12px 0", fontSize: 14, fontWeight: 700 }}>Offer terms and details</summary>{offerDetails(offer)}</details>}
+    <Link href={offerHrefs[offer.id]}>Sign in to check this offer <ArrowRight size={14} aria-hidden /></Link>
   </div>) : <div className="market-offer-list__quiet"><span>Participating partner</span><strong>No offers are published.</strong><p>Check back for new offers from this business.</p></div>}</div>;
 }
 
@@ -121,10 +115,10 @@ export function PublicLocationDetails({ location, compact = false }: { location:
     <div>{compact ? <p><b>{location.name}</b></p> : <h2>{location.name}</h2>}<p className="market-location"><MapPin size={14} aria-hidden />{location.area}</p>
       {address ? <address>{address}</address> : <p className="market-partner-note">Street address is not published.</p>}
     </div>
-    {compact ? null : <details className="market-disclosure"><summary>Opening hours</summary>{hours ? <>
+    {compact ? <p className="market-partner-note">{hours ? "Business opening hours and full location details on the partner page." : "Opening hours are not published. Check before you travel."}</p> : <div><h2>Opening hours</h2>{hours ? <>
       <table className="market-hours"><caption className="sr-only">{location.name} business opening hours</caption><tbody>{[1, 2, 3, 4, 5, 6, 0].map((day, index) => <tr key={day}><th scope="row">{names[day]}</th><td>{location.openingHours?.some((period) => period.day === day) ? hours.weekdayDescriptions[index].slice(names[day].length + 2) : "Not published"}</td></tr>)}</tbody></table>
       <p className="market-partner-note">Hours as published by the business. Check before you travel.</p>
-    </> : <p className="market-partner-note">Opening hours are not published. Check with the business before you travel.</p>}</details>}
+    </> : <p className="market-partner-note">Opening hours are not published. Check with the business before you travel.</p>}</div>}
     {directions ? <a className="market-partner-card__link" href={directions} target="_blank" rel="noopener noreferrer">Directions <ArrowUpRight size={15} aria-hidden /><span className="sr-only">(opens in a new tab)</span></a> : null}
   </section>;
 }

@@ -1,5 +1,10 @@
 # Rewards mobile simplicity — 7 October 2026
 
+Status: **superseded** by the founder's subsequent original-layout/logo-only
+choice on 7 October 2026. Runtime and tests are restored to `bcc83df`; this
+document and its test results describe a rejected local proposal, not the
+current release candidate. Keep this receipt for recoverable design history.
+
 Local-only continuation of catalogue integration `bcc83df`, on
 `ola/rewards-mobile-simplicity-20261007`. The founder requested clean, simple
 phone screens with less text. This is not deployment or live acceptance.

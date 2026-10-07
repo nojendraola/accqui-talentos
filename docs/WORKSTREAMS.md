@@ -1,8 +1,14 @@
 # Accqui workstreams
 
-Last updated: 7 October 2026 (catalogue/artwork continuation; older rows retain their historical status, not current production claims)
+Last updated: 7 October 2026 (original-layout/official-logo restoration; older rows are historical, not current production claims)
 
-7 October mobile simplicity: one integration owner on
+7 October current design choice: one integration owner on
+`ola/rewards-original-layout-logo-only-20261007`. Founder chose the original
+layout with corrected official Accqui logo only. Runtime/tests/public assets
+match `bcc83df` exactly. Keep the GCP catalogue integration; do not redo or release
+the superseded mobile proposal. No live mutation, push, deployment or resend.
+
+7 October mobile simplicity (superseded historical proposal): one integration owner on
 `ola/rewards-mobile-simplicity-20261007`, based on `bcc83df`. Existing completed
 catalogue and branding work is reused, not rebuilt. Scope is public Rewards
 mobile layout/navigation and issued voucher presentation/email. Authority,

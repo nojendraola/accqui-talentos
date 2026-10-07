@@ -129,14 +129,13 @@ describe("voucher email", () => {
     expect(template.render({ vouchers: [pass, { ...pass, code: "ACV-8L4R3S" }] }).subject).toBe("You've won 2 Accqui partner offers");
   });
 
-  it("shows each voucher and how to find it in Rent Rewards without flight-style labels", () => {
+  it("shows each boarding pass and how to find it in Rent Rewards", () => {
     const rendered = template.render({ recipientName: "Ola", recipientEmail: "ola@example.com", vouchers: [pass], portalUrl: "https://accqui.com/app", retentionNote: "We keep your details for 12 months from the day you gave them to us." });
-    for (const part of ["ACV-7K3P2Q", "UYARE", "25% off", "26 October 2026", "Voucher code", "View my vouchers", "https://accqui.com/app", "ola@example.com", "for 12 months"]) {
+    for (const part of ["ACV-7K3P2Q", "UYARE", "25% off", "26 October 2026", "FIRST CLASS", "BOARDING PASS", "https://accqui.com/app", "ola@example.com", "for 12 months"]) {
       expect(rendered.html).toContain(part);
     }
     expect(rendered.text).toContain("Voucher no. ACV-7K3P2Q");
     expect(rendered.text).toContain("with ola@example.com");
-    expect(rendered.html).not.toMatch(/FIRST CLASS|BOARDING PASS|PARTNER BRAND/);
   });
 
   it("puts Accqui's logo at the top of every pass, in place of the plain-text name", () => {
@@ -147,9 +146,9 @@ describe("voucher email", () => {
 
   it("shows the partner's logo, sized for Outlook, beside the partner's name", () => {
     const { html } = template.render({ vouchers: [{ ...pass, logo }, { ...pass, code: "ACV-8L4R3S", partnerName: "The Med", logo: { url: "https://accqui.com/partner-logos/the-med.png", width: 240, height: 240 } }] });
-    expect(html).toContain('<img src="https://accqui.com/partner-logos/uyare.png" alt="" width="78" height="36"');
-    expect(html).toContain('<img src="https://accqui.com/partner-logos/the-med.png" alt="" width="36" height="36"');
-    expect(html).toContain("The Med");
+    expect(html).toContain('<img src="https://accqui.com/partner-logos/uyare.png" alt="" width="105" height="48"');
+    expect(html).toContain('<img src="https://accqui.com/partner-logos/the-med.png" alt="" width="48" height="48"');
+    expect(html).toContain("PARTNER BRAND");
   });
 
   it("states when a voucher can be used and its conditions in full-size text, not only in the small print", () => {
