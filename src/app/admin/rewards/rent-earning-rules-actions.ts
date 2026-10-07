@@ -8,9 +8,10 @@ import { createRentEarningRule } from "@/lib/rewards/web-admin-ops";
 import { isSuperAdminOperationsEnabled } from "@/app/admin/rewards/config";
 
 export type RentEarningRuleState = {
-  status: "idle" | "done" | "failed";
+  status: "idle" | "done" | "failed" | "unknown";
   message: string;
   idempotencyKey: string;
+  retry?: z.infer<typeof input>;
 };
 
 const input = z.object({
@@ -26,7 +27,8 @@ export async function updateRentEarningRuleAction(
 ): Promise<RentEarningRuleState> {
   if (!isSuperAdminOperationsEnabled()) {
     return {
-      status: "failed",
+      ...previous,
+      status: previous.retry ? "unknown" : "failed",
       message: "Super Admin operations are switched off in this environment.",
       idempotencyKey: previous.idempotencyKey,
     };
@@ -39,10 +41,14 @@ export async function updateRentEarningRuleAction(
   });
   if (!parsed.success || parsed.data.idempotencyKey !== previous.idempotencyKey) {
     return {
-      status: "failed",
-      message: "Check the whole-number limits and add a reason of at least 10 characters.",
+      ...previous,
+      status: previous.retry ? "unknown" : "failed",
+      message: previous.retry ? "The earlier outcome is still unknown. Retry the unchanged rule request." : "Check the whole-number limits and add a reason of at least 10 characters.",
       idempotencyKey: previous.idempotencyKey,
     };
+  }
+  if (previous.retry && JSON.stringify(parsed.data) !== JSON.stringify(previous.retry)) {
+    return { ...previous, message: "The earlier outcome is still unknown. Retry the unchanged rule request before editing it." };
   }
 
   let token: string;
@@ -51,7 +57,8 @@ export async function updateRentEarningRuleAction(
     token = await rewardsApiBearerCredential();
   } catch {
     return {
-      status: "failed",
+      ...previous,
+      status: previous.retry ? "unknown" : "failed",
       message: "A current super-admin session is required.",
       idempotencyKey: previous.idempotencyKey,
     };
@@ -61,13 +68,14 @@ export async function updateRentEarningRuleAction(
     pointsPerPound: parsed.data.pointsPerPound,
     monthlyMaxPoints: parsed.data.monthlyMaxPoints,
     reason: parsed.data.reason,
-  }, parsed.data.idempotencyKey);
+  }, parsed.data.idempotencyKey).catch(() => ({ state: "unavailable" as const }));
   if (result.state !== "ok") {
     const message = result.state === "forbidden"
       ? "Your account needs super-admin access and an active Rewards operations membership."
       : result.state === "disabled"
         ? "Rent earning-rule administration is switched off in this environment."
-        : "The Rewards service did not save the change. Nothing was changed—try again.";
+        : "The outcome could not be confirmed. Check the current rule and audit trail, or retry this unchanged request.";
+    if (result.state === "unavailable" || previous.retry) return { status: "unknown", message, idempotencyKey: previous.idempotencyKey, retry: parsed.data };
     return { status: "failed", message, idempotencyKey: previous.idempotencyKey };
   }
 

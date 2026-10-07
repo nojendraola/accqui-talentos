@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useId, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Sparkles, AlertCircle } from "lucide-react";
 import { analyseAdminDeal, type AdminDealAssistantState } from "@/app/admin/rewards/deal-assistant-actions";
 import { saveAdminOffer } from "@/app/admin/rewards/operations-actions";
+import { AdminCatalogueForm } from "@/components/rewards/AdminCatalogueForm";
 import { AdminSaveButton } from "@/components/rewards/AdminBusinessDirectory";
 
 const initialState: AdminDealAssistantState = { status: "idle", code: "idle", message: "" };
@@ -17,10 +18,14 @@ export function AdminDealAssistant({ businessId, businessName, enabled = true }:
   const [rawDeal, setRawDeal] = useState("");
   const [state, action, pending] = useActionState(analyseAdminDeal, initialState);
   const formId = useId();
+  const reviewRef = useRef<HTMLHeadingElement>(null);
   const draft = state.businessId === businessId && state.sourceText === rawDeal.trim() ? state.draft : undefined;
   const [offerType, setOfferType] = useState<string | null>(null);
   const type = offerType ?? draft?.type ?? "";
   const terms = draft ? [draft.terms, draft.eligibleDays?.length ? "Eligible days: " + draft.eligibleDays.join(", ") + "." : null].filter(Boolean).join("\n\n") : "";
+  useEffect(() => {
+    if (!pending && enabled && draft && state.idempotencyKey) reviewRef.current?.focus();
+  }, [draft, state.idempotencyKey, pending, enabled]);
 
   return <section id="ai-assistant" className="rw-panel mt-6 scroll-mt-6 p-5 sm:p-6" aria-labelledby={formId + "-title"}>
     <div className="flex items-start gap-4"><Sparkles size={24} className="shrink-0 text-[#355cff]" aria-hidden /><div><p className="rw-kicker">AI offer assistant · {businessName}</p><h2 id={formId + "-title"} className="mt-2 text-xl font-semibold">Turn an agreement into a reviewed draft</h2><p className="rw-muted mt-2 max-w-2xl text-sm leading-6">Paste the agreed deal. AI organises the details for your review. You confirm the fields, then create a private draft. Points pricing and funding are set separately in the business editor.</p></div></div>
@@ -31,10 +36,11 @@ export function AdminDealAssistant({ businessId, businessName, enabled = true }:
     </form>}
     {state.status === "error" ? <div role="alert" className="mt-5 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900"><AlertCircle size={18} aria-hidden /><p>{state.message}</p></div> : null}
     {state.status === "success" && !draft ? <p role="status" className="rw-muted mt-4 text-sm">The agreement changed. Analyse it again to prepare a current review.</p> : null}
+    <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{!pending && enabled && draft && state.idempotencyKey ? "Analysis ready. Review the suggested details before creating a private draft." : ""}</p>
     {!pending && enabled && draft && state.idempotencyKey ? <div className="mt-6 border-t border-[#0f111e]/10 pt-6">
-      <p className="rw-kicker">Step 2 · Human review</p><h3 className="mt-2 text-lg font-semibold">Check the details, then create a draft</h3><p className="rw-muted mt-2 text-sm">Suggestions are editable. Unknown details stay blank for you to confirm with the business.</p>
+      <p className="rw-kicker">Step 2 · Human review</p><h3 ref={reviewRef} tabIndex={-1} className="mt-2 text-lg font-semibold">Check the details, then create a draft</h3><p className="rw-muted mt-2 text-sm">Suggestions are editable. Unknown details stay blank for you to confirm with the business.</p>
       {draft.warnings.length ? <div role="status" className="mt-4 rounded-xl bg-[#f8f6f0] p-4"><h4 className="text-sm font-semibold">Clarify before saving</h4><ul className="rw-muted mt-2 list-disc space-y-1 pl-5 text-sm">{draft.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></div> : null}
-      <form key={state.idempotencyKey} action={saveAdminOffer} className={adminFormClass}>
+      <AdminCatalogueForm key={state.idempotencyKey} save={saveAdminOffer} className={adminFormClass}>
         <input type="hidden" name="partnerId" value={businessId} /><input type="hidden" name="idempotencyKey" value={state.idempotencyKey} /><input type="hidden" name="status" value="draft" />
         <fieldset><legend className="mb-4 text-sm font-semibold">Customer benefit</legend><div className="grid gap-4 sm:grid-cols-2">
           <ReviewField label="Offer title" value={draft.title}><input name="title" required maxLength={200} defaultValue={draft.title ?? ""} /></ReviewField>
@@ -54,7 +60,7 @@ export function AdminDealAssistant({ businessId, businessName, enabled = true }:
         <label className="!flex !items-start rounded-xl bg-[#f8f6f0] p-4"><input type="checkbox" required className="mt-1" />I have checked the benefit, dates, limits and terms against the business agreement.</label>
         <p className="rw-muted text-xs">Creating this draft does not publish it or approve funding. Finish points pricing and funding in the business editor.</p>
         <AdminSaveButton>Create reviewed draft</AdminSaveButton>
-      </form>
+      </AdminCatalogueForm>
     </div> : null}
   </section>;
 }

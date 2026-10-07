@@ -84,4 +84,16 @@ describe("rent earning-rule admin action", () => {
     await expect(updateRentEarningRuleAction(initial, form())).resolves.toMatchObject({ status: "failed" });
     expect(mocks.create).not.toHaveBeenCalled();
   });
+
+  it("reports an unknown outcome and allows only the original intent to reuse its key", async () => {
+    mocks.create.mockResolvedValue({ state: "unavailable" });
+    const uncertain = await updateRentEarningRuleAction(initial, form());
+    expect(uncertain).toMatchObject({ status: "unknown", idempotencyKey: key, retry: { pointsPerPound: 2, monthlyMaxPoints: 1800, reason: "Launch economics adjustment" } });
+    expect(uncertain.message).not.toMatch(/Nothing was changed|did not save/);
+    await expect(updateRentEarningRuleAction(uncertain, form({ monthlyMaxPoints: "2000" }))).resolves.toMatchObject({ status: "unknown", idempotencyKey: key });
+    expect(mocks.create).toHaveBeenCalledOnce();
+    await updateRentEarningRuleAction(uncertain, form());
+    expect(mocks.create).toHaveBeenCalledTimes(2);
+    expect(mocks.create.mock.calls[1]).toEqual(mocks.create.mock.calls[0]);
+  });
 });
