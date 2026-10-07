@@ -39,7 +39,7 @@ export type DeskActionState = {
   email?: EmailOutcome;
   /** A fresh key for the next person, so a double tap can never save twice. */
   nextSubmissionKey?: string;
-  /** The next resend key: the same one after a failure (a retry sends once), a fresh one after a send. */
+  /** Keep the key after failure or pending delivery; confirmed sends get a fresh key. */
   nextResendKey?: string;
   /** The email or phone is already on the desk, so nothing was saved. */
   duplicate?: boolean;
@@ -57,6 +57,7 @@ const summarise = (vouchers: { code: string; offerKey: string }[]): IssuedSummar
 });
 
 const emailMessage: Record<EmailOutcome, string> = {
+  pending: "Vouchers saved. Email delivery is awaiting confirmation; check the existing record before trying again.",
   sent: "The voucher email is on its way.",
   failed: "The voucher email could not be sent; the vouchers are saved.",
   skipped: "No email was sent (no address, or they did not agree to email).",
@@ -169,6 +170,7 @@ export async function issueToExistingPerson(_previous: DeskActionState, form: Fo
 }
 
 const resendMessage: Record<EmailOutcome, string> = {
+  pending: "Email delivery is awaiting confirmation. Check the existing record before resending.",
   sent: "Their vouchers were emailed again.",
   failed: "The email could not be sent. Check the address and try again.",
   skipped: "No email was sent.",
@@ -200,7 +202,7 @@ export async function updatePersonDetails(_previous: DeskActionState, form: Form
       ok: email === "sent",
       message: `Details saved. ${email === "sent" ? "Their vouchers were emailed to the new address." : resendMessage[email]}`,
       email,
-      nextResendKey: email === "failed" ? retryKey : randomUUID(),
+      nextResendKey: email === "failed" || email === "pending" ? retryKey : randomUUID(),
     };
   } catch (error) {
     return { ...failure(error), nextResendKey: retryKey };
@@ -226,7 +228,7 @@ export async function resendPersonVouchers(_previous: DeskActionState, form: For
 
     const email = await emailVouchers(person, vouchers, resend.value);
     revalidatePath("/offers-desk");
-    return { ok: email === "sent", message: resendMessage[email], email, nextResendKey: email === "failed" ? retryKey : randomUUID() };
+    return { ok: email === "sent", message: resendMessage[email], email, nextResendKey: email === "failed" || email === "pending" ? retryKey : randomUUID() };
   } catch (error) {
     return { ...failure(error), nextResendKey: retryKey };
   }

@@ -1,5 +1,31 @@
 # Accqui team handoff
 
+## 7 October Rewards-only essential mail — current, not activated
+
+The user confirmed the single approved provider test reached the inbox. Do not
+send another. Dedicated secret copies and the dedicated scheduler are prepared;
+the scheduler remains paused and `OUTBOX_ENABLED=false`. Production queue audit
+found zero active/stale/uncertain rows; historical repeated groups are not proof
+of duplicate delivery and must not be replayed.
+
+Local integration `ola/rewards-essential-mail-20261007` adds a fresh-only nonce
+queue, a dedicated OIDC route/provider, strict current-voucher consent/contact/
+expiry checks, truthful pending outcomes and canonical voucher batches. Companion
+API `ola/rewards-essential-mail-authority-20261007` owns the narrow eligibility /
+monotonic status-acknowledgement bridge. Scoped local source commits; default-off and undeployed.
+567 focused web checks, 6 action checks, 2,252 Rewards boundary checks (Events
+excluded), 109 migration static/packaging checks and web TypeScript pass.
+Revised SQL passes 23 actual disposable PostgreSQL17 checks. API passes 83
+synthetic authority/config/HTTP checks, whole-backend types and compilation.
+Production web build and scoped lint pass; hosted/release validation remains gated.
+Messaging008 staging/production are not applied.
+
+Next: explicit staging migration approval and reviewed acceptance, then private
+candidate checks, separate production migration approval and controlled activation.
+No Events, main/Careers sender, marketing, rent/points authority or second test.
+See `docs/launch/rewards-essential-email-activation-2026-10-07.md` for exact
+resources, hashes, completed receipts and exclusions.
+
 Last updated: 7 October 2026 (founder-selected original layout with official logo only; older entries are historical)
 
 This file is the durable starting point for developers and coding agents on any computer. GitHub synchronises code; these checked-in documents synchronise context. A chat transcript is useful history, but it is not the source of truth for architecture, ownership or release state.

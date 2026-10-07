@@ -1,5 +1,25 @@
 # Accqui Rewards web v1
 
+## Current Rewards access and release boundary — 7 October 2026
+
+Rewards now uses the existing tenant-bound Identity Platform session and private
+GCP API transport. The September Supabase/Netlify notes below are historical.
+The current Rewards workspace at `/admin/rewards` requires an exact active
+Cloud SQL staff grant with role `superadmin`; signing in alone grants no role.
+Offers Desk separately accepts the existing admin/super-admin/desk authorities.
+Partner access requires the existing active business and partner-staff assignment.
+Signed-out browser checks reached the expected admin and partner sign-in pages.
+Authenticated founder-role acceptance has not been performed in this continuation.
+
+The dedicated essential-mail candidate is default-off and covers only fresh
+Offers Desk vouchers, with their original codes and terms. It does not provide
+member rent-decision or account-notice email. Its staging/production migrations
+and hosted release gates remain open; see the current
+[activation receipt](../launch/rewards-essential-email-activation-2026-10-07.md).
+Completed referral, loyalty and prepaid source remains on recovered worker commits
+outside accepted API main; integrate the recorded scoped deltas once before
+claiming those capabilities are composed or hosted-accepted.
+
 ## Catalogue source continuation — 7 October 2026, local only
 
 Public marketing/detail pages and signed-in discovery share the existing GCP

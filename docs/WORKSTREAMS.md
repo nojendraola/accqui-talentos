@@ -1,5 +1,26 @@
 # Accqui workstreams
 
+## 7 October essential-mail continuation — disjoint, local source
+
+- Integration owner: Rewards-only dispatcher, reviewed source integration,
+  central API configuration/composition, release gates and receipts.
+- Completed workers: queue policy/SQL, provider preparation, runtime tests,
+  producer wiring tests, private authority transport, migration runner,
+  isolated migration packaging and launch document. Do not repeat their test send.
+- API authority worker: recipient/voucher current-state and monotonic delivery
+  acknowledgement only; no member/staff/funding capabilities.
+- One actual provider test accepted and inbox-confirmed by user; its authority
+  is spent. Marketing and Events unchanged, customer sending remains off.
+- Current source passes 567 focused web checks, 6 action checks, 2,252 Rewards
+  boundary checks (Events excluded), 109 migration static/packaging checks, 23
+  actual disposable PostgreSQL17 checks, 83 API checks and whole-web/backend types.
+  API compilation, production web build and scoped lint pass. Hosted migrations/acceptance,
+  immutable images and controlled activation remain gates. See the launch receipt.
+- Three continuation agents have disjoint ownership: recovered API extension
+  source in its own worktree; reminder source reader in two new API files; pure
+  verified-rent contract/template in three new web files. Root owns central
+  integration and release. These separate preparations do not expand mail scope.
+
 Last updated: 7 October 2026 (original-layout/official-logo restoration; older rows are historical, not current production claims)
 
 7 October current design choice: one integration owner on

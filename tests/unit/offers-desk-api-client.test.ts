@@ -1,9 +1,32 @@
 import { describe, expect, it, vi } from "vitest";
 import { createOffersDeskApiClient, OffersDeskApiError } from "@/lib/offers-desk/api-client";
+import { RewardsApiCredentialError } from "@/lib/rewards/api-credential";
 
 const ID = "1b4e28ba-2fa1-41d2-883f-0016d3cca427";
 
 describe("Offers Desk Rewards API client", () => {
+  it("reports a missing or rejected session as sign-in required without contacting the API", async () => {
+    const fetcher = vi.fn();
+    const client = createOffersDeskApiClient({
+      origin: "https://rewards-api.example.test",
+      credential: async () => { throw new RewardsApiCredentialError("unauthenticated"); },
+      fetcher,
+    });
+    await expect(client.access()).rejects.toMatchObject({ status: 401, message: "Please sign in again." });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("keeps unavailable identity authority distinct from a rejected session", async () => {
+    const fetcher = vi.fn();
+    const client = createOffersDeskApiClient({
+      origin: "https://rewards-api.example.test",
+      credential: async () => { throw new RewardsApiCredentialError("unavailable"); },
+      fetcher,
+    });
+    await expect(client.access()).rejects.toMatchObject({ status: 503 });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it("uses the verified bearer credential and no-store for access checks", async () => {
     const fetcher = vi.fn().mockResolvedValue(Response.json({ userId: "identity-uid", role: "desk" }));
     const client = createOffersDeskApiClient({
