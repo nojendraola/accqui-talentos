@@ -159,7 +159,7 @@ test("the core page and native FAQ work without JavaScript", async ({
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Join Accqui for free" }).first(),
-  ).toHaveAttribute("href", "/auth/signup?next=/app");
+  ).toHaveAttribute("href", "https://rewards.accqui.com/auth/signup?next=/app");
   await page
     .locator("summary", { hasText: "Are booking fees really £0?" })
     .click();

@@ -22,16 +22,17 @@ test.describe("Auth pages keep email addresses out of URLs", () => {
   test("sign-in: a typed email is in no link and no request, and Forgot? still pre-fills it", async ({ page }) => {
     const leaked = watchForEmailInRequests(page);
     await page.goto("/auth/signin");
+    const origin = new URL(page.url()).origin;
 
     await page.locator("#auth-email").pressSequentially(TYPED, { delay: 15 });
     await expect(page.locator('a[href*="email="]')).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Forgot?" })).toHaveAttribute("href", "/auth/forgot");
+    await expect(page.getByRole("link", { name: "Forgot?" })).toHaveAttribute("href", "/auth/forgot?next=%2Fportal");
     // Give any prefetch triggered by the re-renders time to go out.
     await page.waitForLoadState("networkidle");
     expect(leaked).toEqual([]);
 
     await page.getByRole("link", { name: "Forgot?" }).click();
-    await expect(page).toHaveURL(/\/auth\/forgot$/);
+    await expect(page).toHaveURL(`${origin}/auth/forgot?next=%2Fportal`);
     await expect(page.locator("#fp-email")).toHaveValue(TYPED);
     expect(leaked).toEqual([]);
   });

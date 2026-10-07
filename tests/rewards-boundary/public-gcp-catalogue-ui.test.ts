@@ -83,6 +83,96 @@ afterEach(async () => { expect(outbound).toEqual([]); expect(errors).toEqual([])
 afterAll(async () => { await browser?.close(); });
 
 describe("public catalogue live DTO interface", () => {
+  it.each([320, 360, 390, 768, 1024, 1440])("keeps sixteen cards, filters and terms ready without overflow at %ipx while the official logo is pending", async (width) => {
+    const partners = syntheticPublicPartners();
+    const cards = page.locator(".market-partner-card");
+    const logo = page.getByRole("img", { name: "Fixture venue 1 logo", exact: true });
+    let releaseLogo!: () => void;
+    let pendingLogoRequests = 0;
+    const logoGate = new Promise<void>((resolve) => { releaseLogo = resolve; });
+    // Fall through to the existing SVG fixture only after the UI assertions.
+    await context.route("http://catalogue.test/partner-logos/synthetic.svg", async (route) => {
+      pendingLogoRequests += 1;
+      try { await logoGate; await route.fallback(); }
+      finally { pendingLogoRequests -= 1; }
+    });
+
+    const expectNoHorizontalOverflow = async () => {
+      const layout = await page.evaluate(() => ({
+        viewport: innerWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        bodyWidth: document.body.scrollWidth,
+        cards: Array.from(document.querySelectorAll(".market-partner-card"), (card) => {
+          const bounds = card.getBoundingClientRect();
+          return { name: card.querySelector("h3")?.textContent, left: bounds.left, right: bounds.right, width: bounds.width, height: bounds.height };
+        }),
+      }));
+      expect(layout.viewport).toBe(width);
+      expect(layout.documentWidth).toBeLessThanOrEqual(width);
+      expect(layout.bodyWidth).toBeLessThanOrEqual(width);
+      for (const card of layout.cards) {
+        expect(card.left, card.name ?? "card").toBeGreaterThanOrEqual(0);
+        expect(card.right, card.name ?? "card").toBeLessThanOrEqual(width);
+        expect(card.width, card.name ?? "card").toBeGreaterThan(0);
+        expect(card.height, card.name ?? "card").toBeGreaterThan(0);
+      }
+    };
+    const expectLogoPending = async () => {
+      expect(pendingLogoRequests).toBe(1);
+      await browserExpect(logo).toHaveJSProperty("complete", false);
+      await browserExpect(logo).toHaveJSProperty("naturalWidth", 0);
+    };
+
+    try {
+      await page.setViewportSize({ width, height: 960 });
+      // The React IIFE mounts after DOM readiness; a pending asset must not gate it.
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.addScriptTag({ content: script });
+      await browserExpect.poll(() => pendingLogoRequests).toBe(1);
+      await browserExpect(cards).toHaveCount(16);
+      await browserExpect(cards.locator("h3")).toHaveText(partners.map((partner) => partner.name));
+      await browserExpect(cards.getByText(/^Business-owned description \d+\.$/)).toHaveText(partners.map((partner) => partner.description));
+      await browserExpect(cards.getByText(/^Published offer \d+$/)).toHaveText(partners.map((partner) => partner.offers[0].title));
+      await browserExpect(page.locator(".market-result-count")).toHaveText("16 places");
+      await browserExpect(page.getByRole("img", { name: /logo/ })).toHaveCount(1);
+      await browserExpect(page.getByRole("textbox", { name: "Search partners" })).toBeEnabled();
+      await browserExpect(page.getByRole("button", { name: "Coffee", exact: true })).toBeEnabled();
+      await browserExpect(page.getByRole("button", { name: "All", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expectLogoPending();
+      await expectNoHorizontalOverflow();
+
+      await page.getByRole("button", { name: "Food", exact: true }).click();
+      await browserExpect(page.getByRole("button", { name: "Food", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await browserExpect(cards.locator("h3")).toHaveText(partners.filter((partner) => partner.category === "Food").map((partner) => partner.name));
+      await browserExpect(page.locator(".market-result-count")).toHaveText("8 places");
+      await page.getByRole("textbox", { name: "Search partners" }).fill(" COELIAC ");
+      await browserExpect(cards.locator("h3")).toHaveText([partners[0].name]);
+      await browserExpect(page.locator(".market-result-count")).toHaveText("1 place");
+      await expectLogoPending();
+      await expectNoHorizontalOverflow();
+
+      await page.getByRole("button", { name: "All", exact: true }).click();
+      await page.getByRole("textbox", { name: "Search partners" }).fill("");
+      await browserExpect(cards.locator("h3")).toHaveText(partners.map((partner) => partner.name));
+      await browserExpect(page.locator(".market-result-count")).toHaveText("16 places");
+      await browserExpect(page.getByRole("textbox", { name: "Search partners" })).toHaveValue("");
+      await browserExpect(page.getByRole("button", { name: "All", exact: true })).toHaveAttribute("aria-pressed", "true");
+      const firstCard = cards.first();
+      await firstCard.getByText("Offer terms and details", { exact: true }).click();
+      await browserExpect(firstCard.getByText(/Exact terms 1: mention Accqui before paying/)).toBeVisible();
+      await browserExpect(firstCard.getByText(/Two people maximum; excludes delivery\./)).toBeVisible();
+      await browserExpect(firstCard.getByText("0 points", { exact: true })).toBeVisible();
+      await browserExpect(firstCard.getByRole("link", { name: "Sign in to check this offer" })).toHaveAttribute("href", `/auth/signin?next=${encodeURIComponent(`/app/offer/${partners[0].offers[0].id}`)}`);
+      await expectLogoPending();
+      await expectNoHorizontalOverflow();
+    } finally { releaseLogo(); }
+
+    await browserExpect(logo).toHaveJSProperty("naturalWidth", 64);
+    await browserExpect.poll(() => pendingLogoRequests).toBe(0);
+    await browserExpect(cards).toHaveCount(16);
+    await expectNoHorizontalOverflow();
+  }, 15_000);
+
   it("shows sixteen places on mobile with official-only artwork and no invented availability", async () => {
     await browserExpect(page.locator(".market-result-count")).toHaveText("16 places");
     await browserExpect(page.getByRole("img", { name: /logo/ })).toHaveCount(1);

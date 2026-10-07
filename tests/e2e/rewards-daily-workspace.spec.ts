@@ -47,7 +47,15 @@ test.describe("Rewards Daily signed-out boundary", () => {
     test(`does not expose workspace data to a signed-out request: ${path}`, async ({ request, baseURL }) => {
       const response = await request.get(path, { maxRedirects: 0 });
       expect(response.status()).toBe(307);
-      expect(new URL(response.headers().location, baseURL).pathname).toBe("/");
+      const target = new URL(response.headers().location, baseURL);
+      expect(target.origin).toBe(new URL(baseURL!).origin);
+      expect(target.username).toBe("");
+      expect(target.password).toBe("");
+      expect(target.pathname).toBe("/auth/signin");
+      expect([...target.searchParams]).toEqual([["next", path]]);
+      expect(target.hash).toBe("");
+      // Redirect hints legitimately contain the requested path; the protected
+      // workspace markup must still be absent.
       expect(await response.text()).not.toContain("rw-shell");
     });
   }

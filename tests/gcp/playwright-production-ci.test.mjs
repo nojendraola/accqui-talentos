@@ -31,9 +31,30 @@ test('a missing build or a dev-server downgrade is rejected by the CI contract',
   assert.throws(() => assertProductionJob(workflow.replace('PLAYWRIGHT_PRODUCTION_SERVER: "true"', 'PLAYWRIGHT_PRODUCTION_SERVER: "false"')));
 });
 
-test('signed-out workspace refusal and private-shell assertions are retained', () => {
-  assert.match(boundary, /request\.get\(path, \{ maxRedirects: 0 \}\)/);
-  assert.match(boundary, /expect\(response\.status\(\)\)\.toBe\(307\)/);
-  assert.match(boundary, /expect\(new URL\(response\.headers\(\)\.location, baseURL\)\.pathname\)\.toBe\("\/"\)/);
-  assert.match(boundary, /not\.toContain\("rw-shell"\)/);
+function assertSignedOutBoundary(source) {
+  assert.match(source, /request\.get\(path, \{ maxRedirects: 0 \}\)/);
+  assert.match(source, /expect\(response\.status\(\)\)\.toBe\(307\)/);
+  assert.match(source, /const target = new URL\(response\.headers\(\)\.location, baseURL\)/);
+  assert.match(source, /expect\(target\.origin\)\.toBe\(new URL\(baseURL!\)\.origin\)/);
+  assert.match(source, /expect\(target\.pathname\)\.toBe\("\/auth\/signin"\)/);
+  assert.match(source, /expect\(\[\.\.\.target\.searchParams\]\)\.toEqual\(\[\["next", path\]\]\)/);
+  assert.match(source, /expect\(target\.hash\)\.toBe\(""\)/);
+  assert.match(source, /not\.toContain\("rw-shell"\)/);
+}
+
+test('signed-out workspace refusal, exact local recovery and private-shell assertions are retained', () => {
+  assertSignedOutBoundary(boundary);
+});
+
+test('a lost refusal, external redirect, generic recovery or private-shell check is rejected', () => {
+  for (const assertion of [
+    'expect(response.status()).toBe(307);',
+    'expect(target.origin).toBe(new URL(baseURL!).origin);',
+    'expect(target.pathname).toBe("/auth/signin");',
+    'expect([...target.searchParams]).toEqual([["next", path]]);',
+    'expect(await response.text()).not.toContain("rw-shell");',
+  ]) {
+    assert.ok(boundary.includes(assertion));
+    assert.throws(() => assertSignedOutBoundary(boundary.replace(assertion, '')));
+  }
 });
