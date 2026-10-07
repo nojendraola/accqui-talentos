@@ -317,16 +317,22 @@ test.describe("Unavailable and error states", () => {
     await expect(page.getByText("Not on sale")).toBeVisible();
   });
 
-  test("a closed event keeps existing tickets reachable", async ({ page }) => {
+  test("a closed or ended event keeps existing tickets reachable without promising admission", async ({ page }) => {
     await page.goto(`/app/events/${SALES_CLOSED}`);
-    await expect(page.getByText(/Sales have closed/)).toBeVisible();
-    await expect(page.getByRole("link", { name: "My tickets" }).first()).toBeVisible();
+    const recovery = page.getByRole("status").filter({ hasText: /Ticket sales have closed\.|This event has finished\./ });
+    await expect(recovery).toBeVisible();
+    await expect(recovery.getByText(/Check issued tickets and their entry status/)).toBeVisible();
+    await expect(recovery.getByRole("link", { name: "My tickets" })).toHaveAttribute("href", "/app/events/tickets");
+    await expect(page.getByRole("link", { name: /Continue to checkout/ })).toHaveCount(0);
   });
 
   test("checking out an unavailable event refuses without charging", async ({ page }) => {
     await page.goto(`/app/events/${SOLD_OUT}/checkout?quantity=1&points=0`);
     await expect(page.getByText(/no longer available/)).toBeVisible();
-    await expect(page.getByText(/Nothing has been charged and no points have been spent/)).toBeVisible();
+    await expect(page.getByText(/Check any existing order before starting another booking/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to events", exact: true })).toHaveAttribute("href", "/app/events");
+    await expect(page.locator("form")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /pay|reserve|confirm/i })).toHaveCount(0);
   });
 
   test("an unknown event is a not-found, not a crash", async ({ page }) => {
