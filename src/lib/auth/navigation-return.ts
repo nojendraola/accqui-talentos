@@ -27,6 +27,9 @@ function allowedQuery(pathname: string, key: string, value: string): boolean {
   if (["page", "limit", "quantity", "points"].includes(key)) return /^(0|[1-9]\d{0,5})$/.test(value);
   if (["status", "severity", "sort", "active"].includes(key)) return /^[A-Za-z][A-Za-z0-9_-]{0,40}$/.test(value);
   if (navigationPathInFamily(pathname, "/admin") && !navigationPathInFamily(pathname, "/admin/rewards")) {
+    if (key === "origin") return /^\/admin\/applications\/[0-9a-f-]+$/i.test(pathname) && value === "in-progress";
+    if (key === "country") return navigationPathInFamily(pathname, "/admin/applications") && value.length <= 100;
+    if (["archivePage", "spamPage"].includes(key)) return pathname === "/admin/stories" && /^(?:[1-9]\d{0,5}|1000000)$/.test(value);
     return ["q", "frustration", "area", "who", "rating", "student", "giveaway", "deposit", "again", "rent"].includes(key) && value.length <= 200;
   }
   return false;

@@ -13,6 +13,8 @@ describe("proxy-owned navigation projection (not authorization)", () => {
     `/partners/portal/reports/performance?partner=${id}&days=90`, `/admin/rewards/businesses?business=${id}`,
     `/admin/rewards/privacy-cases?memberId=${id}&evidenceId=${id}&caseId=${id}`,
     "/admin/applications?status=shortlisted&sort=score&page=2",
+    `/admin/applications/${id}?origin=in-progress&q=Synthetic&country=GB`,
+    "/admin/stories?page=2&archivePage=3&spamPage=4",
   ])("preserves exact valid deep return: %s", (path) => {
     expect(navigationReturnPath(path, origin)).toBe(path);
   });

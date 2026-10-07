@@ -624,6 +624,13 @@ export async function updateOwnProfileNameAction(
   if (name === null) {
     return { ok: false, message: "Please enter a name (at least 2 characters)." };
   }
+  // This endpoint still writes the Careers Supabase profile. Hiding its form
+  // is not authorization: direct callers must also use the supported single
+  // identity and source-authoritative repository, never a leftover session.
+  const readMode = process.env.ACCQUI_PORTAL_READ_MODE?.trim() || "supabase";
+  if (browserIdentityMode() !== "supabase" || !["supabase", "shadow"].includes(readMode)) {
+    return { ok: false, message: "Name changes are unavailable for this account service." };
+  }
   const supabase = await supabaseServer();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {

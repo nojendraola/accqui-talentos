@@ -16,10 +16,14 @@ beforeAll(async () => {
     plugins: [{ name: "offline-loyalty-boundary", resolveId(id) {
       if (id === "\0loyalty-entry") return id;
       if (id === "@/app/app/loyalty/actions" || id === "@/app/partners/portal/loyalty/actions") return "\0loyalty-actions";
+      if (id === "@/lib/rewards/renter-club-contract") return "\0club-availability";
       if (id === "next/link") return "\0next-link";
       if (/transport|api-credential|partner-access|firebase|supabase|identity-platform|google-auth|^node:/.test(id)) throw new Error(`Unmocked server boundary: ${id}`);
       if (id.startsWith("@/")) { const stem = resolve("src", id.slice(2)), file = [stem, `${stem}.tsx`, `${stem}.ts`].find(existsSync); if (!file) throw new Error(id); return file; }
     }, load(id) {
+      // This synthetic browser journey models a deployment with both
+      // prerequisites open. Disabled Club navigation is tested separately.
+      if (id === "\0club-availability") return 'export const isRenterClubEnabled=()=>true;';
       if (id === "\0next-link") return 'import React from "react";export default function Link({prefetch,...props}){return React.createElement("a",props);}';
       if (id === "\0loyalty-actions") return `
         export async function redeemLoyaltyReward(previous,form){
