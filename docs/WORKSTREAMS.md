@@ -93,6 +93,17 @@ read-only inventory
 
 ## Coordination updates
 
+7 October (navigation repairs, local only): six disjoint implementation workers
+and one independent UI QA worker completed on their own worktrees. The parent
+integrated each exact commit once on `ola/navigation-fix-integration-20261007`;
+tested source is `a1c0e9c`. Workers are closed and worktrees remain recoverable.
+The receipt at `docs/audits/navigation-repair-2026-10-07.json` is the continuation
+ledger: it records full local gates and the remaining catalogue identity/lifecycle,
+global recipients continuation, authoritative ticket delivery and hosted release
+acceptance dependencies. Do not restart these completed slices or infer a live
+deployment from the source changes. No production, schema, provider, finance,
+Careers migration or paused Property/Restart authority was changed.
+
 23 September (Rent World recovered): the founder clarified that the requested
 full animated version was the later uncommitted WebGL build, not `28802fd`. Its
 original source was recovered from local development source maps. A fixed Three.js

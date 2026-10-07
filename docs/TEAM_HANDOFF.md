@@ -4,6 +4,22 @@ Last updated: 18 September 2026
 
 This file is the durable starting point for developers and coding agents on any computer. GitHub synchronises code; these checked-in documents synchronise context. A chat transcript is useful history, but it is not the source of truth for architecture, ownership or release state.
 
+## 7 October navigation-repair handoff — local only
+
+`ola/navigation-fix-integration-20261007` integrates six isolated implementation
+workstreams and one independent UI QA workstream. Tested source is `a1c0e9c`.
+See `docs/audits/navigation-repair-2026-10-07.json` for exact commits, repaired
+boundaries, commands, results and unresolved data/provider contracts. This entry
+does not change or attest production authority; no push, PR or deployment occurred.
+
+Final local checks: 2,362 unit tests, 2,249 Rewards boundary checks, 25 mocked
+Careers checks, 26 Events transport-stub checks, 235 GCP contracts (two skipped),
+18 actual-Next public browser checks, production Webpack build, types, trust and
+diff checks passed. Lint has zero errors and 19 warnings in unchanged files.
+Do not repeat completed workstreams. Refresh accepted main before release review;
+resolve reviewed partner identity/lifecycle mapping and the missing recipients
+continuation/ticket-delivery contracts, then run approved hosted acceptance.
+
 ## Repositories
 
 | Product | Repository | Purpose |
