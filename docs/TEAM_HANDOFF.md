@@ -1,10 +1,34 @@
 # Accqui team handoff
 
-Last updated: 7 October 2026 (founder-selected original layout with official logo only; older entries are historical)
+Last updated: 7 October 2026 (accepted catalogue/navigation/logo production release; older entries are historical)
 
 This file is the durable starting point for developers and coding agents on any computer. GitHub synchronises code; these checked-in documents synchronise context. A chat transcript is useful history, but it is not the source of truth for architecture, ownership or release state.
 
-## 7 October original-layout restoration — current, local only
+## 7 October catalogue/navigation/logo — current production acceptance
+
+Web PR #164 is merged as `76f5d9e11a0cc4ed0b33152cbf0feddee0c5d217`; exact-head
+CI `37671683381` passed on `bd104321c179c5b82aa57af723f711ff9d4c74cd`.
+API PR #58 is merged as `249a4c62efe0f93f7ed5b3caed949b23b98c77a1`.
+The pinned API and both pinned webs now serve 100% production traffic. The GCP
+catalogue is the public/member source; live public acceptance observes 16 partners,
+22 offers and 16 allowlisted artwork source keys, without synthetic fixtures.
+Founder-selected original voucher layout/terms/codes remain, with official logo.
+
+An initial homepage browser failure caused verified rollback. The previous
+CDN/ISR page was identified, then the same candidates were promoted after a
+bounded known-cache convergence guard. Final actual-domain HTTP and 20/20
+phone/desktop navigation checks pass. No auth/feature authority, migration,
+funding, DNS, customer send/resend or real charge changed. The narrowly approved
+Rewards VPC route is present; service caps remain Rewards 2 / Apex 10.
+Rewards outbox remains disabled; anonymous sign-in UI checks do not attest OAuth
+or signed-in workflows. See the [durable release receipt and rollback runbook](launch/catalogue-logo-production-2026-10-07.md).
+
+Three additional bounded release workers are complete. Do not rebuild completed
+source or repeat CI just to add workers. The 53 pending API integration commits
+and their migrations/provider activations remain outside this release. Earlier
+local-only/deferred statements below are historical, not current release status.
+
+## 7 October original-layout restoration — historical local checkpoint
 
 Founder subsequently requested: "leave it as it is with just proper Accqui Logo".
 Current branch is `ola/rewards-original-layout-logo-only-20261007`. Runtime,
