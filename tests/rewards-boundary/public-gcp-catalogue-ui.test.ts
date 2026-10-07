@@ -90,7 +90,10 @@ describe("public catalogue live DTO interface", () => {
     let releaseLogo!: () => void;
     let pendingLogoRequests = 0;
     const logoGate = new Promise<void>((resolve) => { releaseLogo = resolve; });
+    await page.setViewportSize({ width, height: 960 });
+    await page.reload({ waitUntil: "domcontentloaded" });
     // Fall through to the existing SVG fixture only after the UI assertions.
+    // Register after reload so the previous page's lazy logo cannot join the gate.
     await context.route("http://catalogue.test/partner-logos/synthetic.svg", async (route) => {
       pendingLogoRequests += 1;
       try { await logoGate; await route.fallback(); }
@@ -124,9 +127,7 @@ describe("public catalogue live DTO interface", () => {
     };
 
     try {
-      await page.setViewportSize({ width, height: 960 });
       // The React IIFE mounts after DOM readiness; a pending asset must not gate it.
-      await page.reload({ waitUntil: "domcontentloaded" });
       await page.addScriptTag({ content: script });
       await browserExpect.poll(() => pendingLogoRequests).toBe(1);
       await browserExpect(cards).toHaveCount(16);
