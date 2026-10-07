@@ -1,8 +1,9 @@
 import "server-only";
 
-import { pointsActivity, rewardPartners, type PointsActivity, type RewardPartner } from "./catalogue";
+import { pointsActivity, rewardPartners, type PointsActivity } from "./catalogue";
 import { getRewardsSnapshot, type LiveCatalogueOffer } from "./gateway";
 import { discoveryVenueCoordinates } from "./discovery-radius";
+import type { MemberCataloguePartner } from "./discovery-partners";
 
 export type RewardJourneyView = {
   id: string;
@@ -21,7 +22,7 @@ export type RewardsViewModel = {
   mode: "live" | "preview" | "unavailable";
   balance: { available: number; pending: number; confirmed: number };
   activity: readonly PointsActivity[];
-  partners: readonly RewardPartner[];
+  partners: readonly MemberCataloguePartner[];
   offers: readonly LiveCatalogueOffer[];
   journeys: readonly RewardJourneyView[];
 };
@@ -91,13 +92,18 @@ export async function getRewardsViewModel(): Promise<RewardsViewModel> {
       endsAt: journey.endsAt,
       completed: journey.completed,
     }));
-    const partners: RewardPartner[] = snapshot.partners.map((partner) => {
+    const partners: MemberCataloguePartner[] = snapshot.partners.map((partner) => {
       const primary = partner.locations.find((location) => location.primary) ?? partner.locations[0];
       const journey = journeys.find((item) => item.partnerId === partner.id && !item.completed);
       return {
         slug: partner.id,
         name: partner.name,
         category: partner.category,
+        tags: [...partner.tags],
+        ...(primary?.openingHours !== undefined ? {
+          ownedOpeningHours: primary.openingHours,
+          ownedHoursLocationName: primary.name,
+        } : {}),
         locations: discoveryVenueCoordinates(partner.locations),
         distance: primary ? primary.postcode.trim().split(/\s+/)[0] : "Local",
         area: primary ? `${primary.address}, ${primary.postcode}` : "Location available in the app",

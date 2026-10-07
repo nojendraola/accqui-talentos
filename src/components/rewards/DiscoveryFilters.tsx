@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { ArrowUpRight, Heart, LocateFixed, Search } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import type { DiscoveryPartner } from "@/lib/rewards/discovery-partners";
+import { matchesDiscoveryQuery, type DiscoveryPartner } from "@/lib/rewards/discovery-partners";
 import { saveFavourite } from "@/app/app/favourite-actions";
 import { applyDiscoveryRadius, discoveryDistanceLabel, discoveryLocationError, validDiscoveryCoordinates, type DiscoveryCoordinates, type DiscoveryVenueLocations } from "@/lib/rewards/discovery-radius";
 import styles from "./discovery-radius.module.css";
@@ -101,11 +101,10 @@ export function DiscoveryFilters({ partners, initialFavourites = null, locationD
   }
   const categories = ["All", ...Array.from(new Set(partners.map((partner) => partner.category)))];
   const matching = useMemo(() => {
-    const needle = query.trim().toLowerCase();
     return partners.filter((partner) =>
       (!savedOnly || favourites.includes(partner.slug)) &&
       (category === "All" || partner.category === category) &&
-      (!needle || `${partner.name} ${partner.category} ${partner.area} ${partner.headline}`.toLowerCase().includes(needle)),
+      matchesDiscoveryQuery(partner, query),
     );
   }, [category, partners, query, savedOnly, favourites]);
   const activeOrigin = enabled ? origin : null;
@@ -153,7 +152,7 @@ export function DiscoveryFilters({ partners, initialFavourites = null, locationD
               <strong>{partner.name}</strong>
               <b>{partner.headline}</b>
               <span>{partner.area}</span>
-              {partner.google?.openNow !== undefined ? <span className={partner.google.openNow ? "is-open" : "is-closed"}>{partner.google.openNow ? "Open now" : "Closed now"}{partner.google.rating ? ` · ${partner.google.rating.toFixed(1)} ★` : ""}</span> : null}
+              {partner.visitHours?.openNow !== undefined ? <span className={partner.visitHours.openNow ? "is-open" : "is-closed"}>{partner.visitHours.openNow ? "Open now" : "Closed now"} · {partner.visitHours.source === "partner" ? "Business hours" : "Google hours"}{partner.google?.rating ? ` · ${partner.google.rating.toFixed(1)} ★` : ""}</span> : null}
             </span>
             <ArrowUpRight size={20} />
           </Link>
@@ -162,7 +161,7 @@ export function DiscoveryFilters({ partners, initialFavourites = null, locationD
             <button aria-label={`${favourites.includes(partner.slug) ? "Unsave" : "Save"} ${partner.name}`} aria-pressed={favourites.includes(partner.slug)} disabled={pending !== null || initialFavourites === null} onClick={() => toggleFavourite(partner.slug)}>
               <Heart size={16} aria-hidden fill={favourites.includes(partner.slug) ? "currentColor" : "none"} /> {pending === partner.slug ? "Saving…" : favourites.includes(partner.slug) ? "Saved" : "Save place"}
             </button>
-            ) : <span>Open offer · no points needed</span>}
+            ) : <span>See published offer terms</span>}
           </div>
           </article>
         ))}

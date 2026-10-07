@@ -9,6 +9,7 @@ import {
 import { discoveryState, favouriteInput, favouriteState } from "./favourites";
 import { type ConfirmedVisitCheckIn, visitCheckInInput } from "./visits";
 import { validDiscoveryCoordinates } from "./discovery-radius";
+import { catalogueOpeningHours, type CatalogueOpeningPeriod } from "./discovery-partners";
 
 export type LivePointsBalance = {
   available: number;
@@ -40,6 +41,7 @@ export type LiveCatalogueLocation = {
   primary: boolean;
   latitude?: number;
   longitude?: number;
+  openingHours?: readonly CatalogueOpeningPeriod[];
 };
 
 export type LiveCatalogueOffer = {
@@ -503,12 +505,14 @@ function parsePartners(value: unknown): LiveCataloguePartner[] {
     const item = record(value, "partner");
     const locations = list(item.locations, "partner locations").map((locationValue) => {
       const location = record(locationValue, "partner location");
+      const openingHours = catalogueOpeningHours(location.openingHours);
       return {
         id: text(location.id, "location id"),
         name: text(location.name, "location name"),
         address: text(location.address, "location address"),
         postcode: text(location.postcode, "location postcode"),
         primary: location.primary === true,
+        ...(openingHours !== undefined ? { openingHours } : {}),
         // Keep venue coordinates only as a valid pair. Bad/missing coordinates
         // make distance unavailable, without hiding the partner or its offers.
         ...(validDiscoveryCoordinates(location) ? {
