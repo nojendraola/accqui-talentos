@@ -13,7 +13,7 @@ import { readFile } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const MIGRATION_SHA256 = "39d1394eac7646a5db163cddbbb5ac2db57c52859d40a8df31d45babf74be2a3";
+export const MIGRATION_SHA256 = "dc1219dbcdf6aa02287ae6286daf138eb04fb77e84c2a61df0e92cad55e8dab3";
 export const ACCEPTANCE_SHA256 = "a4a678a63d3a007304ca5ca28d5156aee350c4edf0576cc52c402415060b7bfb";
 export const FOUNDATION_KEY = "messaging/001_messaging_runtime";
 export const MIGRATION_KEY = "messaging/008_rewards_essential_mail";
@@ -130,9 +130,16 @@ export function prepareArtifacts(migrationBytes, acceptanceBytes) {
     acceptanceSql: prepare(acceptanceBytes, "ROLLBACK;") });
 }
 
+// Exact legacy INSERT literals: infra/gcp/sql/001_platform_waitlist_runtime.sql
+// lines 167-169 and infra/gcp/sql/007_platform_authorisation_context.sql 141-143.
+// Preserve these raw keys; no general numeric-prefix migration namespace exists.
+const LEGACY_REGISTRY_KEYS = new Set([
+  "001_platform_waitlist_runtime", "007_platform_authorisation_context",
+]);
 export function registryDigest(keys) {
   if (!Array.isArray(keys) || keys.length < 1 || keys.length > 256
-    || keys.some((key) => typeof key !== "string" || !/^[a-z][a-z0-9_/-]{0,159}$/u.test(key))
+    || keys.some((key) => typeof key !== "string"
+      || (!/^[a-z][a-z0-9_/-]{0,159}$/u.test(key) && !LEGACY_REGISTRY_KEYS.has(key)))
     || new Set(keys).size !== keys.length) refuse("REGISTRY_INVALID");
   return sha256(JSON.stringify([...keys].sort()));
 }
@@ -214,6 +221,10 @@ export const QUERIES = Object.freeze({
     current_user AS current_user, NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles r
       WHERE (r.rolsuper OR r.rolbypassrls OR r.rolcreatedb OR r.rolcreaterole OR r.rolreplication)
       AND pg_catalog.pg_has_role(current_user, r.oid, 'MEMBER')) AS least_privilege`,
+  // Preserve direct ownership. The sole alternate tuple is the documented
+  // staging restore owner with an inherit-only edge, never a SET ROLE path.
+  // Existing foundation tables must not FORCE RLS: inherited ownership alone
+  // would not supply that separate DML authority. New 008 objects stay IAM-owned.
   foundation: `SELECT
     pg_catalog.to_regnamespace('accqui_runtime') IS NOT NULL AS schema_exists,
     pg_catalog.to_regclass('accqui_runtime.schema_migrations') IS NOT NULL AS registry_exists,
@@ -221,12 +232,71 @@ export const QUERIES = Object.freeze({
       WHERE n.nspname='public' AND c.relkind='r' AND c.relname IN
         ('email_outbox','email_sends','email_suppressions','email_template_overrides','notifications')) AS foundation_tables,
     NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
-      WHERE ((n.nspname='accqui_runtime' AND c.relname='schema_migrations')
-        OR (n.nspname='public' AND c.relname IN ('email_outbox','email_sends','email_suppressions',
-          'email_template_overrides','notifications')))
-        AND c.relowner <> (SELECT oid FROM pg_catalog.pg_roles WHERE rolname=current_user))
-      AND EXISTS (SELECT 1 FROM pg_catalog.pg_namespace
-        WHERE nspname='accqui_runtime' AND nspowner=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname=current_user)) AS owners_match`,
+      WHERE n.nspname='public' AND c.relname IN ('email_outbox','email_sends','email_suppressions',
+        'email_template_overrides','notifications') AND c.relforcerowsecurity)
+    AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles existing_runtime
+      WHERE existing_runtime.rolname IN ('accqui-platform-runtime-stg@accqui-rewards-production.iam',
+        'accqui-platform-runtime-prod@accqui-rewards-production.iam')
+        AND (existing_runtime.rolsuper OR existing_runtime.rolbypassrls OR existing_runtime.rolcreatedb
+          OR existing_runtime.rolcreaterole OR existing_runtime.rolreplication
+          OR EXISTS (SELECT 1 FROM pg_catalog.pg_roles migrator
+            WHERE migrator.rolname=current_user
+              AND pg_catalog.pg_has_role(existing_runtime.oid, migrator.oid, 'MEMBER'))
+          OR EXISTS (SELECT 1 FROM pg_catalog.pg_namespace foundation_schema
+            WHERE foundation_schema.nspname='accqui_runtime'
+              AND pg_catalog.pg_has_role(existing_runtime.oid, foundation_schema.nspowner, 'MEMBER'))
+          OR EXISTS (SELECT 1 FROM pg_catalog.pg_roles inherited
+            WHERE inherited.rolname<>existing_runtime.rolname
+              AND pg_catalog.pg_has_role(existing_runtime.oid, inherited.oid, 'MEMBER')
+              AND (inherited.rolsuper OR inherited.rolbypassrls OR inherited.rolcreatedb
+                OR inherited.rolcreaterole OR inherited.rolreplication))
+          OR EXISTS (SELECT 1 FROM pg_catalog.pg_class mail_table
+            JOIN pg_catalog.pg_namespace mail_schema ON mail_schema.oid=mail_table.relnamespace
+            WHERE mail_schema.nspname='public' AND mail_table.relname IN ('email_outbox','email_sends')
+              AND pg_catalog.has_table_privilege(existing_runtime.oid, mail_table.oid,
+                'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER'))))
+    AND (
+      (NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+        WHERE ((n.nspname='accqui_runtime' AND c.relname='schema_migrations')
+          OR (n.nspname='public' AND c.relname IN ('email_outbox','email_sends','email_suppressions',
+            'email_template_overrides','notifications')))
+          AND c.relowner <> (SELECT oid FROM pg_catalog.pg_roles WHERE rolname=current_user))
+        AND EXISTS (SELECT 1 FROM pg_catalog.pg_namespace
+          WHERE nspname='accqui_runtime' AND nspowner=(SELECT oid FROM pg_catalog.pg_roles WHERE rolname=current_user)))
+      OR (
+        current_database()='accqui_platform'
+        AND current_user='accqui-platform-migrate-stg@accqui-rewards-production.iam'
+        AND session_user='accqui-platform-migrate-stg@accqui-rewards-production.iam'
+        AND EXISTS (SELECT 1 FROM pg_catalog.pg_roles owner_role
+          JOIN pg_catalog.pg_roles migrator ON migrator.rolname=current_user
+          JOIN pg_catalog.pg_roles runtime_role ON runtime_role.rolname='accqui-platform-runtime-stg@accqui-rewards-production.iam'
+          WHERE owner_role.rolname='accqui-platform-schema-owner-stg'
+            AND NOT (owner_role.rolcanlogin OR owner_role.rolinherit OR owner_role.rolsuper
+              OR owner_role.rolbypassrls OR owner_role.rolcreatedb OR owner_role.rolcreaterole OR owner_role.rolreplication)
+            AND NOT (runtime_role.rolsuper OR runtime_role.rolbypassrls OR runtime_role.rolcreatedb
+              OR runtime_role.rolcreaterole OR runtime_role.rolreplication)
+            AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members WHERE member=owner_role.oid)
+            AND (SELECT count(*) FROM pg_catalog.pg_auth_members
+              WHERE member=migrator.oid AND roleid=owner_role.oid)=1
+            AND EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members edge
+              WHERE edge.member=migrator.oid AND edge.roleid=owner_role.oid
+                AND edge.inherit_option AND NOT edge.set_option AND NOT edge.admin_option)
+            AND pg_catalog.pg_has_role(migrator.oid, owner_role.oid, 'USAGE')
+            AND NOT pg_catalog.pg_has_role(migrator.oid, owner_role.oid, 'SET')
+            AND EXISTS (SELECT 1 FROM pg_catalog.pg_namespace
+              WHERE nspname='accqui_runtime' AND nspowner=owner_role.oid)
+            AND EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+              WHERE n.nspname='accqui_runtime' AND c.relname='schema_migrations' AND c.relkind='r'
+                AND c.relowner=migrator.oid)
+            AND (SELECT count(*) FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+              WHERE n.nspname='public' AND c.relkind='r' AND c.relname IN ('email_outbox','email_sends',
+                'email_suppressions','email_template_overrides','notifications'))=5
+            AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+              WHERE n.nspname='public' AND c.relname IN ('email_outbox','email_sends','email_suppressions',
+                'email_template_overrides','notifications')
+                AND (c.relowner<>owner_role.oid OR c.relkind<>'r' OR NOT c.relrowsecurity OR c.relforcerowsecurity)))
+      )
+    ) AS owners_match`,
   registry: "SELECT migration_key FROM accqui_runtime.schema_migrations ORDER BY migration_key LIMIT 257",
   objects: `SELECT
     (SELECT count(*)::int FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace

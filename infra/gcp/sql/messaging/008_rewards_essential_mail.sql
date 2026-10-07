@@ -16,6 +16,8 @@ SET LOCAL statement_timeout = '30s';
 DO $target$
 DECLARE
   v_owner oid;
+  v_shared_owner oid;
+  v_split boolean := false;
   v_runtime text;
 BEGIN
   IF pg_catalog.current_database() <> 'accqui_platform'
@@ -27,6 +29,9 @@ BEGIN
     OR pg_catalog.to_regclass('accqui_runtime.schema_migrations') IS NULL
     OR pg_catalog.to_regclass('public.email_outbox') IS NULL
     OR pg_catalog.to_regclass('public.email_sends') IS NULL
+    OR pg_catalog.to_regclass('public.email_suppressions') IS NULL
+    OR pg_catalog.to_regclass('public.email_template_overrides') IS NULL
+    OR pg_catalog.to_regclass('public.notifications') IS NULL
   THEN
     RAISE EXCEPTION 'Rewards essential mail target mismatch' USING ERRCODE = '42501';
   END IF;
@@ -36,17 +41,60 @@ BEGIN
       AND NOT role.rolbypassrls AND NOT role.rolcreatedb
       AND NOT role.rolcreaterole AND NOT role.rolreplication;
   IF v_owner IS NULL
-    OR (SELECT schema.nspowner FROM pg_catalog.pg_namespace AS schema
-      WHERE schema.nspname = 'accqui_runtime') IS DISTINCT FROM v_owner
+    OR (SELECT relation.relowner FROM pg_catalog.pg_class AS relation
+      WHERE relation.oid = 'accqui_runtime.schema_migrations'::regclass) IS DISTINCT FROM v_owner
+    OR NOT EXISTS (SELECT 1 FROM accqui_runtime.schema_migrations
+      WHERE migration_key = 'messaging/001_messaging_runtime')
+  THEN
+    RAISE EXCEPTION 'Rewards essential mail owner or foundation mismatch'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT schema.nspowner INTO v_shared_owner FROM pg_catalog.pg_namespace AS schema
+    WHERE schema.nspname = 'accqui_runtime';
+  IF v_shared_owner IS DISTINCT FROM v_owner THEN
+    -- The accepted staging restore retains a non-login inherited owner for
+    -- shared objects. New registry/binding/routine objects remain IAM owned.
+    -- This is one exact model, never an arbitrary role-membership fallback.
+    v_split := true;
+    IF current_user <> 'accqui-platform-migrate-stg@accqui-rewards-production.iam'
+      OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class AS relation
+        WHERE relation.oid = 'accqui_runtime.schema_migrations'::regclass
+          AND relation.relkind = 'r' AND relation.relowner = v_owner)
+      OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles AS role
+        WHERE role.oid = v_shared_owner AND role.rolname = 'accqui-platform-schema-owner-stg'
+          AND NOT role.rolcanlogin AND NOT role.rolinherit AND NOT role.rolsuper
+          AND NOT role.rolbypassrls AND NOT role.rolcreatedb
+          AND NOT role.rolcreaterole AND NOT role.rolreplication)
+      OR EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members AS membership
+        WHERE membership.member = v_shared_owner)
+      OR (SELECT pg_catalog.count(*) FROM pg_catalog.pg_auth_members AS membership
+        WHERE membership.roleid = v_shared_owner AND membership.member = v_owner) <> 1
+      OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members AS membership
+        WHERE membership.roleid = v_shared_owner AND membership.member = v_owner
+          AND membership.inherit_option AND NOT membership.set_option AND NOT membership.admin_option)
+      OR NOT pg_catalog.pg_has_role(current_user, v_shared_owner, 'USAGE')
+      OR pg_catalog.pg_has_role(current_user, v_shared_owner, 'SET')
+      OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles AS role
+        WHERE role.rolname = 'accqui-platform-runtime-stg@accqui-rewards-production.iam'
+          AND NOT role.rolsuper AND NOT role.rolbypassrls AND NOT role.rolcreatedb
+          AND NOT role.rolcreaterole AND NOT role.rolreplication)
+    THEN
+      RAISE EXCEPTION 'Rewards essential mail owner or foundation mismatch'
+        USING ERRCODE = '42501';
+    END IF;
+  END IF;
+
+  IF v_shared_owner IS NULL
     OR EXISTS (
       SELECT 1 FROM pg_catalog.pg_class AS relation
       WHERE relation.oid IN (
-        'accqui_runtime.schema_migrations'::regclass,
-        'public.email_outbox'::regclass, 'public.email_sends'::regclass
-      ) AND relation.relowner <> v_owner
+        'public.email_outbox'::regclass, 'public.email_sends'::regclass,
+        'public.email_suppressions'::regclass, 'public.email_template_overrides'::regclass,
+        'public.notifications'::regclass
+      ) AND (relation.relowner <> v_shared_owner OR relation.relkind <> 'r'
+        OR relation.relforcerowsecurity OR (v_split AND NOT relation.relrowsecurity))
     )
-    OR NOT EXISTS (SELECT 1 FROM accqui_runtime.schema_migrations
-      WHERE migration_key = 'messaging/001_messaging_runtime')
   THEN
     RAISE EXCEPTION 'Rewards essential mail owner or foundation mismatch'
       USING ERRCODE = '42501';
@@ -65,6 +113,7 @@ BEGIN
       IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = v_runtime
         AND (rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolreplication))
         OR pg_catalog.pg_has_role(v_runtime, v_owner, 'MEMBER')
+        OR pg_catalog.pg_has_role(v_runtime, v_shared_owner, 'MEMBER')
         OR EXISTS (SELECT 1 FROM pg_catalog.pg_roles AS inherited
           WHERE inherited.rolname <> v_runtime
             AND pg_catalog.pg_has_role(v_runtime, inherited.oid, 'MEMBER')

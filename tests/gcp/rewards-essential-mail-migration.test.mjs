@@ -250,6 +250,40 @@ test("registry digest is order-independent and pinned over the complete bounded 
   assert.throws(() => assertRegistryState(keys, registryDigest(keys), true), codeIs("MIGRATION_POSTCONDITION"));
 });
 
+test("only the two documented legacy registry keys retain their raw sorted hash", () => {
+  const registry = [FOUNDATION_KEY, "001_platform_waitlist_runtime", "007_platform_authorisation_context"];
+  const digest = "9c8a8dd3dbac43c63c7492f52c74117f1d2cc844afe9766b0136c0bbdef3f2b3";
+  assert.equal(registryDigest(registry), digest);
+  assert.equal(registryDigest([...registry].reverse()), digest);
+  assert.equal(assertRegistryState(registry, digest), digest);
+  const applied = [...registry, MIGRATION_KEY];
+  assert.equal(assertRegistryState(applied, registryDigest(applied), true), registryDigest(applied));
+  assert.throws(() => assertRegistryState(registry, registryDigest(keys)), codeIs("REGISTRY_MISMATCH"));
+});
+
+test("legacy registry exceptions do not admit nearby, uppercase, suffixed or arbitrary numeric keys", () => {
+  for (const key of [
+    "000_platform_waitlist_runtime", "002_platform_waitlist_runtime", "001_platform_waitlist_runtim",
+    "001_Platform_waitlist_runtime", "001_platform_waitlist_runtime_extra", "001_platform_waitlist_runtime/extra",
+    "007_platform_authorization_context", "007_Platform_authorisation_context",
+    "007_platform_authorisation_context_v2", "007_platform_authorisation_context/extra",
+    "007_platform_authorisation_context ", "001_platform_waitlist_runtime\n", "001", "999_unreviewed_migration",
+  ]) assert.throws(() => registryDigest([...keys, key]), codeIs("REGISTRY_INVALID"), key);
+});
+
+test("documented legacy keys survive the complete mocked preflight and postcondition registry checks", async () => {
+  const registry = [FOUNDATION_KEY, "001_platform_waitlist_runtime", "007_platform_authorisation_context"];
+  const env = { ...boundaryEnv(), [TARGETS.staging.registryEnv]: registryDigest(registry) };
+  const mock = mockRuntime(env, { query: (sql, { applied }) => sql === QUERIES.registry
+    ? { rows: (applied ? [...registry, MIGRATION_KEY] : registry).map(migration_key => ({ migration_key })) }
+    : undefined });
+  const result = await mock.run();
+  assert.equal(result.status, "accepted");
+  assert.equal(result.receipt.registryBeforeSha256, registryDigest(registry));
+  assert.equal(result.receipt.registryAfterSha256, registryDigest([...registry, MIGRATION_KEY]));
+  cleanupWasComplete(mock);
+});
+
 test("successful staging receipt must bind reviewed artifacts, exact target, rollback and bounded counts", () => {
   const raw = JSON.stringify(stagingReceipt());
   assert.deepEqual(validateStagingReceipt(raw, sha256(raw), now), { sha256: sha256(raw) });
@@ -360,6 +394,89 @@ test("connection failure closes pool and connector without printing driver error
   assert.equal(result.code, "RUN_FAILED");
   assert.doesNotMatch(JSON.stringify(result), /sensitive/u);
   assert.deepEqual(mock.calls.filter(([name]) => ["end", "close"].includes(name)), [["end"], ["close"]]);
+});
+
+test("fixed foundation catalog contract admits only direct or exact inherit-only staging ownership", () => {
+  const sql = QUERIES.foundation.replace(/\s+/gu, " ");
+  // Catalog predicate structure only; mocks below do not execute PostgreSQL.
+  const split = sql.slice(sql.indexOf("OR ( current_database()='accqui_platform'"));
+  assert.ok(split.length < sql.length, "an explicit split-owner branch exists");
+  const ownershipModes = sql.indexOf("AND ( (NOT EXISTS");
+  assert.ok(ownershipModes > 0, "common refusals precede both ownership branches");
+  const common = sql.slice(0, ownershipModes);
+  for (const condition of [
+    "NOT EXISTS (SELECT 1 FROM pg_catalog.pg_roles existing_runtime",
+    "existing_runtime.rolname IN ('accqui-platform-runtime-stg@accqui-rewards-production.iam', 'accqui-platform-runtime-prod@accqui-rewards-production.iam')",
+    "existing_runtime.rolsuper OR existing_runtime.rolbypassrls OR existing_runtime.rolcreatedb OR existing_runtime.rolcreaterole OR existing_runtime.rolreplication",
+    "migrator.rolname=current_user AND pg_catalog.pg_has_role(existing_runtime.oid, migrator.oid, 'MEMBER')",
+    "foundation_schema.nspname='accqui_runtime' AND pg_catalog.pg_has_role(existing_runtime.oid, foundation_schema.nspowner, 'MEMBER')",
+    "inherited.rolname<>existing_runtime.rolname AND pg_catalog.pg_has_role(existing_runtime.oid, inherited.oid, 'MEMBER')",
+    "inherited.rolsuper OR inherited.rolbypassrls OR inherited.rolcreatedb OR inherited.rolcreaterole OR inherited.rolreplication",
+    "mail_schema.nspname='public' AND mail_table.relname IN ('email_outbox','email_sends')",
+    "pg_catalog.has_table_privilege(existing_runtime.oid, mail_table.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')",
+  ]) assert.ok(common.includes(condition), condition);
+  for (const condition of [
+    "current_user='accqui-platform-migrate-stg@accqui-rewards-production.iam'",
+    "session_user='accqui-platform-migrate-stg@accqui-rewards-production.iam'",
+    "owner_role.rolname='accqui-platform-schema-owner-stg'",
+    "runtime_role.rolname='accqui-platform-runtime-stg@accqui-rewards-production.iam'",
+    "NOT (owner_role.rolcanlogin OR owner_role.rolinherit OR owner_role.rolsuper OR owner_role.rolbypassrls OR owner_role.rolcreatedb OR owner_role.rolcreaterole OR owner_role.rolreplication)",
+    "NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members WHERE member=owner_role.oid)",
+    "WHERE member=migrator.oid AND roleid=owner_role.oid)=1",
+    "edge.inherit_option AND NOT edge.set_option AND NOT edge.admin_option",
+    "pg_catalog.pg_has_role(migrator.oid, owner_role.oid, 'USAGE')",
+    "NOT pg_catalog.pg_has_role(migrator.oid, owner_role.oid, 'SET')",
+    "nspname='accqui_runtime' AND nspowner=owner_role.oid",
+    "c.relname='schema_migrations' AND c.relkind='r' AND c.relowner=migrator.oid",
+    "AND c.relkind='r' AND c.relname IN ('email_outbox','email_sends', 'email_suppressions','email_template_overrides','notifications'))=5",
+    "c.relowner<>owner_role.oid OR c.relkind<>'r' OR NOT c.relrowsecurity OR c.relforcerowsecurity",
+  ]) assert.ok(split.includes(condition), condition);
+  assert.doesNotMatch(split, /schema-owner-prod|migrate-prod|\$[0-9]/u);
+  assert.match(sql, /'email_outbox','email_sends','email_suppressions', 'email_template_overrides','notifications'\) AND c\.relforcerowsecurity/u);
+  assert.match(sql, /c\.relowner <> \(SELECT oid FROM pg_catalog\.pg_roles WHERE rolname=current_user\)/u);
+  assert.match(sql, /nspowner=\(SELECT oid FROM pg_catalog\.pg_roles WHERE rolname=current_user\)/u);
+  assert.match(sql, /\) AS owners_match$/u);
+  assert.doesNotMatch(sql, /\b(?:GRANT|REVOKE|ALTER|SET ROLE)\b/u);
+});
+
+test("mocked direct and exact staging foundation approvals retain the existing boolean result shape", async () => {
+  for (const [model, env] of [["direct staging", boundaryEnv()], ["direct production", productionEnv()],
+    ["documented split staging", boundaryEnv()]]) {
+    const mock = mockRuntime(env, { query: (sql) => sql === QUERIES.foundation
+      ? { rows: [{ schema_exists: true, registry_exists: true, foundation_tables: 5, owners_match: true }] } : undefined });
+    const result = await mock.run();
+    assert.equal(result.status, "accepted", model);
+    assert.equal(mock.queries.filter(sql => sql === QUERIES.foundation).length, 1, model);
+    assert.ok(mock.queries.indexOf(QUERIES.foundation) < mock.queries.indexOf(artifacts.migrationSql), model);
+    assert.equal(mock.calls.find(([name]) => name === "pool")[1].user, env.ACCQUI_PLATFORM_SQL_USER, model);
+    assert.equal(mock.queries.some(sql => /^\s*(?:SET ROLE|GRANT|ALTER OWNER)\b/u.test(sql)), false, model);
+    cleanupWasComplete(mock);
+  }
+});
+
+test("refused or indeterminate catalog owner decisions cannot reach registry reads or mutation", async () => {
+  // Each role/edge/RLS rejection is folded by the fixed query into false; the
+  // caller must never replace that decision with truthiness or membership.
+  for (const owners_match of [false, null, undefined, 1, "true"]) {
+    const mock = mockRuntime(boundaryEnv(), { query: (sql) => sql === QUERIES.foundation
+      ? { rows: [{ schema_exists: true, registry_exists: true, foundation_tables: 5, owners_match }] } : undefined });
+    const result = await mock.run();
+    assert.equal(result.code, "FOUNDATION_INVALID");
+    assert.equal(result.migrationOutcome, "not_started");
+    assert.equal(mock.queries.includes(QUERIES.registry), false);
+    assert.equal(mock.queries.includes(artifacts.migrationSql), false);
+    assert.equal(mock.queries.includes(artifacts.acceptanceSql), false);
+    cleanupWasComplete(mock);
+  }
+});
+
+test("staging split ownership cannot substitute staging SQL identity in a production job", async () => {
+  const mock = mockRuntime(productionEnv(), { query: (sql) => sql === QUERIES.identity
+    ? { rows: [{ database: TARGETS.production.database, session_user: TARGETS.staging.sqlUser,
+      current_user: TARGETS.staging.sqlUser, least_privilege: true }] } : undefined });
+  assert.equal((await mock.run()).code, "DATABASE_IDENTITY_MISMATCH");
+  assert.equal(mock.queries.includes(QUERIES.foundation), false);
+  assert.equal(mock.queries.includes(artifacts.migrationSql), false);
 });
 
 for (const [name, sql, row, code] of [

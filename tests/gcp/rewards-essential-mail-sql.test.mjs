@@ -9,7 +9,7 @@ const migration = readFileSync(new URL("008_rewards_essential_mail.sql", directo
 const acceptance = readFileSync(new URL("009_rewards_essential_mail_acceptance.sql", directory), "utf8");
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 // Review pin: intentional SQL changes require independent re-review and a new pin.
-const reviewedMigrationSha256 = "39d1394eac7646a5db163cddbbb5ac2db57c52859d40a8df31d45babf74be2a3";
+const reviewedMigrationSha256 = "dc1219dbcdf6aa02287ae6286daf138eb04fb77e84c2a61df0e92cad55e8dab3";
 const names = ["enqueue", "claim", "settle", "audit"];
 const signatures = [
   "messaging_rewards_essential_enqueue(text,uuid,text,jsonb,timestamptz)",
@@ -29,6 +29,11 @@ test("v1 SQL is pinned, additive and refuses overwrite or duplicate application"
   assert.match(migration, /VALUES \('messaging\/008_rewards_essential_mail'\)/u);
   assert.match(migration, /COMMIT;\s*$/u);
   assert.doesNotMatch(migration, /CREATE OR REPLACE|IF NOT EXISTS|ON CONFLICT|ALTER TABLE public\.|DROP |DELETE FROM/iu);
+});
+
+test("ownership compatibility leaves every delivery and settlement byte unchanged", () => {
+  const delivery = migration.slice(migration.indexOf("CREATE TABLE accqui_runtime.rewards_essential_mail"));
+  assert.equal(digest(delivery), "c15f55ca1e7cb8d739ace5cbf747719d9cd630ca350a21e5219f5d4d2dc48d13");
 });
 
 test("exactly four execute-only SECURITY DEFINER functions with private search paths", () => {
@@ -125,6 +130,11 @@ test("acceptance is rollback-only, fixture-bound and includes excluded-queue and
 // instance is admitted; no DATABASE_URL, cloud credential or production fallback.
 const enabled = process.env.REWARDS_ESSENTIAL_MAIL_LOCAL_POSTGRES === "1";
 const port = process.env.REWARDS_ESSENTIAL_MAIL_LOCAL_PORT;
+const ownershipOption = process.env.REWARDS_ESSENTIAL_MAIL_TEST_OWNERSHIP;
+if (ownershipOption !== undefined && ownershipOption !== "staging-split") {
+  throw new Error("Expected absent or exact staging-split local ownership fixture.");
+}
+const ownership = ownershipOption ?? "direct";
 if (enabled && (!/^[1-9]\d{0,4}$/u.test(port ?? "") || Number(port) > 65535)) {
   throw new Error("Expected disposable loopback PostgreSQL port.");
 }
@@ -132,6 +142,9 @@ const migrationRole = "accqui-platform-migrate-stg@accqui-rewards-production.iam
 const productionMigrationRole = "accqui-platform-migrate-prod@accqui-rewards-production.iam";
 const runtimeRole = "accqui-platform-runtime-stg@accqui-rewards-production.iam";
 const productionRuntimeRole = "accqui-platform-runtime-prod@accqui-rewards-production.iam";
+const schemaOwnerRole = "accqui-platform-schema-owner-stg";
+const sharedTables = ["email_outbox", "email_sends", "email_suppressions", "email_template_overrides", "notifications"];
+const tableList = sharedTables.map((name) => `'${name}'`).join(",");
 const stripPsql = (sql) => sql.replace(/^\\set ON_ERROR_STOP on\s*/u, "");
 const invalid = (error) => error.code === "22023";
 const denied = (error) => error.code === "42501";
@@ -139,7 +152,7 @@ const futureCutoff = () => new Date(Date.now() + 86400000);
 const cutoff = () => new Date(Date.now() - 60000);
 const key = () => digest(randomUUID());
 
-describe("Rewards essential mail: disposable PG17, actual restricted identities", { skip: !enabled }, () => {
+describe(`Rewards essential mail: disposable PG17, ${ownership} ownership, actual restricted identities`, { skip: !enabled }, () => {
   let Client;
   let admin, migrator, runtime, productionRuntime, outsider, secondRuntime, locker;
   let sharedBefore;
@@ -157,10 +170,18 @@ describe("Rewards essential mail: disposable PG17, actual restricted identities"
       ORDER BY p.proname,p.oid`)).rows,
     columns: (await admin.query(`SELECT table_name,column_name,data_type,is_nullable,column_default
       FROM information_schema.columns WHERE table_schema='public'
-      AND table_name IN ('email_outbox','email_sends') ORDER BY table_name,ordinal_position`)).rows,
-    acl: (await admin.query(`SELECT relname,relacl::text AS acl,relrowsecurity,relforcerowsecurity
-      FROM pg_class WHERE oid IN ('public.email_outbox'::regclass,'public.email_sends'::regclass)
-      ORDER BY relname`)).rows,
+      AND table_name IN (${tableList}) ORDER BY table_name,ordinal_position`)).rows,
+    acl: (await admin.query(`SELECT c.relname,c.relacl::text AS acl,c.relrowsecurity,c.relforcerowsecurity,
+      pg_get_userbyid(c.relowner) AS owner FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public' AND c.relname IN (${tableList}) ORDER BY c.relname`)).rows,
+    policies: (await admin.query(`SELECT c.relname,p.polname,p.polcmd,p.polpermissive,p.polroles::text AS roles,
+      pg_get_expr(p.polqual,p.polrelid) AS using_expression,pg_get_expr(p.polwithcheck,p.polrelid) AS check_expression
+      FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public' AND c.relname IN (${tableList}) ORDER BY c.relname,p.polname`)).rows,
+    owners: (await admin.query(`SELECT 'schema' AS kind,pg_get_userbyid(nspowner) AS owner
+      FROM pg_namespace WHERE nspname='accqui_runtime'
+      UNION ALL SELECT 'registry',pg_get_userbyid(relowner)
+      FROM pg_class WHERE oid='accqui_runtime.schema_migrations'::regclass ORDER BY kind`)).rows,
   });
   const enqueue = async (deliveryKey, entity = randomUUID(), vars = { synthetic: "TEST" },
     recipient = "test@example.invalid", client = runtime) => (await client.query(
@@ -193,6 +214,27 @@ describe("Rewards essential mail: disposable PG17, actual restricted identities"
     await assert.rejects(migrator.query(stripPsql(migration)), denied);
     await migrator.query("ROLLBACK");
     await migrator.query(stripPsql(readFileSync(new URL("001_messaging_runtime.sql", directory), "utf8")));
+    if (ownership === "staging-split") {
+      await admin.query(`CREATE ROLE "${schemaOwnerRole}" NOLOGIN NOINHERIT NOSUPERUSER
+        NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+        GRANT "${schemaOwnerRole}" TO "${migrationRole}" WITH INHERIT TRUE, SET FALSE, ADMIN FALSE;
+        ALTER SCHEMA accqui_runtime OWNER TO "${schemaOwnerRole}"`);
+      for (const table of sharedTables) {
+        await admin.query(`ALTER TABLE public.${table} OWNER TO "${schemaOwnerRole}";
+          ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY`);
+      }
+      // Match the observed policy counts without copying live predicates. All
+      // synthetic policies deny rows; inherited non-FORCE ownership must be
+      // the authority that permits the unchanged SECURITY DEFINER mail flow.
+      await admin.query(`CREATE POLICY fixture_suppression ON public.email_suppressions
+        TO essential_mail_outsider USING(false) WITH CHECK(false);
+        CREATE POLICY fixture_select ON public.email_template_overrides FOR SELECT TO essential_mail_outsider USING(false);
+        CREATE POLICY fixture_insert ON public.email_template_overrides FOR INSERT TO essential_mail_outsider WITH CHECK(false);
+        CREATE POLICY fixture_update ON public.email_template_overrides FOR UPDATE TO essential_mail_outsider USING(false) WITH CHECK(false);
+        CREATE POLICY fixture_delete ON public.email_template_overrides FOR DELETE TO essential_mail_outsider USING(false);
+        CREATE POLICY fixture_select ON public.notifications FOR SELECT TO essential_mail_outsider USING(false);
+        CREATE POLICY fixture_update ON public.notifications FOR UPDATE TO essential_mail_outsider USING(false) WITH CHECK(false)`);
+    }
     sharedBefore = await sharedSnapshot();
     for (const defaultGrant of [
       "GRANT EXECUTE ON FUNCTIONS TO essential_mail_outsider",
@@ -205,7 +247,6 @@ describe("Rewards essential mail: disposable PG17, actual restricted identities"
       assert.equal((await admin.query("SELECT to_regclass('accqui_runtime.rewards_essential_mail') AS relation")).rows[0].relation, null);
       assert.deepEqual(await sharedSnapshot(), sharedBefore);
     }
-    await migrator.query(stripPsql(migration));
     runtime = await localClient(runtimeRole);
     productionRuntime = await localClient(productionRuntimeRole);
     outsider = await localClient("essential_mail_outsider");
@@ -216,7 +257,145 @@ describe("Rewards essential mail: disposable PG17, actual restricted identities"
     for (const client of connected.reverse()) { try { await client.end(); } catch { /* Synthetic teardown only. */ } }
   });
 
+  // Mutate only the new disposable cluster's fixed catalog objects. The
+  // restricted migration's failed transaction is rolled back, every catalog
+  // mutation is restored in finally, and the complete foundation is compared.
+  const expectedOwner = ownership === "staging-split" ? schemaOwnerRole : migrationRole;
+  const runnerRefusesFoundation = async () => {
+    try {
+      assert.equal((await migrator.query(QUERIES.foundation)).rows[0].owners_match, false,
+        "Actual runner foundation query must refuse the same invalid tuple");
+    } catch (error) {
+      // Revoking effective owner USAGE can deny explicit regclass lookup;
+      // this is an actual fail-closed catalog permission refusal, not a grant
+      // added merely to keep the malformed fixture queryable.
+      if (error.code !== "42501") throw error;
+    }
+  };
+  const catalogRefusal = (name, mutation, restore, splitOnly = false) => {
+    it(`refuses ${name} before008 and restores the synthetic foundation`,
+      { skip: splitOnly && ownership !== "staging-split" }, async () => {
+        try {
+          await admin.query(mutation);
+          await runnerRefusesFoundation();
+          await assert.rejects(migrator.query(stripPsql(migration)), denied);
+        } finally {
+          await migrator.query("ROLLBACK");
+          await admin.query(restore);
+        }
+        assert.equal((await admin.query("SELECT to_regclass('accqui_runtime.rewards_essential_mail') AS relation")).rows[0].relation, null);
+        assert.deepEqual(await sharedSnapshot(), sharedBefore);
+        assert.equal((await migrator.query(QUERIES.foundation)).rows[0].owners_match, true);
+      });
+  };
+  for (const table of sharedTables) {
+    catalogRefusal(`mixed owner on ${table}`,
+      `ALTER TABLE public.${table} OWNER TO essential_mail_outsider`,
+      `ALTER TABLE public.${table} OWNER TO "${expectedOwner}"`);
+    catalogRefusal(`FORCE RLS on ${table}`,
+      `ALTER TABLE public.${table} FORCE ROW LEVEL SECURITY`,
+      `ALTER TABLE public.${table} NO FORCE ROW LEVEL SECURITY`);
+  }
+  catalogRefusal("non-migrator registry owner",
+    "ALTER TABLE accqui_runtime.schema_migrations OWNER TO essential_mail_outsider",
+    `ALTER TABLE accqui_runtime.schema_migrations OWNER TO "${migrationRole}"`);
+  catalogRefusal("arbitrary schema owner",
+    "ALTER SCHEMA accqui_runtime OWNER TO essential_mail_outsider",
+    `ALTER SCHEMA accqui_runtime OWNER TO "${expectedOwner}"`);
+  catalogRefusal("non-table registry in split model",
+    `ALTER TABLE accqui_runtime.schema_migrations RENAME TO fixture_schema_migrations;
+      CREATE VIEW accqui_runtime.schema_migrations AS SELECT migration_key,applied_at FROM accqui_runtime.fixture_schema_migrations;
+      ALTER VIEW accqui_runtime.schema_migrations OWNER TO "${migrationRole}"`,
+    "DROP VIEW accqui_runtime.schema_migrations; ALTER TABLE accqui_runtime.fixture_schema_migrations RENAME TO schema_migrations", true);
+  catalogRefusal("absent staging runtime in split model",
+    `ALTER ROLE "${runtimeRole}" RENAME TO essential_mail_runtime_fixture_saved`,
+    `ALTER ROLE essential_mail_runtime_fixture_saved RENAME TO "${runtimeRole}"`, true);
+  for (const [attribute, reset] of [
+    ["LOGIN", "NOLOGIN"], ["INHERIT", "NOINHERIT"], ["SUPERUSER", "NOSUPERUSER"],
+    ["BYPASSRLS", "NOBYPASSRLS"], ["CREATEDB", "NOCREATEDB"],
+    ["CREATEROLE", "NOCREATEROLE"], ["REPLICATION", "NOREPLICATION"],
+  ]) {
+    catalogRefusal(`split owner ${attribute}`,
+      `ALTER ROLE "${schemaOwnerRole}" ${attribute}`,
+      `ALTER ROLE "${schemaOwnerRole}" ${reset}`, true);
+  }
+  for (const options of ["INHERIT FALSE, SET FALSE, ADMIN FALSE", "INHERIT TRUE, SET TRUE, ADMIN FALSE", "INHERIT TRUE, SET FALSE, ADMIN TRUE"]) {
+    catalogRefusal(`split membership ${options}`,
+      `GRANT "${schemaOwnerRole}" TO "${migrationRole}" WITH ${options}`,
+      `GRANT "${schemaOwnerRole}" TO "${migrationRole}" WITH INHERIT TRUE, SET FALSE, ADMIN FALSE`, true);
+  }
+  catalogRefusal("missing split membership",
+    `REVOKE "${schemaOwnerRole}" FROM "${migrationRole}"`,
+    `GRANT "${schemaOwnerRole}" TO "${migrationRole}" WITH INHERIT TRUE, SET FALSE, ADMIN FALSE`, true);
+  catalogRefusal("split owner parent membership",
+    `GRANT essential_mail_outsider TO "${schemaOwnerRole}" WITH INHERIT FALSE, SET FALSE, ADMIN FALSE`,
+    `REVOKE essential_mail_outsider FROM "${schemaOwnerRole}"`, true);
+  catalogRefusal("indirect SET capability despite exact direct split edge",
+    `GRANT "${schemaOwnerRole}" TO essential_mail_outsider WITH INHERIT FALSE, SET TRUE, ADMIN FALSE;
+      GRANT essential_mail_outsider TO "${migrationRole}" WITH INHERIT FALSE, SET TRUE, ADMIN FALSE`,
+    `REVOKE essential_mail_outsider FROM "${migrationRole}";
+      REVOKE "${schemaOwnerRole}" FROM essential_mail_outsider`, true);
+  for (const role of [runtimeRole, productionRuntimeRole]) {
+    catalogRefusal(`${role} privileged attribute`,
+      `ALTER ROLE "${role}" BYPASSRLS`,
+      `ALTER ROLE "${role}" NOBYPASSRLS`);
+    catalogRefusal(`${role} inherited privileged role`,
+      `ALTER ROLE essential_mail_outsider BYPASSRLS;
+        GRANT essential_mail_outsider TO "${role}" WITH INHERIT FALSE, SET FALSE, ADMIN FALSE`,
+      `REVOKE essential_mail_outsider FROM "${role}";
+        ALTER ROLE essential_mail_outsider NOBYPASSRLS`);
+    for (const table of ["email_outbox", "email_sends"]) {
+      catalogRefusal(`${role} direct ${table} grant`,
+        `GRANT SELECT ON TABLE public.${table} TO "${role}"`,
+        `REVOKE SELECT ON TABLE public.${table} FROM "${role}"`);
+    }
+    catalogRefusal(`${role} migration membership`,
+      `GRANT "${migrationRole}" TO "${role}" WITH INHERIT FALSE, SET FALSE, ADMIN FALSE`,
+      `REVOKE "${migrationRole}" FROM "${role}"`);
+    catalogRefusal(`${role} split owner membership`,
+      `GRANT "${schemaOwnerRole}" TO "${role}" WITH INHERIT FALSE, SET FALSE, ADMIN FALSE`,
+      `REVOKE "${schemaOwnerRole}" FROM "${role}"`, true);
+  }
+  catalogRefusal("disabled RLS in split foundation",
+    "ALTER TABLE public.email_outbox DISABLE ROW LEVEL SECURITY",
+    "ALTER TABLE public.email_outbox ENABLE ROW LEVEL SECURITY", true);
+
+  it("refuses the staging split tuple for the production IAM actor", { skip: ownership !== "staging-split" }, async () => {
+    const productionActor = await localClient(productionMigrationRole);
+    try {
+      await admin.query(`ALTER TABLE accqui_runtime.schema_migrations OWNER TO "${productionMigrationRole}";
+        GRANT "${schemaOwnerRole}" TO "${productionMigrationRole}" WITH INHERIT TRUE, SET FALSE, ADMIN FALSE`);
+      assert.equal((await productionActor.query(QUERIES.foundation)).rows[0].owners_match, false);
+      await assert.rejects(productionActor.query(stripPsql(migration)), denied);
+    } finally {
+      await productionActor.query("ROLLBACK");
+      await admin.query(`ALTER TABLE accqui_runtime.schema_migrations OWNER TO "${migrationRole}";
+        REVOKE "${schemaOwnerRole}" FROM "${productionMigrationRole}"`);
+    }
+    assert.equal((await admin.query("SELECT to_regclass('accqui_runtime.rewards_essential_mail') AS relation")).rows[0].relation, null);
+    assert.deepEqual(await sharedSnapshot(), sharedBefore);
+    assert.equal((await migrator.query(QUERIES.foundation)).rows[0].owners_match, true);
+  });
+
+  it("proves the exact fixture owner and non-FORCE RLS capability before008", async () => {
+    const foundation = (await migrator.query(QUERIES.foundation)).rows[0];
+    assert.deepEqual(foundation, { schema_exists: true, registry_exists: true, foundation_tables: 5, owners_match: true });
+    if (ownership === "staging-split") {
+      assert.deepEqual((await migrator.query(`SELECT
+        pg_has_role(current_user,'${schemaOwnerRole}','USAGE') AS usage,
+        pg_has_role(current_user,'${schemaOwnerRole}','SET') AS can_set`)).rows,
+      [{ usage: true, can_set: false }]);
+      const frontier = (await admin.query(`SELECT c.relname,c.relrowsecurity,c.relforcerowsecurity,
+        (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid=c.oid) AS policies
+        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+        WHERE n.nspname='public' AND c.relname IN (${tableList}) ORDER BY c.relname`)).rows;
+      assert.deepEqual(frontier, sharedTables.map((name, index) => ({ relname: name, relrowsecurity: true,
+        relforcerowsecurity: false, policies: [0, 0, 1, 4, 2][index] })));
+    }
+  });
+
   it("applies v1 once without changing any shared schema, function or ACL", async () => {
+    await migrator.query(stripPsql(migration));
     assert.deepEqual(await sharedSnapshot(), sharedBefore);
     assert.deepEqual((await migrator.query(QUERIES.objects)).rows,
       [{ relations: 5, routines: 4 }]);

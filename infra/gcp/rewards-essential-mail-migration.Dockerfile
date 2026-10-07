@@ -30,7 +30,7 @@ COPY --chown=accqui:accqui infra/gcp/sql/messaging/009_rewards_essential_mail_ac
 
 # Check raw artifact bytes only. Do NOT import or execute the runner here.
 # Keep repository-relative SQL paths: the runner resolves ../../infra/gcp/sql/messaging/.
-RUN node --input-type=module -e "import { readFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; const artifacts = [ ['scripts/gcp/rewards-essential-mail-migration.mjs', 'bbb0e9fa8a28bd84b2a45693d8091138afb0d8fe2da5e7dace8cb6801d1ba873'], ['infra/gcp/sql/messaging/008_rewards_essential_mail.sql', '39d1394eac7646a5db163cddbbb5ac2db57c52859d40a8df31d45babf74be2a3'], ['infra/gcp/sql/messaging/009_rewards_essential_mail_acceptance.sql', 'a4a678a63d3a007304ca5ca28d5156aee350c4edf0576cc52c402415060b7bfb'] ]; for (const [path, expected] of artifacts) { if (createHash('sha256').update(readFileSync(path)).digest('hex') !== expected) throw new Error('ARTIFACT_CHECKSUM_MISMATCH'); }"
+RUN node --input-type=module -e "import { readFileSync } from 'node:fs'; import { createHash } from 'node:crypto'; const artifacts = [ ['scripts/gcp/rewards-essential-mail-migration.mjs', '369a14fcf190e476225f556dd4bf6598b72b1b63d49a7dbf1cc672e2bfb42840'], ['infra/gcp/sql/messaging/008_rewards_essential_mail.sql', 'dc1219dbcdf6aa02287ae6286daf138eb04fb77e84c2a61df0e92cad55e8dab3'], ['infra/gcp/sql/messaging/009_rewards_essential_mail_acceptance.sql', 'a4a678a63d3a007304ca5ca28d5156aee350c4edf0576cc52c402415060b7bfb'] ]; for (const [path, expected] of artifacts) { if (createHash('sha256').update(readFileSync(path)).digest('hex') !== expected) throw new Error('ARTIFACT_CHECKSUM_MISMATCH'); }"
 
 USER accqui
 CMD ["node", "scripts/gcp/rewards-essential-mail-migration.mjs"]

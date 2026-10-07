@@ -14,8 +14,12 @@ expiry checks, truthful pending outcomes and canonical voucher batches. Companio
 API `ola/rewards-essential-mail-authority-20261007` owns the narrow eligibility /
 monotonic status-acknowledgement bridge. Scoped local source commits; default-off and undeployed.
 567 focused web checks, 6 action checks, 2,252 Rewards boundary checks (Events
-excluded), 109 migration static/packaging checks and web TypeScript pass.
-Revised SQL passes 23 actual disposable PostgreSQL17 checks. API passes 83
+excluded), web TypeScript, current runner87 and packaging20 checks pass.
+Final SQL passed fresh PG17 direct-owner47/19 skipped and exact staging-split66/0
+skipped fixtures, including10 static checks in each run. Shared ownership/RLS/ACLs
+remain unchanged. An earlier dedicated migration image built successfully but
+its safe read-only staging gate refused the intentional split ownership; current
+pins require a rebuilt image and read-only preflight. API passes83
 synthetic authority/config/HTTP checks, whole-backend types and compilation.
 Production web build and scoped lint pass; hosted/release validation remains gated.
 Messaging008 staging/production are not applied.

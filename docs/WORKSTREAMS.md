@@ -12,10 +12,14 @@
 - One actual provider test accepted and inbox-confirmed by user; its authority
   is spent. Marketing and Events unchanged, customer sending remains off.
 - Current source passes 567 focused web checks, 6 action checks, 2,252 Rewards
-  boundary checks (Events excluded), 109 migration static/packaging checks, 23
-  actual disposable PostgreSQL17 checks, 83 API checks and whole-web/backend types.
+  boundary checks (Events excluded), current runner87/packaging20 checks,
+  PostgreSQL17 direct-owner47 passed/19 split-only skipped and staging-split66
+  passed/0 skipped (10 static checks included per run),83 API checks and types.
   API compilation, production web build and scoped lint pass. Hosted migrations/acceptance,
-  immutable images and controlled activation remain gates. See the launch receipt.
+  current compatible immutable image/read-only preflight and controlled activation
+  remain gates. The first migration image built; its read-only check exposed the
+  intentional inherited schema-owner model, now supported in source without
+  hosted ownership/grant/policy changes. See the launch receipt.
 - Three continuation agents have disjoint ownership: recovered API extension
   source in its own worktree; reminder source reader in two new API files; pure
   verified-rent contract/template in three new web files. Root owns central

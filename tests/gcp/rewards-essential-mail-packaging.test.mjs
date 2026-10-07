@@ -18,8 +18,8 @@ const paths = {
   acceptance: "infra/gcp/sql/messaging/009_rewards_essential_mail_acceptance.sql",
 };
 const pins = {
-  runner: "bbb0e9fa8a28bd84b2a45693d8091138afb0d8fe2da5e7dace8cb6801d1ba873",
-  migration: "39d1394eac7646a5db163cddbbb5ac2db57c52859d40a8df31d45babf74be2a3",
+  runner: "369a14fcf190e476225f556dd4bf6598b72b1b63d49a7dbf1cc672e2bfb42840",
+  migration: "dc1219dbcdf6aa02287ae6286daf138eb04fb77e84c2a61df0e92cad55e8dab3",
   acceptance: "a4a678a63d3a007304ca5ca28d5156aee350c4edf0576cc52c402415060b7bfb",
 };
 const image = "${_AR_HOST}/${PROJECT_ID}/${_REPO}/${_IMAGE_NAME}:${BUILD_ID}";

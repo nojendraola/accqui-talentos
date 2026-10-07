@@ -150,10 +150,10 @@ and history are outside that allowlist.
 
 | Evidence | Supplied receipt and limit |
 | --- | --- |
-| SQL `008` SHA-256 | `39d1394eac7646a5db163cddbbb5ac2db57c52859d40a8df31d45babf74be2a3` |
-| Current actual SQL checks | 23/23 passed against the revised raw pins below on disposable PostgreSQL17, including actual restricted identities, cross-key recipient holds and rollback-only acceptance. Task-owned container/network removed; no persistent volume. Earlier SQL receipts do not attest these bytes. |
+| SQL `008` SHA-256 | `dc1219dbcdf6aa02287ae6286daf138eb04fb77e84c2a61df0e92cad55e8dab3` |
+| Current actual SQL checks | Final frozen SQL passed on two separate fresh PostgreSQL17 clusters: direct ownership47 passed/19 split-only skipped; exact staging split ownership66 passed/0 skipped. Each includes10 static checks plus actual restricted identities, paired catalog/SQL refusal tests, cross-key recipient holds and rollback-only acceptance. Both task-owned containers/networks removed; no persistent volume. Earlier SQL receipts do not attest these bytes. |
 | Current integration mocked checks | 567 passed across 7 focused mail/Offers Desk client files; 6 focused Offers Desk action checks also passed. Offline/synthetic only. |
-| Migration runner / packaging / SQL static checks | 109 passed; actual PostgreSQL acceptance above is recorded separately. |
+| Migration runner / packaging / SQL static checks | Current runner87 focused mocked/source checks and packaging20 checks passed; the10 SQL static checks are also included in each PG run above. Actual PostgreSQL acceptance is recorded separately. |
 | Rewards boundary checks | 2,252 passed across 123 files with the Events test excluded. No broader Events validation is claimed. |
 | Web TypeScript | Whole-web no-emit check passed after integration. |
 | Web production build / lint | Passed with explicit Rewards surface and Identity Platform browser mode; scoped lint passed. |
@@ -181,8 +181,37 @@ Main/Careers legacy sender and status behavior remain unchanged.
 The runner and dedicated image packaging are integrated locally: pinned raw SQL,
 exact migration actor/target/registry, no automatic replay, separate staging and
 production authority, and production staging-receipt plus backup/restore gates.
-Packaging requires an explicitly reviewed Node22 image digest; no image has been
-built or pushed. Staging migration approval is still outstanding.
+The first seven-file build from source `90a7af5` succeeded as Cloud Build
+`72a4aeff-89a7-43dc-aa1b-6106edea8610`, producing dedicated image
+`sha256:a9cedf494bd8a240ed62b328b2deaf6c681b9228ff9e1786c1b1807a6349735e`
+using reviewed Node22 base
+`node:22-bookworm-slim@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392`.
+That image is superseded for staging: its read-only preflight safely refused the
+existing split ownership before any database mutation. A rebuilt image containing
+the current raw pins and successful read-only preflight are required before the
+separately approved staging migration. The first build does not attest these new
+bytes. Staging migration approval is still outstanding.
+
+The read-only audit established the intentional staging restore model from
+`infra/gcp/sql/staging/000_platform_schema_ownership.sql`: the schema and five
+shared messaging tables belong to `accqui-platform-schema-owner-stg`, an exact
+non-login, non-inheriting, non-privileged role with no parent membership. The IAM
+migrator owns the registry, inherits the owner through the sole direct edge with
+INHERIT true / SET false / ADMIN false, and cannot SET the owner through any path.
+Runtime has no membership in either owner or migrator. The five shared tables
+retain RLS enabled, non-FORCE and their existing policies. No ownership, role,
+shared-table grant or policy change was made.
+
+SQL008 and the runner now admit this exact staging tuple; arbitrary/mixed owners,
+missing runtime, privilege escalation, inherited or indirect SET capability and
+changed RLS refuse. Production retains direct IAM ownership. New008 binding and
+four private functions remain IAM-owned with FORCE RLS and execute-only runtime
+access. Every byte from the binding definition through delivery, settlement and
+registration remains unchanged. The runner also preserves exactly two historical
+registry literals (`001_platform_waitlist_runtime` and
+`007_platform_authorisation_context`) proven by their original SQL INSERTs; it
+adds no general numeric-key namespace and rewrites no registry rows.
+
 
 ## Open release gates — in order
 
@@ -271,9 +300,9 @@ keys, preserved pending form keys and lost final-status acknowledgement.
 
 Current raw pins (earlier SQL/migrator receipts do not attest these changed bytes):
 
-- 008: `39d1394eac7646a5db163cddbbb5ac2db57c52859d40a8df31d45babf74be2a3`
+- 008: `dc1219dbcdf6aa02287ae6286daf138eb04fb77e84c2a61df0e92cad55e8dab3`
 - rollback-only 009: `a4a678a63d3a007304ca5ca28d5156aee350c4edf0576cc52c402415060b7bfb`
-- runner: `bbb0e9fa8a28bd84b2a45693d8091138afb0d8fe2da5e7dace8cb6801d1ba873`
+- runner: `369a14fcf190e476225f556dd4bf6598b72b1b63d49a7dbf1cc672e2bfb42840`
 
 Current genuine-dependency API checks: 83/83 authority/config/synthetic local
 HTTP tests passed; whole-backend TypeScript and package build passed in an
