@@ -21,20 +21,23 @@ remain unchanged. An earlier dedicated migration image built successfully but
 its safe read-only staging gate refused the intentional split ownership. The
 compatible seven-file build `dc74974f-f22c-4e9f-a090-1ac335063024` now succeeds;
 its exact-image read-only staging preflight passed at22:57UTC without SQL writes.
-The temporary audit job was removed. Approval for actual staging008 and009
-rollback acceptance remains outstanding; runtime/private/production gates stay
-separate. API passes83
+The temporary audit job was removed. The user approved the exact staging-only
+008/009 plan. Execution `accqui-rewards-essential-mail-staging-008-l7xqf`
+committed008 and passed009 rollback acceptance at23:07UTC; five relations/four
+routines, unchanged message aggregates and zero synthetic bindings were verified.
+The completed one-shot job was removed; do not replay it. Runtime/private/
+production gates stay separate. API passes83
 synthetic authority/config/HTTP checks, whole-backend types and compilation.
 Production web build and scoped lint pass; hosted/release validation remains gated.
-Messaging008 staging/production are not applied.
+Messaging008 is accepted in staging; production is unapproved and unapplied.
 
-Next: explicit staging migration approval and reviewed acceptance, then private
-candidate checks, separate production migration approval and controlled activation.
+Next: immutable runtime candidates and private checks, then separate production
+migration approval and controlled activation.
 No Events, main/Careers sender, marketing, rent/points authority or second test.
 See `docs/launch/rewards-essential-email-activation-2026-10-07.md` for exact
 resources, hashes, completed receipts and exclusions.
 
-Last updated: 7 October 2026 (founder-selected original layout with official logo only; older entries are historical)
+Last updated: 8 October 2026 (founder-selected original layout with official logo only; older entries are historical)
 
 This file is the durable starting point for developers and coding agents on any computer. GitHub synchronises code; these checked-in documents synchronise context. A chat transcript is useful history, but it is not the source of truth for architecture, ownership or release state.
 

@@ -18,7 +18,12 @@
   API compilation, production web build and scoped lint pass. Hosted migrations/acceptance,
   controlled activation remain gates. Compatible dedicated migration build
   `dc74974f-f22c-4e9f-a090-1ac335063024` and exact-image read-only staging preflight
-  passed; audit job removed. Actual staging008/009 approval remains outstanding.
+  passed; audit job removed. User-approved one-shot staging008/009 execution
+  `accqui-rewards-essential-mail-staging-008-l7xqf` then passed at23:07UTC:
+  008 committed,009 test data rolled back, exactly five relations/four routines,
+  unchanged message aggregates and no retained synthetic bindings. The completed
+  job was deleted; preserve its receipt and never replay it. Production008 remains
+  unapproved and unapplied.
   The intentional inherited schema-owner model is supported without hosted
   ownership/grant/policy changes. Runtime images/private acceptance remain separate.
   See the launch receipt.

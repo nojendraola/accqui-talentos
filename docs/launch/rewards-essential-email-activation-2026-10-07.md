@@ -3,14 +3,16 @@
 Status: **NOT ACTIVATED**. Dedicated sender secrets and a paused scheduler are
 prepared. The single approved test was accepted by the provider; the user has
 **CONFIRMED INBOX DELIVERY**. Rendering and link acceptance were not claimed. The new runtime variables have no service bindings yet, messaging
-migration `008` is not production-applied, and hosted acceptance has not run.
+migration `008` is not production-applied, and hosted application acceptance has
+not run. The separately approved staging008/009 SQL acceptance passed.
 `OUTBOX_ENABLED` must remain `false`. Production migration needs **EXPLICIT
 APPROVAL**, with staging first, then private candidate acceptance and controlled
 rollout. Every open release gate below remains unchecked.
 
 This record includes the integration owner's fresh read-only cloud metadata and
-local source/test receipts. Local verification is not hosted acceptance or
-activation. No additional provider send, hosted migration or deployment occurred.
+local source/test receipts and the accepted staging migration receipt. Local
+verification and hosted SQL acceptance do not establish application acceptance or
+activation. No additional provider send or application deployment occurred.
 
 ## Authority and ownership
 
@@ -205,8 +207,33 @@ zero companion relations/routines, and aggregate baseline outbox1549/sends2850/
 suppressions25/bindings0. Transaction was READ ONLY and explicitly rolled back.
 The temporary audit job was removed after preserving receipts. No migration,
 shared ownership/role/policy change, service release or provider send occurred.
-Staging migration approval is still outstanding. New web/API runtime image and
-private acceptance gates are separate from this dedicated migration image.
+The user then approved the concrete staging-only008/009 plan. Single execution
+`accqui-rewards-essential-mail-staging-008-l7xqf` committed008 and accepted009
+synthetic rollback at `2026-10-07T23:07:45.219Z`, using the pinned image above.
+The runner verified exactly five companion relations/four routines, only the008
+registry addition, unchanged aggregates outbox1549/sends2850/suppressions25 and
+zero retained synthetic bindings. Registry-after SHA256 is
+`e414571c08f11592f2bcfa441bd25a068dc5a8797957f8dec824f763f2094a23`;
+exact receipt JSON SHA256 is
+`8f14bd672e65d7361368297fe2931f4414233c2dd212d5befe061fdb6d58fc05`.
+Cloud Run reported one successful task, no task retries. The completed one-shot
+job was deleted and its absence verified after preserving configuration, logs,
+status and receipt.008 remains installed; do not replay the runner. No service
+was deployed and no additional mail was sent. Production008 remains unapproved
+and unapplied. New web/API runtime image and private acceptance gates remain
+separate from this dedicated migration image and accepted SQL staging receipt.
+
+The user retained the Events test exclusion when asked about the required API
+runtime build. The standard Dockerfile/pipeline executes general suites even
+with `_APPLY=0`; that build was not launched and no checks were bypassed. Exact
+API source078c9 has green CI and a clean committed archive is prepared, but CI
+retains container evidence rather than a reusable published runtime image.
+The existing Rewards staging web/API also use a separate staging project,
+identity and ledger database from the accepted production-project messaging
+platform-staging. Their compatibility/private grant path must be established
+before application deployment; do not infer it from SQL acceptance. Web build
+preparation pins the two existing enabled staging secret versions to1 without
+accessing their values. No runtime candidate is deployed by this preparation.
 
 The read-only audit established the intentional staging restore model from
 `infra/gcp/sql/staging/000_platform_schema_ownership.sql`: the schema and five
@@ -237,7 +264,7 @@ adds no general numeric-key namespace and rewrites no registry rows.
   later source changes.
 - [x] Obtain recipient confirmation of inbox delivery without another send.
 - [ ] Complete any necessary rendering/link review using the received test.
-- [ ] Apply the reviewed migration to staging first and record actual database
+- [x] Apply the reviewed migration to staging first and record actual database
   acceptance of the execute-only binding, forced RLS, fresh-work allowlist,
   nonce claims, atomic settlement and historical/uncertain-work exclusion.
   Disposable PostgreSQL results do not complete this hosted gate.

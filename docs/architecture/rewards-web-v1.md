@@ -13,15 +13,19 @@ Authenticated founder-role acceptance has not been performed in this continuatio
 
 The dedicated essential-mail candidate is default-off and covers only fresh
 Offers Desk vouchers, with their original codes and terms. It does not provide
-member rent-decision or account-notice email. Its staging/production migrations
-and hosted release gates remain open; see the current
+member rent-decision or account-notice email. Its staging008/009 SQL gate is
+accepted; production migration and hosted application release gates remain open.
+See the current
 [activation receipt](../launch/rewards-essential-email-activation-2026-10-07.md).
 Completed referral, loyalty and prepaid source is recovered in API draft PR60,
 including the default-off reminder mount. It remains outside accepted API main.
 Central reconciliation with essential-mail API PR59, missing migration045,
 current-chain Wallet acceptance and hosted/provider/financial authority still
 gate a combined release. The dedicated migration image and exact-image read-only
-staging preflight passed; actual staging008/009 approval remains outstanding.
+staging preflight passed. The subsequently approved single staging008/009 job
+committed008 and passed synthetic rollback acceptance at23:07UTC; message
+aggregates are unchanged and the completed job was removed. Runtime images and
+private acceptance remain separate gates; production008 is unapproved and unapplied.
 
 ## Catalogue source continuation — 7 October 2026, local only
 
