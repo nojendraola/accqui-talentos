@@ -123,6 +123,8 @@
 .market-rewards-simple .market-steps article{min-height:0;padding:22px}
 .market-rewards-simple .market-steps article>span{margin-bottom:16px}
 @media(max-width:860px){
+  .market-nav--rewards{padding-top:0}
+  .market-nav--rewards .market-nav__links{display:none}
   .market-nav--rewards .market-nav__join{display:none}
   .market-nav__menu{display:block}
   .market-nav--rewards .market-nav__actions{gap:14px}

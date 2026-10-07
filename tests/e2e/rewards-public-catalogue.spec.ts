@@ -52,6 +52,10 @@ test.describe("public Rewards catalogue", () => {
       if (width === 390 && process.env.REWARDS_MOBILE_PREVIEW_DIR) await page.screenshot({ path: `${process.env.REWARDS_MOBILE_PREVIEW_DIR}/landing-390-menu.png` });
       await page.keyboard.press("Enter");
       await expect(panel).not.toBeVisible();
+      if (width === 390 && process.env.REWARDS_MOBILE_PREVIEW_DIR) {
+        await page.getByRole("heading", { level: 1 }).click();
+        await page.screenshot({ path: `${process.env.REWARDS_MOBILE_PREVIEW_DIR}/landing-390-clean.png` });
+      }
     }
     await page.setViewportSize({ width: 1280, height: 900 });
     await expect(nav.getByLabel("Menu", { exact: true })).not.toBeVisible();

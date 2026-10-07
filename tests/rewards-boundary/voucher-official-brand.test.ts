@@ -139,7 +139,11 @@ describe("offline voucher visual checks", () => {
         await browserExpect(page.getByText(voucher.terms, { exact: true })).not.toBeVisible();
         const summary = page.getByText("Terms and conditions", { exact: true });
         expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-        if (output) await page.screenshot({ path: join(output, `portal-${width}.png`), fullPage: true });
+        if (output) {
+          await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+          await page.screenshot({ path: join(output, `portal-${width}.png`), fullPage: true });
+          await page.locator(".won-pass").screenshot({ path: join(output, `voucher-card-${width}.png`) });
+        }
         await summary.focus();
         await page.keyboard.press("Enter");
         await browserExpect(page.getByText(voucher.terms, { exact: true })).toBeVisible();
