@@ -101,7 +101,7 @@ export default function SubmittedPage() {
               A real person reads every application and makes the call, so it
               takes us a little time to give yours the attention it deserves. If
               your story speaks to us, we&apos;ll get in touch for a chat. Keep
-              an eye on your inbox too; a confirmation is already on its way.
+              an eye on your inbox for application updates.
             </p>
             <p>
               There&apos;s nothing else you need to do right now. You can come
@@ -109,14 +109,15 @@ export default function SubmittedPage() {
             </p>
           </section>
 
-          {/* Credentials are emailed at submission by ensurePortalAccess():
-              the applicant's email + a temporary password. */}
+          {/* Portal provisioning is best-effort; existing accounts do not
+              receive a temporary password. This public page proves no send. */}
           <p className="play-done__info">
             <InfoIcon />
             <span>
-              We&apos;ve emailed your portal login: the email you applied with,
-              plus a temporary password. Sign in to follow where your
-              application stands.
+              Sign in with your existing account to follow your application.
+              If new portal credentials were issued, check your inbox and spam
+              folder. If you cannot sign in, use the password reset option or
+              contact hello@accqui.com.
             </span>
           </p>
 

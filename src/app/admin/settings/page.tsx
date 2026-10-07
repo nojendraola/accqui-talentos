@@ -1,6 +1,6 @@
-// Settings — Server Component stub. Shows the current admin's role and a
-// placeholder for inviting admins. Full team management is a later phase.
+// Settings — current account and a handoff to governed team management.
 import type { Metadata } from "next";
+import Link from "next/link";
 import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
 import { accountPortalReadRepository } from "@/lib/portal";
 import { ROLE_LABELS } from "@/lib/constants/roles";
@@ -87,25 +87,15 @@ export default async function SettingsPage() {
           Invite admins
         </h2>
         <p className="mb-5 max-w-md text-sm text-[var(--brand-gray-admin)]">
-          Inviting teammates to the admin pipeline is coming in the next phase.
+          Super Admins manage invitations and admin access in Team. Admins can view the team; invitation actions require Super Admin access.
         </p>
         <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
-          <input
-            type="email"
-            disabled
-            placeholder="teammate@accqui.com"
-            className="w-full cursor-not-allowed rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--brand-cream-admin)]/50 px-3 py-2 text-sm text-[var(--brand-gray-admin)] opacity-60 placeholder:text-[var(--brand-gray-admin)]/60 sm:max-w-xs"
-            aria-label="Invitee email (coming soon)"
-          />
-          <button
-            type="button"
-            disabled
-            aria-disabled="true"
-            title="Inviting teammates is coming soon"
-            className="cursor-not-allowed rounded-[var(--radius-md)] bg-[var(--brand-navy)]/30 px-4 py-2 text-sm font-medium text-white/50 opacity-60 transition-opacity"
+          <Link
+            href="/admin/team"
+            className="inline-flex min-h-10 items-center rounded-[var(--radius-md)] bg-[var(--brand-navy)] px-4 py-2 text-sm font-medium text-white hover:underline"
           >
-            Send invite
-          </button>
+            Open Team →
+          </Link>
         </div>
       </section>
     </div>

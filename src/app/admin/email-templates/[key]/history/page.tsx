@@ -15,6 +15,7 @@ import {
 } from "@/lib/email/templates";
 import { requireAdmin } from "@/lib/admin/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { ReadUnavailable } from "@/components/admin/ReadUnavailable";
 
 // Server-rendered on demand. This page reads Supabase, so prerendering it at
 // build time requires credentials the build environment does not (and should not)
@@ -112,7 +113,7 @@ export default async function TemplateHistoryPage({
         </p>
       </header>
 
-      {rows.length === 0 ? (
+      {error ? <ReadUnavailable subject="template change history" /> : rows.length === 0 ? (
         <div
           style={{
             padding: 24,

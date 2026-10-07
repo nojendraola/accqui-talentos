@@ -15,6 +15,7 @@ import type { Metadata } from "next";
 import { supabaseServer } from "@/lib/supabase/server";
 import { ROLE_LABELS } from "@/lib/constants/roles";
 import { ApproveButton } from "@/components/admin/InterviewControls";
+import { ReadUnavailable } from "@/components/admin/ReadUnavailable";
 import type { OfferedSlot } from "@/modules/talent/interviews/domain/offered-slots";
 import {
   INTERVIEW_OUTCOME_BADGE,
@@ -88,7 +89,7 @@ export default async function InterviewsPage() {
   const supabase = await supabaseServer();
   const now = new Date();
 
-  const { data: interviewRows } = await supabase
+  const { data: interviewRows, error: interviewsError } = await supabase
     .from("interviews")
     .select(
       "id, applicant_id, scheduled_at, meeting_url, offered_slots, outcome, notes, approved_at, created_at",
@@ -96,7 +97,7 @@ export default async function InterviewsPage() {
   const interviews = (interviewRows ?? []) as InterviewRow[];
 
   // Shortlisted applicants — candidates for the "Ready to invite" list.
-  const { data: shortlistedRows } = await supabase
+  const { data: shortlistedRows, error: shortlistedError } = await supabase
     .from("applicants")
     .select("id, full_name, email, role_interests, submitted_at")
     .eq("status", "shortlisted")
@@ -110,11 +111,13 @@ export default async function InterviewsPage() {
     string,
     { full_name: string; email: string; role_interests: string[] }
   >();
+  let applicantsFailed = false;
   if (applicantIds.length > 0) {
-    const { data: apps } = await supabase
+    const { data: apps, error: applicantsError } = await supabase
       .from("applicants")
       .select("id, full_name, email, role_interests")
       .in("id", applicantIds);
+    applicantsFailed = Boolean(applicantsError);
     for (const a of apps ?? []) {
       applicantById.set(a.id, {
         full_name: a.full_name,
@@ -125,6 +128,8 @@ export default async function InterviewsPage() {
   }
 
   const withInterview = new Set(applicantIds);
+  const readyFailed = Boolean(interviewsError || shortlistedError);
+  const scheduleFailed = Boolean(interviewsError || applicantsFailed);
   const readyToInvite = shortlisted.filter((a) => !withInterview.has(a.id));
 
   // Bucket + sort. Today/Upcoming ascending (soonest first); Awaiting by most
@@ -244,13 +249,12 @@ export default async function InterviewsPage() {
             Ready to invite
           </h2>
           <span className="text-xs text-[var(--brand-gray-admin)]">
-            {readyToInvite.length}{" "}
-            {readyToInvite.length === 1 ? "candidate" : "candidates"}
+            {readyFailed ? "Unavailable" : `${readyToInvite.length} ${readyToInvite.length === 1 ? "candidate" : "candidates"}`}
           </span>
         </div>
 
         <div className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
-          {readyToInvite.length === 0 ? (
+          {readyFailed ? <ReadUnavailable subject="candidates ready to invite" /> : readyToInvite.length === 0 ? (
             <p className="px-6 py-10 text-center text-sm text-[var(--brand-gray-admin)]">
               No shortlisted candidates waiting. Shortlist someone from{" "}
               <Link
@@ -291,7 +295,7 @@ export default async function InterviewsPage() {
       </section>
 
       {/* ── Schedule (date-ordered) ─────────────────────────────────────── */}
-      {!hasAnyInterview ? (
+      {scheduleFailed ? <ReadUnavailable subject="the interview schedule" /> : !hasAnyInterview ? (
         <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] bg-white px-6 py-16 text-center">
           <p className="text-sm font-medium text-[var(--brand-navy)]">
             No interviews yet

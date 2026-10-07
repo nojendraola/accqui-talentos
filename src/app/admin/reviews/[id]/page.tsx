@@ -13,6 +13,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { authorizeAdmin } from "@/lib/admin/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { reviewsHref } from "@/lib/admin/reviews-query";
+import type { AdminSearchParams } from "@/lib/admin/applications-query";
+import { ReadUnavailable } from "@/components/admin/ReadUnavailable";
 
 export const metadata: Metadata = { title: "Review detail" };
 export const dynamic = "force-dynamic";
@@ -106,10 +109,13 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 
 export default async function ReviewDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<AdminSearchParams>;
 }) {
   const { id } = await params;
+  const backHref = reviewsHref(await searchParams);
 
   const auth = await authorizeAdmin();
   if (!auth.ok) redirect("/");
@@ -134,7 +140,10 @@ export default async function ReviewDetailPage({
       .order("created_at", { ascending: true }),
   ]);
 
-  if (subRes.error || !subRes.data) notFound();
+  if (subRes.error) {
+    return <div className="space-y-4"><Link href={backHref}>← Back to reviews</Link><ReadUnavailable subject="this review" /></div>;
+  }
+  if (!subRes.data) notFound();
   // A failed reviews read must not masquerade as "no reviews written" — this is
   // the full private record, so surface the failure rather than imply blank.
   if (revRes.error) {
@@ -179,7 +188,7 @@ export default async function ReviewDetailPage({
   return (
     <div className="space-y-6">
       <Link
-        href="/admin/reviews"
+        href={backHref}
         className="inline-block text-sm font-medium text-[var(--brand-navy)] hover:underline"
       >
         &larr; Back to reviews

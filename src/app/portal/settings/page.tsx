@@ -16,6 +16,7 @@ import { accountPortalReadRepository } from "@/lib/portal";
 import { PortalTopBar } from "@/components/portal/PortalTopBar";
 import { AccountSettingsForm } from "@/components/portal/AccountSettingsForm";
 import { buildMetadata } from "@/lib/seo";
+import { portalLegacyWritesAvailable } from "../write-capability";
 
 export const metadata: Metadata = buildMetadata({
   title: "Account settings",
@@ -105,7 +106,12 @@ export default async function AccountSettingsPage() {
             </div>
 
             {/* Editable name + password */}
-            <AccountSettingsForm initialName={fullName} />
+            {portalLegacyWritesAvailable(current.identity) ? <AccountSettingsForm initialName={fullName} /> : (
+              <div className="play-card" role="status" style={{ padding: 24, marginBottom: 24 }}>
+                <p>Display name: {fullName || "Not set"}</p>
+                <p>Name and password changes are unavailable for this account connection. Contact <a href="mailto:hello@accqui.com">hello@accqui.com</a> for help.</p>
+              </div>
+            )}
 
             {/* Useful links — GDPR data + sign-out hint */}
             <div className="play-portal__foot">

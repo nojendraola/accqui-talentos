@@ -24,6 +24,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { authorizeAdmin } from "@/lib/admin/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { reviewContextSearch } from "@/lib/admin/reviews-query";
 
 export const metadata: Metadata = { title: "Reviews" };
 
@@ -285,6 +286,7 @@ export default async function ReviewsPage({
 
   // Filters live in the query string (shareable, bookmarkable, refresh-safe).
   const sp = await searchParams;
+  const detailContext = reviewContextSearch(sp);
   const spStr = (key: string): string => {
     const v = sp[key];
     return (typeof v === "string" ? v : "").trim();
@@ -1120,7 +1122,7 @@ export default async function ReviewsPage({
                   <tr key={s.id} className="text-[var(--brand-ink-admin)]">
                     <td className="px-5 py-3 md:px-6">
                       <Link
-                        href={`/admin/reviews/${s.id}`}
+                        href={`/admin/reviews/${s.id}${detailContext ? `?${detailContext}` : ""}`}
                         className="font-medium text-[var(--brand-navy)] hover:underline"
                       >
                         {title === "" ? "(untitled)" : title}

@@ -15,11 +15,15 @@
 // (read_at / replied_at, set once each via actions.ts) — the queue's own
 // receipt that the "a person reads every story" promise is being kept.
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { authorizeAdmin } from "@/lib/admin/guards";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { StoryOpsControls } from "@/components/admin/StoryOpsControls";
 import { markStoryRead } from "./actions";
+import { ReadUnavailable } from "@/components/admin/ReadUnavailable";
+import { storyPageQuery, storyPage, storiesHref, STORIES_PAGE_SIZE, type StoryScope } from "@/lib/admin/stories-query";
+import type { AdminSearchParams } from "@/lib/admin/applications-query";
 
 export const metadata: Metadata = { title: "Stories" };
 
@@ -277,62 +281,36 @@ function StoryCard({ row, ops = false }: { row: StoryRow; ops?: boolean }) {
   );
 }
 
-export default async function StoriesPage() {
+export default async function StoriesPage({ searchParams }: { searchParams: Promise<AdminSearchParams> }) {
   // Belt-and-braces: the /admin layout gates the tree, but this page reads
   // via the service role (no RLS backstop), so verify the session directly.
   const auth = await authorizeAdmin();
   if (!auth.ok) redirect("/");
 
   const admin = supabaseAdmin();
+  const sp = await searchParams;
 
   // Newest first — reading the queue top-down keeps the promise current.
-  const { data, error } = await admin
-    .from("story_submissions")
-    .select(
-      "id, created_at, ever_rented, city, story, discovered_after, issues, challenged, wished_existed, consent_publish, email, wants_updates, honeypot_tripped, read_at, replied_at, themes, founder_note, insight_candidate, included_in_edition_id, archived_at",
-    )
-    .order("created_at", { ascending: false });
+  const countActive = () => admin.from("story_submissions").select("id", { count: "exact", head: true })
+    .eq("honeypot_tripped", false).is("archived_at", null);
+  const [activeRes, archivedRes, spamRes, unreadRes, readRes, repliedRes, waitingRes, publishableRes] = await Promise.all([
+    storyPageQuery(admin, sp, "active"), storyPageQuery(admin, sp, "archived"), storyPageQuery(admin, sp, "spam"),
+    countActive().is("read_at", null), countActive().not("read_at", "is", null),
+    countActive().not("replied_at", "is", null), countActive().not("email", "is", null).is("replied_at", null),
+    countActive().eq("consent_publish", true),
+  ]);
 
-  if (error) {
-    // A failed read must never masquerade as an empty queue — this page IS
-    // the "a person reads every story" mechanism.
-    console.error("admin/stories read error:", error);
-    return (
-      <div className="space-y-8">
-        <header>
-          <h1 className="text-2xl font-semibold tracking-tight text-[var(--brand-navy)]">
-            Stories
-          </h1>
-        </header>
-        <div
-          role="alert"
-          className="rounded-[var(--radius-card)] border border-red-300 bg-red-50 p-6 text-sm text-red-800"
-        >
-          <strong>Couldn&apos;t load the stories queue.</strong> The database
-          read failed, so this page can&apos;t confirm whether stories are
-          waiting. Reload to retry. If this persists, check
-          story_submissions directly in Supabase before assuming it&apos;s
-          empty.
-        </div>
-      </div>
-    );
-  }
-
-  const rows = (data ?? []) as StoryRow[];
-  const real = rows.filter((r) => !r.honeypot_tripped);
-  const spam = rows.filter((r) => r.honeypot_tripped);
-
-  // Archived rows drop out of the main queue into a collapsed section.
-  const active = real.filter((r) => !r.archived_at);
-  const archived = real.filter((r) => r.archived_at);
-
-  const publishable = active.filter((r) => r.consent_publish).length;
+  const active = (activeRes.data ?? []) as StoryRow[];
+  const archived = (archivedRes.data ?? []) as StoryRow[];
+  const spam = (spamRes.data ?? []) as StoryRow[];
+  const activeTotal = activeRes.error ? null : activeRes.count;
+  const publishable = publishableRes.error ? null : publishableRes.count;
 
   // Honest counts for the header. "Awaiting reply" = left an email, no reply
   // yet, not archived — derived once and reused for the reminder surface.
-  const readCount = active.filter((r) => r.read_at).length;
-  const unreadCount = active.length - readCount;
-  const repliedCount = active.filter((r) => r.replied_at).length;
+  const readCount = readRes.error ? null : readRes.count;
+  const unreadCount = unreadRes.error ? null : unreadRes.count;
+  const repliedCount = repliedRes.error ? null : repliedRes.count;
   const awaitingReply = active.filter(isAwaitingReply);
 
   // Oldest waiting story, for the reminder line. force-dynamic means this
@@ -358,27 +336,26 @@ export default async function StoriesPage() {
           Stories
         </h1>
         <p className="mt-1 text-sm text-[var(--brand-gray-admin)]">
-          {active.length === 0
+          {activeRes.error ? "The active queue is unavailable. Reload to retry." : activeTotal === 0
             ? "No stories yet. When someone shares one at /story, it appears here."
-            : `${active.length} ${active.length === 1 ? "story" : "stories"} in the queue · ${publishable} cleared for anonymised publication. We promise a person reads every one; this page is that person's queue.`}
+            : `${activeTotal ?? "Unknown total"} active stories · ${publishable ?? "Publication count unavailable"}${publishable !== null ? " cleared for anonymised publication" : ""}. Newest first, with older stories on following pages.`}
         </p>
       </header>
 
-      {/* Honest counts. A failed read never reaches here — the error state
-          above returns first — so these are real numbers, not zeros. */}
+      {/* Each count has its own failure state; page rows are not queue totals. */}
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { label: "Unread", value: unreadCount },
           { label: "Read", value: readCount },
           { label: "Replied", value: repliedCount },
-          { label: "Awaiting reply", value: awaitingReply.length },
+          { label: "Awaiting reply", value: waitingRes.error ? null : waitingRes.count },
         ].map((stat) => (
           <div
             key={stat.label}
             className="rounded-[var(--radius-card)] border border-[var(--border)] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(12,35,72,0.04)]"
           >
             <p className="text-2xl font-semibold tabular-nums text-[var(--brand-navy)]">
-              {stat.value}
+              {stat.value === null ? <span className="text-sm">Unavailable</span> : stat.value}
             </p>
             <p className="mt-0.5 text-xs font-medium text-[var(--brand-gray-admin)]">
               {stat.label}
@@ -391,6 +368,7 @@ export default async function StoriesPage() {
           no templates: the founder replies from their own inbox; this tracks. */}
       {awaitingReply.length > 0 && (
         <div className="rounded-[var(--radius-card)] border border-[var(--brand-gold)]/40 bg-[var(--brand-gold)]/[0.06] px-5 py-4 text-sm text-[var(--brand-ink-admin)]">
+          On this page:{" "}
           {awaitingReply.length === 1
             ? `1 renter left an email and is still waiting. ${oldestWaitingDays === 0 ? "They wrote in today" : `The oldest wrote ${oldestWaitingDays} ${oldestWaitingDays === 1 ? "day" : "days"} ago`}.`
             : `${awaitingReply.length} renters left an email and are still waiting. The oldest ${oldestWaitingDays === 0 ? "wrote in today" : `wrote ${oldestWaitingDays} ${oldestWaitingDays === 1 ? "day" : "days"} ago`}.`}{" "}
@@ -400,7 +378,9 @@ export default async function StoriesPage() {
 
       {/* The queue — archived stories are kept out, in the section below. */}
       <section className="overflow-hidden rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
-        {active.length === 0 ? (
+        {activeRes.error ? <ReadUnavailable subject="the active stories queue" /> : active.length === 0 && storyPage(sp, "active") > 1 ? (
+          <p className="p-6 text-sm">This page has no stories. <Link href={storiesHref(sp, "active", 1)}>Back to the first page</Link>.</p>
+        ) : active.length === 0 ? (
           <p className="px-6 py-10 text-center text-sm text-[var(--brand-gray-admin)]">
             Stories submitted through /story land here, newest first,
             anonymous unless the writer chose to leave an email.
@@ -413,36 +393,49 @@ export default async function StoriesPage() {
           </ul>
         )}
       </section>
+      {!activeRes.error && <StoryPagination sp={sp} scope="active" count={activeRes.count} />}
 
       {/* Archived — collapsed; restored individually from each row's controls. */}
-      {archived.length > 0 && (
-        <details className="rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
+      {(archivedRes.error || (archivedRes.count ?? 0) > 0 || storyPage(sp, "archived") > 1) && (
+        <details open={storyPage(sp, "archived") > 1 || undefined} className="rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
           <summary className="cursor-pointer px-6 py-4 text-sm font-medium text-[var(--brand-gray-admin)]">
-            Archived ({archived.length}): set aside, kept out of the queue
+            Archived ({archivedRes.error ? "Unavailable" : archivedRes.count}): set aside, kept out of the queue
           </summary>
-          <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
+          {archivedRes.error ? <ReadUnavailable subject="archived stories" /> : <><ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
             {archived.map((row) => (
               <StoryCard key={row.id} row={row} ops />
             ))}
-          </ul>
+          </ul><StoryPagination sp={sp} scope="archived" count={archivedRes.count} /></>}
         </details>
       )}
 
       {/* Honeypot catches — collapsed; bots fill the hidden field. No founder
           controls: spam isn't testimony to triage. */}
-      {spam.length > 0 && (
-        <details className="rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
+      {(spamRes.error || (spamRes.count ?? 0) > 0 || storyPage(sp, "spam") > 1) && (
+        <details open={storyPage(sp, "spam") > 1 || undefined} className="rounded-[var(--radius-card)] border border-[var(--border)] bg-white shadow-[0_1px_2px_rgba(12,35,72,0.04)]">
           <summary className="cursor-pointer px-6 py-4 text-sm font-medium text-[var(--brand-gray-admin)]">
-            Likely spam ({spam.length}): the hidden honeypot field was
+            Likely spam ({spamRes.error ? "Unavailable" : spamRes.count}): the hidden honeypot field was
             filled
           </summary>
-          <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
+          {spamRes.error ? <ReadUnavailable subject="spam stories" /> : <><ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
             {spam.map((row) => (
               <StoryCard key={row.id} row={row} />
             ))}
-          </ul>
+          </ul><StoryPagination sp={sp} scope="spam" count={spamRes.count} /></>}
         </details>
       )}
     </div>
   );
+}
+
+function StoryPagination({ sp, scope, count }: { sp: AdminSearchParams; scope: StoryScope; count: number | null }) {
+  const page = storyPage(sp, scope);
+  if (count === null) return <ReadUnavailable subject={`${scope} story count`} />;
+  const pages = Math.max(1, Math.ceil(count / STORIES_PAGE_SIZE));
+  return <nav aria-label={`${scope} stories pages`} className="flex flex-wrap items-center gap-4 p-4 text-sm text-[var(--brand-navy)]">
+    {page > 1 && <Link href={storiesHref(sp, scope, page - 1)}>← Previous</Link>}
+    <span>Page {page} of {pages} · {count} stories</span>
+    {page < pages && <Link href={storiesHref(sp, scope, page + 1)}>Next →</Link>}
+    {page > pages && <Link href={storiesHref(sp, scope, 1)}>Back to the first page</Link>}
+  </nav>;
 }

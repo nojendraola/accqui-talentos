@@ -18,6 +18,7 @@
 //     requires an extra "send again" confirm step before it can be re-sent.
 
 import Link from "next/link";
+import { inProgressSearch } from "@/lib/admin/applications-query";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   sendFollowUpEmail,
@@ -67,7 +68,11 @@ function firstNameOf(name: string): string {
   return trimmed.split(/\s+/)[0] ?? "";
 }
 
-export function InProgressFollowUp({ rows }: { rows: InProgressRow[] }) {
+export function InProgressFollowUp({ rows, initialQuery = "", initialCountry = "" }: {
+  rows: InProgressRow[];
+  initialQuery?: string;
+  initialCountry?: string;
+}) {
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
     new Set(),
   );
@@ -91,8 +96,9 @@ export function InProgressFollowUp({ rows }: { rows: InProgressRow[] }) {
 
   // ── Filters (client-side; the whole in-progress set is already in memory, so
   // filtering here is instant and needs no refetch). ─────────────────────────
-  const [countryFilter, setCountryFilter] = useState<string>("");
-  const [query, setQuery] = useState("");
+  const [countryFilter, setCountryFilter] = useState(initialCountry);
+  const [query, setQuery] = useState(initialQuery);
+  const detailSuffix = `?${inProgressSearch(query, countryFilter)}`;
 
   // Distinct countries present in the data, alphabetised, for the dropdown.
   const countries = useMemo(() => {
@@ -457,7 +463,7 @@ export function InProgressFollowUp({ rows }: { rows: InProgressRow[] }) {
                     </td>
                     <td className="px-3 py-3.5">
                       <Link
-                        href={`/admin/applications/${row.id}`}
+                        href={`/admin/applications/${row.id}${detailSuffix}`}
                         className="block"
                         title="View saved answers + where they left off"
                       >
@@ -518,7 +524,7 @@ export function InProgressFollowUp({ rows }: { rows: InProgressRow[] }) {
                     <td className="px-5 py-3.5 text-right">
                       <div className="inline-flex items-center justify-end gap-3">
                         <Link
-                          href={`/admin/applications/${row.id}`}
+                          href={`/admin/applications/${row.id}${detailSuffix}`}
                           className="text-xs font-medium text-[var(--brand-navy)] underline-offset-2 hover:underline"
                           title="See their saved answers + where they left off"
                         >

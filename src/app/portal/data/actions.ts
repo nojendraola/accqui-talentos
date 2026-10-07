@@ -12,18 +12,22 @@
 import { supabaseServer } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/types";
+import { currentBrowserIdentity } from "@/lib/auth/current-browser-identity";
+import { portalLegacyWritesAvailable } from "../write-capability";
 
 type AuditInsert = Database["public"]["Tables"]["audit_logs"]["Insert"];
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
 async function getVerifiedUser() {
+  const current = await currentBrowserIdentity();
+  if (!current.ok || !portalLegacyWritesAvailable(current.identity)) return null;
   const supabase = await supabaseServer();
   const {
     data: { user },
     error,
   } = await supabase.auth.getUser();
-  if (error || !user || !user.email) return null;
+  if (error || !user || !user.email || user.id !== current.identity.userId) return null;
   return user;
 }
 
@@ -48,7 +52,7 @@ export async function exportMyData(): Promise<
 > {
   const user = await getVerifiedUser();
   if (!user || !user.email) {
-    return { ok: false, error: "You must be signed in to export your data." };
+    return { ok: false, error: "Online export is unavailable for this account connection. Sign in with a supported account or contact hello@accqui.com." };
   }
 
   const email = user.email.toLowerCase();
@@ -222,7 +226,7 @@ export async function requestDeletion(): Promise<
 > {
   const user = await getVerifiedUser();
   if (!user || !user.email) {
-    return { ok: false, error: "You must be signed in to request deletion." };
+    return { ok: false, error: "Online deletion requests are unavailable for this account connection. Sign in with a supported account or contact hello@accqui.com." };
   }
 
   const email = user.email.toLowerCase();

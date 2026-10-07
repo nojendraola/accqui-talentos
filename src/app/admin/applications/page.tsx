@@ -23,24 +23,24 @@ import {
 import {
   APPLICATION_STATUSES,
   STATUS_LABELS,
-  isApplicationStatus,
   type ApplicationStatus,
 } from "@/lib/admin/status";
 import type { Database } from "@/lib/supabase/types";
+import {
+  APPLICATION_PAGE_SIZE as PAGE_SIZE,
+  applicationListContext,
+  applicationContextSearch as ctxSearch,
+  applicationsHref as listHref,
+  applicationsQuery,
+  applicantScores,
+  rankedApplicantSample,
+  type ApplicationListContext as ListContext,
+} from "@/lib/admin/applications-query";
 
 export const metadata: Metadata = { title: "Applications" };
 
 // The pipeline must always reflect the live database, never a cached render.
 export const dynamic = "force-dynamic";
-
-const PAGE_SIZE = 50;
-
-// Safety cap for the in-memory score sort (and its scores lookup): far above
-// the ~500-application scale this page is built for, far below anything that
-// would strain a server render. Revisit before the pipeline outgrows it.
-const SCORE_SORT_FETCH_CAP = 2000;
-
-type SortKey = "submitted" | "score";
 
 type ApplicantListRow = Pick<
   Database["public"]["Tables"]["applicants"]["Row"],
@@ -59,42 +59,6 @@ function roleSummary(roleInterests: string[] | null): string {
   return ids.map((id) => ROLE_LABELS[id] ?? id).join(", ");
 }
 
-function firstParam(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
-
-// Escape LIKE wildcards (% _ \) so user input matches literally, then
-// double-quote the pattern so PostgREST's or() parser treats commas, parens
-// and quotes in the term as data. Inside a quoted value, `\"` and `\\` are
-// the parser's own escapes — hence the second pass.
-function ilikeOrPattern(term: string): string {
-  const like = term.replace(/[\\%_]/g, (m) => `\\${m}`);
-  return `"%${like.replace(/(["\\])/g, "\\$1")}%"`;
-}
-
-type ListContext = {
-  status?: ApplicationStatus;
-  q?: string;
-  sort: SortKey;
-  page?: number;
-};
-
-// Compose the canonical query string for a list view. Defaults are omitted so
-// the unfiltered list keeps its clean /admin/applications URL.
-function ctxSearch(ctx: ListContext): string {
-  const sp = new URLSearchParams();
-  if (ctx.status) sp.set("status", ctx.status);
-  if (ctx.q) sp.set("q", ctx.q);
-  if (ctx.sort !== "submitted") sp.set("sort", ctx.sort);
-  if (ctx.page && ctx.page > 1) sp.set("page", String(ctx.page));
-  return sp.toString();
-}
-
-function listHref(ctx: ListContext): string {
-  const qs = ctxSearch(ctx);
-  return qs ? `/admin/applications?${qs}` : "/admin/applications";
-}
-
 export default async function ApplicationsPage({
   searchParams,
 }: {
@@ -106,13 +70,7 @@ export default async function ApplicationsPage({
   if (!auth.ok) redirect("/");
 
   const sp = await searchParams;
-  const statusParam = firstParam(sp.status);
-  const activeStatus =
-    statusParam && isApplicationStatus(statusParam) ? statusParam : undefined;
-  const q = (firstParam(sp.q) ?? "").trim().slice(0, 200) || undefined;
-  const sort: SortKey = firstParam(sp.sort) === "score" ? "score" : "submitted";
-  const pageParam = Number.parseInt(firstParam(sp.page) ?? "1", 10);
-  const page = Number.isFinite(pageParam) && pageParam >= 1 ? pageParam : 1;
+  const { status: activeStatus, q, sort, page = 1 } = applicationListContext(sp);
   const from = (page - 1) * PAGE_SIZE;
 
   const supabase = await supabaseServer();
@@ -120,18 +78,7 @@ export default async function ApplicationsPage({
   // Shared filter + canonical order (submitted DESC NULLS LAST, id ASC as a
   // stable tie-break so pagination never duplicates or drops rows).
   const buildQuery = () => {
-    let query = supabase
-      .from("applicants")
-      .select("id, full_name, email, role_interests, status, submitted_at", {
-        count: "exact",
-      })
-      .eq("draft", false);
-    if (activeStatus) query = query.eq("status", activeStatus);
-    if (q) {
-      const pattern = ilikeOrPattern(q);
-      query = query.or(`full_name.ilike.${pattern},email.ilike.${pattern}`);
-    }
-    return query
+    return applicationsQuery(supabase, { status: activeStatus, q, sort })
       .order("submitted_at", { ascending: false, nullsFirst: false })
       .order("id", { ascending: true });
   };
@@ -139,44 +86,18 @@ export default async function ApplicationsPage({
   let pageRows: ApplicantListRow[] = [];
   let total = 0;
   let readFailed = false;
-  const scoreByApplicant = new Map<string, number | null>();
+  let scoreByApplicant = new Map<string, number | null>();
+  let totalMatches = 0;
 
   if (sort === "score") {
-    // Score sort: candidate_scores has one row per applicant (0016), but the
-    // schema's PostgREST relationship metadata still reports to-many, so
-    // ordering the parent by the embedded column isn't dependable. At this
-    // scale we fetch the matching rows + all scores and sort in memory.
-    const [rowsRes, scoresRes] = await Promise.all([
-      buildQuery().limit(SCORE_SORT_FETCH_CAP),
-      supabase
-        .from("candidate_scores")
-        .select("applicant_id, total_score")
-        .limit(SCORE_SORT_FETCH_CAP),
-    ]);
-    if (rowsRes.error || scoresRes.error) {
-      console.error(
-        "admin/applications read error:",
-        rowsRes.error ?? scoresRes.error,
-      );
+    const sample = await rankedApplicantSample(supabase, { status: activeStatus, q, sort });
+    if (!sample.ok) {
       readFailed = true;
     } else {
-      for (const s of scoresRes.data ?? []) {
-        scoreByApplicant.set(s.applicant_id, s.total_score);
-      }
-      const all = [...(rowsRes.data ?? [])];
-      all.sort((a, b) => {
-        // Highest score first; unscored applicants sink below 0-scored ones.
-        const sa = scoreByApplicant.get(a.id) ?? -1;
-        const sb = scoreByApplicant.get(b.id) ?? -1;
-        if (sa !== sb) return sb - sa;
-        // Tie-break mirrors the canonical order: newest submission, then id.
-        const ta = a.submitted_at ?? "";
-        const tb = b.submitted_at ?? "";
-        if (ta !== tb) return ta < tb ? 1 : -1;
-        return a.id < b.id ? -1 : 1;
-      });
-      total = rowsRes.count ?? all.length;
-      pageRows = all.slice(from, from + PAGE_SIZE);
+      scoreByApplicant = sample.scores;
+      total = sample.rows.length;
+      totalMatches = sample.totalMatches;
+      pageRows = sample.rows.slice(from, from + PAGE_SIZE);
     }
   } else {
     const rowsRes = await buildQuery().range(from, from + PAGE_SIZE - 1);
@@ -188,22 +109,13 @@ export default async function ApplicationsPage({
       total = rowsRes.count ?? pageRows.length;
       // Resolve AI scores for the visible rows in one query.
       if (pageRows.length > 0) {
-        const scoresRes = await supabase
-          .from("candidate_scores")
-          .select("applicant_id, total_score")
-          .in(
-            "applicant_id",
-            pageRows.map((r) => r.id),
-          );
-        if (scoresRes.error) {
+        const scoresRes = await applicantScores(supabase, pageRows.map((r) => r.id));
+        if (!scoresRes.ok) {
           // A missing score column would silently misrepresent candidates —
           // treat it as a page-level failure rather than rendering dashes.
-          console.error("admin/applications scores read error:", scoresRes.error);
           readFailed = true;
         } else {
-          for (const s of scoresRes.data ?? []) {
-            scoreByApplicant.set(s.applicant_id, s.total_score);
-          }
+          scoreByApplicant = scoresRes.scores;
         }
       }
     }
@@ -243,6 +155,14 @@ export default async function ApplicationsPage({
           </p>
         )}
       </header>
+
+      {!readFailed && sort === "score" && (
+        <p role="note" className="text-sm text-[var(--brand-gray-admin)]">
+          Scores ranked within the newest {total} matching applications returned by the source
+          {totalMatches > total ? ` (${totalMatches} matches in total). Older matches outside this sample are not ranked` : ""}.
+          Pagination and adjacent applicants stay within this ranked set.
+        </p>
+      )}
 
       {/* Search + sort */}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -294,7 +214,7 @@ export default async function ApplicationsPage({
             active={sort === "submitted"}
           />
           <FilterChip
-            label="Top score"
+            label="Top score (bounded)"
             href={listHref({ status: activeStatus, q, sort: "score" })}
             active={sort === "score"}
           />
