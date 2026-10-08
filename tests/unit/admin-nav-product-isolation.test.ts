@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { adminNavSections } from "@/lib/admin/nav";
+import { adminNavSections, isActive, REWARDS_OFFERS_DESK_URL } from "@/lib/admin/nav";
 
 const hrefs = (surface: "main" | "careers" | "rewards") =>
   adminNavSections(surface).flatMap((section) => section.links.map((link) => link.href));
@@ -17,6 +17,16 @@ describe("product-specific administration navigation", () => {
   it("removes Rent Rewards from Careers administration", () => {
     expect(hrefs("careers")).toContain("/admin/applications");
     expect(hrefs("careers")).not.toContain("/admin/rewards");
+    expect(hrefs("careers")).not.toContain(REWARDS_OFFERS_DESK_URL);
+    expect(hrefs("careers")).not.toContain("/offers-desk");
+  });
+
+  it("opens the protected Rewards desk from the shared main admin navigation", () => {
+    const links = adminNavSections("main").flatMap((section) => section.links);
+    const desk = links.find((link) => link.label === "Offers desk");
+    expect(desk).toEqual({ href: "https://rewards.accqui.com/offers-desk", label: "Offers desk", child: true });
+    expect(hrefs("main")).not.toContain("/offers-desk");
+    expect(isActive("/offers-desk", REWARDS_OFFERS_DESK_URL, links)).toBe(false);
   });
 
   it("renders only Rent Rewards administration in the Rewards deployment", () => {
