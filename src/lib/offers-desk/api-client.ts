@@ -215,7 +215,7 @@ export function createOffersDeskApiClient(dependencies: ApiClientDependencies) {
     duplicateRecipients: (contact: { email?: string; phone?: string }, submissionKey: string) => request(
       "/v1/web/offers-desk/recipients/duplicate-check",
       z.object({ recipientIds: z.array(z.uuid()).max(100) }),
-      json("POST", { contact, submissionKey }),
+      json("POST", { contact: { email: contact.email, phone: contact.phone }, submissionKey }),
     ),
     createRecipient: (input: OffersDeskRecipientInput, vouchers: readonly OffersDeskVoucherInput[], submissionKey: string) => request(
       "/v1/web/offers-desk/recipients",

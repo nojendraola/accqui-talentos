@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { createOffersDeskApiClient, OffersDeskApiError } from "@/lib/offers-desk/api-client";
 import { RewardsApiCredentialError } from "@/lib/rewards/api-credential";
 
+import { parseRecipient } from "@/lib/offers-desk/validation";
+
 const ID = "1b4e28ba-2fa1-41d2-883f-0016d3cca427";
 
 describe("Offers Desk Rewards API client", () => {
@@ -41,6 +43,43 @@ describe("Offers Desk Rewards API client", () => {
       redirect: "error",
       headers: expect.objectContaining({ authorization: "Bearer verified-session", accept: "application/json" }),
     }));
+  });
+
+  it.each(["email", "phone", "both"])("checks duplicates with only contact fields from a full %s recipient", async (kind) => {
+    const form = new FormData();
+    form.set("fullName", "Desk recipient");
+    form.set("address", "Example address");
+    form.set("notes", "Desk notes");
+    form.set("spunWheel", "on");
+    form.set("gaveFeedback", "on");
+    form.set("marketingConsent", "on");
+    if (kind !== "phone") {
+      form.set("email", "person@example.test");
+      form.set("emailConsent", "on");
+    }
+    if (kind !== "email") form.set("phone", "+447700900123");
+    const person = parseRecipient(form);
+    expect(person.ok).toBe(true);
+    if (!person.ok) throw new Error(person.error);
+    const fetcher = vi.fn().mockResolvedValue(Response.json({ recipientIds: [ID] }));
+    const client = createOffersDeskApiClient({
+      origin: "https://rewards-api.example.test",
+      credential: async () => "verified-session",
+      fetcher,
+    });
+    const submissionKey = "8c552a58-b358-45b8-9226-fb32df492dac";
+    await expect(client.duplicateRecipients(person.value, submissionKey)).resolves.toEqual({ recipientIds: [ID] });
+    const [url, init] = fetcher.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://rewards-api.example.test/v1/web/offers-desk/recipients/duplicate-check");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toEqual({
+      contact: {
+        ...(kind !== "phone" ? { email: "person@example.test" } : {}),
+        ...(kind !== "email" ? { phone: "+447700900123" } : {}),
+      },
+      submissionKey,
+    });
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
   it("sends recipient creation under the submission idempotency key", async () => {
