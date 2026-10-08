@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { randomUUID } from "node:crypto";
+import { REWARDS_OFFERS_DESK_URL } from "@/lib/admin/nav";
 import { Logo } from "@/components/ui/Logo";
 import { authorizeOffersDesk } from "@/lib/offers-desk/access";
 import { DESK_OFFERS } from "@/lib/offers-desk/catalogue";
@@ -26,6 +27,8 @@ function Shell({ children, role }: { children: React.ReactNode; role?: string })
 }
 
 export default async function OffersDeskPage() {
+  if (productSurface() !== "rewards") redirect(REWARDS_OFFERS_DESK_URL);
+
   const auth = await authorizeOffersDesk();
   if (!auth.ok && auth.status === 401) redirect("/auth/signin?reauth=1&next=/offers-desk");
   if (!auth.ok && auth.status === 503) {
