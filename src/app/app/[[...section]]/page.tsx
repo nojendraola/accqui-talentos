@@ -193,7 +193,7 @@ function AccountPage({ rewards }: { rewards: RewardsViewModel }) {
     ["Privacy notice", "How we use and protect your information", "/privacy"],
     ["Terms", "The rules for points and rewards", "/terms"],
     ["Help and support", "Get help with your account or a voucher", "/support"],
-  ].map(([title, copy, href]) => <Link href={href} key={title}><div><strong>{title}</strong><span>{copy}</span></div><ChevronRight size={19} aria-hidden /></Link>)}</div><RenterClubMembership rewards={rewards} /><form action="/auth/signout" method="post"><button className="rewards-signout" type="submit">Sign out</button></form>{isRewardsAccountDeletionEnabled() ? <DeleteAccountForm /> : <p className="rewards-evidence-note">To delete your Rewards account, see <Link href="/account-deletion">how account deletion works</Link> or email hello@accqui.com.</p>}</>;
+  ].map(([title, copy, href]) => <Link href={href} key={title}><div><strong>{title}</strong><span>{copy}</span></div><ChevronRight size={19} aria-hidden /></Link>)}</div><RenterClubMembership rewards={rewards} /><form action="/auth/signout" method="post"><button className="rewards-signout" type="submit">Sign out</button></form>{isRewardsAccountDeletionEnabled() ? <DeleteAccountForm /> : <p className="rewards-evidence-note">To delete your Rewards account, see <Link href="/account-deletion">how account deletion works</Link> or email support@accqui.com.</p>}</>;
 }
 
 // A single partner INSIDE the customer's Partners area, so the journey
