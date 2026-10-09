@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicNav } from "@/components/marketing/PublicNav";
 import { LEGAL, legalLine } from "@/lib/legal";
+import { REWARDS_SUPPORT_EMAIL } from "@/lib/legal/rewards-policies";
 import { buildMetadata } from "@/lib/seo";
 
 export const revalidate = 86400;
@@ -35,7 +36,7 @@ export default function AccountDeletionPage() {
 
           <h2>If you cannot access the app</h2>
           <p>
-            Email <a href={`mailto:${LEGAL.contactEmail}?subject=${subject}`}>{LEGAL.contactEmail}</a> from
+            Email <a href={`mailto:${REWARDS_SUPPORT_EMAIL}?subject=${subject}`}>{REWARDS_SUPPORT_EMAIL}</a> from
             the address registered to your account with the subject
             &quot;Delete my Accqui account&quot;. We may ask you to verify control of
             that email address before acting, but we will never ask for your password.
@@ -54,6 +55,13 @@ export default function AccountDeletionPage() {
             They are access-restricted and deleted or anonymised when the approved
             retention period ends. See the <Link href="/privacy">privacy notice</Link> for
             your rights and complaint route.
+          </p>
+          <p>
+            Rent documents: our retention policy keeps rent documents you
+            uploaded for 12 months after our decision on each one, and longer
+            only for an open dispute, a fraud investigation or a legal
+            requirement. Removing them at the end of that period is not yet
+            automatic.
           </p>
 
           <h2>Timing and help</h2>
