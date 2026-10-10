@@ -1,0 +1,173 @@
+{
+  "version": "partner-session-declaration-design-review-v1-20261010",
+  "status": "design_review_only_no_contract_freeze_or_runtime_change",
+  "reviewedCommit": "6cae49dc8c61aa9b93f1c9be1542588075d2af1a",
+  "reviewedFiles": [
+    {
+      "path": "backend/docs/credit-model/member-session-contract-proposal.json",
+      "sha256": "8af5c0b305e19bddc2689f1cdf0c1d8e7559dff2c77ed97820dc9cc38f2dd49b"
+    },
+    {
+      "path": "backend/docs/credit-model/member-session-ports.ts",
+      "sha256": "707124229ca308a27136dfb1ce8e72c06224fa6941434cffe1917c30a83cb179"
+    },
+    {
+      "path": "backend/docs/credit-model/member-session-reference-model.ts",
+      "sha256": "e8f289e544702c7dae4e5356f20321c6d5deb10642d7b6c5f97c290344a2a4e7"
+    }
+  ],
+  "decision": "V2 is compatible in direction with a staff declaration followed by atomic preview binding. Do not choose an issuance mode or operationalize it until product, declaration and transaction dependencies below are resolved.",
+  "correctedPriorAssumption": "A fixed branch at issuance was never approved. first_trusted_staff_use and explicit_member_choice remain unresolved alternatives. The earlier received summary must not impose a one-branch commercial restriction.",
+  "agreedInvariants": [
+    "Customer checkout code belongs to the app; partner web only accepts the temporary code and acts under independently verified staff scope.",
+    "A general code has no branch at issuance. Staff declaration may name current trusted staff branch but neither declaration creation nor scan binds the code.",
+    "Only successful atomic preview creation fixes one original checkout and branch; simultaneous branches cannot both win.",
+    "Declaration is immutable server-approved session/member/branch/category/original amounts plus rule evidence; form category and numeric subtotal are candidate inputs only.",
+    "No extra customer confirmation tap for an ordinary discount. Any explicit branch choice is a separate unresolved issuance policy, not implied consent to pay.",
+    "Binding does not reserve credit, record payment or consume a welcome benefit. Existing ordinary reserve and payment-confirm stages remain separate.",
+    "Original preview replay can recover a committed binding after code expiry under exact authorized key/fingerprint; revocation refuses code use and known checkout status is the recovery path.",
+    "No call to the existing transaction-opening previewBest can substitute for the proposed same-transaction primitive."
+  ],
+  "proposedPartnerFlow": [
+    {
+      "stage": "Select staff branch",
+      "behavior": "Use main-reviewed genuine selection/lease and explicit branch capability. Display branch identity without offering legacy-ID translation or first-business fallback."
+    },
+    {
+      "stage": "Enter code and purchase",
+      "behavior": "Read opaque code transiently; no preemptive branch-binding claim. Accept original total/eligible/excluded amounts and a category candidate from a future approved server catalog."
+    },
+    {
+      "stage": "Submit declaration",
+      "behavior": "Use a distinct stable declaration operation key. Server validates current staff/session/member/branch/category/rule/evidence and issues immutable declaration ID/revision. No code binding or reservation yet."
+    },
+    {
+      "stage": "Request preview",
+      "behavior": "Use a distinct stable preview key and existing frozen preview body fields only. Server canonicalizes declaration and commits quote/session binding/original replay result atomically. UI success requires the returned authoritative quote."
+    },
+    {
+      "stage": "After first binding",
+      "behavior": "Treat branch and original declaration/purchase as immutable for this checkout. No automatic repricing or replacement code. User edits require an explicitly approved future replacement policy."
+    },
+    {
+      "stage": "Reserve and payment",
+      "behavior": "Continue only with server quote/version/price. Ordinary flow has no extra customer consent tap. Staff attests merchant payment; ambiguous results retain original recovery intent."
+    }
+  ],
+  "requiredClarifications": [
+    {
+      "id": "D01",
+      "location": "member-session-ports.ts#TrustedSessionPurchasePort and proposed declaration transport",
+      "issue": "Exact declaration application command, idempotency result store/replay, safe failure envelope and lost-response recovery are not supplied by approveDeclaration/appendStaffDeclaration alone.",
+      "requestedAmendment": "Define distinct declaration operation/key scope and canonical fingerprint including canonical session, exact staff population/subject/branch, original amounts/category and applicable approval context. Specify same-key original replay, changed input conflict, expiry/revocation outcomes and recovery without a new declaration/key. Freeze response/errors separately.",
+      "owner": "Backend/main/database"
+    },
+    {
+      "id": "D02",
+      "location": "StoredPurchaseDeclaration plus appendStaffDeclaration(sessionId,...) and CanonicalSessionPurchase",
+      "issue": "Existing StoredPurchaseDeclaration has no session/population/rule field. The session relationship and approvedRuleRevision live in separate proposed persistence arguments.",
+      "requestedAmendment": "Make the durable relationship explicit in proposed repository read/validation obligations: canonicalizeBinding must prove declaration belongs to exact checkout session, member population, staff branch and approved rule evidence, not just matching member/branch/amounts. Ensure immutable revision changes whenever evidence changes; no frontend field or frozen checkout DTO addition required.",
+      "owner": "Backend/database"
+    },
+    {
+      "id": "D03",
+      "location": "approveDeclaration(...): {declaration,approvedRuleRevision}",
+      "issue": "A single approvedRuleRevision could be read as restricting the final selected offer, while previewBest chooses greatest eligible saving across approved candidates. Its meaning needs an explicit definition.",
+      "requestedAmendment": "Clarify whether this is category/evidence policy revision or one offer rule revision; retain authoritative best-offer selection and compatible candidate filtering. If multiple rule versions qualify, define immutable proof semantics without letting staff or browser select final winning offer.",
+      "owner": "Main/backend"
+    },
+    {
+      "id": "D04",
+      "location": "staffDeclaration competing declarations and first_trusted_staff_use",
+      "issue": "Two branches may create declarations before either binds; the port permits this subject to unresolved policy.",
+      "requestedAmendment": "Decide whether competing unbound declarations are allowed and how losers are retained/invalidated. UI must not claim branch ownership after declaration. Conditional-binding loser returns a safe conflict with no foreign winner/checkout disclosure and no orphan quote/hold.",
+      "owner": "Main/backend/database"
+    },
+    {
+      "id": "D05",
+      "location": "staff category/evidence policy and declaration response",
+      "issue": "No frozen category discovery/eligibility-evidence contract exists for a usable staff form.",
+      "requestedAmendment": "Provide exact approved category candidate source, evidence/attestation rules, unavailable/stale validation behavior and safe field labels. Numeric subtotal is insufficient. Avoid hard-coded categories, compulsory evidence fields or invented limits.",
+      "owner": "Main/backend"
+    },
+    {
+      "id": "D06",
+      "location": "post-binding edit and declaration acknowledgement loss",
+      "issue": "Current partner simulation permits entry only before relevant holds, but the proposed code becomes single-bound already at preview. Bound-preview edits/repricing are expressly unimplemented.",
+      "requestedAmendment": "Specify UI phase constraints: a committed bound preview never returns to reusable code entry automatically, even without a reservation. Failure before commit may retry only original key/intent. Unknown result locks edits until authorized replay/status determines outcome. Later replacement/repricing needs a separate approved policy.",
+      "owner": "Main/partner/backend"
+    },
+    {
+      "id": "D07",
+      "location": "member-code branch mode and session lookup",
+      "issue": "Issuance choice remains unresolved; partner UI cannot enforce an assumed fixed issuance branch.",
+      "requestedAmendment": "Keep both modes in design until approved. Under member-choice mode, server verifies candidate branch and wrong-branch use denies; under first-use mode, trusted staff selection supplies the binding branch. Neither code nor declaration grants staff branch access.",
+      "owner": "Main/mobile/backend"
+    }
+  ],
+  "acceptanceScenarios": [
+    {
+      "id": "S01",
+      "given": "General code, staff branch A, valid declaration A",
+      "expect": "Declaration alone leaves code unbound; successful atomic preview binds exactly checkout A/branch A."
+    },
+    {
+      "id": "S02",
+      "given": "General code and concurrent declarations/previews at A and B",
+      "expect": "At most one quote+binding+original replay result commits; loser has no quote/hold or access to foreign checkout. Declaration retention follows approved policy."
+    },
+    {
+      "id": "S03",
+      "given": "Explicit-member-choice mode approved and choice A; staff branch B",
+      "expect": "Server denies without fallback or rebinding. This scenario does not select that issuance mode."
+    },
+    {
+      "id": "S04",
+      "given": "Declaration belongs to S1; code resolves S2 with same member/branch/amounts",
+      "expect": "Canonicalizer denies; matching visible amounts and member do not prove exact session binding."
+    },
+    {
+      "id": "S05",
+      "given": "Whole-bill winner normalizes eligible subtotal after declaration",
+      "expect": "Original declared total/eligible/excluded values and category remain bound in immutable declaration/fingerprint; pricing projection must not overwrite them."
+    },
+    {
+      "id": "S06",
+      "given": "Declaration write commits but acknowledgement is lost",
+      "expect": "Retry original declaration key/input recovers exact original declaration under current authority; no optimistic preview using an invented ID."
+    },
+    {
+      "id": "S07",
+      "given": "Preview response lost; then code expires",
+      "expect": "Authorized exact original preview key/fingerprint may recover original committed result; no new code/checkout/key or renewed expiry."
+    },
+    {
+      "id": "S08",
+      "given": "Code explicitly revoked after preview commit",
+      "expect": "Code retry denied; known original checkout remains recoverable by separately authorized status; no release or replacement payment."
+    },
+    {
+      "id": "S09",
+      "given": "Staff branch switches or assignment is revoked between declaration and preview",
+      "expect": "Old lease invalidated; preview denied or old response discarded. Existing declaration does not grant new branch authority."
+    },
+    {
+      "id": "S10",
+      "given": "Bound preview, user changes basket or category",
+      "expect": "No silent reuse of bound code/declaration or automatic new checkout. Require approved repricing/replacement policy."
+    },
+    {
+      "id": "S11",
+      "given": "Checkout or declaration write fails before binding transaction commits",
+      "expect": "Full rollback of quote/binding/original-result writes; retry original key. Shared attempt counting survives financial rollback under separate reviewed gate."
+    },
+    {
+      "id": "S12",
+      "given": "Staff and member use equal UID strings in different configured populations",
+      "expect": "Independent exact project/tenant identities remain bound; no UID-only identity linking."
+    }
+  ],
+  "implementationDecision": "Do not implement declaration form submission, discovery client, code-resolution route, session-aware preview or branch mode selection from this design. Keep existing frozen checkout payload/error shape and composer unmounted.",
+  "validation": "Read exact immutable backend files and verified their hashes. Scenarios are specifications, not executed SQL/runtime tests. No code generation, credentials, API calls or schema edits.",
+  "coordination": "Saved for main/backend to read; no outbound message attempted."
+}
