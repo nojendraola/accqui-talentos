@@ -7,19 +7,24 @@ import { rewardsApiBearerCredential } from "@/lib/rewards/api-credential";
 import { getOwnPartnerAccess } from "@/lib/rewards/partner-access";
 
 // Rewards web account deletion. Order matters:
-//  1. The Rewards API closes the member, releases held points, deletes rent
-//     evidence documents and erases direct identifiers (Cloud SQL + GCS).
-//  2. Only after it confirms (204) is the remaining browser identity state
+//  1. The Rewards API closes the member, releases held points and erases direct
+//     identifiers. Rent evidence documents are kept under the retention policy;
+//     removing them at the end of that period is not yet automatic.
+//  2. Only after it confirms a closure is the remaining browser identity state
 //     removed. In GCP mode the API deletes the tenant user and this layer clears
-//     its cookies; in legacy Supabase mode this layer deletes the Auth user.
-//     A failure in step 1 always leaves the renter able to retry.
+//     its cookies. A closure is either 204 or 503 account_deletion_cleanup_pending
+//     (closed, with an external cleanup step still pending). Any other failure
+//     in step 1 leaves the renter able to retry.
 // Anyone with business access is refused: that access is governed by Accqui
 // and must be revoked first so a business never loses its only login silently.
 
+// `deleted`, `cleanup_pending` and `session_not_cleared` are all closures: the
+// member no longer exists and must not be asked to retry.
 export type AccountDeletionOutcome =
   | { status: "deleted" }
-  | { status: "identity_pending" }
-  | { status: "disabled" | "reauthenticate" | "business_access" | "cleanup_pending" | "unavailable" | "unauthenticated" };
+  | { status: "cleanup_pending" }
+  | { status: "session_not_cleared" }
+  | { status: "disabled" | "reauthenticate" | "business_access" | "unavailable" | "unauthenticated" };
 
 export function isRewardsAccountDeletionEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
   return env.REWARDS_ACCOUNT_DELETION_ENABLED === "true";
@@ -71,12 +76,15 @@ export async function deleteRewardsAccount(): Promise<AccountDeletionOutcome> {
   } catch {
     return { status: "unavailable" };
   }
+  let closure: "deleted" | "cleanup_pending" = "deleted";
   if (response.status !== 204) {
     const code = await downstreamCode(response);
     if (code === "recent_auth_required") return { status: "reauthenticate" };
-    if (code === "account_deletion_cleanup_pending") return { status: "cleanup_pending" };
     if (code === "web_account_deletion_unavailable") return { status: "disabled" };
-    return { status: "unavailable" };
+    if (code !== "account_deletion_cleanup_pending") return { status: "unavailable" };
+    // Closed, with an external cleanup step still pending: clear the browser
+    // state exactly as for a complete deletion.
+    closure = "cleanup_pending";
   }
 
   try {
@@ -88,10 +96,11 @@ export async function deleteRewardsAccount(): Promise<AccountDeletionOutcome> {
     cookieStore.delete(config.sessionCookieName);
     cookieStore.delete(config.csrfCookieName);
   } catch {
-    // Rewards data is already erased. The sign-in identity is retried by
-    // support; the renter is told plainly rather than shown a false success.
-    console.error("Rewards account deletion: sign-in identity removal failed");
-    return { status: "identity_pending" };
+    // The account is already closed; only this browser's session cookies
+    // could not be cleared, and nothing retries that. The renter is told
+    // plainly how to clear them rather than shown a false success.
+    console.error("Rewards account deletion: account closed but browser session cookies could not be cleared");
+    return { status: "session_not_cleared" };
   }
-  return { status: "deleted" };
+  return { status: closure };
 }

@@ -29,6 +29,7 @@ import {
   signInWithIdentityPlatformPassword,
 } from "@/lib/auth/identity-platform-browser";
 import { DEFAULT_NEXT } from "@/lib/auth/default-destination";
+import { stashAccountClosureReceipt } from "@/lib/auth/account-closure-receipt";
 import { stashAuthEmail, useAuthEmailPrefill } from "@/lib/auth/email-handoff";
 import { recoveryHref } from "@/lib/auth/recovery-navigation";
 
@@ -73,6 +74,18 @@ export function SignInForm({
     stashAuthEmail("");
     router.refresh();
     router.push(redirectTo);
+  }
+
+  // Shared by the password and Google paths so their handling cannot drift.
+  // The deletion endpoint resolves only for a closure the server confirmed;
+  // its exact outcome leaves a tab-scoped receipt so the result page can say
+  // what happened. The URL alone never does, and an unrecognised OK body
+  // leaves no receipt, so the page stays non-committal.
+  async function completeAccountDeletion(idToken: string) {
+    stashAccountClosureReceipt(null);
+    const closure = await deleteIdentityPlatformRewardsAccount(idToken);
+    stashAccountClosureReceipt(closure === "unconfirmed" ? null : closure);
+    completeNavigation("/account-deletion/confirmed");
   }
 
   async function refusePartialDualSession() {
@@ -122,8 +135,7 @@ export function SignInForm({
             password,
           );
           if (accountDeletion) {
-            await deleteIdentityPlatformRewardsAccount(idToken);
-            completeNavigation("/account-deletion/confirmed");
+            await completeAccountDeletion(idToken);
             return;
           }
           await establishIdentityPlatformBrowserSession(idToken);
@@ -169,8 +181,7 @@ export function SignInForm({
           googleIdToken,
         );
         if (accountDeletion) {
-          await deleteIdentityPlatformRewardsAccount(idToken);
-          completeNavigation("/account-deletion/confirmed");
+          await completeAccountDeletion(idToken);
           return;
         }
         await establishIdentityPlatformBrowserSession(idToken);

@@ -10,6 +10,7 @@ vi.mock("@/lib/rewards/rent-evidence", async () => {
   return {
     RentEvidenceError,
     isRentEvidenceEnabled: () => process.env.REWARDS_RENT_EVIDENCE_ENABLED === "true",
+    isRentEvidenceUploadsPaused: () => process.env.REWARDS_RENT_EVIDENCE_ENABLED === "true" && process.env.REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED === "true",
     submitRentEvidence: gateway.submit,
   };
 });
@@ -148,5 +149,50 @@ describe("rent evidence upload route", () => {
     const response = await POST(request());
     expect(response.status).toBe(503);
     expect(JSON.stringify(await response.json())).not.toContain("10.0.0.4");
+  });
+
+  describe("upload pause", () => {
+    const paused = "Rent uploads are paused, so this document wasn't uploaded. If you uploaded one in the last few minutes, it was received — check your rent history.";
+
+    it("refuses with 503 paused before reading the body or calling the Rewards API", async () => {
+      vi.stubEnv("REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED", "true");
+      const upload = request();
+      const response = await POST(upload);
+      expect(response.status).toBe(503);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      await expect(response.json()).resolves.toEqual({ ok: false, code: "paused", message: paused });
+      expect(upload.bodyUsed).toBe(false);
+      expect(gateway.submit).not.toHaveBeenCalled();
+    });
+
+    it("keeps the pre-launch refusal when rent evidence itself is disabled", async () => {
+      vi.stubEnv("REWARDS_RENT_EVIDENCE_ENABLED", "false");
+      vi.stubEnv("REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED", "true");
+      const response = await POST(request());
+      expect(response.status).toBe(503);
+      expect((await response.json()).code).toBe("disabled");
+      expect(gateway.submit).not.toHaveBeenCalled();
+    });
+
+    it.each(["TRUE", "1", "yes", "false", "", " true"])("does not pause for %j", async (value) => {
+      vi.stubEnv("REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED", value);
+      gateway.submit.mockResolvedValue(verified);
+      const response = await POST(request());
+      expect(response.status).toBe(200);
+      expect(gateway.submit).toHaveBeenCalledTimes(1);
+    });
+
+    it("maps a paused refusal from the Rewards boundary to the same paused message", async () => {
+      gateway.submit.mockRejectedValue(new RentEvidenceError("paused" as never, "internal detail"));
+      const response = await POST(request());
+      expect(response.status).toBe(503);
+      await expect(response.json()).resolves.toEqual({ ok: false, code: "paused", message: paused });
+    });
+
+    it("never says a document was deleted or removed", async () => {
+      vi.stubEnv("REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED", "true");
+      const body = JSON.stringify(await (await POST(request())).json());
+      expect(body).not.toMatch(/deleted|removed/i);
+    });
   });
 });

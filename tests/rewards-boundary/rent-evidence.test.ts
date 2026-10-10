@@ -16,6 +16,7 @@ vi.mock("@/lib/rewards/api-credential", () => ({
 
 import {
   getRentEvidenceHistory,
+  isRentEvidenceUploadsPaused,
   submitRentEvidence,
   type RentEvidenceResult,
 } from "@/lib/rewards/rent-evidence";
@@ -220,5 +221,51 @@ describe("rent evidence boundary", () => {
     await expect(getRentEvidenceHistory()).rejects.toThrow(
       "Rent evidence history is unavailable",
     );
+  });
+
+  describe("upload pause", () => {
+    it.each([
+      [{ REWARDS_RENT_EVIDENCE_ENABLED: "true", REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED: "true" }, true],
+      [{ REWARDS_RENT_EVIDENCE_ENABLED: "true" }, false],
+      [{ REWARDS_RENT_EVIDENCE_ENABLED: "true", REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED: "TRUE" }, false],
+      [{ REWARDS_RENT_EVIDENCE_ENABLED: "true", REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED: "1" }, false],
+      [{ REWARDS_RENT_EVIDENCE_ENABLED: "true", REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED: " true" }, false],
+      [{ REWARDS_RENT_EVIDENCE_ENABLED: "true", REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED: "false" }, false],
+      [{ REWARDS_RENT_EVIDENCE_ENABLED: "false", REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED: "true" }, false],
+      [{ REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED: "true" }, false],
+    ])("parses %j as paused=%s (exact \"true\" only, and only when enabled)", (env, expected) => {
+      expect(isRentEvidenceUploadsPaused(env)).toBe(expected);
+    });
+
+    it("refuses a submission while paused without authenticating or contacting Rewards", async () => {
+      vi.stubEnv("REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED", "true");
+      await expect(submitRentEvidence(fields, evidence(), key)).rejects.toMatchObject({ code: "paused" });
+      expect(credential.get).not.toHaveBeenCalled();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("keeps history readable while paused", async () => {
+      vi.stubEnv("REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED", "true");
+      fetchMock.mockResolvedValue(Response.json({ items: [submission] }));
+      await expect(getRentEvidenceHistory()).resolves.toEqual([submission]);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("maps the API's 503 web_write_unavailable (rent capability removed) to paused", async () => {
+      fetchMock.mockResolvedValue(Response.json({ code: "web_write_unavailable", message: "private downstream detail" }, { status: 503 }));
+      const failure = await submitRentEvidence(fields, evidence(), key).catch((error: unknown) => error);
+      expect(failure).toMatchObject({ code: "paused" });
+      expect(String((failure as Error).message)).not.toContain("private");
+    });
+
+    it.each([
+      [503, { code: "service_unavailable" }, "unavailable"],
+      [503, { code: "WEB_WRITE_UNAVAILABLE" }, "unavailable"],
+      [409, { code: "web_write_unavailable" }, "conflict"],
+      [401, { code: "web_write_unavailable" }, "authentication"],
+    ])("leaves other downstream %i %j mapped to %s", async (status, body, code) => {
+      fetchMock.mockResolvedValue(Response.json(body, { status }));
+      await expect(submitRentEvidence(fields, evidence(), key)).rejects.toMatchObject({ code });
+    });
   });
 });

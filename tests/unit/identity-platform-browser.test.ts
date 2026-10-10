@@ -108,7 +108,8 @@ describe("Identity Platform browser adapter", () => {
 
   it("sends a fresh token once to the same-origin account deletion endpoint", async () => {
     const request = vi.fn<typeof fetch>(async () => jsonResponse({ deleted: true }));
-    await deleteIdentityPlatformRewardsAccount(idToken, { fetch: request });
+    await expect(deleteIdentityPlatformRewardsAccount(idToken, { fetch: request })).resolves.toBe("deleted");
+    expect(request).toHaveBeenCalledTimes(1);
     expect(request).toHaveBeenCalledWith(
       "/api/rewards/account-deletion",
       expect.objectContaining({
@@ -117,6 +118,36 @@ describe("Identity Platform browser adapter", () => {
         body: JSON.stringify({ idToken }),
       }),
     );
+  });
+
+  it.each([
+    [{ status: "cleanup_pending" }, "cleanup_pending"],
+    [{ status: "session_not_cleared" }, "session_not_cleared"],
+    [{ deleted: true }, "deleted"],
+    // Any other OK body proves only that the server answered OK: no outcome is claimed.
+    [{}, "unconfirmed"],
+    [{ deleted: "true" }, "unconfirmed"],
+    [{ deleted: true, status: "cleanup_pending" }, "unconfirmed"],
+    [{ status: "identity_pending" }, "unconfirmed"],
+    [{ status: "deleted" }, "unconfirmed"],
+  ] as const)("reports a confirmed closure %j as %s instead of an error", async (body, closure) => {
+    const request = vi.fn<typeof fetch>(async () => jsonResponse(body));
+    await expect(deleteIdentityPlatformRewardsAccount(idToken, { fetch: request })).resolves.toBe(closure);
+  });
+
+  it.each([
+    [503, { code: "account_deletion_unavailable" }],
+    [401, { code: "recent_auth_required" }],
+    [503, { code: "web_account_deletion_unavailable" }],
+    [500, { status: "cleanup_pending" }],
+  ])("still throws for a refused deletion %i %j", async (status, body) => {
+    const request = vi.fn<typeof fetch>(async () => jsonResponse(body, status));
+    await expect(deleteIdentityPlatformRewardsAccount(idToken, { fetch: request })).rejects.toBeInstanceOf(BrowserIdentityError);
+  });
+
+  it("throws when the deletion request never reaches the server", async () => {
+    const request = vi.fn<typeof fetch>(async () => { throw new TypeError("network down"); });
+    await expect(deleteIdentityPlatformRewardsAccount(idToken, { fetch: request })).rejects.toBeInstanceOf(BrowserIdentityError);
   });
 
   it("requests a tenant-bound password reset without a secret credential", async () => {

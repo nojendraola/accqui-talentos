@@ -1,10 +1,11 @@
 import { z } from "zod";
 import {
   isRentEvidenceEnabled,
+  isRentEvidenceUploadsPaused,
   RentEvidenceError,
   submitRentEvidence,
 } from "@/lib/rewards/rent-evidence";
-import { isPendingRentEvidenceAward, rentEvidenceCopy } from "@/lib/rewards/rent-evidence-copy";
+import { isPendingRentEvidenceAward, RENT_UPLOADS_PAUSED_COPY, rentEvidenceCopy } from "@/lib/rewards/rent-evidence-copy";
 import { RENT_EVIDENCE_MAX_BYTES, validateRentEvidence } from "@/lib/rewards/rent-evidence-policy";
 import { isSameOriginRewardsRequest } from "@/lib/rewards/request-origin";
 
@@ -26,6 +27,10 @@ function failure(status: number, code: string, message: string, fieldErrors?: Re
 export async function POST(request: Request): Promise<Response> {
   if (!isRentEvidenceEnabled()) {
     return failure(503, "disabled", "Rent rewards are not open yet. Nothing was uploaded.");
+  }
+  // A pause refuses before the body is read or the Rewards API is contacted.
+  if (isRentEvidenceUploadsPaused()) {
+    return failure(503, "paused", RENT_UPLOADS_PAUSED_COPY.refusal);
   }
   if (!isSameOriginRewardsRequest(request)) {
     return failure(403, "forbidden", "This upload did not come from Accqui Rewards. Refresh the page and try again.");
@@ -84,6 +89,8 @@ export async function POST(request: Request): Promise<Response> {
     switch (code) {
       case "disabled":
         return failure(503, "disabled", "Rent rewards are not open yet. Nothing was uploaded.");
+      case "paused":
+        return failure(503, "paused", RENT_UPLOADS_PAUSED_COPY.refusal);
       case "authentication":
         return failure(401, "authentication", "Your session has ended. Sign in again, then resubmit.");
       case "invalid_file":
