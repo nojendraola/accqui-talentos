@@ -13,8 +13,10 @@ status follows `ordinary-checkout-partner-status-draft-v1-20261010` from backend
 commit `b340ddd3d1891fd4dc183bf75ae6eb8a9fefb0dc`, file
 `backend/docs/credit-model/partner-status-http-contract.json`, SHA-256
 `009f0a0a1b92377c9de10fd5c7fe90df026f00b62f701cc576a9533f6136db45`.
-Backend and partner owners agree this exact draft; main coordinator's final
-freeze is pending. It is not a mounted or live contract.
+Backend and partner owners agree this exact draft; main coordinator approved
+its freeze in `outputs/Accqui-partner-status-contract-freeze.json` in the main
+coordination workspace. The original contract's historical draft label remains
+unchanged so its hash stays exact. It is not a mounted or live contract.
 
 `GET /v1/credit/checkouts/:checkoutId/status` returns exactly
 `{quote, receipt, correction}`. Internal `state` derives from `quote.state`.
