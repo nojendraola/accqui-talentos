@@ -82,7 +82,7 @@ export const metadata: Metadata = {
     template: "%s · Accqui",
   },
   description:
-    "Verify eligible rent payments, earn confirmed Accqui Points and use them with local partners or towards event tickets.",
+    "Explore Accqui rent rewards, participating businesses and events. Get the app for rent verification, membership and pound credit.",
   // Phase 6 audit fix: production fallback changed to accqui.com (was the
   // legacy join.accqui.com subdomain which isn't the canonical host).
   metadataBase: new URL(
@@ -91,7 +91,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Accqui Rent Rewards and Events",
     description:
-      "Turn eligible rent payments into confirmed points for local rewards and event tickets.",
+      "Explore rent rewards in the Accqui app, participating businesses and events.",
     type: "website",
     locale: "en_GB",
   },
