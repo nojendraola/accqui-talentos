@@ -21,11 +21,11 @@ const archivo = Archivo({
 const faqs = [
   [
     "How do I earn rewards from my rent?",
-    "Verify eligible rent in the Accqui app to earn 5% credit, up to £100 per covered rent month. Pending proof does not create spendable credit. Credit is for approved discounts at participating businesses; it cannot be withdrawn or transferred and is not a loan.",
+    "The planned Accqui app credit model will award 5% of eligible verified rent, up to £100 per covered rent month. Pending proof does not create spendable credit. Credit is for approved discounts at participating businesses; it cannot be withdrawn or transferred and is not a loan.",
   ],
   [
     "Is Accqui free to join?",
-    "Yes. Renters do not pay to join the Accqui app or earn eligible rent credit. You pay the business the purchase amount remaining after an approved discount. Accqui also charges £0 in event booking fees.",
+    "Yes. Accqui is free for renters to join. Under the planned credit model, eligible rent credit has no joining charge; you pay the business the amount remaining after an approved discount. Accqui also charges £0 in event booking fees.",
   ],
   [
     "What if a parent or housemate pays the rent?",
@@ -33,7 +33,7 @@ const faqs = [
   ],
   [
     "How long does membership last?",
-    "Accepted current rent grants 30-day membership from verification. Unused credit stays visible but locked after expiry until eligible reverification. Accepted prepaid rent covers the approved rental dates, with credit released monthly.",
+    "Under the planned model, accepted current rent grants 30-day membership from verification. Unused credit stays visible but locked after expiry until eligible reverification. Accepted prepaid rent covers the approved rental dates, with credit released monthly.",
   ],
   [
     "Are booking fees really £0?",
@@ -41,7 +41,7 @@ const faqs = [
   ],
   [
     "Do I need to connect my bank account?",
-    "No. Submit the requested rent details and evidence in the Accqui app. Your evidence is not shown to participating businesses. Read our Privacy notice before uploading, and only include the information requested.",
+    "No bank connection is planned for rent-credit verification. When available, submit requested rent details and evidence in the Accqui app. Your evidence is not shown to participating businesses. Read our Privacy notice before uploading, and only include the information requested.",
   ],
 ] as const;
 
@@ -60,8 +60,7 @@ export function RewardsEventsHomepage() {
         >
           <div className="rh-hero__copy">
             <p className="rh-eyebrow">
-              <span className="rh-status-dot" /> A return on the rent you
-              already pay.
+              <span className="rh-status-dot" /> Planned app credit · Launch pending.
             </p>
             <h1 id="rh-hero-title">
               Rent paid.
@@ -73,13 +72,13 @@ export function RewardsEventsHomepage() {
               <br />A new way to get something back.
             </p>
             <p className="rh-hero__detail">
-              Earn 5% credit from eligible verified rent, up to £100 per covered
-              rent month. Use the Accqui app for approved local discounts.
+              When launched, the app credit model will award 5% of eligible
+              verified rent, up to £100 per covered rent month, for approved local discounts.
               Explore published events separately, with £0 Accqui booking fee.
             </p>
             <div className="rh-actions">
               <Link className="rh-button" href={publicProductHref("rewards", "/rent-rewards#get-the-app")}>
-                Explore the Accqui app <ArrowRight size={18} aria-hidden="true" />
+                Explore app information <ArrowRight size={18} aria-hidden="true" />
               </Link>
               <Link className="rh-link" href="#how-it-works">
                 Follow your rent <ArrowDown size={16} aria-hidden="true" />
@@ -163,7 +162,7 @@ export function RewardsEventsHomepage() {
               Explore rent rewards <ArrowRight size={18} aria-hidden="true" />
             </Link>
             <p className="rh-policy-note">
-              Earn 5% of eligible verified rent, up to £100 credit per covered
+              The planned model will award 5% of eligible verified rent, up to £100 credit per covered
               rent month. Credit funds approved partner discounts and cannot
               be withdrawn or transferred. It is not a loan or a cash rent refund.
             </p>
@@ -274,10 +273,10 @@ export function RewardsEventsHomepage() {
               needs a big night out.
             </h2>
             <p>
-              Use the Accqui app for approved partner discounts. Ordinary
-              discounts consume the same amount of credit as the saving.
-              One approved welcome benefit can be used before rent verification
-              after your confirmation and a completed qualifying purchase.
+              When app credit launches, approved partner discounts will consume
+              the same amount of credit as the saving.
+              A partner-approved welcome benefit, if offered, could be used before
+              rent verification after your confirmation and a completed qualifying purchase.
             </p>
             <Link className="rh-inline-cta" href={publicProductHref("rewards", "/rent-rewards#get-the-app")}>
               Explore local rewards <ArrowRight size={18} aria-hidden="true" />
@@ -317,7 +316,7 @@ export function RewardsEventsHomepage() {
                 <div>
                   <h3>Credit you can account for.</h3>
                   <p>
-                    The app separates available, locked and upcoming credit
+                    The planned app model separates available, locked and upcoming credit
                     from actual savings. Pending proof earns nothing until
                     accepted, and the same rent period cannot earn twice.
                   </p>
@@ -328,7 +327,7 @@ export function RewardsEventsHomepage() {
                 <div>
                   <h3>No guessing at checkout.</h3>
                   <p>
-                    For partner purchases, see the discount and amount payable
+                    For planned partner checkout, see the discount and amount payable
                     before paying. Credit is consumed and savings recorded
                     only after staff confirms payment.
                   </p>
@@ -382,7 +381,7 @@ export function RewardsEventsHomepage() {
                 className="rh-button rh-button--mint"
                 href={publicProductHref("rewards", "/rent-rewards#get-the-app")}
               >
-                Explore the Accqui app <ArrowRight size={18} aria-hidden="true" />
+                Explore app information <ArrowRight size={18} aria-hidden="true" />
               </Link>
               <p>Free to join. Pay rent as usual.</p>
             </div>

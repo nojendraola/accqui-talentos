@@ -58,8 +58,8 @@ export default async function PublicPartnerPage({ params }: Props) {
               {partner.description ? <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{partner.description}</p> : null}
               <PublicPartnerTags partner={partner} />
               <PublicOfferList offers={partner.offers} offerHrefs={offerHrefs} detailed />
-              <p className="market-partner-note">Published business details and offer conditions are shown for information. Customer membership, balance and redemption belong in the Accqui app. Check the approved app offer and its current limits before a purchase; earlier issued vouchers keep their applicable conditions.</p>
-              <Link className="market-button market-button--ink" href={appHref}>Explore the Accqui app <ArrowRight size={15} aria-hidden /></Link>
+              <p className="market-partner-note">Published business details and offer conditions are shown for information. Customer membership, balance and redemption belong in the Accqui app. When app credit is available, check the approved offer and its limits before a purchase; earlier issued vouchers keep their applicable conditions.</p>
+              <Link className="market-button market-button--ink" href={appHref}>App availability <ArrowRight size={15} aria-hidden /></Link>
               <div className="market-showcase-share"><ShareLinkButton path={publicProductHref("rewards", publicPartnerHref(partner))} title={partner.name} text={`${partner.offers.map((offer) => offer.title).join(" · ") || partner.description || partner.category}. Explore app information and official download availability on Accqui.`} /></div>
             </section>
             <div className="market-partner-details">{partner.locations.length ? partner.locations.map((location, index) => <PublicLocationDetails key={location.id ?? `${location.name}-${index}`} location={location} />) : <div><h2>Locations and opening hours</h2><p className="market-partner-note">Location details and opening hours are not published. Check with the business before you travel.</p></div>}</div>

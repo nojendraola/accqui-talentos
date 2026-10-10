@@ -25,7 +25,7 @@ describe('remaining public Rewards acquisition', () => {
     const html = renderToStaticMarkup(await PublicPartnerPage({ params: Promise.resolve({ partnerId: 'test-partner' }) }));
     expect(html).toContain('Original published fixture conditions');
     expect(html).toContain('/rent-rewards#get-the-app');
-    expect(html).toContain('Check this offer in the app');
+    expect(html).toContain('App availability and offer guidance');
     for (const old of ['/auth/signup', '/auth/signin', '#live-rewards', 'zero points']) expect(html).not.toContain(old);
   });
   it('redirects discovery to an existing app-information anchor', () => {
