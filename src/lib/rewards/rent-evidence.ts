@@ -27,6 +27,7 @@ export const rentEvidenceInput = rentEvidenceFields;
  */
 export type RentEvidenceFailureCode =
   | "disabled"
+  | "paused"
   | "invalid_file"
   | "authentication"
   | "conflict"
@@ -45,6 +46,15 @@ export class RentEvidenceError extends Error {
 
 export function isRentEvidenceEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
   return env.REWARDS_RENT_EVIDENCE_ENABLED === "true";
+}
+
+/**
+ * Reversible stop on NEW uploads while rent evidence stays enabled, so members
+ * keep seeing their history. Only the exact string "true" pauses, and only when
+ * rent evidence itself is enabled; unset or any other value changes nothing.
+ */
+export function isRentEvidenceUploadsPaused(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  return isRentEvidenceEnabled(env) && env.REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED === "true";
 }
 
 /**
@@ -83,7 +93,20 @@ export async function getRentEvidenceHistory(): Promise<RentEvidenceResult[]> {
   return list.parse(await response.json()).items;
 }
 
-function failureFor(status: number): RentEvidenceError {
+/** Only the machine-readable code is read; the downstream message is discarded. */
+async function downstreamCode(response: Response): Promise<string | undefined> {
+  try {
+    const body = (await response.json()) as { code?: unknown };
+    return typeof body.code === "string" && /^[a-z][a-z_]{2,47}$/.test(body.code) ? body.code : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function failureFor(status: number, code: string | undefined): RentEvidenceError {
+  // The API answers 503 web_write_unavailable when its `rent` write capability
+  // is removed: the same pause, enforced on the API side.
+  if (status === 503 && code === "web_write_unavailable") return new RentEvidenceError("paused", "Rent uploads are paused");
   if (status === 401 || status === 403) return new RentEvidenceError("authentication", "Sign in again");
   if (status === 409) return new RentEvidenceError("conflict", "Rent evidence could not be submitted");
   if (status === 413) return new RentEvidenceError("too_large", "Rent evidence could not be submitted");
@@ -103,6 +126,7 @@ export async function submitRentEvidence(
   idempotencyKey: string,
 ): Promise<RentEvidenceResult> {
   if (!isRentEvidenceEnabled()) throw new RentEvidenceError("disabled", "Rent evidence is not enabled");
+  if (isRentEvidenceUploadsPaused()) throw new RentEvidenceError("paused", "Rent uploads are paused");
   if (!z.uuid().safeParse(idempotencyKey).success) throw new RentEvidenceError("invalid_file", "Refresh the page and try again");
   if (!(RENT_EVIDENCE_MEDIA_TYPES as readonly string[]).includes(file.type) || file.size < 1 || file.size > RENT_EVIDENCE_MAX_BYTES) {
     throw new RentEvidenceError("invalid_file", "Choose a JPG, PNG or PDF under 8 MB");
@@ -128,6 +152,6 @@ export async function submitRentEvidence(
   } catch {
     throw new RentEvidenceError("unavailable", "Rent evidence could not be submitted");
   }
-  if (!response.ok) throw failureFor(response.status);
+  if (!response.ok) throw failureFor(response.status, await downstreamCode(response));
   return result.parse(await response.json());
 }

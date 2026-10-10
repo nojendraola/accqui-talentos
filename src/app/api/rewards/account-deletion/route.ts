@@ -40,11 +40,31 @@ export async function POST(request: Request) {
   if (downstream.status !== 204) {
     const payload = await downstream.json().catch(() => ({})) as { code?: unknown };
     const code = typeof payload.code === "string" ? payload.code : "account_deletion_unavailable";
+    // 503 account_deletion_cleanup_pending means the account IS closed and an
+    // external cleanup step (retained rent documents, a provider retry) is
+    // still pending. It is a closure, not a failure: the member no longer
+    // exists, so reporting an error would invite a retry that cannot succeed.
+    if (downstream.status === 503 && code === "account_deletion_cleanup_pending") {
+      return closed({ status: "cleanup_pending" });
+    }
     return NextResponse.json({ code }, { status: downstream.status });
   }
 
-  const response = NextResponse.json({ deleted: true });
-  const names = identityPlatformCookieNames();
+  return closed({ deleted: true });
+}
+
+/** Clears this site's Rewards sign-in cookies only after the API confirmed a closure. */
+function closed(body: { deleted: true } | { status: "cleanup_pending" }) {
+  let names: ReturnType<typeof identityPlatformCookieNames>;
+  try {
+    names = identityPlatformCookieNames();
+  } catch {
+    // The account is already closed. Say so plainly rather than turning a
+    // completed closure into an error the member would retry.
+    console.error("Rewards account deletion: account closed but sign-in cookies could not be cleared");
+    return NextResponse.json({ status: "identity_pending" });
+  }
+  const response = NextResponse.json(body);
   for (const name of [names.session, names.csrf]) {
     response.cookies.set(name, "", { httpOnly: name === names.session, secure: names.secure, sameSite: "lax", path: "/", maxAge: 0 });
   }

@@ -297,12 +297,20 @@ export async function clearIdentityPlatformBrowserSession(
   }
 }
 
+/**
+ * How a confirmed closure ended. Every value means the Rewards account IS
+ * closed; the last two mean some step is still finishing (see the deletion
+ * route), so the member must not be shown an error or invited to retry.
+ */
+export type RewardsAccountClosure = "deleted" | "cleanup_pending" | "identity_pending";
+
 /** Complete account deletion with a freshly issued ID token. The token is sent
- * once to Accqui's same-origin server and is never stored in browser storage. */
+ * once to Accqui's same-origin server and is never stored in browser storage.
+ * Resolves only for a closure the server confirmed; any refusal throws. */
 export async function deleteIdentityPlatformRewardsAccount(
   idToken: string,
   deps: BrowserIdentityDependencies = {},
-): Promise<void> {
+): Promise<RewardsAccountClosure> {
   const credential = verifiedIdToken(idToken);
   let response: Response;
   try {
@@ -317,4 +325,8 @@ export async function deleteIdentityPlatformRewardsAccount(
     throw new BrowserIdentityError();
   }
   if (!response.ok) throw new BrowserIdentityError();
+  const payload = (await jsonOrNull(response)) as { status?: unknown } | null;
+  return payload?.status === "cleanup_pending" || payload?.status === "identity_pending"
+    ? payload.status
+    : "deleted";
 }

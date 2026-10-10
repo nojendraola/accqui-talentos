@@ -159,7 +159,8 @@ export function RentEvidenceForm() {
         return;
       }
       if (payload.fieldErrors) setErrors(payload.fieldErrors);
-      const retryable = xhr.status >= 500 || xhr.status === 429 || xhr.status === 0;
+      // A pause is not a transient failure: offering "Try again" would only repeat the refusal.
+      const retryable = payload.code !== "paused" && (xhr.status >= 500 || xhr.status === 429 || xhr.status === 0);
       if (xhr.status === 409) keyRef.current = "";
       setPhase({
         kind: "failed",

@@ -7,7 +7,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/rewards/public-catalogue", () => ({ listPublicPartners: vi.fn(), publicPartnerHref: (partner: { id: string }) => `/rent-rewards/partners/${partner.id}` }));
 import { DeleteAccountForm } from "@/components/rewards/DeleteAccountForm";
+import { AccountDeletionResultView } from "@/components/rewards/AccountDeletionResult";
 import AccountDeletionPage from "@/app/account-deletion/page";
+import AccountDeletionResultPage from "@/app/account-deletion/confirmed/page";
 
 afterEach(() => vi.unstubAllEnvs());
 const surface = (name: string) => {
@@ -44,5 +46,31 @@ describe("Rewards account-deletion copy", () => {
     const source = readFileSync("src/app/app/[[...section]]/page.tsx", "utf8");
     expect(source).toContain("how account deletion works</Link> or email support@accqui.com.");
     expect(source).not.toContain("hello@accqui.com");
+  });
+
+  it.each(["cleanup_pending", "identity_pending"] as const)("tells a member whose closure is still finishing (%s) that the account is closed, truthfully", (receipt) => {
+    const html = renderToStaticMarkup(createElement(AccountDeletionResultView, { receipt, homeHref: "/rent-rewards" }, createElement("p", null, "FALLBACK")));
+    const text = html.replace(/<[^>]+>/g, " ").replaceAll("&#x27;", "'").replace(/\s+/g, " ");
+    expect(text).toContain("Your Accqui Rewards account is closed.");
+    expect(text).toContain("A few deletion steps are still finishing and will be completed without you needing to do anything — you don't need to try again.");
+    expect(text).toContain("Rent documents you uploaded are kept under our retention policy (12 months after our decision on each one, longer only for an open dispute, a fraud investigation or a legal requirement); removing them at the end of that period is not yet automatic.");
+    expect(text).toContain("Questions: support@accqui.com .");
+    expect(html).toContain('href="mailto:support@accqui.com"');
+    expect(html).not.toContain("FALLBACK");
+    expect(html).not.toMatch(claimsDocumentsDeleted);
+    expect(text).not.toMatch(/no longer sign in|can(?:no|')t sign in|sign-in (?:has been|was) (?:deleted|removed)/i);
+    expect(text).not.toMatch(/within \d|\d+ days|automatically deleted/i);
+    expect(text).not.toMatch(/couldn.t reach the server|try again later/i);
+  });
+
+  it("keeps the non-committal result copy for anyone who just visits the URL", () => {
+    surface("rewards");
+    const page = renderToStaticMarkup(createElement(AccountDeletionResultPage));
+    expect(page).toContain("Check your account deletion result.");
+    expect(page).toContain("does not confirm that an account was deleted");
+    expect(page).not.toContain("Your Accqui Rewards account is closed.");
+    expect(page).not.toMatch(claimsDocumentsDeleted);
+    const view = renderToStaticMarkup(createElement(AccountDeletionResultView, { receipt: null, homeHref: "/rent-rewards" }, createElement("p", null, "FALLBACK")));
+    expect(view).toBe("<p>FALLBACK</p>");
   });
 });

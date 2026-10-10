@@ -1,8 +1,8 @@
 import { CircleCheck, Clock3, FileCheck2, FileX2 } from "lucide-react";
 import Link from "next/link";
 import { RentEvidenceForm } from "@/components/rewards/RentEvidenceForm";
-import { isPendingRentEvidenceAward, rentEvidenceCopy } from "@/lib/rewards/rent-evidence-copy";
-import { getRentEvidenceHistory, isRentEvidenceEnabled, type RentEvidenceResult } from "@/lib/rewards/rent-evidence";
+import { isPendingRentEvidenceAward, RENT_UPLOADS_PAUSED_COPY, rentEvidenceCopy } from "@/lib/rewards/rent-evidence-copy";
+import { getRentEvidenceHistory, isRentEvidenceEnabled, isRentEvidenceUploadsPaused, type RentEvidenceResult } from "@/lib/rewards/rent-evidence";
 import { evidenceCasesEnabled } from "@/lib/rewards/evidence-cases-transport";
 
 function monthLabel(month: string): string {
@@ -29,13 +29,23 @@ export async function RentEvidencePanel() {
       </section>
     );
   }
+  // A pause replaces only the upload form. History is still read and shown, so
+  // members can see what they already uploaded.
+  const uploadsPaused = isRentEvidenceUploadsPaused();
   let history: RentEvidenceResult[] = [];
   let historyUnavailable = false;
   try { history = await getRentEvidenceHistory(); } catch { historyUnavailable = true; }
   const rewardedMonths = new Set(history.filter((item) => item.status === "verified" && item.pointsAwarded > 0 && !isPendingRentEvidenceAward(item)).map((item) => item.tenancyMonth));
   return (
     <>
-      <RentEvidenceForm />
+      {uploadsPaused ? (
+        <section className="rewards-rent-summary" aria-labelledby="rent-uploads-paused-title">
+          <div>
+            <h2 id="rent-uploads-paused-title">{RENT_UPLOADS_PAUSED_COPY.heading}</h2>
+            <p>{RENT_UPLOADS_PAUSED_COPY.body}</p>
+          </div>
+        </section>
+      ) : <RentEvidenceForm />}
       <section className="rewards-evidence-history" aria-labelledby="rent-history-title">
         <h2 id="rent-history-title">Your submissions</h2>
         {rewardedMonths.size > 0 ? <p>Rent points are awarded once per rent month. Months already rewarded: {[...rewardedMonths].sort().reverse().map(monthLabel).join(", ")}.</p> : null}

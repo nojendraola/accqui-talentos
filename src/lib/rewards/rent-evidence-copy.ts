@@ -47,3 +47,14 @@ export function rentEvidenceCopy(item: Pick<RentEvidenceResult, "status" | "deci
     detail: decisionDetails[item.decisionCode] ?? statusDetails[item.status],
   };
 }
+
+/**
+ * Shown while REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED is on (or the API refuses
+ * rent writes). A pause stops new uploads only: history stays visible, and no
+ * copy here may suggest an existing document was removed.
+ */
+export const RENT_UPLOADS_PAUSED_COPY = {
+  heading: "Rent uploads are paused",
+  body: "We've paused new rent uploads while we finish setting up how rent documents are kept. Your points and anything you've already uploaded are not affected. We'll reopen uploads here.",
+  refusal: "Rent uploads are paused, so this document wasn't uploaded. If you uploaded one in the last few minutes, it was received — check your rent history.",
+} as const;

@@ -27,6 +27,7 @@ Target origin: `https://rewards.accqui.com` (DNS not yet created).
 | --- | --- | --- |
 | `REWARDS_FINANCIAL_WRITES_ENABLED` | web | `false` |
 | `REWARDS_RENT_EVIDENCE_ENABLED` | web | `false` until P4 |
+| `REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED` | web | absent (default off; exact `true` pauses new uploads, history stays visible; no effect unless `REWARDS_RENT_EVIDENCE_ENABLED=true`) |
 | `REWARDS_REDEMPTIONS_ENABLED` | web + API | `false` until P5 |
 | `REWARDS_PARTNER_PROVISIONING_ENABLED` | web + API | `false` until P6 |
 | `REWARDS_PARTNER_INVITATIONS_ENABLED` | web + API | `false` |
@@ -85,6 +86,12 @@ The fund budget is the points pool cap (1,000 points ≈ £5 reference value).
 - Watch: fund utilisation, `reward_pool_unavailable` count, manual review queue.
 - Rollback: pause the fund (awards stop, uploads still recorded), then set the
   web flag back to `false`.
+- Reversible upload pause (keeps rent history visible, deletes nothing): set
+  `REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED=true` on a new web revision; remove the
+  `rent` capability on the API for the matching server-side stop (uploads then
+  get `503 web_write_unavailable`, shown with the same paused copy). Reopen by
+  unsetting the flag and restoring the capability. Each is a separate approved
+  config change.
 
 ### P5 — enable redemptions
 

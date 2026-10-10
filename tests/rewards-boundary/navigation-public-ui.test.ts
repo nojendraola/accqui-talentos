@@ -277,6 +277,19 @@ describe("modern recovery and account-deletion result states", () => {
       expect(accessibility.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(node => node.target) }))).toEqual([]);
     });
   }
+  it.each(widths)("deletion: shows an accessible closure confirmation only from this tab's receipt at %ipx", async width => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => sessionStorage.setItem("accqui:rewards-account-closure", JSON.stringify({ status: "cleanup_pending", at: Date.now() })));
+    await mount({ view: "deletion", surface: "rewards" });
+    await browserExpect(page.getByRole("heading", { level: 1 })).toHaveText("Your Accqui Rewards account is closed.");
+    await browserExpect(page.getByRole("main")).not.toContainText("does not confirm that an account was deleted");
+    await browserExpect(page.getByRole("link", { name: "Return to Accqui" })).toHaveAttribute("href", "/rent-rewards");
+    await browserExpect(page.getByRole("link", { name: "Privacy and retention" })).toHaveAttribute("href", "/privacy");
+    await browserExpect(page.getByRole("link", { name: "support@accqui.com" })).toHaveAttribute("href", "mailto:support@accqui.com");
+    await fitsViewport();
+    const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(accessibility.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(node => node.target) }))).toEqual([]);
+  });
   it.each(["main", "careers"] as const)("returns fallback states to the %s product home", async surface => {
     await mount({ view: "not-found", surface });
     await browserExpect(page.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", homes[surface]);

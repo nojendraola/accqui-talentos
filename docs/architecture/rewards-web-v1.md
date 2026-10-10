@@ -160,6 +160,7 @@ Every mutation requires an idempotency key, returns a durable operation id and w
 
 - `REWARDS_API_BASE_URL`: exact server-side Rewards API origin used by the website.
 - `REWARDS_VISIT_CHECKIN_ENABLED`: exact server-side `true` exposes member code entry; unset and all other values fail closed.
+- `REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED`: default off and reversible. Exact server-side `true` pauses NEW rent uploads; unset and every other value leave behaviour unchanged. It has effect only while `REWARDS_RENT_EVIDENCE_ENABLED=true`. When paused, `/app/rent` shows "Rent uploads are paused" in place of the upload form and still shows the member's rent history; `POST /api/rewards/rent-evidence` and `submitRentEvidence` refuse with `503 paused` before contacting the Rewards API. An API `503 web_write_unavailable` on upload (the `rent` write capability removed) maps to the same paused message. Nothing is deleted; unsetting the flag on a new revision reopens uploads.
 - `SUPABASE_AUTH_PROJECT_URL`: exact Supabase project origin accepted by the Rewards API.
 - `SUPABASE_ALLOWED_WRITE_CAPABILITIES`: comma-separated API capability allow-list; empty is read-only.
 - `SUPABASE_AUTH_PUBLISHABLE_KEY`: required only when at least one Supabase write capability is enabled so the API can introspect live Auth state. It is never a service-role key.

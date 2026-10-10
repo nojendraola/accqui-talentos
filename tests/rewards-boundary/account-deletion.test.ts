@@ -44,9 +44,15 @@ describe("GCP Rewards account deletion", () => {
     expect(mocks.deleteCookie).toHaveBeenCalledWith("__session_csrf");
   });
 
+  it("treats account_deletion_cleanup_pending as a closure and clears cookies as on 204", async () => {
+    fetchMock.mockResolvedValue(Response.json({ code: "account_deletion_cleanup_pending" }, { status: 503 }));
+    await expect(deleteRewardsAccount()).resolves.toEqual({ status: "cleanup_pending" });
+    expect(mocks.deleteCookie).toHaveBeenCalledWith("__session");
+    expect(mocks.deleteCookie).toHaveBeenCalledWith("__session_csrf");
+  });
+
   it.each([
     ["recent_auth_required", 401, "reauthenticate"],
-    ["account_deletion_cleanup_pending", 503, "cleanup_pending"],
     ["web_account_deletion_unavailable", 503, "disabled"],
     ["anything_else", 500, "unavailable"],
   ])("keeps identity state when the API answers %s", async (code, status, outcome) => {

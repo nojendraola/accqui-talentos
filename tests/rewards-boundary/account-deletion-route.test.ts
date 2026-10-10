@@ -81,7 +81,7 @@ describe.each([false, true])("reauth account deletion route (private mode %s)", 
   it.each([
     [401, "recent_auth_required"],
     [503, "web_account_deletion_unavailable"],
-    [503, "account_deletion_cleanup_pending"],
+    [409, "account_deletion_cleanup_pending"],
   ])("preserves downstream refusal %s/%s without logging out", async (status, code) => {
     mocks.fetch.mockResolvedValue(Response.json({ code }, { status }));
     const response = await POST(request());
@@ -90,6 +90,42 @@ describe.each([false, true])("reauth account deletion route (private mode %s)", 
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
     expect(response.headers.has("set-cookie")).toBe(false);
     expect(mocks.cookieNames).not.toHaveBeenCalled();
+  });
+});
+
+describe.each([false, true])("closed account with cleanup still pending (private mode %s)", (enabled) => {
+  beforeEach(() => vi.stubEnv("REWARDS_PRIVATE_API_TRANSPORT_ENABLED", enabled ? "true" : "false"));
+
+  it("treats 503 account_deletion_cleanup_pending as a closure and clears cookies exactly as on 204", async () => {
+    mocks.fetch.mockResolvedValue(Response.json({ code: "account_deletion_cleanup_pending", message: "PRIVATE_DOWNSTREAM_DETAIL" }, { status: 503 }));
+    const response = await POST(request());
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body).toEqual({ status: "cleanup_pending" });
+    expect(JSON.stringify(body)).not.toContain("PRIVATE_DOWNSTREAM_DETAIL");
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(mocks.cookieNames.mock.invocationCallOrder[0]).toBeGreaterThan(mocks.fetch.mock.invocationCallOrder[0]);
+    expect(response.cookies.getAll()).toEqual([
+      expect.objectContaining({ name: "__Host-fixture-session", value: "", maxAge: 0, path: "/", secure: true, httpOnly: true, sameSite: "lax" }),
+      expect.objectContaining({ name: "__Host-fixture-csrf", value: "", maxAge: 0, path: "/", secure: true, httpOnly: false, sameSite: "lax" }),
+    ]);
+  });
+
+  it.each([
+    ["a complete deletion", new Response(null, { status: 204 })],
+    ["a closure with cleanup pending", Response.json({ code: "account_deletion_cleanup_pending" }, { status: 503 })],
+  ])("reports identity_pending, not an error, when cookies cannot be cleared after %s", async (_label, downstream) => {
+    mocks.fetch.mockResolvedValue(downstream);
+    mocks.cookieNames.mockImplementation(() => { throw new Error("PRIVATE_COOKIE_CONFIG"); });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await POST(request());
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body).toEqual({ status: "identity_pending" });
+    expect(response.headers.has("set-cookie")).toBe(false);
+    expect(error).toHaveBeenCalledWith("Rewards account deletion: account closed but sign-in cookies could not be cleared");
+    expect(JSON.stringify(error.mock.calls)).not.toContain("PRIVATE_COOKIE_CONFIG");
+    error.mockRestore();
   });
 });
 
