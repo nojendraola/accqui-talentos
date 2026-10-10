@@ -6,7 +6,7 @@
     "backendCommit": "620b24262f1299b30f6a8218ad966a38890ea252",
     "allocationRequirementsCommit": "6cecc26f7e19613959eb3a975b5c5fb3079a3b3b",
     "allocationRequirementsPath": "src/lib/rewards/credit-offer/ALLOCATION_REVIEW_REQUIREMENTS.json",
-    "allocationRequirementsSha256": "68f1e9952cd28cd34184d94ecf67280e2bc1864b886cc89afc6163878bb3d4bd"
+    "allocationRequirementsSha256": "9f460a8b2894f6ca3ab494c32b1f1424bcc52444e8838a11bc67352db1d24b00"
   },
   "reviewFindings": [
     "Existing offer preview explicitly has no saved terms, allocation, approval or publication; dry-run readiness cannot become live permission.",
@@ -16,7 +16,8 @@
     "Backend confirmPayment can settle a valid held reservation within its server deadline; partner adapter intentionally latches an uncertain confirmation against resubmission. A future reviewed recovery policy is needed before offering any new settlement action.",
     "Backend full void requires manager/support and completed purchase; it cannot represent cancelling an unpaid or uncertain reservation.",
     "Current ordinary status refuses closed/suspended member; support recovery requires distinct reviewed authority.",
-    "No operational reconciliation queue/read-list contract, reason catalogue, privileged action capability projection or durable browser recovery journal is provided."
+    "No operational reconciliation queue/read-list contract, reason catalogue, privileged action capability projection or durable browser recovery journal is provided.",
+    "Internal checkout offer lookup filters approved/published candidates; an administration review of submitted unpublished versions requires a separate read source and explicit proposal-to-allocation pairing contract."
   ],
   "approvedStatusRead": {
     "backendCommit": "b340ddd3d1891fd4dc183bf75ae6eb8a9fefb0dc",
@@ -42,7 +43,7 @@
     },
     {
       "id": "P03",
-      "requiredAgreement": "Bind each approval to exact immutable terms/rule revision, branch/category scope, full partner contribution and allocation commitment. Freeze evidence references and independent approval/publication state vocabularies; no invented approvals, limits or contractual terms.",
+      "requiredAgreement": "Decide whether and how approval binds exact immutable terms/rule revision, branch/category scope, full partner contribution and allocation commitment. Freeze safe evidence references and independent approval/publication state vocabularies; do not assume funding proof, thresholds or commercial terms.",
       "owner": "Main/backend",
       "status": "missing_approved_contract"
     },
@@ -54,7 +55,7 @@
     },
     {
       "id": "P05",
-      "requiredAgreement": "Define atomic effects across publication, allocation activation and audit; rule changes create a new immutable version. Existing receipt/rule snapshots must remain unchanged.",
+      "requiredAgreement": "Define whether publication changes allocation activation or audit state, and the required consistency/atomicity boundary for each approved effect. Rule changes create a new immutable version; historical receipt/rule snapshots remain unchanged. Do not assume a single combined publication/funding transaction until reviewed.",
       "owner": "Backend/database",
       "status": "missing_approved_contract"
     },
@@ -66,7 +67,7 @@
     },
     {
       "id": "P07",
-      "requiredAgreement": "Agree effective dates/timezone, expiry, pause/resume and critical suspension semantics, especially effect on existing reservations. Do not infer that pause/exhaustion cancels a purchase or releases credit.",
+      "requiredAgreement": "Decide whether effective dates, pause/resume or critical suspension are supported and their effect on existing reservations. If scheduling exists, freeze timezone and timing semantics. Do not infer that pause/exhaustion cancels a purchase or releases credit.",
       "owner": "Main/backend",
       "status": "missing_approved_contract"
     },

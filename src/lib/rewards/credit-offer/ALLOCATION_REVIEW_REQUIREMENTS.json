@@ -56,11 +56,15 @@
     {
       "source": "backend/src/api.ts offers-desk routes",
       "finding": "Offers Desk manages recipients/vouchers/staff; it is not canonical ordinary-offer allocation review."
+    },
+    {
+      "source": "backend/docs/credit-model/checkout-persistence-ports.json#getEligibleOffers",
+      "finding": "Checkout candidate lookup filters approved published offers; it cannot serve admin review of a submitted unpublished version. A separate canonical review read contract must define draft/approval/publication evidence and any allocation pairing."
     }
   ],
   "smallestCompleteJourney": {
     "name": "Read one canonical ordinary-offer version and its exact branch allocation",
-    "success": "Authorized partner reviewer chooses an explicit approved credit branch and an explicit immutable ordinary-offer version, reads a coherent server review snapshot, and can distinguish proposed allocation from approved/funded/held/consumed/available amounts and distinguish approval from publication. Refresh preserves exact selection or safely denies; no grant, approval or publication occurs.",
+    "success": "Authorized partner reviewer chooses an explicit active canonical credit branch and an explicit immutable ordinary-offer version, including a submitted unpublished version when supported by the future contract. The server returns a coherent review snapshot using only frozen fields. The UI distinguishes proposal from authoritative available capacity wherever both are exposed and never presents a proposal as spendable or approved. Approval and publication remain separately authoritative. Refresh preserves exact selection or safely denies; no grant, approval or publication occurs.",
     "steps": [
       "Acquire genuine verified session and reviewed selected-branch lease; missing mapping remains unavailable.",
       "Resolve explicitly selected offer version within exact authorized branch. Do not pick first business/version or translate legacy IDs.",
@@ -104,21 +108,21 @@
     {
       "id": "R04",
       "concept": "Proposal versus funding",
-      "requiredDecisionOrEvidence": "Define separate proposed amount, authoritative approved commitment and actual funded capacity where those concepts exist. Never promote local allocationPence to balance. Decide whether proposal and active allocation can coexist and how review reads each.",
+      "requiredDecisionOrEvidence": "Decide which of proposed amount, approved commitment and actual funded capacity exist, whether they coexist, and the exact source/meaning of each. Never promote local allocationPence to available funds or label a proposal as cash funding.",
       "owner": "Main/backend/database",
       "status": "pending_contract_agreement"
     },
     {
       "id": "R05",
       "concept": "Allocation accounting snapshot",
-      "requiredDecisionOrEvidence": "Freeze authoritative allocation identity/version/branch, available/held/consumed/funded semantics, current state and revision/as-of consistency. Confirm whether one branch/version can have multiple pools and aggregate rules; never choose first row or recompute server capacity as authority.",
+      "requiredDecisionOrEvidence": "Freeze authoritative allocation identity/version/branch, exact accounting fields and state, read consistency, and cardinality/aggregate rules before assuming one allocation row per branch/version. If funded/held/consumed/available amounts are exposed, define their relationship and revision; do not recompute server capacity as authority.",
       "owner": "Backend/database",
       "status": "pending_contract_agreement"
     },
     {
       "id": "R06",
       "concept": "Approval and publication evidence",
-      "requiredDecisionOrEvidence": "Freeze independent state vocabularies and safe evidence references tying approval to exact terms/version/branch/allocation. Define effective dates/timezone if applicable. Do not invent approver identities, thresholds, expiry, legal terms, budgets, review SLA or automatic publication.",
+      "requiredDecisionOrEvidence": "Freeze independent approval and publication states and safe evidence references for submitted, unpublished and published versions. Decide whether/how each approval binds exact terms/version/branch/allocation. Define effective dates/timezone only if scheduling is approved. Do not invent approver identities, thresholds, expiry, legal terms, budgets, review SLA or automatic publication.",
       "owner": "Main/backend",
       "status": "pending_contract_agreement"
     },
