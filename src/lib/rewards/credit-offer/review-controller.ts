@@ -73,6 +73,7 @@ export function decodeOfferReviewSnapshot(
 export class OfferReviewController {
   private scope: OfferReviewScope;
   private scopeValid: boolean;
+  private selectedVersionId: string | null = null;
   private stateValue: OfferReviewState;
   private generation = 0;
   private pending: AbortController | null = null;
@@ -111,12 +112,22 @@ export class OfferReviewController {
     this.invalidate();
     this.scopeValid = isScope(scope);
     this.scope = this.scopeValid ? Object.freeze({ ...scope }) : Object.freeze({ partnerId: '', branchId: '', scopeKey: '' });
+    this.selectedVersionId = null;
+    this.publish({ status: this.enabled ? 'idle' : 'disabled' });
+  }
+
+  /** Selection changes clear the prior version before another read can start. */
+  selectVersion(versionId: string): void {
+    if (this.disposed || this.selectedVersionId === versionId) return;
+    this.invalidate();
+    this.selectedVersionId = versionId;
     this.publish({ status: this.enabled ? 'idle' : 'disabled' });
   }
 
   async load(versionId: string): Promise<void> {
     if (!this.enabled || this.disposed) return;
     this.invalidate();
+    this.selectedVersionId = versionId;
     const generation = this.generation;
     const scope = Object.freeze({ ...this.scope });
     if (!this.scopeValid || !isScope(scope) || !isRef(versionId)) {

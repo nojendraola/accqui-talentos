@@ -29,6 +29,9 @@ server reads or prove cancellation of work already dispatched.
 The bridge makes only deliberate user-triggered reads. Its owner must call
 `switchScope` on account or branch change and `dispose` when the controller's
 lifetime ends.
+Changing the selected version clears the prior result before a new read; the
+bridge also hides a prior version during the first render of changed props,
+before its layout effect aborts the old request.
 
 All fixtures and tests are synthetic. No backend offer review endpoint, live
 allocation read, approval action, transport, persistence or production setting

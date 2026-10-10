@@ -113,6 +113,33 @@ describe('unpublished ordinary offer review controller', () => {
     expect(controller.state.status).toBe('ready');
   });
 
+  it('clears a completed version as soon as a different version is selected', async () => {
+    const { controller, readPort } = fixture();
+    await controller.load('version-7');
+    expect(controller.state.status).toBe('ready');
+    controller.selectVersion('version-8');
+    expect(controller.state).toEqual({ status: 'idle' });
+    expect(readPort.read).toHaveBeenCalledTimes(1);
+    readPort.read.mockResolvedValueOnce({ ...snapshot, versionId: 'version-8' });
+    await controller.load('version-8');
+    expect(controller.state).toEqual({ status: 'ready', snapshot: { ...snapshot, versionId: 'version-8' } });
+  });
+
+  it('aborts a pending version A read and discards its late result after selecting B', async () => {
+    const oldResponse = deferred<unknown>();
+    const { controller, readPort } = fixture();
+    readPort.read.mockImplementationOnce(() => oldResponse.promise);
+    const oldLoad = controller.load('version-7');
+    await vi.waitFor(() => expect(readPort.read).toHaveBeenCalledOnce());
+    const oldSignal = readPort.read.mock.calls[0]?.[2];
+    controller.selectVersion('version-8');
+    expect(oldSignal?.aborted).toBe(true);
+    expect(controller.state).toEqual({ status: 'idle' });
+    oldResponse.resolve(snapshot);
+    await oldLoad;
+    expect(controller.state).toEqual({ status: 'idle' });
+  });
+
   it('aborts pending reads on disposal and never publishes their late response', async () => {
     const response = deferred<unknown>();
     const { controller, readPort } = fixture();

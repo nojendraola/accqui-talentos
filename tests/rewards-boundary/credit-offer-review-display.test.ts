@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CreditOfferReview, type OfferReviewView } from '@/components/rewards/credit-offer/CreditOfferReview';
+import { offerReviewViewForSelection } from '@/components/rewards/credit-offer/CreditOfferReviewClient';
 import type { OfferReviewSnapshot } from '@/lib/rewards/credit-offer/review-contract';
 
 const snapshot: OfferReviewSnapshot = {
@@ -69,6 +70,14 @@ describe('ordinary offer proposal review display', () => {
     expect(html).not.toContain('<script>');
     expect(html).toContain('Approval stage</dt><dd>Approved</dd>');
     expect(html).toContain('does not make the offer live');
+  });
+
+  it('hides the old ready snapshot on the first render with a newly selected version', () => {
+    const view = offerReviewViewForSelection({ status: 'ready', snapshot }, 'version-8');
+    expect(view).toEqual({ state: 'idle' });
+    const html = render(view);
+    expect(html).not.toContain(snapshot.title);
+    expect(html).not.toContain(snapshot.versionId);
   });
 
   it('has no request, mutation, storage, payment or legacy command wiring', () => {
