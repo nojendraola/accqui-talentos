@@ -11,7 +11,8 @@ describe('public Rewards app-first consistency', () => {
   it('explains the new credit model and routes customer CTAs to app guidance', () => {
     const html = renderToStaticMarkup(<RewardsEventsHomepage />);
     expect(html).toContain('5%');
-    expect(html).toContain('£100');
+    expect(html).toContain('subject to earning limits');
+    expect(html).not.toContain('£100');
     expect(html).toContain('30-day membership');
     expect(html).toContain('credit released monthly');
     expect(html).toContain('/rent-rewards#get-the-app');

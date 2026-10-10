@@ -21,7 +21,7 @@ const archivo = Archivo({
 const faqs = [
   [
     "How do I earn rewards from my rent?",
-    "The planned Accqui app credit model will award 5% of eligible verified rent, up to £100 per covered rent month. Pending proof does not create spendable credit. Credit is for approved discounts at participating businesses; it cannot be withdrawn or transferred and is not a loan.",
+    "The planned Accqui app credit model will award 5% of eligible verified rent, subject to earning limits. Pending proof does not create spendable credit. Credit is for approved discounts at participating businesses; it cannot be withdrawn or transferred and is not a loan.",
   ],
   [
     "Is Accqui free to join?",
@@ -73,7 +73,7 @@ export function RewardsEventsHomepage() {
             </p>
             <p className="rh-hero__detail">
               When launched, the app credit model will award 5% of eligible
-              verified rent, up to £100 per covered rent month, for approved local discounts.
+              verified rent, subject to earning limits, for approved local discounts.
               Explore published events separately, with £0 Accqui booking fee.
             </p>
             <div className="rh-actions">
@@ -162,8 +162,8 @@ export function RewardsEventsHomepage() {
               Explore rent rewards <ArrowRight size={18} aria-hidden="true" />
             </Link>
             <p className="rh-policy-note">
-              The planned model will award 5% of eligible verified rent, up to £100 credit per covered
-              rent month. Credit funds approved partner discounts and cannot
+              The planned model will award 5% of eligible verified rent, subject to
+              earning limits. Credit funds approved partner discounts and cannot
               be withdrawn or transferred. It is not a loan or a cash rent refund.
             </p>
           </div>

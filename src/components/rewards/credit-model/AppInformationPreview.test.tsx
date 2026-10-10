@@ -10,7 +10,8 @@ afterEach(() => vi.unstubAllEnvs());
 describe('app-first information preview', () => {
   it('shows approved model restrictions without customer web account or checkout links', () => {
     const html = renderToStaticMarkup(<AppInformationPreview partnerHref="/partners" />);
-    for (const text of ['5% of eligible verified rent', '£100 credit per covered rent month', '30-day membership', 'released monthly', 'locked until eligible rent reverification', 'completed purchases count as actual savings', 'completed qualifying purchase', 'cannot be withdrawn or transferred']) expect(html).toContain(text);
+    for (const text of ['5% of eligible verified rent', 'subject to earning limits', '30-day membership', 'released monthly', 'locked until eligible rent reverification', 'completed purchases count as actual savings', 'completed qualifying purchase', 'cannot be withdrawn or transferred']) expect(html).toContain(text);
+    expect(html).not.toContain('£100');
     expect(html).toContain('href="/partners"');
     for (const prohibited of ['/auth/', 'href="/app', '<form', 'apps.apple.com', 'play.google.com', 'cashback', 'cash back']) expect(html).not.toContain(prohibited);
     expect(html).toContain('Official download link will appear here when available');
@@ -23,7 +24,7 @@ describe('app-first information preview', () => {
     expect(html).toContain('Events');
     expect(html).toContain('For businesses');
     for (const text of ['Development preview', 'Fictional', '/auth/', 'href="/app', '<form', 'Sign in', 'Join free', 'points']) expect(html).not.toContain(text);
-    expect(generateMetadata().description).toContain('£100 credit per covered rent month');
+    expect(generateMetadata().description).toContain('subject to earning limits');
   });
   it('refuses production even with preview enabled', () => {
     vi.stubEnv('NODE_ENV', 'production');

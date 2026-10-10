@@ -14,7 +14,8 @@ describe('planned app-credit policy copy', () => {
     expect(currentRewardsPolicyHref('terms')).toBe('/terms');
     expect(currentRewardsPolicyHref('privacy')).toBe('/privacy');
     const text = PLANNED_CREDIT_TERMS.paragraphs.join(' ');
-    for (const phrase of ['5%', '£100 per covered rent month', '30 days', 'released monthly', 'locked', 'staff confirms payment', 'not an independent bank-payment verification', 'does not retrospectively adopt new terms']) expect(text).toContain(phrase);
+    for (const phrase of ['5%', 'subject to earning limits', '30 days', 'released monthly', 'locked', 'staff confirms payment', 'not an independent bank-payment verification', 'does not retrospectively adopt new terms']) expect(text).toContain(phrase);
+    expect(text).not.toContain('£100');
     expect(PLANNED_CREDIT_TERMS.title).toContain('pending launch and policy review');
   });
   it('keeps historical points releases separately scoped and ticket/statutory rights', () => {

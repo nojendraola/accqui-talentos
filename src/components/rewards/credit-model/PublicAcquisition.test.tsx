@@ -8,6 +8,7 @@ vi.mock('@/components/rewards/CatalogueRefresh', () => ({ CatalogueRefresh: () =
 vi.mock('next/navigation', () => ({ redirect: (path: string) => { throw new Error(`REDIRECT:${path}`); } }));
 import PublicPartnerPage from '@/app/rent-rewards/partners/[partnerId]/page';
 import PublicCatalogueRedirect from '@/app/discover/page';
+import WaitlistPage, { metadata as waitlistMetadata } from '@/app/waitlist/page';
 
 afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks(); });
 describe('remaining public Rewards acquisition', () => {
@@ -30,5 +31,13 @@ describe('remaining public Rewards acquisition', () => {
   });
   it('redirects discovery to an existing app-information anchor', () => {
     expect(() => PublicCatalogueRedirect()).toThrow('REDIRECT:/rent-rewards#get-the-app');
+  });
+  it('keeps the legacy waitlist route informational until app availability is confirmed', () => {
+    const html = renderToStaticMarkup(<WaitlistPage />);
+    expect(html).toContain('/rent-rewards#get-the-app');
+    expect(html).toContain('Earlier issued vouchers keep their applicable conditions');
+    expect(html).not.toContain('/auth/signup?next=/app');
+    expect(html).not.toContain('online offer redemptions');
+    expect(waitlistMetadata.description).toContain('Official app download links are pending');
   });
 });
