@@ -1,0 +1,436 @@
+{
+  "version": "partner-offer-publication-reconciliation-requirements-v1-20261010",
+  "status": "bounded_design_handoff_no_new_runtime_or_wire_contract",
+  "baseline": {
+    "partnerCommit": "6cecc26f7e19613959eb3a975b5c5fb3079a3b3b",
+    "backendCommit": "620b24262f1299b30f6a8218ad966a38890ea252",
+    "allocationRequirementsCommit": "6cecc26f7e19613959eb3a975b5c5fb3079a3b3b",
+    "allocationRequirementsPath": "src/lib/rewards/credit-offer/ALLOCATION_REVIEW_REQUIREMENTS.json",
+    "allocationRequirementsSha256": "68f1e9952cd28cd34184d94ecf67280e2bc1864b886cc89afc6163878bb3d4bd"
+  },
+  "reviewFindings": [
+    "Existing offer preview explicitly has no saved terms, allocation, approval or publication; dry-run readiness cannot become live permission.",
+    "unavailableOfferAdapter refuses submitDraft/requestApproval/publish; no canonical offer publication or allocation review wire contract found in reviewed contract directory.",
+    "Frozen ordinary mutation draft exposes preview/reserve/confirm-payment/payment-unknown/full-unfulfilled-void, but not general privileged reconciliation or cancellation.",
+    "Separate frozen partner status read returns only quote/receipt/correction for one known checkout, with persisted state and no financial write.",
+    "Backend confirmPayment can settle a valid held reservation within its server deadline; partner adapter intentionally latches an uncertain confirmation against resubmission. A future reviewed recovery policy is needed before offering any new settlement action.",
+    "Backend full void requires manager/support and completed purchase; it cannot represent cancelling an unpaid or uncertain reservation.",
+    "Current ordinary status refuses closed/suspended member; support recovery requires distinct reviewed authority.",
+    "No operational reconciliation queue/read-list contract, reason catalogue, privileged action capability projection or durable browser recovery journal is provided."
+  ],
+  "approvedStatusRead": {
+    "backendCommit": "b340ddd3d1891fd4dc183bf75ae6eb8a9fefb0dc",
+    "sha256": "009f0a0a1b92377c9de10fd5c7fe90df026f00b62f701cc576a9533f6136db45",
+    "authority": "main outputs/Accqui-partner-status-contract-freeze.json",
+    "request": "GET /v1/credit/checkouts/:checkoutId/status; no body/query/idempotency key",
+    "response": "exact {quote,receipt,correction}; no top-level state",
+    "scope": "Frozen only for disabled client adapters; not mounted or live. Existing decoder/transport already implement this contract; no duplicate client needed."
+  },
+  "allocationRequirements": "The preceding 6cecc26f artifact contains 11 exact agreement requests, 5 fictional scenarios and 16 unexecuted acceptance cases. This increment complements rather than replaces that review.",
+  "publicationRequirements": [
+    {
+      "id": "P01",
+      "requiredAgreement": "Freeze canonical immutable draft/version read and submit transport, permitted fields, server validation errors, version conflicts and returned authority. Local SIM-OFFER identifiers are never accepted canonical IDs.",
+      "owner": "Main/backend",
+      "status": "missing_approved_contract"
+    },
+    {
+      "id": "P02",
+      "requiredAgreement": "Approve exact capabilities to submit, review, approve, reject, publish and pause by selected branch. Neither manager checkout authority nor legacy owner/superadmin implies these permissions.",
+      "owner": "Main/backend/database",
+      "status": "missing_approved_contract"
+    },
+    {
+      "id": "P03",
+      "requiredAgreement": "Bind each approval to exact immutable terms/rule revision, branch/category scope, full partner contribution and allocation commitment. Freeze evidence references and independent approval/publication state vocabularies; no invented approvals, limits or contractual terms.",
+      "owner": "Main/backend",
+      "status": "missing_approved_contract"
+    },
+    {
+      "id": "P04",
+      "requiredAgreement": "Freeze publication command method/path/body and expected version/revision, response, allowed state transitions and conflict behavior. Publishing must require authoritative current approvals and allocation, never only frontend readiness.",
+      "owner": "Backend/main",
+      "status": "missing_approved_contract"
+    },
+    {
+      "id": "P05",
+      "requiredAgreement": "Define atomic effects across publication, allocation activation and audit; rule changes create a new immutable version. Existing receipt/rule snapshots must remain unchanged.",
+      "owner": "Backend/database",
+      "status": "missing_approved_contract"
+    },
+    {
+      "id": "P06",
+      "requiredAgreement": "Define actor/operation-scoped idempotency, canonical fingerprint, original-result replay and status/read recovery for unknown publication/approval/funding outcomes. UI must not display success based on request dispatch or mint replacement keys.",
+      "owner": "Backend/database",
+      "status": "missing_approved_contract"
+    },
+    {
+      "id": "P07",
+      "requiredAgreement": "Agree effective dates/timezone, expiry, pause/resume and critical suspension semantics, especially effect on existing reservations. Do not infer that pause/exhaustion cancels a purchase or releases credit.",
+      "owner": "Main/backend",
+      "status": "missing_approved_contract"
+    },
+    {
+      "id": "P08",
+      "requiredAgreement": "Specify safe field allowlists, unavailable/denied/conflict errors, no-store response, current authorization on retry/read and audit retention. Exact review/approval SLA, amount caps and scheduling defaults remain unset.",
+      "owner": "Main/backend",
+      "status": "missing_approved_contract"
+    }
+  ],
+  "reconciliationRequirements": [
+    {
+      "id": "R01",
+      "requiredAgreement": "Freeze separate privileged reconciliation capability and supported outcomes. Ordinary payment-unknown is a hold-preserving report, not privileged settlement; void only corrects an already completed full unfulfilled purchase.",
+      "owner": "Main/backend",
+      "status": "missing_approved_contract"
+    },
+    {
+      "id": "R02",
+      "requiredAgreement": "Define exact evidence requirements and reason taxonomy for each allowed financial outcome, review responsibility and safe evidence references. No customer-claimed payment or local timeout alone proves payment failure or receipt.",
+      "owner": "Main/backend",
+      "status": "missing_approved_contract"
+    },
+    {
+      "id": "R03",
+      "requiredAgreement": "Freeze method/path/body/response and precise preconditions for any future settlement/release operation, including closed/suspended member and inaccessible old branch. Existing /reconcile and /cancel remain 501.",
+      "owner": "Main/backend",
+      "status": "missing_approved_contract"
+    },
+    {
+      "id": "R04",
+      "requiredAgreement": "Specify atomic transaction effects and concurrency between confirmation, reconciliation, cancellation/release and full correction; one original receipt and append-only corrections, no double consumption/restoration or silent historical rewrite.",
+      "owner": "Backend/database",
+      "status": "missing_approved_contract"
+    },
+    {
+      "id": "R05",
+      "requiredAgreement": "Define durable actor/operation/key fingerprint and outcome journal, concurrent retry behavior, replay authorization and crash/unknown-outcome recovery. Retain original checkout/key securely across reload; never auto-resubmit payment.",
+      "owner": "Backend/database/main",
+      "status": "missing_approved_contract"
+    },
+    {
+      "id": "R06",
+      "requiredAgreement": "Define any privileged queue/list/search contract separately: scope filters, stable pagination, safe summaries, lookup authority, freshness and missing/foreign handling. Current contract retrieves one known checkout only.",
+      "owner": "Main/backend",
+      "status": "missing_approved_contract"
+    },
+    {
+      "id": "R07",
+      "requiredAgreement": "Keep server timing explicit and end-exclusive. If UI needs settlement eligibility/deadline, agree a new safe authoritative projection; current expiresAt is not reconciliationDeadlineMs. No inferred window, countdown to release or extension on retry.",
+      "owner": "Main/backend",
+      "status": "missing_approved_contract"
+    },
+    {
+      "id": "R08",
+      "requiredAgreement": "Define support handoff and read/recovery after closure, suspension, role loss or branch change; current ordinary partner status denies closed/suspended members. Do not broaden its authorization silently.",
+      "owner": "Main/backend",
+      "status": "missing_approved_contract"
+    },
+    {
+      "id": "R09",
+      "requiredAgreement": "Approve full-unfulfilled-void reason references and UI capability evidence. Do not reuse the preview-only staff_entry_error label as an approved production reason. No partial-refund or delivered-product reissue controls.",
+      "owner": "Main/backend",
+      "status": "missing_approved_contract"
+    }
+  ],
+  "smallestOperationalWebIncrement": {
+    "recommended": "Read-only status recovery for an already known checkout under current genuine partner authorization.",
+    "why": "Its exact read transport is already frozen and implemented in the disabled server-only adapter. It requires no offer publication contract, new customer code, declaration creation or payment mutation.",
+    "sequence": [
+      "Reauthenticate and resolve reviewed exact selected-branch lease.",
+      "Accept an explicit known checkout reference as lookup input only; server independently enforces ownership and branch/member access.",
+      "Use existing GET status adapter and strict decoder.",
+      "After async current-authority verification, display held state or original receipt with separate correction.",
+      "Allow deliberate read refresh; preserve unavailable/denied/unknown distinctions and never offer retry-payment or release controls."
+    ],
+    "prerequisites": [
+      "Main-approved genuine session/selection generation authority and carrier.",
+      "Backend/database coherent authorized read and durable existing checkout data.",
+      "Main-owned same-origin gateway/private IAM/origin-CSRF review and explicit mounting before old mutation router.",
+      "Partner read-only operational controller accepting reviewed transport plus exact lifecycle abort/discard and safe recovery intent. Existing simulation controller must not be relabelled operational."
+    ],
+    "completion": "Authorized known checkout -> exact read -> clear outcome -> deliberate safe refresh under renewed authorization, including revoked/closed/expired/late-response cases and mobile/desktop web acceptance.",
+    "configurationNext": "Within offer administration, the smallest separate increment remains read-only one-version/one-branch allocation review after its own R01-R11 contract freeze.",
+    "notImplemented": "No new controller, gateway, handler, network client or runtime activation in this requirements-only increment."
+  },
+  "fixtures": [
+    {
+      "id": "STATUS-RESERVED",
+      "kind": "frozen_status_envelope_synthetic_values",
+      "envelope": {
+        "quote": {
+          "purchaseTotalPence": 2000,
+          "eligibleSubtotalPence": 2000,
+          "excludedSubtotalPence": 0,
+          "checkoutId": "FICTIONAL-CHECKOUT-1",
+          "branchId": "FICTIONAL-CREDIT-BRANCH-A",
+          "offerVersionId": "FICTIONAL-ORDINARY-V1",
+          "priceRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "savingPence": 200,
+          "creditRequiredPence": 200,
+          "payablePence": 1800,
+          "expiresAt": "2026-10-10T12:01:00.000Z",
+          "requiresCustomerConsent": false,
+          "state": "reserved"
+        },
+        "receipt": null,
+        "correction": null
+      },
+      "expectedDisplay": "Past expiresAt still does not prove release or payment failure."
+    },
+    {
+      "id": "STATUS-RECONCILIATION_REQUIRED",
+      "kind": "frozen_status_envelope_synthetic_values",
+      "envelope": {
+        "quote": {
+          "purchaseTotalPence": 2000,
+          "eligibleSubtotalPence": 2000,
+          "excludedSubtotalPence": 0,
+          "checkoutId": "FICTIONAL-CHECKOUT-1",
+          "branchId": "FICTIONAL-CREDIT-BRANCH-A",
+          "offerVersionId": "FICTIONAL-ORDINARY-V1",
+          "priceRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "savingPence": 200,
+          "creditRequiredPence": 200,
+          "payablePence": 1800,
+          "expiresAt": "2026-10-10T12:01:00.000Z",
+          "requiresCustomerConsent": false,
+          "state": "reconciliation_required"
+        },
+        "receipt": null,
+        "correction": null
+      },
+      "expectedDisplay": "Holds remain; no settlement deadline or privileged action capability in this DTO."
+    },
+    {
+      "id": "STATUS-COMPLETED",
+      "kind": "frozen_status_envelope_synthetic_values",
+      "envelope": {
+        "quote": {
+          "purchaseTotalPence": 2000,
+          "eligibleSubtotalPence": 2000,
+          "excludedSubtotalPence": 0,
+          "checkoutId": "FICTIONAL-CHECKOUT-1",
+          "branchId": "FICTIONAL-CREDIT-BRANCH-A",
+          "offerVersionId": "FICTIONAL-ORDINARY-V1",
+          "priceRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "savingPence": 200,
+          "creditRequiredPence": 200,
+          "payablePence": 1800,
+          "expiresAt": "2026-10-10T12:01:00.000Z",
+          "requiresCustomerConsent": false,
+          "state": "completed"
+        },
+        "receipt": {
+          "purchaseTotalPence": 2000,
+          "eligibleSubtotalPence": 2000,
+          "excludedSubtotalPence": 0,
+          "receiptId": "FICTIONAL-RECEIPT-1",
+          "checkoutId": "FICTIONAL-CHECKOUT-1",
+          "branchId": "FICTIONAL-CREDIT-BRANCH-A",
+          "offerVersionId": "FICTIONAL-ORDINARY-V1",
+          "savingPence": 200,
+          "creditConsumedPence": 200,
+          "payablePence": 1800,
+          "completedAt": "2026-10-10T12:00:30.000Z",
+          "paymentBasis": "staff_attestation"
+        },
+        "correction": null
+      },
+      "expectedDisplay": "Display immutable staff-attested receipt; no claim of bank/provider confirmation."
+    },
+    {
+      "id": "STATUS-VOIDED",
+      "kind": "frozen_status_envelope_synthetic_values",
+      "envelope": {
+        "quote": {
+          "purchaseTotalPence": 2000,
+          "eligibleSubtotalPence": 2000,
+          "excludedSubtotalPence": 0,
+          "checkoutId": "FICTIONAL-CHECKOUT-1",
+          "branchId": "FICTIONAL-CREDIT-BRANCH-A",
+          "offerVersionId": "FICTIONAL-ORDINARY-V1",
+          "priceRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "savingPence": 200,
+          "creditRequiredPence": 200,
+          "payablePence": 1800,
+          "expiresAt": "2026-10-10T12:01:00.000Z",
+          "requiresCustomerConsent": false,
+          "state": "voided"
+        },
+        "receipt": {
+          "purchaseTotalPence": 2000,
+          "eligibleSubtotalPence": 2000,
+          "excludedSubtotalPence": 0,
+          "receiptId": "FICTIONAL-RECEIPT-1",
+          "checkoutId": "FICTIONAL-CHECKOUT-1",
+          "branchId": "FICTIONAL-CREDIT-BRANCH-A",
+          "offerVersionId": "FICTIONAL-ORDINARY-V1",
+          "savingPence": 200,
+          "creditConsumedPence": 200,
+          "payablePence": 1800,
+          "completedAt": "2026-10-10T12:00:30.000Z",
+          "paymentBasis": "staff_attestation"
+        },
+        "correction": {
+          "correctionId": "FICTIONAL-CORRECTION-1",
+          "originalReceiptId": "FICTIONAL-RECEIPT-1",
+          "checkoutId": "FICTIONAL-CHECKOUT-1",
+          "restoredCreditPence": 200,
+          "reversedSavingPence": 200,
+          "correctedAt": "2026-10-10T12:02:00.000Z"
+        }
+      },
+      "expectedDisplay": "Display original receipt plus separate linked full correction; no receipt rewrite."
+    },
+    {
+      "id": "PUBLICATION-NEW-VERSION",
+      "kind": "conceptual_scenario_not_wire_DTO",
+      "given": "Fictional V1 has approval; edited V2 has no corresponding approval evidence.",
+      "expected": "V2 stays unapproved/unpublished; no inherited terms or approval."
+    },
+    {
+      "id": "PUBLICATION-ACK-LOST",
+      "kind": "conceptual_scenario_not_wire_DTO",
+      "given": "Publication request outcome is unknown after dispatch.",
+      "expected": "Keep original operation reference; show unknown outcome and use future approved read recovery, never optimistic publication or replacement key."
+    },
+    {
+      "id": "ALLOCATION-PAUSED-WITH-HOLD",
+      "kind": "conceptual_scenario_not_wire_DTO",
+      "given": "Allocation or publication becomes paused while an existing checkout hold is unresolved.",
+      "expected": "No new reservation authority inferred; no release or cancellation of old hold without separately approved policy."
+    },
+    {
+      "id": "RECONCILIATION-CLOSED-MEMBER",
+      "kind": "conceptual_scenario_not_wire_DTO",
+      "given": "Uncertain payment and member is now closed; ordinary status returns member_closed_or_missing.",
+      "expected": "No repeated ordinary confirmation, no release; preserve safe checkout recovery reference for separately reviewed support authority."
+    },
+    {
+      "id": "RECONCILIATION-COMMIT-THEN-LOGOUT",
+      "kind": "conceptual_scenario_not_wire_DTO",
+      "given": "Confirmation may have committed, but authorization changes before response publication.",
+      "expected": "Discard private old-scope response, retain original recovery intent securely, require newly authorized status; never assume abort cancelled payment."
+    }
+  ],
+  "acceptanceCases": [
+    {
+      "id": "PUB01",
+      "given": "Edited V2 with V1 approval",
+      "requiredOutcome": "No inherited approval or publication; immutable V1 unchanged.",
+      "status": "specification_not_executed"
+    },
+    {
+      "id": "PUB02",
+      "given": "Forged approved/publication flags from browser",
+      "requiredOutcome": "Backend ignores/refuses authority fields; UI does not optimistically publish.",
+      "status": "specification_not_executed"
+    },
+    {
+      "id": "PUB03",
+      "given": "Expected rule/allocation revision stale at publish",
+      "requiredOutcome": "Safe conflict, no partial publication/funding/audit result; fresh reviewed snapshot required.",
+      "status": "specification_not_executed"
+    },
+    {
+      "id": "PUB04",
+      "given": "Two same-key publication requests and lost acknowledgement",
+      "requiredOutcome": "One durable outcome; original key/fingerprint recovery under current authority.",
+      "status": "specification_not_executed"
+    },
+    {
+      "id": "PUB05",
+      "given": "Same key changed branch/terms/allocation",
+      "requiredOutcome": "Conflict with no second effect.",
+      "status": "specification_not_executed"
+    },
+    {
+      "id": "PUB06",
+      "given": "Pause/exhaustion concurrent with held checkout",
+      "requiredOutcome": "Apply approved policy without silently releasing held credit or rewriting receipt.",
+      "status": "specification_not_executed"
+    },
+    {
+      "id": "REC01",
+      "given": "Unknown payment after expiresAt",
+      "requiredOutcome": "Persisted held status, no automatic release, cancellation or second payment.",
+      "status": "specification_not_executed"
+    },
+    {
+      "id": "REC02",
+      "given": "Completed outcome found by status",
+      "requiredOutcome": "Original staff-attested receipt displayed once; no confirm retry.",
+      "status": "specification_not_executed"
+    },
+    {
+      "id": "REC03",
+      "given": "Voided outcome found by status",
+      "requiredOutcome": "Original receipt and linked full correction both retained.",
+      "status": "specification_not_executed"
+    },
+    {
+      "id": "REC04",
+      "given": "Closed/suspended or newly unauthorized scope",
+      "requiredOutcome": "Safe denial, no financial mutation; reviewed support path is required.",
+      "status": "specification_not_executed"
+    },
+    {
+      "id": "REC05",
+      "given": "Privilege reconciliation request before approved endpoint",
+      "requiredOutcome": "Remain unavailable; do not translate to void/confirm/cancel.",
+      "status": "specification_not_executed"
+    },
+    {
+      "id": "REC06",
+      "given": "Concurrent future confirm/reconcile/void",
+      "requiredOutcome": "One serialized valid outcome, immutable receipt and unique correction; SQL race proof required.",
+      "status": "specification_not_executed"
+    },
+    {
+      "id": "REC07",
+      "given": "Status lookup with foreign reference or scope changes during response",
+      "requiredOutcome": "No disclosure/publication and no rebinding to another branch.",
+      "status": "specification_not_executed"
+    },
+    {
+      "id": "REC08",
+      "given": "Response has extra release flag, inferred bank status or mismatched receipt/correction",
+      "requiredOutcome": "Strict decoder refuses; frontend cannot treat extra fields as authority.",
+      "status": "specification_not_executed"
+    },
+    {
+      "id": "REC09",
+      "given": "Settlement deadline absent from quote",
+      "requiredOutcome": "No invented reconciliation timer or enabled settle/release button.",
+      "status": "specification_not_executed"
+    },
+    {
+      "id": "REC10",
+      "given": "Retry payment-unknown or refresh status",
+      "requiredOutcome": "No extension of server-anchored deadline, no duplicate hold or new operation effect.",
+      "status": "specification_not_executed"
+    },
+    {
+      "id": "REC11",
+      "given": "Narrow/wide read-only UI with expired held, completed and voided states",
+      "requiredOutcome": "Accessible refresh and state announcements, safe unavailable state, original reference visible, no mutation controls.",
+      "status": "specification_not_executed"
+    }
+  ],
+  "validationScope": "Fixtures use existing frozen status DTOs or explicitly labelled conceptual scenarios. Specification cases do not establish runtime, authority, SQL race or live acceptance.",
+  "remainingOwners": {
+    "main": "Capability/terms/outcome policy, real auth/selection/gateway and contract freezes.",
+    "backend": "Publication/allocation/reconciliation exact contracts and service semantics; no inferred routes.",
+    "database": "Atomic lifecycle/accounting, current authorization, idempotency and concurrency proof.",
+    "partner": "Implement only approved local adapters/controllers and UI after dependency freeze; no speculative network."
+  },
+  "boundaries": {
+    "runtimeChanged": false,
+    "newNetworkClient": false,
+    "sharedAuthOrStartupChanged": false,
+    "legacyIdsMapped": false,
+    "liveLimitsInvented": false,
+    "outboundMessages": "None; saved for main to read."
+  }
+}
