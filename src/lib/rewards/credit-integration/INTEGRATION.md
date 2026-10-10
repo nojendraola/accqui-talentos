@@ -58,3 +58,14 @@ The operational controller and genuine gateway composition remain future work.
 Cancellation, privileged reconciliation and offer publication stay unavailable.
 Tests inject synthetic responses and establish no live authentication, database
 concurrency, payment or release acceptance.
+
+## Local component browser acceptance
+
+From the repository root, run
+`node tests/rewards-boundary/credit-integration-browser.mjs /absolute/output/directory`.
+It bundles the existing component, blocks browser network requests and exercises
+ordinary and lost-confirmation recovery at 390px and 1280px. It checks retained
+receipts, separate corrections, disabled edits during holds, layout overflow,
+runtime errors and axe accessibility; screenshots and JSON evidence go to the
+supplied directory. This bypasses no real authentication: it renders a component
+in isolation, not a Next route or authenticated application shell.
