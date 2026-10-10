@@ -78,12 +78,13 @@ export function SignInForm({
 
   // Shared by the password and Google paths so their handling cannot drift.
   // The deletion endpoint resolves only for a closure the server confirmed;
-  // a closure that is still finishing leaves a tab-scoped receipt so the
-  // result page can say the account is closed. The URL alone never does.
+  // its exact outcome leaves a tab-scoped receipt so the result page can say
+  // what happened. The URL alone never does, and an unrecognised OK body
+  // leaves no receipt, so the page stays non-committal.
   async function completeAccountDeletion(idToken: string) {
     stashAccountClosureReceipt(null);
     const closure = await deleteIdentityPlatformRewardsAccount(idToken);
-    stashAccountClosureReceipt(closure === "deleted" ? null : closure);
+    stashAccountClosureReceipt(closure === "unconfirmed" ? null : closure);
     completeNavigation("/account-deletion/confirmed");
   }
 

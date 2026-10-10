@@ -18,12 +18,12 @@ import { getOwnPartnerAccess } from "@/lib/rewards/partner-access";
 // Anyone with business access is refused: that access is governed by Accqui
 // and must be revoked first so a business never loses its only login silently.
 
-// `deleted`, `cleanup_pending` and `identity_pending` are all closures: the
+// `deleted`, `cleanup_pending` and `session_not_cleared` are all closures: the
 // member no longer exists and must not be asked to retry.
 export type AccountDeletionOutcome =
   | { status: "deleted" }
   | { status: "cleanup_pending" }
-  | { status: "identity_pending" }
+  | { status: "session_not_cleared" }
   | { status: "disabled" | "reauthenticate" | "business_access" | "unavailable" | "unauthenticated" };
 
 export function isRewardsAccountDeletionEnabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
@@ -96,10 +96,11 @@ export async function deleteRewardsAccount(): Promise<AccountDeletionOutcome> {
     cookieStore.delete(config.sessionCookieName);
     cookieStore.delete(config.csrfCookieName);
   } catch {
-    // Rewards data is already erased. The sign-in identity is retried by
-    // support; the renter is told plainly rather than shown a false success.
-    console.error("Rewards account deletion: sign-in identity removal failed");
-    return { status: "identity_pending" };
+    // The account is already closed; only this browser's session cookies
+    // could not be cleared, and nothing retries that. The renter is told
+    // plainly how to clear them rather than shown a false success.
+    console.error("Rewards account deletion: account closed but browser session cookies could not be cleared");
+    return { status: "session_not_cleared" };
   }
   return { status: closure };
 }

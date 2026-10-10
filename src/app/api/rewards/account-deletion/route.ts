@@ -60,9 +60,10 @@ function closed(body: { deleted: true } | { status: "cleanup_pending" }) {
     names = identityPlatformCookieNames();
   } catch {
     // The account is already closed. Say so plainly rather than turning a
-    // completed closure into an error the member would retry.
-    console.error("Rewards account deletion: account closed but sign-in cookies could not be cleared");
-    return NextResponse.json({ status: "identity_pending" });
+    // completed closure into an error the member would retry. Nothing retries
+    // clearing these cookies, so the member is told how to clear them.
+    console.error("Rewards account deletion: account closed but browser session cookies could not be cleared");
+    return NextResponse.json({ status: "session_not_cleared" });
   }
   const response = NextResponse.json(body);
   for (const name of [names.session, names.csrf]) {

@@ -102,7 +102,7 @@ const pushes = () => page.evaluate(() => (window as Harness).deletionQA.pushes);
 const receipt = () => page.evaluate(key => sessionStorage.getItem(key), receiptKey);
 
 describe("account deletion through the sign-in form", () => {
-  it.each(["cleanup_pending", "identity_pending"])("shows a truthful closure confirmation, not a connection error, for %s", async (status) => {
+  it.each(["cleanup_pending"])("shows a truthful closure confirmation, not a connection error, for %s", async (status) => {
     deletion = { status: 200, body: { status } };
     await confirmDeletion();
     await browserExpect(page.getByRole("heading", { level: 1, name: "Your Accqui Rewards account is closed." })).toBeVisible();
@@ -115,11 +115,35 @@ describe("account deletion through the sign-in form", () => {
     expect(JSON.parse((await receipt())!)).toEqual({ status, at: expect.any(Number) });
   });
 
-  it("keeps the existing non-committal result page for a complete deletion and drops a stale receipt", async () => {
+  it("confirms a complete deletion from the API-confirmed body and replaces a stale receipt", async () => {
     await page.evaluate(key => sessionStorage.setItem(key, JSON.stringify({ status: "cleanup_pending", at: Date.now() })), receiptKey);
     await confirmDeletion();
+    await browserExpect(page.getByRole("heading", { level: 1, name: "Your Accqui Rewards account is closed and your sign-in has been removed." })).toBeVisible();
+    await browserExpect(page.getByText(/removing them at the end of that period is not yet automatic/)).toBeVisible();
+    await browserExpect(page.getByText(/still finishing/)).toHaveCount(0);
+    await browserExpect(page.getByText("Couldn't reach the server", { exact: false })).toHaveCount(0);
+    expect(await pushes()).toEqual(["/account-deletion/confirmed"]);
+    expect(JSON.parse((await receipt())!)).toEqual({ status: "deleted", at: expect.any(Number) });
+  });
+
+  it("explains a closure whose browser session could not be cleared, with cookie instructions and no retry promise", async () => {
+    deletion = { status: 200, body: { status: "session_not_cleared" } };
+    await confirmDeletion();
+    await browserExpect(page.getByRole("heading", { level: 1, name: "Your Accqui Rewards account is closed." })).toBeVisible();
+    await browserExpect(page.getByText(/couldn't clear this browser's session afterwards/)).toBeVisible();
+    await browserExpect(page.getByText(/To finish, clear this site's cookies/)).toBeVisible();
+    await browserExpect(page.getByText(/will be completed without you needing to do anything/)).toHaveCount(0);
+    await browserExpect(page.getByText(/sign-in has been removed/)).toHaveCount(0);
+    expect(await pushes()).toEqual(["/account-deletion/confirmed"]);
+    expect(JSON.parse((await receipt())!)).toEqual({ status: "session_not_cleared", at: expect.any(Number) });
+  });
+
+  it("keeps the non-committal result page for an unrecognised OK body and drops a stale receipt", async () => {
+    await page.evaluate(key => sessionStorage.setItem(key, JSON.stringify({ status: "deleted", at: Date.now() })), receiptKey);
+    deletion = { status: 200, body: {} };
+    await confirmDeletion();
     await browserExpect(page.getByRole("heading", { level: 1, name: "Check your account deletion result." })).toBeVisible();
-    await browserExpect(page.getByText("Your Accqui Rewards account is closed.")).toHaveCount(0);
+    await browserExpect(page.getByText(/Your Accqui Rewards account is closed/)).toHaveCount(0);
     expect(await pushes()).toEqual(["/account-deletion/confirmed"]);
     expect(await receipt()).toBeNull();
   });

@@ -19,10 +19,16 @@ function memoryStore(): AccountClosureStore & { values: Map<string, string> } {
 const now = Date.UTC(2026, 9, 10, 10, 0, 0);
 
 describe("account closure receipt (tab-scoped, never a URL)", () => {
-  it.each(["cleanup_pending", "identity_pending"] as const)("round-trips a fresh %s receipt", (status) => {
+  it.each(["deleted", "cleanup_pending", "session_not_cleared"] as const)("round-trips a fresh %s receipt", (status) => {
     const store = memoryStore();
     stashAccountClosureReceipt(status, store, now);
     expect(readAccountClosureReceipt(store, now + 1_000)).toBe(status);
+  });
+
+  it.each(["identity_pending", "unconfirmed", "DELETED", ""])("ignores an unknown stored status %j", (status) => {
+    const store = memoryStore();
+    store.setItem("accqui:rewards-account-closure", JSON.stringify({ status, at: now }));
+    expect(readAccountClosureReceipt(store, now)).toBeNull();
   });
 
   it("forgets an earlier receipt when told null", () => {
@@ -42,7 +48,7 @@ describe("account closure receipt (tab-scoped, never a URL)", () => {
 
   it.each([
     "not json",
-    JSON.stringify({ status: "deleted", at: now }),
+    JSON.stringify({ status: "identity_pending", at: now }),
     JSON.stringify({ status: "closed", at: now }),
     JSON.stringify({ status: "cleanup_pending" }),
     JSON.stringify(["cleanup_pending", now]),

@@ -5,8 +5,11 @@
 - Branch `ola/rewards-pause-and-deletion-confirmation-20261010`, draft PR #171,
   stacked on #170 (`ola/rewards-deletion-wording-20261009`); merge #170 first.
 - Web only. Adds default-off `REWARDS_RENT_EVIDENCE_UPLOADS_PAUSED` (exact `true`;
-  history stays visible) and shows a closed-account confirmation when the API
-  answers `503 account_deletion_cleanup_pending`. No API contract change.
+  history stays visible). The deletion result page states exactly what the
+  authenticated request established: `204` → closed and sign-in removed;
+  `503 account_deletion_cleanup_pending` → closed, steps finishing; browser
+  cookies not cleared → closed, with instructions to clear them. No API
+  contract change.
 - Next dependency: applying the pause is a separate approved runtime change (web
   flag on a new revision; API `rent` capability removal is separate).
 

@@ -114,16 +114,16 @@ describe.each([false, true])("closed account with cleanup still pending (private
   it.each([
     ["a complete deletion", new Response(null, { status: 204 })],
     ["a closure with cleanup pending", Response.json({ code: "account_deletion_cleanup_pending" }, { status: 503 })],
-  ])("reports identity_pending, not an error, when cookies cannot be cleared after %s", async (_label, downstream) => {
+  ])("reports session_not_cleared, not an error, when cookies cannot be cleared after %s", async (_label, downstream) => {
     mocks.fetch.mockResolvedValue(downstream);
     mocks.cookieNames.mockImplementation(() => { throw new Error("PRIVATE_COOKIE_CONFIG"); });
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const response = await POST(request());
     expect(response.status).toBe(200);
     const body = await response.json();
-    expect(body).toEqual({ status: "identity_pending" });
+    expect(body).toEqual({ status: "session_not_cleared" });
     expect(response.headers.has("set-cookie")).toBe(false);
-    expect(error).toHaveBeenCalledWith("Rewards account deletion: account closed but sign-in cookies could not be cleared");
+    expect(error).toHaveBeenCalledWith("Rewards account deletion: account closed but browser session cookies could not be cleared");
     expect(JSON.stringify(error.mock.calls)).not.toContain("PRIVATE_COOKIE_CONFIG");
     error.mockRestore();
   });

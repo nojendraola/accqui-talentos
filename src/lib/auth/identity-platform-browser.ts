@@ -298,11 +298,15 @@ export async function clearIdentityPlatformBrowserSession(
 }
 
 /**
- * How a confirmed closure ended. Every value means the Rewards account IS
- * closed; the last two mean some step is still finishing (see the deletion
- * route), so the member must not be shown an error or invited to retry.
+ * How a closure ended. Every value means the server answered OK for an
+ * authenticated deletion, so the member must not be shown an error or invited
+ * to retry (see the deletion route):
+ * - `deleted` only for the route's exact `{ deleted: true }`;
+ * - `cleanup_pending` / `session_not_cleared` for those exact statuses;
+ * - `unconfirmed` for any other OK body. No receipt is written for it, so the
+ *   result page shows its non-committal copy instead of claiming an outcome.
  */
-export type RewardsAccountClosure = "deleted" | "cleanup_pending" | "identity_pending";
+export type RewardsAccountClosure = "deleted" | "cleanup_pending" | "session_not_cleared" | "unconfirmed";
 
 /** Complete account deletion with a freshly issued ID token. The token is sent
  * once to Accqui's same-origin server and is never stored in browser storage.
@@ -325,8 +329,9 @@ export async function deleteIdentityPlatformRewardsAccount(
     throw new BrowserIdentityError();
   }
   if (!response.ok) throw new BrowserIdentityError();
-  const payload = (await jsonOrNull(response)) as { status?: unknown } | null;
-  return payload?.status === "cleanup_pending" || payload?.status === "identity_pending"
-    ? payload.status
-    : "deleted";
+  const payload = (await jsonOrNull(response)) as { status?: unknown; deleted?: unknown } | null;
+  const deleted = payload?.deleted, status = payload?.status;
+  if (deleted === true && status === undefined) return "deleted";
+  if (deleted === undefined && (status === "cleanup_pending" || status === "session_not_cleared")) return status;
+  return "unconfirmed";
 }

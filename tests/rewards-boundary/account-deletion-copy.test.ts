@@ -48,9 +48,42 @@ describe("Rewards account-deletion copy", () => {
     expect(source).not.toContain("hello@accqui.com");
   });
 
-  it.each(["cleanup_pending", "identity_pending"] as const)("tells a member whose closure is still finishing (%s) that the account is closed, truthfully", (receipt) => {
+  const render = (receipt: "deleted" | "cleanup_pending" | "session_not_cleared") => {
     const html = renderToStaticMarkup(createElement(AccountDeletionResultView, { receipt, homeHref: "/rent-rewards" }, createElement("p", null, "FALLBACK")));
-    const text = html.replace(/<[^>]+>/g, " ").replaceAll("&#x27;", "'").replace(/\s+/g, " ");
+    return { html, text: html.replace(/<[^>]+>/g, " ").replaceAll("&#x27;", "'").replace(/\s+/g, " ") };
+  };
+  const retention = "Rent documents you uploaded are kept under our retention policy (12 months after our decision on each one, longer only for an open dispute, a fraud investigation or a legal requirement); removing them at the end of that period is not yet automatic.";
+  const claimsSignInRemoved = /no longer sign in|can(?:no|')t sign in|sign-in (?:has been|was) (?:deleted|removed)/i;
+  const claimsItFinishesItself = /will be completed|without you needing to do anything|automatically|on its own|by itself/i;
+
+  it("confirms a complete deletion only as far as the API's 204 established", () => {
+    const { html, text } = render("deleted");
+    expect(text).toContain("Your Accqui Rewards account is closed and your sign-in has been removed.");
+    expect(text).toContain(retention);
+    expect(text).toContain("Questions: support@accqui.com .");
+    expect(html).toContain('href="mailto:support@accqui.com"');
+    expect(html).not.toContain("FALLBACK");
+    expect(html).not.toMatch(claimsDocumentsDeleted);
+    expect(text).not.toMatch(/still finishing|clear this site's cookies/i);
+    expect(text).not.toMatch(/within \d|\d+ days|automatically deleted/i);
+  });
+
+  it("tells a member whose session could not be cleared what happened and how to finish, without promising a retry", () => {
+    const { html, text } = render("session_not_cleared");
+    expect(text).toContain("Your Accqui Rewards account is closed.");
+    expect(text).toContain("Closing your account succeeded, but we couldn't clear this browser's session afterwards, so this browser may still look signed in. You don't need to delete your account again.");
+    expect(text).toContain("To finish, clear this site's cookies: open your browser's settings, find cookies and site data for this site, and remove them. If you're using a shared or public computer, do this before you leave it.");
+    expect(text).toContain(retention);
+    expect(text).toContain("Questions: support@accqui.com .");
+    expect(html).not.toContain("FALLBACK");
+    expect(html).not.toMatch(claimsDocumentsDeleted);
+    expect(text).not.toMatch(claimsSignInRemoved);
+    expect(text).not.toMatch(claimsItFinishesItself);
+    expect(text).not.toMatch(/couldn.t reach the server|try again/i);
+  });
+
+  it.each(["cleanup_pending"] as const)("tells a member whose closure is still finishing (%s) that the account is closed, truthfully", (receipt) => {
+    const { html, text } = render(receipt);
     expect(text).toContain("Your Accqui Rewards account is closed.");
     expect(text).toContain("A few deletion steps are still finishing and will be completed without you needing to do anything — you don't need to try again.");
     expect(text).toContain("Rent documents you uploaded are kept under our retention policy (12 months after our decision on each one, longer only for an open dispute, a fraud investigation or a legal requirement); removing them at the end of that period is not yet automatic.");
@@ -58,9 +91,9 @@ describe("Rewards account-deletion copy", () => {
     expect(html).toContain('href="mailto:support@accqui.com"');
     expect(html).not.toContain("FALLBACK");
     expect(html).not.toMatch(claimsDocumentsDeleted);
-    expect(text).not.toMatch(/no longer sign in|can(?:no|')t sign in|sign-in (?:has been|was) (?:deleted|removed)/i);
+    expect(text).not.toMatch(claimsSignInRemoved);
     expect(text).not.toMatch(/within \d|\d+ days|automatically deleted/i);
-    expect(text).not.toMatch(/couldn.t reach the server|try again later/i);
+    expect(text).not.toMatch(/couldn.t reach the server|try again later|clear this site's cookies/i);
   });
 
   it("keeps the non-committal result copy for anyone who just visits the URL", () => {

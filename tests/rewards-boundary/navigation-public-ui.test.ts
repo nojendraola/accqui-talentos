@@ -277,11 +277,16 @@ describe("modern recovery and account-deletion result states", () => {
       expect(accessibility.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(node => node.target) }))).toEqual([]);
     });
   }
-  it.each(widths)("deletion: shows an accessible closure confirmation only from this tab's receipt at %ipx", async width => {
+  const closures = [
+    ["deleted", "Your Accqui Rewards account is closed and your sign-in has been removed."],
+    ["cleanup_pending", "Your Accqui Rewards account is closed."],
+    ["session_not_cleared", "Your Accqui Rewards account is closed."],
+  ] as const;
+  it.each(widths.flatMap(width => closures.map(([status, heading]) => [width, status, heading] as const)))("deletion: shows an accessible closure confirmation only from this tab's receipt at %ipx (%s)", async (width, status, heading) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.evaluate(() => sessionStorage.setItem("accqui:rewards-account-closure", JSON.stringify({ status: "cleanup_pending", at: Date.now() })));
+    await page.evaluate(status => sessionStorage.setItem("accqui:rewards-account-closure", JSON.stringify({ status, at: Date.now() })), status);
     await mount({ view: "deletion", surface: "rewards" });
-    await browserExpect(page.getByRole("heading", { level: 1 })).toHaveText("Your Accqui Rewards account is closed.");
+    await browserExpect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
     await browserExpect(page.getByRole("main")).not.toContainText("does not confirm that an account was deleted");
     await browserExpect(page.getByRole("link", { name: "Return to Accqui" })).toHaveAttribute("href", "/rent-rewards");
     await browserExpect(page.getByRole("link", { name: "Privacy and retention" })).toHaveAttribute("href", "/privacy");

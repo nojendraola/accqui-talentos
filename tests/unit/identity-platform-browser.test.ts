@@ -122,8 +122,14 @@ describe("Identity Platform browser adapter", () => {
 
   it.each([
     [{ status: "cleanup_pending" }, "cleanup_pending"],
-    [{ status: "identity_pending" }, "identity_pending"],
+    [{ status: "session_not_cleared" }, "session_not_cleared"],
     [{ deleted: true }, "deleted"],
+    // Any other OK body proves only that the server answered OK: no outcome is claimed.
+    [{}, "unconfirmed"],
+    [{ deleted: "true" }, "unconfirmed"],
+    [{ deleted: true, status: "cleanup_pending" }, "unconfirmed"],
+    [{ status: "identity_pending" }, "unconfirmed"],
+    [{ status: "deleted" }, "unconfirmed"],
   ] as const)("reports a confirmed closure %j as %s instead of an error", async (body, closure) => {
     const request = vi.fn<typeof fetch>(async () => jsonResponse(body));
     await expect(deleteIdentityPlatformRewardsAccount(idToken, { fetch: request })).resolves.toBe(closure);

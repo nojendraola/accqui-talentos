@@ -8,8 +8,8 @@ export const metadata: Metadata = { title: "Account deletion help", robots: { in
 
 export default function AccountDeletionResultPage() {
   // Visiting a URL is not proof of a successful account-erasure command. Only a
-  // receipt this tab's sign-in form stored after an authenticated closure that
-  // is still finishing replaces this copy; see account-closure-receipt.ts.
+  // receipt this tab's sign-in form stored after the deletion endpoint confirmed
+  // a closure replaces this copy; see account-closure-receipt.ts.
   const home = productHome(productSurface());
   return <div className="marketplace"><PublicNav hideSignIn /><AccountDeletionResult homeHref={home}><main className="accqui-route-state">
     <p className="market-kicker">Account and data controls</p><h1>Check your account deletion result.</h1>

@@ -9,21 +9,24 @@ import { useSyncExternalStore } from "react";
 // closure. A blocked or empty store falls back to the page's non-committal
 // "check your result" copy, which is truthful on its own.
 //
-// Only closures that are still finishing are carried. A complete deletion
-// keeps the existing confirmation page unchanged.
+// Every confirmed closure leaves a receipt, so the page can say exactly what
+// the deletion endpoint reported and nothing more.
 
 const KEY = "accqui:rewards-account-closure";
 /** A receipt is for the page reached straight after the deletion, not for later. */
 export const ACCOUNT_CLOSURE_RECEIPT_MAX_AGE_MS = 10 * 60 * 1000;
 
 /**
- * Both mean the Rewards account IS closed:
+ * Every value means the Rewards account IS closed:
+ * - `deleted`: the API answered 204, which it sends only after direct
+ *   identifiers and the sign-in identity are erased, and this site cleared
+ *   its own session cookies.
  * - `cleanup_pending`: the API closed it but an external cleanup step (for
  *   example retained rent documents or a provider retry) is still pending.
- * - `identity_pending`: the account was closed but this site could not clear
- *   its own sign-in cookies afterwards.
+ * - `session_not_cleared`: the account was closed but this site could not
+ *   clear this browser's session cookies afterwards. Nothing retries that.
  */
-export type AccountClosureReceipt = "cleanup_pending" | "identity_pending";
+export type AccountClosureReceipt = "deleted" | "cleanup_pending" | "session_not_cleared";
 
 export type AccountClosureStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -36,7 +39,7 @@ function tabStore(): AccountClosureStore | null {
 }
 
 function isReceipt(value: unknown): value is AccountClosureReceipt {
-  return value === "cleanup_pending" || value === "identity_pending";
+  return value === "deleted" || value === "cleanup_pending" || value === "session_not_cleared";
 }
 
 /** Records `status` for the confirmation page in this tab; `null` forgets any earlier receipt. */

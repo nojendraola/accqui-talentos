@@ -121,8 +121,10 @@ payment details or confidential data in the agreement text.
   `REWARDS_ACCOUNT_DELETION_ENABLED=true` (web). The API deletes the tenant-bound Identity Platform
   identity as part of the closure; the web clears only its own Rewards sign-in cookies, and only
   after the API confirms a closure: `204`, or `503 account_deletion_cleanup_pending` (closed, with
-  an external cleanup step still pending). The web shows the latter as a closed-account
-  confirmation, never as an error to retry.
+  an external cleanup step still pending). The result page shows each closure as a confirmation,
+  never as an error to retry: `204` as "closed and your sign-in has been removed"; the `503` as
+  closed with steps still finishing; and a closure after which the web could not clear its own
+  session cookies as closed, with instructions to clear this site's cookies (nothing retries that).
 - Rollback: remove the capability. Deletions already done cannot be undone.
 
 ### P8 — DNS: `rewards.accqui.com`
