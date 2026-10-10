@@ -1,0 +1,324 @@
+{
+  "version": "partner-ordinary-offer-allocation-review-requirements-v1-20261010",
+  "status": "requirements_and_fictional_scenarios_only_not_approved_wire_contract",
+  "decision": "No client/controller added: no exact approved canonical ordinary-offer allocation review transport contract found in reviewed backend docs and coordinator freezes.",
+  "sourceBaseline": {
+    "partnerCommit": "b105459bbfb951545610b962e3926cc94b8ee1d3",
+    "backendCommit": "620b24262f1299b30f6a8218ad966a38890ea252",
+    "evidence": [
+      {
+        "path": "/Users/ola/Documents/Codex/2026-10-07/accqui-rewards-launch-continuation/outputs/Accqui-credit-model-build-contract.json",
+        "sha256": "3bf35c7b42b3853bfbb5eb56e544f62399182de396ad8f70accdb7595388f57a"
+      },
+      {
+        "path": "/Users/ola/Documents/Codex/2026-10-07/accqui-rewards-launch-continuation/work/accqui-credit-backend-20261010/backend/docs/credit-model/http-contract.json",
+        "sha256": "b12914940f5681b797ae46adb011d58df972e73e759b7fcf4ee6484e6830574e"
+      },
+      {
+        "path": "/Users/ola/Documents/Codex/2026-10-07/accqui-rewards-launch-continuation/work/accqui-credit-backend-20261010/backend/docs/credit-model/partner-status-http-contract.json",
+        "sha256": "009f0a0a1b92377c9de10fd5c7fe90df026f00b62f701cc576a9533f6136db45"
+      },
+      {
+        "path": "/Users/ola/Documents/Codex/2026-10-07/accqui-rewards-launch-continuation/work/accqui-credit-backend-20261010/backend/docs/credit-model/checkout-persistence-ports.json",
+        "sha256": "421671be8e71a142ce2aea6aa97c63ca2011ece07b72294c5ba4a60ec9a78bb9"
+      },
+      {
+        "path": "/Users/ola/Documents/Codex/2026-10-07/accqui-rewards-launch-continuation/work/accqui-credit-partner-web-20261010/src/lib/rewards/credit-offer/preview.ts",
+        "sha256": "b9458f9307a4b2e94b69601ff5c338ba0099ba879ed834088bde78a981b9434e"
+      },
+      {
+        "path": "/Users/ola/Documents/Codex/2026-10-07/accqui-rewards-launch-continuation/work/accqui-credit-partner-web-20261010/src/lib/rewards/credit-integration/contracts.ts",
+        "sha256": "ed84b179e69cef946a866963a800077a314d072c2fa5605972cf0fd6b4f3bd2e"
+      },
+      {
+        "path": "/Users/ola/Documents/Codex/2026-10-07/accqui-rewards-launch-continuation/work/accqui-credit-partner-web-20261010/src/lib/rewards/partner-workspace.ts",
+        "sha256": "8dd1af2f590117769a47dd3e401945d2b45b068d8095bdd55ca1bfa1d1a34187"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "source": "src/lib/rewards/credit-offer/preview.ts",
+      "finding": "Only fictional branches and local immutable not_approved/not_published versions. allocationPence is a proposed amount, not funding or available capacity."
+    },
+    {
+      "source": "src/lib/rewards/credit-integration/contracts.ts#unavailableOfferAdapter",
+      "finding": "Submit, approval and publication deliberately fail unavailable. No allocation-review method or transport schema exists."
+    },
+    {
+      "source": "backend/docs/credit-model/checkout-persistence-ports.json",
+      "finding": "Checkout consumes approved immutable offer/version/category/publication and remaining allocation through internal transaction ports. These are not partner/admin offer review endpoints."
+    },
+    {
+      "source": "src/lib/rewards/partner-workspace.ts",
+      "finding": "Older discount/cashback/gift/points_bonus workspace and offer commands lack the canonical credit version/rule/allocation snapshot. Reusing UUID shape, funding attestation, owner role or location ID would not establish new credit authority."
+    },
+    {
+      "source": "backend/src/api.ts offers-desk routes",
+      "finding": "Offers Desk manages recipients/vouchers/staff; it is not canonical ordinary-offer allocation review."
+    }
+  ],
+  "smallestCompleteJourney": {
+    "name": "Read one canonical ordinary-offer version and its exact branch allocation",
+    "success": "Authorized partner reviewer chooses an explicit approved credit branch and an explicit immutable ordinary-offer version, reads a coherent server review snapshot, and can distinguish proposed allocation from approved/funded/held/consumed/available amounts and distinguish approval from publication. Refresh preserves exact selection or safely denies; no grant, approval or publication occurs.",
+    "steps": [
+      "Acquire genuine verified session and reviewed selected-branch lease; missing mapping remains unavailable.",
+      "Resolve explicitly selected offer version within exact authorized branch. Do not pick first business/version or translate legacy IDs.",
+      "Request one server-authoritative coherent review snapshot through a frozen read contract.",
+      "Validate identity, ordinary benefit kind, amount units and snapshot consistency; publish only after current lease validation.",
+      "On refresh, scope loss or stale response clear private data and require newly authorized read. Never infer that allocation changes released an existing checkout hold."
+    ],
+    "excluded": [
+      "Draft submission/editing",
+      "Approve/reject an allocation or terms",
+      "Fund/increase/decrease allocation",
+      "Publish/pause an offer",
+      "Reserve or consume customer credit",
+      "Critical suspension of existing reservations",
+      "Customer account web journeys"
+    ],
+    "completionEvidence": "Future frozen contract, disabled injected decoder/controller tests, permission tests and isolated browser review at narrow/wide widths; real gateway/database/authority acceptance is separate. This requirements artifact does not establish that journey."
+  },
+  "requirements": [
+    {
+      "id": "R01",
+      "concept": "Exact contract and lookup",
+      "requiredDecisionOrEvidence": "Backend/main freeze operation method/path, selected-version lookup, request/response keys, success envelope, optional/null semantics, errors, media/size limits, privacy/cache rules and immutable version/hash. None are invented here.",
+      "owner": "Main/backend",
+      "status": "pending_contract_agreement"
+    },
+    {
+      "id": "R02",
+      "concept": "Read capability and branch authority",
+      "requiredDecisionOrEvidence": "Approve explicit partner/admin read capability matrix. Existing checkout staff/manager/support roles do not automatically grant allocation review, approval or publication. Resolve exact project/tenant/session/branch/assignment; support remains separate grant.",
+      "owner": "Main/backend/database",
+      "status": "pending_contract_agreement"
+    },
+    {
+      "id": "R03",
+      "concept": "Offer identity and ordinary rules",
+      "requiredDecisionOrEvidence": "Return canonical immutable version plus stable rule revision and approved branch/category scope; ordinary percentage basis points or fixed GBP pence, purchase basis, minimum/maximum optional semantics, explicit partial-credit policy and full partner contribution. IDs and revisions come from authority.",
+      "owner": "Backend/main",
+      "status": "pending_contract_agreement"
+    },
+    {
+      "id": "R04",
+      "concept": "Proposal versus funding",
+      "requiredDecisionOrEvidence": "Define separate proposed amount, authoritative approved commitment and actual funded capacity where those concepts exist. Never promote local allocationPence to balance. Decide whether proposal and active allocation can coexist and how review reads each.",
+      "owner": "Main/backend/database",
+      "status": "pending_contract_agreement"
+    },
+    {
+      "id": "R05",
+      "concept": "Allocation accounting snapshot",
+      "requiredDecisionOrEvidence": "Freeze authoritative allocation identity/version/branch, available/held/consumed/funded semantics, current state and revision/as-of consistency. Confirm whether one branch/version can have multiple pools and aggregate rules; never choose first row or recompute server capacity as authority.",
+      "owner": "Backend/database",
+      "status": "pending_contract_agreement"
+    },
+    {
+      "id": "R06",
+      "concept": "Approval and publication evidence",
+      "requiredDecisionOrEvidence": "Freeze independent state vocabularies and safe evidence references tying approval to exact terms/version/branch/allocation. Define effective dates/timezone if applicable. Do not invent approver identities, thresholds, expiry, legal terms, budgets, review SLA or automatic publication.",
+      "owner": "Main/backend",
+      "status": "pending_contract_agreement"
+    },
+    {
+      "id": "R07",
+      "concept": "Snapshot concurrency",
+      "requiredDecisionOrEvidence": "Read rule/version, approval/publication and allocation state coherently; define revision/ETag conflict handling and refresh behavior. Existing reservations remain governed by checkout policy; reviewing or observing exhaustion must not release holds.",
+      "owner": "Backend/database",
+      "status": "pending_contract_agreement"
+    },
+    {
+      "id": "R08",
+      "concept": "Failure and privacy contract",
+      "requiredDecisionOrEvidence": "Define missing/foreign resource indistinguishability and revoked/inactive/unavailable/malformed/stale behavior, sanitized messages and which safe references may be displayed. No raw credentials, session references or internal staff metadata in review payloads.",
+      "owner": "Main/backend",
+      "status": "pending_contract_agreement"
+    },
+    {
+      "id": "R09",
+      "concept": "Lifecycle and private transport",
+      "requiredDecisionOrEvidence": "Use reviewed v2 immutable selection lease, remote revalidation after IAM preparation and after full decoding, real abort/invalidation, cross-tab/resume clearing; no constant-true latch. Keep user and infrastructure credentials separate.",
+      "owner": "Main/partner",
+      "status": "pending_contract_agreement"
+    },
+    {
+      "id": "R10",
+      "concept": "Configuration versus rehearsal limits",
+      "requiredDecisionOrEvidence": "Do not carry local preview title length 3-80, four-digit money parser, positive required maximum, fixed amount equals maximum, maximum <= proposed allocation, or fictional branches into production policy without approval. Defaults remain unset. Confirm each operational bound independently.",
+      "owner": "Main/backend",
+      "status": "pending_contract_agreement"
+    },
+    {
+      "id": "R11",
+      "concept": "Future mutation boundaries",
+      "requiredDecisionOrEvidence": "If approval/funding/publication is later requested, supply separate exact command contracts, capability matrix, expected revision, actor-scoped idempotency/fingerprint/replay, audit, atomic writes and uncertain outcome recovery. Read review does not authorize these actions.",
+      "owner": "Main/backend/database",
+      "status": "pending_contract_agreement"
+    }
+  ],
+  "fictionalFixtures": {
+    "warning": "Review scenario notation only. Keys below are not proposed API DTO fields. Amounts are synthetic examples, not partner limits or approved terms. No credentials, real partners or legacy IDs.",
+    "scenarios": [
+      {
+        "id": "S01",
+        "description": "Proposed allocation differs from active capacity",
+        "selectedBranch": "FICTIONAL-CREDIT-BRANCH-A",
+        "selectedVersion": "FICTIONAL-ORDINARY-V1",
+        "proposalPence": 15000,
+        "serverReportedFundedPence": 10000,
+        "serverReportedHeldPence": 2000,
+        "serverReportedConsumedPence": 3000,
+        "serverReportedAvailablePence": 5000,
+        "expected": "Display proposal separately; no statement that 15000 is spendable or approved. Accounting relationship is illustrative and requires R05 approval."
+      },
+      {
+        "id": "S02",
+        "description": "Exhausted active capacity with held reservations",
+        "selectedBranch": "FICTIONAL-CREDIT-BRANCH-A",
+        "selectedVersion": "FICTIONAL-ORDINARY-V1",
+        "serverReportedFundedPence": 10000,
+        "serverReportedHeldPence": 2000,
+        "serverReportedConsumedPence": 8000,
+        "serverReportedAvailablePence": 0,
+        "expected": "No new reservation capacity; existing hold is retained. Read has no write side effect."
+      },
+      {
+        "id": "S03",
+        "description": "Version approval differs from publication",
+        "selectedVersion": "FICTIONAL-ORDINARY-V2",
+        "scenarioApproval": "approval evidence exists for V1 only",
+        "scenarioPublication": "V2 has no authoritative publication evidence",
+        "expected": "Do not transfer V1 approval to V2 or present V2 as live. Exact wire state names remain pending R06."
+      },
+      {
+        "id": "S04",
+        "description": "Foreign allocation or later scope",
+        "selectedBranch": "FICTIONAL-CREDIT-BRANCH-A",
+        "payloadBranch": "FICTIONAL-CREDIT-BRANCH-B",
+        "expected": "Reject and publish no foreign financial data; never rebind the selected lease."
+      },
+      {
+        "id": "S05",
+        "description": "Stale coherent snapshot after local branch switch",
+        "requestSelection": "A at revision old",
+        "currentSelection": "A after A-to-B-to-A at a new opaque revision",
+        "expected": "Drop old response despite same visible branch; fresh authorization and read required."
+      }
+    ]
+  },
+  "acceptanceCases": [
+    {
+      "id": "A01",
+      "given": "No exact enabled reviewed configuration",
+      "requiredOutcome": "Zero auth, mapping, IAM and network calls; unavailable state, no invented balances.",
+      "status": "acceptance_specification_not_executed"
+    },
+    {
+      "id": "A02",
+      "given": "Genuine session missing/revoked; branch mapping missing/foreign/ambiguous",
+      "requiredOutcome": "Deny before financial read; no legacy/first-branch fallback.",
+      "status": "acceptance_specification_not_executed"
+    },
+    {
+      "id": "A03",
+      "given": "Valid checkout staff role but no approved allocation-review capability",
+      "requiredOutcome": "Deny review; never infer approval capability from staff, owner or superadmin.",
+      "status": "acceptance_specification_not_executed"
+    },
+    {
+      "id": "A04",
+      "given": "Same UID in another project/tenant or replaced session",
+      "requiredOutcome": "Deny and clear old-scope content.",
+      "status": "acceptance_specification_not_executed"
+    },
+    {
+      "id": "A05",
+      "given": "Exact valid frozen ordinary review snapshot",
+      "requiredOutcome": "Render server-reported distinct proposal/accounting/approval/publication values without mutation controls.",
+      "status": "acceptance_specification_not_executed"
+    },
+    {
+      "id": "A06",
+      "given": "S01 or S02",
+      "requiredOutcome": "Proposal never becomes spendable capacity; zero available capacity never releases held funds.",
+      "status": "acceptance_specification_not_executed"
+    },
+    {
+      "id": "A07",
+      "given": "Welcome/earned/product/bundle or legacy points offer",
+      "requiredOutcome": "Refuse unsupported review under this ordinary-only contract.",
+      "status": "acceptance_specification_not_executed"
+    },
+    {
+      "id": "A08",
+      "given": "Wrong branch, version, allocation binding; malformed integer or accounting snapshot",
+      "requiredOutcome": "Refuse entire response without partial publication or client repair.",
+      "status": "acceptance_specification_not_executed"
+    },
+    {
+      "id": "A09",
+      "given": "Authority revoked during IAM or while decoding",
+      "requiredOutcome": "No dispatch if pre-dispatch check fails; no publication if post-response check fails.",
+      "status": "acceptance_specification_not_executed"
+    },
+    {
+      "id": "A10",
+      "given": "A-to-B-to-A selection or late old revision response",
+      "requiredOutcome": "Do not restore old financial view. New explicitly authorized read required.",
+      "status": "acceptance_specification_not_executed"
+    },
+    {
+      "id": "A11",
+      "given": "Server returns approval for old version or publication missing",
+      "requiredOutcome": "Show exact authoritative distinction; never infer new approval or live state.",
+      "status": "acceptance_specification_not_executed"
+    },
+    {
+      "id": "A12",
+      "given": "Concurrent reservation/completion changes allocation during read",
+      "requiredOutcome": "Backend returns one coherent snapshot under agreed read isolation; no mixed balance fields.",
+      "status": "acceptance_specification_not_executed"
+    },
+    {
+      "id": "A13",
+      "given": "Remote read timeout/unavailable",
+      "requiredOutcome": "Show unavailable/retry-read state, no optimistic funding/approval or mutation retry.",
+      "status": "acceptance_specification_not_executed"
+    },
+    {
+      "id": "A14",
+      "given": "Successful review and explicit refresh",
+      "requiredOutcome": "No fund, ledger, idempotency, approval, publication or expiry-release write occurs.",
+      "status": "acceptance_specification_not_executed"
+    },
+    {
+      "id": "A15",
+      "given": "Narrow and wide isolated browser rendering",
+      "requiredOutcome": "Readable integer-GBP amounts and statuses, no overflow, keyboard-accessible refresh, safe live-region announcement; no customer data or mutation controls.",
+      "status": "acceptance_specification_not_executed"
+    },
+    {
+      "id": "A16",
+      "given": "Read capability revoked, tab resumed or cross-tab logout",
+      "requiredOutcome": "Clear private snapshot, abort waiting work and require fresh lease validation.",
+      "status": "acceptance_specification_not_executed"
+    }
+  ],
+  "ownerDeliverables": {
+    "main": "Approve smallest read-only scope, capability matrix, non-invented policy and freeze exact backend contract.",
+    "backend": "Supply canonical coherent read service/transport/error schemas and fixture envelopes at immutable commit.",
+    "database": "Confirm canonical relations/accounting/revision and coherent no-write read under current authorization.",
+    "partner": "After freeze, implement disabled injected exact decoder/controller and local UI acceptance; keep shared composer unmounted."
+  },
+  "validation": "JSON parse/reference completeness, unique requirement/scenario/case IDs and synthetic example integer arithmetic only. Acceptance cases are specifications, not passing runtime tests.",
+  "boundaries": {
+    "runtimeChanges": false,
+    "clientOrControllerAdded": false,
+    "sharedContractChanged": false,
+    "networkOrProviderActivation": false,
+    "databaseWrites": false,
+    "outboundMessages": "None; main reads saved handoff directly."
+  }
+}
