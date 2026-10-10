@@ -1,5 +1,43 @@
 # Accqui decision register
 
+## Pound-credit model — founder-approved 10 October 2026, source development only
+
+The founder approved replacing the customer-facing points model with universal
+GBP spending credit for participating partner discounts. This supersedes the
+old points presentation/reference decisions for the new model, but does not
+authorize production conversion, deletion of history or cancellation of an
+outstanding promised voucher without a separate transition review.
+
+- Verified rent earns 5%, capped at £100 per covered rent month. Explain the cap
+  with the earning rule. Store amounts in integer pence, not floating currency.
+- Current-rent membership lasts 30 days from successful verification. Accepted
+  prepaid coverage releases equal monthly portions; no full upfront credit.
+- Expiry locks unspent credit; eligible reverification unlocks it. The same rent
+  period cannot award credit twice or repeatedly extend membership.
+- A new credit balance starts at £0. Credit is not withdrawable, transferable,
+  borrowed money, or an Accqui reimbursement promise to businesses.
+- Partner-funded discounts consume matching credit. A £20 eligible purchase at
+  10% uses £2 credit and costs the customer £18. Record savings only on completion.
+- One partner-approved welcome offer can precede verification; it requires a
+  qualifying completed purchase and is not an opening credit grant.
+- Ordinary discounts need no extra customer confirmation tap. Show the exact
+  preview before payment; staff payment confirmation completes the transaction.
+  One-use welcome/earned rewards require explicit customer consent.
+- Staff enter totals/subtotals; preset item quantities are required only for
+  product or bundle rules. No till integration or instalment lending is planned.
+- Managers/support can correct transactions, restore credit and reverse savings
+  through an audit trail. Refund/loyalty configuration preserves issued terms.
+- Partner allocations and approval history remain mandatory. Unknown commercial
+  restrictions and loyalty commitments stay draft, not invented configuration.
+
+Development is parallel in isolated worktrees. Database/lifecycle belongs to
+Claude; shared contracts/API integration to Codex; iOS designs/client to the
+existing mobile chat. New previews must be explicitly labelled and unavailable
+in production. No production deployment, migration, feature activation, mail
+send or financial write is authorized by these source-development decisions.
+
+Initial shared contract: `docs/credit-model/build-contract.json`.
+
 Last updated: 7 October 2026 (original-layout and official-logo clarification; older entries retain their dated scope)
 
 Accepted decisions are changed through a reviewed pull request that explains the reason, migration and rollback. Do not silently replace them in implementation.

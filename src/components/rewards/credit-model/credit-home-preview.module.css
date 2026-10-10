@@ -1,0 +1,30 @@
+.preview { --navy:#0c2348; --cream:#f5f1ea; --gold:#c9a55a; color:var(--navy); max-width:1120px; margin:0 auto; font-family:Inter,Arial,sans-serif; padding:24px; }
+.notice { display:flex; align-items:center; gap:10px; background:#fff4d8; color:#493616; padding:14px 18px; border:1px solid #d8bc78; border-radius:12px; font-size:13px; }
+.header { display:flex; justify-content:space-between; align-items:flex-end; gap:24px; margin:34px 0 26px; }
+.eyebrow { font-size:11px; letter-spacing:.12em; font-weight:700; margin:0 0 12px; }
+.header h1 { font-size:clamp(27px,4vw,40px); letter-spacing:-.04em; line-height:1.12; margin:0 0 12px; }
+.header p:not(.eyebrow),.membership p,.offerBody p,.savings p { line-height:1.6; color:#4f5b6d; }
+.state { display:grid; gap:8px; font-size:12px; font-weight:600; min-width:195px; }
+.state select { border:1px solid #bec5ce; padding:11px; border-radius:9px; background:white; color:var(--navy); font:inherit; }
+.grid { display:grid; grid-template-columns:1.25fr 1fr; gap:20px; }
+.balance { background:var(--navy); color:white; padding:30px; border-radius:24px; }
+.amount { font-size:clamp(48px,7vw,68px); letter-spacing:-.04em; line-height:1.1; font-weight:650; margin:18px 0; font-variant-numeric:tabular-nums; }
+.balanceCopy { color:#e1e7f0; max-width:350px; line-height:1.6; font-size:14px; }
+.primary,.secondary { display:inline-flex; align-items:center; justify-content:center; gap:10px; border-radius:11px; padding:13px 18px; font-size:14px; font-weight:650; cursor:pointer; min-height:46px; }
+.primary { background:var(--gold); color:#16233b; border:0; margin:10px 0 24px; width:100%; }
+.primary:disabled { background:#526078; color:white; cursor:not-allowed; }
+.secondary { background:white; border:1px solid #ccd1d9; color:var(--navy); }
+.preview button:focus-visible,.state select:focus-visible { outline:3px solid #b17812; outline-offset:4px; }
+.pots { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; padding-top:20px; border-top:1px solid #435473; }
+.pots div { display:grid; gap:7px; }.pots span { font-size:12px; color:#d3dce8; }.pots strong { font-size:20px; font-variant-numeric:tabular-nums; }
+.small { font-size:12px; line-height:1.6; }.balance .small { color:#d3dce8; margin-top:18px; }
+.membership { border:1px solid #e1e0dc; background:var(--cream); border-radius:24px; padding:30px; }.icon { display:grid; place-items:center; width:44px; height:44px; background:#e1e6dc; color:#304a32; border-radius:14px; margin-bottom:18px; }
+.membership h2,.sectionHeading h2,.savings h2 { font-size:24px; letter-spacing:-.025em; margin:0 0 12px; }.membership p { font-size:14px; }
+.earning { display:grid; gap:6px; font-size:13px; margin:20px 0; padding-top:18px; border-top:1px solid #d8d7d3; }.earning span { color:#4f5b6d; }
+.demo { border:1px solid #bfcbdc; background:#edf3fa; padding:20px; border-radius:16px; margin-top:20px; }.demo p { line-height:1.6; }
+.sectionHeading { display:flex; justify-content:space-between; align-items:end; gap:12px; margin:36px 0 18px; }.sectionHeading h2 { margin:0; }.sectionHeading>span { font-size:12px; color:#596576; }
+.lowerGrid { display:grid; grid-template-columns:1.25fr 1fr; gap:20px; }.offer,.savings { border:1px solid #dce0e5; border-radius:24px; overflow:hidden; background:white; }
+.offerVisual { background:#e7dfcc; padding:24px; display:grid; gap:18px; }.offerVisual>span { font-size:11px; letter-spacing:.08em; font-weight:700; }.offerVisual strong { font-family:Georgia,serif; font-size:32px; line-height:1.15; }.offerVisual .discount { width:fit-content; padding:8px 12px; border-radius:30px; background:var(--navy); color:white; letter-spacing:0; font-size:12px; }
+.offerBody,.savings { padding:24px; }.offerBody h3 { font-size:16px; margin:0 0 10px; }.offerBody p,.savings p { font-size:13px; }.checkout { padding:14px 16px; background:#f5f7fa; border-radius:12px; }.checkout div { display:flex; justify-content:space-between; gap:12px; padding:7px 0; font-size:14px; }.checkout dd { margin:0; font-weight:650; }.checkout div:last-child { border-top:1px solid #d7dfe9; margin-top:7px; padding-top:14px; }
+.saved { display:flex; justify-content:space-between; align-items:center; padding:22px 0; border-bottom:1px solid #e3e6ea; }.saved span { font-size:14px; }.saved strong { font-size:29px; letter-spacing:-.02em; }.welcome { margin-top:24px; padding:16px; border-radius:12px; background:var(--cream); }.welcome strong { font-size:14px; }.welcome p { margin-bottom:0; }
+@media(max-width:700px) { .preview { padding:16px 4px; }.header { align-items:stretch; flex-direction:column; margin-top:26px; }.state { width:100%; }.grid,.lowerGrid { grid-template-columns:1fr; }.balance,.membership { padding:24px; }.sectionHeading { align-items:start; flex-direction:column; }.notice { align-items:start; }.notice svg { flex-shrink:0; }.pots strong { font-size:18px; } }

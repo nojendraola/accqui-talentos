@@ -1,0 +1,99 @@
+{
+  "version": "credit-model-v1-draft-20261010",
+  "status": "approved_product_rules_initial_build_contract_not_live",
+  "currency": "GBP",
+  "amountUnit": "integer_pence",
+  "implementationScope": "isolated_source_and_explicit_nonproduction_previews",
+  "productionChangesAuthorized": false,
+  "ownership": {
+    "contractsAndIntegration": "Codex parent chat",
+    "backendRules": "Codex backend worktree",
+    "customerWeb": "Codex customer web worktree",
+    "partnerWeb": "Codex partner web worktree",
+    "databaseAndLifecycle": "Claude Code; no other worker edits migrations",
+    "iosDesignAndClient": "Accqui mobile app — iOS and Android"
+  },
+  "earning": {
+    "rateBasisPoints": 500,
+    "capPerCoveredRentMonthPence": 10000,
+    "rounding": "floor_to_whole_pence",
+    "deduplication": "one_approved_earning_grant_per_member_and_covered_rent_period",
+    "sameProofRenewsMembershipAgain": false,
+    "initialBalancePence": 0,
+    "capDisclosure": "explain_5_percent_and_100_pound_monthly_cap_together",
+    "prepaid": "verified_coverage_with_equal_monthly_portions_released_at_each_covered_month_start",
+    "prepaidRemainder": "deterministic_penny_allocation_required_before_persistence",
+    "verificationAuthority": "server_final_decision_not_client_status_or_document_hash_alone"
+  },
+  "membership": {
+    "currentRentDurationDays": 30,
+    "currentRentStartsAt": "successful_verification_timestamp",
+    "prepaidValidity": "accepted_covered_rental_dates",
+    "renewalPendingPreservesValidMembership": true,
+    "expiry": "unused_credit_remains_visible_but_locked",
+    "eligibleReverification": "unlock_prior_unspent_credit_and_grant_only_new_eligible_periods"
+  },
+  "balanceFields": ["availablePence", "lockedPence", "reservedPence", "upcomingPence", "savedThisMonthPence", "savedOverallPence"],
+  "checkout": {
+    "sequence": ["show_customer_session_code", "staff_scan_or_manual_entry", "staff_enter_purchase", "server_price_preview_and_reservation", "customer_pays_merchant", "staff_confirms_payment", "atomic_credit_consumption_and_savings_receipt"],
+    "ordinaryDiscountExtraCustomerTap": false,
+    "oneUseWelcomeOrEarnedRewardConsent": true,
+    "ordinaryOfferSelection": "greatest_eligible_immediate_saving",
+    "equalSavingTie": "deterministic_offer_version_order",
+    "staffEntry": "full_total_or_eligible_and_excluded_subtotals; preset_items_only_for_product_or_bundle_rules",
+    "paymentBoundary": "merchant_normal_checkout;staff_attestation_not_bank_confirmation",
+    "partialCredit": "ordinary_money_off_only_with_explicit_partner_permission",
+    "allocationExhausted": "no_new_reservation;customer_credit_unchanged",
+    "existingReservations": "honour_until_agreed_expiry_except_reviewed_critical_suspension",
+    "retry": "same_key_same_fingerprint_same_result;changed_fingerprint_refused",
+    "unknownAfterPayment": "keep_reference_and_reconcile;never_charge_or_finalize_twice",
+    "codeExpiryAndPaymentReconciliationWindow": "pending_operational_configuration;do_not_invent_live_defaults"
+  },
+  "quoteFields": ["id", "state", "offerVersionId", "purchaseTotalPence", "eligibleSubtotalPence", "excludedSubtotalPence", "savingPence", "creditRequiredPence", "payablePence", "expiresAt", "requiresCustomerConsent", "allocationReservationId"],
+  "quoteStates": ["preview", "reserved", "payment_pending", "completed", "expired", "cancelled", "reconciliation_required"],
+  "welcome": {
+    "type": "one_network_partner_approved_offer_not_opening_credit",
+    "verificationRequired": false,
+    "completedQualifyingPurchaseRequired": true,
+    "consumeOnlyOnCompletion": true,
+    "partialProductOrBundle": false
+  },
+  "refunds": {
+    "fullUnfulfilledVoid": "restore_consumed_credit_and_reverse_recorded_saving_idempotently",
+    "lateRefundAfterMembershipExpiry": "restored_credit_locked_until_membership_active",
+    "partial": "original_line_allocation_and_rule_snapshot_required",
+    "deliveredProduct": "no_automatic_reissue",
+    "authority": "authorized_partner_manager_or_Accqui_support",
+    "records": "append_correction_preserve_original_transaction"
+  },
+  "loyalty": {
+    "enableOnlyApprovedCampaigns": true,
+    "fundingReservedAtIssuance": true,
+    "rewardRedemptionEarnsVisitByDefault": false,
+    "rules": "partner_approved_target_benefit_allocation_qualification_and_expiry"
+  },
+  "sample": {
+    "label": "Synthetic preview; no real partner approval or account data",
+    "verifiedRentPence": 100000,
+    "earnedCreditPence": 5000,
+    "purchaseTotalPence": 2000,
+    "eligibleSubtotalPence": 2000,
+    "excludedSubtotalPence": 0,
+    "offerRateBasisPoints": 1000,
+    "savingPence": 200,
+    "creditRequiredPence": 200,
+    "payablePence": 1800,
+    "balanceAfterPence": 4800
+  },
+  "constraints": [
+    "credit_not_cash_withdrawable_transferrable_or_borrowed",
+    "partner_absorbs_approved_discount_no_Accqui_reimbursement_assumed",
+    "savings_only_posted_after_completed_purchase_and_valid_comparison_basis",
+    "customer_scope_and_staff_assignment_rechecked_on_every_sensitive_operation",
+    "frontend_does_not_grant_credit_membership_or_choose_final_authoritative_price",
+    "old_history_retained;outstanding_promises_require_separate_transition_review",
+    "no_till_integration",
+    "no_real_partner_terms_or_loyalty_commitments_invented",
+    "live_database_grants_and_schema_not_accepted_by_local_preview"
+  ]
+}
