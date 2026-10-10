@@ -2,6 +2,7 @@ import { CreditClientError, type CheckoutRequest, type PriceRequest } from './co
 /** Draft wire mapping only. This object does not send a request or provide credentials.
  * A future same-origin server gateway must supply verified actor/branch context. */
 export type HttpIntent = { method: 'POST'; path: string; headers: { 'Idempotency-Key': string; 'Content-Type': 'application/json' }; body: Record<string, string | number> };
+export type ReadHttpIntent = { method: 'GET'; path: string; headers: Record<string, never> };
 const mount = '/v1/credit/checkouts';
 function headers(key: string) {
   if (typeof key !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9:._-]{0,199}$/.test(key)) throw new CreditClientError('refused', 'invalid_idempotency_key');
@@ -24,4 +25,10 @@ export function checkoutHttpIntent(operation: 'reserve' | 'confirm' | 'unknown' 
 }
 export function unsupportedReadOrCancelIntent(): never {
   throw new CreditClientError('unavailable', 'status_cancel_reconciliation_ports_not_implemented');
+}
+/** Separate additive partner router; the ordinary mutation router alone still
+ * refuses this route. There is no body, query or idempotency key on a read. */
+export function statusHttpIntent(checkoutId: string): ReadHttpIntent {
+  if (typeof checkoutId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9:._-]{0,199}$/.test(checkoutId)) throw new CreditClientError('refused', 'invalid_checkout_id');
+  return { method: 'GET', path: `${mount}/${encodeURIComponent(checkoutId)}/status`, headers: {} };
 }

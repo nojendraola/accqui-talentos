@@ -1,5 +1,5 @@
 /** Decoder for ordinary-checkout-http-draft-v1-20261010. No request transport. */
-import { CreditClientError, type Correction, type Purchase, type Quote, type Receipt } from './contracts';
+import { CreditClientError, type Correction, type Purchase, type Quote, type Receipt, type Status } from './contracts';
 function invalid(): never { throw new CreditClientError('uncertain', 'invalid_checkout_response'); }
 function record(value: unknown, keys: readonly string[]): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) return invalid();
@@ -49,4 +49,22 @@ export function decodeCheckoutFailure(status: number, payload: unknown): CreditC
   const value = record(payload, ['code', 'message']);
   if (typeof value.code !== 'string' || !/^[a-z][a-z_]{0,99}$/.test(value.code) || value.message !== 'Checkout request could not be completed.') return invalid();
   return new CreditClientError(status === 401 || status === 403 ? 'auth_denied' : status === 400 || status === 404 || status === 409 ? 'refused' : status === 501 || status === 503 ? 'unavailable' : 'uncertain', value.code);
+}
+/** Additive partner status draft: state exists only inside the quote on wire.
+ * No expiry inference, financial transition or customer/member authorization. */
+export function decodeStatusEnvelope(payload: unknown): Status {
+  const outer = record(payload, ['quote', 'receipt', 'correction']);
+  const quote = decodeQuoteEnvelope({ quote: outer.quote });
+  const receipt = outer.receipt === null ? null : decodeReceiptEnvelope({ receipt: outer.receipt });
+  const correction = outer.correction === null ? null : decodeCorrectionEnvelope({ correction: outer.correction });
+  const completed = quote.state === 'completed' || quote.state === 'voided';
+  if (completed !== Boolean(receipt) || (quote.state === 'voided') !== Boolean(correction)) return invalid();
+  if (receipt) {
+    for (const key of ['checkoutId', 'branchId', 'offerVersionId', 'purchaseTotalPence', 'eligibleSubtotalPence', 'excludedSubtotalPence', 'savingPence', 'payablePence'] as const) if (receipt[key] !== quote[key]) return invalid();
+    if (receipt.creditConsumedPence !== quote.creditRequiredPence) return invalid();
+    if (correction && (correction.checkoutId !== quote.checkoutId || correction.originalReceiptId !== receipt.receiptId
+      || correction.restoredCreditPence !== receipt.creditConsumedPence || correction.reversedSavingPence !== receipt.savingPence
+      || Date.parse(correction.correctedAt) < Date.parse(receipt.completedAt))) return invalid();
+  }
+  return { state: quote.state, quote, receipt, correction };
 }

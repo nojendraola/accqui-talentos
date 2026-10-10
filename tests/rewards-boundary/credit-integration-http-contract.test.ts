@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { decodeCheckoutFailure, decodeQuoteEnvelope, decodeReceiptEnvelope, decodeCorrectionEnvelope } from '@/lib/rewards/credit-integration/http-response';
+import { decodeCheckoutFailure, decodeQuoteEnvelope, decodeReceiptEnvelope, decodeCorrectionEnvelope, decodeStatusEnvelope } from '@/lib/rewards/credit-integration/http-response';
 import { createDraftFixtureAdapter } from '@/lib/rewards/credit-integration/draft-adapter';
 import { previewHttpIntent, checkoutHttpIntent } from '@/lib/rewards/credit-integration/http-intent';
 const purchase = { purchaseTotalPence: 2000, eligibleSubtotalPence: 2000, excludedSubtotalPence: 0 };
@@ -9,6 +9,30 @@ const receipt = { ...purchase, receiptId: 'receipt-1', checkoutId: 'checkout-1',
 const correction = { correctionId: 'correction-1', originalReceiptId: 'receipt-1', checkoutId: 'checkout-1', restoredCreditPence: 200, reversedSavingPence: 200, correctedAt: '2026-10-10T12:02:00.000Z' };
 const operation = { checkoutId: 'checkout-1', expectedPriceRevision: 'a'.repeat(64), idempotencyKey: 'operation-1', fingerprint: 'local-not-wire' };
 describe('frozen ordinary checkout transport draft client', () => {
+  it('decodes the additive partner status envelope with state only inside the quote', () => {
+    for (const state of ['preview', 'reserved', 'reconciliation_required']) {
+      const snapshot = { quote: { ...quote, state }, receipt: null, correction: null };
+      expect(decodeStatusEnvelope(snapshot)).toEqual({ ...snapshot, state });
+    }
+    const completed = { quote: { ...quote, state: 'completed' }, receipt, correction: null };
+    expect(decodeStatusEnvelope(completed)).toEqual({ ...completed, state: 'completed' });
+    const voided = { quote: { ...quote, state: 'voided' }, receipt, correction };
+    expect(decodeStatusEnvelope(voided)).toEqual({ ...voided, state: 'voided' });
+  });
+  it('refuses impossible status/receipt/correction combinations and extra wire state', () => {
+    for (const snapshot of [
+      { quote, receipt, correction: null },
+      { quote: { ...quote, state: 'completed' }, receipt: null, correction: null },
+      { quote: { ...quote, state: 'completed' }, receipt, correction },
+      { quote: { ...quote, state: 'voided' }, receipt, correction: null },
+      { quote, receipt: null, correction: null, state: 'reserved' },
+      { quote, receipt: null },
+    ]) expect(() => decodeStatusEnvelope(snapshot)).toThrow('invalid_checkout_response');
+  });
+  it('rejects mismatched original receipt and correction linkage, amount or chronology', () => {
+    for (const changed of [{ ...receipt, branchId: 'other' }, { ...receipt, offerVersionId: 'other' }, { ...receipt, checkoutId: 'other' }, { ...receipt, savingPence: 100, creditConsumedPence: 100, payablePence: 1900 }]) expect(() => decodeStatusEnvelope({ quote: { ...quote, state: 'completed' }, receipt: changed, correction: null })).toThrow();
+    for (const changed of [{ ...correction, originalReceiptId: 'other' }, { ...correction, checkoutId: 'other' }, { ...correction, restoredCreditPence: 100, reversedSavingPence: 100 }, { ...correction, correctedAt: '2026-10-10T11:00:00.000Z' }]) expect(() => decodeStatusEnvelope({ quote: { ...quote, state: 'voided' }, receipt, correction: changed })).toThrow();
+  });
   it('decodes separate quote, immutable receipt and correction envelopes with canonical ISO times', () => {
     expect(decodeQuoteEnvelope({ quote })).toEqual(quote);
     expect(decodeReceiptEnvelope({ receipt })).toEqual(receipt);

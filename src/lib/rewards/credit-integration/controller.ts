@@ -1,5 +1,5 @@
 import { CreditClientError, type CheckoutPort, type CheckoutRequest, type Correction, type Operation, type Purchase, type Quote, type Receipt } from './contracts';
-import { decodeCorrectionEnvelope, decodeQuoteEnvelope, decodeReceiptEnvelope } from './http-response';
+import { decodeCorrectionEnvelope, decodeQuoteEnvelope, decodeReceiptEnvelope, decodeStatusEnvelope } from './http-response';
 export type ControllerState = {
   phase: 'entry' | 'pricing' | 'preview_unknown' | 'preview' | 'reserving' | 'reserved' | 'confirming' | 'payment_unknown' | 'completed' | 'correcting' | 'corrected' | 'cancelled' | 'cancelling';
   quote: Quote | null; receipt: Receipt | null; correction: Correction | null; message: string;
@@ -100,8 +100,9 @@ export class CreditCheckoutController {
     try {
       const status = await this.port.status({ checkoutId: this.state.quote.checkoutId });
       this.acceptQuote(status.quote, status.state);
-      if ((status.state !== 'completed' && status.receipt) || status.correction) throw new CreditClientError('uncertain', 'inconsistent_checkout_status');
-      if (status.state === 'completed' && status.receipt) { this.acceptReceipt(status.receipt); this.set({ quote: status.quote, receipt: status.receipt, phase: 'completed', message: 'Recovered the same simulated receipt.' }); }
+      decodeStatusEnvelope({ quote: status.quote, receipt: status.receipt, correction: status.correction });
+      if (status.state === 'voided' && status.receipt && status.correction) { this.acceptReceipt(status.receipt); this.set({ quote: status.quote, receipt: status.receipt, correction: status.correction, phase: 'corrected', message: 'Recovered the original simulated receipt and separate correction.' }); }
+      else if (status.state === 'completed' && status.receipt) { this.acceptReceipt(status.receipt); this.set({ quote: status.quote, receipt: status.receipt, phase: 'completed', message: 'Recovered the same simulated receipt.' }); }
       else if (status.state === 'reserved' || status.state === 'reconciliation_required') this.set({ quote: status.quote, message: 'Reservation is still held. Authorized reconciliation is needed; do not start a new purchase.' });
       else if (status.state === 'preview' && !this.paymentMayHaveBeenReceived) this.set({ quote: status.quote, phase: 'preview', message: 'No reservation committed. Retry the same reservation before payment.' });
       else this.set({ message: 'Status requires authorized reconciliation.' });

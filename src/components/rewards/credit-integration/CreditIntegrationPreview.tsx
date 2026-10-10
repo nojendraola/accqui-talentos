@@ -37,7 +37,7 @@ export function CreditIntegrationPreview() {
       {state.correction ? <p>Correction {state.correction.correctionId} restored {previewMoney(state.correction.restoredCreditPence)}; original receipt retained.</p> : null}
     </div></div>
     {error ? <p role="alert">{error}</p> : null}<p role="status" aria-live="polite">{state.message}</p>
-    <p>Mock status recovery is a local scenario only. The backend draft has no status, cancel, reconciliation, customer code creation, purchase declaration creation or app price-delivery API yet.</p>
+    <p>Mock status recovery is a local scenario only. Partner status transport is prepared but not connected. Customer code and purchase declaration creation, app price delivery, cancellation and reconciliation remain unavailable.</p>
     <p>Offer draft persistence, approval and publication endpoints are not implemented. The separate offer dry run does not publish configurations.</p>
   </section>;
 }

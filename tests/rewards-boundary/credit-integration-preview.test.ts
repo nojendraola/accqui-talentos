@@ -60,6 +60,15 @@ describe('injected credit checkout controller', () => {
     await c.confirm(); expect(c.snapshot().phase).toBe('payment_unknown'); expect(c.snapshot().quote!.checkoutId).toBe(reference); expect(c.editPurchase()).toBe(false);
     await c.checkStatus(); expect(c.snapshot().phase).toBe('completed'); expect(c.snapshot().receipt!.checkoutId).toBe(reference);
   });
+  it('recovers an externally corrected checkout with its original receipt intact', async () => {
+    const port = mock('lost_confirmation'); const c = controller(port); await reserved(c); await c.confirm();
+    const checkout = c.snapshot().quote!;
+    const original = (await port.status({ checkoutId: checkout.checkoutId })).receipt;
+    await port.void({ checkoutId: checkout.checkoutId, expectedPriceRevision: checkout.priceRevision, idempotencyKey: 'external-manager-correction', fingerprint: 'external', reasonCode: 'staff_entry_error' });
+    await c.checkStatus(); expect(c.snapshot().phase).toBe('corrected');
+    expect(c.snapshot().receipt).toEqual(original);
+    expect(c.snapshot().correction!.originalReceiptId).toBe(original!.receiptId);
+  });
   it('keeps a still-unknown payment held rather than initiating another purchase', async () => {
     const port = mock(); const c = controller({ ...port, confirm: async () => { throw new CreditClientError('uncertain', 'network'); } });
     await reserved(c); await c.confirm(); await c.checkStatus();
