@@ -47,7 +47,7 @@ export function RentWorld({ paused }: { paused: boolean }) {
           <br />
           More possibilities.
         </strong>
-        <span>POINTS → REWARDS → TICKETS</span>
+        <span>RENT → CREDIT → LOCAL SAVINGS</span>
       </div>
     </div>
   );

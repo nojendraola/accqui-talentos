@@ -143,7 +143,7 @@ export function createRentWorld(
     ctx.fillStyle = "#d9f0e7";
     ctx.font = "26px Arial";
     ctx.fillText("ELIGIBLE RENT", 88, 664);
-    ctx.fillText("POINTS → POSSIBILITIES", 690, 664);
+    ctx.fillText("CREDIT → POSSIBILITIES", 690, 664);
   });
   const cardBack = slab(3.83, 2.48, 0.035, 0.17, mint);
   cardBack.position.z = -0.055;
@@ -187,7 +187,7 @@ export function createRentWorld(
     ctx.fillText("GOOD", 100, 436);
     ctx.fillText("TIMES.", 100, 594);
     ctx.font = "32px Arial";
-    ctx.fillText("POINTS TOWARDS YOUR TICKET.", 100, 710);
+    ctx.fillText("NO ACCQUI BOOKING FEE.", 100, 710);
     ctx.strokeStyle = "#698f7e";
     ctx.lineWidth = 2;
     ctx.setLineDash([12, 12]);

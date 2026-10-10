@@ -8,7 +8,6 @@ import {
   Menu,
   Pause,
   Play,
-  Sparkles,
   X,
 } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
@@ -122,12 +121,12 @@ export function HomeNavigation() {
           <Link href={browserPublicProductHref("rewards", "/partners")}>For businesses</Link>
         </div>
         <div className="rh-nav__actions">
-          <Link href={browserPublicProductHref("rewards", "/auth/signin?next=/app")}>Sign in</Link>
+          <Link href={browserPublicProductHref("rewards", "/rent-rewards#get-the-app")}>App information</Link>
           <Link
             className="rh-button rh-button--small"
-            href={browserPublicProductHref("rewards", "/auth/signup?next=/app")}
+            href={browserPublicProductHref("rewards", "/rent-rewards#get-the-app")}
           >
-            Join free <ArrowRight size={14} aria-hidden="true" />
+            App availability <ArrowRight size={14} aria-hidden="true" />
           </Link>
           <button
             ref={toggle}
@@ -155,7 +154,7 @@ export function HomeNavigation() {
           <Link href={browserPublicProductHref("rewards", "/partners")} onClick={() => setOpen(false)}>
             For businesses
           </Link>
-          <Link href={browserPublicProductHref("rewards", "/auth/signin?next=/app")}>Sign in</Link>
+          <Link href={browserPublicProductHref("rewards", "/rent-rewards#get-the-app")}>App information</Link>
         </div>
       )}
     </header>
@@ -163,7 +162,6 @@ export function HomeNavigation() {
 }
 
 export function TicketExample() {
-  const [usePoints, setUsePoints] = useState(true);
   return (
     <div className="rh-ticket-demo" data-reveal>
       <div className="rh-ticket-demo__label">THE DIFFERENCE, IN NUMBERS</div>
@@ -174,7 +172,7 @@ export function TicketExample() {
           <strong>
             Your ticket.
             <br />
-            Your points.
+            No Accqui booking fee.
           </strong>
         </div>
         <div className="rh-demo-ticket__stub">
@@ -190,38 +188,22 @@ export function TicketExample() {
             <span>Accqui booking fee</span>
             <b className="rh-zero">£0.00</b>
           </div>
-          <div>
-            <span>Points saving</span>
-            <b>{usePoints ? "−£5.00" : "£0.00"}</b>
-          </div>
           <div
             className="rh-demo-ticket__total"
             aria-live="polite"
             aria-atomic="true"
           >
             <span>Example total</span>
-            <strong>{usePoints ? "£19.00" : "£24.00"}</strong>
+            <strong>£24.00</strong>
           </div>
         </div>
-        <button
-          className="rh-demo-switch"
-          role="switch"
-          aria-checked={usePoints}
-          onClick={() => setUsePoints(!usePoints)}
-        >
-          <span>
-            <Sparkles size={17} aria-hidden="true" /> Apply 1,000 example points
-          </span>
-          <i aria-hidden="true">
-            <b />
-          </i>
-        </button>
+
       </div>
       <p className="rh-ticket-demo__disclaimer">
-        Try the switch. This is an example, not an event for sale.
+        This is a price example, not an event for sale.
         <br />
-        Actual savings depend on eligibility, available points and the final
-        quote.
+        Published event details and the final ticket price apply. Rent credit
+        is for approved discounts at participating businesses.
       </p>
     </div>
   );

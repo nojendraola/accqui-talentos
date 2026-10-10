@@ -21,27 +21,27 @@ const archivo = Archivo({
 const faqs = [
   [
     "How do I earn rewards from my rent?",
-    "Keep paying rent as usual. The approved policy is 1 point for each whole £1 of eligible confirmed rent, capped at 1,500 points per member per rent month. Awards require verification and feature availability in your account. Pending submissions are not spendable points; accepted awards are immediately spendable on available eligible rewards. Points are not cash, a rent refund or cash back.",
+    "Verify eligible rent in the Accqui app to earn 5% credit, up to £100 per covered rent month. Pending proof does not create spendable credit. Credit is for approved discounts at participating businesses; it cannot be withdrawn or transferred and is not a loan.",
   ],
   [
     "Is Accqui free to join?",
-    "Yes. Renters do not pay to join, earn Accqui Points or use an eligible reward. Accqui also charges £0 in event booking fees.",
+    "Yes. Renters do not pay to join the Accqui app or earn eligible rent credit. You pay the business the purchase amount remaining after an approved discount. Accqui also charges £0 in event booking fees.",
   ],
   [
     "What if a parent or housemate pays the rent?",
     "You may still be eligible. We can consider rent paid through a housemate, by a parent or sponsor, or directly to student accommodation. We may ask for evidence connecting your share to the rental period and payment.",
   ],
   [
-    "How do points work with event tickets?",
-    "Ticket points are available only where a published event and its checkout explicitly offer them. If enabled, apply confirmed, available points and review the accepted saving and final cash price before confirming. Each event has its own minimum cash price. The ticket illustration is an example, not a promise of availability for any event.",
+    "How long does membership last?",
+    "Accepted current rent grants 30-day membership from verification. Unused credit stays visible but locked after expiry until eligible reverification. Accepted prepaid rent covers the approved rental dates, with credit released monthly.",
   ],
   [
     "Are booking fees really £0?",
-    "Yes. Accqui adds no booking fee. Any points saving applies only where offered and accepted at checkout. You do not need to use points to get the £0 Accqui booking fee.",
+    "Yes. Accqui adds no booking fee. Review the published event details and final price before booking.",
   ],
   [
     "Do I need to connect my bank account?",
-    "No. Rent verification currently uses the details and evidence you submit. Your evidence is not shown to participating businesses. Read our Privacy notice before uploading, and only include the information requested.",
+    "No. Submit the requested rent details and evidence in the Accqui app. Your evidence is not shown to participating businesses. Read our Privacy notice before uploading, and only include the information requested.",
   ],
 ] as const;
 
@@ -73,13 +73,13 @@ export function RewardsEventsHomepage() {
               <br />A new way to get something back.
             </p>
             <p className="rh-hero__detail">
-              Earn points from eligible confirmed rent when available in your
-              account. Explore local offers and published events; ticket points
-              apply only where offered at checkout.
+              Earn 5% credit from eligible verified rent, up to £100 per covered
+              rent month. Use the Accqui app for approved local discounts.
+              Explore published events separately, with £0 Accqui booking fee.
             </p>
             <div className="rh-actions">
-              <Link className="rh-button" href={publicProductHref("rewards", "/auth/signup?next=/app")}>
-                Join Accqui for free <ArrowRight size={18} aria-hidden="true" />
+              <Link className="rh-button" href={publicProductHref("rewards", "/rent-rewards#get-the-app")}>
+                Explore the Accqui app <ArrowRight size={18} aria-hidden="true" />
               </Link>
               <Link className="rh-link" href="#how-it-works">
                 Follow your rent <ArrowDown size={16} aria-hidden="true" />
@@ -99,7 +99,7 @@ export function RewardsEventsHomepage() {
             </p>
           </div>
           <div className="rh-hero__bottom">
-            <span>RENT → POINTS → POSSIBILITIES</span>
+            <span>RENT → CREDIT → LOCAL SAVINGS</span>
             <a href="#how-it-works">
               Scroll to see it unfold <ArrowDown size={15} aria-hidden="true" />
             </a>
@@ -142,20 +142,19 @@ export function RewardsEventsHomepage() {
                 <div>
                   <h3>Get your rent confirmed.</h3>
                   <p>
-                    When rent rewards are available in your account, submit the
-                    requested details and evidence for automatic verification.
-                    Only accepted eligible rent earns points.
+                    Submit the requested details and proof in the Accqui app.
+                    Only accepted eligible rent earns credit and membership.
                   </p>
                 </div>
               </li>
               <li data-reveal>
                 <span>03</span>
                 <div>
-                  <h3>Spend points on a little more life.</h3>
+                  <h3>Use credit for local discounts.</h3>
                   <p>
-                    Check each offer’s terms and availability in your account.
-                    Ticket points apply only where a published event and its
-                    checkout offer them.
+                    Check each offer’s terms and availability in the app.
+                    See the price before paying the business; a completed
+                    purchase records your actual saving.
                   </p>
                 </div>
               </li>
@@ -164,10 +163,9 @@ export function RewardsEventsHomepage() {
               Explore rent rewards <ArrowRight size={18} aria-hidden="true" />
             </Link>
             <p className="rh-policy-note">
-              Points, not cash withdrawals. Approved policy: 1 point per whole
-              £1 of eligible confirmed rent, capped at 1,500 per member per rent
-              month. Awards require verification and feature availability.
-              Points are not a rent refund or cash back.
+              Earn 5% of eligible verified rent, up to £100 credit per covered
+              rent month. Credit funds approved partner discounts and cannot
+              be withdrawn or transferred. It is not a loan or a cash rent refund.
             </p>
           </div>
         </section>
@@ -188,15 +186,15 @@ export function RewardsEventsHomepage() {
             </h2>
             <p>
               That night you talked about. The plans that finally leave the
-              group chat. Where ticket points are offered at checkout, see any
-              accepted saving before you pay.
+              group chat. Explore published events and review the ticket price
+              before booking, with £0 Accqui booking fee.
             </p>
             <Link className="rh-inline-cta" href="#events">
               And the booking fee? <ArrowDown size={18} aria-hidden="true" />
             </Link>
             <div className="rh-reward-routes">
               <span>Or keep it closer to home.</span>
-              <Link href={publicProductHref("rewards", "/rent-rewards#live-rewards")}>
+              <Link href={publicProductHref("rewards", "/rent-rewards#get-the-app")}>
                 Explore local rewards{" "}
                 <ArrowRight size={16} aria-hidden="true" />
               </Link>
@@ -205,7 +203,7 @@ export function RewardsEventsHomepage() {
           <div className="rh-scene-caption">
             <span>REWARDS WITH SOMEWHERE TO GO</span>
             <p>
-              Your points. Your plans.
+              Your credit. Your local plans.
               <br />
               <strong>That’s the Accqui connection.</strong>
             </p>
@@ -241,14 +239,14 @@ export function RewardsEventsHomepage() {
                 </strong>
               </p>
               <p className="rh-events__description">
-                Pay for the ticket, with £0 Accqui booking fee. Points can
-                reduce the price only where offered and accepted at checkout.
+                Pay for the ticket, with £0 Accqui booking fee.
+                Review the final ticket price before booking.
               </p>
               <Link className="rh-button rh-button--mint" href={publicProductHref("main", "/events")}>
                 Explore events <ArrowRight size={18} aria-hidden="true" />
               </Link>
               <span className="rh-events__note">
-                £0 Accqui booking fee. With or without points.
+                £0 Accqui booking fee.
               </span>
             </div>
             <TicketExample />
@@ -276,12 +274,12 @@ export function RewardsEventsHomepage() {
               needs a big night out.
             </h2>
             <p>
-              Renter Club is pre-launch. Its approved policy requires eligible
-              confirmed rent before any offer redemption; standard offers then
-              cost zero points, with no minimum balance. Check your account for feature
-              availability and each offer’s terms.
+              Use the Accqui app for approved partner discounts. Ordinary
+              discounts consume the same amount of credit as the saving.
+              One approved welcome benefit can be used before rent verification
+              after your confirmation and a completed qualifying purchase.
             </p>
-            <Link className="rh-inline-cta" href={publicProductHref("rewards", "/app/discover")}>
+            <Link className="rh-inline-cta" href={publicProductHref("rewards", "/rent-rewards#get-the-app")}>
               Explore local rewards <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
@@ -317,11 +315,11 @@ export function RewardsEventsHomepage() {
               <article>
                 <Check size={20} aria-hidden="true" />
                 <div>
-                  <h3>Points you can account for.</h3>
+                  <h3>Credit you can account for.</h3>
                   <p>
-                    Only accepted rent awards add confirmed points. Pending
-                    submissions do not create spendable points. Check your
-                    account for feature availability and points activity.
+                    The app separates available, locked and upcoming credit
+                    from actual savings. Pending proof earns nothing until
+                    accepted, and the same rent period cannot earn twice.
                   </p>
                 </div>
               </article>
@@ -330,9 +328,9 @@ export function RewardsEventsHomepage() {
                 <div>
                   <h3>No guessing at checkout.</h3>
                   <p>
-                    See the ticket price and final cash amount before you book.
-                    Points savings apply only where checkout offers and accepts
-                    them.
+                    For partner purchases, see the discount and amount payable
+                    before paying. Credit is consumed and savings recorded
+                    only after staff confirms payment.
                   </p>
                 </div>
               </article>
@@ -382,9 +380,9 @@ export function RewardsEventsHomepage() {
             <div>
               <Link
                 className="rh-button rh-button--mint"
-                href={publicProductHref("rewards", "/auth/signup?next=/app")}
+                href={publicProductHref("rewards", "/rent-rewards#get-the-app")}
               >
-                Join Accqui for free <ArrowRight size={18} aria-hidden="true" />
+                Explore the Accqui app <ArrowRight size={18} aria-hidden="true" />
               </Link>
               <p>Free to join. Pay rent as usual.</p>
             </div>
@@ -411,7 +409,7 @@ export function RewardsEventsHomepage() {
           <div>
             <h2>For renters</h2>
             <Link href={publicProductHref("rewards", "/rent-rewards")}>Rent rewards</Link>
-            <Link href={publicProductHref("rewards", "/rent-rewards#live-rewards")}>Local rewards</Link>
+            <Link href={publicProductHref("rewards", "/rent-rewards#get-the-app")}>Local rewards</Link>
             <Link href={publicProductHref("main", "/events")}>Events</Link>
           </div>
           <div>
@@ -427,7 +425,7 @@ export function RewardsEventsHomepage() {
             <Link href="/legal">Rewards policy preview</Link>
             <Link href="/cookies">Cookie settings</Link>
             <Link href="/refunds">Refund information</Link>
-            <Link href={publicProductHref("rewards", "/auth/signin?next=/app")}>Sign in</Link>
+            <Link href={publicProductHref("rewards", "/rent-rewards#get-the-app")}>App availability</Link>
           </div>
         </div>
         <div className="rh-footer__bottom">
