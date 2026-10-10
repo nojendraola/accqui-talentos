@@ -118,8 +118,11 @@ payment details or confidential data in the agreement text.
 ### P7 — enable web account deletion
 
 - Add `account-deletion` to `REWARDS_ALLOWED_WRITE_CAPABILITIES` (API) and set
-  `REWARDS_ACCOUNT_DELETION_ENABLED=true` (web). The web deletes the tenant-bound Identity Platform
-  identity only after the API returns 204.
+  `REWARDS_ACCOUNT_DELETION_ENABLED=true` (web). The API deletes the tenant-bound Identity Platform
+  identity as part of the closure; the web clears only its own Rewards sign-in cookies, and only
+  after the API confirms a closure: `204`, or `503 account_deletion_cleanup_pending` (closed, with
+  an external cleanup step still pending). The web shows the latter as a closed-account
+  confirmation, never as an error to retry.
 - Rollback: remove the capability. Deletions already done cannot be undone.
 
 ### P8 — DNS: `rewards.accqui.com`
