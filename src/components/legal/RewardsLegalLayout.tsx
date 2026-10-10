@@ -11,7 +11,7 @@ export function RewardsLegalLayout({ children }: { children: ReactNode }) {
     <nav className="market-nav" aria-label="Accqui policies navigation">
       <Logo variant="wordmark" size="md" href="/" ariaLabel="Accqui home" />
       <div className="market-nav__links"><Link href={publicProductHref("rewards", "/rent-rewards")}>Rent rewards</Link><Link href={publicProductHref("main", "/events")}>Events</Link><Link href="/legal">Policies</Link></div>
-      <div className="market-nav__actions"><Link className="market-button market-button--ink" href={publicProductHref("rewards", "/auth/signin?next=/app")}>Sign in</Link></div>
+      <div className="market-nav__actions"><Link className="market-button market-button--ink" href={publicProductHref("rewards", "/rent-rewards#get-the-app")}>App availability</Link></div>
     </nav>
     <main id="legal-main" className="legal-main" tabIndex={-1}>
       {REWARDS_POLICIES_REQUIRE_REVIEW ? <aside className="legal-review" aria-label="Policy review status">Policy preview · prepared for review, not a replacement for existing published terms. Company details and core product choices are confirmed; retention enforcement, supplier arrangements and final policy review remain outstanding.</aside> : null}

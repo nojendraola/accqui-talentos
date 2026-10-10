@@ -8,7 +8,7 @@ export const revalidate = 86400;
 
 export const metadata: Metadata = buildMetadata({
   title: "Accqui support",
-  description: "Get help with your Accqui account, points, visits, vouchers or privacy.",
+  description: "Get help with Accqui app information, membership, rewards, existing vouchers or privacy.",
   path: "/support",
 });
 
@@ -39,7 +39,15 @@ export default function SupportPage() {
             <li>Your device type and app version for a technical problem.</li>
           </ul>
 
-          <h2>Points and visits</h2>
+          <h2>Planned app credit and membership</h2>
+          <p>
+            The pound-credit model is pending launch. See our <Link href="/rent-rewards#get-the-app">app information and download availability</Link> and <Link href="/legal/terms">planned credit terms</Link> for details.
+            Customer registration, rent proof, membership, balances and purchases
+            belong in the app. This update does not convert earlier points or
+            change an issued voucher’s conditions.
+          </p>
+
+          <h2>Earlier points and visits</h2>
           <p>
             Pending points are not yet available to redeem. If a verified visit
             or return-journey milestone appears wrong, send the business name,
@@ -47,7 +55,7 @@ export default function SupportPage() {
             cannot change your balance directly.
           </p>
 
-          <h2>Vouchers</h2>
+          <h2>Existing vouchers</h2>
           <p>
             Check the reward&apos;s expiry and restrictions before revealing it. A
             voucher is one-use and may be valid only at the location shown. If a

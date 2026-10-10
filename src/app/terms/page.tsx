@@ -6,6 +6,7 @@ import { PublicNav } from "@/components/marketing/PublicNav";
 import { redirect } from "next/navigation";
 import { productSurface } from "@/lib/product-surface";
 import { REWARDS_POLICIES_REQUIRE_REVIEW } from "@/lib/legal/rewards-policies";
+import { PlannedCreditModelNotice } from "@/components/legal/PlannedCreditModelNotice";
 import { publicProductHref } from "@/lib/public-navigation";
 
 // Terms copy changes only by hand (see LEGAL.documentsUpdated) — daily ISR
@@ -26,7 +27,7 @@ export default function TermsPage() {
   return (
     <div className="dsgn-play">
       <a href="#main" className="play-skip">Skip to content</a>
-      <PublicNav />
+      <PublicNav {...(productSurface() === "rewards" ? { signInLabel: "App availability", signInHref: publicProductHref("rewards", "/rent-rewards#get-the-app") } : {})} />
       <main id="main">
         <article className="play-prose">
           <header className="play-prose__header">
@@ -45,7 +46,9 @@ export default function TermsPage() {
             and a human will explain it.
           </p>
 
-          <h2>Accqui Rewards</h2>
+          <PlannedCreditModelNotice />
+          <h2>Earlier Accqui Rewards points and voucher releases</h2>
+          <p>The following points clauses describe earlier releases and existing applicable terms. They do not describe earning under the planned pound-credit model or approve any retrospective transition.</p>
           <p>
             Consumer membership is free. Accqui Points are promotional units,
             not money, electronic money, savings or a bank balance. They cannot

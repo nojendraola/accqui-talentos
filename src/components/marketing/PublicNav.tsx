@@ -10,9 +10,9 @@ interface PublicNavProps {
   hideSignIn?: boolean;
 }
 
-export function PublicNav({ signInLabel = "Sign in", signInHref, hideSignIn = false }: PublicNavProps) {
+export function PublicNav({ signInLabel, signInHref, hideSignIn = false }: PublicNavProps) {
   const surface = productSurface();
-  const defaultSignIn = surface === "rewards" ? "/auth/signin?next=/app" : publicProductHref("careers", "/auth/signin?next=/portal");
+  const defaultSignIn = surface === "rewards" ? "/rent-rewards#get-the-app" : publicProductHref("careers", "/auth/signin?next=/portal");
   return <nav className="market-nav accqui-public-nav" aria-label="Site navigation">
     <Logo variant="wordmark" size="sm" href={productHome(surface)} ariaLabel="Accqui home" />
     <div className="market-nav__links">
@@ -22,6 +22,6 @@ export function PublicNav({ signInLabel = "Sign in", signInHref, hideSignIn = fa
       <Link href={publicProductHref("main", "/review")}>Renter reviews</Link>
       <Link href={publicProductHref("careers", "/careers")}>Careers</Link>
     </div>
-    <div className="market-nav__actions">{!hideSignIn && <Link href={signInHref ?? defaultSignIn} className="market-button market-button--line">{signInLabel} <span aria-hidden>→</span></Link>}</div>
+    <div className="market-nav__actions">{!hideSignIn && <Link href={signInHref ?? defaultSignIn} className="market-button market-button--line">{signInLabel ?? (surface === "rewards" ? "App availability" : "Sign in")} <span aria-hidden>→</span></Link>}</div>
   </nav>;
 }

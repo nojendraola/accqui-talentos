@@ -1,3 +1,5 @@
+import { PlannedCreditModelNotice } from "@/components/legal/PlannedCreditModelNotice";
+import { publicProductHref } from "@/lib/public-navigation";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { productSurface } from "@/lib/product-surface";
@@ -25,7 +27,7 @@ export default function PrivacyPage() {
   return (
     <div className="dsgn-play">
       <a href="#main" className="play-skip">Skip to content</a>
-      <PublicNav />
+      <PublicNav {...(productSurface() === "rewards" ? { signInLabel: "App availability", signInHref: publicProductHref("rewards", "/rent-rewards#get-the-app") } : {})} />
       <main id="main">
         <article className="play-prose">
           <header className="play-prose__header">
@@ -50,7 +52,9 @@ export default function PrivacyPage() {
             <a href="mailto:hello@accqui.com">hello@accqui.com</a>.
           </p>
 
-          <h2>Accqui Rewards app</h2>
+          <PlannedCreditModelNotice kind="privacy" />
+          <h2>Earlier Accqui Rewards app releases</h2>
+          <p>The description below records earlier release behaviour. It does not establish the permissions, processing or retention of the planned app credit model, which require review before launch.</p>
           <p>
             If you use Accqui Rewards, we process your name, email, internal
             member identifier, saved places, return-visit journeys, points

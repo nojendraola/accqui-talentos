@@ -102,7 +102,7 @@ export function PublicOfferList({ offers, offerHrefs, detailed = false }: { offe
     <span>Published offer</span><strong>{offer.title}</strong>
     {offer.description ? <p style={{ whiteSpace: "pre-wrap" }}>{offer.description}</p> : null}
     {detailed ? <section aria-label={`Terms and details: ${offer.title}`}>{offerDetails(offer)}</section> : <details><summary style={{ cursor: "pointer", padding: "12px 0", fontSize: 14, fontWeight: 700 }}>Offer terms and details</summary>{offerDetails(offer)}</details>}
-    <Link href={offerHrefs[offer.id]}>Sign in to check this offer <ArrowRight size={14} aria-hidden /></Link>
+    <Link href={offerHrefs[offer.id]}>Check this offer in the app <ArrowRight size={14} aria-hidden /></Link>
   </div>) : <div className="market-offer-list__quiet"><span>Participating partner</span><strong>No offers are published.</strong><p>Check back for new offers from this business.</p></div>}</div>;
 }
 
