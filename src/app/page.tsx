@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   ...buildMetadata({
     title: "Accqui Rent Rewards and Events",
     description:
-      "Verify eligible rent payments, earn confirmed Accqui Points and use them with local partners or towards event tickets.",
+      "Discover Accqui Rent Rewards and Events. Earn 5% of eligible verified rent, up to £100 credit per covered rent month, for participating-business discounts in the Accqui app.",
     path: "/",
   }),
   title: { absolute: "Accqui Rent Rewards and Events" },
