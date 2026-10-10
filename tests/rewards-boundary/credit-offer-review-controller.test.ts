@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OfferReviewController, decodeOfferReviewSnapshot } from '@/lib/rewards/credit-offer/review-controller';
+import { CanonicalOfferReviewError, createCanonicalOfferReviewReadPort } from '@/lib/rewards/credit-offer/review-canonical-adapter';
 import type { OfferReviewScope } from '@/lib/rewards/credit-offer/review-contract';
 
 const north = { partnerId: 'partner-a', branchId: 'north', scopeKey: 'selection-1' };
@@ -66,6 +67,43 @@ describe('unpublished ordinary offer review controller', () => {
     expect(unavailable.controller.state).toEqual({ status: 'unavailable' });
   });
 
+  it('maps only canonical 401/403 failures to denial without displaying stale data', async () => {
+    for (const code of ['unauthorized', 'review_forbidden'] as const) {
+      const { controller, readPort } = fixture();
+      await controller.load('version-7');
+      expect(controller.state.status).toBe('ready');
+      readPort.read.mockRejectedValueOnce(new CanonicalOfferReviewError(code));
+      await controller.load('version-7');
+      expect(controller.state).toEqual({ status: 'denied' });
+    }
+    for (const code of ['invalid_request', 'version_not_found', 'review_unavailable'] as const) {
+      const { controller, readPort } = fixture();
+      readPort.read.mockRejectedValueOnce(new CanonicalOfferReviewError(code));
+      await controller.load('version-7');
+      expect(controller.state).toEqual({ status: 'unavailable' });
+    }
+  });
+
+  it('accepts the exact canonical adapter result and safely maps a later server denial', async () => {
+    const authority = { assertCurrent: vi.fn(async () => {}), isCurrent: vi.fn(() => true) };
+    const request = vi.fn()
+      .mockResolvedValueOnce({ status: 200, body: { snapshot: {
+        partnerId: north.partnerId, branchId: north.branchId, versionId: 'version-7',
+        versionRevision: 'revision-3', title: 'A local offer', benefitKind: 'ordinary', proposalStage: 'submitted',
+      } } })
+      .mockResolvedValueOnce({ status: 403, body: {
+        code: 'review_forbidden', message: 'Offer review could not be completed.',
+      } });
+    const readPort = createCanonicalOfferReviewReadPort({ enabled: true, request });
+    const controller = new OfferReviewController({ scope: north, authority, readPort, enabled: true });
+    await controller.load('version-7');
+    expect(controller.state).toEqual({ status: 'ready', snapshot });
+    await controller.load('version-7');
+    expect(controller.state).toEqual({ status: 'denied' });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls.map(call => call[0])).toEqual(['version-7', 'version-7']);
+  });
+
   it('rejects malformed, foreign, stale-version, and extended snapshots', async () => {
     const cases: unknown[] = [
       { ...snapshot, partnerId: 'another-partner' },
@@ -111,6 +149,25 @@ describe('unpublished ordinary offer review controller', () => {
     await controller.load('version-7');
     expect(readPort.read.mock.calls[1]?.[0]).toEqual(south);
     expect(controller.state.status).toBe('ready');
+  });
+
+  it('rejects a late denial after scope-key rotation and requires an exact current scope', async () => {
+    const response = deferred<unknown>();
+    const { controller, readPort } = fixture();
+    readPort.read.mockImplementationOnce(() => response.promise);
+    const oldLoad = controller.load('version-7');
+    await vi.waitFor(() => expect(readPort.read).toHaveBeenCalledOnce());
+    const rotated = { ...north, scopeKey: 'selection-rotated' };
+    expect(controller.matchesScope(north)).toBe(true);
+    controller.switchScope(rotated);
+    expect(controller.matchesScope(north)).toBe(false);
+    expect(controller.matchesScope(rotated)).toBe(true);
+    response.reject(new CanonicalOfferReviewError('review_forbidden'));
+    await oldLoad;
+    expect(controller.state).toEqual({ status: 'idle' });
+    controller.switchScope(north);
+    expect(controller.matchesScope(rotated)).toBe(false);
+    expect(controller.state).toEqual({ status: 'idle' });
   });
 
   it('clears a completed version as soon as a different version is selected', async () => {

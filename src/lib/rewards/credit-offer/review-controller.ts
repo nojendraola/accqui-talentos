@@ -5,6 +5,7 @@ import {
   type OfferReviewScope,
   type OfferReviewSnapshot,
 } from './review-contract';
+import { isCanonicalOfferReviewDenial } from './review-canonical-adapter';
 
 /** A local projection only. No transport or administrative action is supplied here. */
 export type OfferReviewState =
@@ -90,6 +91,14 @@ export class OfferReviewController {
 
   get state(): OfferReviewState { return this.stateValue; }
 
+  /** Synchronous render guard for a reused bridge before its layout effect runs. */
+  matchesScope(scope: OfferReviewScope): boolean {
+    return !this.disposed && this.scopeValid && isScope(scope) &&
+      scope.partnerId === this.scope.partnerId &&
+      scope.branchId === this.scope.branchId &&
+      scope.scopeKey === this.scope.scopeKey;
+  }
+
   subscribe(listener: (state: OfferReviewState) => void): () => void {
     if (this.disposed) return () => {};
     this.listeners.add(listener);
@@ -154,9 +163,9 @@ export class OfferReviewController {
       let raw: unknown;
       try {
         raw = await this.options.readPort.read(scope, versionId, pending.signal);
-      } catch {
+      } catch (error) {
         if (generation === this.generation && !this.disposed && !pending.signal.aborted) {
-          this.publish({ status: current() ? 'unavailable' : 'denied' });
+          this.publish({ status: !current() || isCanonicalOfferReviewDenial(error) ? 'denied' : 'unavailable' });
         }
         return;
       }

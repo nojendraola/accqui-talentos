@@ -1,5 +1,5 @@
-/** Proposed local read projection only. No approved admin wire DTO or endpoint exists.
- * A future adapter must map a frozen server response into this allowlisted shape.
+/** Local read projection only. The canonical disabled backend read shape is
+ * mapped into this allowlist by the separate adapter; no endpoint is mounted.
  * These stages are display labels, not approval or publication authority. */
 export const offerReviewStages = ['draft', 'submitted', 'approved', 'declined'] as const;
 export type OfferReviewStage = typeof offerReviewStages[number];

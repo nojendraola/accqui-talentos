@@ -15,6 +15,7 @@ const snapshot: OfferReviewSnapshot = {
   title: 'Ordinary lunch offer',
   approvalStage: 'submitted',
 };
+const north = { partnerId: snapshot.partnerId, branchId: snapshot.branchId, scopeKey: 'scope-1' };
 
 function render(view: OfferReviewView, onRefresh?: () => void) {
   return renderToStaticMarkup(createElement(CreditOfferReview, { view, onRefresh }));
@@ -73,11 +74,20 @@ describe('ordinary offer proposal review display', () => {
   });
 
   it('hides the old ready snapshot on the first render with a newly selected version', () => {
-    const view = offerReviewViewForSelection({ status: 'ready', snapshot }, 'version-8');
+    const view = offerReviewViewForSelection({ status: 'ready', snapshot }, 'version-8', north, true);
     expect(view).toEqual({ state: 'idle' });
     const html = render(view);
     expect(html).not.toContain(snapshot.title);
     expect(html).not.toContain(snapshot.versionId);
+  });
+
+  it('hides a ready snapshot before a reused bridge applies a changed scope', () => {
+    const state = { status: 'ready', snapshot } as const;
+    const newScopeKey = { ...north, scopeKey: 'scope-2' };
+    const otherBranch = { ...north, branchId: 'branch-9' };
+    expect(offerReviewViewForSelection(state, snapshot.versionId, newScopeKey, false)).toEqual({ state: 'idle' });
+    expect(offerReviewViewForSelection(state, snapshot.versionId, otherBranch, true)).toEqual({ state: 'idle' });
+    expect(offerReviewViewForSelection(state, snapshot.versionId, north, true)).toEqual({ state: 'ready', snapshot });
   });
 
   it('has no request, mutation, storage, payment or legacy command wiring', () => {
