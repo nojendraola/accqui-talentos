@@ -69,3 +69,27 @@ receipts, separate corrections, disabled edits during holds, layout overflow,
 runtime errors and axe accessibility; screenshots and JSON evidence go to the
 supplied directory. This bypasses no real authentication: it renders a component
 in isolation, not a Next route or authenticated application shell.
+
+## Composer design tests only
+
+`credit-integration-composition-design.test.ts` exercises the existing session
+and private transport helpers with cookie/SDK/selection/HTTP doubles. It also
+demonstrates async lease ordering using the exact backend v2 design interfaces
+from `cea6f08a4347f9fd351db4f1f3b3e32ba0b24dc3`, copied byte-for-byte into
+`tests/rewards-boundary/fixtures/trusted-selection-ports.ts` and SHA-256 pinned.
+No runtime composer or shared-auth projection is installed by these tests.
+
+The synchronous `isCurrent` transport port is only a local invalidation latch.
+It cannot establish current remote authority. The design awaits `assertCurrent`
+at the innermost dispatch gate after IAM preparation and again after full
+decoding, before publication. Lease abort/disposal drops old-scope work; an abort
+after confirmation dispatch cannot prove that payment was cancelled. Original
+checkout/key recovery intent must survive and recovery requires fresh authorized
+status access; automatic payment resubmission remains forbidden.
+
+The injected lifecycle fixture proves call ordering only. Exact project/tenant
+session-generation authority, selection carrier, explicit branch/role mapping,
+opaque revision issuance without ABA reuse, cross-tab/resume invalidation,
+durable recovery and transaction authorization/lock ordering remain unresolved
+integration dependencies. The runtime stays disabled until main reviews these
+authorities. A captured cookie snapshot or constant-true latch is insufficient.
