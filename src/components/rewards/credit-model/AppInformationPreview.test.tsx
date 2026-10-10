@@ -15,6 +15,7 @@ describe('app-first information preview', () => {
     expect(html).toContain('href="/partners"');
     for (const prohibited of ['/auth/', 'href="/app', '<form', 'apps.apple.com', 'play.google.com', 'cashback', 'cash back']) expect(html).not.toContain(prohibited);
     expect(html).toContain('Official download link will appear here when available');
+    expect(html).toContain('Event tickets are booked separately on the Accqui website.');
   });
   it('renders public information in production without a preview flag or customer web actions', () => {
     vi.stubEnv('NODE_ENV', 'production');

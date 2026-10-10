@@ -74,7 +74,7 @@ export function RewardsEventsHomepage() {
             <p className="rh-hero__detail">
               When launched, the app credit model will award 5% of eligible
               verified rent, subject to earning limits, for approved local discounts.
-              Explore published events separately, with £0 Accqui booking fee.
+              Explore and book published events separately on the website, with £0 Accqui booking fee.
             </p>
             <div className="rh-actions">
               <Link className="rh-button" href={publicProductHref("rewards", "/rent-rewards#get-the-app")}>
@@ -238,7 +238,7 @@ export function RewardsEventsHomepage() {
                 </strong>
               </p>
               <p className="rh-events__description">
-                Pay for the ticket, with £0 Accqui booking fee.
+                Book on the Accqui website, with £0 Accqui booking fee.
                 Review the final ticket price before booking.
               </p>
               <Link className="rh-button rh-button--mint" href={publicProductHref("main", "/events")}>

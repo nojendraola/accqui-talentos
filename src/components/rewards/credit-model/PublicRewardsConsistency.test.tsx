@@ -22,6 +22,7 @@ describe('public Rewards app-first consistency', () => {
     const html = renderToStaticMarkup(<RewardsEventsHomepage />);
     for (const route of ['/events', '/partners', '/careers', '/privacy', '/terms']) expect(html).toContain(route);
     expect(html).toContain('£0 Accqui booking fee');
+    expect(html).toContain('Book on the Accqui website');
   });
   it('keeps navigation app-first and removes the misleading ticket-points toggle', () => {
     const nav = renderToStaticMarkup(<HomeNavigation />);
