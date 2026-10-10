@@ -54,6 +54,14 @@ even by supplying a new key. Authorized status/reconciliation must recover them.
 These local guards last only for the adapter instance: they are not a durable
 operation journal or a substitute for server idempotency after reload/restart.
 The operational controller and genuine gateway composition remain future work.
+The mock staff view labels quote savings as proposed until an exact original
+receipt is accepted. After a lost confirmation it keeps the same checkout
+reference, suppresses another confirmation, and presents a single in-progress
+status recovery action. A separate correction reverses the displayed saving
+while retaining the original receipt. It cannot recover after component reload:
+the reference and original operation key are in memory only. An operational
+known-checkout recovery entry point and durable original-key lookup for a lost
+preview response remain dependencies, not behaviors of this local view.
 
 Cancellation, privileged reconciliation and offer publication stay unavailable.
 Tests inject synthetic responses and establish no live authentication, database

@@ -36,13 +36,15 @@ try {
       await page.getByLabel('Local scenario').selectOption(scenario);
       await page.getByRole('button', { name: 'Request simulated preview', exact: true }).click();
       await expect(page.getByText('£18.00', { exact: true })).toBeVisible();
+      await expect(page.getByText('Proposed discount, not yet earned')).toBeVisible();
       await page.getByRole('button', { name: 'Reserve simulated credit and allocation' }).click();
       await expect(page.getByLabel('Eligible subtotal (£)', { exact: true })).toBeDisabled();
-      await page.getByRole('button', { name: 'Payment received — simulate confirmation' }).click();
+      await page.getByRole('button', { name: 'Payment received — simulate staff confirmation' }).click();
       if (scenario === 'lost_confirmation') {
         await expect(page.getByRole('status')).toContainText('Payment outcome unknown');
+        await expect(page.getByRole('alert')).toContainText('Do not take another payment, start a new purchase, or claim a saving.');
         await expect(page.getByRole('button', { name: 'Request simulated preview', exact: true })).toBeDisabled();
-        await page.getByRole('button', { name: 'Check mock checkout status' }).click();
+        await page.getByRole('button', { name: 'Recover original checkout status' }).click();
       }
       await expect(page.getByText('SIM-RECEIPT-1', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Simulate manager correction' }).click();

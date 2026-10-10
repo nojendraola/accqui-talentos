@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { CreditIntegrationPreview } from '@/components/rewards/credit-integration/CreditIntegrationPreview';
+import { CreditIntegrationPreview, CreditIntegrationOutcome } from '@/components/rewards/credit-integration/CreditIntegrationPreview';
 import { CreditCheckoutController } from '@/lib/rewards/credit-integration/controller';
 import { CreditClientError, disabledCheckoutAdapter, unavailableOfferAdapter, type CheckoutPort, type PriceRequest, type CheckoutRequest, type Quote, type Status } from '@/lib/rewards/credit-integration/contracts';
 import { createMockCheckoutPort, MOCK_BRANCH, MOCK_SESSION_CODE, MOCK_DECLARATION_ID } from '@/lib/rewards/credit-integration/mock-transport';
@@ -11,6 +11,11 @@ const purchase = { purchaseTotalPence: 2000, eligibleSubtotalPence: 2000, exclud
 const mock = (scenario: 'ordinary' | 'lost_confirmation' = 'ordinary') => createMockCheckoutPort({ NODE_ENV: 'test', ACCQUI_CREDIT_MODEL_PREVIEW: 'true' }, scenario);
 const controller = (port: CheckoutPort = mock()) => new CreditCheckoutController(port, MOCK_BRANCH, () => 'test');
 async function reserved(c: CreditCheckoutController) { await c.preview(purchase, MOCK_SESSION_CODE, MOCK_DECLARATION_ID); await c.reserve(); }
+function outcome(c: CreditCheckoutController) {
+  return renderToStaticMarkup(createElement(CreditIntegrationOutcome, {
+    state: c.snapshot(), onReserve: () => {}, onConfirm: () => {}, onRecover: () => {}, onVoid: () => {},
+  }));
+}
 
 describe('injected credit checkout controller', () => {
   it('renders an explicit integration simulation rather than a live financial tool', () => {
@@ -43,6 +48,36 @@ describe('injected credit checkout controller', () => {
     await c.confirm(); expect(c.snapshot().receipt).toMatchObject({ savingPence: 200, payablePence: 1800 });
     const receipt = c.snapshot().receipt; await c.confirm(); expect(c.snapshot().receipt).toBe(receipt);
   });
+  it('shows proposed savings before staff payment and confirms them only after the original receipt', async () => {
+    const c = controller(); await reserved(c);
+    const before = outcome(c);
+    expect(before).toContain('Proposed discount, not yet earned');
+    expect(before).toContain('Show this price before the business takes payment');
+    expect(before).toContain('Ordinary discounts need no second customer tap');
+    expect(before).toContain('Payment received — simulate staff confirmation');
+    expect(before).not.toContain('fictional saving confirmed');
+    await c.confirm();
+    const after = outcome(c);
+    expect(after).toContain('Original receipt:');
+    expect(after).toContain('fictional saving confirmed');
+    expect(after).not.toContain('Payment received — simulate staff confirmation');
+  });
+  it('shows an in-flight original confirmation without offering a second payment action', async () => {
+    const port = mock(); let calls = 0;
+    let finish!: () => void;
+    const reply = new Promise<void>(resolve => { finish = resolve; });
+    const c = controller({ ...port, confirm: async request => { calls++; return reply.then(() => port.confirm(request)); } });
+    await reserved(c);
+    const first = c.confirm(); await c.confirm();
+    expect(calls).toBe(1);
+    expect(c.snapshot().phase).toBe('confirming');
+    expect(outcome(c)).toContain('Confirming this original checkout. Do not take another payment.');
+    expect(outcome(c)).not.toContain('Payment received — simulate staff confirmation');
+    expect(outcome(c)).not.toContain('fictional saving confirmed');
+    finish();
+    await first;
+    expect(c.snapshot().phase).toBe('completed');
+  });
   it('invalidates a preview after basket changes and forbids editing a held purchase', async () => {
     const c = controller(); await c.preview(purchase, MOCK_SESSION_CODE, MOCK_DECLARATION_ID); expect(c.editPurchase()).toBe(true); expect(c.snapshot().quote).toBeNull();
     await reserved(c); expect(c.editPurchase()).toBe(false); expect(c.snapshot().phase).toBe('reserved');
@@ -58,7 +93,14 @@ describe('injected credit checkout controller', () => {
   it('keeps the reference and recovers the same receipt after lost confirmation', async () => {
     const c = controller(mock('lost_confirmation')); await reserved(c); const reference = c.snapshot().quote!.checkoutId;
     await c.confirm(); expect(c.snapshot().phase).toBe('payment_unknown'); expect(c.snapshot().quote!.checkoutId).toBe(reference); expect(c.editPurchase()).toBe(false);
+    const unknown = outcome(c);
+    expect(unknown).toContain(`Original checkout reference: <strong>${reference}</strong>`);
+    expect(unknown).toContain('Do not take another payment, start a new purchase, or claim a saving.');
+    expect(unknown).toContain('Recover original checkout status');
+    expect(unknown).not.toContain('fictional saving confirmed');
+    expect(unknown).not.toContain('Payment received — simulate staff confirmation');
     await c.checkStatus(); expect(c.snapshot().phase).toBe('completed'); expect(c.snapshot().receipt!.checkoutId).toBe(reference);
+    expect(outcome(c)).toContain('fictional saving confirmed');
   });
   it('recovers an externally corrected checkout with its original receipt intact', async () => {
     const port = mock('lost_confirmation'); const c = controller(port); await reserved(c); await c.confirm();
@@ -68,6 +110,8 @@ describe('injected credit checkout controller', () => {
     await c.checkStatus(); expect(c.snapshot().phase).toBe('corrected');
     expect(c.snapshot().receipt).toEqual(original);
     expect(c.snapshot().correction!.originalReceiptId).toBe(original!.receiptId);
+    expect(outcome(c)).toContain('saving reversed by separate correction');
+    expect(outcome(c)).not.toContain('fictional saving confirmed');
   });
   it('keeps a still-unknown payment held rather than initiating another purchase', async () => {
     const port = mock(); const c = controller({ ...port, confirm: async () => { throw new CreditClientError('uncertain', 'network'); } });
@@ -133,8 +177,12 @@ describe('injected credit checkout controller', () => {
     const c = controller({ ...port, status: async () => { reads++; return reply; } });
     await reserved(c); await c.confirm();
     const first = c.checkStatus(); await c.checkStatus(); expect(reads).toBe(1);
+    expect(c.snapshot().recoveryPending).toBe(true);
+    expect(outcome(c)).toContain('disabled=""');
+    expect(outcome(c)).toContain('Checking original checkout…');
     finish(await port.status({ checkoutId: c.snapshot().quote!.checkoutId })); await first;
     expect(c.snapshot().phase).toBe('completed');
+    expect(c.snapshot().recoveryPending).toBe(false);
   });
   it('does not accept malformed receipt or correction identities from an injected port', async () => {
     const port = mock(); const c = controller({ ...port, confirm: async request => ({ ...await port.confirm(request), receiptId: '' }) });

@@ -2,9 +2,9 @@ import { CreditClientError, type CheckoutPort, type CheckoutRequest, type Correc
 import { decodeCorrectionEnvelope, decodeQuoteEnvelope, decodeReceiptEnvelope, decodeStatusEnvelope } from './http-response';
 export type ControllerState = {
   phase: 'entry' | 'pricing' | 'preview_unknown' | 'preview' | 'reserving' | 'reserved' | 'confirming' | 'payment_unknown' | 'completed' | 'correcting' | 'corrected' | 'cancelled' | 'cancelling';
-  quote: Quote | null; receipt: Receipt | null; correction: Correction | null; message: string;
+  quote: Quote | null; receipt: Receipt | null; correction: Correction | null; message: string; recoveryPending: boolean;
 };
-const initial: ControllerState = { phase: 'entry', quote: null, receipt: null, correction: null, message: '' };
+const initial: ControllerState = { phase: 'entry', quote: null, receipt: null, correction: null, message: '', recoveryPending: false };
 /** Fingerprints describe local intent, not server authorization or a price signature. */
 export function operationFingerprint(fields: readonly (string | number)[]) { return JSON.stringify(fields); }
 export class CreditCheckoutController {
@@ -84,9 +84,9 @@ export class CreditCheckoutController {
     try { const receipt = await this.port.confirm(request); this.acceptReceipt(receipt); this.set({ receipt, phase: 'completed', message: 'Simulated completion. Nothing was charged or recorded.' }); }
     catch {
       this.recoveryInFlight = true;
-      this.set({ phase: 'payment_unknown', message: 'Payment outcome unknown. Credit remains held; keep this reference. Do not create a second purchase.' });
+      this.set({ phase: 'payment_unknown', recoveryPending: true, message: 'Payment outcome unknown. Keep the original checkout reference; do not take another payment or create another purchase.' });
       try { const quote = await this.port.markUnknown(this.request('unknown')); this.acceptQuote(quote, 'reconciliation_required'); this.set({ quote }); } catch { /* Preserve reference and unknown status even when the acknowledgement fails. */ }
-      finally { this.recoveryInFlight = false; }
+      finally { this.recoveryInFlight = false; this.set({ recoveryPending: false }); }
     }
   }
   private acceptReceipt(receipt: Receipt) {
@@ -97,6 +97,7 @@ export class CreditCheckoutController {
   async checkStatus() {
     if (this.state.phase !== 'payment_unknown' || !this.state.quote || this.recoveryInFlight) return;
     this.recoveryInFlight = true;
+    this.set({ recoveryPending: true, message: 'Checking the original checkout; do not take another payment.' });
     try {
       const status = await this.port.status({ checkoutId: this.state.quote.checkoutId });
       this.acceptQuote(status.quote, status.state);
@@ -107,7 +108,7 @@ export class CreditCheckoutController {
       else if (status.state === 'preview' && !this.paymentMayHaveBeenReceived) this.set({ quote: status.quote, phase: 'preview', message: 'No reservation committed. Retry the same reservation before payment.' });
       else this.set({ message: 'Status requires authorized reconciliation.' });
     } catch { this.set({ message: 'Status unavailable. Keep the same checkout reference; do not retry as a new purchase.' }); }
-    finally { this.recoveryInFlight = false; }
+    finally { this.recoveryInFlight = false; this.set({ recoveryPending: false }); }
   }
   async cancel() {
     if (!['preview', 'reserved'].includes(this.state.phase)) return;
