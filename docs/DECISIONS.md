@@ -36,6 +36,12 @@ existing mobile chat. New previews must be explicitly labelled and unavailable
 in production. No production deployment, migration, feature activation, mail
 send or financial write is authorized by these source-development decisions.
 
+Customer operations belong exclusively in the iOS/Android app: registration,
+rent verification, membership, credit balance, offers/redemption, checkout code,
+receipts and savings. Public web explains the service and directs customers to
+verified app downloads; partner/admin checkout and management stay on web. The
+customer web credit preview remains a development design reference only.
+
 Initial shared contract: `docs/credit-model/build-contract.json`.
 
 Last updated: 7 October 2026 (original-layout and official-logo clarification; older entries retain their dated scope)

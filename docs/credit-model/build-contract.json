@@ -8,10 +8,16 @@
   "ownership": {
     "contractsAndIntegration": "Codex parent chat",
     "backendRules": "Codex backend worktree",
-    "customerWeb": "Codex customer web worktree",
+    "publicWebsite": "Codex public information/download worktree; no customer account transactions",
     "partnerWeb": "Codex partner web worktree",
     "databaseAndLifecycle": "Claude Code; no other worker edits migrations",
-    "iosDesignAndClient": "Accqui mobile app — iOS and Android"
+    "iosAndAndroidDesignAndClient": "Accqui mobile app — iOS and Android; exclusive owner of customer account experience"
+  },
+  "channelScope": {
+    "publicWeb": "information, benefits, participating-business discovery and verified app-download guidance",
+    "customerAppOnly": ["registration", "rent_verification", "membership", "credit_balance", "offer_redemption", "checkout_code", "receipts", "savings"],
+    "partnerAndAdminWeb": "staff checkout, payment confirmation, offers, allocations, reconciliation and administration",
+    "existingCustomerWebPreview": "development design reference only; no further customer account web implementation"
   },
   "earning": {
     "rateBasisPoints": 500,
