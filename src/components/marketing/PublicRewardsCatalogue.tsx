@@ -93,7 +93,7 @@ function offerDetails(offer: PublicCatalogueOffer) {
       <dt>Published end date</dt><dd style={{ marginLeft: 0 }}>{expiry && Number.isFinite(expiry.getTime()) ? <time dateTime={offer.validTo}>{new Intl.DateTimeFormat("en-GB", { dateStyle: "long", ...(offer.validTo?.includes("T") ? { timeStyle: "short" as const } : {}), timeZone: "Europe/London" }).format(expiry)}</time> : "Not published"}</dd>
       {typeof offer.voucherValidityMinutes === "number" ? <><dt>Published voucher validity</dt><dd style={{ marginLeft: 0 }}>{offer.voucherValidityMinutes} minutes</dd></> : null}
     </dl>
-    <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{offer.terms || "Offer terms are not published. Check with the business and in your account before use."}</p>
+    <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{offer.terms || "Offer terms are not published. Check current availability and conditions in the Accqui app and with the business before use."}</p>
   </>;
 }
 

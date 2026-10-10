@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export function generateMetadata(): Metadata {
   const title = 'Accqui Rent Rewards — in the app';
-  const description = 'Earn 5% of eligible verified rent, up to £100 credit per covered rent month, for approved discounts at participating businesses. Registration, membership and purchases belong in the Accqui app.';
+  const description = 'Planned Accqui app credit: 5% of eligible verified rent, up to £100 credit per covered rent month, for approved participating-business discounts. Launch and official download links are pending.';
   return {
     title,
     description,
