@@ -8,8 +8,9 @@ old points presentation/reference decisions for the new model, but does not
 authorize production conversion, deletion of history or cancellation of an
 outstanding promised voucher without a separate transition review.
 
-- Verified rent earns 5%, capped at £100 per covered rent month. Explain the cap
-  with the earning rule. Store amounts in integer pence, not floating currency.
+- Verified rent earns 5%, capped internally at £100 per covered rent month.
+  Customer-facing copy states the 5% rule and applicable earning limits without
+  displaying the £100 cap. Store amounts in integer pence, not floating currency.
 - Current-rent membership lasts 30 days from successful verification. Accepted
   prepaid coverage releases equal monthly portions; no full upfront credit.
 - Expiry locks unspent credit; eligible reverification unlocks it. The same rent
@@ -41,6 +42,9 @@ rent verification, membership, credit balance, offers/redemption, checkout code,
 receipts and savings. Public web explains the service and directs customers to
 verified app downloads; partner/admin checkout and management stay on web. The
 customer web credit preview remains a development design reference only.
+Event booking is excluded from the iOS/Android app and its launch acceptance.
+The existing website Events product remains separate; public copy must not
+imply that event tickets are booked in the app.
 
 Initial shared contract: `docs/credit-model/build-contract.json`.
 
