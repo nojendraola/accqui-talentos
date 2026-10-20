@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 export const runtime = "nodejs";
 export const alt =
-  "Accqui. Your rent. More possibilities. Rent rewards and £0 event booking fees.";
+  "Accqui. Renting in Britain. Listening first.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -43,7 +43,7 @@ export default async function OG() {
               color: "#26765F",
             }}
           >
-            Rent rewards · More life
+            Renting in Britain
           </span>
         </div>
 
@@ -61,7 +61,7 @@ export default async function OG() {
               flexWrap: "wrap",
             }}
           >
-            <span>Your rent.</span>
+            <span>Renting in Britain.</span>
           </div>
           <div
             style={{
@@ -72,7 +72,7 @@ export default async function OG() {
               color: "#26765F",
             }}
           >
-            More possibilities.
+            Listening first.
           </div>
         </div>
 
@@ -87,7 +87,7 @@ export default async function OG() {
           }}
         >
           <span style={{ fontSize: 20, color: "#636777" }}>
-            Rent rewards. Local experiences. £0 Accqui booking fees.
+            Rental reviews. Renter stories. Practical tools.
           </span>
           <span style={{ fontSize: 18, color: "#26765F", fontWeight: 700 }}>
             accqui.com

@@ -55,7 +55,7 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { isPreviewEnabled } from "@/lib/events/preview-fixtures";
+import { isEventsSurfaceEnabled, isPreviewEnabled } from "@/lib/events/preview-fixtures";
 import {
   GcsObjectStore,
   MAX_SIGNED_URL_TTL_SECONDS,
@@ -99,6 +99,7 @@ export type ArtworkAdapter = "gcs" | "development";
 export function artworkAdapter(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): ArtworkAdapter | null {
+  if (!isEventsSurfaceEnabled()) return null;
   const configured = env.EVENTS_ARTWORK_STORE;
   if (configured === "gcs") return "gcs";
   if (configured === "development") {

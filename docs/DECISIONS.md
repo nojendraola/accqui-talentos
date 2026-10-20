@@ -355,3 +355,12 @@ data deletion is authorised by these answers.
 - Launch gift-card supplier and commercial rates.
 - Exact v1 rent-award limits, evidence retention period and manual-review service level.
 - Whether Samsung Wallet is included at launch or follows Apple and Google Wallet support.
+
+## Website homepage and Events archive — 20 October 2026
+
+The founder explicitly confirmed restoration of the preserved renter homepage,
+Rewards as its own linked feature, then requested archival of Events and all its
+website entry points and visible promotion. This supersedes earlier homepage
+positioning and website Events enablement. It does not remove financial history,
+change the separate booking API, alter data/SQL or activate any provider. See
+`archive/events-website/README.md` for scope, recoverability and offline limits.

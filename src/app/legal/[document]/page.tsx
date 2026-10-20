@@ -15,13 +15,13 @@ export default async function PolicyPage({ params }: { params: Promise<{ documen
   if (!isRewardsPolicySlug(document)) notFound();
   const policy = REWARDS_POLICIES[document];
   return <article className="legal-document"><Link href="/legal" className="market-back">← All policies</Link>
-    <header className="legal-heading"><span className="market-kicker">Rewards &amp; Events · draft {REWARDS_POLICY_VERSION}</span><h1>{policy.title}</h1><p>{policy.summary}</p></header>
+    <header className="legal-heading"><span className="market-kicker">Rewards · draft {REWARDS_POLICY_VERSION}</span><h1>{policy.title}</h1><p>{policy.summary}</p></header>
     {document === "privacy" || document === "terms" ? <p className="legal-identity">{LEGAL.legalName} · <Link href="/legal/company-information">Company information</Link> · <a href="mailto:support@accqui.com">support@accqui.com</a></p> : null}
     <nav className="legal-contents" aria-label="On this page">{policy.sections.map((section) => <a key={section.id} href={`#${section.id}`}>{section.title}</a>)}</nav>
     {policy.sections.map((section) => <section id={section.id} key={section.id}><h2>{section.title}</h2>{section.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}</section>)}
     {document === "cookies" ? <CookieSettings /> : null}
     {document === "privacy" ? <p><Link href="/account-deletion">Account deletion</Link> · <a href="https://ico.org.uk/make-a-complaint/">Complain to the ICO</a></p> : null}
     {document === "company-information" ? <p><a href="https://ico.org.uk/ESDWebPages/Entry/ZC164267">View our entry in the official ICO register</a></p> : null}
-    {document === "refunds" ? <a className="market-button market-button--ink" href="mailto:support@accqui.com?subject=Event%20booking%20support">Contact booking support</a> : null}
+    {document === "refunds" ? <a className="market-button market-button--ink" href="mailto:support@accqui.com?subject=Rewards%20support">Contact Rewards support</a> : null}
   </article>;
 }

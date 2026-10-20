@@ -306,3 +306,10 @@ When a workstream changes state, update its row with:
 - next reviewer or approval required.
 
 If two workstreams need the same file or schema contract, stop implementation and agree the interface in a small contract PR first.
+
+20 October (current Main website integration): founder-directed preserved
+DesignPlay homepage restoration, linked `/rewards` feature and website Events
+archival. Main owns shared router/root integration; original specialist ownership
+is unchanged. Source is an isolated copy of the actual serving build 4ed4f816,
+not the older eeca recovery. No Git ancestry, build or deployment is claimed here.
+Next: immutable source review, exact build and hosted release checks by Main.

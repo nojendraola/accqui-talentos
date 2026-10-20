@@ -4,7 +4,6 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowUpRight, Building2, ShieldCheck } from "lucide-react";
 import { AdminAuditTrail, AdminBusinessOperations } from "@/components/rewards/AdminBusinessOperations";
 import { AdminOffersWorkspace } from "@/components/rewards/AdminOffersWorkspace";
-import { AdminEventsWorkspace } from "@/components/rewards/AdminEventsWorkspace";
 import { AdminMessagingWorkspace } from "@/components/rewards/AdminMessagingWorkspace";
 import { AdminClubWorkspace } from "@/components/rewards/AdminClubWorkspace";
 import { PartnerInvitationAdmin } from "@/components/rewards/PartnerInvitationAdmin";
@@ -45,7 +44,6 @@ export default async function RewardsAdminPage({ params, searchParams }: Props) 
   if (raw === "offers") return <AdminOffersWorkspace selectedBusinessId={business} />;
   if (raw === "club") return <AdminClubWorkspace searchParams={query} />;
   if (raw === "members" || raw === "rent" || raw === "ledger" || raw === "redemptions") return <WorkspaceRecords resource={raw} searchParams={query} />;
-  if (raw === "events") return <><Heading kicker="Events operations" title="Bring people together.">Manage events and tickets through the existing separately authorised Events workspace.</Heading><AdminEventsWorkspace /></>;
   if (raw === "messages") return <><Heading kicker="Delivery & support" title="Keep everyone in the loop.">GCP email queue visibility and support routes, without sending duplicate messages.</Heading><AdminMessagingWorkspace /></>;
   if (raw === "audit") return <><Heading kicker="Accountability, built in" title="Every change. One clear trail.">Governed operations, newest first. Audit history cannot be edited.</Heading><AdminAuditTrail /></>;
   return <>

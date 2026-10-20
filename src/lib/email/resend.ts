@@ -116,6 +116,8 @@ async function sendCore(
   vars: Record<string, unknown>,
   context: SendContext,
 ): Promise<CoreOutcome> {
+  // Website archive: stop this template before auth, repositories, logs or providers.
+  if (templateKey === "events-tickets") return { kind: "skipped_disabled" };
   async function refusedMarketing(): Promise<CoreOutcome | null> {
     let code: TerminalEmailRefusal["code"];
     try {

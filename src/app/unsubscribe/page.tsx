@@ -24,7 +24,7 @@ export default async function UnsubscribePage({ searchParams }: {
   return <div className="marketplace"><main id="main" className="accqui-route-state">
     <Logo variant="wordmark" size="md" asLink={false} ariaLabel="Accqui" />
     <p className="market-kicker">Email preferences</p><h1>Stop promotional emails</h1>
-    <p>This changes promotional emails only. Requested tickets, security and account messages are independent.</p>
+    <p>This changes promotional emails only. Requested service updates, security and account messages are independent.</p>
     {params.status === "requested" ? <p role="status">Your request has been received. If the link was valid, the associated promotional preference will be updated. Contact support if unexpected emails continue.</p>
       : valid ? <form method="post" action={`/api/unsubscribe?token=${encodeURIComponent(token)}`}><input type="hidden" name="intent" value="confirm" /><button className="market-button" type="submit">Unsubscribe from promotional emails</button></form>
         : <p>We could not confirm this link. No preference change is confirmed. Contact <a href="mailto:support@accqui.com">support@accqui.com</a> for help.</p>}

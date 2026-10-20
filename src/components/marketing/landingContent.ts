@@ -10,7 +10,7 @@
 export const NAV = {
   brand: "Accqui",
   links: [
-    { label: "Rewards", href: "/app" },
+    { label: "Rewards", href: "/rewards" },
     { label: "Why Accqui", href: "#why" },
     { label: "Platform", href: "#product" },
     { label: "Research", href: "#voices" },
@@ -242,9 +242,9 @@ export const FOOTER = {
     },
     {
       heading: "Ways in",
-      // Mirrors the three doors: waitlist · story · build. "Beta programme"
-      // removed — beta folds into the waitlist (the /beta page stays live).
+      // Footer links remain visible on phones, where the desktop nav is hidden.
       links: [
+        { label: "Rewards", href: "/rewards" },
         { label: "Review your rent", href: "/review" },
         { label: "Share your story", href: "/story" },
         { label: "Open roles", href: "/careers" },

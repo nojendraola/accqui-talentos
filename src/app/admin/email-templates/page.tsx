@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 };
 
 export default async function EmailTemplatesIndex() {
-  const templates = Object.values(EMAIL_TEMPLATES);
+  const templates = Object.values(EMAIL_TEMPLATES).filter(template => template.key !== "events-tickets");
   return (
     <div className="space-y-6">
       <header>

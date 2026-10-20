@@ -17,7 +17,6 @@ export function PublicNav({ signInLabel = "Sign in", signInHref, hideSignIn = fa
     <Logo variant="wordmark" size="sm" href={productHome(surface)} ariaLabel="Accqui home" />
     <div className="market-nav__links">
       <Link href={publicProductHref("rewards", "/rent-rewards")}>Rewards</Link>
-      <Link href={publicProductHref("main", "/events")}>Events</Link>
       <Link href={publicProductHref("rewards", "/partners")}>For partners</Link>
       <Link href={publicProductHref("main", "/review")}>Renter reviews</Link>
       <Link href={publicProductHref("careers", "/careers")}>Careers</Link>

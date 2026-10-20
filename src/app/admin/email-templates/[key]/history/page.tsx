@@ -53,7 +53,7 @@ export default async function TemplateHistoryPage({
   params: Promise<{ key: string }>;
 }) {
   const { key } = await params;
-  if (!VALID_KEYS.includes(key as EmailTemplateKey)) {
+  if (key === "events-tickets" || !VALID_KEYS.includes(key as EmailTemplateKey)) {
     notFound();
   }
   const typedKey = key as EmailTemplateKey;

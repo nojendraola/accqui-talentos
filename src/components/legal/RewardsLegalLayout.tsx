@@ -10,7 +10,7 @@ export function RewardsLegalLayout({ children }: { children: ReactNode }) {
     <a className="legal-skip" href="#legal-main">Skip to content</a>
     <nav className="market-nav" aria-label="Accqui policies navigation">
       <Logo variant="wordmark" size="md" href="/" ariaLabel="Accqui home" />
-      <div className="market-nav__links"><Link href={publicProductHref("rewards", "/rent-rewards")}>Rent rewards</Link><Link href={publicProductHref("main", "/events")}>Events</Link><Link href="/legal">Policies</Link></div>
+      <div className="market-nav__links"><Link href={publicProductHref("rewards", "/rent-rewards")}>Rent rewards</Link><Link href="/legal">Policies</Link></div>
       <div className="market-nav__actions"><Link className="market-button market-button--ink" href={publicProductHref("rewards", "/auth/signin?next=/app")}>Sign in</Link></div>
     </nav>
     <main id="legal-main" className="legal-main" tabIndex={-1}>

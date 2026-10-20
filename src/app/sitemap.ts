@@ -16,7 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // that falsely claims every partner has been withdrawn.
   if (catalogue?.state === "unavailable") throw new Error("Public catalogue sitemap is temporarily unavailable");
   const paths = [
-    "/", "/rent-rewards", "/partners", "/events", "/review", "/waitlist",
+    "/", "/rewards", "/rent-rewards", "/partners", "/review", "/waitlist",
     "/careers", "/join/apply", "/story", "/heard", "/privacy", "/terms",
     "/support", "/account-deletion", "/cookies", "/refunds", "/accessibility",
     ...CAREER_VACANCIES.map(vacancy => `/careers/${vacancy.id}`),

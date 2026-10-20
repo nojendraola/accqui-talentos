@@ -88,6 +88,8 @@ export class PreviewDisabledError extends Error {
  *  It is deliberately NOT what decides whether the Events surfaces exist — see
  *  `isEventsSurfaceEnabled()`. Conflating the two meant a hosted deployment
  *  could not run the real thing without also unlocking fixtures. */
+import { EVENTS_WEBSITE_ARCHIVED } from "./website-archive";
+
 export function isPreviewEnabled(): boolean {
   return (
     process.env.NODE_ENV !== "production" && process.env.EVENTS_PREVIEW_ENABLED === "true"
@@ -106,7 +108,8 @@ export function isPreviewEnabled(): boolean {
  *  Compared EXACTLY, like every other flag here. Absent means off, so the
  *  production website is unchanged by this existing. */
 export function isEventsSurfaceEnabled(): boolean {
-  return process.env.EVENTS_SURFACE_ENABLED === "true";
+  // Archived by the founder: an existing runtime true flag must not reopen it.
+  return !EVENTS_WEBSITE_ARCHIVED && process.env.EVENTS_SURFACE_ENABLED === "true";
 }
 
 function assertPreviewEnabled(): void {

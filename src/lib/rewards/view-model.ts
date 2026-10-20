@@ -41,7 +41,7 @@ const EVENT_TITLES: Record<string, string> = {
   gift_card_redeem: "Gift card",
   giveaway_entry_redeem: "Giveaway entry",
   loyalty_transfer_redeem: "Points transfer",
-  event_ticket_redeem: "Event ticket",
+  event_ticket_redeem: "Archived purchase",
   reversal: "Correction",
   expiry_debit: "Points expired",
 };

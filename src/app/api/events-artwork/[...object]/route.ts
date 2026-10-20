@@ -1,3 +1,4 @@
+import { isEventsSurfaceEnabled } from "@/lib/events/preview-fixtures";
 // Serve development event artwork. DEVELOPMENT PREVIEW ONLY.
 //
 // The stand-in for what Cloud Storage will do. It exists because the bytes have
@@ -28,6 +29,7 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ object: string[] }> },
 ) {
+  if (!isEventsSurfaceEnabled()) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   const { object } = await params;
   const objectName = object.join("/");
 
