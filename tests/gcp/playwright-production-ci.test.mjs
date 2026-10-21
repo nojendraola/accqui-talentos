@@ -31,7 +31,16 @@ test('a missing build or a dev-server downgrade is rejected by the CI contract',
   assert.throws(() => assertProductionJob(workflow.replace('PLAYWRIGHT_PRODUCTION_SERVER: "true"', 'PLAYWRIGHT_PRODUCTION_SERVER: "false"')));
 });
 
+const signedOutScope = '\ntest.describe("Rewards Daily signed-out boundary", () => {';
+
 function assertSignedOutBoundary(source) {
+  assert.equal(source.split(signedOutScope).length, 2, 'exactly one signed-out workspace describe is required');
+  const start = source.indexOf(signedOutScope) + signedOutScope.length;
+  const end = source.indexOf('\n});', start);
+  const nextTest = source.slice(start).search(/\ntest[.(]/);
+  assert.ok(end >= start && (nextTest === -1 || end < start + nextTest),
+    'signed-out workspace describe must close before another top-level test');
+  source = source.slice(start, end);
   assert.match(source, /request\.get\(path, \{ maxRedirects: 0 \}\)/);
   assert.match(source, /expect\(response\.status\(\)\)\.toBe\(307\)/);
   assert.match(source, /const target = new URL\(response\.headers\(\)\.location, baseURL\)/);
@@ -44,6 +53,18 @@ function assertSignedOutBoundary(source) {
 
 test('signed-out workspace refusal, exact local recovery and private-shell assertions are retained', () => {
   assertSignedOutBoundary(boundary);
+});
+
+test('missing, duplicate or unclosed signed-out workspace scopes are refused', () => {
+  assert.throws(() => assertSignedOutBoundary(boundary.replace(signedOutScope, '')),
+    /exactly one signed-out workspace describe/);
+  assert.throws(() => assertSignedOutBoundary(boundary + signedOutScope + '\n});'),
+    /exactly one signed-out workspace describe/);
+  const start = boundary.indexOf(signedOutScope) + signedOutScope.length;
+  const end = boundary.indexOf('\n});', start);
+  assert.ok(end > start);
+  assert.throws(() => assertSignedOutBoundary(boundary.slice(0, end) + boundary.slice(end + '\n});'.length)),
+    /signed-out workspace describe must close before another top-level test/);
 });
 
 test('a lost refusal, external redirect, generic recovery or private-shell check is rejected', () => {
